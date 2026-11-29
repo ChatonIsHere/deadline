@@ -3,16 +3,19 @@
 //
 //   ssh <server> "docker exec -i -e TEST_DATA=check -e TEST_DATA_OWNER=<discord id> deadline node -" < scripts/test-data.js
 //
-// TEST_DATA: check (the default, writes nothing), seed, or remove. TEST_DATA_OWNER is the admin
+// TEST_DATA: check (the default, writes nothing), seed, news (only the news stories, for a site
+// already seeded) or remove. TEST_DATA_OWNER is the admin
 // who plays the three player fixers: they need the Discord fixer role to count as fixers.
 //
-// Every record's ID starts d0d0 (gigs), d0d1 (runners) or d0d2 (crews), which is how remove finds
+// Every record's ID starts d0d0 (gigs), d0d1 (runners), d0d2 (crews) or d0d3 (news), which is how remove finds
 // them. Other runners get made-up player IDs, so no real person is tied to one or gets DMed.
 // Goes straight to the database, so seeding sends no notifications. Restart the app to post the
 // live gigs to the forum straight away; otherwise the six-hourly refresh does it.
 
+const fs = require('node:fs');
+const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
-const { completeInput, gigDraftInput, gigInput, runnerInput } = require('./dist/shared/schemas.js');
+const { completeInput, gigDraftInput, gigInput, newsInput, runnerInput } = require('./dist/shared/schemas.js');
 const { toSlug } = require('./dist/shared/slug.js');
 const { periodAt, previousPeriod, DEFAULT_TZ } = require('./dist/shared/downtime.js');
 
@@ -116,6 +119,72 @@ const GIGS = [
     { name: 'Called Off', fixer: 'tin', location: 'Northside', pay: 1000, status: 'cancelled', daysAgo: 3, brief: 'The client went quiet.', primary: ['Crack the vault'], slots: take('hexa') },
 ].map((g, i) => ({ ...g, id: uid('d0d0', i + 1), status: g.status ?? 'open', objectives: g.objectives ?? [], reserves: g.reserves ?? [], daysAgo: g.daysAgo ?? 0 }));
 
+// Night City Today. Each story gets a picture from assets/pool, stored like an upload. Newest last.
+const NEWS = [
+    {
+        pool: '07.webp', hoursAgo: 26, headline: 'The Blackhand cannon is gone!', section: 'local', desk: 'Crime & Security', byline: 'Janelle Cross',
+        subheadline: 'Legendary Malorian Arms assault cannon stolen from high-class casino vault in precision heist',
+        tagline: 'No casualties. | Minimal alerts. | And a weapon tied to Morgan Blackhand.',
+        body: "In a heist that has shocked even the city's most secure establishments, the legendary Malorian Arms Assault Cannon, the signature weapon of Solo icon Morgan Blackhand, has been stolen from a high-class casino vault in the early hours of this morning.\n\nThe brazen but precise operation reportedly left no casualties, triggered only minor security alerts, and has left corporate security experts stunned.\n\nAuthorities confirm the weapon was **secured behind multiple layers of biometric authentication and reinforced vaults**. Yet, somehow, the thieves bypassed the system, removed the cannon, and vanished without a trace.",
+        imageCaption: 'The Malorian Arms Assault Cannon, stolen from a Night City casino vault.',
+        slogan: 'Stay informed. Stay armed. Stay alive.',
+        boxes: [
+            { style: 'alert', title: 'A heist without a trace', body: 'No shots were fired. No one was harmed. And yet, a weapon of unmatched historical significance has vanished.' },
+            { style: 'quote', title: 'Casino management', body: 'We can confirm an unauthorised removal of an item from a secured private collection. Our guests and staff were never in danger.' },
+            { style: 'box', title: 'A legendary piece of history', body: "The cannon is more than a weapon. It is a symbol of Morgan Blackhand's legacy, a piece of Solo history." },
+            { style: 'box', title: 'NCPD investigation underway', body: 'Authorities are particularly interested in:\n\n- Suspicious activity at the casino\n- Unusual vehicle movements\n- Black-market attempts to acquire historic weapons' },
+        ],
+    },
+    {
+        pool: '12.webp', hoursAgo: 20, headline: 'Ripperdoc clinics report record demand', section: 'tech', desk: 'Chrome & Cyberware', byline: 'Ziggy Page',
+        subheadline: 'Waiting lists stretch to weeks as a cheap new optic floods the street market',
+        body: "Clinics from Watson to Heywood say they have never been busier. The rush follows a wave of knock-off Kiroshi optics, sold for a fraction of the real thing.\n\n\"Half my chair time is fixing other people's mistakes,\" one Little China ripperdoc told Night City Today.",
+        imageCaption: 'A queue outside a Kabuki clinic at 3am.',
+        boxes: [{ style: 'box', title: 'Know your chrome', body: '- Ask for the serial\n- Check the firmware\n- If the price is too good, it is' }],
+    },
+    {
+        pool: null, hoursAgo: 9, headline: 'Acid rain warning for the weekend', section: 'weather', desk: 'Weather', byline: 'Night City Today Staff',
+        subheadline: 'Residents told to keep filters on and stay off the elevated walkways',
+        body: 'A low pressure system off the coast will bring heavy, acidic rain from Friday night. Pacifica and the Badlands edge will see the worst of it.\n\nCity services advise covering vehicles and checking respirator seals.',
+    },
+    {
+        pool: '15.webp', hoursAgo: 5, headline: 'Cyberpsycho on the loose!', section: 'local', desk: 'Night City Security', byline: 'Janelle Cross', breaking: true,
+        subheadline: 'MAX-TAC response ends in bloodshed as suspect escapes into Night City',
+        body: 'A citywide manhunt is underway after a cyberpsycho managed to escape MAX-TAC custody following a violent incident at a corporate villa late last night.\n\nAccording to NCPD sources, the incident began when a detective alerted authorities that a cyberpsycho was attempting to kill a prominent corporate executive at his private residence in the Corporate District.\n\nAuthorities are urging citizens to remain vigilant and report any sightings of the suspect, who is considered armed, extremely dangerous, and unpredictable.',
+        imageCaption: 'Cyberpsycho, at large.',
+        boxes: [
+            { style: 'box', title: 'Suspect description', body: 'Male, mid-20s, **athletic build**. Last seen wearing advanced armored gear. Notable cyberware includes facial implants.' },
+            { style: 'alert', title: 'If you see this individual', body: 'Do not approach. Contact NCPD immediately.' },
+        ],
+    },
+    {
+        pool: '05.webp', hoursAgo: 1, headline: 'Night City goes dark!', section: 'local', desk: 'Public Safety', byline: 'Janelle Cross', breaking: true,
+        subheadline: 'Citywide blackout sparks panic as mysterious red gas mask hijacks public displays',
+        body: "Residents across Night City were plunged into darkness last night after an unexplained power failure shut down streetlights, illuminated advertisements, building displays, and sections of the city's public infrastructure.\n\nFor approximately 47 seconds, the city went dark.\n\nThen something appeared.\n\nNo corporate branding. No advertising. No emergency instructions. Just the mask.",
+        imageCaption: 'The mysterious red gas mask appeared on public displays across Night City. Photo: NC Today News / Citizen Submission',
+        slogan: 'Stay informed. Stay safe. Stay connected.',
+        boxes: [
+            { style: 'quote', title: 'Broadcast message (transcribed)', body: "The corps have taken advantage of us for far too long. It's time the people got a chance to fight back. You have until Thursday to prepare." },
+            { style: 'alert', title: 'Corporate sabotage or something worse?', body: 'Representatives from several power providers have denied responsibility.\n\n*Coincidence?* Probably. This is Night City, after all.' },
+            { style: 'box', title: 'The mask continues to spread', body: 'One anonymous source described the event as "less like someone hacking the city and more like someone proving they already owned it."' },
+            { style: 'box', title: 'Who is behind the mask?', body: 'At the time of publication, no individual or organisation has claimed responsibility.', pool: '03.webp' },
+        ],
+    },
+    // A draft, which only admins see
+    {
+        pool: '10.webp', hoursAgo: null, headline: "Which Rockerboy was seen leaving Lizzie's with a Militech exec?", section: 'gossip', desk: 'After Dark', byline: 'Ziggy Page',
+        subheadline: 'Our sources say it was more than a business meeting',
+        body: 'Still checking this one.',
+    },
+].map((n, i) => ({ tagline: '', imageCaption: '', slogan: '', breaking: false, boxes: [], ...n, id: uid('d0d3', i + 1) }));
+
+/** A story as the editor would send it, for checking against the form's rules. */
+const newsForm = (n) => ({
+    headline: n.headline, subheadline: n.subheadline ?? '', tagline: n.tagline, section: n.section, desk: n.desk, byline: n.byline, body: n.body,
+    imageId: null, imageCaption: n.imageCaption, slogan: n.slogan, breaking: n.breaking, published: n.hoursAgo !== null,
+    boxes: n.boxes.map((b) => ({ style: b.style, title: b.title, body: b.body, imageId: null })),
+});
+
 function fail(message) {
     throw new Error(message);
 }
@@ -153,6 +222,7 @@ function validate() {
         const everyone = [...g.slots.flatMap((s) => (s.runner ? [s.runner] : [])), ...g.reserves];
         if (new Set(everyone).size !== everyone.length) fail(`${g.name}: someone is on it twice`);
     }
+    for (const n of NEWS) newsInput.parse(newsForm(n));
 }
 
 /** Handles, aliases or crew names the real data already uses. */
@@ -234,6 +304,40 @@ async function seed() {
     );
 }
 
+/**
+ * The news stories, with their pictures stored the way the app stores uploads (S3, or the local
+ * folder). Needs the build (dist/) for that, as in the app's container.
+ */
+async function seedNews() {
+    if (await prisma.newsArticle.count({ where: { id: { in: NEWS.map((n) => n.id) } } })) {
+        console.log('The news stories are there already.');
+        return;
+    }
+    const { LibraryService } = require('./dist/library/library.service.js');
+    const { StorageService } = require('./dist/storage/storage.service.js');
+    const library = new LibraryService(prisma, new StorageService());
+    const store = async (file) => (file ? library.add(fs.readFileSync(path.join('assets', 'pool', file)), { regionId: null, inLibrary: false, createdBy: ME, kind: 'art' }) : null);
+
+    const pictures = [];
+    for (const n of NEWS) {
+        const imageId = await store(n.pool);
+        const boxes = [];
+        for (const [position, b] of n.boxes.entries()) boxes.push({ position, style: b.style, title: b.title, body: b.body, imageId: await store(b.pool) });
+        pictures.push(imageId, ...boxes.map((b) => b.imageId));
+        const { headline, subheadline, tagline, section, desk, byline, body, imageCaption, slogan, breaking } = n;
+        await prisma.newsArticle.create({
+            data: {
+                id: n.id, headline, subheadline: subheadline ?? '', tagline, section, desk, byline, body, imageId, imageCaption, slogan, breaking,
+                publishedAt: n.hoursAgo === null ? null : new Date(Date.now() - n.hoursAgo * 3_600_000), createdBy: ME,
+                boxes: { create: boxes },
+            },
+        });
+    }
+    // In use now, so cleanup keeps them
+    await prisma.image.updateMany({ where: { id: { in: pictures.filter(Boolean) } }, data: { unusedSince: null } });
+    console.log(`Seeded ${NEWS.length} news stories.`);
+}
+
 /** Calls Discord as the bot. A thread that's already gone is fine. */
 async function discord(method, path, body) {
     const res = await fetch(`https://discord.com/api/v10${path}`, { method, headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -246,6 +350,7 @@ async function remove() {
     const gigs = await prisma.$queryRaw`SELECT id::text AS id, thread_id AS "threadId" FROM gigs WHERE id::text LIKE 'd0d0%'`;
     const runners = (await prisma.$queryRaw`SELECT id::text AS id FROM runners WHERE id::text LIKE 'd0d1%'`).map((r) => r.id);
     const crews = (await prisma.$queryRaw`SELECT id::text AS id FROM crews WHERE id::text LIKE 'd0d2%'`).map((c) => c.id);
+    const news = await prisma.newsArticle.findMany({ where: { id: { in: NEWS.map((n) => n.id) } }, select: { id: true, imageId: true, boxes: { select: { imageId: true } } } });
 
     for (const { threadId } of gigs) {
         if (!threadId) continue;
@@ -267,26 +372,34 @@ async function remove() {
         await tx.gig.deleteMany({ where: { id: { in: gigs.map((g) => g.id) } } });
         await tx.crew.deleteMany({ where: { id: { in: crews } } });
         await tx.runner.deleteMany({ where: { id: { in: runners } } });
+        await tx.newsArticle.deleteMany({ where: { id: { in: news.map((n) => n.id) } } });
+        // Their pictures go with the daily cleanup, 30 days on
+        const pictures = news.flatMap((n) => [n.imageId, ...n.boxes.map((b) => b.imageId)]).filter(Boolean);
+        await tx.image.updateMany({ where: { id: { in: pictures } }, data: { unusedSince: new Date() } });
     });
-    console.log(`Removed ${gigs.length} gigs, ${runners.length} runners, ${crews.length} crews.`);
+    console.log(`Removed ${gigs.length} gigs, ${runners.length} runners, ${crews.length} crews, ${news.length} news stories.`);
 }
 
 async function summary() {
-    const [runners, crews, gigs] = await Promise.all([prisma.runner.count(), prisma.crew.count(), prisma.gig.count()]);
-    console.log(`Now on the site: ${runners} runners, ${crews} crews, ${gigs} gigs.`);
+    const [runners, crews, gigs, news] = await Promise.all([prisma.runner.count(), prisma.crew.count(), prisma.gig.count(), prisma.newsArticle.count()]);
+    console.log(`Now on the site: ${runners} runners, ${crews} crews, ${gigs} gigs, ${news} news stories.`);
 }
 
 (async () => {
     validate();
-    console.log(`Valid: ${RUNNERS.length} runners, ${CREWS.length} crews, ${GIGS.length} gigs.`);
+    console.log(`Valid: ${RUNNERS.length} runners, ${CREWS.length} crews, ${GIGS.length} gigs, ${NEWS.length} news stories.`);
     if (MODE === 'remove') {
         await remove();
+    } else if (MODE === 'news') {
+        if (!/^\d+$/.test(ME ?? '')) fail('Set TEST_DATA_OWNER to the Discord ID of an admin.');
+        await seedNews();
     } else {
         if (!/^\d+$/.test(ME ?? '')) fail('Set TEST_DATA_OWNER to the Discord ID of an admin with the fixer role.');
         const taken = await clashes();
         if (taken.length) fail(`Already in use: ${taken.join(', ')}`);
         if (MODE === 'seed') {
             await seed();
+            await seedNews();
             console.log('Seeded.');
         }
     }

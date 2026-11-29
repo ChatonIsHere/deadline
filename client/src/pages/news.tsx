@@ -60,7 +60,8 @@ export function NewsSite() {
     if (me.needsSetup) return <Navigate to="/setup" replace />;
 
     return (
-        <div className="min-h-dvh bg-[#07080c] font-paper text-neutral-200">
+        // A column the height of the screen at least, so the footer sits at the bottom of a short page
+        <div className="flex min-h-dvh flex-col bg-[#07080c] font-paper text-neutral-200">
             {/* The way back to the board, in its own colours */}
             <div className="flex h-9 items-center gap-4 border-b border-primary/30 bg-background px-4 font-mono text-xs md:px-6">
                 <Link to="/gigs" className="flex items-center gap-1.5 text-primary hover:underline">
@@ -76,7 +77,7 @@ export function NewsSite() {
             <Masthead />
             <SectionNav />
             <Ticker />
-            <main className="mx-auto max-w-[90rem] px-4 py-6 md:px-6">
+            <main className="mx-auto w-full max-w-[90rem] flex-1 px-4 py-6 md:px-6">
                 <Outlet />
             </main>
             <SiteFooter />
