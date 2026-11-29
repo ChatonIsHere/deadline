@@ -6,6 +6,7 @@ import { LiveService } from '../live/live.service';
 import { type Db, PrismaService } from '../prisma/prisma.service';
 import { PushService } from '../push/push.service';
 import { SettingsService } from '../settings/settings.service';
+import { type ChatSticker, decodeText, mentionedIds } from '../shared/chat-text';
 import {
     type ChatEvent,
     type ChatMessageInput,
@@ -45,7 +46,8 @@ export type Actor = Pick<Me, 'id' | 'isAdmin'>;
 export interface ChatRelay {
     /** Members, name or archived state changed (or it's new): bring the thread in line. */
     changed(chat: ChatRow): Promise<void>;
-    posted(chat: ChatRow, message: MessageRow): Promise<void>;
+    /** `quiet`: it came from the thread, where whoever it mentions was pinged already. */
+    posted(chat: ChatRow, message: MessageRow, quiet?: boolean): Promise<void>;
     /** The chat is gone (a gig's, before it started): its thread goes too. */
     discarded(chat: ChatRow): Promise<void>;
     edited(chat: ChatRow, message: MessageRow): Promise<void>;
@@ -111,14 +113,26 @@ export const toMessageView = (m: MessageRow): ChatMessageView => ({
     sentBy: m.sentBy,
     body: m.deletedAt ? '' : m.body,
     imageIds: m.deletedAt ? [] : m.images.map((i) => i.imageId),
+    stickers: m.deletedAt ? [] : stickersOf(m.stickers),
     createdAt: m.createdAt.getTime(),
     editedAt: m.editedAt?.getTime() ?? null,
     deleted: !!m.deletedAt,
 });
 
-/** One line of a message for previews: its words, or that it's a picture. */
-export const previewOf = (m: { body: string; deletedAt: Date | null; images?: unknown[] }) =>
-    m.deletedAt ? 'message deleted' : m.body.replace(/\s+/g, ' ').trim().slice(0, 140) || (m.images?.length ? '📷 picture' : '');
+/** A message row's stickers. */
+export const stickersOf = (json: Prisma.JsonValue): ChatSticker[] => (Array.isArray(json) ? (json as unknown as ChatSticker[]) : []);
+
+/**
+ * One line of a message for previews: its words (mentions as "@Handle", emoji as ":name:"), or
+ * that it's a sticker or a picture.
+ */
+export function previewOf(m: { body: string; deletedAt: Date | null; images?: unknown[]; stickers?: ChatSticker[] }, handleOf: (runnerId: string) => string | undefined = () => undefined) {
+    if (m.deletedAt) return 'message deleted';
+    const words = decodeText(m.body, handleOf).replace(/\s+/g, ' ').trim().slice(0, 140);
+    if (words) return words;
+    if (m.stickers?.length) return `🏷️ ${m.stickers[0].name}`;
+    return m.images?.length ? '📷 picture' : '';
+}
 
 /**
  * Chats between characters: direct (one per pair), group (named or not), and one each per
@@ -280,8 +294,14 @@ export class ChatsService {
      * already stored; `discordMessageId` is a player's own message kept as the Discord copy
      * (it had files), so it isn't posted again.
      */
-    async send(user: Actor, chatId: string, input: ChatMessageInput, { discordMessageId, sentAt }: { discordMessageId?: string; sentAt?: Date } = {}): Promise<ChatMessageView> {
+    async send(
+        user: Actor,
+        chatId: string,
+        input: ChatMessageInput,
+        { discordMessageId, sentAt, stickers = [], quiet = false }: { discordMessageId?: string; sentAt?: Date; stickers?: ChatSticker[]; quiet?: boolean } = {},
+    ): Promise<ChatMessageView> {
         const chat = await this.visible(user, chatId);
+        if (!input.body && !input.imageIds.length && !stickers.length) throw new BadRequestException('Say something.');
         const as = speakable(user, chat).find((r) => r.id === input.asRunnerId);
         if (!as) throw new ForbiddenException(isReadOnly(chat) ? 'This chat is read-only.' : "You can't speak as that character here.");
         const imageIds = [...new Set(input.imageIds)];
@@ -294,7 +314,16 @@ export class ChatsService {
         const now = new Date();
         const message = await this.prisma.$transaction(async (tx) => {
             const m = await tx.chatMessage.create({
-                data: { chatId, runnerId: as.id, sentBy: user.id, body: input.body, discordMessageId, createdAt: sentAt, images: { create: imageIds.map((imageId, position) => ({ imageId, position })) } },
+                data: {
+                    chatId,
+                    runnerId: as.id,
+                    sentBy: user.id,
+                    body: input.body,
+                    stickers: stickers.slice(0, 3) as unknown as Prisma.InputJsonValue,
+                    discordMessageId,
+                    createdAt: sentAt,
+                    images: { create: imageIds.map((imageId, position) => ({ imageId, position })) },
+                },
                 include: MESSAGE_INCLUDE,
             });
             // Caught-up messages can be older than what's there
@@ -310,7 +339,7 @@ export class ChatsService {
         const latest = as.ownerId !== user.id && !chat.staff.some((s) => s.userId === user.id) ? await this.row(chatId) : chat;
         const title = this.title(latest, user);
         this.live.toUsers(await this.audience(latest), 'chat', { chatId, message: view, title } satisfies ChatEvent);
-        this.background(`post message ${message.id}`, () => this.relay?.posted(latest, message));
+        this.background(`post message ${message.id}`, () => this.relay?.posted(latest, message, quiet));
         this.background('push', () => this.notify(latest, message, title));
         return view;
     }
@@ -351,7 +380,7 @@ export class ChatsService {
         const imageIds = message.images.map((i) => i.imageId);
         const updated = await this.prisma.$transaction(async (tx) => {
             await tx.chatMessageImage.deleteMany({ where: { messageId } });
-            return tx.chatMessage.update({ where: { id: messageId }, data: { body: '', deletedAt: new Date() }, include: MESSAGE_INCLUDE });
+            return tx.chatMessage.update({ where: { id: messageId }, data: { body: '', stickers: [], deletedAt: new Date() }, include: MESSAGE_INCLUDE });
         });
         if (imageIds.length) await this.library.refreshUsage(imageIds);
         const view = toMessageView(updated);
@@ -552,6 +581,11 @@ export class ChatsService {
         await this.prisma.chat.update({ where: { id: chatId }, data: { threadId } });
     }
 
+    /** A player's active characters, for working out who a Discord ping of them means. */
+    activeRunners(userId: string): Promise<{ id: string }[]> {
+        return this.prisma.runner.findMany({ where: { ownerId: userId, status: 'active' }, select: { id: true } });
+    }
+
     async voice(chatId: string, userId: string): Promise<string | null> {
         return (await this.prisma.chatVoice.findUnique({ where: { chatId_userId: { chatId, userId } } }))?.runnerId ?? null;
     }
@@ -622,7 +656,16 @@ export class ChatsService {
             const me = await this.members.me(userId);
             if (me && canSee(me, chat)) userIds.push(userId);
         }
-        await this.push.notify(userIds, { title, body: `${message.runner.handle}: ${previewOf(message)}`, url: `/messages/${chat.id}`, tag: `chat-${chat.id}` });
+        const body = previewOf({ ...message, stickers: stickersOf(message.stickers) }, await this.handles(message.body, chat));
+        await this.push.notify(userIds, { title, body: `${message.runner.handle}: ${body}`, url: `/messages/${chat.id}`, tag: `chat-${chat.id}` });
+    }
+
+    /** Handles for the characters a message mentions: the chat's from what's loaded, anyone else's looked up. */
+    async handles(body: string, chat?: ChatRow): Promise<(runnerId: string) => string | undefined> {
+        const map = new Map(chat?.members.map((m) => [m.runnerId, m.runner.handle]));
+        const missing = mentionedIds(body).filter((id) => !map.has(id));
+        if (missing.length) for (const r of await this.prisma.runner.findMany({ where: { id: { in: missing } }, select: { id: true, handle: true } })) map.set(r.id, r.handle);
+        return (id) => map.get(id);
     }
 
     private background(what: string, fn: () => Promise<unknown> | undefined) {
@@ -635,8 +678,8 @@ export class ChatsService {
         if (!rows.length) return [];
         const ids = rows.map((c) => c.id);
         const [lasts, unread, notify] = await Promise.all([
-            this.prisma.$queryRaw<{ chat_id: string; handle: string; body: string; deleted_at: Date | null; created_at: Date; images: number }[]>`
-                SELECT DISTINCT ON (m.chat_id) m.chat_id, r.handle, m.body, m.deleted_at, m.created_at,
+            this.prisma.$queryRaw<{ chat_id: string; handle: string; body: string; stickers: Prisma.JsonValue; deleted_at: Date | null; created_at: Date; images: number }[]>`
+                SELECT DISTINCT ON (m.chat_id) m.chat_id, r.handle, m.body, m.stickers, m.deleted_at, m.created_at,
                     (SELECT count(*)::int FROM chat_message_images i WHERE i.message_id = m.id) AS images
                 FROM chat_messages m JOIN runners r ON r.id = m.runner_id
                 WHERE m.chat_id = ANY(${ids}::uuid[])
@@ -650,6 +693,7 @@ export class ChatsService {
             this.prisma.chatNotify.findMany({ where: { chatId: { in: ids }, userId: user.id }, select: { chatId: true } }),
         ]);
         const lastBy = new Map(lasts.map((l) => [l.chat_id, l]));
+        const handleOf = await this.handles(lasts.map((l) => l.body).join(' '));
         const unreadBy = new Map(unread.map((u) => [u.chat_id, u.count]));
         const notifying = new Set(notify.map((n) => n.chatId));
         const guildId = this.settings.get().guildId;
@@ -670,7 +714,7 @@ export class ChatsService {
                 gigId: chat.gigId,
                 directWith: other?.runnerId ?? null,
                 members: chat.members.map((m) => toChatRunner(m.runner)),
-                last: last ? { handle: last.handle, body: previewOf({ body: last.body, deletedAt: last.deleted_at, images: new Array(last.images) }), at: last.created_at.getTime() } : null,
+                last: last ? { handle: last.handle, body: previewOf({ body: last.body, deletedAt: last.deleted_at, images: new Array(last.images), stickers: stickersOf(last.stickers) }, handleOf), at: last.created_at.getTime() } : null,
                 lastMessageAt: chat.lastMessageAt.getTime(),
                 // Gig chats an admin only watches don't count as unread for them until they've spoken there
                 unread: counts ? (unreadBy.get(chat.id) ?? 0) : 0,

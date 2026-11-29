@@ -1,3 +1,4 @@
+import { type ChatSticker, decodeText, encodeText, stickerUrl } from '@shared/chat-text';
 import type { ChatMessageView, ChatRunner, ChatSummary, TypingEvent } from '@shared/schemas';
 import { MAX_CHAT_IMAGES, MAX_CHAT_NAME, MAX_MESSAGE } from '@shared/schemas';
 import { useQueryClient } from '@tanstack/react-query';
@@ -6,6 +7,8 @@ import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useMemo
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ChatIcon, KIND_LABEL } from '@/components/chat';
+import { MessageBody, profilePath, Stickers, useHandleOf } from '@/components/chat-body';
+import { ExpressionPicker, type Suggestion, SuggestionList, useSuggestions } from '@/components/chat-compose';
 import { ConfirmButton, DiscordIcon, Loading, Say } from '@/components/common';
 import { RunnerAvatar } from '@/components/runner';
 import { Badge } from '@/components/ui/badge';
@@ -13,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { CharCount, Input, Label, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { api, artPreviewUrl, artUrl, uploadImage, useChat, useChatCharacters, useChatMessages, useUser } from '@/lib/api';
+import { api, artPreviewUrl, artUrl, uploadImage, useChat, useChatCharacters, useChatExpressions, useChatMessages, useUser } from '@/lib/api';
 import { sendTyping, setViewing, upsertMessage, useLiveEvent } from '@/lib/live';
 import { useMediaQuery, useVisualViewport } from '@/lib/media';
 import { enablePush, needsHomeScreen, pushState } from '@/lib/push';
@@ -25,7 +28,6 @@ const GROUP_MS = 5 * 60_000;
 const TYPING_SEND_MS = 3000;
 const TYPING_SHOW_MS = 5000;
 
-const profilePath = (r: Pick<ChatRunner, 'isNpc' | 'slug' | 'fixerSlug'>) => (r.isNpc ? `/fixers/${r.fixerSlug ?? r.slug}` : `/runners/${r.slug}`);
 
 /** Whether the page is on screen (not a background tab or a locked phone). */
 function useVisible() {
@@ -368,8 +370,12 @@ function PeopleDialog({ chat, open, onOpenChange }: { chat: ChatSummary; open: b
 /** One message, under its character's name and picture unless it follows on from theirs. */
 function Message({ message: m, runner, grouped, chat, onChange }: { message: ChatMessageView; runner?: ChatRunner; grouped: boolean; chat: ChatSummary; onChange: (m: ChatMessageView) => void }) {
     const me = useUser();
+    const handleOf = useHandleOf(chat.members);
+    const { data: expressions } = useChatExpressions();
     const [editing, setEditing] = useState(false);
-    const [draft, setDraft] = useState(m.body);
+    // As it would be typed: "@Handle" and ":name:"
+    const typed = () => decodeText(m.body, handleOf);
+    const [draft, setDraft] = useState(typed);
     const mine = m.sentBy === me.id;
     const canEdit = mine && !m.deleted && !chat.readOnly;
     const canDelete = (mine || me.isAdmin) && !m.deleted;
@@ -377,7 +383,7 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
 
     const save = async () => {
         try {
-            onChange(await api<ChatMessageView>(`/api/chats/${chat.id}/messages/${m.id}`, 'PATCH', { body: draft.trim() }));
+            onChange(await api<ChatMessageView>(`/api/chats/${chat.id}/messages/${m.id}`, 'PATCH', { body: encodeText(draft.trim(), chat.members, expressions?.emojis) }));
             setEditing(false);
         } catch (err) {
             toast.error((err as Error).message);
@@ -439,12 +445,8 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
                     <p className="text-sm text-muted-foreground italic">message deleted</p>
                 ) : (
                     <>
-                        {m.body && (
-                            <p className="text-sm break-words whitespace-pre-wrap">
-                                {m.body}
-                                {m.editedAt && <span className="ml-1 text-[10px] tracking-wider text-muted-foreground uppercase">(edited)</span>}
-                            </p>
-                        )}
+                        <MessageBody body={m.body} members={chat.members} after={m.editedAt && <span className="ml-1 text-[10px] tracking-wider text-muted-foreground uppercase">(edited)</span>} />
+                        <Stickers stickers={m.stickers} />
                         {m.imageIds.length > 0 && (
                             <div className="mt-1 flex flex-wrap gap-2">
                                 {m.imageIds.map((id) => (
@@ -467,7 +469,7 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
                             aria-label="Edit"
                             title="Edit"
                             onClick={() => {
-                                setDraft(m.body);
+                                setDraft(typed());
                                 setEditing(true);
                             }}
                         >
@@ -506,7 +508,30 @@ function Composer({ chat }: { chat: ChatSummary }) {
     const speaking = chat.speakable.includes(as) ? as : (chat.speakable[0] ?? '');
     const [body, setBody] = useState('');
     const [images, setImages] = useState<{ id: string; preview: string }[]>([]);
+    const [sticker, setSticker] = useState<ChatSticker | null>(null);
     const [uploading, setUploading] = useState(0);
+    const { data: expressions } = useChatExpressions();
+    // "@", ":" and "#" suggestions for what's typed at the caret
+    const [caret, setCaret] = useState(0);
+    const [active, setActive] = useState(0);
+    const [dismissed, setDismissed] = useState<number | null>(null);
+    const { at, items } = useSuggestions(body, caret, chat.members, dismissed);
+    useEffect(() => setActive(0), [at?.start, at?.query]);
+
+    /** Puts text in place of `from` to the caret, and the caret after it. */
+    const insert = (text: string, from = caret) => {
+        const next = body.slice(0, from) + text + body.slice(caret);
+        setBody(next.slice(0, MAX_MESSAGE));
+        const to = from + text.length;
+        setCaret(to);
+        requestAnimationFrame(() => {
+            box.current?.focus();
+            box.current?.setSelectionRange(to, to);
+        });
+    };
+    const pickSuggestion = (s: Suggestion) => {
+        if (at) insert(s.insert, at.start);
+    };
     const [sending, setSending] = useState(false);
     const lastTyping = useRef(0);
     const file = useRef<HTMLInputElement>(null);
@@ -543,13 +568,20 @@ function Composer({ chat }: { chat: ChatSummary }) {
 
     const send = async () => {
         const text = body.trim();
-        if ((!text && !images.length) || sending || uploading || !speaking) return;
+        if ((!text && !images.length && !sticker) || sending || uploading || !speaking) return;
         setSending(true);
         try {
-            const message = await api<ChatMessageView>(`/api/chats/${chat.id}/messages`, 'POST', { asRunnerId: speaking, body: text, imageIds: images.map((i) => i.id) });
+            const message = await api<ChatMessageView>(`/api/chats/${chat.id}/messages`, 'POST', {
+                asRunnerId: speaking,
+                body: encodeText(text, chat.members, expressions?.emojis),
+                imageIds: images.map((i) => i.id),
+                stickerIds: sticker ? [sticker.id] : [],
+            });
             upsertMessage(queryClient, message);
             setBody('');
             setImages([]);
+            setSticker(null);
+            setDismissed(null);
             void queryClient.invalidateQueries({ queryKey: ['chats'] });
         } catch (err) {
             toast.error((err as Error).message);
@@ -560,6 +592,23 @@ function Composer({ chat }: { chat: ChatSummary }) {
     };
 
     const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+        if (items.length && !e.nativeEvent.isComposing) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length);
+                return;
+            }
+            if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
+                e.preventDefault();
+                pickSuggestion(items[active] ?? items[0]);
+                return;
+            }
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                setDismissed(at?.start ?? null);
+                return;
+            }
+        }
         if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             void send();
@@ -568,8 +617,25 @@ function Composer({ chat }: { chat: ChatSummary }) {
 
     return (
         <div className="shrink-0 space-y-2 border-t-2 border-primary/40 pt-3 pb-3">
-            {(images.length > 0 || uploading > 0) && (
+            {(images.length > 0 || uploading > 0 || sticker) && (
                 <div className="flex flex-wrap gap-2">
+                    {sticker && (
+                        <span className="relative">
+                            {stickerUrl(sticker) ? (
+                                <img src={stickerUrl(sticker)!} alt={sticker.name} title={sticker.name} className="size-16 object-contain" />
+                            ) : (
+                                <span className="cut grid size-16 place-items-center bg-muted p-1 text-center text-xs [--cut:6px]">{sticker.name}</span>
+                            )}
+                            <button
+                                type="button"
+                                aria-label="Remove sticker"
+                                onClick={() => setSticker(null)}
+                                className="absolute -top-1 -right-1 grid size-5 cursor-pointer place-items-center bg-destructive text-destructive-foreground"
+                            >
+                                <X className="size-3" />
+                            </button>
+                        </span>
+                    )}
                     {images.map((img) => (
                         <span key={img.id} className="relative">
                             <img src={img.preview} alt="" className="cut size-16 object-cover [--cut:6px]" />
@@ -586,11 +652,19 @@ function Composer({ chat }: { chat: ChatSummary }) {
                     {uploading > 0 && <span className="cut grid size-16 place-items-center bg-muted text-xs text-muted-foreground [--cut:6px]">uploading</span>}
                 </div>
             )}
-            <div className="flex items-end gap-2">
+            <div className="relative flex items-end gap-2">
+                <SuggestionList items={items} active={active} onPick={pickSuggestion} onHover={setActive} />
                 <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Attach pictures" title="Attach pictures" disabled={images.length + uploading >= MAX_CHAT_IMAGES} onClick={() => file.current?.click()}>
                     <ImagePlus className="size-4" />
                 </Button>
                 <input ref={file} type="file" accept="image/*" multiple hidden onChange={(e) => void attach(e.target.files)} />
+                <ExpressionPicker
+                    onEmoji={(e) => insert(`${body && !/\s$/.test(body.slice(0, caret)) ? ' ' : ''}:${e.name}: `)}
+                    onSticker={(s) => {
+                        setSticker(s);
+                        box.current?.focus();
+                    }}
+                />
                 <textarea
                     ref={box}
                     rows={1}
@@ -599,15 +673,19 @@ function Composer({ chat }: { chat: ChatSummary }) {
                     placeholder={`Message as ${options.find((o) => o.id === speaking)?.handle ?? '...'}`}
                     onChange={(e) => {
                         setBody(e.target.value);
+                        setCaret(e.target.selectionStart);
                         if (Date.now() - lastTyping.current > TYPING_SEND_MS && e.target.value) {
                             lastTyping.current = Date.now();
                             sendTyping(chat.id, speaking);
                         }
                     }}
                     onKeyDown={onKeyDown}
+                    onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+                    onBlur={() => setDismissed(at?.start ?? null)}
+                    onFocus={() => setDismissed(null)}
                     className="cut max-h-50 min-h-9 w-full resize-none border-b-3 border-input bg-muted px-3 py-2 text-sm outline-none [--cut:8px] placeholder:text-muted-foreground focus:border-primary"
                 />
-                <Button size="icon" className="mb-0.5 shrink-0" aria-label="Send" title="Send (Enter)" disabled={sending || uploading > 0 || (!body.trim() && !images.length)} onClick={() => void send()}>
+                <Button size="icon" className="mb-0.5 shrink-0" aria-label="Send" title="Send (Enter)" disabled={sending || uploading > 0 || (!body.trim() && !images.length && !sticker)} onClick={() => void send()}>
                     <SendHorizontal className="size-4" />
                 </Button>
             </div>

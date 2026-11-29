@@ -20,6 +20,7 @@ import {
 import { CacheService } from '../cache/cache.service';
 import { type Actor, ChatsService, speakable } from '../chats/chats.service';
 import { config } from '../config';
+import { decodeText } from '../shared/chat-text';
 import { MAX_CHAT_NAME, MAX_MESSAGE } from '../shared/schemas';
 import { isUuid } from '../shared/slug';
 import { ChatRelayService, type Pending, pendingKey } from './chat-relay.service';
@@ -156,7 +157,8 @@ export class ChatInteractions {
             const { user, chat } = await this.here(interaction);
             const runner = speakable(user, chat).find((r) => r.id === as || r.handle.toLowerCase() === as.trim().toLowerCase());
             if (!runner) return "you can't speak as that character here.";
-            await this.chats.send(user, chat.id, { asRunnerId: runner.id, body: text.trim(), imageIds: [] });
+            // A slash command's text pings nobody, so the posted copy does
+            await this.chats.send(user, chat.id, { asRunnerId: runner.id, body: await this.relay.fromDiscord(chat, text.trim()), imageIds: [], stickerIds: [] });
             return `sent as **${runner.handle}**.`;
         });
     }
@@ -196,7 +198,7 @@ export class ChatInteractions {
             const user = await this.relay.actor(interaction.user.id);
             await this.chats.setVoice(pending.chatId, user.id, runnerId);
             await this.cache.del(pendingKey(token));
-            await this.relay.sendFrom(user, pending.chatId, runnerId, pending.body, pending.imageIds);
+            await this.relay.sendFrom(user, pending.chatId, runnerId, pending);
             await interaction.deferUpdate();
             await interaction.message.delete().catch(() => undefined);
         } catch (err) {
@@ -210,7 +212,9 @@ export class ChatInteractions {
         const message = await this.chats.byDiscordMessage(interaction.targetMessage.id);
         if (!message || message.deletedAt) return interaction.reply({ ...lineMessage(voice.error("that isn't a chat message.")), flags: MessageFlags.Ephemeral });
         if (message.sentBy !== interaction.user.id) return interaction.reply({ ...lineMessage(voice.error('you can only edit your own messages.')), flags: MessageFlags.Ephemeral });
-        const body = new TextInputBuilder().setCustomId('body').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(MAX_MESSAGE).setValue(message.body.slice(0, MAX_MESSAGE));
+        // As it would be typed: "@Handle" and ":name:", turned back when it's saved
+        const typed = decodeText(message.body, await this.chats.handles(message.body));
+        const body = new TextInputBuilder().setCustomId('body').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(MAX_MESSAGE).setValue(typed.slice(0, MAX_MESSAGE));
         const modal = new ModalBuilder()
             .setCustomId(`chat/edit/${message.id}`)
             .setTitle(`Edit ${message.runner.handle}'s message`.slice(0, 45))
@@ -223,7 +227,9 @@ export class ChatInteractions {
         try {
             const message = isUuid(id) ? await this.chats.messageById(id) : null;
             if (!message) throw new Error('gone');
-            const body = interaction.fields.getTextInputValue('body').trim();
+            const chat = await this.chats.find(message.chatId);
+            if (!chat) throw new Error('gone');
+            const body = await this.relay.fromDiscord(chat, interaction.fields.getTextInputValue('body').trim());
             await this.chats.edit(await this.relay.actor(interaction.user.id), message.chatId, id, body);
             await interaction.reply({ ...lineMessage(voice.chat('edited.')), flags: MessageFlags.Ephemeral });
         } catch (err) {

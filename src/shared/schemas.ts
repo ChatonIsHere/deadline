@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CUSTOM_LIMITS, CUSTOM_LIVING, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
+import type { ChatEmoji, ChatSticker } from './chat-text';
 import { MAX_ART } from './images';
 import { isTimeZone, WEEK_HOURS } from './time';
 
@@ -719,8 +720,10 @@ export const chatMessageInput = z
         asRunnerId: id,
         body: z.string().trim().max(MAX_MESSAGE).default(''),
         imageIds: z.array(id).max(MAX_CHAT_IMAGES).default([]),
+        /** One of the server's stickers (ChatExpressions) */
+        stickerIds: z.array(z.string().regex(/^\d{15,25}$/)).max(1).default([]),
     })
-    .refine((m) => m.body || m.imageIds.length, 'Say something.');
+    .refine((m) => m.body || m.imageIds.length || m.stickerIds.length, 'Say something.');
 export type ChatMessageInput = z.infer<typeof chatMessageInput>;
 
 export const editMessageInput = z.object({ body: text(MAX_MESSAGE) });
@@ -785,12 +788,28 @@ export interface ChatMessageView {
     runner: { id: string; slug: string; handle: string; imageId: string | null; isNpc: boolean };
     /** Who wrote it: the player, or the admin speaking as an NPC or fixer */
     sentBy: string;
+    /** Text, with custom emoji, character mentions and links in it (shared/chat-text.ts) */
     body: string;
     imageIds: string[];
+    stickers: ChatSticker[];
     /** Unix ms */
     createdAt: number;
     editedAt: number | null;
     deleted: boolean;
+}
+
+/** The Discord server's own emoji and stickers, for the web's pickers. */
+export interface ChatExpressions {
+    emojis: ChatEmoji[];
+    stickers: ChatSticker[];
+}
+
+/** A card for a link to a runner, fixer, crew or gig in a message. What Discord's preview of the link shows. */
+export interface ChatLinkCard {
+    path: string;
+    title: string;
+    description: string;
+    image: string | null;
 }
 
 export interface ChatMessagePage {

@@ -115,6 +115,13 @@ Desktop has a tab on the right with the latest chats, and the chat for the page 
 
 **In Discord**, each chat gets a private thread in the DM channel picked on **Settings**. Crews and started gigs have theirs from the start; direct and group chats get theirs with their first message. The bot posts web messages through a webhook as the character (name and picture). When a player types in a thread, the bot deletes it and posts it as their character. Pictures come across; a message with other files stays as typed, so the files aren't lost. The first time a player with more than one character types in a thread, the bot asks which character it is and remembers. Right-click a message, **Apps**, for **Edit message** and **Delete message**. Thread names start with their kind: 💬 direct, 👥 group, 🛡️ crew, 📋 gig.
 
+**Emoji, stickers, mentions and links** work both ways (`src/shared/chat-text.ts`):
+
+- **Custom emoji**: the server's emoji, typed in Discord, show as pictures on the web (other servers' too). On the web, the smiley button or typing `:name:` puts them in.
+- **Stickers**: from Discord, they show on the web. On the web, the smiley button's Stickers tab sends one of the server's. Webhooks can't send real stickers, so in the thread a sticker shows as its picture. Discord's own animated (Lottie) stickers show by name on the web.
+- **Mentions**: typing `@` on the web suggests the chat's characters. In the thread, a mention of a character pings their player; characters who aren't in the chat are only named, so nobody is pulled into a private thread. A Discord ping of a player shows on the web as their character in that chat (the one they speak as, if they have several there), or their only active character if none of theirs is in it.
+- **Links**: links in messages can be clicked on the web. Typing `#` suggests runners, fixers, crews and gigs to link. Links to their pages get a card under the message on the web and in the thread (the same as the link's preview), up to three per message.
+
 The bot pins a post in the DM channel explaining it. With Manage Channels and Manage Roles there, it also sets the channel's permissions itself: the edgerunner, fixer and admin roles can see it and talk in their threads but not post in the channel or make threads, and nobody else sees it. After time offline it catches up both ways: what players typed in threads meanwhile comes across, and web messages that didn't reach Discord are posted.
 
 ## News

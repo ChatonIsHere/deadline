@@ -52,6 +52,22 @@ export class LinkPreviewService {
         }
     }
 
+    /**
+     * The preview of a runner's, fixer's, crew's or gig's page ("/runners/rook"), or null for any
+     * other path or one that can't be shown. Chats show these as cards, on the web and Discord.
+     */
+    async card(path: string): Promise<(Found & { kind: string }) | null> {
+        const [, kind, ref] = /^\/(gigs|runners|fixers|crews)\/([^/]+)\/?$/.exec(path) ?? [];
+        if (!kind) return null;
+        try {
+            const found = await this.find(kind, decodeURIComponent(ref));
+            return found && { ...found, kind };
+        } catch (err) {
+            if (!(err instanceof NotFoundException)) this.logger.warn(`No card for ${path}: ${(err as Error).message}`);
+            return null;
+        }
+    }
+
     private find(kind: string, ref: string): Promise<Found | null> {
         if (kind === 'gigs') return this.gig(ref);
         if (kind === 'crews') return this.crew(ref);

@@ -1,0 +1,163 @@
+import { type ChatSticker, emojiUrl, stickerUrl } from '@shared/chat-text';
+import type { ChatRunner } from '@shared/schemas';
+import { Fragment, type ReactNode, useMemo } from 'react';
+import { Link } from 'react-router';
+import { useChatCard, useRunners } from '@/lib/api';
+import { cn } from '@/lib/utils';
+
+// A chat message's words on the web: Discord's custom emoji as pictures, mentions of characters
+// as links to them, links clickable, and cards under it for links to runners, fixers, crews and
+// gigs. See shared/chat-text.ts for how they're stored.
+
+const TOKEN_RE = /<(a?):(\w{2,32}):(\d{15,25})>|<@r:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})>|(https?:\/\/[^\s<>]+)/gi;
+/** A board page that gets a card */
+const CARD_PATH_RE = /^\/(runners|fixers|crews|gigs)\/[\w%-]+$/;
+/** Emoji alone (up to this many) show big, as on Discord */
+const JUMBO_MAX = 27;
+const UNICODE_EMOJI_RE = /\p{Extended_Pictographic}(\p{Emoji_Modifier}|\u{FE0F}|\u{200D}\p{Extended_Pictographic})*/gu;
+
+export const profilePath = (r: Pick<ChatRunner, 'isNpc' | 'slug' | 'fixerSlug'>) => (r.isNpc ? `/fixers/${r.fixerSlug ?? r.slug}` : `/runners/${r.slug}`);
+
+/** A link's path on this board, or null for anywhere else. */
+function boardPath(url: string): string | null {
+    try {
+        const u = new URL(url);
+        return u.origin === window.location.origin ? `${u.pathname}${u.search}${u.hash}` : null;
+    } catch {
+        return null;
+    }
+}
+
+/** Mentioned characters: the chat's own, or anyone's from the runner list. */
+function useMentioned(members: ChatRunner[]) {
+    const { data: runners } = useRunners();
+    return useMemo(() => {
+        const map = new Map<string, { handle: string; path: string }>();
+        for (const r of runners ?? []) map.set(r.id, { handle: r.handle, path: `/runners/${r.slug}` });
+        for (const m of members) map.set(m.id, { handle: m.handle, path: profilePath(m) });
+        return map;
+    }, [members, runners]);
+}
+
+/** Handles for decodeText, from the chat and the runner list. */
+export function useHandleOf(members: ChatRunner[]) {
+    const mentioned = useMentioned(members);
+    return (id: string) => mentioned.get(id)?.handle;
+}
+
+export function MessageBody({ body, members, after }: { body: string; members: ChatRunner[]; after?: ReactNode }) {
+    const mentioned = useMentioned(members);
+    const jumbo = useMemo(() => {
+        const customs = body.match(/<a?:\w{2,32}:\d{15,25}>/g)?.length ?? 0;
+        const rest = body.replace(/<a?:\w{2,32}:\d{15,25}>/g, '');
+        const unicode = rest.match(UNICODE_EMOJI_RE)?.length ?? 0;
+        return customs + unicode > 0 && customs + unicode <= JUMBO_MAX && !rest.replace(UNICODE_EMOJI_RE, '').trim();
+    }, [body]);
+
+    const parts: ReactNode[] = [];
+    const cards: string[] = [];
+    let at = 0;
+    for (const m of body.matchAll(TOKEN_RE)) {
+        const index = m.index ?? 0;
+        if (index > at) parts.push(body.slice(at, index));
+        const [whole, animated, name, emojiId, runnerId, url] = m;
+        let end = index + whole.length;
+        if (emojiId) {
+            parts.push(
+                <img
+                    key={index}
+                    src={emojiUrl({ id: emojiId, animated: !!animated }, jumbo ? 96 : 48)}
+                    alt={`:${name}:`}
+                    title={`:${name}:`}
+                    className={cn('inline-block object-contain align-bottom', jumbo ? 'size-12' : 'size-[1.375em]')}
+                />,
+            );
+        } else if (runnerId) {
+            const who = mentioned.get(runnerId.toLowerCase());
+            parts.push(
+                who ? (
+                    <Link key={index} to={who.path} className="bg-accent/15 px-0.5 text-accent hover:underline">
+                        @{who.handle}
+                    </Link>
+                ) : (
+                    <span key={index} className="bg-muted px-0.5 text-muted-foreground">
+                        @someone
+                    </span>
+                ),
+            );
+        } else if (url) {
+            // Full stops and brackets after a link are the sentence's
+            const trimmed = url.replace(/[.,!?;:)\]'"]+$/, '');
+            end = index + trimmed.length;
+            const path = boardPath(trimmed);
+            if (path && CARD_PATH_RE.test(path) && cards.length < 3 && !cards.includes(path)) cards.push(path);
+            parts.push(
+                path ? (
+                    <Link key={index} to={path} className="text-accent underline-offset-2 hover:underline">
+                        {trimmed}
+                    </Link>
+                ) : (
+                    <a key={index} href={trimmed} target="_blank" rel="noreferrer" className="text-accent underline-offset-2 hover:underline">
+                        {trimmed}
+                    </a>
+                ),
+            );
+        }
+        at = end;
+    }
+    if (at < body.length) parts.push(body.slice(at));
+
+    return (
+        <>
+            {body && (
+                <p className={cn('break-words whitespace-pre-wrap', jumbo ? 'text-4xl leading-tight' : 'text-sm')}>
+                    {parts.map((p, i) => (
+                        <Fragment key={i}>{p}</Fragment>
+                    ))}
+                    {after}
+                </p>
+            )}
+            {cards.length > 0 && (
+                <div className="mt-1 flex flex-col gap-1.5">
+                    {cards.map((path) => (
+                        <LinkCard key={path} path={path} />
+                    ))}
+                </div>
+            )}
+        </>
+    );
+}
+
+/** What a link to a runner, fixer, crew or gig shows: its picture, name and a line or two. */
+function LinkCard({ path }: { path: string }) {
+    const { data: card } = useChatCard(path);
+    if (!card) return null;
+    return (
+        <Link to={card.path} className="cut-frame flex max-w-md gap-3 p-2.5 [--cut:8px] hover:[--frame:var(--color-primary)]">
+            {card.image && <img src={card.image} alt="" loading="lazy" className="cut size-14 shrink-0 object-cover [--cut:6px]" />}
+            <span className="min-w-0">
+                <span className="block truncate font-display text-primary">{card.title}</span>
+                {card.description && <span className="line-clamp-3 text-xs whitespace-pre-line text-muted-foreground">{card.description}</span>}
+            </span>
+        </Link>
+    );
+}
+
+/** A message's stickers. Lottie ones (Discord's own animated set) can't be drawn here, so they show by name. */
+export function Stickers({ stickers }: { stickers: ChatSticker[] }) {
+    if (!stickers.length) return null;
+    return (
+        <div className="mt-1 flex flex-wrap gap-2">
+            {stickers.map((s) => {
+                const url = stickerUrl(s);
+                return url ? (
+                    <img key={s.id} src={url} alt={s.name} title={s.name} loading="lazy" className="size-40 object-contain" />
+                ) : (
+                    <span key={s.id} className="cut bg-muted px-2 py-1 text-xs text-muted-foreground [--cut:4px]">
+                        🏷️ {s.name}
+                    </span>
+                );
+            })}
+        </div>
+    );
+}

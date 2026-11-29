@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
     type AnyThreadChannel,
@@ -18,12 +18,15 @@ import {
 import { Context, type ContextOf, On, Once } from 'necord';
 import { CacheService } from '../cache/cache.service';
 import { config } from '../config';
-import { type Actor, type ChatRelay, type ChatRow, ChatsService, type MessageRow, speakable } from '../chats/chats.service';
+import { type Actor, type ChatRelay, type ChatRow, ChatsService, type MessageRow, speakable, stickersOf } from '../chats/chats.service';
 import { LibraryService } from '../library/library.service';
+import { LinkPreviewService } from '../link-preview/link-preview.service';
 import { LiveService } from '../live/live.service';
 import { SettingsService } from '../settings/settings.service';
+import { boardLinks, type ChatSticker, encodeText, MENTION_RE, mentionToken, stickerUrl } from '../shared/chat-text';
 import { MAX_UPLOAD, plainFile, thumbFile } from '../shared/images';
-import { MAX_MESSAGE, type Me, type TypingEvent } from '../shared/schemas';
+import { type ChatExpressions, type ChatLinkCard, MAX_MESSAGE, type Me, type TypingEvent } from '../shared/schemas';
+import { SITE } from './colours';
 import { StorageService } from '../storage/storage.service';
 import { chatIntroMessage, INTRO_FOOTER } from './chat-messages';
 import { MembersService } from './members.service';
@@ -44,6 +47,7 @@ export interface Pending {
     userId: string;
     body: string;
     imageIds: string[];
+    stickers?: ChatSticker[];
 }
 export const pendingKey = (token: string) => `chat-pending:${token}`;
 
@@ -126,6 +130,8 @@ export class ChatRelayService implements ChatRelay {
         private readonly storage: StorageService,
         private readonly cache: CacheService,
         private readonly live: LiveService,
+        /** Cards for links in messages. Left out in tests that don't need it. */
+        @Optional() private readonly previews?: LinkPreviewService,
     ) {
         chats.attachRelay(this);
         settings.onSave((next, before) => {
@@ -271,7 +277,7 @@ export class ChatRelayService implements ChatRelay {
         });
     }
 
-    posted(chat: ChatRow, message: MessageRow) {
+    posted(chat: ChatRow, message: MessageRow, quiet = false) {
         return this.queue(chat.id, async () => {
             if (message.discordMessageId) return;
             const thread = await this.ensureThread(chat);
@@ -284,13 +290,18 @@ export class ChatRelayService implements ChatRelay {
                 const file = await this.library.attachment(plainFile(image.imageId));
                 if (file) files.push(file);
             }
+            const { content, users, embeds } = await this.toDiscord(chat, message.body);
+            const stickers = await this.stickerFiles(stickersOf(message.stickers));
+            const words = [content, ...stickers.names.map((n) => `*${n}*`)].filter(Boolean).join('\n');
             const sent = await webhook.send({
                 threadId: thread.id,
                 username: hookName(message.runner.handle),
                 avatarURL: message.runner.imageId ? this.storage.url(thumbFile(message.runner.imageId)) : undefined,
-                content: message.body || undefined,
-                files,
-                allowedMentions: { parse: [] },
+                content: words || undefined,
+                embeds,
+                files: [...files, ...stickers.files],
+                // Pings for the players of characters it mentions, unless they had them from the thread already
+                allowedMentions: { parse: [], users: quiet ? [] : users },
             });
             await this.chats.setDiscordMessage(message.id, sent.id);
         });
@@ -309,7 +320,8 @@ export class ChatRelayService implements ChatRelay {
         return this.queue(chat.id, async () => {
             const webhook = await this.webhook();
             if (!webhook || !chat.threadId || !message.discordMessageId) return;
-            await webhook.editMessage(message.discordMessageId, { threadId: chat.threadId, content: message.body }).catch((err) => {
+            const { content, embeds } = await this.toDiscord(chat, message.body);
+            await webhook.editMessage(message.discordMessageId, { threadId: chat.threadId, content, embeds, allowedMentions: { parse: [] } }).catch((err) => {
                 if (!isGone(err)) throw err;
             });
         });
@@ -392,8 +404,10 @@ export class ChatRelayService implements ChatRelay {
             if (id) imageIds.push(id);
         }
         const notes = others.map((a) => `📎 ${a.name}`);
-        const body = [message.content, ...notes].filter(Boolean).join('\n').slice(0, MAX_MESSAGE);
-        if (!body && !imageIds.length) return;
+        const body = [await this.fromDiscord(chat, message.content), ...notes].filter(Boolean).join('\n').slice(0, MAX_MESSAGE);
+        const stickers: ChatSticker[] = [...(message.stickers?.values() ?? [])].map((s) => ({ id: s.id, name: s.name, format: s.format }));
+        if (!body && !imageIds.length && !stickers.length) return;
+        const sending = { body, imageIds, stickers, kept: keep ? message.id : undefined, sentAt };
 
         const voice = await this.chats.voice(chat.id, user.id);
         const runnerId = options.length === 1 ? options[0].id : options.find((r) => r.id === voice)?.id;
@@ -401,18 +415,147 @@ export class ChatRelayService implements ChatRelay {
 
         if (!runnerId) {
             // Held until they pick who's speaking. Messages kept for their files go in as their first character.
-            if (keep || sentAt) return this.sendFrom(user, chat.id, options[0].id, body, imageIds, keep ? message.id : undefined, sentAt);
+            if (keep || sentAt) return this.sendFrom(user, chat.id, options[0].id, sending);
             const token = randomUUID();
-            await this.cache.set(pendingKey(token), { chatId: chat.id, userId: user.id, body, imageIds } satisfies Pending, PENDING_SECONDS);
+            await this.cache.set(pendingKey(token), { chatId: chat.id, userId: user.id, body, imageIds, stickers } satisfies Pending, PENDING_SECONDS);
             await this.prompt(message.channel as AnyThreadChannel, user.id, token, options);
             return;
         }
-        await this.sendFrom(user, chat.id, runnerId, body, imageIds, keep ? message.id : undefined, sentAt);
+        await this.sendFrom(user, chat.id, runnerId, sending);
     }
 
-    /** Sends as a character. With `kept`, the player's own message stays as the Discord copy. */
-    async sendFrom(user: Actor, chatId: string, runnerId: string, body: string, imageIds: string[], kept?: string, sentAt?: Date) {
-        return this.chats.send(user, chatId, { asRunnerId: runnerId, body, imageIds }, { discordMessageId: kept, sentAt });
+    /**
+     * Sends from the thread as a character. With `kept`, the player's own message stays as the
+     * Discord copy. Whoever it mentions was pinged by the player's own message, so not again.
+     */
+    async sendFrom(user: Actor, chatId: string, runnerId: string, m: { body: string; imageIds: string[]; stickers?: ChatSticker[]; kept?: string; sentAt?: Date }) {
+        return this.chats.send(
+            user,
+            chatId,
+            { asRunnerId: runnerId, body: m.body, imageIds: m.imageIds, stickerIds: [] },
+            { discordMessageId: m.kept, sentAt: m.sentAt, stickers: m.stickers, quiet: true },
+        );
+    }
+
+    // Emoji, stickers, mentions and links
+
+    /** The Discord server, from what the bot already has. */
+    private guild() {
+        const id = this.settings.get().guildId;
+        return id ? (this.client.guilds?.cache.get(id) ?? null) : null;
+    }
+
+    /** The server's own emoji and stickers, for the web's pickers. */
+    expressions(): ChatExpressions {
+        const guild = this.guild();
+        if (!guild) return { emojis: [], stickers: [] };
+        const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name);
+        return {
+            emojis: [...guild.emojis.cache.values()].flatMap((e) => (e.available !== false && e.name ? [{ id: e.id, name: e.name, animated: !!e.animated }] : [])).sort(byName),
+            stickers: [...guild.stickers.cache.values()].filter((s) => s.available !== false).map((s) => ({ id: s.id, name: s.name, format: s.format })).sort(byName),
+        };
+    }
+
+    /** The server's stickers by ID. Unknown ones are left out. */
+    stickers(ids: string[]): ChatSticker[] {
+        const all = new Map(this.expressions().stickers.map((s) => [s.id, s]));
+        return ids.flatMap((id) => all.get(id) ?? []);
+    }
+
+    /**
+     * Text typed in Discord, in stored form. A ping of a player becomes their character in the
+     * chat (the one they speak as, if they have several there), or their only active character
+     * if none of theirs is in it; roles and channels become their names. "@Handle" and ":name:"
+     * work as they do on the web.
+     */
+    async fromDiscord(chat: ChatRow, text: string): Promise<string> {
+        if (!text) return '';
+        const guild = this.guild();
+        let out = text;
+        for (const userId of new Set([...text.matchAll(/<@!?(\d{15,25})>/g)].map((m) => m[1]))) {
+            const theirs = chat.members.filter((m) => m.runner.ownerId === userId).map((m) => m.runner);
+            const pool = theirs.some((r) => r.status === 'active') ? theirs.filter((r) => r.status === 'active') : theirs;
+            let pick: { id: string } | undefined = pool[0];
+            if (pool.length > 1) {
+                const voice = await this.chats.voice(chat.id, userId);
+                pick = pool.find((r) => r.id === voice) ?? pool[0];
+            }
+            if (!pick) {
+                const active = await this.chats.activeRunners(userId);
+                if (active.length === 1) pick = active[0];
+            }
+            const name = guild?.members.cache.get(userId)?.displayName;
+            out = out.replace(new RegExp(`<@!?${userId}>`, 'g'), pick ? mentionToken(pick.id) : `@${name ?? 'someone'}`);
+        }
+        out = out
+            .replace(/<@&(\d+)>/g, (_, id: string) => `@${guild?.roles.cache.get(id)?.name ?? 'role'}`)
+            .replace(/<#(\d+)>/g, (_, id: string) => `#${guild?.channels.cache.get(id)?.name ?? 'channel'}`)
+            .replace(/<\/([\w -]+):\d+>/g, '/$1');
+        return encodeText(
+            out,
+            chat.members.map((m) => ({ id: m.runnerId, handle: m.runner.handle })),
+            this.expressions().emojis,
+        );
+    }
+
+    /**
+     * Stored text for the thread. Mentions of characters in the chat ping their players; anyone
+     * else is just named, so nobody gets pulled into a private thread. Links to runners, fixers,
+     * crews and gigs get cards in place of Discord's own previews.
+     */
+    private async toDiscord(chat: ChatRow, body: string) {
+        const handleOf = await this.chats.handles(body, chat);
+        const owners = new Map(chat.members.map((m) => [m.runnerId, m.runner.ownerId]));
+        const users = new Set<string>();
+        let content = body.replace(MENTION_RE, (_, raw: string) => {
+            const id = raw.toLowerCase();
+            const owner = owners.get(id);
+            if (owner) {
+                users.add(owner);
+                return `<@${owner}>`;
+            }
+            return `**@${handleOf(id) ?? 'someone'}**`;
+        });
+        const embeds = [];
+        for (const card of await this.cards(body)) {
+            const url = `${config.PUBLIC_URL}${card.path}`;
+            // The card does the showing, so Discord's own preview of the link stays off
+            content = content.split(`<${url}>`).join(url).split(url).join(`<${url}>`);
+            embeds.push({
+                color: card.kind === 'fixers' ? SITE.cyan : card.kind === 'crews' ? SITE.red : SITE.yellow,
+                title: card.title,
+                url,
+                description: card.description || undefined,
+                ...(card.image ? (card.large ? { image: { url: card.image } } : { thumbnail: { url: card.image } }) : {}),
+            });
+        }
+        return { content, users: [...users], embeds };
+    }
+
+    /** Cards for the first few links in a message to runners, fixers, crews and gigs. */
+    async cards(body: string): Promise<(ChatLinkCard & { kind: string; large?: boolean })[]> {
+        const cards = [];
+        for (const path of boardLinks(body, config.PUBLIC_URL)) {
+            const card = await this.previews?.card(path);
+            if (card) cards.push({ path, kind: card.kind, title: card.title, description: card.description, image: card.image, large: card.large });
+        }
+        return cards;
+    }
+
+    /** Stickers as files for the webhook, which can't send real ones. Lottie ones can't be drawn, so they go by name. */
+    private async stickerFiles(stickers: ChatSticker[]) {
+        const files: { attachment: Buffer; name: string }[] = [];
+        const names: string[] = [];
+        for (const s of stickers) {
+            const url = stickerUrl(s, 320);
+            const res = url ? await fetch(url).catch(() => null) : null;
+            if (!url || !res?.ok) {
+                names.push(s.name);
+                continue;
+            }
+            files.push({ attachment: Buffer.from(await res.arrayBuffer()), name: `${s.name.replace(/[^\w-]+/g, '_') || 'sticker'}.${url.includes('.gif') ? 'gif' : 'png'}` });
+        }
+        return { files, names };
     }
 
     /** A chat message deleted on Discord (by a mod, say) is deleted on the web too. */

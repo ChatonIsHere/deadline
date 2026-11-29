@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ChatMessagePage, ChatRunner, ChatSummary, CrewInvite, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
+import type { ChatExpressions, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewInvite, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
 import { toast } from 'sonner';
 import { reloadKeepingDrafts, useAllowNextNavigation } from '@/lib/unsaved';
@@ -101,6 +101,11 @@ export const useChatMessages = (id: string, poll = false) =>
         staleTime: Infinity,
         refetchInterval: poll ? 10_000 : false,
     });
+/** The Discord server's emoji and stickers, for the composer. */
+export const useChatExpressions = () => useQuery({ queryKey: ['chat-expressions'], queryFn: () => api<ChatExpressions>('/api/chats/expressions'), staleTime: 10 * 60_000 });
+/** The card for a link to a runner, fixer, crew or gig in a message. Null for anything else. */
+export const useChatCard = (path: string) =>
+    useQuery({ queryKey: ['chat-card', path], queryFn: () => api<ChatLinkCard | null>(`/api/chats/card?path=${encodeURIComponent(path)}`), staleTime: 5 * 60_000 });
 /** Who you can start chats as, or message. Under 'runners' so it follows changes to them. */
 export const useChatCharacters = (side: 'as' | 'to') => useQuery({ queryKey: ['runners', 'chat', side], queryFn: () => api<ChatRunner[]>(`/api/chats/characters?side=${side}`) });
 

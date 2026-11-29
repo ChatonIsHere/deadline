@@ -11,13 +11,31 @@ import {
     renameChatInput,
     runnerRefInput,
 } from '../shared/schemas';
+import { ChatRelayService } from '../discord/chat-relay.service';
+import { config } from '../config';
 import { ZodPipe } from '../zod.pipe';
 import { ChatsService } from './chats.service';
 
 @Controller('api/chats')
 @UseGuards(AuthGuard)
 export class ChatsController {
-    constructor(private readonly chats: ChatsService) {}
+    constructor(
+        private readonly chats: ChatsService,
+        private readonly relay: ChatRelayService,
+    ) {}
+
+    /** The Discord server's own emoji and stickers, for the composer's pickers. */
+    @Get('expressions')
+    expressions() {
+        return this.relay.expressions();
+    }
+
+    /** Cards for links to runners, fixers, crews and gigs in a message: ?path=/runners/rook */
+    @Get('card')
+    async card(@Query('path') path = '') {
+        const [card] = await this.relay.cards(`${config.PUBLIC_URL}${path}`);
+        return card ? { path: card.path, title: card.title, description: card.description, image: card.image } : null;
+    }
 
     /** Newest first. Archived ones (finished gigs, gone crews) with ?archived=1. */
     @Get()
@@ -65,7 +83,7 @@ export class ChatsController {
 
     @Post(':id/messages')
     send(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(chatMessageInput)) body: ChatMessageInput) {
-        return this.chats.send(user, id, body);
+        return this.chats.send(user, id, body, { stickers: this.relay.stickers(body.stickerIds) });
     }
 
     @Patch(':id/messages/:messageId')

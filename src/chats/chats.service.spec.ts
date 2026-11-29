@@ -83,7 +83,7 @@ describe('ChatsService', () => {
 
     const addRunner = async (ownerId: string | null, handle: string, role = 'Solo') =>
         (ids[handle] = (await prisma.runner.create({ data: { ownerId, handle, role, slug: toSlug(handle) } })).id);
-    const say = (user: Me, chatId: string, as: string, body = 'hey choom') => chats.send(user, chatId, { asRunnerId: ids[as], body, imageIds: [] });
+    const say = (user: Me, chatId: string, as: string, body = 'hey choom') => chats.send(user, chatId, { asRunnerId: ids[as], body, imageIds: [], stickerIds: [] });
 
     beforeEach(async () => {
         await settle();

@@ -3,13 +3,14 @@ import { ApplicationFlags, GatewayIntentBits } from 'discord.js';
 import { config } from '../config';
 
 /**
- * What the bot listens to. Message Content (the words of messages typed in chats' threads)
+ * What the bot listens to. GuildExpressions keeps the server's emoji and stickers current for
+ * chats. Message Content (the words of messages typed in chats' threads)
  * is privileged: logging in asking for it without it turned on in the developer portal fails,
  * and the bot would never start. So the app's settings are checked first, and without it
  * chats still work from the web; typed Discord messages just don't come across.
  */
 export async function botIntents(): Promise<GatewayIntentBits[]> {
-    const intents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildMessageTyping];
+    const intents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildMessageTyping, GatewayIntentBits.GuildExpressions];
     const logger = new Logger('Intents');
     try {
         const res = await fetch('https://discord.com/api/v10/applications/@me', { headers: { Authorization: `Bot ${config.DISCORD_TOKEN}` } });

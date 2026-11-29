@@ -1,3 +1,4 @@
+import { decodeText } from '@shared/chat-text';
 import type { ChatEvent, ChatSummary } from '@shared/schemas';
 import { MAX_CHAT_NAME, MAX_CHAT_RECIPIENTS } from '@shared/schemas';
 import { MessageSquarePlus } from 'lucide-react';
@@ -303,7 +304,7 @@ export function useChatToasts() {
         if (pathname === chatPath(event.chatId)) return;
         if (chats?.find((c) => c.id === event.chatId)?.watching) return;
         toast(event.title, {
-            description: `${m.runner.handle}: ${m.body || '📷 picture'}`.slice(0, 160),
+            description: `${m.runner.handle}: ${decodeText(m.body, (id) => chats?.flatMap((c) => c.members).find((r) => r.id === id)?.handle).trim() || (m.stickers.length ? `🏷️ ${m.stickers[0].name}` : '📷 picture')}`.slice(0, 160),
             action: { label: 'Open', onClick: () => navigate(chatPath(event.chatId)) },
         });
     });

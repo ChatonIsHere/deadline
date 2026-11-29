@@ -9,6 +9,7 @@ import type { LiveService } from '../live/live.service';
 import type { SettingsService } from '../settings/settings.service';
 import type { Me } from '../shared/schemas';
 import type { StorageService } from '../storage/storage.service';
+import { mentionToken } from '../shared/chat-text';
 import { ChatRelayService, hookName, type Pending, pendingKey, threadName } from './chat-relay.service';
 import type { MembersService } from './members.service';
 
@@ -38,6 +39,7 @@ describe('ChatRelayService', () => {
     let chat: ChatRow | null;
     let voice: string | null;
     let sent: { user: string; runner: string; body: string; kept?: string }[];
+    let lastOptions: { stickers?: unknown[]; quiet?: boolean } = {};
     let threadPosts: string[];
 
     /** A message typed in the thread. */
@@ -76,10 +78,12 @@ describe('ChatRelayService', () => {
             attachRelay: () => {},
             byThread: async (id: string) => (chat?.threadId === id ? chat : null),
             voice: async () => voice,
-            send: async (user: Me, _chatId: string, input: { asRunnerId: string; body: string }, opts: { discordMessageId?: string } = {}) => {
+            send: async (user: Me, _chatId: string, input: { asRunnerId: string; body: string }, opts: { discordMessageId?: string; stickers?: unknown[]; quiet?: boolean } = {}) => {
                 sent.push({ user: user.id, runner: input.asRunnerId, body: input.body, kept: opts.discordMessageId });
+                lastOptions = opts;
                 return { id: 'm1' };
             },
+            activeRunners: async (userId: string) => (userId === '100000000000000003' ? [{ id: 'cass' }] : []),
             audience: () => [],
         } as unknown as ChatsService;
         const members = { me: async (id: string) => people.find((p) => p.id === id) ?? null } as unknown as MembersService;
@@ -135,7 +139,7 @@ describe('ChatRelayService', () => {
         });
         await receive(message);
         const pending = await cache.get<Pending>(pendingKey(token));
-        assert.deepEqual(pending, { chatId: 'chat', userId: 'a', body: 'held', imageIds: [] });
+        assert.deepEqual(pending, { chatId: 'chat', userId: 'a', body: 'held', imageIds: [], stickers: [] });
     });
 
     it('keeps a message with files other than pictures, recorded under the character', async () => {
@@ -170,6 +174,25 @@ describe('ChatRelayService', () => {
         assert.equal(after, 'seen');
         assert.deepEqual(sent.map((s) => s.body), ['first', 'second']);
         assert.deepEqual(times, [at(1), at(5)]);
+    });
+
+    it('turns pings of players into their characters', async () => {
+        const [b, c, d] = ['100000000000000002', '100000000000000003', '100000000000000004'];
+        chat = chatWith(runner('vex', 'a'), runner('nyx', b), runner('kade', b));
+        voice = 'kade';
+        // b speaks as kade here; c has no one in the chat but one active character; d has none
+        await receive(typed('a', `hey <@${b}>, <@!${c}> and <@${d}>`));
+        assert.equal(sent[0].body, `hey ${mentionToken('kade')}, ${mentionToken('cass')} and @someone`);
+        // The player's own message pinged them already
+        assert.equal(lastOptions.quiet, true);
+    });
+
+    it('takes a sticker on its own', async () => {
+        const stickers = new Collection([['900000000000000001', { id: '900000000000000001', name: 'wave', format: 1 }]]);
+        const message = typed('a', '', { stickers });
+        await receive(message);
+        assert.equal(message.deleted, true);
+        assert.deepEqual(lastOptions.stickers, [{ id: '900000000000000001', name: 'wave', format: 1 }]);
     });
 
     it('names webhooks and threads within Discord’s rules', () => {

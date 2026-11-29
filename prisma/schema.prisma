@@ -607,6 +607,8 @@ model ChatMessage {
   /// Who wrote it: the runner's player, or an admin speaking as an NPC or fixer
   sentBy           String    @map("sent_by")
   body             String
+  /// Discord stickers sent with it: [{ id, name, format }] (shared/chat-text.ts)
+  stickers         Json      @default("[]")
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   editedAt         DateTime? @map("edited_at") @db.Timestamptz(3)
   /// Deleted messages keep their place, without their words or pictures
