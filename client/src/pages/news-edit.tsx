@@ -134,7 +134,7 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
                     </div>
                     <label className="flex cursor-pointer items-center gap-2">
                         <input type="checkbox" checked={form.breaking} onChange={(e) => set({ breaking: e.target.checked })} className="size-4 cursor-pointer accent-[var(--color-primary)]" />
-                        <span>Breaking news: runs in the ticker, and the tabloid says so</span>
+                        <span>Breaking news: runs in the ticker for a while after it's published (Settings), and the tabloid says so</span>
                     </label>
                 </Card>
 

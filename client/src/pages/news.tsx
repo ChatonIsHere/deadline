@@ -137,7 +137,7 @@ function SectionNav() {
 /** The red bar: breaking stories scrolling past, or a quiet night. */
 function Ticker() {
     const { data } = useNews();
-    const breaking = (data ?? []).filter((a) => a.published && a.breaking).slice(0, 5);
+    const breaking = (data ?? []).filter((a) => a.inTicker).slice(0, 5);
     // Twice over, so it scrolls round without a gap
     const items = breaking.length ? [...breaking, ...breaking] : [];
     return (

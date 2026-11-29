@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import type { NewsArticle, NewsBox } from '@prisma/client';
 import { LibraryService } from '../library/library.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
 import { plainFile } from '../shared/images';
 import { type Me, type NewsArticleView, type NewsBoxStyle, type NewsInput, type NewsSection, type NewsSummary } from '../shared/schemas';
 import { gigRefPrefix, isUuid, newsRef } from '../shared/slug';
@@ -38,7 +39,15 @@ export class NewsService {
         private readonly prisma: PrismaService,
         private readonly library: LibraryService,
         private readonly storage: StorageService,
+        private readonly settings: SettingsService,
     ) {}
+
+    /** Whether a story is in the breaking news ticker: breaking, published, and within the time limit. */
+    private inTicker(row: NewsArticle, now = Date.now()): boolean {
+        if (!row.breaking || !row.publishedAt) return false;
+        const hours = this.settings.get().breakingHours;
+        return !hours || now - row.publishedAt.getTime() < hours * 3_600_000;
+    }
 
     /** Newest first. Admins get drafts too, at the top. */
     async list(user: Me): Promise<NewsSummary[]> {
@@ -46,7 +55,7 @@ export class NewsService {
             where: user.isAdmin ? {} : { publishedAt: { not: null } },
             orderBy: [{ publishedAt: { sort: 'desc', nulls: 'first' } }, { createdAt: 'desc' }],
         });
-        return rows.map(summary);
+        return rows.map((row) => summary(row, this.inTicker(row)));
     }
 
     /** An article's ID from its link ("9c1e0b7a-cyberpsycho-on-the-loose") or UUID. */
@@ -67,7 +76,7 @@ export class NewsService {
         const row = await this.prisma.newsArticle.findUnique({ where: { id: await this.resolve(ref) }, include: { boxes: { orderBy: { position: 'asc' } } } });
         // Drafts don't exist for players
         if (!row || (!row.publishedAt && !user.isAdmin)) throw new NotFoundException('No such article.');
-        return view(row);
+        return view(row, this.inTicker(row));
     }
 
     async create(user: Me, input: NewsInput): Promise<NewsArticleView> {
@@ -143,7 +152,7 @@ const fields = (input: NewsInput) => ({
 
 const boxes = (input: NewsInput) => input.boxes.map((b, position) => ({ position, style: b.style, title: b.title, body: b.body, imageId: b.imageId }));
 
-function summary(row: NewsArticle): NewsSummary {
+function summary(row: NewsArticle, inTicker: boolean): NewsSummary {
     return {
         id: row.id,
         ref: newsRef(row),
@@ -154,6 +163,7 @@ function summary(row: NewsArticle): NewsSummary {
         byline: row.byline,
         imageId: row.imageId,
         breaking: row.breaking,
+        inTicker,
         published: !!row.publishedAt,
         publishedAt: row.publishedAt?.getTime() ?? null,
         updatedAt: row.updatedAt.getTime(),
@@ -161,9 +171,9 @@ function summary(row: NewsArticle): NewsSummary {
     };
 }
 
-function view(row: NewsArticle & { boxes: NewsBox[] }): NewsArticleView {
+function view(row: NewsArticle & { boxes: NewsBox[] }, inTicker: boolean): NewsArticleView {
     return {
-        ...summary(row),
+        ...summary(row, inTicker),
         tagline: row.tagline,
         body: row.body,
         imageCaption: row.imageCaption,

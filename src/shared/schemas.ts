@@ -371,6 +371,8 @@ export const settingsInput = z.object({
     maxSignups: z.number().int().min(0).max(50),
     /** Text channel where each chat gets a private thread */
     dmChannelId: snowflake,
+    /** Hours a breaking news story stays in the ticker after it's published. 0 is until it's unticked. */
+    breakingHours: z.number().int().min(0).max(720),
 });
 export type Settings = z.infer<typeof settingsInput>;
 
@@ -864,6 +866,8 @@ export interface NewsSummary {
     byline: string;
     imageId: string | null;
     breaking: boolean;
+    /** Breaking, published, and not yet past the ticker's time limit (Settings) */
+    inTicker: boolean;
     published: boolean;
     /** Unix ms. Null for a draft. */
     publishedAt: number | null;

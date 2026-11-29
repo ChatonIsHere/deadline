@@ -206,6 +206,24 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                             </p>
                         </div>
                     </Card>
+
+                    <Card className="space-y-4">
+                        <CardTitle>News</CardTitle>
+                        <div>
+                            <Label htmlFor="breaking-hours">Breaking news stays in the ticker (hours)</Label>
+                            <Input
+                                id="breaking-hours"
+                                type="number"
+                                min={0}
+                                max={720}
+                                value={form.breakingHours}
+                                aria-invalid={invalid.has('breakingHours') || undefined}
+                                onChange={(e) => set({ breakingHours: Number(e.target.value) })}
+                            />
+                            {invalid.has('breakingHours') && <p className="mt-1 text-xs text-destructive">Whole hours, 0 to 720.</p>}
+                            <p className="mt-1 text-xs text-muted-foreground">Counted from when the story was published. It stays marked breaking on the tabloid. 0 keeps it there until it's unticked.</p>
+                        </div>
+                    </Card>
                 </div>
 
                 <div className="space-y-5">

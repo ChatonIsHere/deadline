@@ -18,6 +18,7 @@ const EMPTY: Settings = {
     runnerRoles: CORE_ROLES,
     maxSignups: 0,
     dmChannelId: null,
+    breakingHours: 24,
 };
 
 /**
@@ -66,7 +67,7 @@ export class SettingsService implements OnModuleInit {
                 if (roleId && !roles.some((r) => r.id === roleId)) throw new BadRequestException('That role is not in this server.');
             }
         } else {
-            next = { ...EMPTY, reminderHours: next.reminderHours, confirmHours: next.confirmHours, runnerRoles: next.runnerRoles, maxSignups: next.maxSignups };
+            next = { ...EMPTY, reminderHours: next.reminderHours, confirmHours: next.confirmHours, runnerRoles: next.runnerRoles, maxSignups: next.maxSignups, breakingHours: next.breakingHours };
         }
 
         // Fixer always stays: it's what makes a runner a fixer

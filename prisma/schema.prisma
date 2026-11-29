@@ -80,6 +80,8 @@ model Settings {
   maxSignups       Int     @default(0) @map("max_signups")
   /// Text channel where each chat gets a private thread, mirrored both ways
   dmChannelId      String? @map("dm_channel_id")
+  /// How long a breaking news story stays in the ticker after it's published. 0 is until it's unticked.
+  breakingHours    Int     @default(24) @map("breaking_hours")
 
   @@map("settings")
 }

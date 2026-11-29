@@ -117,7 +117,7 @@ The bot pins a post in the DM channel explaining it. With Manage Channels and Ma
 **Night City Today** (`/news`) is the campaign's news site, its own page outside the board's terminal, with a link back. Everyone signed in reads it; admins write the stories (**New article** on the site, or `/news/new`).
 
 - A story has a headline, subheadline, an optional tagline strip (parts split by `|`), a section (it lights up in the paper's nav and the site's sections filter by it), a desk shown as the kicker, a byline, a markdown body, a picture with a caption, and up to six boxes: a panel, a red panel or a quote, each with an optional picture.
-- Stories are drafts (admins only) until published. Publishing keeps the first date it went out; unpublishing makes it a draft again. Breaking stories scroll in the red ticker.
+- Stories are drafts (admins only) until published. Publishing keeps the first date it went out; unpublishing makes it a draft again. Breaking stories scroll in the red ticker for 24 hours after they're published (**Settings**, 0 for until they're unticked), and stay marked breaking on the tabloid.
 - Dates show as in-game dates on Night City's clock. Most of the site's nav, the search and the footer links are set dressing.
 - **Export tabloid** (on a story, or in the editor) saves a printed front page as a PNG, 1024px wide at 2x. It's drawn in the browser, so pictures for it come from this server (`/api/news/pictures/<id>`, public like the pictures themselves) rather than the bucket.
 - Fonts: Anton, Oswald and Roboto Condensed (SIL Open Font License), from Fontsource.
