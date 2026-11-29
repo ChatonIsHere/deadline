@@ -2,12 +2,13 @@ import { NavLink } from 'react-router';
 import { cn } from '@/lib/utils';
 
 const TABS = [
-    { to: '/settings', label: 'General' },
-    { to: '/settings/library', label: 'Image library' },
+    { to: '/admin/settings', label: 'Settings' },
+    { to: '/admin/library', label: 'Image library' },
+    { to: '/admin/availability', label: 'Player availability' },
 ];
 
-/** The heading and tabs shared by the admin pages under Settings. */
-export function SettingsTabs() {
+/** The tabs along the top of the Admin pages. */
+export function AdminTabs() {
     return (
         <div className="mb-5">
             {/* Bottom line as an inset shadow so the tabs sit on it without hanging over (which made a scrollbar) */}

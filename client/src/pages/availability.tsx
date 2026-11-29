@@ -4,6 +4,7 @@ import { PinOff } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
 import { Heatmap } from '@/components/availability';
+import { AdminTabs } from '@/components/admin-tabs';
 import { Avatar, Loading, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -99,73 +100,76 @@ export function AvailabilityPage() {
     const busy = cell ? placed.filter((_, i) => !cell.free.includes(i)) : [];
 
     return (
-        <div className="space-y-5">
-            <TagInput id="availability-filter" options={tags} value={selected} onChange={setSelected} placeholder="Everyone. Type a crew, gig or player to narrow it..." />
+        <div className="flex flex-col xl:flex-1">
+            <AdminTabs />
+            <div className="space-y-5 xl:my-auto">
+                <TagInput id="availability-filter" options={tags} value={selected} onChange={setSelected} placeholder="Everyone. Type a crew, gig or player to narrow it..." />
 
-            <div className="grid gap-5 lg:grid-cols-[1fr_18rem] 3xl:grid-cols-[1fr_24rem]">
-                <Card className="space-y-3">
-                    <CardTitle help="everyone's usual week on your clock. each hour is the next time it comes round, so clock changes coming up this week, in any country, are placed right.">
-                        Usual week
-                    </CardTitle>
-                    <p className="text-xs text-muted-foreground">
-                        Your time ({tz}, {zoneOffset(tz)}). Numbers are how many are free; outlined hours suit everyone shown.
-                    </p>
-                    {!everyone ? <Loading>pulling schedules...</Loading> : <Heatmap cells={cells} total={placed.length} hovered={hovered} pinned={pinned} onHover={setHovered} onPin={pin} />}
-                </Card>
+                <div className="grid gap-5 lg:grid-cols-[1fr_18rem] 3xl:grid-cols-[1fr_24rem]">
+                    <Card className="space-y-3">
+                        <CardTitle help="everyone's usual week on your clock. each hour is the next time it comes round, so clock changes coming up this week, in any country, are placed right.">
+                            Usual week
+                        </CardTitle>
+                        <p className="text-xs text-muted-foreground">
+                            Your time ({tz}, {zoneOffset(tz)}). Numbers are how many are free; outlined hours suit everyone shown.
+                        </p>
+                        {!everyone ? <Loading>pulling schedules...</Loading> : <Heatmap cells={cells} total={placed.length} hovered={hovered} pinned={pinned} onHover={setHovered} onPin={pin} />}
+                    </Card>
 
-                {/* Wider screens: exactly as tall as the table, so pointing at hours never moves anything. Long lists scroll inside. */}
-                <div className="lg:relative">
-                    <div className="flex flex-col gap-5 lg:absolute lg:inset-0">
-                        <Card className="flex flex-col space-y-3 lg:min-h-0 lg:flex-1">
-                            <div className="flex items-start gap-2">
-                                <div className="min-w-0 flex-1">
-                                    {/* The real date it next falls on. A skipped hour has no time that day, so it keeps the plain label. */}
-                                    <CardTitle className="mb-0">
-                                        {picked === null || !cell ? 'Pick an hour' : cell.skipped ? `${DAYS[Math.floor(picked / 24)]} ${pad(picked % 24)}:00` : formatSession(cell.start, tz)}
-                                    </CardTitle>
-                                    {cell && !cell.skipped && (
-                                        <p className="text-xs text-muted-foreground">
-                                            Next one, {daysAway(cell.start, tz)}
-                                            {pinned !== null && ' · pinned'}
-                                        </p>
+                    {/* Wider screens: exactly as tall as the table, so pointing at hours never moves anything. Long lists scroll inside. */}
+                    <div className="lg:relative">
+                        <div className="flex flex-col gap-5 lg:absolute lg:inset-0">
+                            <Card className="flex flex-col space-y-3 lg:min-h-0 lg:flex-1">
+                                <div className="flex items-start gap-2">
+                                    <div className="min-w-0 flex-1">
+                                        {/* The real date it next falls on. A skipped hour has no time that day, so it keeps the plain label. */}
+                                        <CardTitle className="mb-0">
+                                            {picked === null || !cell ? 'Pick an hour' : cell.skipped ? `${DAYS[Math.floor(picked / 24)]} ${pad(picked % 24)}:00` : formatSession(cell.start, tz)}
+                                        </CardTitle>
+                                        {cell && !cell.skipped && (
+                                            <p className="text-xs text-muted-foreground">
+                                                Next one, {daysAway(cell.start, tz)}
+                                                {pinned !== null && ' · pinned'}
+                                            </p>
+                                        )}
+                                    </div>
+                                    {pinned !== null && (
+                                        <Button variant="ghost" size="icon" className="size-7 shrink-0" title="Let go (Esc)" aria-label="Unpin this hour" onClick={() => setPinned(null)}>
+                                            <PinOff className="size-4" />
+                                        </Button>
                                     )}
                                 </div>
-                                {pinned !== null && (
-                                    <Button variant="ghost" size="icon" className="size-7 shrink-0" title="Let go (Esc)" aria-label="Unpin this hour" onClick={() => setPinned(null)}>
-                                        <PinOff className="size-4" />
-                                    </Button>
-                                )}
-                            </div>
-                            <div className="space-y-3 [scrollbar-width:thin] lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-                                {!cell ? (
-                                    <Say>point at an hour to see who's free. click one to keep it here.</Say>
-                                ) : cell.skipped ? (
-                                    <Say>your clocks skip this hour this week.</Say>
-                                ) : (
-                                    <>
-                                        <p>
-                                            <span className="text-primary">{free.length}</span> of {placed.length} free
-                                        </p>
-                                        <People title="Free" people={free} at={cell.start} />
-                                        <People title="Busy" people={busy} at={cell.start} muted />
-                                    </>
-                                )}
-                            </div>
-                        </Card>
-
-                        {unset.length > 0 && (
-                            <Card className="flex shrink-0 flex-col space-y-3 lg:max-h-[40%]">
-                                <CardTitle help="they haven't picked a timezone or marked any hours yet, so they're not counted.">Not set</CardTitle>
-                                <ul className="space-y-2 [scrollbar-width:thin] lg:min-h-0 lg:overflow-y-auto">
-                                    {unset.map((p) => (
-                                        <li key={p.member.id} className="flex items-center gap-2">
-                                            <Avatar member={p.member} />
-                                            <span className="truncate">{p.member.name}</span>
-                                        </li>
-                                    ))}
-                                </ul>
+                                <div className="space-y-3 [scrollbar-width:thin] lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+                                    {!cell ? (
+                                        <Say>point at an hour to see who's free. click one to keep it here.</Say>
+                                    ) : cell.skipped ? (
+                                        <Say>your clocks skip this hour this week.</Say>
+                                    ) : (
+                                        <>
+                                            <p>
+                                                <span className="text-primary">{free.length}</span> of {placed.length} free
+                                            </p>
+                                            <People title="Free" people={free} at={cell.start} />
+                                            <People title="Busy" people={busy} at={cell.start} muted />
+                                        </>
+                                    )}
+                                </div>
                             </Card>
-                        )}
+
+                            {unset.length > 0 && (
+                                <Card className="flex shrink-0 flex-col space-y-3 lg:max-h-[40%]">
+                                    <CardTitle help="they haven't picked a timezone or marked any hours yet, so they're not counted.">Not set</CardTitle>
+                                    <ul className="space-y-2 [scrollbar-width:thin] lg:min-h-0 lg:overflow-y-auto">
+                                        {unset.map((p) => (
+                                            <li key={p.member.id} className="flex items-center gap-2">
+                                                <Avatar member={p.member} />
+                                                <span className="truncate">{p.member.name}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </Card>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>

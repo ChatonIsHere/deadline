@@ -2,7 +2,7 @@ import { type BotProfile, FIXER_ROLE, type GuildOptions, type Option, type Setti
 import { useQuery } from '@tanstack/react-query';
 import { type ComponentProps, type FormEvent, useState } from 'react';
 import { Loading, Say } from '@/components/common';
-import { SettingsTabs } from '@/components/settings-tabs';
+import { AdminTabs } from '@/components/admin-tabs';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
@@ -27,7 +27,7 @@ export function SettingsPage() {
     if (!me.isAdmin) return <Say>admins only.</Say>;
     return (
         <div className="flex flex-col xl:flex-1">
-            <SettingsTabs />
+            <AdminTabs />
             {data ? (
                 <div className="grid items-start gap-5 xl:my-auto xl:grid-cols-3">
                     <ConfigForm view={data} isOwner={me.isOwner} />

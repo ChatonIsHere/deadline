@@ -10,6 +10,10 @@ Gig board for a Cyberpunk RED campaign. Fixers and admins post gigs on the web, 
 - Records are keyed by UUID
 - Web UI: React 19, Vite, Tailwind 4, shadcn-style components, served by the same Nest app
 
+## Admin
+
+The **Admin** page (`/admin`) has three tabs: **Settings** (`/admin/settings`), **Image library** (`/admin/library`) and **Player availability** (`/admin/availability`). The old `/settings`, `/settings/library`, `/library` and `/availability` addresses send you on to them, keeping any filter.
+
 ## Roles
 
 | Role | Can |
@@ -114,7 +118,7 @@ The bot pins a post in the DM channel explaining it. With Manage Channels and Ma
 
 ## News
 
-**Night City Today** (`/news`) is the campaign's news site, its own page outside the board's terminal, with a link back. Everyone signed in reads it; admins write the stories (**New article** on the site, or `/news/new`).
+**Night City Today** (**News** in the channels, `/news`) is the campaign's news site. On desktop it opens as a window inside the board, filling the space between the channel tab, the chats tab and the prompt bar, with its sections listed under News in the channel tab. On phones it fills the page between the prompt bar and the channel bar, with its own section bar pinned to the top. Everyone signed in reads it; admins write the stories (**New story** in its address bar, or `/news/new`).
 
 - A story has a headline, subheadline, an optional tagline strip (parts split by `|`), a section (it lights up in the paper's nav and the site's sections filter by it), a desk shown as the kicker, a byline, a markdown body, a picture with a caption, and up to six boxes: a panel, a red panel or a quote, each with an optional picture.
 - Stories are drafts (admins only) until published. Publishing keeps the first date it went out; unpublishing makes it a draft again. Breaking stories scroll in the red ticker for 24 hours after they're published (**Settings**, 0 for until they're unticked), and stay marked breaking on the tabloid.
@@ -128,7 +132,7 @@ The bot pins a post in the DM channel explaining it. With Manage Channels and Ma
 - The in-game date is Night City's date plus 51 years. Night City keeps Pacific time (`America/Los_Angeles`): the books never name a zone, but it's on the California coast.
 - Everyone's first visit runs setup: at least one runner (admins can skip), a timezone, and reminders on or off. Their usual week comes last and can wait.
 - Players mark the hours they can usually play on the **Me** page, on their own clock. It's stored as hours of the week (0 is Monday 00:00) with their timezone.
-- Admins get an **Availability** page: a heatmap of everyone's usual week on the admin's clock, with no dates shown. Each hour is the next time it comes round, and each player's hours are read on their own clock at that moment, so clock changes coming up in the week land right for every country. In a half-hour zone both halves of an hour have to be free.
+- Admins get a **Player availability** tab on the **Admin** page: a heatmap of everyone's usual week on the admin's clock, with no dates shown. Each hour is the next time it comes round, and each player's hours are read on their own clock at that moment, so clock changes coming up in the week land right for every country. In a half-hour zone both halves of an hour have to be free.
 - The filter takes any mix of crews, live gigs (everyone signed up or interested, reserves too) and players. Nothing picked shows everyone. The gig page's session card links to it with that gig picked.
 
 ## Completing a gig
@@ -215,7 +219,7 @@ Server, forum and roles live in the database and are set on **Settings**.
 
 Every gig has a picture, framed in the board's colours. There are six frame variants (`src/library/frame.ts`), the same shape with the colours and lengths moved around; each picture always gets the same one. Outside the frame's cut edge the picture is transparent, so it sits on any Discord theme. Each picture is stored as WebP in a few versions: plain, framed with a margin for Discord, framed to the edge for the web, and a small thumb (pickers, grids, avatars) and medium copy (gig cards) of the web one. They're built on upload, and on startup for anything missing. A fixer can upload one (a crop tool opens first: drag and zoom to pick the part to keep, or use it as is and the middle is taken), or it's picked from the library: the location's region first, then its district, then the general pool.
 
-Admins manage the library under **Settings > Image library**. Night City's 2077 districts are seeded on first start. The general pool starts with the photos in `assets/pool` (see its `CREDITS.md`).
+Admins manage the library under **Admin > Image library**. Night City's 2077 districts are seeded on first start. The general pool starts with the photos in `assets/pool` (see its `CREDITS.md`).
 
 Pictures are stored under `images/<id>/` and linked straight from the bucket (`<endpoint>/<bucket>/images/...`), like the api's avatars: they're only character art and location shots, so the objects are public. They go up with one-year cache headers; a changed picture always gets a new file name, since names carry the frame version or a hash. The web app reads the bucket's address from `/api/config` when it loads. Locally, without S3, they're kept in `./data/objects` and served at `/images/`; with S3 that route only redirects to the bucket.
 

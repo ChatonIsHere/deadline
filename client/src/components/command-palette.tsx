@@ -43,12 +43,13 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         { to: '/runners', label: 'Runners' },
         { to: '/fixers', label: 'Fixers' },
         { to: '/crews', label: 'Crews' },
+        { to: '/news', label: 'News' },
         { to: '/me', label: 'Me' },
-        ...(me.isAdmin ? [{ to: '/availability', label: 'Availability' }, { to: '/settings', label: 'Settings' }, { to: '/settings/library', label: 'Image library' }] : []),
+        ...(me.isAdmin ? [{ to: '/admin/settings', label: 'Settings' }, { to: '/admin/library', label: 'Image library' }, { to: '/admin/availability', label: 'Player availability' }] : []),
         ...(canCreateGig(me) ? [{ to: '/gigs/new', label: 'New gig' }] : []),
         { to: '/runners/new', label: 'New runner' },
         ...(canCreateCrew(me) ? [{ to: '/crews/new', label: 'Register a crew' }] : []),
-        ...(me.isAdmin ? [{ to: '/fixers/new', label: 'New NPC fixer' }] : []),
+        ...(me.isAdmin ? [{ to: '/fixers/new', label: 'New NPC fixer' }, { to: '/news/new', label: 'New news story' }] : []),
     ];
     // Live gigs first, finished ones after
     const live = (s: string) => s === 'open' || s === 'closed' || s === 'pending' || s === 'draft';

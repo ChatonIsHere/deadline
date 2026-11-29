@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { ConfirmButton, Loading, Say } from '@/components/common';
-import { SettingsTabs } from '@/components/settings-tabs';
+import { AdminTabs } from '@/components/admin-tabs';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
@@ -24,7 +24,7 @@ export function LibraryPage() {
 
     return (
         <div className="flex flex-col xl:flex-1">
-            <SettingsTabs />
+            <AdminTabs />
             <div className="space-y-8 xl:my-auto">
                 <Say>gig pictures. a gig gets one from its region, then its district, then the general pool.</Say>
 

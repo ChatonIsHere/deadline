@@ -1,16 +1,15 @@
 import type { NewsArticleView, NewsSummary } from '@shared/schemas';
-import { ArrowLeft, ChevronRight, Download, Home, Pencil, Plus, Radio, Rss, Search, Tv } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
-import { Link, Navigate, NavLink, Outlet, useParams, useSearchParams } from 'react-router';
+import { ChevronRight, Download, Home, Pencil, Plus, Radio, Rss, Search, Tv } from 'lucide-react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { Loading } from '@/components/common';
 import { exportTabloid, kicker, newsDate, SECTION_LABELS, SITE_SECTIONS, SiteArticle, timeAgo, Wordmark } from '@/components/news';
-import { artPreviewUrl, artThumbUrl, plainImageUrl, useMe, useNews, useNewsArticle } from '@/lib/api';
-import { useLiveUpdates } from '@/lib/live';
+import { artPreviewUrl, artThumbUrl, plainImageUrl, useMe, useNews, useNewsArticle, useUser } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
-// Night City Today: the campaign's news site, its own page outside the board's terminal. Most
-// of its links are set dressing and go nowhere; the sections filter the front page.
+// Night City Today: the campaign's news site, in a window of its own inside the board. Most of
+// its links are set dressing and go nowhere; the sections filter the front page.
 
 /** A button in the site's style: red, or outlined. */
 function SiteButton({ children, onClick, to, outline = false, disabled = false }: { children: ReactNode; onClick?: () => void; to?: string; outline?: boolean; disabled?: boolean }) {
@@ -51,36 +50,49 @@ export function ExportButton({ article, outline = true }: { article: Parameters<
     );
 }
 
-/** The site: signed in only, like the board. */
+/**
+ * The site, as a window inside the board. Desktop: it fills the space between the channel tab,
+ * the chats tab and the prompt bar, and scrolls inside itself; its sections are in the channel
+ * tab, under News. Phones: it fills the page between the prompt bar and the channel bar, with
+ * its own section bar pinned to the top as it scrolls.
+ */
 export function NewsSite() {
-    const { data: me, isPending, isError } = useMe();
-    useLiveUpdates(!!me);
-    if (isError) return <Navigate to="/login" replace />;
-    if (isPending) return <Loading className="p-6">tuning in to night city today...</Loading>;
-    if (me.needsSetup) return <Navigate to="/setup" replace />;
+    const me = useUser();
+    const { pathname, search } = useLocation();
+    const scroller = useRef<HTMLDivElement>(null);
+    // A new page or section starts at the top: the window's own scroll on desktop, the board's page
+    // on phones. Braces: scrollTo can return a promise.
+    useEffect(() => {
+        scroller.current?.scrollTo(0, 0);
+        scroller.current?.parentElement?.parentElement?.scrollTo(0, 0);
+    }, [pathname, search]);
+    const address = `net://nightcity.today${pathname.replace(/^\/news/, '')}${search}`;
 
     return (
-        // A column the height of the screen at least, so the footer sits at the bottom of a short page
-        <div className="flex min-h-dvh flex-col bg-[#07080c] font-paper text-neutral-200">
-            {/* The way back to the board, in its own colours */}
-            <div className="flex h-9 items-center gap-4 border-b border-primary/30 bg-background px-4 font-mono text-xs md:px-6">
-                <Link to="/gigs" className="flex items-center gap-1.5 text-primary hover:underline">
-                    <ArrowLeft className="size-3.5" /> DEADLINE
-                </Link>
-                <span className="hidden text-muted-foreground sm:inline">net://nightcity.today</span>
+        <div className="flex flex-1 flex-col bg-[#07080c] font-paper text-neutral-200 xl:fixed xl:top-4 xl:right-56 xl:bottom-16 xl:left-56 xl:z-20 xl:border-2 xl:border-primary/40 xl:shadow-[0_0_48px_rgb(0_0_0/0.7)]">
+            {/* The window's address bar */}
+            <div className="flex h-8 shrink-0 items-center gap-3 border-b border-primary/30 bg-background px-3 font-mono text-xs">
+                <span className="hidden shrink-0 gap-1.5 xl:flex" aria-hidden>
+                    <i className="size-2.5 bg-primary" />
+                    <i className="size-2.5 bg-accent" />
+                    <i className="size-2.5 bg-role" />
+                </span>
+                <span className="min-w-0 truncate text-muted-foreground">{address}</span>
                 {me.isAdmin && (
-                    <Link to="/news/new" className="ml-auto flex items-center gap-1.5 text-primary hover:underline">
-                        <Plus className="size-3.5" /> NEW ARTICLE
+                    <Link to="/news/new" className="ml-auto flex shrink-0 items-center gap-1.5 text-primary hover:underline">
+                        <Plus className="size-3.5" /> NEW STORY
                     </Link>
                 )}
             </div>
-            <Masthead />
-            <SectionNav />
-            <Ticker />
-            <main className="mx-auto w-full max-w-[90rem] flex-1 px-4 py-6 md:px-6">
-                <Outlet />
-            </main>
-            <SiteFooter />
+            <div ref={scroller} className="flex flex-1 flex-col xl:min-h-0 xl:overflow-y-auto">
+                <Masthead />
+                <SectionNav />
+                <Ticker />
+                <main className="mx-auto w-full max-w-[90rem] flex-1 px-4 py-6 md:px-6">
+                    <Outlet />
+                </main>
+                <SiteFooter />
+            </div>
         </div>
     );
 }
@@ -97,9 +109,9 @@ function Masthead() {
         >
             {/* A wash of neon over the photo */}
             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-fuchsia-900/10 to-sky-900/25 mix-blend-screen" />
-            <div className="relative mx-auto flex max-w-[90rem] items-end justify-between gap-4 px-4 py-6 md:px-6 md:py-9">
+            <div className="relative mx-auto flex max-w-[90rem] items-end justify-between gap-4 px-4 py-4 md:px-6 md:py-8">
                 <Link to="/news" aria-label="Night City Today home">
-                    <Wordmark className="text-5xl sm:text-6xl md:text-7xl" />
+                    <Wordmark className="text-[2.6rem] sm:text-6xl md:text-7xl" />
                 </Link>
                 <p className="hidden font-label text-xl font-semibold tracking-wide text-white uppercase italic drop-shadow md:block">Real news. Right now.</p>
             </div>
@@ -112,7 +124,8 @@ function SectionNav() {
     const section = params.get('section');
     const item = 'flex shrink-0 items-center px-4 font-label text-[15px] font-semibold tracking-wider uppercase';
     return (
-        <nav className="border-b border-white/10 bg-[#0d0f15]">
+        // Phones: pinned to the top as the page scrolls. Desktop: the sections are in the channel tab instead.
+        <nav className="sticky top-0 z-10 border-b border-white/10 bg-[#0d0f15] xl:hidden">
             <div className="mx-auto flex h-11 max-w-[90rem] items-stretch overflow-x-auto px-2 md:px-4">
                 <NavLink to="/news" end aria-label="Home" className={cn(item, 'px-3 text-white hover:bg-white/5')}>
                     <Home className="size-5" />
@@ -171,7 +184,7 @@ function SiteFooter() {
         <footer className="mt-10 border-t border-white/10 bg-[#0b0c11]">
             <div className="mx-auto flex max-w-[90rem] flex-wrap items-center gap-x-8 gap-y-4 px-4 py-6 md:px-6">
                 <Wordmark className="text-3xl" />
-                <nav className="flex flex-wrap gap-x-4 gap-y-1 font-paper text-sm text-neutral-300">
+                <nav className="hidden flex-wrap gap-x-4 gap-y-1 font-paper text-sm text-neutral-300 sm:flex">
                     {links.map((l, i) => (
                         // Set dressing
                         <span key={l} className={cn('cursor-pointer hover:text-white', i > 0 && 'border-l border-white/15 pl-4')}>

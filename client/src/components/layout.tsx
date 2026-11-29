@@ -1,10 +1,11 @@
 import { canCreateCrew, canCreateGig } from '@shared/permissions';
 import { Plus } from 'lucide-react';
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
-import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Fragment, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ChatTab, UnreadBadge, useChatToasts, useUnreadCount } from '@/components/chat';
 import { CommandPalette } from '@/components/command-palette';
 import { Avatar, Loading, Say } from '@/components/common';
+import { SECTION_LABELS, SITE_SECTIONS } from '@/components/news';
 import { Button } from '@/components/ui/button';
 import { api, isOutdated, useCrew, useGig, useMe, useRunner, useSettings } from '@/lib/api';
 import { useLiveUpdates } from '@/lib/live';
@@ -20,16 +21,19 @@ export const logout = async () => {
 function SetupReminder() {
     const { data } = useSettings();
     const { pathname } = useLocation();
-    if (!data || pathname.startsWith('/settings') || (data.settings.guildId && data.settings.forumId)) return null;
+    if (!data || pathname.startsWith('/admin/settings') || (data.settings.guildId && data.settings.forumId)) return null;
     return (
         <div className="cut-frame mb-6 flex flex-wrap items-center gap-3 p-4 [--frame:var(--color-primary)]">
             <Say className="flex-1">not configured. pick a server and a gig forum before posting gigs.</Say>
             <Button asChild size="sm">
-                <Link to="/settings">Settings</Link>
+                <Link to="/admin/settings">Settings</Link>
             </Button>
         </div>
     );
 }
+
+/** Night City Today's own pages (not its editor), which show as a window rather than a page. */
+export const isNewsSite = (pathname: string) => /^\/news(\/(?!new\/?$)[^/]+)?\/?$/.test(pathname);
 
 /** Where someone can be before they've finished first-time setup. */
 const SETUP_PATHS = ['/setup', '/runners/new'];
@@ -107,13 +111,10 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
         { to: '/runners', label: 'Runners', short: 'RNS' },
         { to: '/fixers', label: 'Fixers', short: 'FIX' },
         { to: '/crews', label: 'Crews', short: 'CRW' },
+        { to: '/news', label: 'News', short: 'NWS' },
         { to: '/messages', label: 'Messages', short: 'MSG', badge: unread },
-        ...(me.isAdmin
-            ? [
-                  { to: '/availability', label: 'Availability', short: 'AVL' },
-                  { to: '/settings', label: 'Settings', short: 'SET' },
-              ]
-            : []),
+        // Settings, the picture library and player availability, as tabs
+        ...(me.isAdmin ? [{ to: '/admin', label: 'Admin', short: 'ADM' }] : []),
     ];
 
     // The corner + makes whatever the list page shows. Nowhere else.
@@ -140,16 +141,23 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col xl:min-h-screen">
                 <div ref={scroller} className="flex min-h-0 flex-1 flex-col overflow-y-auto xl:overflow-visible">
-                    {/* Bottom padding keeps content clear of the corner + on phones. Desktop pads evenly, so the page centres on the same line as the channel tab. */}
-                    {/* Desktop: centred on the whole window, and narrow enough to clear the channel tab on the left (13rem tab, then the 2rem padding as a gap). Very wide screens give every page more room. */}
-                    {/* Desktop: pages sit in the middle of the space above the prompt bar, and taller ones start at the top. A page with tabs fills it instead (xl:flex-1), keeping its tab bar up top and centring what's under it. */}
-                    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 pb-24 md:px-8 xl:w-[min(72rem,calc(100%-26rem))] xl:pb-6 3xl:w-[min(96rem,calc(100%-26rem))] 3xl:max-w-[96rem]">
-                        {me.isAdmin && <SetupReminder />}
-                        {/* A page that's only a line from the board (nothing here yet, no such gig) centres it */}
-                        <div className="flex flex-1 flex-col [&>p]:text-center xl:*:my-auto xl:*:w-full">
-                            <Outlet />
-                        </div>
-                    </main>
+                    {/* Night City Today is a window of its own (see NewsSite), not a page in the middle */}
+                    {isNewsSite(pathname) ? (
+                        <Outlet />
+                    ) : (
+                        <>
+                            {/* Bottom padding keeps content clear of the corner + on phones. Desktop pads evenly, so the page centres on the same line as the channel tab. */}
+                            {/* Desktop: centred on the whole window, and narrow enough to clear the channel tab on the left (13rem tab, then the 2rem padding as a gap). Very wide screens give every page more room. */}
+                            {/* Desktop: pages sit in the middle of the space above the prompt bar, and taller ones start at the top. A page with tabs fills it instead (xl:flex-1), keeping its tab bar up top and centring what's under it. */}
+                            <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 pb-24 md:px-8 xl:w-[min(72rem,calc(100%-26rem))] xl:pb-6 3xl:w-[min(96rem,calc(100%-26rem))] 3xl:max-w-[96rem]">
+                                {me.isAdmin && <SetupReminder />}
+                                {/* A page that's only a line from the board (nothing here yet, no such gig) centres it */}
+                                <div className="flex flex-1 flex-col [&>p]:text-center xl:*:my-auto xl:*:w-full">
+                                    <Outlet />
+                                </div>
+                            </main>
+                        </>
+                    )}
                 </div>
                 <PromptBar onOpen={() => setPalette(true)} />
             </div>
@@ -206,24 +214,48 @@ function Rail({ channels }: { channels: Channel[] }) {
             <p className="px-4 pt-5 pb-2 text-xs tracking-widest text-muted-foreground">// CHANNELS</p>
             <nav className="flex flex-col">
                 {channels.map((c, i) => (
-                    <NavLink
-                        key={c.to}
-                        to={c.to}
-                        end={c.to === '/'}
-                        className={({ isActive }) =>
-                            cn(
-                                'flex items-center gap-3 border-l-3 px-4 py-2 font-display tracking-wider uppercase',
-                                isActive ? 'border-primary bg-primary/20 text-primary' : 'border-transparent text-muted-foreground hover:border-primary/60 hover:bg-muted hover:text-foreground',
-                            )
-                        }
-                    >
-                        <span className="w-6 shrink-0 text-xs tabular-nums opacity-60">{channelNo(i + 1)}</span>
-                        {c.label}
-                        <UnreadBadge count={c.badge ?? 0} className="ml-auto" />
-                    </NavLink>
+                    <Fragment key={c.to}>
+                        <NavLink
+                            to={c.to}
+                            end={c.to === '/'}
+                            className={({ isActive }) =>
+                                cn(
+                                    'flex items-center gap-3 border-l-3 px-4 py-2 font-display tracking-wider uppercase',
+                                    isActive ? 'border-primary bg-primary/20 text-primary' : 'border-transparent text-muted-foreground hover:border-primary/60 hover:bg-muted hover:text-foreground',
+                                )
+                            }
+                        >
+                            <span className="w-6 shrink-0 text-xs tabular-nums opacity-60">{channelNo(i + 1)}</span>
+                            {c.label}
+                            <UnreadBadge count={c.badge ?? 0} className="ml-auto" />
+                        </NavLink>
+                        {c.to === '/news' && <NewsSections />}
+                    </Fragment>
                 ))}
             </nav>
         </aside>
+    );
+}
+
+/** On Night City Today's pages, its sections under News in the channel tab: the site's own nav, on desktop. */
+function NewsSections() {
+    const { pathname } = useLocation();
+    const [params] = useSearchParams();
+    if (!isNewsSite(pathname)) return null;
+    const section = pathname === '/news' ? (params.get('section') ?? '') : null;
+    const links = [{ key: '', label: 'Front page' }, ...SITE_SECTIONS.map((s) => ({ key: s, label: SECTION_LABELS[s] }))];
+    return (
+        <div className="flex flex-col pb-1">
+            {links.map((l) => (
+                <Link
+                    key={l.key}
+                    to={l.key ? `/news?section=${l.key}` : '/news'}
+                    className={cn('py-1 pr-4 pl-13 text-xs tracking-wider uppercase', section === l.key ? 'text-primary' : 'text-muted-foreground hover:text-foreground')}
+                >
+                    {l.label}
+                </Link>
+            ))}
+        </div>
     );
 }
 

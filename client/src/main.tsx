@@ -2,7 +2,7 @@ import '@/styles/globals.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, createRoutesFromElements, Navigate, Route } from 'react-router';
+import { createBrowserRouter, createRoutesFromElements, Navigate, Route, useLocation } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { Layout } from '@/components/layout';
 import { Toaster } from '@/components/ui/sonner';
@@ -32,6 +32,12 @@ import { RunnerEdit } from '@/pages/runner-edit';
 import { FixersPage, RunnersPage } from '@/pages/runners';
 import { SettingsPage } from '@/pages/settings';
 
+/** An old address that moved, keeping its query (like /availability?gig=...). */
+function Moved({ to }: { to: string }) {
+    const { search } = useLocation();
+    return <Navigate to={`${to}${search}`} replace />;
+}
+
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000 } } });
 
 // A data router, so a page with unsaved changes can ask before you leave it (lib/unsaved.tsx)
@@ -39,11 +45,6 @@ const router = createBrowserRouter(
     createRoutesFromElements(
         <Route element={<UnsavedChangesGuard />}>
             <Route path="/login" element={<Login />} />
-            {/* Night City Today is its own site, outside the board's terminal */}
-            <Route path="/news" element={<NewsSite />}>
-                <Route index element={<NewsFront />} />
-                <Route path=":id" element={<NewsArticlePage />} />
-            </Route>
             <Route element={<Layout />}>
                 {/* Signed in, the root is the gig list */}
                 <Route index element={<Navigate to="/gigs" replace />} />
@@ -65,22 +66,31 @@ const router = createBrowserRouter(
                 <Route path="crews/new" element={<NewCrewPage />} />
                 <Route path="crews/:id" element={<Crew />} />
                 <Route path="crews/:id/hq" element={<CrewHqPage />} />
+                {/* Night City Today: a window of its own inside the board (see NewsSite) */}
+                <Route path="news" element={<NewsSite />}>
+                    <Route index element={<NewsFront />} />
+                    <Route path=":id" element={<NewsArticlePage />} />
+                </Route>
                 <Route path="news/new" element={<NewsEdit />} />
                 <Route path="news/:id/edit" element={<NewsEdit />} />
                 <Route path="messages" element={<MessagesPage />}>
                     <Route path=":id" element={<ChatPage />} />
                 </Route>
-                <Route path="settings/library" element={<LibraryPage />} />
-                {/* Old /library links */}
-                <Route path="library" element={<Navigate to="/settings/library" replace />} />
+                {/* Admin: settings, the picture library and everyone's availability, as tabs */}
+                <Route path="admin" element={<Navigate to="/admin/settings" replace />} />
+                <Route path="admin/settings" element={<SettingsPage />} />
+                <Route path="admin/library" element={<LibraryPage />} />
+                <Route path="admin/availability" element={<AvailabilityPage />} />
                 <Route path="me" element={<MePage />} />
                 <Route path="setup" element={<SetupPage />} />
-                <Route path="availability" element={<AvailabilityPage />} />
-                <Route path="settings" element={<SettingsPage />} />
-                {/* Used to be tabs of their own */}
-                <Route path="settings/scheduling" element={<Navigate to="/settings" replace />} />
-                <Route path="settings/roles" element={<Navigate to="/settings" replace />} />
-                <Route path="settings/bot" element={<Navigate to="/settings" replace />} />
+                {/* Where these used to be */}
+                <Route path="settings" element={<Moved to="/admin/settings" />} />
+                <Route path="settings/library" element={<Moved to="/admin/library" />} />
+                <Route path="library" element={<Moved to="/admin/library" />} />
+                <Route path="availability" element={<Moved to="/admin/availability" />} />
+                <Route path="settings/scheduling" element={<Moved to="/admin/settings" />} />
+                <Route path="settings/roles" element={<Moved to="/admin/settings" />} />
+                <Route path="settings/bot" element={<Moved to="/admin/settings" />} />
             </Route>
         </Route>,
     ),

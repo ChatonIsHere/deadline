@@ -80,7 +80,7 @@ export function SessionCard({ gig, canSet }: { gig: GigView; canSet: boolean }) 
                     <p className='text-xs text-muted-foreground'>
                         Your time ({tz}, {zoneOffset(tz)}).
                         {start && end && ` Runs about ${duration(start, end)}.`}{' '}
-                        <Link to={`/availability?gig=${gig.ref}`} className='text-accent hover:underline'>
+                        <Link to={`/admin/availability?gig=${gig.ref}`} className='text-accent hover:underline'>
                             Who's free?
                         </Link>
                         {gig.sessionAt && (
