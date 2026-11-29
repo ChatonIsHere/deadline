@@ -118,7 +118,7 @@ The bot pins a post in the DM channel explaining it. With Manage Channels and Ma
 
 ## News
 
-**Night City Today** (**News** in the channels, `/news`) is the campaign's news site. On desktop it opens as a window inside the board, filling the space between the channel tab, the chats tab and the prompt bar, with its sections listed under News in the channel tab. On phones it fills the page between the prompt bar and the channel bar, with its own section bar pinned to the top. Everyone signed in reads it; admins write the stories (**New story** in its address bar, or `/news/new`).
+**Night City Today** (**News** in the channels, `/news`) is the campaign's news site. On desktop it opens as a window inside the board, filling the space between the channel tab, the chats tab and the prompt bar, On phones it fills the page between the prompt bar and the channel bar. Its section bar stays pinned to the top as it scrolls. Everyone signed in reads it; admins write the stories (**New story** in its address bar, or `/news/new`).
 
 - A story has a headline, subheadline, an optional tagline strip (parts split by `|`), a section (it lights up in the paper's nav and the site's sections filter by it), a desk shown as the kicker, a byline, a markdown body, a picture with a caption, and up to six boxes: a panel, a red panel or a quote, each with an optional picture.
 - Stories are drafts (admins only) until published. Publishing keeps the first date it went out; unpublishing makes it a draft again. Breaking stories scroll in the red ticker for 24 hours after they're published (**Settings**, 0 for until they're unticked), and stay marked breaking on the tabloid.

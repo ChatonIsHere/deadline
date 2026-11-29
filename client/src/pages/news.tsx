@@ -52,9 +52,9 @@ export function ExportButton({ article, outline = true }: { article: Parameters<
 
 /**
  * The site, as a window inside the board. Desktop: it fills the space between the channel tab,
- * the chats tab and the prompt bar, and scrolls inside itself; its sections are in the channel
- * tab, under News. Phones: it fills the page between the prompt bar and the channel bar, with
- * its own section bar pinned to the top as it scrolls.
+ * the chats tab and the prompt bar, and scrolls inside itself. Phones: it fills the page between
+ * the prompt bar and the channel bar. Either way its section bar stays pinned to the top as it
+ * scrolls, like a news site's.
  */
 export function NewsSite() {
     const me = useUser();
@@ -124,8 +124,8 @@ function SectionNav() {
     const section = params.get('section');
     const item = 'flex shrink-0 items-center px-4 font-label text-[15px] font-semibold tracking-wider uppercase';
     return (
-        // Phones: pinned to the top as the page scrolls. Desktop: the sections are in the channel tab instead.
-        <nav className="sticky top-0 z-10 border-b border-white/10 bg-[#0d0f15] xl:hidden">
+        // Pinned to the top as the page scrolls
+        <nav className="sticky top-0 z-10 border-b border-white/10 bg-[#0d0f15]">
             <div className="mx-auto flex h-11 max-w-[90rem] items-stretch overflow-x-auto px-2 md:px-4">
                 <NavLink to="/news" end aria-label="Home" className={cn(item, 'px-3 text-white hover:bg-white/5')}>
                     <Home className="size-5" />

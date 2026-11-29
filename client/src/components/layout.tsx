@@ -1,11 +1,10 @@
 import { canCreateCrew, canCreateGig } from '@shared/permissions';
 import { Plus } from 'lucide-react';
-import { Fragment, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
-import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { ChatTab, UnreadBadge, useChatToasts, useUnreadCount } from '@/components/chat';
 import { CommandPalette } from '@/components/command-palette';
 import { Avatar, Loading, Say } from '@/components/common';
-import { SECTION_LABELS, SITE_SECTIONS } from '@/components/news';
 import { Button } from '@/components/ui/button';
 import { api, isOutdated, useCrew, useGig, useMe, useRunner, useSettings } from '@/lib/api';
 import { useLiveUpdates } from '@/lib/live';
@@ -214,48 +213,24 @@ function Rail({ channels }: { channels: Channel[] }) {
             <p className="px-4 pt-5 pb-2 text-xs tracking-widest text-muted-foreground">// CHANNELS</p>
             <nav className="flex flex-col">
                 {channels.map((c, i) => (
-                    <Fragment key={c.to}>
-                        <NavLink
-                            to={c.to}
-                            end={c.to === '/'}
-                            className={({ isActive }) =>
-                                cn(
-                                    'flex items-center gap-3 border-l-3 px-4 py-2 font-display tracking-wider uppercase',
-                                    isActive ? 'border-primary bg-primary/20 text-primary' : 'border-transparent text-muted-foreground hover:border-primary/60 hover:bg-muted hover:text-foreground',
-                                )
-                            }
-                        >
-                            <span className="w-6 shrink-0 text-xs tabular-nums opacity-60">{channelNo(i + 1)}</span>
-                            {c.label}
-                            <UnreadBadge count={c.badge ?? 0} className="ml-auto" />
-                        </NavLink>
-                        {c.to === '/news' && <NewsSections />}
-                    </Fragment>
+                    <NavLink
+                        key={c.to}
+                        to={c.to}
+                        end={c.to === '/'}
+                        className={({ isActive }) =>
+                            cn(
+                                'flex items-center gap-3 border-l-3 px-4 py-2 font-display tracking-wider uppercase',
+                                isActive ? 'border-primary bg-primary/20 text-primary' : 'border-transparent text-muted-foreground hover:border-primary/60 hover:bg-muted hover:text-foreground',
+                            )
+                        }
+                    >
+                        <span className="w-6 shrink-0 text-xs tabular-nums opacity-60">{channelNo(i + 1)}</span>
+                        {c.label}
+                        <UnreadBadge count={c.badge ?? 0} className="ml-auto" />
+                    </NavLink>
                 ))}
             </nav>
         </aside>
-    );
-}
-
-/** On Night City Today's pages, its sections under News in the channel tab: the site's own nav, on desktop. */
-function NewsSections() {
-    const { pathname } = useLocation();
-    const [params] = useSearchParams();
-    if (!isNewsSite(pathname)) return null;
-    const section = pathname === '/news' ? (params.get('section') ?? '') : null;
-    const links = [{ key: '', label: 'Front page' }, ...SITE_SECTIONS.map((s) => ({ key: s, label: SECTION_LABELS[s] }))];
-    return (
-        <div className="flex flex-col pb-1">
-            {links.map((l) => (
-                <Link
-                    key={l.key}
-                    to={l.key ? `/news?section=${l.key}` : '/news'}
-                    className={cn('py-1 pr-4 pl-13 text-xs tracking-wider uppercase', section === l.key ? 'text-primary' : 'text-muted-foreground hover:text-foreground')}
-                >
-                    {l.label}
-                </Link>
-            ))}
-        </div>
     );
 }
 
