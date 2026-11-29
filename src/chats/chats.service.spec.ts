@@ -172,8 +172,18 @@ describe('ChatsService', () => {
             await assert.rejects(say(c, chat.id, 'c'), /No such chat/);
             await assert.rejects(say(a, chat.id, 'b'), /can't speak as that/);
             assert.deepEqual((await chats.list(c)).length, 0);
-            // Admins don't read players' own chats
-            await assert.rejects(chats.get(admin, chat.id), /No such chat/);
+            // Players' own chats aren't in admins' Messages, only in All chats, to read
+            assert.equal((await chats.list(admin)).length, 0);
+            await say(a, chat.id, 'a', 'just us');
+            const [all] = await chats.everything(admin);
+            assert.equal(all.id, chat.id);
+            assert.equal(all.overseen, true);
+            assert.equal(all.unread, 0);
+            assert.deepEqual(all.speakable, []);
+            assert.equal((await chats.messages(admin, chat.id)).messages[0].body, 'just us');
+            await assert.rejects(chats.setNotify(admin, chat.id, true), /No such chat/);
+            await assert.rejects(chats.everything(a), /Forbidden/);
+            await assert.rejects(chats.get(ownerAsPlayer, chat.id), /No such chat/);
         });
 
         it('lets admins speak as NPC fixers, and sees those chats as the GMs', async () => {
@@ -349,7 +359,11 @@ describe('ChatsService', () => {
             assert.deepEqual(speakable(c, chat).map((r) => r.handle), ['Mr Hands']);
 
             const direct = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids['Mr Hands']], name: null });
-            await assert.rejects(chats.get(admin, direct.id), /No such chat/);
+            // Readable from All chats, but not theirs to speak in
+            const seen = await chats.get(admin, direct.id);
+            assert.equal(seen.overseen, true);
+            assert.deepEqual(seen.speakable, []);
+            await assert.rejects(say(admin, direct.id, 'Mr Hands'), /No such chat/);
         });
     });
 });

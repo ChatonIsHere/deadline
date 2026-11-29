@@ -8,6 +8,7 @@ import { Layout } from '@/components/layout';
 import { Toaster } from '@/components/ui/sonner';
 import { loadConfig } from '@/lib/api';
 import { UnsavedChangesGuard } from '@/lib/unsaved';
+import { AllChatsPage } from '@/pages/all-chats';
 import { Board } from '@/pages/board';
 import { ChatPage } from '@/pages/chat';
 import { Crew } from '@/pages/crew';
@@ -76,11 +77,14 @@ const router = createBrowserRouter(
                 <Route path="messages" element={<MessagesPage />}>
                     <Route path=":id" element={<ChatPage />} />
                 </Route>
-                {/* Admin: settings, the picture library and everyone's availability, as tabs */}
+                {/* Admin: settings, the picture library, everyone's availability and every chat, as tabs */}
                 <Route path="admin" element={<Navigate to="/admin/settings" replace />} />
                 <Route path="admin/settings" element={<SettingsPage />} />
                 <Route path="admin/library" element={<LibraryPage />} />
                 <Route path="admin/availability" element={<AvailabilityPage />} />
+                <Route path="admin/chats" element={<AllChatsPage />}>
+                    <Route path=":id" element={<ChatPage back="/admin/chats" />} />
+                </Route>
                 <Route path="me" element={<MePage />} />
                 <Route path="setup" element={<SetupPage />} />
                 {/* Where these used to be */}

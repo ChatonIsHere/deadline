@@ -12,7 +12,7 @@ Gig board for a Cyberpunk RED campaign. Fixers and admins post gigs on the web, 
 
 ## Admin
 
-The **Admin** page (`/admin`) has three tabs: **Settings** (`/admin/settings`), **Image library** (`/admin/library`) and **Player availability** (`/admin/availability`). The old `/settings`, `/settings/library`, `/library` and `/availability` addresses send you on to them, keeping any filter.
+The **Admin** page (`/admin`) has four tabs: **Settings** (`/admin/settings`), **Image library** (`/admin/library`), **Player availability** (`/admin/availability`) and **All chats** (`/admin/chats`). The old `/settings`, `/settings/library`, `/library` and `/availability` addresses send you on to them, keeping any filter.
 
 ## Roles
 
@@ -109,7 +109,7 @@ Characters talk to each other in chats, on the web (**Messages**) and in Discord
 - **Crew**: one per crew, following its roster. It uses the crew's name and logo. Nobody is added or leaves by hand. If the crew is deleted the chat stays, read-only.
 - **Gig**: one per gig once it starts (its session time comes, or an admin presses **Start gig**): the runners in its slots and its fixer (when the fixer has a profile). Runners who sign up and back out before then never see it. Completing or cancelling the gig archives it, read-only, for those who were on it then.
 
-Players speak as their active characters. A player with more than one character in a chat picks who's speaking under the message box. Retired and flatlined characters' chats become read-only. Admins (the GMs) speak as NPC fixers in any chat, and as a gig's fixer in its chat even when a player plays them. Admins see every gig chat and every chat with an NPC, but not players' other chats.
+Players speak as their active characters. A player with more than one character in a chat picks who's speaking under the message box. Retired and flatlined characters' chats become read-only. Admins (the GMs) speak as NPC fixers in any chat, and as a gig's fixer in its chat even when a player plays them. Admins see every gig chat and every chat with an NPC in Messages. **All chats** on the Admin page (`/admin/chats`) lists every chat, players' own too, to read and delete messages in; reading one there doesn't add it to the admin's Messages, count as unread or show to the players.
 
 Desktop has a tab on the right with the latest chats, and the chat for the page you're on (the crew's, the gig's, or yours with that character) pinned at the top. Phones get a pop-up for new messages. Each chat's bell turns on push notifications for it, on every device that has them on. The **Me** page lists those chats.
 

@@ -105,8 +105,8 @@ export function ChatTab() {
     const tall = useMediaQuery('(min-height: 1000px)');
     const medium = useMediaQuery('(min-height: 800px)');
     const [newChat, setNewChat] = useState<{ open: boolean; recipient?: string }>({ open: false });
-    // The Messages page lists them already
-    if (pathname.startsWith('/messages')) return null;
+    // The Messages page and All chats list them already
+    if (pathname.startsWith('/messages') || pathname.startsWith('/admin/chats')) return null;
 
     const room = (tall ? 10 : medium ? 7 : 5) - pinned.length - (start ? 1 : 0);
     const pinnedIds = new Set(pinned.map((c) => c.id));

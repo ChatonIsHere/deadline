@@ -42,7 +42,7 @@ function useVisible() {
  * One chat. On phones it fills the space between the prompt bar and the channel bar (and sits
  * above the keyboard when it's up); on desktop it's the right-hand side of the Messages page.
  */
-export function ChatPage() {
+export function ChatPage({ back = '/messages' }: { back?: string }) {
     const { id } = useParams();
     const { data: chat, isError } = useChat(id);
     const desktop = useMediaQuery('(min-width: 1280px)');
@@ -64,14 +64,14 @@ export function ChatPage() {
 
     if (isError) return frame(<Say>no such chat.</Say>);
     if (!chat || !id) return frame(<Loading>opening channel...</Loading>);
-    return frame(<ChatView key={chat.id} chat={chat} />);
+    return frame(<ChatView key={chat.id} chat={chat} back={back} />);
 }
 
-function ChatView({ chat }: { chat: ChatSummary }) {
+function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
     const me = useUser();
     const visible = useVisible();
     const queryClient = useQueryClient();
-    const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isPending } = useChatMessages(chat.id);
+    const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isPending } = useChatMessages(chat.id, chat.overseen);
     const messages = useMemo(() => (data ? [...data.pages].reverse().flatMap((p) => p.messages) : []), [data]);
     const byId = useMemo(() => new Map(chat.members.map((m) => [m.id, m])), [chat.members]);
     const [typing, setTyping] = useState<Record<string, { handle: string; until: number }>>({});
@@ -129,7 +129,7 @@ function ChatView({ chat }: { chat: ChatSummary }) {
 
     return (
         <>
-            <ChatHeader chat={chat} />
+            <ChatHeader chat={chat} back={back} />
             <div
                 ref={scroller}
                 onScroll={(e) => {
@@ -165,7 +165,9 @@ function ChatView({ chat }: { chat: ChatSummary }) {
             <p className="h-5 truncate text-xs text-accent" aria-live="polite">
                 {typingNames.length ? `${typingNames.join(', ')} ${typingNames.length === 1 ? 'is' : 'are'} typing...` : ''}
             </p>
-            {chat.readOnly ? (
+            {chat.overseen ? (
+                <Say className="border-t-2 border-primary/40 py-3">admin view: the players' own chat. you can read it and delete messages; they can't see you here.</Say>
+            ) : chat.readOnly ? (
                 <Say className="border-t-2 border-primary/40 py-3">{chat.archived ? 'this chat is archived. it stays here to read.' : chat.speakable.length ? 'nobody else here can answer.' : "read-only: none of your characters can speak here."}</Say>
             ) : chat.speakable.length ? (
                 <Composer chat={chat} />
@@ -187,13 +189,13 @@ function DayLine({ at }: { at: number }) {
 }
 
 /** The chat's name and picture, who's in it, and its switches. */
-function ChatHeader({ chat }: { chat: ChatSummary }) {
+function ChatHeader({ chat, back }: { chat: ChatSummary; back: string }) {
     const [people, setPeople] = useState(false);
     const where = chat.crewId ? `/crews/${chat.crewId}` : chat.gigId ? `/gigs/${chat.gigId}` : null;
     const handles = chat.members.map((m) => m.handle).join(', ');
     return (
         <div className="flex shrink-0 items-center gap-3 border-b-2 border-primary/40 pb-3">
-            <Link to="/messages" className="text-muted-foreground hover:text-foreground xl:hidden" aria-label="All messages">
+            <Link to={back} className="text-muted-foreground hover:text-foreground xl:hidden" aria-label="All messages">
                 <ArrowLeft className="size-5" />
             </Link>
             <ChatIcon chat={chat} className={cn('size-10 text-base [--cut:6px]', chat.archived && 'opacity-60 grayscale')} />
@@ -205,7 +207,7 @@ function ChatHeader({ chat }: { chat: ChatSummary }) {
                 </p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
-                {!chat.archived && <NotifyToggle chat={chat} />}
+                {!chat.archived && !chat.overseen && <NotifyToggle chat={chat} />}
                 {chat.discordUrl && (
                     <Button asChild variant="ghost" size="icon" title="Open in Discord" aria-label="Open in Discord">
                         <a href={chat.discordUrl} target="_blank" rel="noreferrer">

@@ -96,10 +96,10 @@ export function MessagesPage() {
     );
 }
 
-function ChatRow({ chat, active }: { chat: ChatSummary; active: boolean }) {
+export function ChatRow({ chat, active, to = chatPath(chat.id) }: { chat: ChatSummary; active: boolean; to?: string }) {
     return (
         <Link
-            to={chatPath(chat.id)}
+            to={to}
             className={cn(
                 'cut-frame flex items-center gap-3 p-2.5 [--cut:8px] hover:[--frame:var(--color-primary)]',
                 active && '[--fill:color-mix(in_oklab,var(--color-primary)_15%,var(--color-card))] [--frame:var(--color-primary)]',

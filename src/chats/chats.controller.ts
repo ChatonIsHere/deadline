@@ -25,6 +25,12 @@ export class ChatsController {
         return this.chats.list(user, { archived: archived === '1' });
     }
 
+    /** Admins: every chat, players' own included (All chats). Archived ones too with ?archived=1. */
+    @Get('everything')
+    everything(@CurrentUser() user: Me, @Query('archived') archived?: string) {
+        return this.chats.everything(user, { archived: archived === '1' });
+    }
+
     /** The chats the signed in player gets push notifications for. */
     @Get('notifying')
     notifying(@CurrentUser() user: Me) {

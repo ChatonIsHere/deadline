@@ -775,6 +775,8 @@ export interface ChatSummary {
     notify: boolean;
     /** The chat's Discord thread */
     discordUrl: string | null;
+    /** An admin reading players' own chat from All chats: they can read it and delete messages, nothing else */
+    overseen: boolean;
 }
 
 export interface ChatMessageView {

@@ -86,8 +86,12 @@ export const usePlayers = (enabled: boolean) => useQuery({ queryKey: ['players']
 // (see live.ts), since new ones arrive with the event.
 export const useChats = (archived = false) => useQuery({ queryKey: ['chats', archived ? 'archived' : 'live'], queryFn: () => api<ChatSummary[]>(`/api/chats${archived ? '?archived=1' : ''}`) });
 export const useChat = (id: string | undefined) => useQuery({ queryKey: ['chats', id], queryFn: () => api<ChatSummary>(`/api/chats/${id}`), enabled: !!id, retry: false });
+/** Admins: every chat, players' own included. Polled, since admins don't get live updates for chats that aren't theirs. */
+export const useAllChats = (archived = false) =>
+    useQuery({ queryKey: ['chats', 'everything', archived ? 'archived' : 'live'], queryFn: () => api<ChatSummary[]>(`/api/chats/everything${archived ? '?archived=1' : ''}`), refetchInterval: 30_000 });
 export const useNotifyingChats = () => useQuery({ queryKey: ['chats', 'notifying'], queryFn: () => api<ChatSummary[]>('/api/chats/notifying') });
-export const useChatMessages = (id: string) =>
+/** `poll`: refetch every so often, for a chat an admin only reads from All chats (no live updates for those). */
+export const useChatMessages = (id: string, poll = false) =>
     useInfiniteQuery({
         queryKey: ['chat-messages', id],
         queryFn: ({ pageParam }) => api<ChatMessagePage>(`/api/chats/${id}/messages${pageParam ? `?before=${pageParam}` : ''}`),
@@ -95,6 +99,7 @@ export const useChatMessages = (id: string) =>
         getNextPageParam: (last) => last.before,
         // New messages arrive over the live connection
         staleTime: Infinity,
+        refetchInterval: poll ? 10_000 : false,
     });
 /** Who you can start chats as, or message. Under 'runners' so it follows changes to them. */
 export const useChatCharacters = (side: 'as' | 'to') => useQuery({ queryKey: ['runners', 'chat', side], queryFn: () => api<ChatRunner[]>(`/api/chats/characters?side=${side}`) });

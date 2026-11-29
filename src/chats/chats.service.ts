@@ -83,6 +83,9 @@ export function canSee(user: Actor, chat: ChatRow): boolean {
     return user.isAdmin && (chat.kind === 'gig' || hasNpc(chat));
 }
 
+/** What admins can read from All chats: every chat. Everyone else, what they can see. */
+export const canRead = (user: Actor, chat: ChatRow) => user.isAdmin || canSee(user, chat);
+
 /** Chats with someone's characters, or for admins the GMs' ones, for list queries. */
 function visibleWhere(user: Actor): Prisma.ChatWhereInput {
     const own: Prisma.ChatWhereInput = { members: { some: { runner: { ownerId: user.id } } } };
@@ -152,6 +155,13 @@ export class ChatsService {
         return this.summaries(user, rows.filter((c) => canSee(user, c)));
     }
 
+    /** Admins: every chat on the board, for All chats. Archived ones too with `archived`. */
+    async everything(user: Actor, { archived = false } = {}): Promise<ChatSummary[]> {
+        if (!user.isAdmin) throw new ForbiddenException();
+        const rows = await this.prisma.chat.findMany({ where: archived ? {} : { archivedAt: null }, include: CHAT_INCLUDE, orderBy: { lastMessageAt: 'desc' } });
+        return this.summaries(user, rows);
+    }
+
     /** The chats someone gets push notifications for, for their settings. */
     async notifying(user: Actor): Promise<ChatSummary[]> {
         const rows = await this.prisma.chat.findMany({ where: { notify: { some: { userId: user.id } } }, include: CHAT_INCLUDE, orderBy: { lastMessageAt: 'desc' } });
@@ -159,13 +169,13 @@ export class ChatsService {
     }
 
     async get(user: Actor, id: string): Promise<ChatSummary> {
-        const [summary] = await this.summaries(user, [await this.visible(user, id)]);
+        const [summary] = await this.summaries(user, [await this.readable(user, id)]);
         return summary;
     }
 
     /** Newest last. `before` is a message ID from an earlier page. */
     async messages(user: Actor, id: string, before?: string): Promise<ChatMessagePage> {
-        await this.visible(user, id);
+        await this.readable(user, id);
         let cursor: { createdAt: Date; id: string } | null = null;
         if (before) {
             cursor = await this.prisma.chatMessage.findFirst({ where: { id: before, chatId: id }, select: { createdAt: true, id: true } });
@@ -321,7 +331,7 @@ export class ChatsService {
 
     /** Your own message, or anyone's for admins. It keeps its place, as "message deleted". */
     async remove(user: Actor, chatId: string, messageId: string): Promise<ChatMessageView> {
-        const chat = await this.visible(user, chatId);
+        const chat = await this.readable(user, chatId);
         const message = await this.message(chatId, messageId);
         if (message.sentBy !== user.id && !user.isAdmin) throw new ForbiddenException('Only your own messages.');
         if (message.deletedAt) return toMessageView(message);
@@ -559,6 +569,13 @@ export class ChatsService {
         return chat;
     }
 
+    /** A chat the user can read: what they can see, or for admins any chat (All chats). */
+    async readable(user: Actor, id: string): Promise<ChatRow> {
+        const chat = await this.prisma.chat.findUnique({ where: { id }, include: CHAT_INCLUDE });
+        if (!chat || !canRead(user, chat)) throw new NotFoundException('No such chat.');
+        return chat;
+    }
+
     private async group(user: Actor, id: string): Promise<ChatRow> {
         const chat = await this.visible(user, id);
         if (chat.kind !== 'group') throw new BadRequestException('Only group chats can change who is in them or their name.');
@@ -663,6 +680,7 @@ export class ChatsService {
                 archived: !!chat.archivedAt,
                 notify: notifying.has(chat.id),
                 discordUrl: chat.threadId && guildId ? `https://discord.com/channels/${guildId}/${chat.threadId}` : null,
+                overseen: !canSee(user, chat),
             };
         });
     }
