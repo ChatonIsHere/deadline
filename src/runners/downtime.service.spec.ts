@@ -215,4 +215,45 @@ describe('DowntimeService', () => {
             await assert.rejects(downtime.skip(person('b'), r.id, undefined, DEC), /Forbidden/);
         });
     });
+
+    describe('month end warning', () => {
+        /** Noon on 31 December in the default zone, a day before January turns over, and just before. */
+        const LAST = new Date('2027-01-01T20:00:00Z').getTime() - 24 * 3_600_000;
+        const fields = (i = 0) => sent[i].message.embeds[0].fields.map((f) => `${f.name}: ${f.value}`);
+
+        it('pings once, the day before, with what is left', async () => {
+            const r = await runner('a');
+            await downtime.run(DEC);
+            await downtime.spend(a, r.id, { amount: 5, note: 'Cyberware repair' }, DEC);
+            sent = [];
+            await downtime.warn(LAST - 60_000);
+            assert.equal(sent.length, 0);
+            await downtime.warn(LAST);
+            await downtime.warn(LAST + 3_600_000);
+            assert.equal(sent.length, 1);
+            assert.deepEqual(fields(), [`${r.handle}: 12 DT left`]);
+        });
+
+        it('leaves out characters with nothing left, and players with none', async () => {
+            const [spent, left] = [await runner('a'), await runner('a')];
+            await runner('b', { status: 'retired' });
+            await downtime.run(DEC);
+            await downtime.spend(a, spent.id, { amount: 17, note: 'All of it' }, DEC);
+            sent = [];
+            await downtime.warn(LAST);
+            assert.deepEqual(sent.map((s) => s.user), ['a']);
+            assert.deepEqual(fields(), [`${left.handle}: 17 DT left`]);
+        });
+
+        it("goes by each player's own clock", async () => {
+            await prisma.userPrefs.create({ data: { userId: 'b', timezone: 'Asia/Tokyo' } });
+            await runner('a');
+            await runner('b');
+            await downtime.run(DEC);
+            sent = [];
+            // Noon on 31 December in Tokyo is still the 30th in Night City
+            await downtime.warn(new Date('2026-12-31T03:00:00Z').getTime());
+            assert.deepEqual(sent.map((s) => s.user), ['b']);
+        });
+    });
 });

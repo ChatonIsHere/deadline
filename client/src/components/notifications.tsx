@@ -57,7 +57,7 @@ export function NotificationsCard({ prefs }: { prefs: Prefs | undefined }) {
                 />
                 {kind('gigUpdates', 'Your place on a gig', 'moved up from the reserves, put on or taken off by an admin, dropped for not confirming, the gig pulled or its time cleared.')}
                 {kind('payouts', 'Payouts', 'your cut after a gig, with stars to review it and its fixer. you can also review on the gig page.')}
-                {kind('downtime', 'Monthly DT and rent', "at noon on the 1st: each character's downtime and what's due.")}
+                {kind('downtime', 'Monthly DT and rent', "at noon on the 1st: each character's downtime and what's due. A day before, any DT left that's about to go.")}
             </Group>
 
             <Group title="New gigs">

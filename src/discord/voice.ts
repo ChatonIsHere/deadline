@@ -76,6 +76,7 @@ export const voice = {
     pickRunnerPrompt: () => say('act', 'which runner is taking this one?'),
     dtSkipped: (handle: string) => say('quiet', `${n(handle)} sat this month out. no DT, nothing due.`),
     monthStart: () => say('act', "new month. DT has reset and this month's is in."),
+    monthEnd: () => say('act', "DT resets at noon tomorrow. use it or lose it, choom."),
     rated: (stars: number, emoji: EmojiLookup) => say('good', `review logged: ${starRow(stars, emoji)}. change it any time.`),
     error: (message: string) => say('bad', message),
     /** Answers to /dm and the chat message menus */

@@ -69,6 +69,7 @@ Each character picks a living situation and a lifestyle on their edit form, or C
 
 - Finishing a gig pays DT per gig, shown on the payout DM.
 - At noon on the 1st, on the player's own clock (Night City time if they haven't set one), DT resets and that month's comes in. A DM lists each character's DT, what's due and their humanity change. The board reports eddies and humanity; it doesn't keep those totals.
+- At noon the day before (the last of the month, same clock), a DM lists each active character with DT left, since it doesn't carry over.
 - A character with no finished gig last month can skip the month, for no DT and nothing due, until they've spent any of it.
 - Players record spending on the runner's profile. Admins can also spend for them and add DT. Only the player and admins can see any of it.
 

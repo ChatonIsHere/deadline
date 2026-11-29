@@ -215,6 +215,8 @@ model Runner {
   customLiving       Json?   @map("custom_living")
   /// The last DT month ("2026-11") they were paid for
   downtimeGrantedFor String? @map("downtime_granted_for")
+  /// The last DT month ("2026-11") their player was warned was about to end with DT left
+  downtimeWarnedFor  String? @map("downtime_warned_for")
   /// The DT month they last finished a gig in, which decides whether they can skip a month
   lastGigMonth       String? @map("last_gig_month")
   // Fixer profile

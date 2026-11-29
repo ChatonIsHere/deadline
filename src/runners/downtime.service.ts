@@ -4,7 +4,7 @@ import type { Runner } from '@prisma/client';
 import { Client } from 'discord.js';
 import { config } from '../config';
 import { EmojiService } from '../discord/emoji.service';
-import { type MonthlyLine, monthlyMessage } from '../discord/gig-embed';
+import { type LeftoverLine, monthEndMessage, type MonthlyLine, monthlyMessage } from '../discord/gig-embed';
 import { NotifyService } from '../discord/notify.service';
 import { voice } from '../discord/voice';
 import type { Db, Tx } from '../prisma/prisma.service';
@@ -13,6 +13,9 @@ import { DEFAULT_TZ, hasLiving, type CustomLiving, type LivingChoice, periodAt, 
 import type { DowntimeInput, DowntimeView, Me } from '../shared/schemas';
 
 /** A runner row as the living tables read it. */
+/** How long before the month turns over players are warned about DT they haven't used. */
+const WARN_AHEAD = 24 * 3_600_000;
+
 const choiceOf = (r: Pick<Runner, 'living' | 'lifestyle' | 'customLiving'>): LivingChoice => ({ living: r.living, lifestyle: r.lifestyle, customLiving: r.customLiving as unknown as CustomLiving | null });
 
 /**
@@ -39,6 +42,11 @@ export class DowntimeService {
             await this.run();
         } catch (err) {
             this.logger.error(`Month start failed: ${err}`);
+        }
+        try {
+            await this.warn();
+        } catch (err) {
+            this.logger.error(`Month end warning failed: ${err}`);
         }
     }
 
@@ -80,6 +88,35 @@ export class DowntimeService {
 
         for (const [userId, group] of lines) {
             await this.notify.send('downtime', [userId], monthlyMessage(group.period, group.lines, this.emoji.get, config.PUBLIC_URL)).catch((err) => this.logger.error(`Couldn't ping ${userId}: ${err}`));
+        }
+    }
+
+    /**
+     * The day before a player's month turns over (noon on the last day, their clock), pings them
+     * about any character with DT left, since it doesn't carry over. Once a month per character.
+     */
+    async warn(now = Date.now()) {
+        const runners = await this.prisma.runner.findMany({ where: { ownerId: { not: null }, status: 'active', downtimeGrantedFor: { not: null } }, orderBy: { handle: 'asc' } });
+        const zones = await this.zones(this.prisma, [...new Set(runners.map((r) => r.ownerId!))]);
+        const lines = new Map<string, { period: string; lines: LeftoverLine[] }>();
+
+        for (const r of runners) {
+            const tz = zones.get(r.ownerId!)!;
+            const period = periodAt(now, tz);
+            // Not within a day of the turnover yet, or already warned this month
+            if (periodAt(now + WARN_AHEAD, tz) === period || (r.downtimeWarnedFor && r.downtimeWarnedFor >= period)) continue;
+            const { count } = await this.prisma.runner.updateMany({ where: { id: r.id, downtimeWarnedFor: r.downtimeWarnedFor }, data: { downtimeWarnedFor: period } });
+            if (!count) continue;
+            const { _sum } = await this.prisma.downtimeEntry.aggregate({ where: { runnerId: r.id, month: period }, _sum: { amount: true } });
+            const balance = _sum.amount ?? 0;
+            if (balance <= 0) continue;
+            const group = lines.get(r.ownerId!) ?? { period, lines: [] };
+            group.lines.push({ handle: r.handle, balance });
+            lines.set(r.ownerId!, group);
+        }
+
+        for (const [userId, group] of lines) {
+            await this.notify.send('downtime', [userId], monthEndMessage(group.period, group.lines, config.PUBLIC_URL)).catch((err) => this.logger.error(`Couldn't ping ${userId}: ${err}`));
         }
     }
 

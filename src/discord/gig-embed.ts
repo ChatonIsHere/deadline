@@ -236,6 +236,21 @@ export function monthlyMessage(period: string, lines: MonthlyLine[], emoji: Emoj
     return { embeds: [embed], components: rows };
 }
 
+/** A character with DT left the day before the month turns over. */
+export interface LeftoverLine {
+    handle: string;
+    balance: number;
+}
+
+/** A player's warning that the month ends tomorrow, a part per character with DT left. */
+export function monthEndMessage(period: string, lines: LeftoverLine[], boardUrl: string) {
+    const said = voice.monthEnd();
+    const fields = lines.slice(0, 25).map((l) => ({ name: l.handle, value: `${l.balance} DT left` }));
+    const embed: APIEmbed = { color: SITE.yellow, title: `Month end // ${periodName(period)}`, description: said.text.replace(/^./, (c) => c.toUpperCase()), fields };
+    const open = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setLabel('Open on board').setStyle(ButtonStyle.Link).setURL(`${boardUrl}/runners`));
+    return { embeds: [embed], components: [open] };
+}
+
 /** Lets a player pick which of their runners signs up. */
 export function pickRunnerMessage(gigId: string, choices: RunnerCard[]) {
     const menu = new StringSelectMenuBuilder()
