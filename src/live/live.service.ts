@@ -21,6 +21,8 @@ const MODEL_TOPICS: Record<string, LiveTopic[]> = {
     Region: ['library'],
     Settings: ['settings'],
     UserPrefs: ['availability'],
+    NewsArticle: ['news'],
+    NewsBox: ['news'],
 };
 
 export const SIGNED_IN = 'signed-in';

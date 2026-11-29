@@ -107,6 +107,7 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
         { to: '/runners', label: 'Runners', short: 'RNS' },
         { to: '/fixers', label: 'Fixers', short: 'FIX' },
         { to: '/crews', label: 'Crews', short: 'CRW' },
+        { to: '/news', label: 'News', short: 'NWS' },
         { to: '/messages', label: 'Messages', short: 'MSG', badge: unread },
         ...(me.isAdmin
             ? [

@@ -42,6 +42,8 @@ import { DebriefService } from './gigs/debrief.service';
 import { LinkPreviewService } from './link-preview/link-preview.service';
 import { PushController } from './push/push.controller';
 import { PushService } from './push/push.service';
+import { NewsController, NewsPicturesController } from './news/news.controller';
+import { NewsService } from './news/news.service';
 
 // One module. The app is small enough that splitting it up would only add files.
 @Module({
@@ -50,7 +52,7 @@ import { PushService } from './push/push.service';
         // Messages, their text and typing are for chats' threads (see botIntents)
         NecordModule.forRootAsync({ useFactory: async () => ({ token: config.DISCORD_TOKEN, intents: await botIntents() }) }),
     ],
-    controllers: [AuthController, AvailabilityController, GigsController, CrewsController, SettingsController, LibraryController, RunnersController, ImagesController, ConfigController, ChatsController, PushController],
+    controllers: [AuthController, AvailabilityController, GigsController, CrewsController, SettingsController, LibraryController, RunnersController, ImagesController, ConfigController, ChatsController, PushController, NewsPicturesController, NewsController],
     providers: [
         LiveService,
         LiveGateway,
@@ -82,6 +84,7 @@ import { PushService } from './push/push.service';
         ChatsService,
         ChatRelayService,
         ChatInteractions,
+        NewsService,
     ],
 })
 export class AppModule {}

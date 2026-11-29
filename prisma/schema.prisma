@@ -500,6 +500,8 @@ model Image {
   artOf   RunnerPhoto[]
   crews   Crew[]
   chatImages ChatMessageImage[]
+  newsArticles NewsArticle[]
+  newsBoxes    NewsBox[]
 
   @@index([regionId])
   @@index([unusedSince])
@@ -669,4 +671,59 @@ model PushSubscription {
 
   @@index([userId])
   @@map("push_subscriptions")
+}
+
+/// A Night City Today article. Admins write them; everyone signed in reads the published ones.
+/// The page is the paper's website, and it exports as a tabloid front page (a PNG).
+model NewsArticle {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  headline     String
+  /// The line under the headline
+  subheadline  String    @default("")
+  /// A short strip under that, parts split by |: "No casualties. | Minimal alerts."
+  tagline      String    @default("")
+  /// One of NEWS_SECTIONS: lights up in the paper's nav
+  section      String    @default("local")
+  /// The desk, shown as the kicker: "Crime & Security"
+  desk         String    @default("")
+  byline       String    @default("")
+  /// Markdown
+  body         String    @default("")
+  imageId      String?   @map("image_id") @db.Uuid
+  imageCaption String    @default("") @map("image_caption")
+  /// The tabloid's footer strip. The default slogan if empty.
+  slogan       String    @default("")
+  /// Goes in the breaking news ticker
+  breaking     Boolean   @default(false)
+  /// Set when first published. Drafts have none and only admins see them.
+  publishedAt  DateTime? @map("published_at") @db.Timestamptz(3)
+  createdBy    String    @map("created_by")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  image Image?    @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  boxes NewsBox[]
+
+  @@index([publishedAt])
+  @@index([imageId])
+  @@map("news_articles")
+}
+
+/// A box beside or under an article: a titled panel, a red alert panel or a quote. Lowest position first.
+model NewsBox {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  articleId String  @map("article_id") @db.Uuid
+  position  Int
+  /// box, alert or quote. A quote's title is who said it.
+  style     String
+  title     String  @default("")
+  body      String  @default("")
+  imageId   String? @map("image_id") @db.Uuid
+
+  article NewsArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  image   Image?      @relation(fields: [imageId], references: [id], onDelete: SetNull)
+
+  @@index([articleId])
+  @@index([imageId])
+  @@map("news_boxes")
 }

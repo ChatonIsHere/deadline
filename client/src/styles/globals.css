@@ -3,6 +3,15 @@
 @import '@fontsource/chakra-petch/700.css';
 @import '@fontsource-variable/jetbrains-mono';
 @import './reveal.css';
+/* Night City Today, the news site (pages/news.tsx): headlines, labels and body text. Latin only. */
+@import '@fontsource/anton/latin-400.css';
+@import '@fontsource/oswald/latin-500.css';
+@import '@fontsource/oswald/latin-600.css';
+@import '@fontsource/oswald/latin-700.css';
+@import '@fontsource/roboto-condensed/latin-400.css';
+@import '@fontsource/roboto-condensed/latin-400-italic.css';
+@import '@fontsource/roboto-condensed/latin-700.css';
+@import '@fontsource/roboto-condensed/latin-700-italic.css';
 
 @theme {
     /* Where the card lists have room for another column at their usual card size */
@@ -28,6 +37,11 @@
 
     --font-display: 'Chakra Petch', sans-serif;
     --font-mono: 'JetBrains Mono Variable', monospace;
+    /* Night City Today */
+    --font-headline: 'Anton', 'Impact', sans-serif;
+    --font-label: 'Oswald', 'Arial Narrow', sans-serif;
+    --font-paper: 'Roboto Condensed', 'Arial Narrow', sans-serif;
+    --color-news: #e3141b;
 }
 
 @layer base {
@@ -384,4 +398,64 @@
 [data-sonner-toast].cut-frame {
     border: var(--frame-w, 2px) solid var(--frame) !important;
     background: var(--cut-frame-bg) !important;
+}
+
+/* Night City Today's text: the article body and boxes, on the site and the tabloid. */
+@layer components {
+    .news-md {
+        & p + p,
+        & ul,
+        & ol,
+        & blockquote {
+            margin-top: 0.75em;
+        }
+        & ul {
+            list-style: square;
+            padding-left: 1.25rem;
+        }
+        & ul li::marker {
+            color: var(--color-news);
+        }
+        & ol {
+            list-style: decimal;
+            padding-left: 1.25rem;
+        }
+        & a {
+            color: var(--color-news);
+            text-decoration: underline;
+        }
+        & strong {
+            font-weight: 700;
+        }
+        & em {
+            font-style: italic;
+        }
+        & code {
+            font-family: var(--font-mono);
+            font-size: 0.9em;
+        }
+        & blockquote {
+            border-left: 3px solid var(--color-news);
+            padding-left: 0.75rem;
+            font-style: italic;
+        }
+    }
+}
+
+@keyframes news-ticker {
+    from {
+        transform: translateX(0);
+    }
+    to {
+        transform: translateX(-50%);
+    }
+}
+
+/*
+ * No entrance animations inside: the tabloid is drawn to a picture from a copy of itself, and
+ * a copy starts every animation again, at its first (invisible) frame.
+ */
+.no-motion,
+.no-motion * {
+    animation: none !important;
 }

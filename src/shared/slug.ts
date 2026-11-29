@@ -28,3 +28,6 @@ export const gigRef = (gig: { id: string; name: string }) => [gig.id.slice(0, 8)
 
 /** The UUID start in a gig link ("3f2a9c1b" from "3f2a9c1b-overzealous-squanch"), or null if it isn't one. */
 export const gigRefPrefix = (ref: string) => /^([0-9a-f]{8})(?:-|$)/i.exec(ref)?.[1].toLowerCase() ?? null;
+
+/** A news article's link, like a gig's: "9c1e0b7a-cyberpsycho-on-the-loose". Matched on the UUID start (gigRefPrefix). */
+export const newsRef = (article: { id: string; headline: string }) => gigRef({ id: article.id, name: article.headline });

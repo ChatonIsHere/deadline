@@ -229,14 +229,14 @@ export class LibraryService implements OnModuleInit, OnApplicationBootstrap {
 
     /**
      * Marks pictures as in use or not, after something that uses them changed. A picture is in
-     * use while it's in the library or any gig (finished ones too, so old posts keep theirs) or
-     * runner has it. `db` lets this run inside a transaction.
+     * use while it's in the library or any gig (finished ones too, so old posts keep theirs),
+     * runner, crew, chat message or news article has it. `db` lets this run inside a transaction.
      */
     async refreshUsage(ids: (string | null | undefined)[], db: Db = this.prisma) {
         for (const id of new Set(ids.filter((i): i is string => !!i))) {
-            const image = await db.image.findUnique({ where: { id }, select: { inLibrary: true, unusedSince: true, _count: { select: { gigs: true, runners: true, artOf: true, crews: true, chatImages: true } } } });
+            const image = await db.image.findUnique({ where: { id }, select: { inLibrary: true, unusedSince: true, _count: { select: { gigs: true, runners: true, artOf: true, crews: true, chatImages: true, newsArticles: true, newsBoxes: true } } } });
             if (!image) continue;
-            const used = image.inLibrary || image._count.gigs > 0 || image._count.runners > 0 || image._count.artOf > 0 || image._count.crews > 0 || image._count.chatImages > 0;
+            const used = image.inLibrary || image._count.gigs > 0 || image._count.runners > 0 || image._count.artOf > 0 || image._count.crews > 0 || image._count.chatImages > 0 || image._count.newsArticles > 0 || image._count.newsBoxes > 0;
             if (used && image.unusedSince) await db.image.update({ where: { id }, data: { unusedSince: null } });
             if (!used && !image.unusedSince) await db.image.update({ where: { id }, data: { unusedSince: new Date() } });
         }

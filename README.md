@@ -112,6 +112,16 @@ Desktop has a tab on the right with the latest chats, and the chat for the page 
 
 The bot pins a post in the DM channel explaining it. With Manage Channels and Manage Roles there, it also sets the channel's permissions itself: the edgerunner, fixer and admin roles can see it and talk in their threads but not post in the channel or make threads, and nobody else sees it. After time offline it catches up both ways: what players typed in threads meanwhile comes across, and web messages that didn't reach Discord are posted.
 
+## News
+
+**Night City Today** (`/news`) is the campaign's news site, its own page outside the board's terminal, with a link back. Everyone signed in reads it; admins write the stories (**New article** on the site, or `/news/new`).
+
+- A story has a headline, subheadline, an optional tagline strip (parts split by `|`), a section (it lights up in the paper's nav and the site's sections filter by it), a desk shown as the kicker, a byline, a markdown body, a picture with a caption, and up to six boxes: a panel, a red panel or a quote, each with an optional picture.
+- Stories are drafts (admins only) until published. Publishing keeps the first date it went out; unpublishing makes it a draft again. Breaking stories scroll in the red ticker.
+- Dates show as in-game dates on Night City's clock. Most of the site's nav, the search and the footer links are set dressing.
+- **Export tabloid** (on a story, or in the editor) saves a printed front page as a PNG, 1024px wide at 2x. It's drawn in the browser, so pictures for it come from this server (`/api/news/pictures/<id>`, public like the pictures themselves) rather than the bucket.
+- Fonts: Anton, Oswald and Roboto Condensed (SIL Open Font License), from Fontsource.
+
 ## Timezones and availability
 
 - Times are stored as instants. The web shows them in each person's chosen timezone (their browser's until they pick one). Discord shows them in each reader's own zone.

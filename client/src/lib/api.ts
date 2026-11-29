@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ChatMessagePage, ChatRunner, ChatSummary, CrewInvite, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
+import type { ChatMessagePage, ChatRunner, ChatSummary, CrewInvite, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
 import { toast } from 'sonner';
 import { reloadKeepingDrafts, useAllowNextNavigation } from '@/lib/unsaved';
@@ -98,6 +98,11 @@ export const useChatMessages = (id: string) =>
     });
 /** Who you can start chats as, or message. Under 'runners' so it follows changes to them. */
 export const useChatCharacters = (side: 'as' | 'to') => useQuery({ queryKey: ['runners', 'chat', side], queryFn: () => api<ChatRunner[]>(`/api/chats/characters?side=${side}`) });
+
+// Night City Today. Players get published articles; admins drafts too.
+export const useNews = () => useQuery({ queryKey: ['news'], queryFn: () => api<NewsSummary[]>('/api/news') });
+export const useNewsArticle = (id: string | undefined) =>
+    useQuery({ queryKey: ['news', id], queryFn: () => api<NewsArticleView>(`/api/news/${id}`), enabled: !!id, retry: false });
 
 /** `library` adds it to the picture library (admins). `avatar` makes a square runner picture, `art` a runner's full art. */
 export interface UploadOptions {

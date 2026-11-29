@@ -21,6 +21,8 @@ import { LibraryPage } from '@/pages/library';
 import { FixerPage } from '@/pages/fixer';
 import { MePage } from '@/pages/me';
 import { MessagesPage } from '@/pages/messages';
+import { NewsArticlePage, NewsFront, NewsSite } from '@/pages/news';
+import { NewsEdit } from '@/pages/news-edit';
 import { AvailabilityPage } from '@/pages/availability';
 import { SetupPage } from '@/pages/setup';
 import { RunnerPage } from '@/pages/runner';
@@ -37,6 +39,11 @@ const router = createBrowserRouter(
     createRoutesFromElements(
         <Route element={<UnsavedChangesGuard />}>
             <Route path="/login" element={<Login />} />
+            {/* Night City Today is its own site, outside the board's terminal */}
+            <Route path="/news" element={<NewsSite />}>
+                <Route index element={<NewsFront />} />
+                <Route path=":id" element={<NewsArticlePage />} />
+            </Route>
             <Route element={<Layout />}>
                 {/* Signed in, the root is the gig list */}
                 <Route index element={<Navigate to="/gigs" replace />} />
@@ -58,6 +65,8 @@ const router = createBrowserRouter(
                 <Route path="crews/new" element={<NewCrewPage />} />
                 <Route path="crews/:id" element={<Crew />} />
                 <Route path="crews/:id/hq" element={<CrewHqPage />} />
+                <Route path="news/new" element={<NewsEdit />} />
+                <Route path="news/:id/edit" element={<NewsEdit />} />
                 <Route path="messages" element={<MessagesPage />}>
                     <Route path=":id" element={<ChatPage />} />
                 </Route>

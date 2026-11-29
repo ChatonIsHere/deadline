@@ -6,7 +6,7 @@ import { isTimeZone, WEEK_HOURS } from './time';
 // Shared by the server (request validation) and the client (forms).
 
 /** Parts of the board that refresh live: each is the first part of the web app's query keys. */
-export const LIVE_TOPICS = ['gigs', 'runners', 'fixers', 'crews', 'library', 'settings', 'availability'] as const;
+export const LIVE_TOPICS = ['gigs', 'runners', 'fixers', 'crews', 'library', 'settings', 'availability', 'news'] as const;
 export type LiveTopic = (typeof LIVE_TOPICS)[number];
 
 export const GIG_STATUSES = ['draft', 'pending', 'open', 'closed', 'completed', 'cancelled', 'rejected'] as const;
@@ -807,4 +807,75 @@ export interface TypingEvent {
     chatId: string;
     runnerId: string;
     handle: string;
+}
+
+// Night City Today, the in-game news site. Admins write the articles.
+
+/** The paper's sections, in its nav's order. An article lights up its own. */
+export const NEWS_SECTIONS = ['gossip', 'opinion', 'weather', 'tech', 'lifestyle', 'local', 'business', 'world'] as const;
+export type NewsSection = (typeof NEWS_SECTIONS)[number];
+
+/** box: a panel with a black title bar. alert: a red one. quote: a pull quote, whose title is who said it. */
+export const NEWS_BOX_STYLES = ['box', 'alert', 'quote'] as const;
+export type NewsBoxStyle = (typeof NEWS_BOX_STYLES)[number];
+export const MAX_NEWS_BOXES = 6;
+
+/** The tabloid's footer strip when an article doesn't set one. */
+export const DEFAULT_SLOGAN = 'Stay informed. Stay safe. Stay connected.';
+
+const newsBoxInput = z.object({
+    style: z.enum(NEWS_BOX_STYLES),
+    title: z.string().trim().max(80),
+    body: z.string().trim().max(2000),
+    imageId: id.nullable().default(null),
+});
+
+export const newsInput = z.object({
+    headline: text(120),
+    subheadline: z.string().trim().max(240),
+    /** Parts split by |, shown as a strip under the subheadline */
+    tagline: z.string().trim().max(200),
+    section: z.enum(NEWS_SECTIONS),
+    /** The kicker over the headline: "Crime & Security" */
+    desk: z.string().trim().max(60),
+    byline: z.string().trim().max(60),
+    /** Markdown */
+    body: z.string().trim().max(12000),
+    imageId: id.nullable().default(null),
+    imageCaption: z.string().trim().max(240),
+    slogan: z.string().trim().max(80),
+    breaking: z.boolean(),
+    /** Off keeps it a draft only admins see */
+    published: z.boolean(),
+    boxes: z.array(newsBoxInput).max(MAX_NEWS_BOXES),
+});
+export type NewsInput = z.infer<typeof newsInput>;
+export type NewsBoxInput = z.infer<typeof newsBoxInput>;
+
+/** An article in a list: no body or boxes. */
+export interface NewsSummary {
+    id: string;
+    /** Its link: /news/<ref> */
+    ref: string;
+    headline: string;
+    subheadline: string;
+    section: NewsSection;
+    desk: string;
+    byline: string;
+    imageId: string | null;
+    breaking: boolean;
+    published: boolean;
+    /** Unix ms. Null for a draft. */
+    publishedAt: number | null;
+    updatedAt: number;
+    /** The start of the body, as plain text */
+    excerpt: string;
+}
+
+export interface NewsArticleView extends NewsSummary {
+    tagline: string;
+    body: string;
+    imageCaption: string;
+    slogan: string;
+    boxes: NewsBoxInput[];
 }
