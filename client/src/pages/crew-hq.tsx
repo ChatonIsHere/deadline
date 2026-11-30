@@ -37,9 +37,12 @@ export function CrewHqPage() {
     if (isError) return <Say>no such crew.</Say>;
     if (!crew) return <Loading>scanning...</Loading>;
     // Tabs of their own for what bought Improvements keep track of: prisoners, practice, projects
+    // Each only for players with a runner in the crew who can use it (and admins)
+    const mine = crew.members.filter((m) => m.ownerId === me.id && m.status === 'active');
     const extraTabs = IMPROVEMENT_TABS.filter((t) => {
         const have = hq?.improvements.find((i) => i.key === t.key);
-        return !!have && t.shown(have);
+        const able = !t.roles || me.isAdmin || mine.some((m) => t.roles!.some((r) => m.role === r || m.extraRoles.includes(r)));
+        return !!have && t.shown(have) && able;
     });
     // Beside the record sheet for the crew, stacked; across the page for everyone else
     const ipCard = (stacked = false) => (

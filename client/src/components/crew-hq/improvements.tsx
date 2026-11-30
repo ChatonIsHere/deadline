@@ -189,7 +189,7 @@ function Extras({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
                 </div>
             );
         case 'studio':
-            return have.upgrades ? <TabNote>Projects are on the Studio tab.</TabNote> : null;
+            return have.upgrades ? <TabNote>Rockerboys' projects are on the Studio tab.</TabNote> : null;
         case 'training-area':
             return <TabNote>Practice is on the Training tab.</TabNote>;
         case 'workstation':
@@ -201,12 +201,15 @@ function Extras({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
 
 const TabNote = ({ children }: { children: React.ReactNode }) => <p className="text-xs tracking-wider text-accent uppercase">{children}</p>;
 
-/** The HQ's own tabs for what an Improvement keeps track of, once the crew has it. */
-export const IMPROVEMENT_TABS = [
-    { key: 'lockup', label: 'Lockup', shown: (have: CrewImprovementView) => !!have },
-    { key: 'training-area', label: 'Training', shown: (have: CrewImprovementView) => !!have },
-    { key: 'studio', label: 'Studio', shown: (have: CrewImprovementView) => have.upgrades > 0 },
-] as const;
+/**
+ * The HQ's own tabs for what an Improvement keeps track of, once the crew has it. `roles`: only
+ * players with a runner in the crew who can use it see the tab (and admins).
+ */
+export const IMPROVEMENT_TABS: { key: 'lockup' | 'training-area' | 'studio'; label: string; shown: (have: CrewImprovementView) => boolean; roles?: string[] }[] = [
+    { key: 'lockup', label: 'Lockup', shown: () => true },
+    { key: 'training-area', label: 'Training', shown: () => true },
+    { key: 'studio', label: 'Studio', shown: (have) => have.upgrades > 0, roles: ['Rockerboy'] },
+];
 
 /** One Improvement's tab: what it does and what it keeps track of. */
 export function ImprovementTab({ crew, hq, tab }: { crew: CrewView; hq: CrewHqView; tab: (typeof IMPROVEMENT_TABS)[number]['key'] }) {
