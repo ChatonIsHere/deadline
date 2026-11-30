@@ -94,7 +94,10 @@ export class CrewsService {
         return this.get(crew.id);
     }
 
-    /** Name, tagline, logo and ranks. Renamed ranks keep their runners. Runners in a removed rank drop to the lowest. */
+    /**
+     * Name, tagline, logo and ranks. Renamed ranks keep their runners, and keep the inventory if
+     * that rank did. Runners in a removed rank drop to the lowest.
+     */
     async update(user: Me, id: string, input: CrewInput): Promise<CrewView> {
         const crew = await this.manage(user, id);
         // A new name means a new link
@@ -105,8 +108,11 @@ export class CrewsService {
         const ranks = input.ranks.map((r) => r.name);
         const renamed = new Map(input.ranks.filter((r) => r.was).map((r) => [r.was!, r.name]));
         const lowest = ranks[ranks.length - 1];
+        // A removed rank no longer keeps the inventory, and nor does one moved to the top
+        const kept = crew.inventoryRank ? (renamed.get(crew.inventoryRank) ?? null) : null;
+        const inventoryRank = kept && kept !== ranks[0] ? kept : null;
         await this.prisma.$transaction(async (tx) => {
-            await tx.crew.update({ where: { id }, data: { name: input.name, slug, tagline: input.tagline, imageId: input.imageId, ranks } });
+            await tx.crew.update({ where: { id }, data: { name: input.name, slug, tagline: input.tagline, imageId: input.imageId, ranks, inventoryRank } });
             for (const m of crew.members) {
                 const rank = renamed.get(m.rank) ?? lowest;
                 if (rank !== m.rank) await tx.crewMember.update({ where: { crewId_runnerId: { crewId: id, runnerId: m.id } }, data: { rank } });
@@ -374,6 +380,7 @@ function toView(crew: CrewRow): CrewView {
             .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
             .map((g) => ({ id: g.id, ref: gigRef(g), name: g.name, status: g.status, sessionAt: g.sessionAt?.getTime() ?? null, imageId: g.imageId })),
         hqIp: crew.hqEntries.reduce((sum, e) => sum + e.amount, 0),
+        inventoryRank: crew.inventoryRank,
         hqLog: crew.hqEntries.slice(0, HQ_LOG).map((e) => ({ id: e.id, amount: e.amount, gig: e.gig && { ref: gigRef(e.gig), name: e.gig.name }, note: e.note, by: e.byName, at: e.createdAt.getTime() })),
     };
 }

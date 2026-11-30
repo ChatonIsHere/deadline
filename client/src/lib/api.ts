@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ChatExpressions, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewInvite, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
+import type { ChatExpressions, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
 import { toast } from 'sonner';
 import { reloadKeepingDrafts, useAllowNextNavigation } from '@/lib/unsaved';
@@ -69,6 +69,9 @@ export const useCrewInvites = () => useQuery({ queryKey: ['crews', 'invites'], q
 export const useCrews = () => useQuery({ queryKey: ['crews'], queryFn: () => api<CrewView[]>('/api/crews') });
 export const useCrew = (id: string | undefined) =>
     useQuery({ queryKey: ['crews', id], queryFn: () => api<CrewView>(`/api/crews/${id}`), enabled: !!id });
+/** What's in a crew's hideout. Only its players (and admins) can see it. */
+export const crewInventoryKey = (crewId: string) => ['crews', crewId, 'inventory'];
+export const useCrewInventory = (crewId: string) => useQuery({ queryKey: crewInventoryKey(crewId), queryFn: () => api<CrewItem[]>(`/api/crews/${crewId}/inventory`), retry: false });
 export const useSettings = (enabled = true) =>
     useQuery({ queryKey: ['settings'], queryFn: () => api<SettingsView>('/api/settings'), enabled });
 export const useLibrary = () => useQuery({ queryKey: ['library'], queryFn: () => api<LibraryView>('/api/library') });

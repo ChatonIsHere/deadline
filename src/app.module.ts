@@ -11,6 +11,7 @@ import { ChatsController } from './chats/chats.controller';
 import { ChatsService } from './chats/chats.service';
 import { CrewsController } from './crews/crews.controller';
 import { CrewsService } from './crews/crews.service';
+import { InventoryService } from './crews/inventory.service';
 import { CacheService } from './cache/cache.service';
 import { CleanupService } from './library/cleanup.service';
 import { ConfigController, ImagesController } from './library/images.controller';
@@ -79,6 +80,7 @@ import { NewsService } from './news/news.service';
         DowntimeService,
         RunnersService,
         CrewsService,
+        InventoryService,
         LinkPreviewService,
         PushService,
         ChatsService,

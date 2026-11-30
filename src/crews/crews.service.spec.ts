@@ -11,6 +11,7 @@ import type { SettingsService } from '../settings/settings.service';
 import type { Me } from '../shared/schemas';
 import { toSlug } from '../shared/slug';
 import { CrewsService } from './crews.service';
+import { InventoryService } from './inventory.service';
 
 const person = (id: string, roles: Partial<Me> = {}): Me => ({ id, name: id, avatar: null, isOwner: false, isAdmin: false, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false, ...roles });
 const admin = person('admin', { isAdmin: true, isEdgerunner: false });
@@ -42,6 +43,7 @@ const library = {
 
 describe('CrewsService', () => {
     let crews: CrewsService;
+    let inventory: InventoryService;
     /** Runner IDs by handle. Each player has one, named after them. */
     let ids: Record<string, string>;
 
@@ -55,6 +57,7 @@ describe('CrewsService', () => {
         const notify = new NotifyService(prefs, members, prisma);
         const gigs = new GigsService(prisma, members, posts, settings, library, prefs, notify);
         crews = new CrewsService(prisma, members, gigs, notify, library);
+        inventory = new InventoryService(prisma, crews);
         refreshed = [];
         dms = [];
         ids = {};
@@ -65,6 +68,84 @@ describe('CrewsService', () => {
     after(() => prisma.$disconnect());
 
     const make = () => crews.create(a, { name: 'Moxes', tagline: '', runnerId: ids.a });
+
+    describe('Hideout inventory', () => {
+        const item = (name: string, quantity = 1, description = '') => ({ name, quantity, description });
+        const show = (items: { name: string; quantity: number; description: string }[]) => items.map((i) => `${i.quantity} ${i.name}${i.description ? ` (${i.description})` : ''}`);
+
+        it("is the crew's to see, and its founders' to keep", async () => {
+            const crew = await make();
+            await crews.addMember(admin, crew.id, ids.b);
+            await inventory.add(a, crew.id, item('Medtech Bag'));
+            await inventory.add(a, crew.id, item('grenade (flashbang)', 4));
+            // The same name again, in any case, adds to it. A different description is a different thing.
+            await inventory.add(a, crew.id, item('Grenade (Flashbang)', 2));
+            const items = await inventory.add(a, crew.id, item('Medtech Bag', 1, 'the spare'));
+            assert.deepEqual(show(items), ['6 grenade (flashbang)', '1 Medtech Bag', '1 Medtech Bag (the spare)']);
+            assert.equal(items[0].by, 'a');
+
+            assert.deepEqual(show(await inventory.list(b, crew.id)), show(items));
+            assert.equal((await inventory.list(admin, crew.id)).length, 3);
+            await assert.rejects(inventory.list(c, crew.id), /Only the crew can see/);
+            await assert.rejects(inventory.add(b, crew.id, item('Rocks')), /Only the Founder rank keeps the hideout/);
+            await assert.rejects(inventory.remove(b, crew.id, items[0].id), /Only the Founder rank/);
+        });
+
+        it('counts from what is there, and never below one', async () => {
+            const crew = await make();
+            const [grenades] = await inventory.add(a, crew.id, item('Grenade (Basic)', 3));
+            await Promise.all([inventory.count(a, crew.id, grenades.id, -1), inventory.count(a, crew.id, grenades.id, -1)]);
+            assert.deepEqual(show(await inventory.list(a, crew.id)), ['1 Grenade (Basic)']);
+            await assert.rejects(inventory.count(a, crew.id, grenades.id, -1), /There's 1 of it/);
+            const edited = await inventory.update(a, crew.id, grenades.id, item('Grenade (EMP)', 2, 'for the AV'));
+            assert.deepEqual(show(edited), ['2 Grenade (EMP) (for the AV)']);
+            assert.deepEqual(await inventory.remove(a, crew.id, grenades.id), []);
+            await assert.rejects(inventory.count(a, crew.id, grenades.id, 1), /not in the hideout/);
+        });
+
+        it('lets founders pick a rank to keep it with them, which follows renames', async () => {
+            const crew = await make();
+            await crews.addMember(admin, crew.id, ids.b);
+            await assert.rejects(inventory.setRank(b, crew.id, 'Member'), /Forbidden/);
+            await assert.rejects(inventory.setRank(a, crew.id, 'Nobody'), /No such rank/);
+            assert.equal((await inventory.setRank(a, crew.id, 'Founder')).inventoryRank, null);
+            assert.equal((await inventory.setRank(a, crew.id, 'Member')).inventoryRank, 'Member');
+            await inventory.add(b, crew.id, item('Rocks', 12));
+
+            const ranks = (names: [string, string | null][]) => names.map(([name, was]) => ({ name, was }));
+            const update = (r: [string, string | null][]) => crews.update(a, crew.id, { name: 'Moxes', tagline: '', imageId: null, ranks: ranks(r) });
+            assert.equal(
+                (
+                    await update([
+                        ['Founder', 'Founder'],
+                        ['Kid', 'Member'],
+                    ])
+                ).inventoryRank,
+                'Kid',
+            );
+            await inventory.add(b, crew.id, item('Rocks'));
+            // The rank goes, and so does its say over the hideout
+            const after = await update([
+                ['Founder', 'Founder'],
+                ['Newbie', null],
+            ]);
+            assert.equal(after.inventoryRank, null);
+            await assert.rejects(inventory.add(b, crew.id, item('Rocks')), /Only the Founder rank/);
+            assert.deepEqual(show(await inventory.list(b, crew.id)), ['13 Rocks']);
+        });
+
+        it('holds so many different things', async () => {
+            const crew = await make();
+            await withLimits({ MAX_CREW_ITEMS: 2 }, async () => {
+                await inventory.add(a, crew.id, item('Rope'));
+                await inventory.add(a, crew.id, item('Duct Tape'));
+                // More of something already there is fine
+                await inventory.add(a, crew.id, item('Rope', 2));
+                await assert.rejects(inventory.add(a, crew.id, item('Flashlight')), /2 different things at most/);
+                await inventory.add(admin, crew.id, item('Flashlight'));
+            });
+        });
+    });
 
     describe('HQ IP', () => {
         const give = async (crewId: string, amount: number) => {

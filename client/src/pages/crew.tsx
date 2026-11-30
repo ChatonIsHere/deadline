@@ -61,10 +61,10 @@ export function Crew() {
                                 <p className="text-xs tracking-widest text-muted-foreground uppercase">
                                     {crew.members.length} runner{crew.members.length === 1 ? '' : 's'} · {crew.gigs.length} gig{crew.gigs.length === 1 ? '' : 's'}
                                 </p>
-                                {/* What the crew has, and its record, are on their own page */}
+                                {/* HQ IP and its record, and the hideout's inventory, are on their own page */}
                                 <Button asChild variant="outline" size="sm">
                                     <Link to={`/crews/${crew.slug}/hq`}>
-                                        HQ IP <span className="text-primary">{crew.hqIp}</span>
+                                        HQ <span className="text-primary">{crew.hqIp} IP</span>
                                     </Link>
                                 </Button>
                                 <ChatLink crewId={crew.id} label="Crew chat" />

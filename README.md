@@ -40,6 +40,7 @@ A crew is a group of runners with ranks and an optional square logo. A gig can h
 - **Invites**: Founders invite a player's runner. The player gets a DM with Join and Decline, and the invite also shows on their **Me** page. New members start at the bottom rank. Admins can also add a runner straight in.
 - **Allies** are runners (or NPC fixers) the crew knows and trusts without them being members. Founders can invite an ally to join from the list.
 - Renaming a rank keeps its runners. Runners in a removed rank drop to the bottom one.
+- **HQ** (the button on the crew page) has the crew's HQ IP and, for the crew's players only, the **hideout inventory**: what the crew keeps, how many of each and an optional note. Founders keep it, and can pick one more rank to keep it with them (**Kept by**). Typing a name suggests what's already in the hideout, then Cyberpunk RED's items from the core rulebook, Black Chrome, the free DLC and Elflines Online, with their kind and price; anything else can be typed in too. Stashing a name and note that's already there adds to it. The list is grouped by kind. Admins can see and change any crew's.
 
 ## Links
 
@@ -252,4 +253,5 @@ Types get an emoji when one is named `type_<type>`, e.g. `type_heist`. Runner ro
 | `npm run typecheck` | Server and client |
 | `npm run emoji` | Redraws `assets/emoji` from `scripts/draw-emoji.js` |
 | `scripts/test-data.js` | Demo runners, crews and gigs: `check`, `seed` or `remove`. How to run it is at the top of the file |
+| `scripts/cpr-items.mjs` | Remakes `client/src/lib/cpr-items.json`, the Cyberpunk RED items the hideout inventory suggests, from the Foundry VTT system's item lists (names, kinds, prices and books only). How to run it is at the top of the file |
 | `npx prisma migrate dev --name <what>` | New migration after changing `prisma/schema.prisma`. The container applies migrations on start (`prisma migrate deploy`). |

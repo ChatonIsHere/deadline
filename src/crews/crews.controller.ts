@@ -1,15 +1,35 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
-import { crewInput, type CrewInput, frameInput, type FrameInput, hqInput, type HqInput, type Me, newCrewInput, type NewCrewInput, rankInput, runnerRefInput } from '../shared/schemas';
+import {
+    crewInput,
+    type CrewInput,
+    crewItemCountInput,
+    crewItemInput,
+    type CrewItemInput,
+    frameInput,
+    type FrameInput,
+    hqInput,
+    type HqInput,
+    inventoryRankInput,
+    type Me,
+    newCrewInput,
+    type NewCrewInput,
+    rankInput,
+    runnerRefInput,
+} from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { CrewsService } from './crews.service';
+import { InventoryService } from './inventory.service';
 
 type RunnerRef = { runnerId: string };
 
 @Controller('api/crews')
 @UseGuards(AuthGuard)
 export class CrewsController {
-    constructor(private readonly crews: CrewsService) {}
+    constructor(
+        private readonly crews: CrewsService,
+        private readonly inventory: InventoryService,
+    ) {}
 
     @Get()
     list() {
@@ -48,6 +68,39 @@ export class CrewsController {
     @Post(':id/hq')
     hq(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(hqInput)) body: HqInput) {
         return this.crews.hq(user, id, body);
+    }
+
+    // The hideout's inventory. The crew's players see it; founders (and inventoryRank) keep it.
+
+    @Get(':id/inventory')
+    items(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
+        return this.inventory.list(user, id);
+    }
+
+    @Post(':id/inventory')
+    addItem(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(crewItemInput)) body: CrewItemInput) {
+        return this.inventory.add(user, id, body);
+    }
+
+    @Patch(':id/inventory/:itemId')
+    updateItem(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('itemId', ParseUUIDPipe) itemId: string, @Body(new ZodPipe(crewItemInput)) body: CrewItemInput) {
+        return this.inventory.update(user, id, itemId, body);
+    }
+
+    @Post(':id/inventory/:itemId/count')
+    countItem(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('itemId', ParseUUIDPipe) itemId: string, @Body(new ZodPipe(crewItemCountInput)) body: { by: number }) {
+        return this.inventory.count(user, id, itemId, body.by);
+    }
+
+    @Delete(':id/inventory/:itemId')
+    removeItem(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('itemId', ParseUUIDPipe) itemId: string) {
+        return this.inventory.remove(user, id, itemId);
+    }
+
+    /** Founders pick a rank to keep the inventory with them (null: founders only). */
+    @Patch(':id/inventory-rank')
+    inventoryRank(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(inventoryRankInput)) body: { rank: string | null }) {
+        return this.inventory.setRank(user, id, body.rank);
     }
 
     /** The logo in another frame, as a new picture for the edit form to save. */

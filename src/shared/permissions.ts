@@ -36,6 +36,13 @@ export const isFounderRank = (crew: { ranks: string[] }, rank: string) => rank =
 export const canManageCrew = (u: Me, crew: { ranks: string[]; members: { rank: string; ownerId: string | null }[] }) =>
     u.isAdmin || crew.members.some((m) => m.ownerId === u.id && isFounderRank(crew, m.rank));
 
+/** The crew's players see what's in its hideout, and admins. */
+export const canSeeInventory = (u: Me, crew: { members: { ownerId: string | null }[] }) => u.isAdmin || crew.members.some((m) => m.ownerId === u.id);
+
+/** Founders and admins change the hideout's inventory, and the rank picked to keep it with them. */
+export const canKeepInventory = (u: Me, crew: { ranks: string[]; inventoryRank: string | null; members: { rank: string; ownerId: string | null }[] }) =>
+    canManageCrew(u, crew) || (!!crew.inventoryRank && crew.members.some((m) => m.ownerId === u.id && m.rank === crew.inventoryRank));
+
 /** Status changes an admin can make on a posted gig. Drafts get sent, pending gigs approved or rejected. */
 export const NEXT_STATUSES: Record<GigStatus, GigStatus[]> = {
     draft: [],

@@ -17,6 +17,7 @@ const MODEL_TOPICS: Record<string, LiveTopic[]> = {
     CrewAlly: ['crews'],
     CrewInvite: ['crews'],
     CrewHqEntry: ['crews', 'gigs'],
+    CrewItem: ['crews'],
     Image: ['library'],
     Region: ['library'],
     Settings: ['settings'],

@@ -120,6 +120,8 @@ model Crew {
   ownerId   String   @map("owner_id")
   /// Rank names (string[]), highest first. The first is the founder rank.
   ranks     Json
+  /// A rank that keeps the hideout's inventory along with the founders. None: founders only.
+  inventoryRank String? @map("inventory_rank")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   image   Image?       @relation(fields: [imageId], references: [id], onDelete: SetNull)
@@ -129,6 +131,7 @@ model Crew {
   slots   GigSlot[]
   inviteDeclines CrewInviteDecline[]
   hqEntries CrewHqEntry[]
+  items     CrewItem[]
   chat      Chat?
 
   @@index([imageId])
@@ -397,6 +400,25 @@ model CrewHqEntry {
   @@index([crewId])
   @@index([gigId])
   @@map("crew_hq_entries")
+}
+
+/// Something kept in a crew's hideout.
+model CrewItem {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  crewId      String   @map("crew_id") @db.Uuid
+  name        String
+  quantity    Int      @default(1)
+  description String   @default("")
+  /// Who last changed it, and their name at the time
+  byUserId    String?  @map("by_user_id")
+  byName      String?  @map("by_name")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  crew Crew @relation(fields: [crewId], references: [id], onDelete: Cascade)
+
+  @@index([crewId])
+  @@map("crew_items")
 }
 
 /// Extra rewards for one runner, on top of the crew's.

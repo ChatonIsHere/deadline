@@ -1,8 +1,9 @@
-import { canManageCrew } from '@shared/permissions';
+import { canManageCrew, canSeeInventory } from '@shared/permissions';
 import { type CrewView, hqInput, type HqInput } from '@shared/schemas';
 import { type FormEvent, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Icon, Live, Loading, Say } from '@/components/common';
+import { CrewInventory } from '@/components/crew-inventory';
 import { RunnerAvatar } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -12,7 +13,10 @@ import { useTimeZone } from '@/lib/time';
 import { cn, firstIssue } from '@/lib/utils';
 import { useDraft } from '@/lib/unsaved';
 
-/** A crew's HQ IP, on its own page off the crew's. Everyone can see it; founders spend it. */
+/**
+ * A crew's HQ, on its own page off the crew's: its HQ IP (everyone can see it; founders spend it)
+ * and, for the crew's players, what's in the hideout.
+ */
 export function CrewHqPage() {
     const { id } = useParams();
     const me = useUser();
@@ -32,13 +36,14 @@ export function CrewHqPage() {
                     </span>
                 )}
                 <div>
-                    <p className="text-xs tracking-widest text-muted-foreground">// HQ IP</p>
+                    <p className="text-xs tracking-widest text-muted-foreground">// HQ</p>
                     <h1 className="text-2xl text-primary group-hover:underline">{crew.name}</h1>
                 </div>
             </Link>
             <Live value={[crew.hqIp, crew.hqLog.length]}>
                 <HqCard crew={crew} url={`/api/crews/${crew.id}`} canSpend={canManageCrew(me, crew)} canAdd={me.isAdmin} />
             </Live>
+            {canSeeInventory(me, crew) && <CrewInventory crew={crew} />}
         </div>
     );
 }

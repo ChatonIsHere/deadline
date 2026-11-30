@@ -664,7 +664,44 @@ export interface CrewView {
     hqIp: number;
     /** The latest of what it earned and spent, newest first. */
     hqLog: CrewHqEntry[];
+    /** A rank that keeps the hideout's inventory along with the founders. */
+    inventoryRank: string | null;
 }
+
+/** The most of one thing a hideout can hold. */
+export const MAX_ITEM_QUANTITY = 99_999;
+
+/** Something kept in a crew's hideout. */
+export interface CrewItem {
+    id: string;
+    name: string;
+    quantity: number;
+    description: string;
+    /** Who last changed it. */
+    by: string | null;
+    at: number;
+}
+
+/** Putting something in the hideout, or changing it. Adding a name and description it already has adds to that. */
+export const crewItemInput = z.object({
+    name: text(80),
+    quantity: z.number().int().min(1, 'At least one').max(MAX_ITEM_QUANTITY, `${MAX_ITEM_QUANTITY.toLocaleString('en-GB')} at most`),
+    description: z.string().trim().max(500).default(''),
+});
+export type CrewItemInput = z.infer<typeof crewItemInput>;
+
+/** Taking some out (negative) or putting more in. */
+export const crewItemCountInput = z.object({
+    by: z
+        .number()
+        .int()
+        .min(-MAX_ITEM_QUANTITY)
+        .max(MAX_ITEM_QUANTITY)
+        .refine((n) => n !== 0, 'Enter an amount'),
+});
+
+/** The rank that keeps the inventory with the founders, or null for founders only. */
+export const inventoryRankInput = z.object({ rank: z.string().trim().max(30).nullable() });
 
 /** A crew asking one of your runners to join. */
 export interface CrewInvite {
