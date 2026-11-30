@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
-import type { ImprovementKey } from './hq';
+import { HQ_PLACES, type ImprovementKey } from './hq';
 import type { ChatEmoji, ChatSticker } from './chat-text';
 import { MAX_ART } from './images';
 import { isTimeZone, WEEK_HOURS } from './time';
@@ -752,7 +752,7 @@ export interface CrewHqView {
     name: string;
     location: string;
     description: string;
-    /** A living table key, "custom", or null for none picked */
+    /** An HQ_PLACES key (the living table or a listed property), "custom", or null for none picked */
     living: string | null;
     customRent: number | null;
     customBeds: number | null;
@@ -778,7 +778,7 @@ export const hqDetailsInput = z.object({
     name: z.string().trim().max(80).default(''),
     location: z.string().trim().max(120).default(''),
     description: z.string().trim().max(2000).default(''),
-    living: z.enum([...LIVING.map((l) => l.key), CUSTOM_LIVING]).nullable().default(null),
+    living: z.enum([...HQ_PLACES.map((l) => l.key), CUSTOM_LIVING]).nullable().default(null),
     customRent: z.number().int().min(0).max(CUSTOM_LIMITS.rent).nullable().default(null),
     customBeds: z.number().int().min(0).max(50).nullable().default(null),
     imageId: id.nullable().default(null),

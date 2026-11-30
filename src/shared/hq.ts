@@ -1,7 +1,7 @@
 import { LIVING, type Living } from './downtime';
 
 // Crew headquarters, from No Place Like Home (R. Talsorian's base building DLC), with the
-// campaign's own rules: rent from the living table, and crew accommodation.
+// campaign's own rules: rent from the living table or the property listings, and crew accommodation.
 
 /** Every Improvement and Upgrade costs the same. */
 export const HQ_COST = 40;
@@ -135,7 +135,7 @@ export const IMPROVEMENTS: ImprovementRule[] = [
         blurb: 'A better deal on the HQ.',
         upgrades: 0,
         benefits: [
-            { level: 0, for: 'all', text: 'The HQ costs one category lower on the living table (a Coffin or Cube Hotel drops to 100eb). Only the cost: not what the place gives.' },
+            { level: 0, for: 'all', text: 'The HQ costs one category lower: the next cheaper place on the living table, or in the listings for a listed property (a Coffin or Cube Hotel drops to 100eb). Only the cost: not what the place gives.' },
             { level: 1, for: 'all', text: 'Each Upgrade adds a bed without raising the rent, up to double the beds the place started with.' },
         ],
     },
@@ -193,30 +193,97 @@ export const IMPROVEMENTS: ImprovementRule[] = [
 
 export const improvementRule = (key: string) => IMPROVEMENTS.find((i) => i.key === key);
 
-/** What the HQ is: a place on the living table, or its own rent and beds. */
+/** What the HQ is: a place it can be (HQ_PLACES), or its own rent and beds. */
 export interface HqPlace {
     living: string | null;
     customRent: number | null;
     customBeds: number | null;
 }
 
-export const placeOf = (hq: HqPlace): Living | null => LIVING.find((l) => l.key === hq.living) ?? null;
+/** A place an HQ can be, with what it costs and holds. Listed properties also have their listing. */
+export interface HqLocation {
+    key: string;
+    label: string;
+    rent: number;
+    beds: number | null;
+    parking: number;
+    /** To buy outright */
+    price: number;
+    /** From the property listings: HQ potential out of 5, its line and what's there */
+    stars?: number;
+    blurb?: string;
+    features?: string[];
+}
 
-/** Beds the HQ started with: its place's occupants, or its own number. */
-export const baseBeds = (hq: HqPlace): number | null => (hq.living === 'custom' ? hq.customBeds : (placeOf(hq)?.occupants ?? null));
+const listing = (key: string, label: string, price: number, rent: number, beds: number, parking: number, stars: number, blurb: string, features: string[]): HqLocation => ({
+    key,
+    label,
+    rent,
+    beds,
+    parking,
+    price,
+    stars,
+    blurb,
+    features,
+});
+
+/**
+ * Properties that are only HQs, from the campaign's listings. Beds and parking aren't on the
+ * listings: they're read from what each has. The Cargo Container costs the same as Low class for
+ * one and holds the same, so it is that place (see CARGO_CONTAINER).
+ */
+export const HQ_LISTINGS: HqLocation[] = [
+    listing('studio-apartment', 'Studio apartment', 25_000, 1_500, 2, 0, 2, "A private space in the heart of the city. Not much room, but it's yours.", ['Living/bedroom', 'Kitchenette', 'Bathroom', 'Utilities', 'Security']),
+    listing('two-bedroom-apartment', 'Two-bedroom apartment', 35_000, 2_500, 4, 0, 3, 'More space. More options. A solid choice for growing crews.', ['2 bedrooms', 'Living area', 'Kitchen', 'Bathroom', 'Security']),
+    listing('industrial-unit', 'Industrial unit', 50_000, 3_500, 4, 3, 4, 'Real space. Real work. No neighbours complaining.', ['Open floor space', 'Office', 'Bathroom', 'Storage', 'Loading door']),
+    listing('abandoned-motel', 'Abandoned motel', 75_000, 5_000, 12, 10, 5, 'Half the rooms are empty. The other half should be.', ['Reception area', 'Multiple rooms', "Manager's office", 'Laundry', 'Parking lot']),
+    listing('upscale-conapt', 'Upscale conapt', 85_000, 7_500, 6, 2, 4, "Better security. Better views. Because you're worth it.", ['Multiple rooms', 'Lounge', 'Kitchen', '2+ bathrooms', 'Enhanced security']),
+    listing('abandoned-factory', 'Abandoned factory', 100_000, 7_500, 10, 8, 5, 'Large. Flexible. Full of potential.', ['Factory floor', 'Offices', 'Storage', 'Loading bay', 'Rooftop/underground access']),
+    listing('luxury-penthouse', 'Luxury penthouse', 500_000, 15_000, 8, 4, 5, 'High above the chaos. Still in Night City.', ['Multiple bedrooms', 'Large lounge', 'Private garage', 'Medbay/workshop', 'Premium security']),
+];
+
+/** The listing's Cargo Container: the same price, rent and room as Low class for one, so merged into it. */
+const CARGO_CONTAINER = {
+    key: 'low-1',
+    label: 'Cargo container',
+    stars: 1,
+    blurb: 'Compact. Secure. Affordable. Perfect for runners just getting started.',
+    features: ['Living space', 'Basic bathroom', 'Utilities', 'Minimal storage', 'Basic security'],
+};
+
+/** Everywhere an HQ can be: the living table's places with rent, then the listed properties. */
+export const HQ_PLACES: HqLocation[] = [
+    ...LIVING.filter((l) => l.rent > 0).map((l): HqLocation => {
+        const place = { key: l.key, label: l.label, rent: l.rent, beds: l.occupants, parking: l.parking, price: l.price };
+        if (l.key !== CARGO_CONTAINER.key) return place;
+        const { label, ...listed } = CARGO_CONTAINER;
+        return { ...place, ...listed, label: `${l.label} (${label})` };
+    }),
+    ...HQ_LISTINGS,
+];
+
+export const placeOf = (hq: Pick<HqPlace, 'living'>): HqLocation | null => HQ_PLACES.find((l) => l.key === hq.living) ?? null;
+
+/** Beds the HQ started with: its place's, or its own number. */
+export const baseBeds = (hq: HqPlace): number | null => (hq.living === 'custom' ? hq.customBeds : (placeOf(hq)?.beds ?? null));
 
 /** The HQ's rent before any reduction. */
 export const baseRent = (hq: HqPlace): number => (hq.living === 'custom' ? (hq.customRent ?? 0) : (placeOf(hq)?.rent ?? 0));
 
+const LIVING_RENTS = [...new Set(LIVING.map((l) => l.rent))].sort((a, b) => b - a);
+// The listings' own categories, down to the Cargo Container
+const LISTING_RENTS = [...new Set([...HQ_LISTINGS.map((l) => l.rent), LIVING.find((l) => l.key === CARGO_CONTAINER.key)!.rent])].sort((a, b) => b - a);
+
 /**
- * One category lower on the living table: the next cheaper rent. A Coffin (or Cube) Hotel, or
+ * One category lower: the next cheaper rent on the living table, or in the listings for a listed
+ * property (the cheapest listing carries on down the living table). A Coffin (or Cube) Hotel, or
  * anything under it, drops to 100eb. No rent stays no rent.
  */
-export function reducedRent(rent: number): number {
+export function reducedRent(rent: number, living?: string | null): number {
     if (rent <= 0) return 0;
     if (rent <= 500) return Math.min(rent, 100);
-    const rents = [...new Set(LIVING.map((l) => l.rent))].sort((a, b) => b - a);
-    return rents.find((r) => r < rent) ?? 100;
+    const listed = HQ_LISTINGS.some((l) => l.key === living) && LISTING_RENTS.find((r) => r < rent);
+    return listed || (LIVING_RENTS.find((r) => r < rent) ?? 100);
 }
 
 /** How many times an improvement can be Upgraded. Rent Reduction: until the beds have doubled. */

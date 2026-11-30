@@ -21,7 +21,7 @@ import { NIGHT_CITY_TZ } from '../shared/time';
 /** The HQ's monthly rent, after Rent Reduction. (HqService has the same; kept here so crews don't depend on it.) */
 export const hqRent = (crew: { hqLiving: string | null; hqRent: number | null; hqBeds: number | null }, improvements: { key: string }[]) => {
     const base = baseRent({ living: crew.hqLiving, customRent: crew.hqRent, customBeds: crew.hqBeds });
-    return { base, due: improvements.some((i) => i.key === 'rent-reduction') ? reducedRent(base) : base };
+    return { base, due: improvements.some((i) => i.key === 'rent-reduction') ? reducedRent(base, crew.hqLiving) : base };
 };
 
 const CREW_INCLUDE = {

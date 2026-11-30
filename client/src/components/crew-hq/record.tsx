@@ -1,5 +1,6 @@
 import { canManageCrew } from '@shared/permissions';
-import { CUSTOM_LIVING, LIVING, periodName } from '@shared/downtime';
+import { CUSTOM_LIVING, periodName } from '@shared/downtime';
+import { HQ_LISTINGS, HQ_PLACES, type HqLocation, placeOf } from '@shared/hq';
 import type { CrewHqView, CrewView } from '@shared/schemas';
 import { TriangleAlert } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
@@ -44,7 +45,7 @@ export function RentWarning({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
 export function HqRecord({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const me = useUser();
     const [editing, setEditing] = useState(false);
-    const place = LIVING.find((l) => l.key === hq.living);
+    const place = placeOf(hq);
     const canEdit = canManageCrew(me, crew);
 
     if (editing) return <EditRecord crew={crew} hq={hq} onDone={() => setEditing(false)} />;
@@ -79,8 +80,33 @@ export function HqRecord({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                 <Fact label="Beds">{hq.beds ?? '—'}</Fact>
                 <Fact label="Parking">{hq.parking ?? '—'}</Fact>
             </dl>
+            <Listing place={place} />
             {!hq.living && <Say>{canEdit ? 'pick where the HQ is to set its rent and beds.' : "the founders haven't said where the HQ is yet."}</Say>}
         </Card>
+    );
+}
+
+const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
+
+/** A listed property's line, HQ potential and what's there. */
+function Listing({ place }: { place: HqLocation | null }) {
+    if (!place?.features) return null;
+    return (
+        <div className="cut space-y-2 bg-muted px-4 py-3 text-sm [--cut:8px]">
+            <p className="flex flex-wrap items-baseline gap-x-3">
+                <span className="font-display text-xs tracking-widest text-accent uppercase">HQ potential</span>
+                <span className="text-primary" aria-label={`${place.stars} out of 5`}>
+                    {stars(place.stars ?? 0)}
+                </span>
+                <span className="ml-auto text-xs text-muted-foreground">{eb(place.price)} to buy</span>
+            </p>
+            {place.blurb && <p className="text-muted-foreground italic">{place.blurb}</p>}
+            <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                {place.features.map((f) => (
+                    <li key={f}>· {f}</li>
+                ))}
+            </ul>
+        </div>
     );
 }
 
@@ -149,17 +175,22 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
                     <Textarea id="hq-description" rows={4} value={form.description} onChange={(e) => set({ description: e.target.value })} maxLength={2000} />
                 </div>
                 <div>
-                    <Label help="sets the HQ's rent, beds and parking from the living table. Rent Reduction makes the rent one category cheaper; the place itself stays the same.">Place</Label>
+                    <Label help="sets the HQ's rent, beds and parking: a place on the living table, or a listed property. Rent Reduction makes the rent one category cheaper; the place itself stays the same.">Place</Label>
                     <Select
                         value={form.living}
                         onChange={(living) => set({ living })}
                         placeholder="Pick a place..."
                         options={[
-                            ...LIVING.filter((l) => l.rent > 0).map((l) => ({ value: l.key, label: l.label, hint: `${eb(l.rent)}/mo` })),
+                            ...HQ_PLACES.map((l) => ({
+                                value: l.key,
+                                label: l.label,
+                                hint: `${HQ_LISTINGS.includes(l) ? 'listing · ' : ''}${l.beds ?? 0} beds · ${eb(l.rent)}/mo${l.stars ? ` · ${'★'.repeat(l.stars)}` : ''}`,
+                            })),
                             { value: CUSTOM_LIVING, label: 'Its own rent and beds' },
                         ]}
                     />
                 </div>
+                <Listing place={placeOf(form)} />
                 {form.living === CUSTOM_LIVING && (
                     <div className="grid grid-cols-2 gap-2">
                         <div>
