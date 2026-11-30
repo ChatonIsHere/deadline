@@ -19,9 +19,12 @@ import { eb } from './record';
 const base = (crew: CrewView) => `/api/crews/${crew.id}/hq`;
 const days = (since: number) => Math.floor((Date.now() - since) / 86_400_000);
 
-/** What helps the whole crew first (Morale Boost, Rent Reduction), then what helps everyone in part, then role-only ones. */
-const forEveryone = (rule: ImprovementRule) => (rule.benefits.every((b) => b.for === 'all') ? 2 : rule.benefits.some((b) => b.for === 'all') ? 1 : 0);
-const ORDERED = [...IMPROVEMENTS].sort((a, b) => forEveryone(b) - forEveryone(a));
+/**
+ * What helps the whole crew first (Morale Boost, Rent Reduction), then what helps everyone in
+ * part, most used first, then role-only ones. Dealt left, right, left...
+ */
+const ORDER: ImprovementRule['key'][] = ['morale-boost', 'rent-reduction', 'garage', 'training-area', 'medbay', 'server-room', 'lockup', 'evidence-wall', 'lounge', 'studio', 'workshop', 'workstation'];
+const ORDERED = [...IMPROVEMENTS].sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
 
 /** Every Improvement: what it does, what the crew has, and buying more. */
 export function Improvements({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
