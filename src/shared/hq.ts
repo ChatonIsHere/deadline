@@ -197,6 +197,7 @@ export const improvementRule = (key: string) => IMPROVEMENTS.find((i) => i.key =
 export interface HqPlace {
     living: string | null;
     customRent: number | null;
+    /** Its own beds, or the beds the founders gave a listed property (the listings don't say) */
     customBeds: number | null;
 }
 
@@ -205,8 +206,9 @@ export interface HqLocation {
     key: string;
     label: string;
     rent: number;
+    /** Null where the place doesn't say: a listed property */
     beds: number | null;
-    parking: number;
+    parking: number | null;
     /** To buy outright */
     price: number;
     /** From the property listings: HQ potential out of 5, its line and what's there */
@@ -215,12 +217,12 @@ export interface HqLocation {
     features?: string[];
 }
 
-const listing = (key: string, label: string, price: number, rent: number, beds: number, parking: number, stars: number, blurb: string, features: string[]): HqLocation => ({
+const listing = (key: string, label: string, price: number, rent: number, stars: number, blurb: string, features: string[]): HqLocation => ({
     key,
     label,
     rent,
-    beds,
-    parking,
+    beds: null,
+    parking: null,
     price,
     stars,
     blurb,
@@ -228,18 +230,18 @@ const listing = (key: string, label: string, price: number, rent: number, beds: 
 });
 
 /**
- * Properties that are only HQs, from the campaign's listings. Beds and parking aren't on the
- * listings: they're read from what each has. The Cargo Container costs the same as Low class for
- * one and holds the same, so it is that place (see CARGO_CONTAINER).
+ * Properties that are only HQs, from the campaign's listings. The listings don't give beds or
+ * parking, so there are none here: founders enter the HQ's beds. The Cargo Container costs the
+ * same as Low class for one and holds the same, so it is that place (see CARGO_CONTAINER).
  */
 export const HQ_LISTINGS: HqLocation[] = [
-    listing('studio-apartment', 'Studio apartment', 25_000, 1_500, 2, 0, 2, "A private space in the heart of the city. Not much room, but it's yours.", ['Living/bedroom', 'Kitchenette', 'Bathroom', 'Utilities', 'Security']),
-    listing('two-bedroom-apartment', 'Two-bedroom apartment', 35_000, 2_500, 4, 0, 3, 'More space. More options. A solid choice for growing crews.', ['2 bedrooms', 'Living area', 'Kitchen', 'Bathroom', 'Security']),
-    listing('industrial-unit', 'Industrial unit', 50_000, 3_500, 4, 3, 4, 'Real space. Real work. No neighbours complaining.', ['Open floor space', 'Office', 'Bathroom', 'Storage', 'Loading door']),
-    listing('abandoned-motel', 'Abandoned motel', 75_000, 5_000, 12, 10, 5, 'Half the rooms are empty. The other half should be.', ['Reception area', 'Multiple rooms', "Manager's office", 'Laundry', 'Parking lot']),
-    listing('upscale-conapt', 'Upscale conapt', 85_000, 7_500, 6, 2, 4, "Better security. Better views. Because you're worth it.", ['Multiple rooms', 'Lounge', 'Kitchen', '2+ bathrooms', 'Enhanced security']),
-    listing('abandoned-factory', 'Abandoned factory', 100_000, 7_500, 10, 8, 5, 'Large. Flexible. Full of potential.', ['Factory floor', 'Offices', 'Storage', 'Loading bay', 'Rooftop/underground access']),
-    listing('luxury-penthouse', 'Luxury penthouse', 500_000, 15_000, 8, 4, 5, 'High above the chaos. Still in Night City.', ['Multiple bedrooms', 'Large lounge', 'Private garage', 'Medbay/workshop', 'Premium security']),
+    listing('studio-apartment', 'Studio apartment', 25_000, 1_500, 2, "A private space in the heart of the city. Not much room, but it's yours.", ['Living/bedroom', 'Kitchenette', 'Bathroom', 'Utilities', 'Security']),
+    listing('two-bedroom-apartment', 'Two-bedroom apartment', 35_000, 2_500, 3, 'More space. More options. A solid choice for growing crews.', ['2 bedrooms', 'Living area', 'Kitchen', 'Bathroom', 'Security']),
+    listing('industrial-unit', 'Industrial unit', 50_000, 3_500, 4, 'Real space. Real work. No neighbours complaining.', ['Open floor space', 'Office', 'Bathroom', 'Storage', 'Loading door']),
+    listing('abandoned-motel', 'Abandoned motel', 75_000, 5_000, 5, 'Half the rooms are empty. The other half should be.', ['Reception area', 'Multiple rooms', "Manager's office", 'Laundry', 'Parking lot']),
+    listing('upscale-conapt', 'Upscale conapt', 85_000, 7_500, 4, "Better security. Better views. Because you're worth it.", ['Multiple rooms', 'Lounge', 'Kitchen', '2+ bathrooms', 'Enhanced security']),
+    listing('abandoned-factory', 'Abandoned factory', 100_000, 7_500, 5, 'Large. Flexible. Full of potential.', ['Factory floor', 'Offices', 'Storage', 'Loading bay', 'Rooftop/underground access']),
+    listing('luxury-penthouse', 'Luxury penthouse', 500_000, 15_000, 5, 'High above the chaos. Still in Night City.', ['Multiple bedrooms', 'Large lounge', 'Private garage', 'Medbay/workshop', 'Premium security']),
 ];
 
 /** The listing's Cargo Container: the same price, rent and room as Low class for one, so merged into it. */
@@ -262,10 +264,13 @@ export const HQ_PLACES: HqLocation[] = [
     ...HQ_LISTINGS,
 ];
 
+/** Whether the founders say how many beds the HQ has: its own place, or a listing that doesn't. */
+export const bedsEntered = (living: string | null) => living === 'custom' || (!!living && HQ_PLACES.some((l) => l.key === living && l.beds === null));
+
 export const placeOf = (hq: Pick<HqPlace, 'living'>): HqLocation | null => HQ_PLACES.find((l) => l.key === hq.living) ?? null;
 
 /** Beds the HQ started with: its place's, or its own number. */
-export const baseBeds = (hq: HqPlace): number | null => (hq.living === 'custom' ? hq.customBeds : (placeOf(hq)?.beds ?? null));
+export const baseBeds = (hq: HqPlace): number | null => (hq.living === 'custom' ? hq.customBeds : (placeOf(hq)?.beds ?? hq.customBeds));
 
 /** The HQ's rent before any reduction. */
 export const baseRent = (hq: HqPlace): number => (hq.living === 'custom' ? (hq.customRent ?? 0) : (placeOf(hq)?.rent ?? 0));

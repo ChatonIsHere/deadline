@@ -1,6 +1,6 @@
 import { canManageCrew } from '@shared/permissions';
 import { CUSTOM_LIVING, periodName } from '@shared/downtime';
-import { HQ_LISTINGS, HQ_PLACES, type HqLocation, placeOf } from '@shared/hq';
+import { bedsEntered, HQ_LISTINGS, HQ_PLACES, type HqLocation, placeOf } from '@shared/hq';
 import { type CrewHqView, type CrewView, MAX_FUND_DONATION } from '@shared/schemas';
 import { TriangleAlert } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
@@ -152,7 +152,7 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
                 ...form,
                 living: form.living || null,
                 customRent: form.living === CUSTOM_LIVING ? Number(form.customRent) || 0 : null,
-                customBeds: form.living === CUSTOM_LIVING && form.customBeds ? Number(form.customBeds) : null,
+                customBeds: bedsEntered(form.living) && form.customBeds ? Number(form.customBeds) : null,
             }),
         'HQ saved.',
         onDone,
@@ -200,21 +200,25 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
                             ...HQ_PLACES.map((l) => ({
                                 value: l.key,
                                 label: l.label,
-                                hint: `${HQ_LISTINGS.includes(l) ? 'listing · ' : ''}${l.beds ?? 0} beds · ${eb(l.rent)}/mo${l.stars ? ` · ${'★'.repeat(l.stars)}` : ''}`,
+                                hint: `${HQ_LISTINGS.includes(l) ? 'listing · ' : `${l.beds ?? 0} beds · `}${eb(l.rent)}/mo${l.stars ? ` · ${'★'.repeat(l.stars)}` : ''}`,
                             })),
                             { value: CUSTOM_LIVING, label: 'Its own rent and beds' },
                         ]}
                     />
                 </div>
                 <Listing place={placeOf(form)} />
-                {form.living === CUSTOM_LIVING && (
+                {bedsEntered(form.living) && (
                     <div className="grid grid-cols-2 gap-2">
+                        {form.living === CUSTOM_LIVING && (
+                            <div>
+                                <Label htmlFor="hq-rent">Rent a month (eb)</Label>
+                                <Input id="hq-rent" type="number" min={0} value={form.customRent} onChange={(e) => set({ customRent: e.target.value })} />
+                            </div>
+                        )}
                         <div>
-                            <Label htmlFor="hq-rent">Rent a month (eb)</Label>
-                            <Input id="hq-rent" type="number" min={0} value={form.customRent} onChange={(e) => set({ customRent: e.target.value })} />
-                        </div>
-                        <div>
-                            <Label htmlFor="hq-beds">Beds</Label>
+                            <Label htmlFor="hq-beds" help={form.living === CUSTOM_LIVING ? undefined : "the listing doesn't say: how many beds the place has. it sets how many Rent Reduction Upgrades it takes."}>
+                                Beds
+                            </Label>
                             <Input id="hq-beds" type="number" min={0} max={50} value={form.customBeds} onChange={(e) => set({ customBeds: e.target.value })} />
                         </div>
                     </div>

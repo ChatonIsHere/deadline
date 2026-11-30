@@ -15,6 +15,7 @@ import { DowntimeService } from '../runners/downtime.service';
 import { CUSTOM_LIVING, LIVING, periodAt, periodName } from '../shared/downtime';
 import {
     baseBeds,
+    bedsEntered,
     canUseImprovement,
     canUseUpgrade,
     crewRoles,
@@ -106,7 +107,7 @@ export class HqService {
             hqDescription: input.description,
             hqLiving: input.living,
             hqRent: custom ? (input.customRent ?? 0) : null,
-            hqBeds: custom ? input.customBeds : null,
+            hqBeds: bedsEntered(input.living) ? input.customBeds : null,
             hqImageId: input.imageId,
         };
         // Rent starts being asked for next month, not the moment it's set

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { baseBeds, HQ_PLACES, placeOf, reducedRent } from './hq';
+import { baseBeds, bedsEntered, HQ_PLACES, placeOf, reducedRent } from './hq';
 import { hqDetailsInput } from './schemas';
 
 describe('HQ places', () => {
@@ -19,8 +19,12 @@ describe('HQ places', () => {
         assert.ok(!HQ_PLACES.some((p) => /cargo/.test(p.key)));
     });
 
-    it('takes beds from a listing', () => {
-        assert.equal(baseBeds({ living: 'abandoned-motel', customRent: null, customBeds: null }), 12);
+    it("takes a listing's beds from the founders, since the listings don't say", () => {
+        assert.equal(baseBeds({ living: 'abandoned-motel', customRent: null, customBeds: null }), null);
+        assert.equal(baseBeds({ living: 'abandoned-motel', customRent: null, customBeds: 9 }), 9);
+        assert.deepEqual([bedsEntered('abandoned-motel'), bedsEntered('custom'), bedsEntered('low-2'), bedsEntered(null)], [true, true, false, false]);
+        // A place on the living table keeps its own
+        assert.equal(baseBeds({ living: 'low-2', customRent: null, customBeds: 9 }), 2);
     });
 
     it('lets the HQ form pick a listing', () => {
