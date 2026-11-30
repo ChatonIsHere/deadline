@@ -36,9 +36,10 @@ export function CrewHqPage() {
 
     if (isError) return <Say>no such crew.</Say>;
     if (!crew) return <Loading>scanning...</Loading>;
-    const ipCard = (
+    // Beside the record sheet for the crew, stacked; across the page for everyone else
+    const ipCard = (stacked = false) => (
         <Live value={[crew.hqIp, crew.hqLog.length]}>
-            <HqCard crew={crew} url={`/api/crews/${crew.id}`} canSpend={canManageCrew(me, crew)} canAdd={me.isAdmin} />
+            <HqCard crew={crew} url={`/api/crews/${crew.id}`} canSpend={canManageCrew(me, crew)} canAdd={me.isAdmin} stacked={stacked} />
         </Live>
     );
 
@@ -58,7 +59,7 @@ export function CrewHqPage() {
                 </div>
             </Link>
             {!inside ? (
-                ipCard
+                ipCard()
             ) : !hq ? (
                 <Loading>opening the door...</Loading>
             ) : (
@@ -83,9 +84,11 @@ export function CrewHqPage() {
                         <TabsContent value="overview" className="space-y-5">
                             <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                                 <HqRecord crew={crew} hq={hq} />
-                                <RentCard hq={hq} />
+                                <div className="space-y-5">
+                                    <RentCard hq={hq} />
+                                    {ipCard(true)}
+                                </div>
                             </div>
-                            {ipCard}
                         </TabsContent>
                         <TabsContent value="improvements">
                             <Improvements crew={crew} hq={hq} />
@@ -111,10 +114,10 @@ export function CrewHqPage() {
 const DEFAULT_SPEND = 40;
 
 /**
- * The crew's HQ IP. Left: what it has, and spending it (founders, saying what on; admins can add
- * some too). Right: what it earned on gigs and spent.
+ * The crew's HQ IP: what it has, and spending it (founders, saying what on; admins can add some
+ * too), then what it earned on gigs and spent. Side by side, or `stacked` in a narrow column.
  */
-function HqCard({ crew, url, canSpend, canAdd }: { crew: CrewView; url: string; canSpend: boolean; canAdd: boolean }) {
+function HqCard({ crew, url, canSpend, canAdd, stacked }: { crew: CrewView; url: string; canSpend: boolean; canAdd: boolean; stacked?: boolean }) {
     const tz = useTimeZone();
     const [amount, setAmount] = useDraft('amount', String(DEFAULT_SPEND));
     const [note, setNote] = useDraft('note', '');
@@ -140,7 +143,7 @@ function HqCard({ crew, url, canSpend, canAdd }: { crew: CrewView; url: string; 
     };
 
     return (
-        <div className="grid items-start gap-5 lg:grid-cols-2">
+        <div className={cn('grid items-start gap-5', !stacked && 'lg:grid-cols-2')}>
             <Card className="space-y-3">
                 <CardTitle help="improvement points for the crew's headquarters. crews earn them on gigs, and founders spend them.">HQ IP</CardTitle>
                 <p className="flex items-baseline gap-2">
