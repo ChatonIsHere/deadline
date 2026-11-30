@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { Link, NavLink, useLocation, useParams } from 'react-router';
+import { Link, NavLink, useLocation, useParams, useSearchParams } from 'react-router';
 import { Say } from '@/components/common';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -47,14 +47,20 @@ function Text({ children }: { children: RefText }) {
     return <>{parts}</>;
 }
 
-// The filter: what a block shows for a search, or null if nothing in it matches
-const plain = (t: RefText) => t.toLowerCase();
-const hasText = (q: string, ...texts: RefText[]) => texts.some((t) => plain(t).includes(q));
+// The search: words, each of which has to be somewhere in a row or card, in any order
+type Query = string[];
+const toQuery = (text: string): Query => text.toLowerCase().split(/\s+/).filter(Boolean);
+/** The words a reader sees: no markup, and a tag's text without its tone */
+const plain = (t: RefText) => t.replace(/\{\w+\|/g, ' ').replace(/\]\(#[^)]+\)/g, ' ').replace(/[`*[\]{}]/g, '').toLowerCase();
+const hasText = (q: Query, ...texts: RefText[]) => {
+    const all = texts.map(plain).join(' ');
+    return q.every((w) => all.includes(w));
+};
 const blockText = (b: RefBlock): string[] =>
     'p' in b ? [b.p] : 'h3' in b ? [b.h3] : 'callout' in b ? [b.callout] : 'steps' in b ? b.steps : 'list' in b ? b.list : 'table' in b ? b.table.rows.flat() : b.cards.flatMap((c) => [c.title, ...c.blocks.flatMap(blockText)]);
 
-function filterBlock(b: RefBlock, q: string): RefBlock | null {
-    if (!q) return b;
+function filterBlock(b: RefBlock, q: Query): RefBlock | null {
+    if (!q.length) return b;
     if ('table' in b) {
         const rows = b.table.rows.filter((r) => hasText(q, ...r));
         return rows.length ? { table: { ...b.table, rows } } : null;
@@ -69,8 +75,8 @@ function filterBlock(b: RefBlock, q: string): RefBlock | null {
 }
 
 /** A section's blocks for a search; a heading stays if anything under it does. Null: hide the section. */
-function filterSection(s: RefSection, q: string): RefBlock[] | null {
-    if (!q || hasText(q, s.title)) return s.blocks;
+function filterSection(s: RefSection, q: Query): RefBlock[] | null {
+    if (!q.length || hasText(q, s.title)) return s.blocks;
     const out: RefBlock[] = [];
     let heading: RefBlock | null = null;
     for (const b of s.blocks) {
@@ -203,16 +209,66 @@ function PageLinks() {
     );
 }
 
-/** /reference: what there is, and what's still to be written. */
+/** Most sections a search shows at once, so a short word doesn't draw the whole book */
+const MAX_RESULTS = 25;
+
+/** /reference: search every page as you type; with nothing typed, what there is and what's still to be written. */
 export function ReferenceIndexPage() {
-    const written = new Map(REFERENCE_PAGES.map((p) => [p.title, p]));
+    const [params, setParams] = useSearchParams();
+    const [text, setText] = useState(params.get('q') ?? '');
+    const query = toQuery(text);
+    const results = useMemo(
+        () => REFERENCE_PAGES.flatMap((page) => page.sections.flatMap((s) => {
+            const blocks = filterSection(s, query);
+            return blocks ? [{ page, s, blocks }] : [];
+        })),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [query.join(' ')],
+    );
+    const search = (v: string) => {
+        setText(v);
+        // Kept in the URL so the back button comes back to the same results
+        setParams(v.trim() ? { q: v } : {}, { replace: true });
+    };
+
     return (
         <div className="space-y-5">
             <div>
                 <p className="text-xs tracking-widest text-muted-foreground">// QUICK REFERENCE</p>
                 <h1 className="text-2xl text-primary">Quick reference</h1>
-                <p className="text-sm text-muted-foreground">The rules you reach for at the table: what everyone can do, and a page for each role.</p>
+                <p className="text-sm text-muted-foreground">The rules you reach for at the table: what everyone can do, and a page for each role. Type to search all of them at once.</p>
             </div>
+            <Input type="search" autoFocus value={text} onChange={(e) => search(e.target.value)} placeholder="search the rules: slide, autofire, death save..." aria-label="Search the quick reference" />
+            {query.length > 0 ? (
+                results.length ? (
+                    <div className="space-y-8">
+                        <p className="text-xs text-muted-foreground">
+                            {results.length} section{results.length === 1 ? '' : 's'}
+                            {results.length > MAX_RESULTS && `, the first ${MAX_RESULTS} shown. More words narrow it down.`}
+                        </p>
+                        {results.slice(0, MAX_RESULTS).map(({ page, s, blocks }) => (
+                            <section key={`${page.slug}-${s.id}`} className="min-w-0 space-y-3">
+                                <Link to={`${referenceUrl(page)}?q=${encodeURIComponent(text.trim())}#${s.id}`} className="group block">
+                                    <span className="font-display text-xs tracking-wider text-muted-foreground uppercase">{page.title} ›</span>{' '}
+                                    <span className="font-display text-lg text-primary group-hover:underline">{s.title.replace(/\s*\{[^}]*\}/g, '')}</span>
+                                </Link>
+                                <Blocks blocks={blocks} />
+                            </section>
+                        ))}
+                    </div>
+                ) : (
+                    <Say>nothing in the quick reference matches.</Say>
+                )
+            ) : (
+                <Contents />
+            )}
+        </div>
+    );
+}
+
+function Contents() {
+    const written = new Map(REFERENCE_PAGES.map((p) => [p.title, p]));
+    return (
             <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {REFERENCE_PLANNED.map((title) => {
                     const page = written.get(title);
@@ -233,7 +289,6 @@ export function ReferenceIndexPage() {
                     );
                 })}
             </ul>
-        </div>
     );
 }
 
@@ -246,9 +301,15 @@ export function ReferencePage() {
 }
 
 function RefPageView({ page }: { page: RefPage }) {
-    const [query, setQuery] = useState('');
-    const q = query.trim().toLowerCase();
-    const shown = useMemo(() => page.sections.map((s) => ({ s, blocks: filterSection(s, q) })).filter((x) => x.blocks), [page, q]);
+    // A search from the contents page carries on here
+    const [params] = useSearchParams();
+    const [query, setQuery] = useState(params.get('q') ?? '');
+    const q = toQuery(query);
+    const shown = useMemo(
+        () => page.sections.map((s) => ({ s, blocks: filterSection(s, q) })).filter((x) => x.blocks),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [page, q.join(' ')],
+    );
     const { hash } = useLocation();
 
     // Opening a link to a section goes to it
@@ -270,7 +331,7 @@ function RefPageView({ page }: { page: RefPage }) {
                 {/* Phones: a strip that stays at the top; wide screens: a rail down the side */}
                 <nav className="sticky top-0 z-10 -mx-4 flex flex-wrap gap-1 border-b-2 border-border bg-background px-4 py-2 lg:top-4 lg:mx-0 lg:flex-col lg:gap-0.5 lg:border-0 lg:p-0" aria-label="Sections">
                     {page.sections.map((s) => {
-                        const off = q && !shown.some((x) => x.s.id === s.id);
+                        const off = q.length > 0 && !shown.some((x) => x.s.id === s.id);
                         return (
                             <a
                                 key={s.id}
@@ -286,8 +347,8 @@ function RefPageView({ page }: { page: RefPage }) {
                         );
                     })}
                     <div className="mt-1 basis-full lg:mt-3">
-                        <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="filter..." aria-label="Filter the page" className="h-8 text-sm" />
-                        <p className="mt-1 hidden text-xs text-muted-foreground lg:block">Shows only the rows and cards that match.</p>
+                        <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="search this page..." aria-label="Search this page" className="h-8 text-sm" />
+                        <p className="mt-1 hidden text-xs text-muted-foreground lg:block">Shows only the rows and cards with every word. <Link to="/reference" className="text-primary underline underline-offset-2">Search every page</Link>.</p>
                     </div>
                 </nav>
                 <div className="min-w-0 space-y-10">
