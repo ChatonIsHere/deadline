@@ -153,7 +153,6 @@ export function NetEditor({
                             settings={settings}
                             buyOnly={buyOnly}
                             bad={bad.has(f.id)}
-                            canBarrier={fi > 0 || bi > 0 || !!design.floor0}
                             first={fi === 0}
                             last={fi === b.floors.length - 1}
                             edit={(change) => edit((d) => change(d.branches[bi].floors[fi]))}
@@ -210,7 +209,6 @@ function FloorEditor({
     settings,
     buyOnly,
     bad,
-    canBarrier,
     first,
     last,
     edit,
@@ -222,7 +220,6 @@ function FloorEditor({
     settings: NetSettings;
     buyOnly: boolean;
     bad: boolean;
-    canBarrier: boolean;
     first: boolean;
     last: boolean;
     edit: (change: (f: NetFloor) => void) => void;
@@ -232,7 +229,7 @@ function FloorEditor({
     const kinds: NetItemKind[] = ['node', 'file', 'ice', 'demon', ...(settings.passwordBarriers ? [] : (['password'] as const))];
     return (
         <div className="space-y-1">
-            {settings.passwordBarriers && canBarrier && (
+            {settings.passwordBarriers && (
                 <div className="flex items-center gap-2 pl-3">
                     {floor.barrier ? (
                         <>

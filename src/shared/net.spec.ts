@@ -86,6 +86,19 @@ describe('NET architecture', () => {
         assert.deepEqual(analyse(design, NET_HOUSE, { vehicle: false }).issues, []);
     });
 
+    it('takes a Password before floor 1, and a File beside Control Nodes', () => {
+        const design = blankDesign(false);
+        design.branches[0].floors[0] = floor('f1', [
+            { id: 'n', kind: 'node', name: 'Cameras', dv: 6 },
+            { id: 'f', kind: 'file', name: 'Logs', dv: 6 },
+        ], { barrier: { id: 'pw', dv: 8 } });
+        const r = analyse(design, NET_HOUSE, { vehicle: false });
+        assert.deepEqual(r.issues, []);
+        assert.equal(r.lines.find((l) => l.key === 'item:pw')?.floor, 'entry–1');
+        design.branches[0].floors[0].items.push({ id: 'f2', kind: 'file', name: 'More', dv: 6 });
+        assert.deepEqual(analyse(design, NET_HOUSE, { vehicle: false }).issues.map((i) => i.text), ['Floor 1 has 2 Files. A floor holds one.']);
+    });
+
     it('doubles and triples bought Black ICE stacked on a floor', () => {
         const design = blankDesign(false);
         design.branches[0].floors[0].items = [

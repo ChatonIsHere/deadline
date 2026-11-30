@@ -456,7 +456,8 @@ export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicl
             // Check 9: a Password between floors (house) or on its own floor (RAW)
             if (f.barrier) {
                 const parent = bi > 0 ? main.floors[(b.from ?? 0) - 1] : undefined;
-                const above = fi > 0 ? String(numbers.get(b.floors[fi - 1].id)) : bi === 0 ? (design.floor0 ? '0' : null) : parent ? String(numbers.get(parent.id)) : null;
+                // Before floor 1 it sits between the way in (or floor 0) and the first floor
+                const above = fi > 0 ? String(numbers.get(b.floors[fi - 1].id)) : bi === 0 ? (design.floor0 ? '0' : 'entry') : parent ? String(numbers.get(parent.id)) : null;
                 if (!settings.passwordBarriers) issues.push({ check: 9, text: `Floor ${n} has a Password barrier. By RAW a Password uses its own floor.`, floorId: f.id });
                 else if (above === null) issues.push({ check: 9, text: `A Password sits between two floors. Nothing is above floor ${n}.`, floorId: f.id });
                 lines.push({ key: `item:${f.barrier.id}`, floor: `${above ?? '?'}–${n}`, label: `Password DV${f.barrier.dv} (barrier)`, how: 'buy', cost: DV_PRICE[f.barrier.dv], qty: 1, craft: null });
@@ -489,7 +490,9 @@ export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicl
             if (count.node > NODES_PER_FLOOR) issues.push({ check: 3, text: `Floor ${n} has ${count.node} Control Nodes. A floor holds 2 at most.`, floorId: f.id });
             else if (count.node === 2 && !(settings.twoNodes && f.shared))
                 issues.push({ check: 3, text: settings.twoNodes ? `Floor ${n} needs the shared-floor upgrade to hold two Control Nodes.` : `Floor ${n} has two Control Nodes. By RAW a floor holds one.`, floorId: f.id });
-            if (count.file + count.password > 1 || (count.file + count.password > 0 && count.node > 0)) issues.push({ check: 3, text: `Floor ${n} holds one thing: a Password, a File or its Control Node${settings.twoNodes ? 's' : ''}.`, floorId: f.id });
+            // House: a File and Control Nodes can share a floor, but it's one File a floor
+            if (count.file > 1) issues.push({ check: 3, text: `Floor ${n} has ${count.file} Files. A floor holds one.`, floorId: f.id });
+            if (count.password && (count.file || count.node || count.password > 1)) issues.push({ check: 3, text: `Floor ${n}'s Password fills the floor (RAW).`, floorId: f.id });
             if (count.password && settings.passwordBarriers) issues.push({ check: 9, text: `Floor ${n} has a Password on it. With the house rule, Passwords go between floors.`, floorId: f.id });
 
             // Check 4: Black ICE sharing a floor
