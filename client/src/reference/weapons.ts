@@ -785,7 +785,7 @@ export const weapons: RefPage = {
                     },
                 },
                 { h3: "Thrown weapons {pill|BC}" },
-                { p: "Thrown with `REF + Athletics + 1d10` (or used in melee where allowed). See [Black Chrome keywords](#bc-keywords) for halving SP and the 2 ROF throw.", muted: true },
+                { p: "Thrown with `DEX + Athletics + 1d10` (or used in melee where allowed). See [Black Chrome keywords](#bc-keywords) for halving SP and the 2 ROF throw.", muted: true },
                 {
                     table: {
                         head: ["Weapon", "Type", "Dmg", "ROF", "Conceal", "Cost", "Notes"],

@@ -47,12 +47,6 @@ export const media: RefPage = {
                                 { p: "From **Credibility Rank 4** you can source **Expensive** (500eb) items piece by piece, even when they're otherwise unavailable." },
                             ],
                         },
-                        {
-                            title: "Facedowns",
-                            blocks: [
-                                { p: "The Mission Kit's Facedown is `COOL + 1d10` each, with no Reputation (Core: `COOL + Reputation + 1d10`). Reputation still decides who's heard of you, but it no longer adds to a Facedown. [Facedowns](/reference/general#social)" },
-                            ],
-                        },
                     ],
                 },
                 { p: "Core: only a Fixer's Operator Reach sources items that are otherwise unavailable. In the 2070s anyone can also buy straight from a manufacturer or licensed dealer at **double** the price, unless the item is custom, one of a kind, or the GM says no; nobody will buy it off you at that price. [Mission Kit rules](/reference/general#missionkit)", muted: true },
@@ -251,7 +245,7 @@ export const media: RefPage = {
                 {
                     list: [
                         "**Information skills** for active rumour hunting: Library Search, Conversation, Interrogation; Human Perception to tell if a source is lying. [Skills](/reference/general#skills)",
-                        "**Reputation** is separate from Credibility: it's whether people have heard of you, and feeds Core Facedowns (not the Mission Kit's `COOL + 1d10` {warn|Mission Kit}). [Reputation and Facedown](/reference/general#social)",
+                        "**Reputation** is separate from Credibility: it's whether people have heard of you, and feeds Facedowns. [Reputation and Facedown](/reference/general#social)",
                         "Credibility is a Role Ability, Rank 1–10; it's what the GM adds on the passive rumour roll.",
                         "{pill|IR5} With the optional [maintenance rules](/reference/general#maintenance), your Lifestyle counts one level higher for maintaining cameras, microphones and other kit for capturing and producing a story.",
                     ],
@@ -265,6 +259,6 @@ export const media: RefPage = {
         "Core Rulebook pp. 326–327, 329–330 (screamsheets, Data Pool, PopMedia)",
         "Core Rulebook p. 383 (the Hustle), p. 392 (Media teams), pp. 193–194 (Reputation)",
         "Interface RED vol. 5 p. 6 (Breaking Your Stuff), pp. 63–66 (Did Someone Say Murder?)",
-        "Edgerunners Mission Kit p. 15 (Facedowns), pp. 25–26 (2070s Role Tweaks, expanded availability)",
+        "Edgerunners Mission Kit pp. 25–26 (2070s Role Tweaks, expanded availability)",
     ],
 };

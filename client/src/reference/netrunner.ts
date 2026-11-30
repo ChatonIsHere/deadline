@@ -36,7 +36,7 @@ export const netrunner: RefPage = {
                                     },
                                 },
                                 {
-                                    p: "Interface = your Netrunner Role Rank. In 2070s play Scanner is a NET Action too. Quickhacking: the Mission Kit's reference sheet says up to 3 NET Actions (its rulebook just says \"multiple\"); its 2070s rules for Core games don't change this table.",
+                                    p: "Interface = your Netrunner Role Rank. In 2070s play Scanner is a NET Action too. Quickhacking uses this table too; the {pill|Mission Kit box set}'s reference sheet gives a flat 3 NET Actions (its rulebook says \"multiple\").",
                                     muted: true,
                                 },
                             ],
