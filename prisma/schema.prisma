@@ -499,20 +499,41 @@ model CrewVehicle {
   /// Vehicle Upgrades fitted (string[])
   upgrades  Json     @default("[]")
   note      String   @default("")
-  imageId   String?  @map("image_id") @db.Uuid
+  /// land, sea or air (src/shared/vehicles.ts)
+  type      String   @default("land")
+  /// Structural Damage Points
+  sdp       Int?
+  sp        Int?
+  /// Combat speed: MOVE in combat
+  combatSpeed Int?   @map("combat_speed")
+  /// Narrative speed: top speed in mph
+  topSpeed  Int?     @map("top_speed")
   /// The Garage's own: goes with the Garage
   garage    Boolean  @default(false)
   byName    String?  @map("by_name")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  crew  Crew   @relation(fields: [crewId], references: [id], onDelete: Cascade)
-  image Image? @relation(fields: [imageId], references: [id], onDelete: SetNull)
-  net   NetArchitecture?
+  crew   Crew   @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  photos CrewVehiclePhoto[]
+  net    NetArchitecture?
 
   @@index([crewId])
-  @@index([imageId])
   @@map("crew_vehicles")
+}
+
+/// A picture of a crew vehicle. Lowest position shows first.
+model CrewVehiclePhoto {
+  vehicleId String @map("vehicle_id") @db.Uuid
+  imageId   String @map("image_id") @db.Uuid
+  position  Int
+
+  vehicle CrewVehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  image   Image       @relation(fields: [imageId], references: [id], onDelete: Cascade)
+
+  @@id([vehicleId, imageId])
+  @@index([imageId])
+  @@map("crew_vehicle_photos")
 }
 
 /// A NET Architecture: a player's own, or a crew's (its HQ's, one, or a vehicle's). See src/shared/net.ts.
@@ -729,7 +750,7 @@ model Image {
   crews   Crew[]  @relation("CrewLogo")
   crewHqs Crew[]  @relation("CrewHqImage")
   crewImprovements CrewImprovement[]
-  crewVehicles     CrewVehicle[]
+  crewVehiclePhotos CrewVehiclePhoto[]
   chatImages ChatMessageImage[]
   newsArticles NewsArticle[]
   newsBoxes    NewsBox[]

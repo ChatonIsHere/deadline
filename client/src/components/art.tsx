@@ -1,18 +1,25 @@
 import { MAX_ART } from '@shared/images';
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { UploadButton } from '@/components/upload-button';
 import { artPreviewUrl, artThumbUrl, artUrl } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
-/** Picking a runner's gallery on their edit form. */
-export function ArtField({ value, onChange }: { value: string[]; onChange: (artIds: string[]) => void }) {
-    const room = MAX_ART - value.length;
+/** A card, or with `bare`, just its contents (inside a form that's already framed). */
+function Frame({ bare, className, children }: { bare?: boolean; className?: string; children: ReactNode }) {
+    return bare ? <div className="space-y-3">{children}</div> : <Card className={cn('space-y-3', className)}>{children}</Card>;
+}
+
+/** Picking a gallery on an edit form: a runner's, or a crew vehicle's (`max`, `title`, `bare`). */
+export function ArtField({ value, onChange, max = MAX_ART, title = 'Gallery', bare }: { value: string[]; onChange: (artIds: string[]) => void; max?: number; title?: string; bare?: boolean }) {
+    const room = max - value.length;
     return (
-        <Card className="space-y-3">
-            <CardTitle help={`up to ${MAX_ART} pictures, any shape, 15 MB each. they're scaled to 2000px on the longest side and compressed. the first one shows first.`}>Gallery</CardTitle>
+        <Frame bare={bare}>
+            <CardTitle className={bare ? 'mb-0' : undefined} help={`up to ${max} pictures, any shape, 15 MB each. they're scaled to 2000px on the longest side and compressed. the first one shows first.`}>
+                {title}
+            </CardTitle>
             {value.length > 0 && (
                 <div className="grid grid-cols-3 gap-1.5">
                     {value.map((id) => (
@@ -32,14 +39,17 @@ export function ArtField({ value, onChange }: { value: string[]; onChange: (artI
             )}
             {room > 0 && <UploadButton className="w-full" multiple limit={room} options={{ kind: 'art' }} onUploaded={(ids) => onChange([...value, ...ids])} />}
             <p className="text-xs text-muted-foreground">
-                {value.length}/{MAX_ART} pictures
+                {value.length}/{max} pictures
             </p>
-        </Card>
+        </Frame>
     );
 }
 
-/** A runner's gallery on their profile: one big picture, which opens full size, and a row to pick from. */
-export function ArtGallery({ artIds, name, gone }: { artIds: string[]; name: string; gone?: boolean }) {
+/**
+ * A gallery: one big picture, which opens full size, and a row to pick from. A runner's on their
+ * profile; a crew vehicle's (`bare`, wide pictures) in the HQ's list.
+ */
+export function ArtGallery({ artIds, name, gone, bare, wide }: { artIds: string[]; name: string; gone?: boolean; bare?: boolean; wide?: boolean }) {
     const [picked, setPicked] = useState(0);
     // Pictures can go while the page is open
     const index = Math.min(picked, artIds.length - 1);
@@ -47,8 +57,8 @@ export function ArtGallery({ artIds, name, gone }: { artIds: string[]; name: str
     const fade = gone && 'grayscale';
 
     return (
-        <Card className="space-y-3 [--frame:var(--color-accent)]">
-            <CardTitle>Gallery</CardTitle>
+        <Frame bare={bare} className="[--frame:var(--color-accent)]">
+            {!bare && <CardTitle>Gallery</CardTitle>}
             <Dialog>
                 <DialogTrigger asChild>
                     <button
@@ -57,7 +67,7 @@ export function ArtGallery({ artIds, name, gone }: { artIds: string[]; name: str
                         className="cut-frame block w-full cursor-zoom-in p-1 [--cut:14px] [--fill:var(--color-background)] [--frame:var(--color-primary)]"
                     >
                         {/* A fixed shape, so changing picture doesn't move the page */}
-                        <img src={artPreviewUrl(shown)} alt="" className={cn('aspect-[3/4] w-full object-contain', fade)} />
+                        <img src={artPreviewUrl(shown)} alt="" className={cn('w-full', wide ? 'aspect-video object-cover' : 'aspect-[3/4] object-contain', fade)} />
                     </button>
                 </DialogTrigger>
                 <DialogContent className="max-w-[95vw] sm:max-w-fit">
@@ -67,7 +77,7 @@ export function ArtGallery({ artIds, name, gone }: { artIds: string[]; name: str
                 </DialogContent>
             </Dialog>
             {artIds.length > 1 && (
-                <div className="grid grid-cols-4 gap-2">
+                <div className={cn('grid gap-2', wide ? 'grid-cols-6' : 'grid-cols-4')}>
                     {artIds.map((id, i) => (
                         <button
                             key={id}
@@ -85,6 +95,6 @@ export function ArtGallery({ artIds, name, gone }: { artIds: string[]; name: str
                     ))}
                 </div>
             )}
-        </Card>
+        </Frame>
     );
 }

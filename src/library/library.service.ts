@@ -234,7 +234,7 @@ export class LibraryService implements OnModuleInit, OnApplicationBootstrap {
      */
     async refreshUsage(ids: (string | null | undefined)[], db: Db = this.prisma) {
         for (const id of new Set(ids.filter((i): i is string => !!i))) {
-            const image = await db.image.findUnique({ where: { id }, select: { inLibrary: true, unusedSince: true, _count: { select: { gigs: true, runners: true, artOf: true, crews: true, chatImages: true, newsArticles: true, newsBoxes: true, crewHqs: true, crewImprovements: true, crewVehicles: true } } } });
+            const image = await db.image.findUnique({ where: { id }, select: { inLibrary: true, unusedSince: true, _count: { select: { gigs: true, runners: true, artOf: true, crews: true, chatImages: true, newsArticles: true, newsBoxes: true, crewHqs: true, crewImprovements: true, crewVehiclePhotos: true } } } });
             if (!image) continue;
             const used = image.inLibrary || image._count.gigs > 0 || image._count.runners > 0 || image._count.artOf > 0 || image._count.crews > 0 || image._count.chatImages > 0 || image._count.newsArticles > 0 || image._count.newsBoxes > 0 || Object.values(image._count).some((n) => n > 0);
             if (used && image.unusedSince) await db.image.update({ where: { id }, data: { unusedSince: null } });

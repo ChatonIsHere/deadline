@@ -2,17 +2,18 @@ import { HOME_PLACES, installCost, upgradeCost } from '@shared/hq';
 import { LIVING } from '@shared/downtime';
 import { canKeepInventory, canManageCrew } from '@shared/permissions';
 import { type CrewHqView, type CrewVehicleView, type CrewView, vehicleInput } from '@shared/schemas';
+import { MAX_VEHICLE_PHOTOS, narrativeSpeed, VEHICLE_TYPE_NAMES, VEHICLE_TYPES, type VehicleType, vehicleStats } from '@shared/vehicles';
 import { Pencil, X } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
+import { ArtField, ArtGallery } from '@/components/art';
 import { ConfirmButton, Say } from '@/components/common';
 import { RunnerChip } from '@/components/runner';
-import { UploadButton } from '@/components/upload-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Combobox } from '@/components/ui/combobox';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { api, artPreviewUrl, useAction, useUser } from '@/lib/api';
+import { api, useAction, useUser } from '@/lib/api';
 import { itemFacts, useItemCatalog } from '@/lib/items';
 import { firstIssue } from '@/lib/utils';
 import { eb } from './record';
@@ -140,7 +141,7 @@ export function Vehicles({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                         </li>
                     ) : (
                         <li key={v.id} className="live-in space-y-1.5">
-                            {v.imageId && <img src={artPreviewUrl(v.imageId)} alt="" className="cut aspect-video w-full object-cover [--cut:10px]" />}
+                            {v.photos.length > 0 && <ArtGallery artIds={v.photos} name={v.nickname || v.name} bare wide />}
                             <div className="flex items-start gap-2">
                                 <div className="min-w-0 flex-1">
                                     <p className="font-display text-primary">{v.nickname || v.name}</p>
@@ -162,6 +163,7 @@ export function Vehicles({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                                     </>
                                 )}
                             </div>
+                            <VehicleStatsLine vehicle={v} />
                             {v.upgrades.length > 0 && <p className="text-sm">{v.upgrades.join(' · ')}</p>}
                             {v.note && <p className="text-sm whitespace-pre-line text-muted-foreground">{v.note}</p>}
                         </li>
@@ -178,9 +180,42 @@ export function Vehicles({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     );
 }
 
+/** Its kind and stats in a line: "Land · SDP 50 · SP 13 · MOVE 20 · 100 mph / 161 kph". */
+function VehicleStatsLine({ vehicle: v }: { vehicle: CrewVehicleView }) {
+    const stats = [
+        VEHICLE_TYPE_NAMES[v.type],
+        v.sdp !== null && `SDP ${v.sdp}`,
+        v.sp !== null && `SP ${v.sp}`,
+        v.combatSpeed !== null && `MOVE ${v.combatSpeed}`,
+        v.topSpeed !== null && narrativeSpeed(v.topSpeed),
+    ].filter(Boolean);
+    return <p className="font-mono text-xs text-muted-foreground">{stats.join(' · ')}</p>;
+}
+
+/** A number field that can be left empty. */
+function NumberField({ id, label, value, onChange, max, hint }: { id: string; label: string; value: number | null; onChange: (n: number | null) => void; max: number; hint?: string }) {
+    return (
+        <div>
+            <Label htmlFor={id}>{label}</Label>
+            <Input id={id} type="number" inputMode="numeric" min={0} max={max} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))))} placeholder={hint} />
+        </div>
+    );
+}
+
 function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: CrewVehicleView; onDone: () => void }) {
     const catalog = useItemCatalog();
-    const [form, setForm] = useState({ name: vehicle?.name ?? '', nickname: vehicle?.nickname ?? '', upgrades: vehicle?.upgrades ?? [], note: vehicle?.note ?? '', imageId: vehicle?.imageId ?? null });
+    const [form, setForm] = useState({
+        name: vehicle?.name ?? '',
+        nickname: vehicle?.nickname ?? '',
+        upgrades: vehicle?.upgrades ?? [],
+        note: vehicle?.note ?? '',
+        type: vehicle?.type ?? ('land' as VehicleType),
+        sdp: vehicle?.sdp ?? null,
+        sp: vehicle?.sp ?? null,
+        combatSpeed: vehicle?.combatSpeed ?? null,
+        topSpeed: vehicle?.topSpeed ?? null,
+        photoIds: vehicle?.photos ?? [],
+    });
     const [error, setError] = useState('');
     const set = (patch: Partial<typeof form>) => setForm({ ...form, ...patch });
     const models = useMemo(() => (catalog?.items ?? []).filter((i) => i.kind === 'vehicle').map((i) => ({ value: i.name, hint: itemFacts(i) })), [catalog]);
@@ -206,7 +241,18 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
                     {vehicle?.garage ? (
                         <Input id="vehicle-name" value={form.name} disabled />
                     ) : (
-                        <Combobox id="vehicle-name" value={form.name} onChange={(name) => set({ name })} suggestions={models} maxLength={80} placeholder="e.g. Roadbike" />
+                        // A book model fills in its stats, which can still be changed
+                        <Combobox
+                            id="vehicle-name"
+                            value={form.name}
+                            onChange={(name) => {
+                                const book = vehicleStats(name);
+                                set(book ? { name, type: book.type, sdp: book.sdp, sp: book.sp, combatSpeed: book.combatSpeed, topSpeed: book.topSpeed } : { name });
+                            }}
+                            suggestions={models}
+                            maxLength={80}
+                            placeholder="e.g. Roadbike"
+                        />
                     )}
                 </div>
                 <div>
@@ -214,6 +260,17 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
                     <Input id="vehicle-nickname" value={form.nickname} onChange={(e) => set({ nickname: e.target.value })} maxLength={60} placeholder="optional" />
                 </div>
             </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                <div>
+                    <Label htmlFor="vehicle-type">Type</Label>
+                    <Select id="vehicle-type" value={form.type} onChange={(type) => set({ type: type as VehicleType })} options={VEHICLE_TYPES.map((t) => ({ value: t, label: VEHICLE_TYPE_NAMES[t] }))} />
+                </div>
+                <NumberField id="vehicle-sdp" label="SDP" value={form.sdp} onChange={(sdp) => set({ sdp })} max={1000} />
+                <NumberField id="vehicle-sp" label="SP" value={form.sp} onChange={(sp) => set({ sp })} max={100} hint="none" />
+                <NumberField id="vehicle-combat" label="Combat speed" value={form.combatSpeed} onChange={(combatSpeed) => set({ combatSpeed })} max={500} hint="MOVE" />
+                <NumberField id="vehicle-top" label="Narrative (mph)" value={form.topSpeed} onChange={(topSpeed) => set({ topSpeed })} max={5000} hint="top speed" />
+            </div>
+            {form.topSpeed !== null && <p className="-mt-1 text-xs text-muted-foreground">Narrative speed: {narrativeSpeed(form.topSpeed)}</p>}
             <div>
                 <Label htmlFor="vehicle-upgrade">Vehicle Upgrades</Label>
                 {form.upgrades.length > 0 && (
@@ -241,13 +298,8 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
                 <Label htmlFor="vehicle-note">Note</Label>
                 <Textarea id="vehicle-note" rows={2} value={form.note} onChange={(e) => set({ note: e.target.value })} maxLength={500} />
             </div>
+            <ArtField value={form.photoIds} onChange={(photoIds) => set({ photoIds })} max={MAX_VEHICLE_PHOTOS} title="Pictures" bare />
             <div className="flex flex-wrap items-center gap-2">
-                <UploadButton options={{ kind: 'art' }} onUploaded={([imageId]) => set({ imageId })} />
-                {form.imageId && (
-                    <Button type="button" variant="ghost" size="sm" onClick={() => set({ imageId: null })}>
-                        Remove picture
-                    </Button>
-                )}
                 <span className="ml-auto flex gap-2">
                     <Button type="button" variant="ghost" size="sm" onClick={onDone}>
                         Cancel

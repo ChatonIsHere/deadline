@@ -11,9 +11,12 @@ import { GigsService } from '../gigs/gigs.service';
 import type { LibraryService } from '../library/library.service';
 import { DowntimeService } from '../runners/downtime.service';
 import type { SettingsService } from '../settings/settings.service';
-import type { Me } from '../shared/schemas';
+import type { CrewVehicleView, Me, VehicleInput } from '../shared/schemas';
 import { toSlug } from '../shared/slug';
 import { CrewsService } from './crews.service';
+
+/** A vehicle's view as its edit form would send it back. */
+const vehicleOf = (v: CrewVehicleView): VehicleInput => ({ name: v.name, nickname: v.nickname, upgrades: v.upgrades, note: v.note, type: v.type, sdp: v.sdp, sp: v.sp, combatSpeed: v.combatSpeed, topSpeed: v.topSpeed, photoIds: v.photos });
 import { HqService } from './hq.service';
 
 const person = (id: string, roles: Partial<Me> = {}): Me => ({ id, name: id, avatar: null, isOwner: false, isAdmin: false, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false, ...roles });
@@ -95,9 +98,16 @@ describe('HqService', () => {
         it("keeps the Garage's groundcar until it's destroyed, and the Garage goes with it", async () => {
             await giveIp(40);
             const { vehicles } = await hq.buy(a, crewId, 'garage', { level: 0 });
-            await assert.rejects(hq.removeVehicle(a, crewId, vehicles[0].id), /stays with the Garage/);
-            const renamed = await hq.updateVehicle(a, crewId, vehicles[0].id, { name: 'Tank', nickname: 'Betsy', upgrades: ['NOS'], note: '', imageId: null });
-            assert.deepEqual([renamed.vehicles[0].name, renamed.vehicles[0].nickname, renamed.vehicles[0].upgrades], ['Compact Groundcar', 'Betsy', ['NOS']]);
+            // It comes with the book's stats
+            const car = vehicles[0];
+            assert.deepEqual([car.type, car.sdp, car.sp, car.combatSpeed, car.topSpeed, car.photos], ['land', 50, null, 20, 100, []]);
+            await assert.rejects(hq.removeVehicle(a, crewId, car.id), /stays with the Garage/);
+            const renamed = await hq.updateVehicle(a, crewId, car.id, { name: 'Tank', nickname: 'Betsy', upgrades: ['NOS'], note: '', type: 'land', sdp: 70, sp: 13, combatSpeed: 20, topSpeed: 100, photoIds: [] });
+            assert.deepEqual([renamed.vehicles[0].name, renamed.vehicles[0].nickname, renamed.vehicles[0].upgrades, renamed.vehicles[0].sdp, renamed.vehicles[0].sp], ['Compact Groundcar', 'Betsy', ['NOS'], 70, 13]);
+            // Pictures, in order
+            const pictures = [(await prisma.image.create({ data: { inLibrary: false, kind: 'art' } })).id, (await prisma.image.create({ data: { inLibrary: false, kind: 'art' } })).id];
+            const pictured = await hq.updateVehicle(a, crewId, car.id, { ...vehicleOf(renamed.vehicles[0]), photoIds: [pictures[1], pictures[0]] });
+            assert.deepEqual(pictured.vehicles[0].photos, [pictures[1], pictures[0]]);
             const gone = await hq.destroyGarage(a, crewId);
             assert.deepEqual([gone.improvements, gone.vehicles], [[], []]);
             assert.equal(await balance(), 0);

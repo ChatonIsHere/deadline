@@ -3,6 +3,7 @@ import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, LIFESTYLES, LIVING, type Liv
 import { HQ_PLACES, type ImprovementKey } from './hq';
 import type { ChatEmoji, ChatSticker } from './chat-text';
 import { MAX_ART } from './images';
+import { MAX_VEHICLE_PHOTOS, VEHICLE_TYPES, type VehicleType } from './vehicles';
 import { isTimeZone, WEEK_HOURS } from './time';
 
 // Shared by the server (request validation) and the client (forms).
@@ -741,7 +742,15 @@ export interface CrewVehicleView {
     nickname: string;
     upgrades: string[];
     note: string;
-    imageId: string | null;
+    type: VehicleType;
+    sdp: number | null;
+    sp: number | null;
+    /** MOVE in combat */
+    combatSpeed: number | null;
+    /** Top speed in mph */
+    topSpeed: number | null;
+    /** Pictures, first shown first */
+    photos: string[];
     /** The Garage's groundcar: can't be removed */
     garage: boolean;
     by: string | null;
@@ -799,7 +808,12 @@ export const vehicleInput = z.object({
     nickname: z.string().trim().max(60).default(''),
     upgrades: z.array(text(80)).max(20).default([]),
     note: z.string().trim().max(500).default(''),
-    imageId: id.nullable().default(null),
+    type: z.enum(VEHICLE_TYPES).default('land'),
+    sdp: z.number().int().min(0).max(1000).nullable().default(null),
+    sp: z.number().int().min(0).max(100).nullable().default(null),
+    combatSpeed: z.number().int().min(0).max(500).nullable().default(null),
+    topSpeed: z.number().int().min(0).max(5000).nullable().default(null),
+    photoIds: z.array(id).max(MAX_VEHICLE_PHOTOS).default([]),
 });
 export type VehicleInput = z.infer<typeof vehicleInput>;
 
