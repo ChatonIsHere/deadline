@@ -6,7 +6,7 @@ import { type FormEvent, useState } from 'react';
 import { ConfirmButton, Say } from '@/components/common';
 import { UploadButton } from '@/components/upload-button';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -172,7 +172,7 @@ function Extras({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
         case 'garage':
             return <GarageExtras crew={crew} have={have} />;
         case 'lockup':
-            return <Lockup crew={crew} hq={hq} have={have} />;
+            return <TabNote>Prisoners are on the Lockup tab ({hq.prisoners.length}/{have.upgrades ? 3 : 1} cells).</TabNote>;
         case 'rent-reduction':
             return (
                 <p className="text-sm">
@@ -189,14 +189,43 @@ function Extras({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
                 </div>
             );
         case 'studio':
-            return have.upgrades ? <Studio crew={crew} hq={hq} /> : null;
+            return have.upgrades ? <TabNote>Projects are on the Studio tab.</TabNote> : null;
         case 'training-area':
-            return <Training crew={crew} hq={hq} have={have} />;
+            return <TabNote>Practice is on the Training tab.</TabNote>;
         case 'workstation':
             return <Workstation crew={crew} have={have} />;
         default:
             return null;
     }
+}
+
+const TabNote = ({ children }: { children: React.ReactNode }) => <p className="text-xs tracking-wider text-accent uppercase">{children}</p>;
+
+/** The HQ's own tabs for what an Improvement keeps track of, once the crew has it. */
+export const IMPROVEMENT_TABS = [
+    { key: 'lockup', label: 'Lockup', shown: (have: CrewImprovementView) => !!have },
+    { key: 'training-area', label: 'Training', shown: (have: CrewImprovementView) => !!have },
+    { key: 'studio', label: 'Studio', shown: (have: CrewImprovementView) => have.upgrades > 0 },
+] as const;
+
+/** One Improvement's tab: what it does and what it keeps track of. */
+export function ImprovementTab({ crew, hq, tab }: { crew: CrewView; hq: CrewHqView; tab: (typeof IMPROVEMENT_TABS)[number]['key'] }) {
+    const have = hq.improvements.find((i) => i.key === tab);
+    const rule = IMPROVEMENTS.find((r) => r.key === tab)!;
+    if (!have) return null;
+    const help = {
+        lockup: 'one cell, three once Upgraded. whoever keeps the hideout locks people up and lets them go. once Upgraded, Lawmen get +2 to Interrogation after a day.',
+        'training-area': `a crew member spends a week (${WEEK_DT} DT) to Practice a skill: +1 until the crew next earns IP from a gig. two skills for a Solo once Upgraded.`,
+        studio: `Rockerboys run projects: +2 for each week (${WEEK_DT} DT) spent, until it's finished, a 1 is rolled or it's abandoned.`,
+    }[tab];
+    return (
+        <Card className="max-w-3xl space-y-4">
+            <CardTitle help={help}>{rule.name}</CardTitle>
+            {tab === 'lockup' && <Lockup crew={crew} hq={hq} have={have} />}
+            {tab === 'training-area' && <Training crew={crew} hq={hq} have={have} />}
+            {tab === 'studio' && <Studio crew={crew} hq={hq} />}
+        </Card>
+    );
 }
 
 /** My active runners in the crew with one of these roles (any role when none given). */
@@ -259,6 +288,7 @@ function Lockup({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
             <p className="text-xs tracking-wider text-muted-foreground uppercase">
                 Cells {hq.prisoners.length}/{cells}
             </p>
+            {!hq.prisoners.length && <Say>the cells are empty.</Say>}
             {hq.prisoners.map((p) => (
                 <div key={p.id} className="flex items-start gap-2 text-sm">
                     <div className="min-w-0 flex-1">
@@ -299,6 +329,7 @@ function Training({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Cr
     const options = PRACTICE_SKILLS.map((s) => ({ value: s, label: s }));
     return (
         <div className="space-y-2">
+            {!hq.practices.length && <Say>nobody has practised since the crew last earned IP.</Say>}
             {hq.practices.length > 0 && (
                 <ul className="space-y-1 text-sm">
                     {hq.practices.map((p) => (

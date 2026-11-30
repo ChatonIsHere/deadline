@@ -15,6 +15,7 @@ import { Select } from '@/components/ui/select';
 import { api, useAction, useCrew, useFixers, useRunners, useUser } from '@/lib/api';
 import { GigList } from '@/pages/runner';
 import { useDraft } from '@/lib/unsaved';
+import { RoleBonuses } from '@/components/crew-hq/role-bonuses';
 
 export function Crew() {
     const { id } = useParams();
@@ -81,6 +82,7 @@ export function Crew() {
                             Rent's due on the HQ. Pay up →
                         </Link>
                     )}
+                    <RoleBonuses crew={crew} />
                     {!crew.members.length && <Say>no runners yet.</Say>}
                     {crew.ranks.map((rank) => {
                         const members = crew.members.filter((m) => m.rank === rank);

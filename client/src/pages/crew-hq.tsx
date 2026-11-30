@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router';
 import { Icon, Live, Loading, Say } from '@/components/common';
 import { CrewInventory } from '@/components/crew-inventory';
 import { Homes, Vehicles } from '@/components/crew-hq/homes-vehicles';
-import { Improvements } from '@/components/crew-hq/improvements';
+import { IMPROVEMENT_TABS, ImprovementTab, Improvements } from '@/components/crew-hq/improvements';
 import { NetList } from '@/components/net/net-list';
 import { HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -36,6 +36,11 @@ export function CrewHqPage() {
 
     if (isError) return <Say>no such crew.</Say>;
     if (!crew) return <Loading>scanning...</Loading>;
+    // Tabs of their own for what bought Improvements keep track of: prisoners, practice, projects
+    const extraTabs = IMPROVEMENT_TABS.filter((t) => {
+        const have = hq?.improvements.find((i) => i.key === t.key);
+        return !!have && t.shown(have);
+    });
     // Beside the record sheet for the crew, stacked; across the page for everyone else
     const ipCard = (stacked = false) => (
         <Live value={[crew.hqIp, crew.hqLog.length]}>
@@ -66,7 +71,7 @@ export function CrewHqPage() {
                 <>
                     <RentWarning crew={crew} hq={hq} />
                     <Tabs
-                        value={tab}
+                        value={tab === 'overview' || ['improvements', 'living', 'inventory', 'net'].includes(tab) || extraTabs.some((t) => t.key === tab) ? tab : 'overview'}
                         onValueChange={(t) => {
                             openTab = t;
                             setTab(t);
@@ -79,6 +84,12 @@ export function CrewHqPage() {
                             </TabsTrigger>
                             <TabsTrigger value="living">Living and vehicles</TabsTrigger>
                             <TabsTrigger value="inventory">Inventory</TabsTrigger>
+                            {extraTabs.map((t) => (
+                                <TabsTrigger key={t.key} value={t.key}>
+                                    {t.label}
+                                    {t.key === 'lockup' && <span className="text-xs opacity-60"> {hq.prisoners.length}</span>}
+                                </TabsTrigger>
+                            ))}
                             <TabsTrigger value="net">NET</TabsTrigger>
                         </TabsList>
                         <TabsContent value="overview" className="space-y-5">
@@ -100,6 +111,11 @@ export function CrewHqPage() {
                         <TabsContent value="inventory">
                             <CrewInventory crew={crew} />
                         </TabsContent>
+                        {extraTabs.map((t) => (
+                            <TabsContent key={t.key} value={t.key}>
+                                <ImprovementTab crew={crew} hq={hq} tab={t.key} />
+                            </TabsContent>
+                        ))}
                         <TabsContent value="net">
                             <NetList crew={crew} hq={hq} />
                         </TabsContent>
