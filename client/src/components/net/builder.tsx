@@ -1,4 +1,4 @@
-import { analyse, buyEverything, changesBetween, NET_SETTINGS, type NetCrafter, type NetDesign, type NetSettings, type NetView } from '@shared/net';
+import { analyse, buyEverything, changesBetween, NET_HOUSE, type NetCrafter, type NetDesign, type NetView } from '@shared/net';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Copy, ImageDown, Link2 } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -9,7 +9,7 @@ import { NetDiagram } from '@/components/net/diagram';
 import { NetEditor } from '@/components/net/editor';
 import { canCopyImage, copyNetImage, drawNet, saveNetImage } from '@/components/net/export-image';
 import { eb, netTitle } from '@/components/net/net-list';
-import { type Crafter, NetChanges, NetCosts, NetCrafting, NetRules, NetSummaryCard } from '@/components/net/report';
+import { type Crafter, NetChanges, NetCosts, NetCrafting, NetSummaryCard } from '@/components/net/report';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -21,11 +21,10 @@ import { useUnsavedChanges } from '@/lib/unsaved';
 interface Draft {
     name: string;
     design: NetDesign;
-    settings: NetSettings;
     crafter: NetCrafter;
 }
 
-const draftOf = (net: NetView): Draft => ({ name: net.name, design: net.design, settings: net.settings, crafter: net.crafter });
+const draftOf = (net: NetView): Draft => ({ name: net.name, design: net.design, crafter: net.crafter });
 
 export interface NetPlace {
     /** The API address of this architecture */
@@ -94,19 +93,18 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
 
     // A crew HQ's first setup comes out of the Server Room's budget, bought, not crafted; after that, costs are as normal
     const setup = !!place.budget && !net.bought;
-    const report = useMemo(() => analyse(draft.design, draft.settings, { vehicle: net.forVehicle, bought: net.boughtDesign, buyOnly: setup }), [draft, net.forVehicle, net.boughtDesign, setup]);
+    const report = useMemo(() => analyse(draft.design, NET_HOUSE, { vehicle: net.forVehicle, bought: net.boughtDesign, buyOnly: setup }), [draft, net.forVehicle, net.boughtDesign, setup]);
     const canEdit = net.canEdit;
     const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
     const stale = net.updatedAt !== base.updatedAt;
     const chat = place.crew ? ' It is posted in the crew chat.' : '';
     // What the unsaved changes do: line by line against what's saved, with their cost
-    const saved = useMemo(() => analyse(base.design, base.settings, { vehicle: net.forVehicle, bought: net.boughtDesign, buyOnly: setup }), [base, net.forVehicle, net.boughtDesign, setup]);
+    const saved = useMemo(() => analyse(base.design, NET_HOUSE, { vehicle: net.forVehicle, bought: net.boughtDesign, buyOnly: setup }), [base, net.forVehicle, net.boughtDesign, setup]);
     const changes = useMemo(() => {
         if (!dirty) return null;
         const notes = [
             ...(draft.name !== base.name ? [`Renamed "${draft.name || netTitle({ ...net, name: '' })}"`] : []),
-            ...NET_SETTINGS.filter((s) => draft.settings[s.key] !== base.settings[s.key]).map((s) => `${s.name}: ${draft.settings[s.key] ? 'house rule' : 'RAW'}`),
-            ...(JSON.stringify(draft.crafter) !== JSON.stringify(base.crafter) ? ['Crafter, base or LUCK changed'] : []),
+            ...(draft.crafter.runnerId !== base.crafter.runnerId ? ['Crafter changed'] : []),
         ];
         return { lines: changesBetween(saved, report), notes, before: saved };
     }, [dirty, draft, base, saved, report, net]);
@@ -219,14 +217,13 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
                 <TabsList>
                     <TabsTrigger value="design">Design</TabsTrigger>
                     <TabsTrigger value="costs">Costs and crafting</TabsTrigger>
-                    <TabsTrigger value="rules">House rules</TabsTrigger>
                 </TabsList>
                 <TabsContent value="design">
                     <div className={canEdit ? 'grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : undefined}>
                         {canEdit && (
                             <Card>
                                 <CardTitle help="floors run down from the entry. side branches split off the main branch from floor 3, and the main branch goes deepest.">Build</CardTitle>
-                                <NetEditor design={draft.design} settings={draft.settings} vehicle={net.forVehicle} issues={report.issues} buyOnly={setup} onChange={(design) => set({ design })} />
+                                <NetEditor design={draft.design} settings={NET_HOUSE} vehicle={net.forVehicle} issues={report.issues} buyOnly={setup} onChange={(design) => set({ design })} />
                             </Card>
                         )}
                         <Card className="xl:sticky xl:top-4">
@@ -236,11 +233,8 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
                     </div>
                 </TabsContent>
                 <TabsContent value="costs" className="space-y-5">
-                    <NetCrafting report={report} crafter={draft.crafter} crafterName={net.crafterName} settings={draft.settings} runners={place.crafters} canEdit={canEdit} buyOnly={setup} onChange={(crafter) => set({ crafter })} />
+                    <NetCrafting report={report} crafter={draft.crafter} crafterName={net.crafterName} runners={place.crafters} canEdit={canEdit} buyOnly={setup} onChange={(crafter) => set({ crafter })} />
                     <NetCosts report={report} />
-                </TabsContent>
-                <TabsContent value="rules">
-                    <NetRules settings={draft.settings} canEdit={canEdit} onChange={(settings) => set({ settings })} />
                 </TabsContent>
             </Tabs>
         </div>

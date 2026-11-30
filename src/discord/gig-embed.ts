@@ -221,13 +221,13 @@ export interface MonthlyLine {
     period: string;
     /** Lifestyle a crew Morale Boost took off what's due */
     moraleSaved?: number;
-    /** Humanity a crew Morale Boost restores (up to their maximum), and the dice it was */
-    restore?: { amount: number; dice: string } | null;
+    /** The Humanity roll a crew Morale Boost gives them to make, "1d6" */
+    restore?: string | null;
 }
 
 /** What a crew Morale Boost did for a character's month, as a line, or ''. */
 const moraleLine = (l: MonthlyLine) => {
-    const parts = [l.moraleSaved ? `${l.moraleSaved}eb off Lifestyle` : '', l.restore ? `restore ${l.restore.amount} Humanity (${l.restore.dice}), up to your maximum` : ''].filter(Boolean);
+    const parts = [l.moraleSaved ? `${l.moraleSaved}eb off Lifestyle` : '', l.restore ? `roll ${l.restore} and restore that much Humanity, up to your maximum` : ''].filter(Boolean);
     return parts.length ? `\nCrew Morale Boost: ${parts.join(', ')}.` : '';
 };
 

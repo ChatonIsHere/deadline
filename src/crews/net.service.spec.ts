@@ -11,7 +11,7 @@ import { GigsService } from '../gigs/gigs.service';
 import type { LibraryService } from '../library/library.service';
 import { DowntimeService } from '../runners/downtime.service';
 import type { SettingsService } from '../settings/settings.service';
-import { NET_HOUSE, type NetView } from '../shared/net';
+import type { NetView } from '../shared/net';
 import type { Me } from '../shared/schemas';
 import { toSlug } from '../shared/slug';
 import { CrewsService } from './crews.service';
@@ -35,8 +35,8 @@ describe('NetService', () => {
     let ids: Record<string, string>;
 
     const addRunner = async (ownerId: string, handle: string, role = 'Solo') => (ids[handle] = (await prisma.runner.create({ data: { ownerId, handle, role, slug: toSlug(handle) } })).id);
-    const saveAs = (user: Me, view: NetView, patch: Partial<Pick<NetView, 'design' | 'settings' | 'name'>> = {}) =>
-        net.save(user, crewId, view.id, { name: view.name, design: view.design, settings: view.settings, crafter: view.crafter, updatedAt: view.updatedAt, ...patch });
+    const saveAs = (user: Me, view: NetView, patch: Partial<Pick<NetView, 'design' | 'name'>> = {}) =>
+        net.save(user, crewId, view.id, { name: view.name, design: view.design, crafter: view.crafter, updatedAt: view.updatedAt, ...patch });
 
     beforeEach(async () => {
         await new Promise((resolve) => setTimeout(resolve, 30));
@@ -97,7 +97,7 @@ describe('NetService', () => {
         await assert.rejects(net.markBought(a, crewId, view.id), /shared-floor upgrade/);
 
         twoNodes.branches[0].floors[0].shared = true;
-        view = await saveAs(a, view, { design: twoNodes, settings: NET_HOUSE });
+        view = await saveAs(a, view, { design: twoNodes });
         view = await net.markBought(a, crewId, view.id);
         assert.deepEqual(view.bought && [view.bought.total, view.bought.by], [3_000 + 500 + 1_000, 'a']);
         await assert.rejects(net.markBought(a, crewId, view.id), /Nothing's been added/);
@@ -137,14 +137,14 @@ describe('NetService', () => {
             assert.deepEqual(await net.mine(a), []);
             await assert.rejects(net.get(a, null, mine.id), /No such/);
             assert.equal((await net.get(admin, null, mine.id)).canEdit, false);
-            await assert.rejects(net.save(admin, null, mine.id, { name: 'x', design: mine.design, settings: mine.settings, crafter: mine.crafter, updatedAt: mine.updatedAt }), /Only its owner/);
+            await assert.rejects(net.save(admin, null, mine.id, { name: 'x', design: mine.design, crafter: mine.crafter, updatedAt: mine.updatedAt }), /Only its owner/);
             // Not through a crew's address either
             await assert.rejects(net.get(c, crewId, mine.id), /No such/);
         });
 
         it('take only their own runners as the crafter', async () => {
             const mine = await net.createOwn(c, { name: '', vehicle: false });
-            const save = (runnerId: string) => net.save(c, null, mine.id, { name: '', design: mine.design, settings: mine.settings, crafter: { runnerId, base: 15, luck: 0 }, updatedAt: mine.updatedAt });
+            const save = (runnerId: string) => net.save(c, null, mine.id, { name: '', design: mine.design, crafter: { runnerId }, updatedAt: mine.updatedAt });
             await assert.rejects(save(ids.Ace), /one of your runners/);
             assert.equal((await save(ids.Cog)).crafterName, 'Cog');
         });

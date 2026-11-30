@@ -25,9 +25,6 @@ const choiceOf = (r: Pick<Runner, 'living' | 'lifestyle' | 'customLiving'>, crew
     crewHome,
 });
 
-/** A d6. Tests swap it for a loaded one. */
-export const dice = { d6: () => 1 + Math.floor(Math.random() * 6) };
-
 /**
  * Downtime: what characters earn from where and how they live, on completing a gig and at the
  * start of each month, and what they've spent. A month's balance is just its entries added up,
@@ -145,11 +142,11 @@ export class DowntimeService {
             const { dtMonth, due: full, humanity } = totals(choice);
             const moraleSaved = perks.morale === null ? 0 : Math.min(MORALE_SAVING, lifestyleCost(r.lifestyle));
             const due = full - moraleSaved;
-            const roll = perks.morale === null ? null : moraleRestore(perks.morale);
-            const restore = roll ? { amount: roll.roll(dice.d6), dice: roll.dice } : null;
+            // The board doesn't roll dice: it says what to roll, and the player rolls it
+            const restore = perks.morale === null ? null : moraleRestore(perks.morale);
             const skippable = r.lastGigMonth !== previousPeriod(period);
             await tx.downtimeEntry.create({
-                data: { runnerId: r.id, month: period, amount: dtMonth, kind: 'monthly', rent: due, humanity, skippable, moraleSaved: moraleSaved || null, restore: restore?.amount ?? null, restoreDice: restore?.dice ?? null },
+                data: { runnerId: r.id, month: period, amount: dtMonth, kind: 'monthly', rent: due, humanity, skippable, moraleSaved: moraleSaved || null, restoreDice: restore },
             });
             return { runnerId: r.id, handle: r.handle, dt: dtMonth, due, humanity, skippable, period, moraleSaved, restore };
         });
@@ -190,7 +187,7 @@ export class DowntimeService {
                       due: monthly.rent ?? 0,
                       humanity: monthly.humanity ?? 0,
                       skipped: !!monthly.note,
-                      restore: monthly.restore !== null && monthly.restoreDice ? { amount: monthly.restore, dice: monthly.restoreDice } : null,
+                      restore: monthly.restoreDice,
                       moraleSaved: monthly.moraleSaved ?? 0,
                   }
                 : null,

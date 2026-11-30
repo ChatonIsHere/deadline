@@ -1,9 +1,7 @@
-import { craftChance, formatDays, NET_SETTINGS, type NetChange, type NetCrafter, type NetReport, type NetSettings, type NetSettingKey, NET_HOUSE } from '@shared/net';
+import { formatDays, type NetChange, type NetCrafter, type NetReport } from '@shared/net';
 import { CircleCheck, TriangleAlert } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { Input, Label } from '@/components/ui/input';
+import { Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useRunner } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -155,43 +153,25 @@ export function NetCosts({ report }: { report: NetReport }) {
 /** A runner who can be picked to craft. */
 export type Crafter = { id: string; handle: string; role: string; extraRoles: string[] };
 
-/**
- * What's crafted: each item's DV, time and materials, and the chance the crafter beats it.
- * Their DT shows for their player and admins.
- */
-export function NetCrafting({ report, crafter, crafterName, settings, runners, canEdit, buyOnly, onChange }: { report: NetReport; crafter: NetCrafter; crafterName: string | null; settings: NetSettings; runners: Crafter[]; canEdit: boolean; buyOnly?: boolean; onChange: (c: NetCrafter) => void }) {
+/** What's crafted: each item's DV, time and materials, and who crafts it. Their DT shows for their player and admins. */
+export function NetCrafting({ report, crafter, crafterName, runners, canEdit, buyOnly, onChange }: { report: NetReport; crafter: NetCrafter; crafterName: string | null; runners: Crafter[]; canEdit: boolean; buyOnly?: boolean; onChange: (c: NetCrafter) => void }) {
     const crafts = report.lines.filter((l) => l.craft);
     const { data: runner } = useRunner(crafter.runnerId ?? undefined);
     const dt = runner?.downtime?.balance;
     // Whoever was picked stays in the list, even if they can't be picked now
     const members = crafter.runnerId && crafterName && !runners.some((r) => r.id === crafter.runnerId) ? [...runners, { id: crafter.runnerId, handle: crafterName, role: '', extraRoles: [] }] : runners;
-    const formula = settings.netrunnerCrafting ? 'TECH + Electronics/Security Tech + Interface' : "a Tech's crafting base with Maker";
 
     return (
         <Card className="space-y-4">
-            <CardTitle help="a 10 adds another d10 and a 1 takes one away. beating the DV means going over it. failing halfway means starting again: half the time lost, the materials kept.">Crafting</CardTitle>
-            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_6rem_6rem]">
-                <div>
-                    <Label>Crafter</Label>
-                    <Select
-                        value={crafter.runnerId ?? ''}
-                        onChange={(v) => onChange({ ...crafter, runnerId: v || null })}
-                        disabled={!canEdit}
-                        options={[{ value: '', label: 'Nobody picked' }, ...members.map((m) => ({ value: m.id, label: m.handle, hint: [m.role, ...m.extraRoles].filter(Boolean).join(', ') }))]}
-                    />
-                </div>
-                <div>
-                    <Label htmlFor="net-base" help={formula}>
-                        Base
-                    </Label>
-                    <Input id="net-base" type="number" min={0} max={40} value={crafter.base} disabled={!canEdit} onChange={(e) => onChange({ ...crafter, base: Math.max(0, Math.min(40, Number(e.target.value) || 0)) })} />
-                </div>
-                <div>
-                    <Label htmlFor="net-luck" help="each point of LUCK spent adds 1 to the roll">
-                        LUCK
-                    </Label>
-                    <Input id="net-luck" type="number" min={0} max={20} value={crafter.luck} disabled={!canEdit} onChange={(e) => onChange({ ...crafter, luck: Math.max(0, Math.min(20, Number(e.target.value) || 0)) })} />
-                </div>
+            <CardTitle help="a netrunner crafts NET software with TECH + Electronics/Security Tech + Interface + 1d10, beating the DV. failing halfway means starting again: half the time lost, the materials kept.">Crafting</CardTitle>
+            <div className="max-w-sm">
+                <Label>Crafter</Label>
+                <Select
+                    value={crafter.runnerId ?? ''}
+                    onChange={(v) => onChange({ runnerId: v || null })}
+                    disabled={!canEdit}
+                    options={[{ value: '', label: 'Nobody picked' }, ...members.map((m) => ({ value: m.id, label: m.handle, hint: [m.role, ...m.extraRoles].filter(Boolean).join(', ') }))]}
+                />
             </div>
             {crafts.length ? (
                 <div className="overflow-x-auto">
@@ -202,33 +182,27 @@ export function NetCrafting({ report, crafter, crafterName, settings, runners, c
                                 <th className="py-1 pr-3">Category</th>
                                 <th className="py-1 pr-3">DV</th>
                                 <th className="py-1 pr-3">Time</th>
-                                <th className="py-1 pr-3 text-right">Materials</th>
-                                <th className="py-1 text-right">Chance</th>
+                                <th className="py-1 text-right">Materials</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {crafts.map((l) => {
-                                const chance = crafter.base ? craftChance(crafter.base, crafter.luck, l.craft!.dv) : null;
-                                return (
-                                    <tr key={l.key} className="border-t border-border">
-                                        <td className="py-1 pr-3">
-                                            {l.label} <span className="text-xs text-muted-foreground">floor {l.floor}</span>
-                                        </td>
-                                        <td className="py-1 pr-3 text-muted-foreground">{l.craft!.category}</td>
-                                        <td className="py-1 pr-3 font-display text-primary">{l.craft!.dv}</td>
-                                        <td className="py-1 pr-3">{formatDays(l.craft!.days)}</td>
-                                        <td className="py-1 pr-3 text-right tabular-nums">{eb(l.cost)}</td>
-                                        <td className={cn('py-1 text-right tabular-nums', chance !== null && chance < 0.5 && 'text-destructive')}>{chance === null ? '—' : `${Math.round(chance * 100)}%${l.qty > 1 ? ' each' : ''}`}</td>
-                                    </tr>
-                                );
-                            })}
+                            {crafts.map((l) => (
+                                <tr key={l.key} className="border-t border-border">
+                                    <td className="py-1 pr-3">
+                                        {l.label} <span className="text-xs text-muted-foreground">floor {l.floor}</span>
+                                    </td>
+                                    <td className="py-1 pr-3 text-muted-foreground">{l.craft!.category}</td>
+                                    <td className="py-1 pr-3 font-display text-primary">{l.craft!.dv}</td>
+                                    <td className="py-1 pr-3">{formatDays(l.craft!.days)}</td>
+                                    <td className="py-1 text-right tabular-nums">{eb(l.cost)}</td>
+                                </tr>
+                            ))}
                             <tr className="border-t-2 border-border font-display">
                                 <td className="py-1.5 pr-3" colSpan={3}>
                                     Total
                                 </td>
                                 <td className="py-1.5 pr-3 text-primary">{formatDays(report.days)}</td>
-                                <td className="py-1.5 pr-3 text-right text-primary tabular-nums">{eb(report.materials)}</td>
-                                <td />
+                                <td className="py-1.5 text-right text-primary tabular-nums">{eb(report.materials)}</td>
                             </tr>
                         </tbody>
                     </table>
@@ -239,51 +213,9 @@ export function NetCrafting({ report, crafter, crafterName, settings, runners, c
             {crafter.runnerId && report.days > 0 && (
                 <p className={cn('text-sm', dt !== undefined && dt < Math.ceil(report.days) ? 'text-destructive' : 'text-muted-foreground')}>
                     {formatDays(report.days)} of downtime (a month counts as 28 days).{' '}
-                    {dt !== undefined ? `${runner?.handle ?? crafterName} has ${dt} DT.` : "Their DT is for their player and the admins to see."}
+                    {dt !== undefined ? `${runner?.handle ?? crafterName} has ${dt} DT.` : 'Their DT is for their player and the admins to see.'}
                 </p>
             )}
-            {!crafter.base && crafts.length > 0 && <p className="text-xs text-muted-foreground">Set the crafter's base ({formula}) to see their chances.</p>}
-        </Card>
-    );
-}
-
-/** The house rules, each switchable to RAW. */
-export function NetRules({ settings, canEdit, onChange }: { settings: NetSettings; canEdit: boolean; onChange: (s: NetSettings) => void }) {
-    const set = (key: NetSettingKey, on: boolean) => onChange({ ...settings, [key]: on });
-    const raw = Object.fromEntries(Object.keys(settings).map((k) => [k, k === 'materials'])) as NetSettings;
-    return (
-        <Card className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-                <CardTitle help="ticked follows the table's house rule; unticked follows RAW. the unconfirmed one stays RAW until the GM rules on it.">House rules</CardTitle>
-                {canEdit && (
-                    <span className="ml-auto flex gap-1">
-                        <Button size="sm" variant="ghost" onClick={() => onChange(NET_HOUSE)}>
-                            The table's
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => onChange(raw)}>
-                            All RAW
-                        </Button>
-                    </span>
-                )}
-            </div>
-            <ul className="space-y-3">
-                {NET_SETTINGS.map((s) => (
-                    <li key={s.key}>
-                        <label className={cn('flex gap-3', canEdit && 'cursor-pointer')}>
-                            <input type="checkbox" checked={settings[s.key]} disabled={!canEdit} onChange={(e) => set(s.key, e.target.checked)} className="mt-1 size-4 shrink-0 cursor-pointer accent-[var(--color-primary)]" />
-                            <span className="space-y-0.5 text-sm">
-                                <span className="flex flex-wrap items-center gap-2">
-                                    <span className="font-display text-primary">{s.name}</span>
-                                    {!s.confirmed && <Badge variant="muted">Unconfirmed</Badge>}
-                                </span>
-                                <span className="block">House: {s.house}</span>
-                                <span className="block text-muted-foreground">RAW: {s.raw}</span>
-                                {s.note && <span className="block text-xs text-muted-foreground">{s.note}</span>}
-                            </span>
-                        </label>
-                    </li>
-                ))}
-            </ul>
         </Card>
     );
 }

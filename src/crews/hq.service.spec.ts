@@ -9,7 +9,7 @@ import type { MembersService } from '../discord/members.service';
 import { NotifyService } from '../discord/notify.service';
 import { GigsService } from '../gigs/gigs.service';
 import type { LibraryService } from '../library/library.service';
-import { dice, DowntimeService } from '../runners/downtime.service';
+import { DowntimeService } from '../runners/downtime.service';
 import type { SettingsService } from '../settings/settings.service';
 import type { Me } from '../shared/schemas';
 import { toSlug } from '../shared/slug';
@@ -233,20 +233,14 @@ describe('HqService', () => {
             assert.deepEqual((await hq.release(a, crewId, prisoners[0].id)).prisoners, []);
         });
 
-        it("Morale Boost takes 50eb off Lifestyle and rolls each member's monthly Humanity", async () => {
+        it("Morale Boost takes 50eb off Lifestyle and says what to roll for each member's monthly Humanity", async () => {
             await giveIp(200);
             await hq.buy(a, crewId, 'morale-boost', { level: 0 });
             for (const level of [1, 2, 3, 4]) await hq.buy(a, crewId, 'morale-boost', { level });
-            const real = dice.d6;
-            dice.d6 = () => 5;
-            try {
-                await downtime.run(DEC);
-            } finally {
-                dice.d6 = real;
-            }
+            await downtime.run(DEC);
             const entry = await prisma.downtimeEntry.findFirstOrThrow({ where: { runnerId: ids.Ace, kind: 'monthly' } });
             // Low place 1,000 + low lifestyle 300, less 50
-            assert.deepEqual([entry.rent, entry.moraleSaved, entry.restore, entry.restoreDice], [1250, 50, 5, '1d6']);
+            assert.deepEqual([entry.rent, entry.moraleSaved, entry.restore, entry.restoreDice], [1250, 50, null, '1d6']);
             const perks = await hq.perks(a, ids.Ace);
             assert.equal(perks.crews[0].luck, 1);
             // Upgrade 4's roll replaces Upgrade 1's

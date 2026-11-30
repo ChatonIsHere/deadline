@@ -296,11 +296,11 @@ export function moraleBenefits(upgrades: number) {
     return got.filter((m) => !replaced.has(m.level));
 }
 
-/** The monthly Humanity roll a Morale Boost gives, or null below its first Upgrade. */
-export function moraleRestore(upgrades: number): { dice: string; roll: (d6: () => number) => number } | null {
-    if (upgrades >= 9) return { dice: 'best of 2d6', roll: (d6) => Math.max(d6(), d6()) };
-    if (upgrades >= 4) return { dice: '1d6', roll: (d6) => d6() };
-    if (upgrades >= 1) return { dice: '1d6/2', roll: (d6) => Math.floor(d6() / 2) };
+/** The monthly Humanity roll a Morale Boost gives, for the player to make, or null below its first Upgrade. */
+export function moraleRestore(upgrades: number): string | null {
+    if (upgrades >= 9) return 'best of 2d6';
+    if (upgrades >= 4) return '1d6';
+    if (upgrades >= 1) return '1d6/2';
     return null;
 }
 

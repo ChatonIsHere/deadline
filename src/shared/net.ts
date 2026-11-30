@@ -141,22 +141,6 @@ export function craftOf(price: number): Craft {
     return { category: c.name, dv: c.dv, days, materials: c.materials };
 }
 
-/**
- * The chance a crafting roll beats the DV: base + LUCK + 1d10, where a 10 adds another d10 and
- * a 1 takes one away. Beating means going over.
- */
-export function craftChance(base: number, luck: number, dv: number): number {
-    const need = dv - base - luck;
-    let hits = 0;
-    for (let d = 1; d <= 10; d++) {
-        for (let e = 1; e <= 10; e++) {
-            const roll = d === 10 ? 10 + e : d === 1 ? 1 - e : d;
-            if (roll > need) hits++;
-        }
-    }
-    return hits / 100;
-}
-
 /** "12 hours", "1 day", "35.5 days". */
 export function formatDays(days: number): string {
     if (days <= 0) return '0 days';
@@ -168,31 +152,19 @@ export function formatDays(days: number): string {
     return `${d} day${d === 1 ? '' : 's'}`;
 }
 
-// ---- Settings: house rules, each switchable to RAW
+// ---- The table's house rules. Every design follows them; the switches stay so the rules read
+// plainly in analyse() and the tests can check the rules each one replaces.
 
-export const NET_SETTING_KEYS = ['tieredPricing', 'addFloorsLater', 'twoNodes', 'passwordBarriers', 'iceSharing', 'vehicleCap', 'floorZero', 'netrunnerCrafting', 'materials'] as const;
-export type NetSettingKey = (typeof NET_SETTING_KEYS)[number];
-export type NetSettings = Record<NetSettingKey, boolean>;
+const NET_SETTING_KEYS = ['tieredPricing', 'addFloorsLater', 'twoNodes', 'passwordBarriers', 'iceSharing', 'vehicleCap', 'floorZero', 'netrunnerCrafting', 'materials'] as const;
+export type NetSettings = Record<(typeof NET_SETTING_KEYS)[number], boolean>;
 
-export const NET_SETTINGS: { key: NetSettingKey; name: string; house: string; raw: string; confirmed: boolean; note?: string }[] = [
-    { key: 'tieredPricing', name: 'Floor pricing', house: "Each floor at its own tier's rate", raw: "Every floor at the architecture's tier rate", confirmed: true },
-    { key: 'addFloorsLater', name: 'Add floors later', house: 'Allowed; pay only for the new floors', raw: 'Not allowed', confirmed: true },
-    { key: 'twoNodes', name: 'Two nodes on one floor', house: "Allowed with a floor upgrade: +50% of its tier's rate", raw: 'Not allowed', confirmed: true },
-    { key: 'passwordBarriers', name: 'Passwords', house: 'A barrier between floors', raw: 'Uses a floor', confirmed: true },
-    { key: 'iceSharing', name: 'Black ICE shares a floor with a node or File', house: 'Allowed, no extra cost', raw: 'Not allowed', confirmed: false },
-    { key: 'vehicleCap', name: 'Vehicle floor cap', house: '6 (it must be portable)', raw: 'None', confirmed: true },
-    { key: 'floorZero', name: 'Floor 0 (vehicles)', house: "The vehicle's quickhack node and up to 3 Drive-ICE; the node doesn't count toward the limit", raw: 'None', confirmed: true },
-    { key: 'netrunnerCrafting', name: 'Netrunners craft NET software', house: 'TECH + E/S Tech + Interface + 1d10', raw: "Techs only, with Maker", confirmed: true },
-    { key: 'materials', name: 'Crafting materials', house: 'One price category lower', raw: 'One price category lower', confirmed: true, note: 'The default. Off if the GM waives them.' },
-];
-
-/** The table's rules. The unconfirmed one stays RAW until the GM rules on it. */
+/** The table's rules, which every design follows. */
 export const NET_HOUSE: NetSettings = {
     tieredPricing: true,
     addFloorsLater: true,
     twoNodes: true,
     passwordBarriers: true,
-    iceSharing: false,
+    iceSharing: true,
     vehicleCap: true,
     floorZero: true,
     netrunnerCrafting: true,
@@ -245,14 +217,9 @@ export const netDesign = z.object({
 });
 export type NetDesign = z.infer<typeof netDesign>;
 
-export const netSettings = z.object(Object.fromEntries(NET_SETTING_KEYS.map((k) => [k, z.boolean().default(NET_HOUSE[k])])) as Record<NetSettingKey, z.ZodDefault<z.ZodBoolean>>);
 
-export const netCrafter = z.object({
-    runnerId: z.uuid().nullable().default(null),
-    /** TECH + E/S Tech + Interface (house), or a Tech's crafting base (RAW) */
-    base: z.number().int().min(0).max(40).default(0),
-    luck: z.number().int().min(0).max(20).default(0),
-});
+/** Who crafts what's crafted: their DT shows against the time it takes. */
+export const netCrafter = z.object({ runnerId: z.uuid().nullable().default(null) });
 export type NetCrafter = z.infer<typeof netCrafter>;
 
 /** A crew's HQ or vehicle, or a player's own. */
@@ -272,7 +239,6 @@ export type NetNewInput = z.infer<typeof netNewInput>;
 export const netSaveInput = z.object({
     name: z.string().trim().max(80).default(''),
     design: netDesign,
-    settings: netSettings,
     crafter: netCrafter,
     /** When the design you started from was saved, so two people can't overwrite each other */
     updatedAt: z.number().int(),
@@ -302,7 +268,6 @@ export interface NetSummary {
 
 export interface NetView extends NetSummary {
     design: NetDesign;
-    settings: NetSettings;
     crafter: NetCrafter;
     crafterName: string | null;
     /** What was bought, to price what's been added since */

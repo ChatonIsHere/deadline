@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { analyse, blankDesign, changesBetween, craftChance, craftOf, formatDays, NET_HOUSE, type NetDesign, netDesign, type NetFloor, tierOf } from './net';
+import { analyse, blankDesign, changesBetween, craftOf, formatDays, NET_HOUSE, type NetDesign, netDesign, type NetFloor, tierOf } from './net';
 
 const floor = (id: string, items: NetFloor['items'] = [], extra: Partial<NetFloor> = {}): NetFloor => ({ id, items, shared: false, barrier: null, ...extra });
 
@@ -48,7 +48,7 @@ describe('NET architecture', () => {
     });
 
     it('fails check 4 on the van with ICE sharing off', () => {
-        const r = analyse(van, NET_HOUSE, { vehicle: true });
+        const r = analyse(van, { ...NET_HOUSE, iceSharing: false }, { vehicle: true });
         assert.deepEqual(
             r.issues.map((i) => [i.check, i.floorId]),
             [[4, 'f2']],
@@ -108,10 +108,6 @@ describe('NET architecture', () => {
 
     it('works out crafting and chances like the spec', () => {
         assert.deepEqual(craftOf(10_000), { category: 'Super Luxury', dv: 29, days: 28, materials: 5_000 });
-        assert.equal(craftChance(17, 0, 21), 0.6);
-        assert.equal(craftChance(17, 0, 24), 0.3);
-        assert.equal(craftChance(17, 0, 29), 0.08);
-        assert.equal(craftChance(17, 2, 24), 0.5);
     });
 
     it('lists what changed between two versions, with what each costs', () => {

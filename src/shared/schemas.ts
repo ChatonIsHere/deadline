@@ -501,8 +501,8 @@ export interface DowntimeView extends LivingChoice {
     /** What their current living situation and lifestyle add up to. */
     totals: Totals;
     balance: number;
-    /** What this month's start paid and asked for, once it has. `restore`: a crew Morale Boost's Humanity roll. */
-    thisMonth: { dt: number; due: number; humanity: number; skipped: boolean; restore: { amount: number; dice: string } | null; moraleSaved: number } | null;
+    /** What this month's start paid and asked for, once it has. `restore`: the Humanity roll a crew Morale Boost gives them to make. */
+    thisMonth: { dt: number; due: number; humanity: number; skipped: boolean; restore: string | null; moraleSaved: number } | null;
     canSkip: boolean;
     /** This month's, newest first. */
     entries: { id: string; amount: number; kind: 'monthly' | 'gig' | 'spend' | 'admin'; note: string | null; at: number }[];

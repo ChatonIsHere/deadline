@@ -14,7 +14,6 @@ import {
     type NetKind,
     type NetNewInput,
     type NetSaveInput,
-    netSettings,
     type NetSummary,
     type NetView,
 } from '../shared/net';
@@ -83,9 +82,9 @@ export class NetService {
         if (!row) throw new NotFoundException('No such NET Architecture.');
         if (!from.token) await this.access(user, row);
         await this.roomFor(user);
-        const { design, settings } = this.parts(row);
+        const { design } = this.parts(row);
         const copy = await this.prisma.netArchitecture.create({
-            data: { ownerId: user.id, ownerName: user.name, kind: 'personal', forVehicle: row.forVehicle, name: `${this.title(row).replace(/^./, (l) => l.toUpperCase())} (copy)`.slice(0, 80), design, settings, crafter: netCrafter.parse({}), byName: user.name },
+            data: { ownerId: user.id, ownerName: user.name, kind: 'personal', forVehicle: row.forVehicle, name: `${this.title(row).replace(/^./, (l) => l.toUpperCase())} (copy)`.slice(0, 80), design, settings: NET_HOUSE, crafter: netCrafter.parse({}), byName: user.name },
             include: INCLUDE,
         });
         return this.toView(copy, user, true);
@@ -140,7 +139,7 @@ export class NetService {
         if (!row.forVehicle && input.design.floor0) throw new BadRequestException('Only a vehicle has floor 0.');
         const { count } = await this.prisma.netArchitecture.updateMany({
             where: { id: netId, updatedAt: row.updatedAt },
-            data: { name: input.name, design: input.design, settings: input.settings, crafter: input.crafter, byName: user.name },
+            data: { name: input.name, design: input.design, crafter: input.crafter, byName: user.name },
         });
         if (!count) throw conflict();
         return this.toView(await this.row(crewId, netId), user, true);
@@ -154,7 +153,8 @@ export class NetService {
     async markBought(user: Me, crewId: string | null, netId: string): Promise<NetView> {
         const row = await this.row(crewId, netId);
         await this.editable(user, row);
-        const { design, settings } = this.parts(row);
+        const { design } = this.parts(row);
+        const settings = NET_HOUSE;
         const setup = !row.boughtDesign && row.kind === 'hq' && !!row.crewId && (await this.prisma.crewImprovement.count({ where: { crewId: row.crewId, key: 'server-room' } })) > 0;
         const report = analyse(design, settings, { vehicle: row.forVehicle, bought: this.bought(row), buyOnly: setup });
         if (report.issues.length) throw new BadRequestException(`It doesn't pass the checks yet: ${report.issues[0].text}`);
@@ -206,11 +206,9 @@ export class NetService {
     /** The saved JSON read back under today's rules. Anything unreadable starts again blank. */
     private parts(row: Row) {
         const design = netDesign.safeParse(row.design);
-        const settings = netSettings.safeParse(row.settings);
         const crafter = netCrafter.safeParse(row.crafter);
         return {
             design: design.success ? design.data : blankDesign(row.forVehicle),
-            settings: settings.success ? settings.data : NET_HOUSE,
             crafter: crafter.success ? crafter.data : netCrafter.parse({}),
         };
     }
@@ -221,8 +219,8 @@ export class NetService {
     }
 
     private summary(row: Row, user: Me): NetSummary {
-        const { design, settings } = this.parts(row);
-        const report = analyse(design, settings, { vehicle: row.forVehicle, bought: this.bought(row) });
+        const { design } = this.parts(row);
+        const report = analyse(design, NET_HOUSE, { vehicle: row.forVehicle, bought: this.bought(row) });
         return {
             id: row.id,
             kind: row.kind as NetKind,
