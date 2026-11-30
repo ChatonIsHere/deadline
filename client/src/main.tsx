@@ -31,6 +31,7 @@ import { RunnerDowntimePage } from '@/pages/runner-downtime';
 import { CrewHqPage } from '@/pages/crew-hq';
 import { CrewNetPage } from '@/pages/crew-net';
 import { NetListPage, OwnNetPage, SharedNetPage } from '@/pages/net';
+import { ReferenceIndexPage, ReferencePage } from '@/pages/reference';
 import { RunnerEdit } from '@/pages/runner-edit';
 import { FixersPage, RunnersPage } from '@/pages/runners';
 import { SettingsPage } from '@/pages/settings';
@@ -74,6 +75,8 @@ const router = createBrowserRouter(
                 <Route path="net" element={<NetListPage />} />
                 <Route path="net/shared/:token" element={<SharedNetPage />} />
                 <Route path="net/:netId" element={<OwnNetPage />} />
+                <Route path="reference" element={<ReferenceIndexPage />} />
+                <Route path="reference/:page" element={<ReferencePage />} />
                 {/* Night City Today: a window of its own inside the board (see NewsSite) */}
                 <Route path="news" element={<NewsSite />}>
                     <Route index element={<NewsFront />} />

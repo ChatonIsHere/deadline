@@ -81,6 +81,10 @@ A crew's are kept with the crew, on the HQ page's **NET** tab: one for the HQ an
 - **Bought**: marked on trust (the board doesn't move eddies) and posted in the crew chat. What's added later is priced on its own.
 - A crew's: whoever keeps the hideout and the crew's Netrunners design; the crew's players can look. The HQ's shows against the Server Room's 20,000eb budget, and marking one bought posts in the crew chat. The crafter is picked from the crew, or from the player's own runners for their own.
 
+## Quick reference
+
+Rules quick reference pages, at **/reference** (in the command palette, not the channel list): a general page for what everyone can do, and one for each role, each at its own URL (**/reference/netrunner**). Every page has its sections down the side and a filter that shows only the table rows and cards that match. The content is data in `client/src/reference/`, one file a page, with a little inline markup for rolls, tags and links between sections (see `types.ts`). Pages not written yet show on the contents page as such.
+
 ## Links
 
 Every gig, runner (and so fixer) and crew is keyed by a UUID, and `/gigs/<uuid>`, `/runners/<uuid>`, `/fixers/<uuid>` and `/crews/<uuid>` always work. Every link the site and the bot hand out is the readable one:
