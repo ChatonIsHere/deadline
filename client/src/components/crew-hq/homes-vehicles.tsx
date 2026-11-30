@@ -78,7 +78,7 @@ export function Homes({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                             size="sm"
                             label="Install"
                             title={`Install ${picked?.label ?? 'accommodation'}?`}
-                            description={picked ? `${eb(installCost(picked))} (its ${eb(picked.price)} price, less 5,000eb). The board records it on trust: take the eddies off whoever paid.` : 'Pick a place first.'}
+                            description={picked ? `${eb(installCost(picked))} (its ${eb(picked.price)} price, less 5,000eb).` : 'Pick a place first.'}
                             onConfirm={() => picked && install.mutate()}
                         />
                     </div>
@@ -104,7 +104,7 @@ function UpgradeHome({ crew, home, onRemove }: { crew: CrewView; home: CrewHqVie
                         size="sm"
                         label="Upgrade"
                         title={`Upgrade to ${to?.label ?? '...'}?`}
-                        description={to ? `${eb(upgradeCost(from, to))}: the difference in price, with no discount this time. Recorded on trust.` : 'Pick a place first.'}
+                        description={to ? `${eb(upgradeCost(from, to))}: the difference in price, with no discount this time.` : 'Pick a place first.'}
                         onConfirm={() => to && upgrade.mutate()}
                     />
                 </>

@@ -25,18 +25,37 @@ export function inviteMessage(crew: { id: string; slug: string; name: string; ta
 }
 
 /** Founders' DM at the turn of the Night City month: the HQ's rent is due. */
-export function rentDueMessage(crew: { slug: string; name: string }, hqName: string, due: number, period: string, boardUrl: string) {
+export function rentDueMessage(crew: { slug: string; name: string }, hqName: string, due: number, period: string, boardUrl: string, fund = 0) {
     const line = lineEmbed(voice.rentDue(crew.name));
     const embed = {
         ...line,
         color: COLOURS.cancelled,
         title: `Rent due // ${periodName(period)}`,
         url: `${boardUrl}/crews/${crew.slug}/hq`,
-        description: [line.description, `**${hqName || `${crew.name} HQ`}**: ${due.toLocaleString('en-GB')}eb for ${periodName(period)}. A founder marks it paid on the HQ page.`].join('\n\n'),
+        description: [
+            line.description,
+            `**${hqName || `${crew.name} HQ`}**: ${eb(due)} for ${periodName(period)}. A founder marks it paid on the HQ page.`,
+            `The crew fund has ${eb(fund)}, ${eb(due - fund)} short. Once it covers the rent, a founder can pay from it on the HQ page.`,
+        ].join('\n\n'),
     };
     const open = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setLabel('Open the HQ').setStyle(ButtonStyle.Link).setURL(`${boardUrl}/crews/${crew.slug}/hq`));
     return { embeds: [embed], components: [open] };
 }
+
+/** Founders' DM at the turn of the Night City month when the crew fund covered the rent. */
+export function rentFromFundMessage(crew: { slug: string; name: string }, hqName: string, due: number, period: string, left: number, boardUrl: string) {
+    const line = lineEmbed(voice.rentFromFund(crew.name));
+    const embed = {
+        ...line,
+        title: `Rent paid // ${periodName(period)}`,
+        url: `${boardUrl}/crews/${crew.slug}/hq`,
+        description: [line.description, `**${hqName || `${crew.name} HQ`}**: ${eb(due)} for ${periodName(period)}, from the crew fund. ${eb(left)} left in it.`].join('\n\n'),
+    };
+    const open = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setLabel('Open the HQ').setStyle(ButtonStyle.Link).setURL(`${boardUrl}/crews/${crew.slug}/hq`));
+    return { embeds: [embed], components: [open] };
+}
+
+const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 /** /crew: one field per rank with its runners, then allies. Big crews spill into more messages. */
 export function crewCard(crew: CrewView, emoji: EmojiLookup, boardUrl: string, logoUrl: string | null = null): { embeds: APIEmbed[] }[] {

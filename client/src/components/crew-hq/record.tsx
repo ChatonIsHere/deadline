@@ -1,7 +1,7 @@
 import { canManageCrew } from '@shared/permissions';
 import { CUSTOM_LIVING, periodName } from '@shared/downtime';
 import { HQ_LISTINGS, HQ_PLACES, type HqLocation, placeOf } from '@shared/hq';
-import type { CrewHqView, CrewView } from '@shared/schemas';
+import { type CrewHqView, type CrewView, MAX_FUND_DONATION } from '@shared/schemas';
 import { TriangleAlert } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { ConfirmButton, Say } from '@/components/common';
@@ -18,24 +18,40 @@ export const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 /** The big red warning while this Night City month's rent isn't marked paid. */
 export function RentWarning({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const me = useUser();
-    const pay = useAction(() => api(`/api/crews/${crew.id}/hq/rent`, 'POST'), 'rent marked paid.');
+    const pay = useAction((fromFund: boolean) => api(`/api/crews/${crew.id}/hq/rent`, 'POST', { fromFund }), (fromFund) => (fromFund ? 'rent paid from the crew fund.' : 'rent marked paid.'));
     if (hq.rentPaid) return null;
+    const covered = hq.fund.balance >= hq.rent.due;
     return (
         <div role="alert" className="cut flex flex-wrap items-center gap-x-4 gap-y-2 bg-destructive px-5 py-4 text-destructive-foreground [--cut:14px]">
             <TriangleAlert className="size-8 shrink-0" />
             <div className="min-w-0 flex-1">
                 <p className="font-display text-xl tracking-wider uppercase">Rent due: {eb(hq.rent.due)}</p>
-                <p className="text-sm">{periodName(hq.rentMonth)}'s rent on the HQ isn't paid. Pay up before the landlord sends someone round.</p>
+                <p className="text-sm">
+                    {periodName(hq.rentMonth)}'s rent on the HQ isn't paid. Pay up before the landlord sends someone round.{' '}
+                    {covered ? `The crew fund covers it (${eb(hq.fund.balance)}).` : `The crew fund has ${eb(hq.fund.balance)}.`}
+                </p>
             </div>
             {canManageCrew(me, crew) && (
-                <ConfirmButton
-                    variant="outline"
-                    label="Mark paid"
-                    title={`Pay ${periodName(hq.rentMonth)}'s rent?`}
-                    description={`Marks ${eb(hq.rent.due)} paid for ${periodName(hq.rentMonth)}. The board doesn't move the eddies: take them off whoever paid.`}
-                    onConfirm={() => pay.mutate()}
-                    className="text-foreground"
-                />
+                <div className="flex flex-wrap gap-2">
+                    {covered && (
+                        <ConfirmButton
+                            variant="outline"
+                            label="Pay from the crew fund"
+                            title={`Pay ${periodName(hq.rentMonth)}'s rent from the crew fund?`}
+                            description={`${eb(hq.rent.due)} comes out of the fund, leaving ${eb(hq.fund.balance - hq.rent.due)}.`}
+                            onConfirm={() => pay.mutate(true)}
+                            className="text-foreground"
+                        />
+                    )}
+                    <ConfirmButton
+                        variant="outline"
+                        label="Mark paid"
+                        title={`Pay ${periodName(hq.rentMonth)}'s rent?`}
+                        description={`Marks ${eb(hq.rent.due)} paid for ${periodName(hq.rentMonth)}, paid some other way than the crew fund.`}
+                        onConfirm={() => pay.mutate(false)}
+                        className="text-foreground"
+                    />
+                </div>
             )}
         </div>
     );
@@ -221,7 +237,7 @@ export function RentCard({ hq }: { hq: CrewHqView }) {
     const tz = useTimeZone();
     return (
         <Card className="space-y-3">
-            <CardTitle help="a founder marks each Night City month's rent paid. founders get a DM at noon on the 1st when it's due.">Rent</CardTitle>
+            <CardTitle help="at noon on the 1st (Night City time) the rent comes out of the crew fund if there's enough, and founders get a DM either way. otherwise a founder pays it on the HQ page.">Rent</CardTitle>
             <p className="flex items-baseline gap-2">
                 <span className="font-display text-3xl leading-none text-primary">{eb(hq.rent.due)}</span>
                 <span className="text-xs text-muted-foreground uppercase">a month</span>
@@ -240,5 +256,116 @@ export function RentCard({ hq }: { hq: CrewHqView }) {
                 <Say>no rent paid yet.</Say>
             )}
         </Card>
+    );
+}
+
+/** The crew fund: what's in it, members putting money in, and what came in and went out. */
+export function FundCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
+    const me = useUser();
+    const tz = useTimeZone();
+    const mine = crew.members.filter((m) => m.ownerId === me.id && m.status === 'active');
+    const [runnerId, setRunnerId] = useState(mine[0]?.id ?? '');
+    const [amount, setAmount] = useState('');
+    const runner = mine.find((m) => m.id === runnerId) ?? mine[0];
+    const n = Number(amount);
+    const valid = amount !== '' && Number.isInteger(n) && n >= 1 && n <= MAX_FUND_DONATION;
+    const donate = useAction(() => api(`/api/crews/${crew.id}/hq/fund`, 'POST', { runnerId: runner!.id, amount: n }), () => `${eb(n)} in the crew fund.`, () => setAmount(''));
+    const { balance } = hq.fund;
+    const due = hq.rent.due;
+
+    return (
+        <Card className="space-y-3">
+            <CardTitle help="money the crew keeps together. any member can put some in. at noon on the 1st, the HQ's rent comes out of it if there's enough.">Crew fund</CardTitle>
+            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="font-display text-3xl leading-none text-primary">{eb(balance)}</span>
+                {due > 0 && <span className="text-xs text-muted-foreground uppercase">{balance >= due ? `covers the ${eb(due)} rent` : `${eb(due - balance)} short of the ${eb(due)} rent`}</span>}
+            </p>
+            {runner && (
+                <div className="flex flex-wrap items-end gap-2">
+                    {mine.length > 1 && (
+                        <div className="min-w-32">
+                            <Label htmlFor="fund-runner">As</Label>
+                            <Select id="fund-runner" value={runner.id} onChange={setRunnerId} options={mine.map((m) => ({ value: m.id, label: m.handle }))} />
+                        </div>
+                    )}
+                    <div className="w-36">
+                        <Label htmlFor="fund-amount">Amount (eb)</Label>
+                        <Input id="fund-amount" type="number" inputMode="numeric" min={1} max={MAX_FUND_DONATION} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="e.g. 500" />
+                    </div>
+                    <ConfirmButton
+                        variant="outline"
+                        size="sm"
+                        label="Put in"
+                        disabled={!valid || donate.isPending}
+                        title={`Put ${valid ? eb(n) : 'eb'} in the crew fund?`}
+                        description={`${valid ? eb(n) : 'It'} from ${runner.handle} goes into ${crew.name}'s fund, for the crew to use.`}
+                        onConfirm={() => donate.mutate()}
+                        className="mb-0.5"
+                    />
+                </div>
+            )}
+            {canManageCrew(me, crew) && balance > 0 && <Withdraw crew={crew} balance={balance} />}
+            {hq.fund.entries.length ? (
+                <ul className="space-y-1 text-sm">
+                    {hq.fund.entries.map((e) => (
+                        <li key={e.id} className="flex gap-3">
+                            <span className={e.amount > 0 ? 'w-24 shrink-0 font-display text-success' : 'w-24 shrink-0 font-display text-destructive'}>
+                                {e.amount > 0 ? '+' : '−'}
+                                {eb(Math.abs(e.amount))}
+                            </span>
+                            <span className="min-w-0 truncate">{e.note ?? e.by}</span>
+                            <span className="ml-auto shrink-0 text-xs text-muted-foreground">{[e.note && e.by, new Date(e.at).toLocaleDateString('en-GB', { timeZone: tz })].filter(Boolean).join(' · ')}</span>
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <Say>nothing in it yet.</Say>
+            )}
+        </Card>
+    );
+}
+
+/** Founders take money out of the fund, saying what for. */
+function Withdraw({ crew, balance }: { crew: CrewView; balance: number }) {
+    const [open, setOpen] = useState(false);
+    const [amount, setAmount] = useState('');
+    const [note, setNote] = useState('');
+    const n = Number(amount);
+    const valid = amount !== '' && Number.isInteger(n) && n >= 1 && n <= balance && note.trim() !== '';
+    const take = useAction(() => api(`/api/crews/${crew.id}/hq/fund/withdraw`, 'POST', { amount: n, note: note.trim() }), () => `${eb(n)} out of the crew fund.`, () => {
+        setAmount('');
+        setNote('');
+        setOpen(false);
+    });
+    if (!open)
+        return (
+            <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
+                Take money out
+            </Button>
+        );
+    return (
+        <div className="cut-frame flex flex-wrap items-end gap-2 p-3 [--cut:8px]">
+            <div className="w-36">
+                <Label htmlFor="fund-out">Amount (eb)</Label>
+                <Input id="fund-out" type="number" inputMode="numeric" min={1} max={balance} value={amount} onChange={(e) => setAmount(e.target.value)} />
+            </div>
+            <div className="min-w-40 flex-1">
+                <Label htmlFor="fund-out-note">What for</Label>
+                <Input id="fund-out-note" value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Ammo for the Kabuki job" />
+            </div>
+            <ConfirmButton
+                variant="outline"
+                size="sm"
+                label="Take out"
+                disabled={!valid || take.isPending}
+                title={`Take ${valid ? eb(n) : 'eb'} out of the crew fund?`}
+                description={`For ${note.trim() || '...'}. That leaves ${eb(balance - (valid ? n : 0))} in it.`}
+                onConfirm={() => take.mutate()}
+                className="mb-0.5"
+            />
+            <Button variant="ghost" size="sm" className="mb-0.5" onClick={() => setOpen(false)}>
+                Cancel
+            </Button>
+        </div>
     );
 }

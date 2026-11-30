@@ -183,8 +183,8 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
                                 setup
                                     ? `The Server Room's ${eb(budget)} budget covers ${eb(covered)}${report.total > budget ? `, and the crew pays the other ${eb(report.total - budget)}` : `; the ${eb(budget - report.total)} left over is lost`}. After this, changes are priced as normal.${chat}`
                                     : net.bought
-                                      ? `Records ${eb(report.sinceBought ?? 0)} of new floors and items as bought.${chat} The board doesn't move the eddies: take them off whoever paid.`
-                                      : `Records it as bought: ${eb(report.purchase)} to buy and ${eb(report.materials)} in materials.${chat} The board doesn't move the eddies: take them off whoever paid.`
+                                      ? `Records ${eb(report.sinceBought ?? 0)} of new floors and items as bought.${chat}`
+                                      : `Records it as bought: ${eb(report.purchase)} to buy and ${eb(report.materials)} in materials.${chat}`
                             }
                             onConfirm={() => markBought.mutate()}
                             disabled={dirty || report.issues.length > 0 || (!!net.bought && !report.sinceBought)}

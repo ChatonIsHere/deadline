@@ -150,6 +150,7 @@ model Crew {
   vehicles     CrewVehicle[]
   nets         NetArchitecture[]
   rentPayments CrewRentPayment[]
+  fundEntries CrewFundEntry[]
   prisoners    CrewPrisoner[]
   practices    CrewPractice[]
   projects     CrewProject[]
@@ -578,6 +579,26 @@ model NetArchitecture {
 }
 
 /// A month's HQ rent, marked paid by a founder.
+/// Money in and out of a crew's fund: members' donations, and rent paid from it. The balance is the sum.
+model CrewFundEntry {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  crewId    String   @map("crew_id") @db.Uuid
+  /// Eb: in is positive, out negative
+  amount    Int
+  /// What it was for, on money going out ("Rent, December")
+  note      String?
+  /// Who put it in: their runner, and its handle at the time
+  runnerId  String?  @map("runner_id") @db.Uuid
+  byName    String?  @map("by_name")
+  byUserId  String?  @map("by_user_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  crew Crew @relation(fields: [crewId], references: [id], onDelete: Cascade)
+
+  @@index([crewId, createdAt])
+  @@map("crew_fund_entries")
+}
+
 model CrewRentPayment {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   crewId    String   @map("crew_id") @db.Uuid

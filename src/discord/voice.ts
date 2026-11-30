@@ -78,6 +78,7 @@ export const voice = {
     monthStart: () => say('act', "new month. DT has reset and this month's is in."),
     monthEnd: () => say('act', "DT resets at noon tomorrow. use it or lose it, choom."),
     rentDue: (crew: string) => say('bad', `rent's due on ${crew}'s HQ. landlords in this city don't send second notices.`),
+    rentFromFund: (crew: string) => say('good', `${crew}'s HQ rent is paid, straight out of the crew fund. landlord's happy. for now.`),
     rated: (stars: number, emoji: EmojiLookup) => say('good', `review logged: ${starRow(stars, emoji)}. change it any time.`),
     error: (message: string) => say('bad', message),
     /** Answers to /dm and the chat message menus */

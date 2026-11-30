@@ -61,7 +61,7 @@ export function NetList({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
             )}
             {canDesign && (
                 <Card className="space-y-3">
-                    <CardTitle help="design a NET Architecture floor by floor. the board prices it, checks it against the rules and lists what to craft. buying is recorded on trust.">Start one</CardTitle>
+                    <CardTitle help="design a NET Architecture floor by floor. the board prices it, checks it against the rules and lists what to craft.">Start one</CardTitle>
                     <div className="flex flex-wrap items-center gap-2">
                         {!hasHq && (
                             <Button size="sm" disabled={create.isPending} onClick={() => create.mutate({ kind: 'hq' })}>

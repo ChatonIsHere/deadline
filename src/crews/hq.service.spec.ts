@@ -27,7 +27,7 @@ const [a, b] = [person('a'), person('b')];
 const NOV = new Date('2026-11-15T20:00:00Z').getTime();
 const DEC = new Date('2026-12-01T20:05:00Z').getTime();
 
-let dms: { kind: string; users: string[] }[] = [];
+let dms: { kind: string; users: string[]; title?: string }[] = [];
 const members = { member: (id: string) => ({ id, name: id, avatar: null }), isEdgerunner: () => true, isFixerRunner: () => false, admins: () => [], dm: async () => [] } as unknown as MembersService;
 const posts = { sync: async () => ({ threadId: 'thread', overflowIds: [] }) } as unknown as GigPostService;
 const settings = { get: () => ({ guildId: '1', reminderHours: 8, confirmHours: 48 }) } as unknown as SettingsService;
@@ -51,8 +51,8 @@ describe('HqService', () => {
         await emptyDb();
         const prefs = new PrefsService(prisma);
         const notify = new NotifyService(prefs, members, prisma);
-        (notify as unknown as { send: (kind: string, users: string[]) => Promise<string[]> }).send = async (kind, users) => {
-            dms.push({ kind, users });
+        (notify as unknown as { send: (kind: string, users: string[], message?: { embeds?: { title?: string }[] }) => Promise<string[]> }).send = async (kind, users, message) => {
+            dms.push({ kind, users, ...(message?.embeds?.[0]?.title && { title: message.embeds[0].title }) });
             return users;
         };
         const gigs = new GigsService(prisma, members, posts, settings, library, prefs, notify);
@@ -160,10 +160,10 @@ describe('HqService', () => {
             assert.equal(view.beds, 4);
             await assert.rejects(hq.buy(a, crewId, 'rent-reduction', { level: 3 }, NOV), /already doubled/);
 
-            await assert.rejects(hq.payRent(b, crewId, NOV));
-            view = await hq.payRent(a, crewId, NOV);
+            await assert.rejects(hq.payRent(b, crewId, false, NOV));
+            view = await hq.payRent(a, crewId, false, NOV);
             assert.deepEqual([view.rentPaid, view.payments[0].amount], [true, 1000]);
-            await assert.rejects(hq.payRent(a, crewId, NOV), /already paid/);
+            await assert.rejects(hq.payRent(a, crewId, false, NOV), /already paid/);
             assert.equal((await crews.get(crewId)).rentOverdue, false);
         });
 
@@ -173,7 +173,48 @@ describe('HqService', () => {
             assert.equal(dms.length, 0);
             await hq.remind(DEC);
             await hq.remind(DEC);
-            assert.deepEqual(dms, [{ kind: 'crewRent', users: ['a'] }]);
+            assert.deepEqual(dms, [{ kind: 'crewRent', users: ['a'], title: 'Rent due // December' }]);
+        });
+    });
+
+    describe('crew fund', () => {
+        const JAN = new Date('2027-01-01T20:05:00Z').getTime();
+        const rent600 = { name: '', location: '', description: '', living: 'custom' as const, customRent: 600, customBeds: 2, imageId: null };
+
+        it('takes money from any member, as their runner, and pays rent from it when a founder asks', async () => {
+            await hq.details(a, crewId, rent600, NOV);
+            await assert.rejects(hq.donate(b, crewId, { runnerId: ids.Ace, amount: 100 }), /members put money in its fund/);
+            await assert.rejects(hq.donate(person('c'), crewId, { runnerId: ids.Bix, amount: 100 }), /members put money in its fund/);
+            await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 400 }, NOV);
+            let view = await hq.donate(a, crewId, { runnerId: ids.Ace, amount: 100 }, NOV);
+            assert.deepEqual([view.fund.balance, view.fund.entries.map((e) => [e.amount, e.by])], [500, [[100, 'Ace'], [400, 'Bix']]]);
+            await assert.rejects(hq.payRent(a, crewId, true, NOV), /crew fund has 500eb. The rent is 600eb/);
+            await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 200 }, NOV);
+            await assert.rejects(hq.payRent(b, crewId, true, NOV));
+            view = await hq.payRent(a, crewId, true, NOV);
+            assert.deepEqual([view.rentPaid, view.fund.balance, view.fund.entries[0].amount, view.fund.entries[0].note], [true, 100, -600, 'Rent, November']);
+            await assert.rejects(hq.payRent(a, crewId, true, NOV), /already paid/);
+            assert.equal((await hq.view(a, crewId, NOV)).fund.balance, 100);
+            // Only founders take money out, and only what's there
+            await assert.rejects(hq.withdraw(b, crewId, { amount: 50, note: 'Ammo' }), /Only the/);
+            await assert.rejects(hq.withdraw(a, crewId, { amount: 150, note: 'Ammo' }), /crew fund has 100eb/);
+            view = await hq.withdraw(a, crewId, { amount: 60, note: 'Ammo' }, NOV);
+            assert.deepEqual([view.fund.balance, view.fund.entries[0].amount, view.fund.entries[0].note], [40, -60, 'Ammo']);
+        });
+
+        it('pays the rent on the 1st when the fund covers it, and says so; otherwise says it is due', async () => {
+            await hq.details(a, crewId, rent600, NOV);
+            await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 700 }, NOV);
+            await hq.remind(DEC);
+            let view = await hq.view(a, crewId, DEC);
+            assert.deepEqual([view.rentPaid, view.fund.balance, view.payments[0].by], [true, 100, 'Crew fund']);
+            await hq.remind(JAN);
+            view = await hq.view(a, crewId, JAN);
+            assert.deepEqual([view.rentPaid, view.fund.balance], [false, 100]);
+            assert.deepEqual(
+                dms.map((d) => d.title),
+                ['Rent paid // December', 'Rent due // January'],
+            );
         });
     });
 

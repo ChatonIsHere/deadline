@@ -34,7 +34,7 @@ const conflict = () => new ConflictException('Someone else saved this design whi
  * view-only link that anyone signed in can open (and copy). A crew's are kept with the crew: its
  * HQ's and its vehicles'. The crew's players see those; whoever keeps the hideout and the crew's
  * Netrunners design them. The board prices and checks a design (src/shared/net.ts) but doesn't
- * move eddies: buying is recorded on trust.
+ * move eddies.
  */
 @Injectable()
 export class NetService {
@@ -146,7 +146,7 @@ export class NetService {
     }
 
     /**
-     * Marks it bought (recorded on trust), so what's added later is priced on its own. Only a design
+     * Marks it bought, so what's added later is priced on its own. Only a design
      * that passes every check. A crew HQ's first setup comes out of the Server Room's budget: what's
      * left of it is lost, and anything over it is the crew's.
      */

@@ -4,7 +4,7 @@ import type { Prisma } from '@prisma/client';
 import { Client } from 'discord.js';
 import { ChatsService } from '../chats/chats.service';
 import { config } from '../config';
-import { rentDueMessage } from '../discord/crew-messages';
+import { rentDueMessage, rentFromFundMessage } from '../discord/crew-messages';
 import { NotifyService } from '../discord/notify.service';
 import { toCard } from '../gigs/gigs.service';
 import { LibraryService } from '../library/library.service';
@@ -12,7 +12,7 @@ import type { Tx } from '../prisma/prisma.service';
 import { stringList } from '../prisma/json';
 import { PrismaService } from '../prisma/prisma.service';
 import { DowntimeService } from '../runners/downtime.service';
-import { CUSTOM_LIVING, LIVING, periodAt } from '../shared/downtime';
+import { CUSTOM_LIVING, LIVING, periodAt, periodName } from '../shared/downtime';
 import {
     baseBeds,
     canUseImprovement,
@@ -38,7 +38,7 @@ import {
     whoFor,
 } from '../shared/hq';
 import { canKeepInventory, canManageCrew, canSeeInventory, isFounderRank } from '../shared/permissions';
-import type { BuyInput, CrewHqView, CrewView, HqDetailsInput, ImprovementInput, Me, RunnerHqPerks, VehicleInput } from '../shared/schemas';
+import type { BuyInput, CrewHqView, CrewView, FundInput, FundWithdrawInput, HqDetailsInput, ImprovementInput, Me, RunnerHqPerks, VehicleInput } from '../shared/schemas';
 import { NIGHT_CITY_TZ } from '../shared/time';
 import { VEHICLE_TYPES, type VehicleType, vehicleStats } from '../shared/vehicles';
 import { CrewsService, hqRent } from './crews.service';
@@ -54,11 +54,12 @@ const HQ_INCLUDE = {
     homes: { include: { runners: true }, orderBy: { createdAt: 'asc' } },
     vehicles: { include: { photos: { orderBy: { position: 'asc' } } }, orderBy: [{ garage: 'desc' }, { createdAt: 'asc' }] },
     rentPayments: { orderBy: { period: 'desc' }, take: 12 },
+    fundEntries: { orderBy: { createdAt: 'desc' }, take: 20 },
     prisoners: { orderBy: { since: 'asc' } },
     practices: { include: { runner: true }, orderBy: { createdAt: 'desc' } },
     projects: { include: { runner: true }, orderBy: { createdAt: 'asc' } },
 } as const satisfies Prisma.CrewInclude;
-type HqRow = Prisma.CrewGetPayload<{ include: typeof HQ_INCLUDE }>;
+type HqRow = Prisma.CrewGetPayload<{ include: typeof HQ_INCLUDE }> & { fundBalance: number };
 
 /** The Night City month, which crew rent runs on. */
 export const rentMonth = (now = Date.now()) => periodAt(now, NIGHT_CITY_TZ);
@@ -184,21 +185,80 @@ export class HqService {
         return this.toView(await this.row(crewId), now);
     }
 
-    /** This Night City month's rent, marked paid. Founders and admins. */
-    async payRent(user: Me, crewId: string, now = Date.now()): Promise<CrewHqView> {
+    /** This Night City month's rent: marked paid, or out of the crew fund. Founders and admins. */
+    async payRent(user: Me, crewId: string, fromFund: boolean, now = Date.now()): Promise<CrewHqView> {
         await this.found(user, crewId);
         const row = await this.row(crewId);
         const { due } = hqRent(row, row.improvements);
         if (due <= 0) throw new BadRequestException('The HQ has no rent to pay.');
         const period = rentMonth(now);
+        const paid = "This month's rent is already paid.";
+        if (await this.prisma.crewRentPayment.findUnique({ where: { crewId_period: { crewId, period } } })) throw new ConflictException(paid);
         try {
-            await this.prisma.crewRentPayment.create({ data: { crewId, period, amount: due, byUserId: user.id, byName: user.name } });
+            if (fromFund) {
+                const left = await this.rentFromFund(crewId, due, period, { userId: user.id, name: user.name });
+                if (left === null) throw new BadRequestException(`The crew fund has ${eb(await this.fundBalance(crewId))}. The rent is ${eb(due)}.`);
+                this.post(user, crewId, `🏗️ HQ: Rent paid for this month from the crew fund, ${eb(due)}. ${eb(left)} left in it.`);
+            } else {
+                await this.prisma.crewRentPayment.create({ data: { crewId, period, amount: due, byUserId: user.id, byName: user.name } });
+                this.post(user, crewId, `🏗️ HQ: Rent paid for this month, ${eb(due)}.`);
+            }
         } catch (err) {
-            if ((err as { code?: string }).code === 'P2002') throw new ConflictException("This month's rent is already paid.");
+            if ((err as { code?: string }).code === 'P2002') throw new ConflictException(paid);
             throw err;
         }
-        this.post(user, crewId, `🏗️ HQ: Rent paid for this month, ${eb(due)}.`);
         return this.toView(await this.row(crewId), now);
+    }
+
+    // The crew fund: any member puts money in; rent comes out of it
+
+    /** A member puts money in the fund, as one of their runners in the crew. */
+    async donate(user: Me, crewId: string, input: FundInput, now = Date.now()): Promise<CrewHqView> {
+        const crew = await this.crews.get(crewId);
+        const runner = crew.members.find((m) => m.id === input.runnerId && m.ownerId === user.id && m.status === 'active');
+        if (!runner) throw new ForbiddenException(`Only ${crew.name}'s members put money in its fund, as one of their runners in the crew.`);
+        await this.prisma.crewFundEntry.create({ data: { crewId, amount: input.amount, runnerId: runner.id, byName: runner.handle, byUserId: user.id } });
+        const balance = await this.fundBalance(crewId);
+        this.post(user, crewId, `💰 Put ${eb(input.amount)} in the crew fund. ${eb(balance)} in it now.`, runner.id);
+        return this.toView(await this.row(crewId), now);
+    }
+
+    /** A founder takes money out of the fund, saying what for. Only what's in it. */
+    async withdraw(user: Me, crewId: string, input: FundWithdrawInput, now = Date.now()): Promise<CrewHqView> {
+        await this.found(user, crewId);
+        const left = await this.prisma.$transaction(async (tx) => {
+            await this.lockFund(tx, crewId);
+            const balance = await this.fundBalance(crewId, tx);
+            if (balance < input.amount) throw new BadRequestException(`The crew fund has ${eb(balance)}.`);
+            await tx.crewFundEntry.create({ data: { crewId, amount: -input.amount, note: input.note, byUserId: user.id, byName: user.name } });
+            return balance - input.amount;
+        });
+        this.post(user, crewId, `💰 Took ${eb(input.amount)} out of the crew fund: ${input.note}. ${eb(left)} left in it.`);
+        return this.toView(await this.row(crewId), now);
+    }
+
+    /** One change to a crew's fund at a time, so two can't both see enough in it. */
+    private async lockFund(tx: Prisma.TransactionClient, crewId: string) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`crew-fund:${crewId}`}))`;
+    }
+
+    async fundBalance(crewId: string, db: Prisma.TransactionClient = this.prisma): Promise<number> {
+        return (await db.crewFundEntry.aggregate({ where: { crewId }, _sum: { amount: true } }))._sum.amount ?? 0;
+    }
+
+    /**
+     * Pays a month's rent out of the fund, if it covers it: the payment and the money out together.
+     * What's left in the fund, or null if it's short. Throws P2002 if the month's already paid.
+     */
+    private async rentFromFund(crewId: string, due: number, period: string, by: { userId: string | null; name: string }): Promise<number | null> {
+        return this.prisma.$transaction(async (tx) => {
+            await this.lockFund(tx, crewId);
+            const balance = await this.fundBalance(crewId, tx);
+            if (balance < due) return null;
+            await tx.crewRentPayment.create({ data: { crewId, period, amount: due, byUserId: by.userId, byName: by.name } });
+            await tx.crewFundEntry.create({ data: { crewId, amount: -due, note: `Rent, ${periodName(period)}`, byUserId: by.userId, byName: by.name } });
+            return balance - due;
+        });
     }
 
     // Crew accommodation: a place from the living table, installed for its price less HOME_DISCOUNT
@@ -397,8 +457,9 @@ export class HqService {
     }
 
     /**
-     * At the turn of the Night City month (noon on the 1st), founders of a crew with rent due get
-     * a DM. Once a month per crew; marking rent paid on the HQ page clears the warning.
+     * At the turn of the Night City month (noon on the 1st), a crew's rent comes out of its fund if
+     * the fund covers it, and founders get a DM saying so. Otherwise they get a DM that it's due.
+     * Once a month per crew; marking rent paid on the HQ page clears the warning.
      */
     @Cron('*/5 * * * *')
     async tick() {
@@ -422,7 +483,14 @@ export class HqService {
             if (!count || due <= 0 || crew.rentPayments.length) continue;
             const ranks = stringList(crew.ranks);
             const founders = [...new Set(crew.members.filter((m) => isFounderRank({ ranks }, m.rank) && m.runner.ownerId && m.runner.status === 'active').map((m) => m.runner.ownerId!))];
-            await this.notify.send('crewRent', founders, rentDueMessage(crew, crew.hqName, due, period, config.PUBLIC_URL)).catch((err) => this.logger.error(`Couldn't remind ${crew.name}'s founders: ${err}`));
+            const left = await this.rentFromFund(crew.id, due, period, { userId: null, name: 'Crew fund' }).catch((err) => {
+                // Paid some other way since the list was read
+                if ((err as { code?: string }).code === 'P2002') return undefined;
+                throw err;
+            });
+            if (left === undefined) continue;
+            const message = left === null ? rentDueMessage(crew, crew.hqName, due, period, config.PUBLIC_URL, await this.fundBalance(crew.id)) : rentFromFundMessage(crew, crew.hqName, due, period, left, config.PUBLIC_URL);
+            await this.notify.send('crewRent', founders, message).catch((err) => this.logger.error(`Couldn't tell ${crew.name}'s founders about the rent: ${err}`));
         }
     }
 
@@ -430,13 +498,13 @@ export class HqService {
 
     /** Says what happened in the crew's chat, as the user's runner in the crew. Admins outside it say nothing. */
     /** A quiet message in the crew's chat, as the player's founder runner (or any of theirs in the crew). */
-    post(user: Me, crewId: string, body: string) {
+    post(user: Me, crewId: string, body: string, asRunnerId?: string) {
         void (async () => {
             const chat = await this.prisma.chat.findUnique({ where: { crewId } });
             if (!chat || !this.chats) return;
             const crew = await this.crews.get(crewId);
             const mine = crew.members.filter((m) => m.ownerId === user.id && m.status === 'active');
-            const as = mine.find((m) => isFounderRank(crew, m.rank)) ?? mine[0];
+            const as = mine.find((m) => m.id === asRunnerId) ?? mine.find((m) => isFounderRank(crew, m.rank)) ?? mine[0];
             if (!as) return;
             await this.chats.send(user, chat.id, { asRunnerId: as.id, body, imageIds: [], stickerIds: [] }, { quiet: true });
         })().catch((err) => this.logger.warn(`Couldn't post to crew ${crewId}'s chat: ${err}`));
@@ -474,7 +542,7 @@ export class HqService {
     private async row(crewId: string): Promise<HqRow> {
         const row = await this.prisma.crew.findUnique({ where: { id: crewId }, include: HQ_INCLUDE });
         if (!row) throw new NotFoundException('No such crew.');
-        return row;
+        return { ...row, fundBalance: await this.fundBalance(crewId) };
     }
 
     private toView(c: HqRow, now: number): CrewHqView {
@@ -497,6 +565,7 @@ export class HqService {
             rentMonth: month,
             rentPaid: rent.due <= 0 || c.rentPayments.some((p) => p.period === month),
             payments: c.rentPayments.map((p) => ({ period: p.period, amount: p.amount, by: p.byName, at: p.createdAt.getTime() })),
+            fund: { balance: c.fundBalance, entries: c.fundEntries.map((e) => ({ id: e.id, amount: e.amount, note: e.note, by: e.byName, at: e.createdAt.getTime() })) },
             improvements: c.improvements
                 .filter((i) => (IMPROVEMENT_KEYS as readonly string[]).includes(i.key))
                 .map((i) => ({ key: i.key as ImprovementKey, upgrades: i.upgrades, imageId: i.imageId, note: i.note, lost: i.lost, at: i.createdAt.getTime() })),

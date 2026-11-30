@@ -775,6 +775,8 @@ export interface CrewHqView {
     rentMonth: string;
     rentPaid: boolean;
     payments: { period: string; amount: number; by: string | null; at: number }[];
+    /** The crew fund: what's in it, and the latest money in and out, newest first */
+    fund: { balance: number; entries: { id: string; amount: number; note: string | null; by: string | null; at: number }[] };
     improvements: CrewImprovementView[];
     homes: CrewHomeView[];
     vehicles: CrewVehicleView[];
@@ -816,6 +818,20 @@ export const vehicleInput = z.object({
     photoIds: z.array(id).max(MAX_VEHICLE_PHOTOS).default([]),
 });
 export type VehicleInput = z.infer<typeof vehicleInput>;
+
+/** Most a member can put in the crew fund at once. */
+export const MAX_FUND_DONATION = 10_000_000;
+
+/** Putting money in the crew fund, as one of the player's runners in the crew. */
+export const fundInput = z.object({ runnerId: id, amount: z.number().int().min(1).max(MAX_FUND_DONATION) });
+export type FundInput = z.infer<typeof fundInput>;
+
+/** A founder taking money out of the crew fund, and what for. */
+export const fundWithdrawInput = z.object({ amount: z.number().int().min(1).max(MAX_FUND_DONATION), note: text(120) });
+export type FundWithdrawInput = z.infer<typeof fundWithdrawInput>;
+
+/** Paying this month's rent: marked paid, or out of the crew fund. */
+export const rentInput = z.object({ fromFund: z.boolean().default(false) });
 
 export const prisonerInput = z.object({ name: text(80), note: z.string().trim().max(300).default('') });
 export const practiceInput = z.object({ runnerId: id, skills: z.array(z.string()).min(1).max(2) });
