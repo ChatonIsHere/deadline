@@ -1,12 +1,13 @@
 import type { RefPage } from './types';
 
 // Between gigs: rent, food, fun, money, Improvement Points and the city itself.
+// The campaign is set in the 2070s: Mission Kit lore is how Night City is now; Night City 2045 is background where it's silent.
 // Core Rulebook first; Interface RED, the FAQ, Night City 2045, Black Chrome and Mission Kit rows are tagged.
 export const living: RefPage = {
     slug: "living",
     title: "Living in Night City",
     eyebrow: "Cyberpunk RED · Between gigs",
-    blurb: "Rent and Lifestyle (and what it covers), monthly Humanity, housing, food, fun, getting the word, the street economy and where to shop, the Hustle, Improvement Points, and Night City itself in 2045 and the 2070s: districts, transit, licences, the law and the weather.",
+    blurb: "Rent and Lifestyle (and what it covers), monthly Humanity, housing, food, fun, getting the word, the street economy and where to shop, the Hustle, Improvement Points, and Night City in the 2070s, where the campaign is set, with Night City 2045 as background for districts, transit, licences, the law and the weather.",
     sections: [
         {
             id: "month",
@@ -401,15 +402,16 @@ export const living: RefPage = {
                         },
                         {
                             title: "The Data Pool",
-                            blocks: [{ p: "Each city's LAN, mostly built by Ziggurat; you need an account. Strictly, the CitiNet is the wires and the Data Pool what's on it. Night City's is the fastest in North America, and drops out often." }],
+                            blocks: [{ p: "Each city's LAN, mostly built by Ziggurat; you need an account. Strictly, the CitiNet is the wires and the Data Pool what's on it. Night City's is the fastest in North America, and drops out often. {warn|Mission Kit} By the 2070s Netwatch runs the CitiNets and throttles them: the open Data Pool is gone, netsites are dry text and images. Calls and email inside Night City are free on your plan; outside costs a small fortune ([Night City now](#nightcity2070s))." }],
                         },
                         {
                             title: "911",
-                            blocks: [{ p: "An automated SAAI takes your SIN, location and emergency, then passes it on. Medical calls go to REO Meatwagon (Trauma Team clients call their own). Roughly 70% accurate, not Ziggurat's claimed 97%. {pill|NC2045}" }],
+                            blocks: [{ p: "An automated SAAI takes your SIN, location and emergency, then passes it on. Medical calls go to REO Meatwagon (Trauma Team clients call their own). Roughly 70% accurate, not Ziggurat's claimed 97%. {pill|NC2045} {warn|Mission Kit} Now: the privatised NCPD charges **5eb a minute** for a 911 call ([Night City now](#nightcity2070s))." }],
                         },
                     ],
                 },
                 { h3: "Night City radio {pill|NC2045}" },
+                { p: "The 2045 dial. The Mission Kit says at least 14 stations broadcast in the 2070s and names only Morro Rock Radio, still on 107.3. {warn|Mission Kit}", muted: true },
                 {
                     table: {
                         head: ["FM", "Station", "Plays"],
@@ -509,7 +511,7 @@ export const living: RefPage = {
                         },
                         {
                             title: "Shops",
-                            blocks: [{ p: "Day to day: Vendits, all-night bodegas, Oasis (Continental Brands) and Hundred Under Haven (Petrochem). Rich? You'll be invited to a Midnight Market. {pill|NC2045}" }],
+                            blocks: [{ p: "Day to day: Vendits, all-night bodegas, Oasis (Continental Brands) and Hundred Under Haven (Petrochem). Rich? You'll be invited to a Midnight Market. {pill|NC2045} {warn|Mission Kit} Now also chain stores (All Foods, Kiroshi outlets), dataterm orders with delivery, and the black markets of Kabuki and Dogtown." }],
                         },
                         {
                             title: "Banks {pill|NC2045}",
@@ -664,10 +666,74 @@ export const living: RefPage = {
             source: "Core Rulebook pp. 143, 408–411",
         },
         {
-            id: "nightcity",
-            title: "Night City facts {pill|NC2045}",
+            id: "nightcity2070s",
+            title: "Night City in the 2070s {warn|Mission Kit}",
             blocks: [
-                { p: "About three million people, no real census. A third live month to month in two metres of rented space. An independent free port at the south end of the Free State of Northern California, part of the Pacifica Confederation: looser corporate law, **no income tax** (the city lives on licences, property taxes, corporate contributions and fees). Four regions: the Island, Northside, the Mainland and Southside." },
+                { callout: "**The campaign is set in the 2070s.** This is Night City as it is now. The Night City 2045 sections below are background: use them where the Mission Kit is silent (prices, papers, licences, travel times, the courts), and this section wherever they disagree." },
+                { p: "After the Unification War NUSA troops reached the outskirts in 2070; councilman Lucius Rhyne called in Arasaka, whose supercarrier in Coronado Bay sent them home. Under the **Arvin Accord** Night City is an **international free city**, part of neither North California nor the NUSA. **Mayor Lucius Rhyne** runs it, Arasaka dominates its politics and is its largest employer, and the megacorps bought their seats on the City Council. The Mission Kit sets lore, not prices: the costs elsewhere on this page still apply unless noted." },
+                {
+                    table: {
+                        head: ["District", "Subdistrict", "What it's like", "Worth knowing"],
+                        rows: [
+                            ["City Center", "Corporate Plaza", "Megacorp regional HQs (Arasaka, Biotechnica, Kang Tao, Militech, Petrochem). Few places are more secure: NCPD and Corp guards everywhere.", "The View: luxury mall. Arasaka Memorial under Arasaka Tower."],
+                            ["City Center", "Downtown", "Two worlds: gleaming avenues, dark alleys where rich and poor mix.", "Electric Orgasm: unlisted bar where edgerunners plan gigs. 7th Hell club. Jinguji clothing. N54 and Night Corp HQs."],
+                            ["Heywood", "The Glen", "Seat of city government; tidy round Reconciliation Park, shabby at the edges. NCPD protects the government first.", "City Hall. El Coyote Cojo (Valentinos bar). Embers (exec club). Time Machine music store."],
+                            ["Heywood", "Vista del Rey", "Heywood's poorest, Valentinos turf, gangs nibbling at the edges.", "Delamain HQ (the AI-run cab company). Mercado Sonora market by Megabuilding H5."],
+                            ["Heywood", "Wellsprings", "Safe middle-class housing by the City Center; old and shabby further out.", "Bulwark shopping centre. The defunct water treatment plant is a quiet meeting spot."],
+                            ["Pacifica", "Coastview and West Wind", "**Combat zone.** The half-built resort the city abandoned; the Council cut water, power and CitiNet. The Voodoo Boys run it as a de facto government.", "Batty's Hotel: Voodoo Boys base with a local market. Grand Imperial Mall (unfinished). Pacifica Serenity Bible Church (Haitian community)."],
+                            ["Pacifica", "Dogtown", "**Combat zone** held by Colonel Kurt Hansen's BARGHEST militia. The black-market heart of the West Coast: anything, if you'll pay.", "EBM Petrochem Stadium: the black market, powered by a crashed aerozep's fission engine. Black Sapphire tower and its elite club. Heavy Hearts."],
+                            ["Santo Domingo", "Arroyo", "Automated factories under constant retooling; tight Corp security.", "Dewdrop Inn: low-rent motel to lie low, unless 6th Street is after you. Night City Prison. Red Dirt bar."],
+                            ["Santo Domingo", "Rancho Coronado", "Corp-built suburb for Arroyo's workers, slowly crumbling.", "A real public high school. Psychiatric Health centre (cyberpsychosis). Tripple Xtreme gym and fight pit (Animals)."],
+                            ["Watson", "Arasaka Waterfront", "Arasaka's main western port, locked down. Not Arasaka, not getting in.", "Konpeki Plaza: the city's most exclusive hotel."],
+                            ["Watson", "Kabuki", "Chinese-diaspora bazaar almost as illicit as Dogtown: buy anything but safety.", "Kabuki Roundabout stalls (brands cheap). Ho-Oh (Tyger Claws casino). Lizzie's Bar (Mox BD club). No-Tell Motel (automated)."],
+                            ["Watson", "Little China", "The first megabuildings; condos beside brothels and gambling dens.", "**The Afterlife**: Rogue's edgerunner bar, prove yourself to get in. Night City Medical Center (Trauma Team). Urmland Street: clothes, flashy cyberware. Tom's Diner. Riot."],
+                            ["Watson", "Northside Industrial", "Dead Co-Prosperity Sphere factories, now gang hideouts and warehouses.", "Maelstrom's All Foods factory. Totentanz (any gang welcome under Maelstrom's rules)."],
+                            ["Westbrook", "Charter Hill", "Clean, safe and lower-upper class: proof you've climbed out.", "Kiroshi campus. Dynalar HQ. Red Queen's Race (invite-only BD club)."],
+                            ["Westbrook", "Japantown", "Entertainment hub; the Tyger Claws take a cut of every eddie.", "Cherry Blossom market (goods found nowhere else). Jig-Jig Street. Clouds. Dark Matter."],
+                            ["Westbrook", "North Oak", "Estates of the super-rich, private security that shoots first. No invite, no entry.", "Columbarium. Chram Denya Jinja shrine. North Oak Casino and Country Club (AV only)."],
+                        ],
+                    },
+                },
+                {
+                    cards: [
+                        {
+                            title: "Getting stuff",
+                            blocks: [{ p: "With the eddies, just buy it: chain stores (All Foods, a Kiroshi outlet), or remote order from a dataterm if you'll pay delivery. Scarce or illegal? A Fixer, or the black markets of **Kabuki** or **Dogtown**. Beyond your reach, the manufacturer sells at double ([Fixer](/reference/fixer#sourcing))." }],
+                        },
+                        {
+                            title: "Getting around",
+                            blocks: [{ p: "Walking is still the commonest way. **NCART** is cheap and reliable; Night Corp bought it in 2068 after poison-gas attacks on the subway. Driving through your Personal Link is possible but the NCPD frowns on it. Taxis: **Combat Cab** or **Delamain** (run by an AI). AVs are for the rich. The Mission Kit gives no fares or times: use the 2045 ones in [Night City 2045](#nightcity)." }],
+                        },
+                        {
+                            title: "Staying in touch",
+                            blocks: [{ p: "Your Neuroport has a holophone: calls with a reconstructed face in your HUD, and texts. Handheld holophones serve as second lines or burners. Calls and email **inside Night City are free** on your plan; outside goes by satellite and costs a small fortune (Netwatch probably reads your mail). Public dataterms charge by the minute. Letters need a private courier: a few eddies for a street kid, a few hundred for an armed, reputable one." }],
+                        },
+                        {
+                            title: "News and fun",
+                            blocks: [{ p: "N54 and WNS own broadcast and cable and sell packaged news to almost everyone else. Netwatch throttles the CitiNets, so netsites are dry text. At least 14 radio stations (Morro Rock Radio, 107.3), pirate stations, clubs, casinos and BDs (90% porn). XBDs are illegal black-market braindances with limiters off." }],
+                        },
+                        {
+                            title: "The NCPD",
+                            tone: "threat",
+                            blocks: [{ p: "Privatised under a non-cop CEO: half the force fired, patrols cut, tickets over solving crimes. **911 costs 5eb a minute**, and investigations run on \"donations\". Still armed like a small army, and **MaxTac** (anti-cyberpsycho) now answers calls well outside its brief." }],
+                        },
+                        {
+                            title: "REO Meatwagon",
+                            tone: "threat",
+                            blocks: [{ p: "The city's cut-rate ambulance contractor for everyone Trauma Team won't touch: old ambulances, half the patients dead before the hospital, rumoured links to scavs." }],
+                        },
+                    ],
+                },
+                { p: "What changed since 2045: the city is no longer a free port inside the Free State of NorCal; 911 is no longer a free automated service; the NCPD went private; districts moved or were renamed (today's Heywood stands on the old South Night City, the nuked Corporate Center is now the Corporate Plaza, Pacifica's resort became two combat zones, the old Executive Zone and New Westbrook became Westbrook). The 2045 districts and their Security and Utility Codes are in [Districts and codes, 2045](#districts).", muted: true },
+            ],
+            source: "Edgerunners Mission Kit, Edgerunner's Handbook pp. 15–23 (Night City, the districts, Pacifica), p. 28 (NCPD, REO Meatwagon), pp. 29–32 (Everyday Life)",
+        },
+        {
+            id: "nightcity",
+            title: "Night City 2045 {pill|NC2045}",
+            blocks: [
+                { p: "**2045 background**: still useful where the Mission Kit is silent. Where they disagree, the 2070s is how it is now: [Night City now](#nightcity2070s).", muted: true },
+                { p: "About three million people, no real census. A third live month to month in two metres of rented space. In 2045, an independent free port at the south end of the Free State of Northern California, part of the Pacifica Confederation: looser corporate law, **no income tax** (the city lives on licences, property taxes, corporate contributions and fees). Four regions: the Island, Northside, the Mainland and Southside. {warn|Mission Kit} Now an international free city under the Arvin Accord, part of neither NorCal nor the NUSA, with a different district map: [Night City now](#nightcity2070s)." },
                 { h3: "Papers" },
                 {
                     table: {
@@ -718,7 +784,7 @@ export const living: RefPage = {
                     cards: [
                         {
                             title: "NCART",
-                            blocks: [{ p: "Subway and buses, rerouted daily by floods (get the app). **1eb a stop** or **20eb a month**; a Lifestyle of Kibble or better includes a free monthly pass. Some cars seal and fill with sleep gas when a gunshot is detected or the driver hits the panic button. (Core: lev trains 1eb per station.)" }],
+                            blocks: [{ p: "Subway and buses, rerouted daily by floods (get the app). **1eb a stop** or **20eb a month**; a Lifestyle of Kibble or better includes a free monthly pass. Some cars seal and fill with sleep gas when a gunshot is detected or the driver hits the panic button. (Core: lev trains 1eb per station.) {warn|Mission Kit} Now owned by Night Corp (since 2068, after poison-gas attacks on the subway), cheap and reliable; the fares above still stand." }],
                         },
                         {
                             title: "Corporate monorail",
@@ -743,6 +809,7 @@ export const living: RefPage = {
                     table: {
                         head: ["Taxi", "Where", "Arrives in", "Cost"],
                         rows: [
+                            ["Combat Cab and Delamain {warn|Mission Kit}", "The taxis the Mission Kit names; Delamain is run by an AI (HQ in Vista del Rey)", "—", "No fares given: use the 2045 fares below (Combat Cabb's for Combat Cab)"],
                             ["Red Cab", "Security Code 6+ districts only; ground and AV", "5 min", "5eb per district (min 10eb); by air 20eb per district (min 50eb); airport 50eb"],
                             ["Combat Cabb", "Anywhere in the city, combat zones too, and 10 miles out; armed and armoured", "10 min", "20eb per district; 100eb outside the city"],
                             ["Aerocab", "AV only, landing pads in Security Code 5+ districts", "5 min", "50eb per district (min 100eb); airport 100eb"],
@@ -755,7 +822,7 @@ export const living: RefPage = {
                 { h3: "Services" },
                 {
                     list: [
-                        "**Medical**: the rich at Trauma Team Tower, Kosmos or City Medical; with money, Crisis Medical or Hiroto Miyamoto Memorial; everyone else, a ripperdoc.",
+                        "**Medical**: the rich at Trauma Team Tower, Kosmos or City Medical; with money, Crisis Medical or Hiroto Miyamoto Memorial; everyone else, a ripperdoc. {warn|Mission Kit} Now: Trauma Team's Night City Medical Center in Little China, REO Meatwagon for everyone else ([Night City now](#nightcity2070s)).",
                         "**Utilities**: blackouts are common; water and sewer always under repair. Rubbish collection daily in the Exec Zone, weekly in places like Charter Hill, Kabuki and Little Europe, monthly in the better combat zones, otherwise haul it yourself.",
                         "**Schools**: public ones only in the NorCal Military Base, Old Combat Zone, Reclamation Zone and Santo Domingo; elsewhere private academies or braindance home learning. Night City University and Watson Community College (Megabuilding H10).",
                     ],
@@ -765,13 +832,14 @@ export const living: RefPage = {
         },
         {
             id: "law",
-            title: "The law {pill|NC2045}",
+            title: "The law, 2045 {pill|NC2045}",
             blocks: [
+                { p: "**2045 background**: still useful where the Mission Kit is silent. Where they disagree, the 2070s is how it is now: [Night City now](#nightcity2070s).", muted: true },
                 {
                     cards: [
                         {
                             title: "Cops",
-                            blocks: [{ p: "The NCPD can go almost anywhere; City Managers also deputize private firms. Private cops can hold you **5 days** before handing you over, and many take a 'fine' instead. The NorCal Military Base is COG Military Police territory under military law." }],
+                            blocks: [{ p: "The NCPD can go almost anywhere; City Managers also deputize private firms. Private cops can hold you **5 days** before handing you over, and many take a 'fine' instead. The NorCal Military Base is COG Military Police territory under military law. {warn|Mission Kit} Now the NCPD is private: half the force fired, tickets before solving crimes, investigations paid by donations, and MaxTac answering calls outside its brief ([Night City now](#nightcity2070s))." }],
                         },
                         {
                             title: "Weapons",
@@ -848,8 +916,9 @@ export const living: RefPage = {
         },
         {
             id: "districts",
-            title: "Districts and codes {pill|NC2045}",
+            title: "Districts and codes, 2045 {pill|NC2045}",
             blocks: [
+                { p: "**2045 background.** Today's district map is in [Night City now](#nightcity2070s); rows the Mission Kit changes say so. The Security and Utility Code mechanics still work as GM tools on the 2070s map.", muted: true },
                 {
                     cards: [
                         {
@@ -872,28 +941,28 @@ export const living: RefPage = {
                         rows: [
                             ["Little Europe", "Island", "7: NCPD, Hardened Medium", "3", "Corporate/Moderate", "Old brick next to corporate towers; the spaceport site across the water, the Hot Zone to the east."],
                             ["Upper Marina", "Island", "7: NCPD, Hardened Medium", "2", "Corporate/Moderate", "Rebuilt marina: new business, sport (McCartney Field), Ziggurat's HQ. Cops with a lighter touch."],
-                            ["Downtown", "Island", "8: Whitewater, Hardened Light", "3", "—", "Cut out of Little Europe by the Chamber of Commerce in 2042; old businesses giving way to towers."],
-                            ["The Hot Zone", "Island", "2: NCPD, Hardened Heavy", "10", "Combat", "The nuked old Corporate Center. Still somewhat radioactive; no chrome, no neon, no CitiNet; gangs and scavengers."],
-                            ["Little China", "Island", "5: Gold Dragons, Hardened Light", "6", "Combat", "Sprawling Chinatown holding off the Combat Zone gangs; David Ling Po's district."],
+                            ["Downtown", "Island", "8: Whitewater, Hardened Light", "3", "—", "Cut out of Little Europe by the Chamber of Commerce in 2042; old businesses giving way to towers. {warn|Mission Kit} 2070s: Downtown, in the City Center beside the Corporate Plaza."],
+                            ["The Hot Zone", "Island", "2: NCPD, Hardened Heavy", "10", "Combat", "The nuked old Corporate Center. Still somewhat radioactive; no chrome, no neon, no CitiNet; gangs and scavengers. {warn|Mission Kit} 2070s: rebuilt as the Corporate Plaza, megacorp HQs and the tightest security in town."],
+                            ["Little China", "Island", "5: Gold Dragons, Hardened Light", "6", "Combat", "Sprawling Chinatown holding off the Combat Zone gangs; David Ling Po's district. {warn|Mission Kit} 2070s: its people moved north; Little China is now in Watson (the Afterlife), the old site is Vista del Rey."],
                             ["University District", "Island", "6: NCU Security, Hardened Light", "5", "Corporate/Moderate", "Night City University, a walled fortress on the edge of the combat zones."],
-                            ["The Glen", "Island", "8: NCPD, Hardened Medium", "3", "Corporate/Moderate", "Government district: City Hall, the Hall of Justice. Safest in central Night City."],
-                            ["Old Japantown", "Island", "5: Kimen-Gumi, Hardened Light", "7", "Combat", "Emptied Japanese quarter, now gangs; Sanroo bought the local government."],
-                            ["South Night City", "Island", "5: Scythe Security, Medium", "6", "Combat", "Industrial sprawl; abandoned warehouses turned gang HQs."],
+                            ["The Glen", "Island", "8: NCPD, Hardened Medium", "3", "Corporate/Moderate", "Government district: City Hall, the Hall of Justice. Safest in central Night City. {warn|Mission Kit} 2070s: still the seat of government, now part of Heywood."],
+                            ["Old Japantown", "Island", "5: Kimen-Gumi, Hardened Light", "7", "Combat", "Emptied Japanese quarter, now gangs; Sanroo bought the local government. {warn|Mission Kit} 2070s: its people moved north to Kabuki, then to Japantown in Westbrook."],
+                            ["South Night City", "Island", "5: Scythe Security, Medium", "6", "Combat", "Industrial sprawl; abandoned warehouses turned gang HQs. {warn|Mission Kit} 2070s: cleaned up by Reclaimers, taken over by North Heywood's people and renamed Heywood."],
                             ["Port of Night City", "Island", "7: Thelas Marines, Heavy", "4", "—", "The harbour, run by Thelas sea nomads; split from South Night City in 2036."],
                             ["Reclamation Zone", "Island", "8: Los Perros Guardianes, Hardened Light", "5", "—", "The Dorado nomad clan's since 2039; they run NCART."],
                             ["Old Combat Zone", "Island", "3: ERI, Hardened Medium", "8", "Combat", "The original Combat Zone; the San Morro Industrial Zone, wrecked in the war."],
                             ["NorCal Military Base", "Northside", "10: COG MPs, Hardened Medium", "2", "Corporate/Moderate", "Fortified base north of the city, mostly Militech troops. City law stops at the gate."],
-                            ["Watson Development", "Northside", "7: NCPD, Hardened Medium", "3", "Corporate/Moderate", "Megabuildings for the displaced (H10 first); NCCS-backed; elected a radical manager after the 2044 strike."],
-                            ["Kabuki", "Northside", "8: Kimen-Gumi, Hardened Light", "2", "—", "Japantown's people rehoused by Shinobu Nakagawa and the NCCS; Tyger Claws turf."],
-                            ["New Westbrook", "Mainland", "6: NCPD, Hardened Light", "6", "Moderate/Combat", "The old Executive Zone turned refugee sprawl: tent cities, cubes, containers under corporate screens."],
-                            ["Charter Hill", "Mainland", "9: Militech, Hardened Medium", "3", "—", "Split from New Westbrook in 2037; run for its property owners."],
-                            ["Executive Zone", "Mainland", "10: Lazarus, Hardened Heavy", "2", "Executive", "Gated Corp-elite community (Beaverville) ruled by a Home Owners Association."],
+                            ["Watson Development", "Northside", "7: NCPD, Hardened Medium", "3", "Corporate/Moderate", "Megabuildings for the displaced (H10 first); NCCS-backed; elected a radical manager after the 2044 strike. {warn|Mission Kit} 2070s: one of the poorest districts (Kabuki, Little China, Northside Industrial, Arasaka Waterfront)."],
+                            ["Kabuki", "Northside", "8: Kimen-Gumi, Hardened Light", "2", "—", "Japantown's people rehoused by Shinobu Nakagawa and the NCCS; Tyger Claws turf. {warn|Mission Kit} 2070s: the Japanese residents left; a Chinese-diaspora bazaar almost as illicit as Dogtown."],
+                            ["New Westbrook", "Mainland", "6: NCPD, Hardened Light", "6", "Moderate/Combat", "The old Executive Zone turned refugee sprawl: tent cities, cubes, containers under corporate screens. {warn|Mission Kit} 2070s: cleared by mercenaries and gentrified into Westbrook, where the rich live."],
+                            ["Charter Hill", "Mainland", "9: Militech, Hardened Medium", "3", "—", "Split from New Westbrook in 2037; run for its property owners. {warn|Mission Kit} 2070s: part of Westbrook, home of the lower-upper class."],
+                            ["Executive Zone", "Mainland", "10: Lazarus, Hardened Heavy", "2", "Executive", "Gated Corp-elite community (Beaverville) ruled by a Home Owners Association. {warn|Mission Kit} 2070s: absorbed into Westbrook; the super-rich live in North Oak."],
                             ["Heywood Docks", "Mainland", "6: SK Securities, Hardened Light", "4", "—", "Docks built by the Skiv Family with Arroyo Concern money; SK Securities bought the seat in 2040."],
-                            ["North Heywood", "Mainland", "6: 6th Street, Hardened Light", "5", "Moderate/Combat", "Heywood's better-off north (split 2038); 6th Street deputized."],
+                            ["North Heywood", "Mainland", "6: 6th Street, Hardened Light", "5", "Moderate/Combat", "Heywood's better-off north (split 2038); 6th Street deputized. {warn|Mission Kit} 2070s: its people moved into the old South Night City and took the name Heywood with them."],
                             ["Heywood Industrial Zone", "Mainland", "8: NCPD, Hardened Medium", "3", "Moderate/Combat", "The biggest industrial zone: the Arroyo Concern's regional hub (Militech, Petrochem, Raven, SovOil, Trauma Team)."],
-                            ["Santo Domingo", "Mainland", "7: Aldecaldo Peacekeepers", "6", "Moderate/Combat", "Heywood's poorer south; nomad-backed managers until last year."],
-                            ["Pacifica Playground", "Southside", "8: Militech, Hardened Light", "2", "Corporate/Moderate", "Corporate-sponsored district around Playland by the Sea, under heavy development."],
-                            ["Rancho Coronado", "Southside", "2: NCPD, Hardened Heavy", "9", "Moderate/Combat", "Old Beaverville housing overrun by tent cities; no City Manager."],
+                            ["Santo Domingo", "Mainland", "7: Aldecaldo Peacekeepers", "6", "Moderate/Combat", "Heywood's poorer south; nomad-backed managers until last year. {warn|Mission Kit} 2070s: a factory district (Arroyo, Rancho Coronado); the nomads and refugees are gone."],
+                            ["Pacifica Playground", "Southside", "8: Militech, Hardened Light", "2", "Corporate/Moderate", "Corporate-sponsored district around Playland by the Sea, under heavy development. {warn|Mission Kit} 2070s: the resort collapsed in the Unification War; Pacifica is now the Coastview/West Wind and Dogtown combat zones."],
+                            ["Rancho Coronado", "Southside", "2: NCPD, Hardened Heavy", "9", "Moderate/Combat", "Old Beaverville housing overrun by tent cities; no City Manager. {warn|Mission Kit} 2070s: a Corp-built suburb for Arroyo's factory workers, slowly crumbling."],
                             ["The Outskirts", "Outside", "5: Sheriff, Hardened Light", "Varies", "Outskirts", "San Luis Obispo County land nobody governs; enclaves, farms, wind turbines."],
                             ["Playland by the Sea", "Outside", "6: Protective Lighting, Medium", "2", "—", "The amusement park; not a district."],
                         ],
@@ -903,68 +972,6 @@ export const living: RefPage = {
                 { p: "Core Threat Ratings come from the Core Rulebook's 2045 zones, which predate some districts (marked —). Housing availability goes by Threat Rating. Heywood in the Core became North Heywood and Santo Domingo. Night City 2045 gives Santo Domingo no intensity.", muted: true },
             ],
             source: "Night City 2045 pp. 5–7 (codes), 12–14 (districts); Core Rulebook pp. 295–299",
-        },
-        {
-            id: "nightcity2070s",
-            title: "Night City in the 2070s {warn|Mission Kit}",
-            blocks: [
-                { p: "The Edgerunners era. After the Unification War NUSA troops reached the outskirts in 2070; councilman Lucius Rhyne called in Arasaka, whose supercarrier in Coronado Bay sent them home. Under the **Arvin Accord** Night City is an **international free city**, part of neither North California nor the NUSA. Rhyne is mayor; Arasaka dominates politics and is the city's largest employer. The Mission Kit sets lore, not prices: costs, licences and travel times on this page still apply unless noted." },
-                {
-                    table: {
-                        head: ["District", "Subdistrict", "What it's like", "Worth knowing"],
-                        rows: [
-                            ["City Center", "Corporate Plaza", "Megacorp regional HQs (Arasaka, Biotechnica, Kang Tao, Militech, Petrochem). Few places are more secure: NCPD and Corp guards everywhere.", "The View: luxury mall. Arasaka Memorial under Arasaka Tower."],
-                            ["City Center", "Downtown", "Two worlds: gleaming avenues, dark alleys where rich and poor mix.", "Electric Orgasm: unlisted bar where edgerunners plan gigs. 7th Hell club. Jinguji clothing. N54 and Night Corp HQs."],
-                            ["Heywood", "The Glen", "Seat of city government; tidy round Reconciliation Park, shabby at the edges. NCPD protects the government first.", "City Hall. El Coyote Cojo (Valentinos bar). Embers (exec club). Time Machine music store."],
-                            ["Heywood", "Vista del Rey", "Heywood's poorest, Valentinos turf, gangs nibbling at the edges.", "Delamain HQ (the AI-run cab company). Mercado Sonora market by Megabuilding H5."],
-                            ["Heywood", "Wellsprings", "Safe middle-class housing by the City Center; old and shabby further out.", "Bulwark shopping centre. The defunct water treatment plant is a quiet meeting spot."],
-                            ["Pacifica", "Coastview and West Wind", "**Combat zone.** The half-built resort the city abandoned; the Council cut water, power and CitiNet. The Voodoo Boys run it as a de facto government.", "Batty's Hotel: Voodoo Boys base with a local market. Grand Imperial Mall (unfinished). Pacifica Serenity Bible Church (Haitian community)."],
-                            ["Pacifica", "Dogtown", "**Combat zone** held by Colonel Kurt Hansen's BARGHEST militia. The black-market heart of the West Coast: anything, if you'll pay.", "EBM Petrochem Stadium: the black market, powered by a crashed aerozep's fission engine. Black Sapphire tower and its elite club. Heavy Hearts."],
-                            ["Santo Domingo", "Arroyo", "Automated factories under constant retooling; tight Corp security.", "Dewdrop Inn: low-rent motel to lie low, unless 6th Street is after you. Night City Prison. Red Dirt bar."],
-                            ["Santo Domingo", "Rancho Coronado", "Corp-built suburb for Arroyo's workers, slowly crumbling.", "A real public high school. Psychiatric Health centre (cyberpsychosis). Tripple Xtreme gym and fight pit (Animals)."],
-                            ["Watson", "Arasaka Waterfront", "Arasaka's main western port, locked down. Not Arasaka, not getting in.", "Konpeki Plaza: the city's most exclusive hotel."],
-                            ["Watson", "Kabuki", "Chinese-diaspora bazaar almost as illicit as Dogtown: buy anything but safety.", "Kabuki Roundabout stalls (brands cheap). Ho-Oh (Tyger Claws casino). Lizzie's Bar (Mox BD club). No-Tell Motel (automated)."],
-                            ["Watson", "Little China", "The first megabuildings; condos beside brothels and gambling dens.", "**The Afterlife**: Rogue's edgerunner bar, prove yourself to get in. Night City Medical Center (Trauma Team). Urmland Street: clothes, flashy cyberware. Tom's Diner. Riot."],
-                            ["Watson", "Northside Industrial", "Dead Co-Prosperity Sphere factories, now gang hideouts and warehouses.", "Maelstrom's All Foods factory. Totentanz (any gang welcome under Maelstrom's rules)."],
-                            ["Westbrook", "Charter Hill", "Clean, safe and lower-upper class: proof you've climbed out.", "Kiroshi campus. Dynalar HQ. Red Queen's Race (invite-only BD club)."],
-                            ["Westbrook", "Japantown", "Entertainment hub; the Tyger Claws take a cut of every eddie.", "Cherry Blossom market (goods found nowhere else). Jig-Jig Street. Clouds. Dark Matter."],
-                            ["Westbrook", "North Oak", "Estates of the super-rich, private security that shoots first. No invite, no entry.", "Columbarium. Chram Denya Jinja shrine. North Oak Casino and Country Club (AV only)."],
-                        ],
-                    },
-                },
-                {
-                    cards: [
-                        {
-                            title: "Getting stuff",
-                            blocks: [{ p: "With the eddies, just buy it: chain stores (All Foods, a Kiroshi outlet), or remote order from a dataterm if you'll pay delivery. Scarce or illegal? A Fixer, or the black markets of **Kabuki** or **Dogtown**. Beyond your reach, the manufacturer sells at double ([Fixer](/reference/fixer#sourcing))." }],
-                        },
-                        {
-                            title: "Getting around",
-                            blocks: [{ p: "Walking is still the commonest way. **NCART** is cheap and reliable; Night Corp bought it in 2068 after poison-gas attacks on the subway. Driving through your Personal Link is possible but the NCPD frowns on it. Taxis: Combat Cab or Delamain. AVs are for the rich. Prices and times: [Night City facts](#nightcity)." }],
-                        },
-                        {
-                            title: "Staying in touch",
-                            blocks: [{ p: "Your Neuroport has a holophone: calls with a reconstructed face in your HUD, and texts. Handheld holophones serve as second lines or burners. Calls and email **inside Night City are free** on your plan; outside goes by satellite and costs a small fortune (Netwatch probably reads your mail). Public dataterms charge by the minute. Letters need a private courier: a few eddies for a street kid, a few hundred for an armed, reputable one." }],
-                        },
-                        {
-                            title: "News and fun",
-                            blocks: [{ p: "N54 and WNS own broadcast and cable and sell packaged news to almost everyone else. Netwatch throttles the CitiNets, so netsites are dry text. At least 14 radio stations (Morro Rock Radio, 107.3), pirate stations, clubs, casinos and BDs (90% porn). XBDs are illegal black-market braindances with limiters off." }],
-                        },
-                        {
-                            title: "The NCPD",
-                            tone: "threat",
-                            blocks: [{ p: "Privatised under a non-cop CEO: half the force fired, patrols cut, tickets over solving crimes. **911 costs 5eb a minute**, and investigations run on \"donations\". Still armed like a small army, and **MaxTac** (anti-cyberpsycho) now answers calls well outside its brief." }],
-                        },
-                        {
-                            title: "REO Meatwagon",
-                            tone: "threat",
-                            blocks: [{ p: "The city's cut-rate ambulance contractor for everyone Trauma Team won't touch: old ambulances, half the patients dead before the hospital, rumoured links to scavs." }],
-                        },
-                    ],
-                },
-                { p: "Differs from the 2045 sections above: Night City 2045 makes the city a free port at the south end of the Free State of NorCal, with a free automated 911; several districts have since moved or been renamed (today's Heywood stands on the old South Night City, Pacifica's resort became combat zones). Which era you play is the GM's call; the Mission Kit's rules apply either way.", muted: true },
-            ],
-            source: "Edgerunners Mission Kit, Edgerunner's Handbook pp. 15–23 (Night City, the districts, Pacifica), p. 28 (NCPD, REO Meatwagon), pp. 29–32 (Everyday Life)",
         },
         {
             id: "weather",

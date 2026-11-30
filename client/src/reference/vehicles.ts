@@ -666,23 +666,28 @@ export const vehicles: RefPage = {
             title: 'Getting around',
             blocks: [
                 {
+                    callout: '**In the 2070s {warn|Mission Kit}**, where the campaign is set: walking is still the commonest way around; **NCART** (Night Corp since 2068, after poison-gas attacks on the subway) is cheap and reliable; **Combat Cab** and **Delamain** (an AI-run cab company) taxis and AVs for those with money. Driving through your Personal Link (Interface Plug) works, but the NCPD frowns on hands-free driving. The Mission Kit gives no fares, times or licence costs, so the Core and Night City 2045 numbers below still apply. More: [Night City now](/reference/living#nightcity2070s).',
+                },
+                {
                     table: {
                         head: ['Way', 'Cost', 'Notes'],
                         rows: [
                             ['Taxi', '20eb (Everyday)', 'Per ride, from the core services list.'],
                             ['Lev train', '1eb per station passed', 'Cash tickets from machines in stations and convenience stores. One line to the Executive Zone needs a pass.'],
-                            ['NCTC buses', '—', 'Most major thoroughfares. NCART rail is mostly flooded.'],
+                            ['NCTC buses', '—', 'Most major thoroughfares. NCART rail is mostly flooded (2045). {warn|Mission Kit} NCART now runs cheap and reliable under Night Corp.'],
                             ['To San Francisco / LA by road', '—', 'About 4 / 6 hours (road gangs, bad roads), via State Highway 828 to I-5.'],
                         ],
                     },
                 },
-                { h3: 'In Night City {pill|NC2045}' },
+                { h3: 'In Night City, 2045 {pill|NC2045}' },
+                { p: '2045 background from Night City 2045: still useful where the Mission Kit is silent, which covers every fare, time and fee below. Rows the Mission Kit changes say so.', muted: true },
                 {
                     table: {
                         head: ['Way', 'Cost', 'Notes'],
                         rows: [
-                            ['NCART subway and bus', '1eb per stop; 20eb monthly pass', '**Free monthly pass with a Kibble Lifestyle or better.** Routes change daily with flooding. 20 / 30 / 40 min per district (Security Code 6+ / 4–5 / 3 or lower). Some cars seal and fill with sleep gas on a gunshot.'],
+                            ['NCART subway and bus', '1eb per stop; 20eb monthly pass', '**Free monthly pass with a Kibble Lifestyle or better.** Routes change daily with flooding. 20 / 30 / 40 min per district (Security Code 6+ / 4–5 / 3 or lower). Some cars seal and fill with sleep gas on a gunshot. {warn|Mission Kit} Now owned by Night Corp and reliable; fares as here.'],
                             ['Driving yourself', 'Parking (below)', '15 / 20 / 30 min per district by Security Code. AV or gyro: half (round up). Walking: ×3.'],
+                            ['Combat Cab or Delamain {warn|Mission Kit}', 'Not given', 'The 2070s taxis the Mission Kit names; Delamain is run by an AI. Use the 2045 fares here (Combat Cabb for Combat Cab).'],
                             ['Red Cab', '5eb per district (min. 10eb); by AV 20eb per district (min. 50eb); airport 50eb', 'Ground and AV, arrives in 5 min. Security Code 6+ districts only.'],
                             ['Combat Cabb', '20eb per district; 100eb outside the city', 'Armed and armoured. Anywhere, combat zones included, and up to 10 miles out. 10 min.'],
                             ['Aerocab', '50eb per district (min. 100eb); airport 100eb', 'AV only, 5 min. Designated pads in Security Code 5+ districts.'],
@@ -694,7 +699,7 @@ export const vehicles: RefPage = {
                         ],
                     },
                 },
-                { h3: 'Owning a vehicle {pill|NC2045}' },
+                { h3: 'Owning a vehicle, 2045 {pill|NC2045}' },
                 {
                     table: {
                         head: ['Item', 'Cost', 'Notes'],
@@ -710,7 +715,7 @@ export const vehicles: RefPage = {
                         ],
                     },
                 },
-                { h3: 'Leaving town {pill|NC2045}' },
+                { h3: 'Leaving town, 2045 {pill|NC2045}' },
                 {
                     table: {
                         head: ['Way', 'Cost', 'Notes'],
@@ -731,14 +736,6 @@ export const vehicles: RefPage = {
                             blocks: [
                                 {
                                     p: 'Needs fully enclosed glass. Without a bed, DV15 Endurance or you\'re fatigued (−2 to everything) next day. Power but no water. Security moves you on in Corporate, Executive and Moderate Zones. See [Living](/reference/living).',
-                                },
-                            ],
-                        },
-                        {
-                            title: 'In the 2070s {warn|Mission Kit}',
-                            blocks: [
-                                {
-                                    p: 'Walking is still the commonest way around; NCART (Night Corp since 2068) is cheap and reliable; Combat Cab and Delamain taxis and AVs for those with money. Driving through your Personal (Interface Plug) works, but the NCPD frowns on hands-free driving. The Mission Kit gives no fares or rules for any of it.',
                                 },
                             ],
                         },

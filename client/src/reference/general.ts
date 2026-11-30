@@ -137,6 +137,9 @@ export const general: RefPage = {
                 {
                     p: "The table plays with five things from the Edgerunners Mission Kit, its carryovers for Core games: Neuroports (with quickhacking), the 2070s Role Tweaks, expanded availability, the Humanity update, and its gear. Those are tagged {warn|Mission Kit}. The rest of its rulebook is a cut-down Core for the box set: where it words a rule differently, the **Core rule stays in play** and the box-set version is only noted, tagged {pill|Mission Kit box set}.",
                 },
+                {
+                    callout: "**The campaign is set in the 2070s.** The Mission Kit's Night City (a free city under the Arvin Accord, a privatised NCPD, today's districts, Pacifica and Dogtown) is how it is now: [Night City in the 2070s](/reference/living#nightcity2070s). Night City 2045 is background where the Mission Kit is silent.",
+                },
                 { h3: "In play {warn|Mission Kit}" },
                 {
                     table: {
