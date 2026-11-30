@@ -164,6 +164,7 @@ export function ConfirmButton({
     variant = 'destructive',
     size,
     className,
+    disabled,
 }: {
     label: ReactNode;
     title: string;
@@ -172,12 +173,13 @@ export function ConfirmButton({
     variant?: 'destructive' | 'default' | 'outline';
     size?: 'sm' | 'icon';
     className?: string;
+    disabled?: boolean;
 }) {
     const [open, setOpen] = useState(false);
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button variant={variant === 'destructive' ? 'outline' : variant} size={size} className={className}>
+                <Button variant={variant === 'destructive' ? 'outline' : variant} size={size} className={className} disabled={disabled}>
                     {label}
                 </Button>
             </DialogTrigger>

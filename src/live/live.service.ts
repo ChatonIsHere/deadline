@@ -18,6 +18,7 @@ const MODEL_TOPICS: Record<string, LiveTopic[]> = {
     CrewInvite: ['crews'],
     CrewHqEntry: ['crews', 'gigs'],
     CrewItem: ['crews'],
+    NetArchitecture: ['crews'],
     Image: ['library'],
     Region: ['library'],
     Settings: ['settings'],

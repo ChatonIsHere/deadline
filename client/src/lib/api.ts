@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { NetSummary, NetView } from '@shared/net';
 import type { ChatExpressions, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
 import { toast } from 'sonner';
@@ -71,6 +72,11 @@ export const useCrew = (id: string | undefined) =>
     useQuery({ queryKey: ['crews', id], queryFn: () => api<CrewView>(`/api/crews/${id}`), enabled: !!id });
 /** A crew's HQ: Improvements, rent, accommodation, vehicles. Only its players (and admins) can see it. */
 export const useCrewHq = (crewId: string, enabled = true) => useQuery({ queryKey: ['crews', crewId, 'hq'], queryFn: () => api<CrewHqView>(`/api/crews/${crewId}/hq`), retry: false, enabled });
+/** A crew's NET Architectures. Only its players (and admins) can see them. */
+export const useCrewNets = (crewId: string, enabled = true) => useQuery({ queryKey: ['crews', crewId, 'net'], queryFn: () => api<NetSummary[]>(`/api/crews/${crewId}/net`), retry: false, enabled });
+export const netKey = (crewId: string, netId: string) => ['crews', crewId, 'net', netId];
+export const useNet = (crewId: string | undefined, netId: string | undefined) =>
+    useQuery({ queryKey: netKey(crewId ?? '', netId ?? ''), queryFn: () => api<NetView>(`/api/crews/${crewId}/net/${netId}`), retry: false, enabled: !!crewId && !!netId });
 /** What a runner gets from their crews' HQs, and accommodation they could claim. Their player and admins. */
 export const useRunnerHq = (runnerId: string | undefined, enabled = true) =>
     useQuery({ queryKey: ['runners', runnerId, 'hq'], queryFn: () => api<RunnerHqPerks>(`/api/runners/${runnerId}/hq`), retry: false, enabled: enabled && !!runnerId });

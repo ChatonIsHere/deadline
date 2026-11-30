@@ -43,6 +43,12 @@ export const canSeeInventory = (u: Me, crew: { members: { ownerId: string | null
 export const canKeepInventory = (u: Me, crew: { ranks: string[]; inventoryRank: string | null; members: { rank: string; ownerId: string | null }[] }) =>
     canManageCrew(u, crew) || (!!crew.inventoryRank && crew.members.some((m) => m.ownerId === u.id && m.rank === crew.inventoryRank));
 
+/** Who designs the crew's NET Architectures: whoever keeps the hideout, and the crew's Netrunners' players. */
+export const canDesignNet = (
+    u: Me,
+    crew: { ranks: string[]; inventoryRank: string | null; members: { rank: string; ownerId: string | null; role: string; extraRoles: string[] }[] },
+) => canKeepInventory(u, crew) || crew.members.some((m) => m.ownerId === u.id && (m.role === 'Netrunner' || m.extraRoles.includes('Netrunner')));
+
 /** Status changes an admin can make on a posted gig. Drafts get sent, pending gigs approved or rejected. */
 export const NEXT_STATUSES: Record<GigStatus, GigStatus[]> = {
     draft: [],

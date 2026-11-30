@@ -13,6 +13,8 @@ import { CrewsController } from './crews/crews.controller';
 import { CrewsService } from './crews/crews.service';
 import { InventoryService } from './crews/inventory.service';
 import { HqController } from './crews/hq.controller';
+import { NetController } from './crews/net.controller';
+import { NetService } from './crews/net.service';
 import { HqService } from './crews/hq.service';
 import { CacheService } from './cache/cache.service';
 import { CleanupService } from './library/cleanup.service';
@@ -55,7 +57,7 @@ import { NewsService } from './news/news.service';
         // Messages, their text and typing are for chats' threads (see botIntents)
         NecordModule.forRootAsync({ useFactory: async () => ({ token: config.DISCORD_TOKEN, intents: await botIntents() }) }),
     ],
-    controllers: [AuthController, AvailabilityController, GigsController, CrewsController, HqController, SettingsController, LibraryController, RunnersController, ImagesController, ConfigController, ChatsController, PushController, NewsPicturesController, NewsController],
+    controllers: [AuthController, AvailabilityController, GigsController, CrewsController, HqController, NetController, SettingsController, LibraryController, RunnersController, ImagesController, ConfigController, ChatsController, PushController, NewsPicturesController, NewsController],
     providers: [
         LiveService,
         LiveGateway,
@@ -84,6 +86,7 @@ import { NewsService } from './news/news.service';
         CrewsService,
         InventoryService,
         HqService,
+        NetService,
         LinkPreviewService,
         PushService,
         ChatsService,

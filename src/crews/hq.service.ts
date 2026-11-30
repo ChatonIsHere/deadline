@@ -396,7 +396,8 @@ export class HqService {
     // Helpers
 
     /** Says what happened in the crew's chat, as the user's runner in the crew. Admins outside it say nothing. */
-    private post(user: Me, crewId: string, body: string) {
+    /** A quiet message in the crew's chat, as the player's founder runner (or any of theirs in the crew). */
+    post(user: Me, crewId: string, body: string) {
         void (async () => {
             const chat = await this.prisma.chat.findUnique({ where: { crewId } });
             if (!chat || !this.chats) return;

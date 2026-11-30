@@ -148,6 +148,7 @@ model Crew {
   improvements CrewImprovement[]
   homes        CrewHome[]
   vehicles     CrewVehicle[]
+  nets         NetArchitecture[]
   rentPayments CrewRentPayment[]
   prisoners    CrewPrisoner[]
   practices    CrewPractice[]
@@ -507,10 +508,41 @@ model CrewVehicle {
 
   crew  Crew   @relation(fields: [crewId], references: [id], onDelete: Cascade)
   image Image? @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  net   NetArchitecture?
 
   @@index([crewId])
   @@index([imageId])
   @@map("crew_vehicles")
+}
+
+/// A NET Architecture a crew designs: its HQ's (one), or a vehicle's. See src/shared/net.ts.
+model NetArchitecture {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  crewId       String    @map("crew_id") @db.Uuid
+  /// "hq" or "vehicle"
+  kind         String
+  vehicleId    String?   @unique @map("vehicle_id") @db.Uuid
+  name         String    @default("")
+  /// NetDesign
+  design       Json
+  /// NetSettings: the house rules it follows
+  settings     Json
+  /// NetCrafter: who crafts, their base and LUCK
+  crafter      Json      @default("{}")
+  /// The design when it was marked bought, to price what's added since
+  boughtDesign Json?     @map("bought_design")
+  boughtAt     DateTime? @map("bought_at") @db.Timestamptz(3)
+  boughtBy     String?   @map("bought_by")
+  boughtTotal  Int?      @map("bought_total")
+  byName       String?   @map("by_name")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  crew    Crew         @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  vehicle CrewVehicle? @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([crewId])
+  @@map("net_architectures")
 }
 
 /// A month's HQ rent, marked paid by a founder.

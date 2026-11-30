@@ -6,6 +6,7 @@ import { Icon, Live, Loading, Say } from '@/components/common';
 import { CrewInventory } from '@/components/crew-inventory';
 import { Homes, Vehicles } from '@/components/crew-hq/homes-vehicles';
 import { Improvements } from '@/components/crew-hq/improvements';
+import { NetList } from '@/components/net/net-list';
 import { HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { RunnerAvatar } from '@/components/runner';
@@ -22,8 +23,8 @@ let openTab = 'overview';
 
 /**
  * A crew's HQ, on its own page off the crew's. Everyone sees its HQ IP. The crew's players (and
- * admins) see the rest: the record sheet and rent, Improvements, accommodation and vehicles, and
- * what's in the hideout.
+ * admins) see the rest: the record sheet and rent, Improvements, accommodation and vehicles, what's
+ * in the hideout and the crew's NET Architectures.
  */
 export function CrewHqPage() {
     const { id } = useParams();
@@ -77,6 +78,7 @@ export function CrewHqPage() {
                             </TabsTrigger>
                             <TabsTrigger value="living">Living and vehicles</TabsTrigger>
                             <TabsTrigger value="inventory">Inventory</TabsTrigger>
+                            <TabsTrigger value="net">NET</TabsTrigger>
                         </TabsList>
                         <TabsContent value="overview" className="space-y-5">
                             <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -94,6 +96,9 @@ export function CrewHqPage() {
                         </TabsContent>
                         <TabsContent value="inventory">
                             <CrewInventory crew={crew} />
+                        </TabsContent>
+                        <TabsContent value="net">
+                            <NetList crew={crew} hq={hq} />
                         </TabsContent>
                     </Tabs>
                 </>

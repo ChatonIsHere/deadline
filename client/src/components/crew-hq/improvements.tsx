@@ -10,6 +10,7 @@ import { Card } from '@/components/ui/card';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { ServerRoomNet } from '@/components/net/net-list';
 import { api, artPreviewUrl, useAction, useUser } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { eb } from './record';
@@ -183,7 +184,7 @@ function Extras({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
                     <p>
                         <span className="font-display text-primary">{eb(SERVER_ROOM_BUDGET)}</span> to build the HQ's NET Architecture and security with Home Security 2045 (CP:R p.217). Nothing bought can be resold, and leftovers are lost.
                     </p>
-                    <p className="text-xs text-muted-foreground">The NET Architecture builder is coming. Until then, the GM keeps the design.</p>
+                    <ServerRoomNet crew={crew} budget={SERVER_ROOM_BUDGET} />
                 </div>
             );
         case 'studio':
