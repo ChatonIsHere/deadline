@@ -1,6 +1,6 @@
 /**
  * Quick reference content. Text takes a little inline markup: `a roll`, **bold**, *emphasis*,
- * [a link](#section-id) and {tone|a tag}, where tone is ice (danger), good, warn or pill (plain).
+ * [a link](#section-id) (or to another page: [text](/reference/general#combat)) and {tone|a tag}, where tone is ice (danger), good, warn or pill (plain).
  */
 export type RefText = string;
 

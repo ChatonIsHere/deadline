@@ -17,7 +17,7 @@ function jumpTo(id: string) {
     history.replaceState(history.state, '', `#${id}`);
 }
 
-const INLINE = /(`[^`]+`)|(\*\*.+?\*\*)|(\*[^*]+\*)|(\[[^\]]+\]\(#[^)]+\))|(\{(?:ice|good|warn|pill)\|[^}]+\})/g;
+const INLINE = /(`[^`]+`)|(\*\*.+?\*\*)|(\*[^*]+\*)|(\[[^\]]+\]\((?:#|\/reference)[^)]+\))|(\{(?:ice|good|warn|pill)\|[^}]+\})/g;
 
 /** The inline markup: `roll`, **bold**, *em*, [link](#id), {tone|tag}. */
 function Text({ children }: { children: RefText }) {
@@ -31,11 +31,19 @@ function Text({ children }: { children: RefText }) {
         else if (m[2]) parts.push(<strong key={key} className="font-semibold text-foreground"><Text>{t.slice(2, -2)}</Text></strong>);
         else if (m[3]) parts.push(<em key={key}>{t.slice(1, -1)}</em>);
         else if (m[4]) {
-            const [, label, id] = t.match(/^\[([^\]]+)\]\(#([^)]+)\)$/)!;
+            const [, label, href] = t.match(/^\[([^\]]+)\]\(([^)]+)\)$/)!;
+            const link = 'text-primary underline underline-offset-2';
+            // A section on this page, or another page (and maybe one of its sections)
             parts.push(
-                <a key={key} href={`#${id}`} className="text-primary underline underline-offset-2" onClick={(e) => (e.preventDefault(), jumpTo(id))}>
-                    {label}
-                </a>,
+                href.startsWith('#') ? (
+                    <a key={key} href={href} className={link} onClick={(e) => (e.preventDefault(), jumpTo(href.slice(1)))}>
+                        {label}
+                    </a>
+                ) : (
+                    <Link key={key} to={href} className={link}>
+                        {label}
+                    </Link>
+                ),
             );
         } else {
             const [tone, label] = t.slice(1, -1).split('|') as [keyof typeof TONES, string];
@@ -51,7 +59,7 @@ function Text({ children }: { children: RefText }) {
 type Query = string[];
 const toQuery = (text: string): Query => text.toLowerCase().split(/\s+/).filter(Boolean);
 /** The words a reader sees: no markup, and a tag's text without its tone */
-const plain = (t: RefText) => t.replace(/\{\w+\|/g, ' ').replace(/\]\(#[^)]+\)/g, ' ').replace(/[`*[\]{}]/g, '').toLowerCase();
+const plain = (t: RefText) => t.replace(/\{\w+\|/g, ' ').replace(/\]\([^)]+\)/g, ' ').replace(/[`*[\]{}]/g, '').toLowerCase();
 const hasText = (q: Query, ...texts: RefText[]) => {
     const all = texts.map(plain).join(' ');
     return q.every((w) => all.includes(w));
