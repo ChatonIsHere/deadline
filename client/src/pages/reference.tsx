@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useParams, useSearchParams } from 'react-ro
 import { Say } from '@/components/common';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { REFERENCE_PAGES, REFERENCE_PLANNED, referenceUrl } from '@/reference';
+import { REFERENCE_PAGES, referenceUrl } from '@/reference';
 import type { RefBlock, RefCard, RefPage, RefSection, RefText } from '@/reference/types';
 
 const TONES = { ice: 'border-destructive bg-destructive/15 text-destructive', good: 'border-success bg-success/15 text-success', warn: 'border-accent bg-accent/15 text-accent', pill: 'border-border text-muted-foreground' } as const;
@@ -220,7 +220,7 @@ function PageLinks() {
 /** Most sections a search shows at once, so a short word doesn't draw the whole book */
 const MAX_RESULTS = 25;
 
-/** /reference: search every page as you type; with nothing typed, what there is and what's still to be written. */
+/** /reference: search every page as you type; with nothing typed, the pages there are. */
 export function ReferenceIndexPage() {
     const [params, setParams] = useSearchParams();
     const [text, setText] = useState(params.get('q') ?? '');
@@ -274,29 +274,19 @@ export function ReferenceIndexPage() {
     );
 }
 
+/** Every page: the general one first, then the roles. */
 function Contents() {
-    const written = new Map(REFERENCE_PAGES.map((p) => [p.title, p]));
     return (
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {REFERENCE_PLANNED.map((title) => {
-                    const page = written.get(title);
-                    return (
-                        <li key={title}>
-                            {page ? (
-                                <Link to={referenceUrl(page)} className="cut-frame block p-4 hover:[--frame:var(--color-primary)]">
-                                    <span className="font-display tracking-wider text-primary uppercase">{title}</span>
-                                    <span className="mt-1 block text-sm text-muted-foreground">{page.sections.length} sections</span>
-                                </Link>
-                            ) : (
-                                <div className="cut-frame p-4 opacity-60">
-                                    <span className="font-display tracking-wider text-muted-foreground uppercase">{title}</span>
-                                    <span className="mt-1 block text-sm text-muted-foreground">Not written yet</span>
-                                </div>
-                            )}
-                        </li>
-                    );
-                })}
-            </ul>
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {REFERENCE_PAGES.map((page) => (
+                <li key={page.slug}>
+                    <Link to={referenceUrl(page)} className="cut-frame block h-full p-4 hover:[--frame:var(--color-primary)]">
+                        <span className="font-display tracking-wider text-primary uppercase">{page.title}</span>
+                        <span className="mt-1 block text-sm text-muted-foreground">{page.blurb}</span>
+                    </Link>
+                </li>
+            ))}
+        </ul>
     );
 }
 

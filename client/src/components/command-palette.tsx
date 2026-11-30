@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router';
 import { logout } from '@/components/layout';
 import { api, useAction, useCrews, useFixers, useGigs, useRunners, useUser } from '@/lib/api';
 import { usePhone, useVisualViewport } from '@/lib/media';
-import { REFERENCE_PAGES, referenceUrl } from '@/reference';
+import { REFERENCE_LIST, referenceUrl } from '@/reference/list';
 
 /**
  * Ctrl+K (or a click on the prompt bar): type to jump to any page, gig, runner, fixer or
@@ -88,8 +88,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                 <Item value="quick reference rules contents" tag="RULES" onSelect={() => go(referenceUrl())}>
                                     Quick reference
                                 </Item>
-                                {REFERENCE_PAGES.map((p) => (
-                                    <Item key={p.slug} value={`quick reference rules ${p.title} ${p.eyebrow}`} tag="RULES" onSelect={() => go(referenceUrl(p))}>
+                                {REFERENCE_LIST.map((p) => (
+                                    <Item key={p.slug} value={`quick reference rules ${p.title} ${p.words}`} tag="RULES" onSelect={() => go(referenceUrl(p))}>
                                         {p.title} quick reference
                                     </Item>
                                 ))}

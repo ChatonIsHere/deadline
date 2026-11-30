@@ -1,10 +1,20 @@
+import { exec } from './exec';
+import { fixer } from './fixer';
+import { general } from './general';
+import { lawman } from './lawman';
+import { media } from './media';
+import { medtech } from './medtech';
 import { netrunner } from './netrunner';
+import { nomad } from './nomad';
+import { rockerboy } from './rockerboy';
+import { solo } from './solo';
+import { tech } from './tech';
+import { REFERENCE_LIST } from './list';
 import type { RefPage } from './types';
 
-/** Every quick reference page, in the order they're listed. The general one comes first. */
-export const REFERENCE_PAGES: RefPage[] = [netrunner];
+const PAGES = [general, rockerboy, solo, netrunner, tech, medtech, media, exec, lawman, fixer, nomad];
 
-/** What's planned, so the contents can say what isn't written yet. */
-export const REFERENCE_PLANNED = ['General', 'Rockerboy', 'Solo', 'Netrunner', 'Tech', 'Medtech', 'Media', 'Exec', 'Lawman', 'Fixer', 'Nomad'];
+/** Every quick reference page, in the list's order: the general one, then the roles in the book's order. */
+export const REFERENCE_PAGES: RefPage[] = REFERENCE_LIST.map((l) => PAGES.find((p) => p.slug === l.slug)).filter((p) => p !== undefined);
 
-export const referenceUrl = (page?: RefPage) => (page ? `/reference/${page.slug}` : '/reference');
+export { referenceUrl } from './list';

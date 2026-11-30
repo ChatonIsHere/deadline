@@ -83,7 +83,7 @@ A crew's are kept with the crew, on the HQ page's **NET** tab: one for the HQ an
 
 ## Quick reference
 
-Rules quick reference pages, at **/reference** (in the command palette, not the channel list): a general page for what everyone can do, and one for each role, each at its own URL (**/reference/netrunner**). Every page has its sections down the side and a filter that shows only the table rows and cards that match. The content is data in `client/src/reference/`, one file a page, with a little inline markup for rolls, tags and links between sections (see `types.ts`). Pages not written yet show on the contents page as such.
+Rules quick reference pages, at **/reference** (in the command palette, not the channel list): a general page for what everyone can do, and one for each role, each at its own URL (**/reference/netrunner**). Every page has its sections down the side and a filter that shows only the table rows and cards that match. The content is data in `client/src/reference/`, one file a page, with a little inline markup for rolls, tags and links between sections (see `types.ts`). The contents page searches every page at once, by words in any order.
 
 ## Links
 
