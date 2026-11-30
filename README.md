@@ -60,6 +60,7 @@ Base building from R. Talsorian's *No Place Like Home*, with the campaign's own 
   - Lockup: one prisoner, three once Upgraded, with days held (Lawmen get +2 to Interrogation after a day).
   - Server Room: shows the 20,000eb budget against the HQ's NET Architecture (see **NET Architectures**).
   - Workstation: records the Exec's Team Member. While an Upgraded Workstation is marked lost, nothing else can be bought.
+- **Each HQ tab has its own address**: /crews/<crew>/hq for the HQ, then /improvements, /living, /inventory, /net, /lockup, /training and /studio.
 - **Tabs of their own** appear on the HQ page once the crew has what they track: Lockup (prisoners) and Training (practice) for everyone in the crew, and Studio (projects, once Upgraded) only for players with a Rockerboy in the crew, and admins.
 - **The crew page** shows each of the crew's players the HQ bonuses for their own runners' roles, and nobody else's.
 - **Runner profiles** (their player and admins) list what their crews' HQs do for them: benefits for everyone and for their roles, LUCK, Practice and Studio projects.

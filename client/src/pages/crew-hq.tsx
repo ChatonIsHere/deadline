@@ -1,11 +1,11 @@
 import { canManageCrew, canSeeInventory } from '@shared/permissions';
 import { type CrewView, hqInput, type HqInput } from '@shared/schemas';
 import { type FormEvent, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { Icon, Live, Loading, Say } from '@/components/common';
 import { CrewInventory } from '@/components/crew-inventory';
 import { Homes, Vehicles } from '@/components/crew-hq/homes-vehicles';
-import { IMPROVEMENT_TABS, ImprovementTab, Improvements } from '@/components/crew-hq/improvements';
+import { hqUrl, IMPROVEMENT_TABS, ImprovementTab, Improvements } from '@/components/crew-hq/improvements';
 import { NetList } from '@/components/net/net-list';
 import { HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -18,21 +18,18 @@ import { useTimeZone } from '@/lib/time';
 import { cn, firstIssue } from '@/lib/utils';
 import { useDraft } from '@/lib/unsaved';
 
-/** The tab the HQ page had open, so coming back returns to it. */
-let openTab = 'overview';
-
 /**
  * A crew's HQ, on its own page off the crew's. Everyone sees its HQ IP. The crew's players (and
  * admins) see the rest: the record sheet and rent, Improvements, accommodation and vehicles, what's
  * in the hideout and the crew's NET Architectures.
  */
 export function CrewHqPage() {
-    const { id } = useParams();
+    const { id, tab: tabParam } = useParams();
+    const navigate = useNavigate();
     const me = useUser();
     const { data: crew, isError } = useCrew(id);
     const inside = !!crew && canSeeInventory(me, crew);
     const { data: hq } = useCrewHq(crew?.id ?? '', inside);
-    const [tab, setTab] = useState(openTab);
 
     if (isError) return <Say>no such crew.</Say>;
     if (!crew) return <Loading>scanning...</Loading>;
@@ -73,12 +70,10 @@ export function CrewHqPage() {
             ) : (
                 <>
                     <RentWarning crew={crew} hq={hq} />
+                    {/* Each tab has its own address, /crews/<crew>/hq/<tab>; the HQ tab is /crews/<crew>/hq */}
                     <Tabs
-                        value={tab === 'overview' || ['improvements', 'living', 'inventory', 'net'].includes(tab) || extraTabs.some((t) => t.key === tab) ? tab : 'overview'}
-                        onValueChange={(t) => {
-                            openTab = t;
-                            setTab(t);
-                        }}
+                        value={tabParam && (BASE_TABS.includes(tabParam) || extraTabs.some((t) => t.path === tabParam)) ? tabParam : 'overview'}
+                        onValueChange={(t) => navigate(hqUrl(crew, t === 'overview' ? undefined : t), { replace: true })}
                     >
                         <TabsList>
                             <TabsTrigger value="overview">HQ</TabsTrigger>
@@ -88,7 +83,7 @@ export function CrewHqPage() {
                             <TabsTrigger value="living">Living and vehicles</TabsTrigger>
                             <TabsTrigger value="inventory">Inventory</TabsTrigger>
                             {extraTabs.map((t) => (
-                                <TabsTrigger key={t.key} value={t.key}>
+                                <TabsTrigger key={t.key} value={t.path}>
                                     {t.label}
                                     {t.key === 'lockup' && <span className="text-xs opacity-60"> {hq.prisoners.length}</span>}
                                 </TabsTrigger>
@@ -115,7 +110,7 @@ export function CrewHqPage() {
                             <CrewInventory crew={crew} />
                         </TabsContent>
                         {extraTabs.map((t) => (
-                            <TabsContent key={t.key} value={t.key}>
+                            <TabsContent key={t.key} value={t.path}>
                                 <ImprovementTab crew={crew} hq={hq} tab={t.key} />
                             </TabsContent>
                         ))}
@@ -128,6 +123,9 @@ export function CrewHqPage() {
         </div>
     );
 }
+
+/** The HQ page's tabs that are always there, by their place in the address. */
+const BASE_TABS = ['improvements', 'living', 'inventory', 'net'];
 
 /** What the amount box starts at. */
 const DEFAULT_SPEND = 40;

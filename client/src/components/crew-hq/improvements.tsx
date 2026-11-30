@@ -3,6 +3,7 @@ import { HQ_COST, IMPROVEMENTS, type ImprovementRule, maxUpgrades, MORALE_LEVELS
 import type { CrewHqView, CrewImprovementView, CrewView } from '@shared/schemas';
 import { Check, ImagePlus, Lock, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { Link } from 'react-router';
 import { ConfirmButton, Say } from '@/components/common';
 import { UploadButton } from '@/components/upload-button';
 import { Button } from '@/components/ui/button';
@@ -186,7 +187,7 @@ function Extras({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
         case 'garage':
             return <GarageExtras crew={crew} have={have} />;
         case 'lockup':
-            return <TabNote>Prisoners are on the Lockup tab ({hq.prisoners.length}/{have.upgrades ? 3 : 1} cells).</TabNote>;
+            return <TabNote to={hqUrl(crew, 'lockup')}>Prisoners are on the Lockup tab ({hq.prisoners.length}/{have.upgrades ? 3 : 1} cells)</TabNote>;
         case 'rent-reduction':
             return (
                 <p className="text-sm">
@@ -203,9 +204,9 @@ function Extras({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
                 </div>
             );
         case 'studio':
-            return have.upgrades ? <TabNote>Rockerboys' projects are on the Studio tab.</TabNote> : null;
+            return have.upgrades ? <TabNote to={hqUrl(crew, 'studio')}>Rockerboys' projects are on the Studio tab</TabNote> : null;
         case 'training-area':
-            return <TabNote>Practice is on the Training tab.</TabNote>;
+            return <TabNote to={hqUrl(crew, 'training')}>Practice is on the Training tab</TabNote>;
         case 'workstation':
             return <Workstation crew={crew} have={have} />;
         default:
@@ -213,17 +214,24 @@ function Extras({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
     }
 }
 
-const TabNote = ({ children }: { children: React.ReactNode }) => <p className="text-xs tracking-wider text-accent uppercase">{children}</p>;
+const TabNote = ({ to, children }: { to: string; children: React.ReactNode }) => (
+    <Link to={to} className="block text-xs tracking-wider text-accent uppercase hover:underline">
+        {children} →
+    </Link>
+);
 
 /**
  * The HQ's own tabs for what an Improvement keeps track of, once the crew has it. `roles`: only
  * players with a runner in the crew who can use it see the tab (and admins).
  */
-export const IMPROVEMENT_TABS: { key: 'lockup' | 'training-area' | 'studio'; label: string; shown: (have: CrewImprovementView) => boolean; roles?: string[] }[] = [
-    { key: 'lockup', label: 'Lockup', shown: () => true },
-    { key: 'training-area', label: 'Training', shown: () => true },
-    { key: 'studio', label: 'Studio', shown: (have) => have.upgrades > 0, roles: ['Rockerboy'] },
+export const IMPROVEMENT_TABS: { key: 'lockup' | 'training-area' | 'studio'; path: string; label: string; shown: (have: CrewImprovementView) => boolean; roles?: string[] }[] = [
+    { key: 'lockup', path: 'lockup', label: 'Lockup', shown: () => true },
+    { key: 'training-area', path: 'training', label: 'Training', shown: () => true },
+    { key: 'studio', path: 'studio', label: 'Studio', shown: (have) => have.upgrades > 0, roles: ['Rockerboy'] },
 ];
+
+/** A crew's HQ page, or one of its tabs: "improvements", "lockup"... */
+export const hqUrl = (crew: Pick<CrewView, 'slug'>, tab?: string) => `/crews/${crew.slug}/hq${tab ? `/${tab}` : ''}`;
 
 /** One Improvement's tab: what it does and what it keeps track of. */
 export function ImprovementTab({ crew, hq, tab }: { crew: CrewView; hq: CrewHqView; tab: (typeof IMPROVEMENT_TABS)[number]['key'] }) {

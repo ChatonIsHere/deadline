@@ -69,6 +69,7 @@ const router = createBrowserRouter(
                 <Route path="crews/new" element={<NewCrewPage />} />
                 <Route path="crews/:id" element={<Crew />} />
                 <Route path="crews/:id/hq" element={<CrewHqPage />} />
+                <Route path="crews/:id/hq/:tab" element={<CrewHqPage />} />
                 <Route path="crews/:id/net/:netId" element={<CrewNetPage />} />
                 <Route path="net" element={<NetListPage />} />
                 <Route path="net/shared/:token" element={<SharedNetPage />} />

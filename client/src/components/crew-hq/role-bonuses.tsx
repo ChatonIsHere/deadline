@@ -48,7 +48,7 @@ export function RoleBonuses({ crew }: { crew: CrewView }) {
                     </ul>
                 </section>
             ))}
-            <Link to={`/crews/${crew.slug}/hq`} className="inline-block text-xs tracking-wider text-accent uppercase hover:underline">
+            <Link to={`/crews/${crew.slug}/hq/improvements`} className="inline-block text-xs tracking-wider text-accent uppercase hover:underline">
                 The HQ →
             </Link>
         </Card>
