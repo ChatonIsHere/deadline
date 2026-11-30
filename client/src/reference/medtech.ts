@@ -61,6 +61,26 @@ export const medtech: RefPage = {
             ],
         },
         {
+            id: 'missionkit',
+            title: 'In the 2070s {warn|Mission Kit}',
+            blocks: [
+                { p: 'Medtechs get no 2070s Role Tweak: Medicine works as below. What the Mission Kit changes for a Medtech:' },
+                {
+                    table: {
+                        head: ['Rule', 'In play', 'More'],
+                        rows: [
+                            ['Neuroport', 'Free at character creation. Needed before any non-Medical-grade cyberware goes in. Bought later: 1,000eb, **Hospital** install, 7 (2d6) Humanity Loss.', '[Cyberware](/reference/cyberware)'],
+                            ['Wound States', 'Seriously Wounded at or below half HP; Mortally Wounded at 0 HP, where HP stop and any further damage is an automatic Critical Injury.', '[Stabilization](#stabilize)'],
+                            ['Critical Injuries', 'Rolled on `1d6` tables of six; same effects and DVs. A Quick Fix lasts until sunrise the next day.', '[Critical injuries](#criticals)'],
+                            ['Immunoblockers', 'A street drug that restores 2d6 Humanity for a month, with a nasty crash on a failed DV21.', '[Street drugs](#drugs)'],
+                            ['Humanity Gain', 'Patients regain Humanity from good months and good moments as well as therapy, never above the therapy maximum.', '[Humanity](/reference/general#humanity)'],
+                        ],
+                    },
+                },
+            ],
+            source: 'Edgerunners Mission Kit pp. 13–14 (wounds, Critical Injuries, healing), 25–26 (no Medtech tweak, Neuroports, Humanity update), 28–30 (Humanity Loss and Gain, Immunoblockers), 35 (Neuroport)',
+        },
+        {
             id: 'table',
             title: 'At the table',
             source: 'Core Rulebook pp. 150, 222–223, 226, 229',
@@ -201,15 +221,15 @@ export const medtech: RefPage = {
         {
             id: 'stabilize',
             title: 'Stabilization & healing',
-            source: 'Core Rulebook pp. 220, 222–223',
+            source: 'Core Rulebook pp. 220, 222–223; Edgerunners Mission Kit p. 14',
             blocks: [
                 {
                     table: {
                         head: ['Wound State', 'Threshold', 'Effect', 'Stabilize DV'],
                         rows: [
                             ['Lightly Wounded', 'Below full HP', 'None', '10'],
-                            ['Seriously Wounded', 'Below half HP (round up)', '−2 to all Actions', '13'],
-                            ['Mortally Wounded', 'Below 1 HP', '−4 to all Actions, −6 MOVE (min 1), Death Save each Turn, a Critical Injury from every Melee or Ranged hit', '15: back to 1 HP and Unconscious for 1 minute'],
+                            ['Seriously Wounded', 'Below half HP (round up); {warn|Mission Kit} at or below half', '−2 to all Actions', '13'],
+                            ['Mortally Wounded', 'Below 1 HP; {warn|Mission Kit} at 0 HP, and HP go no lower', '−4 to all Actions, −6 MOVE (min 1), Death Save each Turn, a Critical Injury from every Melee or Ranged hit ({warn|Mission Kit} from any further damage)', '15: back to 1 HP and Unconscious for 1 minute'],
                             ['Dead', 'One failed Death Save', 'Never coming back', '—'],
                         ],
                         num: [3],
@@ -229,13 +249,13 @@ export const medtech: RefPage = {
         {
             id: 'criticals',
             title: 'Critical injuries',
-            source: 'Core Rulebook pp. 221–223',
+            source: 'Core Rulebook pp. 221–223; Edgerunners Mission Kit pp. 13–14',
             blocks: [
                 {
                     cards: [
                         {
                             title: 'Quick Fix',
-                            blocks: [{ p: 'Removes the Injury Effect **for the rest of the day**. 1 minute per attempt. You can Quick Fix yourself.' }],
+                            blocks: [{ p: 'Removes the Injury Effect **until sunrise the next day** {warn|Mission Kit} (Core: for the rest of the day). 1 minute per attempt. You can Quick Fix yourself.' }],
                         },
                         {
                             title: 'Treatment',
@@ -247,7 +267,23 @@ export const medtech: RefPage = {
                         },
                     ],
                 },
-                { h3: 'Body' },
+                { h3: 'Rolled on 1d6 {warn|Mission Kit}' },
+                {
+                    table: {
+                        head: ['1d6', 'Body', 'Head (Aimed Shot at the head only)'],
+                        rows: [
+                            ['1', 'Broken Ribs', 'Brain Injury'],
+                            ['2', 'Broken Arm', 'Damaged Eye'],
+                            ['3', 'Foreign Object', 'Concussion'],
+                            ['4', 'Broken Leg', 'Damaged Ear'],
+                            ['5', 'Torn Muscle', 'Crushed Windpipe'],
+                            ['6', 'Crushed Fingers', 'Cracked Skull'],
+                        ],
+                        num: [0],
+                    },
+                },
+                { p: 'The Mission Kit rolls 1d6 on these six-injury tables; effects and DVs are the Core entries below, which still cover injuries other rules name.', muted: true },
+                { h3: 'Body {pill|Core 2d6}' },
                 {
                     table: {
                         head: ['2d6', 'Injury', 'Effect', 'Quick Fix', 'Treatment'],
@@ -267,7 +303,7 @@ export const medtech: RefPage = {
                         num: [0],
                     },
                 },
-                { h3: 'Head' },
+                { h3: 'Head {pill|Core 2d6}' },
                 {
                     table: {
                         head: ['2d6', 'Injury', 'Effect', 'Quick Fix', 'Treatment'],
@@ -440,6 +476,7 @@ export const medtech: RefPage = {
                     ],
                 },
                 { h3: 'Trauma (GM\'s call)' },
+                { p: '{warn|Mission Kit} Updated by Humanity Loss **and Gain** from incidents and each month\'s living: [Humanity](/reference/general#humanity).' },
                 {
                     table: {
                         head: ['Trauma', 'Example', 'Humanity Loss'],
@@ -474,7 +511,7 @@ export const medtech: RefPage = {
         {
             id: 'drugs',
             title: 'Street drugs',
-            source: 'Core Rulebook pp. 227–229; Berserker, Prime Time, Sixgun and Timewarp Interface RED vol. 4 pp. 4–5 (Hornet\'s Pharmacy)',
+            source: 'Core Rulebook pp. 227–229; Berserker, Prime Time, Sixgun and Timewarp Interface RED vol. 4 pp. 4–5 (Hornet\'s Pharmacy); Immunoblockers Edgerunners Mission Kit p. 30',
             blocks: [
                 {
                     p: 'Not something Pharmaceuticals can make, but a Medtech cleans up after them: Rapidetox purges them, Addiction therapy cures the habit. Dosed: Primary Effect at once. When it ends: `WILL + Resist Torture/Drugs + 1d10` vs the Secondary DV, or the Secondary Effect is permanent until therapy. More doses extend the Primary Effect by its full duration.',
@@ -491,6 +528,7 @@ export const medtech: RefPage = {
                             ['Berserker {pill|IR4}', '100eb (Premium)', '10 minutes: no bonus damage from Critical Injuries; Wound State and lost-Facedown penalties halved; aggressive.', '17', '2 Humanity Loss; base Death Save penalty +1 while addicted.'],
                             ['Prime Time {pill|IR4}', '50eb (Costly)', '4 hours: COOL and WILL +2 (no extra HP); 4d6 Humanity Loss, returned when it ends (not below 0); emotions repressed.', '17', '1 Humanity Loss; COOL −2 except while on it.'],
                             ['Sixgun {pill|IR4}', '100eb (Premium)', '4 hours: MOVE and REF −2 (min 1); +2 Speed while Jacked In; Unsafe Jack Outs not caused by programs count as Safe; once per Turn, 1 Humanity Loss for an extra NET Action.', '17', '−2 Speed while Jacked In except while on it.'],
+                            ['Immunoblockers {warn|Mission Kit}', '100eb (Premium)', '1 month: regain 2d6 Humanity, not above the therapy maximum; may wear off early at a stressful moment.', '21', 'Not addictive. Fail: lose the Humanity it gave, −2 to all checks for 60 s, and 4d6 Humanity Loss (not lowering maximum) unless 2 more doses go in within that time, as an Action. Below 0 from it: extreme cyberpsychosis.'],
                             ['Timewarp {pill|IR4}', '100eb (Premium)', '1 minute: +3 to Initiative (+3 to your current Initiative if already in the queue).', '17', '−2 to Initiative rolls except while on it.'],
                         ],
                         num: [3],
@@ -591,5 +629,6 @@ export const medtech: RefPage = {
         'Cyberpunk RED Core Rulebook FAQ v1.3, pp. 2, 6 (starting Rank, reinstalling cyberware)',
         'Interface RED vol. 3 pp. 93–94 (Going Metal); vol. 4 pp. 4–6 (Hornet\'s Pharmacy); vol. 5 pp. 6, 65 (Breaking Your Stuff, Did Someone Say Murder?)',
         'Cyberchairs DLC pp. 2–3',
+        'Edgerunners Mission Kit pp. 13–14 (wounds, Critical Injuries), 25–30 (2070s, Humanity Loss and Gain, Immunoblockers), 35 (Neuroport)',
     ],
 };

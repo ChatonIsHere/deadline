@@ -6,7 +6,7 @@ export const cyberware: RefPage = {
     slug: "cyberware",
     title: "Cyberware",
     eyebrow: "Cyberpunk RED · Chrome",
-    blurb: "Every piece of cyberware you can buy, by type: install, Humanity Loss, cost, slots and what it does. Plus option slots, installation, Humanity and maximum Humanity, EMP and damage, removing chrome, full-body conversions and Bioexotics. Core Rulebook and Interface RED.",
+    blurb: "Every piece of cyberware you can buy, by type: install, Humanity Loss, cost, slots and what it does. Plus option slots, installation, Humanity and maximum Humanity, EMP and damage, removing chrome, full-body conversions and Bioexotics. Core Rulebook, the Edgerunners Mission Kit (Neuroport and 2070s chrome), Black Chrome (cyberfingers, linear frames) and Interface RED.",
     sections: [
         {
             id: "basics",
@@ -19,6 +19,7 @@ export const cyberware: RefPage = {
                             title: "Foundations and option slots",
                             blocks: [
                                 { p: "Most types have a **foundational** piece you need first, which has **Option Slots** for that type's options: Neural Link (5), Cybereye (3 each), Cyberaudio Suite (3), Cyberarm (4), Cyberleg (3)." },
+                                { p: "2070s {warn|Mission Kit}: the [Neuroport](#neuroport) is the Neural Link (5 slots) and comes before everything else." },
                                 { p: "Fashionware, Internal Body and External Body have no foundation, but each type holds at most **7 slots** of cyberware. The 7s are separate per type (FAQ)." },
                                 { p: "An option takes **1 slot** unless its entry says otherwise. Chipware sits in a Chipware Socket, not a Neural Link slot." },
                             ],
@@ -48,7 +49,7 @@ export const cyberware: RefPage = {
                             title: "You can't install it",
                             tone: "threat",
                             blocks: [
-                                { list: ["While you have a Critical Injury related to it: get it Treated first.", "On yourself, unless its typical installation is **Mall**.", "Without its foundation or required piece (each row's Slots · needs column)."] },
+                                { list: ["While you have a Critical Injury related to it: get it Treated first.", "On yourself, unless its typical installation is **Mall**.", "Without its foundation or required piece (each row's Slots · needs column).", "Without a [Neuroport](#neuroport), if it isn't Medical-grade {warn|Mission Kit}."] },
                             ],
                         },
                     ],
@@ -71,14 +72,69 @@ export const cyberware: RefPage = {
                 { h3: "Reading the tables" },
                 {
                     list: [
-                        "**HL** is Humanity Loss: the fixed number is taken at character generation; after that you roll the dice in brackets. 1d6/2 means half a d6, rounded up.",
+                        "**HL** is Humanity Loss: the fixed number is taken at character generation; after that you roll the dice in brackets. 1d6/2 means half a d6, rounded up (Black Chrome's cyberfingers say round down).",
                         "**Cost** is in eurobucks with its price category, which sets how hard it is to find. Where the two differ, the category is the one for availability.",
                         "Melee cyberweapons: Light 1d6 ROF 2, Medium 2d6 ROF 2, Heavy 3d6 ROF 2, Very Heavy 4d6 ROF 1. Concealed means concealed without a Check.",
-                        "Rows tagged {pill|IR1} … {pill|IR5} come from Interface RED volumes 1–5; untagged rows are Core Rulebook.",
+                        "Rows tagged {warn|Mission Kit} come from the Edgerunners Mission Kit (the table's rules), {pill|BC} from Black Chrome, {pill|IR1} … {pill|IR5} from Interface RED volumes 1–5; untagged rows are Core Rulebook.",
                     ],
                 },
                 {
                     callout: "Broke? At character generation, with the GM's say-so and if the whole table agrees, signing up with the covert military, the Mob or a Corporation gets you 1,500eb of cyberware plus a free Neural Link. You belong to them now, with hostages, blackmail or sabotage chips to keep you in line (p. 118).",
+                },
+            ],
+        },
+        {
+            id: "neuroport",
+            title: "The Neuroport {warn|Mission Kit}",
+            source: "Edgerunners Mission Kit Rule Book pp. 25–27 (The 2070s: Neuroports, Quickhacking Cyberware), 35–36 (Neuroport, Neuroport Cyberdeck Port, Self-ICE), 40 (rules reference); Edgerunner's Handbook pp. 8–9",
+            blocks: [
+                {
+                    callout: "The rule in play: every character may take a **Neuroport** at character generation for **free, 0 Humanity Loss, no drop in maximum Humanity**. Any cyberware that isn't Medical-grade **needs a Neuroport first**; older chrome has been retrofitted to work with it.",
+                },
+                {
+                    cards: [
+                        {
+                            title: "What's in it",
+                            tone: "ok",
+                            blocks: [
+                                { list: ["**Neural Link** with its 5 Neuralware slots, none used by the rest of the package.", "**Holophone**: brain-controlled phone, talk, text, scheduling, limited CitiNet.", "**Biomonitor**, broadcasting to your HUD.", "**Virtu** (Virtuality): virtual presentations and sims; not braindance.", "**HUD** (Chyron), no cybereye needed: labels, transcripts, translation.", "**Two shard slots** (Chipware Sockets).", "**Personal Link** (Interface Plugs), usually a cord in the wrist."] },
+                                { p: "None of it needs other cyberware or takes option slots anywhere." },
+                            ],
+                        },
+                        {
+                            title: "What it replaces",
+                            blocks: [
+                                { p: "A Core character would buy these one by one: Neural Link (500eb, 2d6), two Chipware Sockets (500eb, 2d6 each), Interface Plugs (500eb, 2d6), a Biomonitor (100eb) and, with a Cybereye, Chyron and Virtuality. The Neuroport is all of them in one piece." },
+                                { p: "Bought later it's **1,000eb (V. Expensive), Hospital, HL 7 (2d6)**." },
+                            ],
+                        },
+                        {
+                            title: "The catch: quickhacks",
+                            tone: "threat",
+                            blocks: [
+                                { p: "A Neuroport is a door. A Netrunner with a deck in a Neuroport Cyberdeck Port can Jack In to it from **50 m/yds** with line of sight and Quickhack your chrome. No Neuroport, no quickhacks." },
+                                { p: "Its basic firewall stops Netrunners with Interface 1–2 unless they pass **DV6 Interface**; Interface 3+ walks through. Unprotected, it's one floor: the holophone Control Node (DV10)." },
+                                { p: "Rules and quickhacks: [Netrunner: Quickhacking](/reference/netrunner#quickhack)." },
+                            ],
+                        },
+                        {
+                            title: "Hardening it",
+                            tone: "ok",
+                            blocks: [
+                                { list: ["**Self-ICE** (up to 3): one Passwall each; all your Passwalls are DV6 with one, DV8 with two, DV10 with three. A hacker spends a NET Action to Breach each.", "Black ICE can't go in a Neuroport, but it borrows the Black ICE of any Cyberdeck you're connected to, as extra floors. You order the floors.", "A Netrunner is always Jacked In to their own Neuroport and can fight an intruder there; they can't be Jacked Out of it."] },
+                            ],
+                        },
+                        {
+                            title: "Plugged in by hand",
+                            blocks: [
+                                { p: "A Netrunner can Jack In with their Personal Link to someone unconscious, restrained, or willing: **+1 NET Action** per Turn and they skip Passwalls (not Black ICE). Either of you moving over 2 m/yds away, or the cord cut, forcibly Jacks them Out." },
+                            ],
+                        },
+                    ],
+                },
+                {
+                    p: "The Neuroport, Neuroport Cyberdeck Port, Self-ICE, Ex-Disk, Berserk Implant and David's Experimental Sandevistan are rows under [Neuralware](#neuralware); Gorilla Arm, Mantis Blade, Monowire and Projectile Launch System under [Cyberlimbs](#cyberlimbs). In 2045 play the GM can still allow them: someone had to invent them.",
+                    muted: true,
                 },
             ],
         },
@@ -108,7 +164,7 @@ export const cyberware: RefPage = {
                             title: "No Humanity Loss",
                             tone: "ok",
                             blocks: [
-                                { list: ["A cloned replacement or **Medical-grade** cyberware for a lost or missing part: full function, no option slots, no Humanity Loss. Included with a hospital visit, or 50eb on its own.", "Medical implants with a therapeutic use.", "Standard Bodysculpting (therapeutic or cosmetic). Exotic Bodysculpting costs 4d6 Humanity ([Bioexotics](#exotics))."] },
+                                { list: ["A cloned replacement or **Medical-grade** cyberware for a lost or missing part: full function, no option slots, no Humanity Loss. Included with a hospital visit, or 50eb on its own.", "Medical implants with a therapeutic use.", "A [Neuroport](#neuroport) taken at character generation, which doesn't lower maximum Humanity either {warn|Mission Kit}.", "Standard Bodysculpting (therapeutic or cosmetic). Exotic Bodysculpting costs 4d6 Humanity ([Bioexotics](#exotics))."] },
                             ],
                         },
                         {
@@ -143,7 +199,7 @@ export const cyberware: RefPage = {
         {
             id: "damage",
             title: "EMP and damage",
-            source: "Core Rulebook pp. 223, 345, 348, 367; FAQ v1.3 pp. 4–6; Interface RED vol. 3 p. 97",
+            source: "Core Rulebook pp. 223, 345, 348, 367; FAQ v1.3 pp. 4–6; Interface RED vol. 3 p. 97; Black Chrome pp. 17, 19–20",
             blocks: [
                 {
                     cards: [
@@ -161,7 +217,7 @@ export const cyberware: RefPage = {
                             title: "Hardened against EMP",
                             tone: "ok",
                             blocks: [
-                                { list: ["Hardened Shielding: a cyberlimb and its options", "Hardened Cybereye Casing: an eye and its options {pill|IR5}", "Sycust Cyberspine {pill|IR5}, Biosystem {pill|IR3}, Cyberchairs {pill|IR1}", "FBC EMP Coating soaks one EMP effect per installation {pill|IR3}"] },
+                                { list: ["Hardened Shielding: a cyberlimb and its options", "Hardened Cybereye Casing: an eye and its options {pill|IR5} {pill|BC}", "Borgware Hardened Shielding: one chosen piece of borgware {pill|BC}", "Internal Body Cyberware Hardened Shielding: all your Internal Body cyberware {pill|BC}", "Sycust Cyberspine {pill|IR5}, Biosystem {pill|IR3}, Cyberchairs {pill|IR1}", "FBC EMP Coating soaks one EMP effect per installation {pill|IR3}"] },
                                 { p: "These also ignore Non-Black ICE Program effects." },
                             ],
                         },
@@ -229,7 +285,7 @@ export const cyberware: RefPage = {
         {
             id: "fashionware",
             title: "Fashionware",
-            source: "Core Rulebook pp. 111, 358–359; Interface RED vol. 2 p. 73, vol. 3 pp. 46–49",
+            source: "Core Rulebook pp. 111, 358–359; Interface RED vol. 2 p. 73, vol. 3 pp. 46–49; Black Chrome p. 19",
             blocks: [
                 { p: "No foundation; up to 7 slots of it. All of it costs 0 Humanity, so none of it lowers your maximum." },
                 {
@@ -243,7 +299,7 @@ export const cyberware: RefPage = {
                             ["Shift Tacts", "Mall", "0", "100eb (Premium)", "1 of 7", "Colour-changing eye lenses, one chosen colour and pattern; switch off freely."],
                             ["Skinwatch", "Mall", "0", "100eb (Premium)", "1 of 7", "LED time and date under the skin."],
                             ["Techhair", "Mall", "0", "100eb (Premium)", "1 of 7", "Light-emitting artificial hair. With Chemskin: +2 Personal Grooming (once)."],
-                            ["Heuristic Health Monitor {pill|IR2}", "Clinic", "0", "500eb (Expensive)", "1 of 7 · Biomonitor", "You know your own current Hit Points at a glance."],
+                            ["Heuristic Health Monitor {pill|IR2} {pill|BC}", "Clinic", "0", "500eb (Expensive)", "1 of 7 · Biomonitor", "You know your own current Hit Points at a glance."],
                             ["Kill Display {pill|IR3}", "Mall", "0", "100eb (Premium)", "1 of 7", "Lit KILLS: counter on the skin, up to 999, set through your Agent. Counts as a Light Tattoo."],
                             ["Lead's Turn-On-Show-Off Nails {pill|IR3}", "Mall", "0", "100eb (Premium)", "1 of 7", "10 programmable lit fingernails, meat or cyber hands. Counts as a Light Tattoo."],
                             ["Mood Eye {pill|IR3}", "Mall", "0", "100eb (Premium)", "1 of 7 · Neural Link", "Eye colour shows your mood (red anger, blue sadness…). Faking it: DV21 Acting. Switch off freely."],
@@ -256,20 +312,26 @@ export const cyberware: RefPage = {
         {
             id: "neuralware",
             title: "Neuralware and chipware",
-            source: "Core Rulebook pp. 112, 359–360; Interface RED vol. 2 p. 73, vol. 3 pp. 85–86",
+            source: "Core Rulebook pp. 112, 359–360; Interface RED vol. 2 p. 73, vol. 3 pp. 85–86; Black Chrome pp. 17–18, 21; Edgerunners Mission Kit Rule Book pp. 34–36",
             blocks: [
                 {
                     cards: [
                         {
                             title: "Chipware",
                             blocks: [
-                                { p: "Each chip needs its own **Chipware Socket**; plugging or pulling a chip is an **Action**. You take a chip's Humanity Loss only the first time you ever install it. Chips don't use Neural Link slots." },
+                                { p: "Each chip needs its own **Chipware Socket**; plugging or pulling a chip is an **Action**. You take a chip's Humanity Loss only the first time you ever install it. Chips don't use Neural Link slots. A Neuroport has two sockets built in." },
                             ],
                         },
                         {
                             title: "Speedware",
                             tone: "threat",
-                            blocks: [{ p: "Kerenzikov and Sandevistan are both Speedware: only **one** piece of Speedware at a time." }],
+                            blocks: [{ p: "Kerenzikov, Sandevistan and David's Experimental Sandevistan are all Speedware: only **one** piece of Speedware at a time." }],
+                        },
+                        {
+                            title: "Netrunning chrome {warn|Mission Kit}",
+                            blocks: [
+                                { p: "A Neuroport Cyberdeck Port takes a Neuroport-compatible deck (same price as any deck, but no Hardware options of its own). Hardware comes from your Bodyweight suit and Ex-Disks instead. Quickhacking: [Netrunner](/reference/netrunner#quickhack)." },
+                            ],
                         },
                     ],
                 },
@@ -277,14 +339,21 @@ export const cyberware: RefPage = {
                     table: {
                         head: HEAD,
                         rows: [
-                            ["Neural Link", "Clinic", "7 (2d6)", "500eb (Expensive)", "Foundation: **5 slots**", "Wired artificial nervous system. Needed for all Neuralware and for Subdermal Grip."],
+                            ["Neural Link", "Clinic", "7 (2d6)", "500eb (Expensive)", "Foundation: **5 slots**", "Wired artificial nervous system. Needed for all Neuralware and for Subdermal Grip. 2070s: it comes inside the Neuroport."],
+                            ["Neuroport {warn|Mission Kit}", "Hospital", "7 (2d6); free and 0 at character generation", "1,000eb (V. Expensive); free at character generation", "Foundation: **5 slots**; needed for all non-Medical-grade cyberware", "Neural Link, holophone, Biomonitor, Virtuality, HUD (Chyron), two Chipware Sockets and Interface Plugs in one, none taking slots. Quickhackers get in through it. See [The Neuroport](#neuroport)."],
                             ["Braindance Recorder", "Clinic", "7 (2d6)", "500eb (Expensive)", "1 · Neural Link", "Records braindance of your experiences to a Memory Chip or linked Agent."],
                             ["Chipware Socket", "Clinic", "7 (2d6)", "500eb (Expensive)", "1 · Neural Link", "Socket in the back of the neck for one chip. Buy more sockets for more chips."],
                             ["Interface Plugs", "Clinic", "7 (2d6)", "500eb (Expensive)", "1 · Neural Link", "Jack into Smartguns, Cyberdecks, heavy machinery and vehicles hands-free. Each extra set: one more thing plugged in at once."],
                             ["Kerenzikov", "Clinic", "14 (4d6)", "500eb (Expensive)", "1 · Neural Link", "Speedware, always on: **+2 Initiative**."],
                             ["Sandevistan", "Clinic", "7 (2d6)", "500eb (Expensive)", "1 · Neural Link", "Speedware: activate as an Action for **+3 Initiative** for a minute; then 1 hour before it works again."],
                             ["DeathTrance {pill|IR3}", "Clinic", "3 (1d6)", "500eb (Expensive)", "1 · Neural Link", "Action: vitals slow until you look dead, −4 to all Actions. Seeing you're alive: DV17 Medical Tech or DV21 Criminology, Deduction or Perception. End it freely."],
-                            ["Reflex Co-Processor {pill|IR2}", "Hospital", "14 (4d6)", "500eb (Expensive)", "1 · Neural Link", "You can dodge bullets whatever your REF ([ranged combat](/reference/general#ranged))."],
+                            ["Budget Chipware Socket {pill|BC}", "Clinic", "7 (2d6)", "100eb (Premium)", "1 · Neural Link", "A Chipware Socket, cheap. Whenever you take damage to the head it fires its chip 30 m/yds behind you; roll 1d10, on a 1 the chip is destroyed. Easy to find (it's glowing)."],
+                            ["Berserk Implant {warn|Mission Kit}", "Clinic", "7 (2d6)", "1,000eb (V. Expensive)", "1 · Neural Link", "Action: for 60 seconds (20 Rounds) ignore the effects of the Seriously and Mortally Wounded Wound States; Mortally Wounded still makes Death Saves. Then 1 hour before it works again."],
+                            ["David's Experimental Sandevistan {warn|Mission Kit}", "Hospital", "14 (4d6)", "250,000eb (Super Luxury)", "**2** · Neural Link · **Borgware** · Speedware", "Activate with no Action, any time: **2d6 Humanity Loss** each time. At the start of combat you go to the top of the Initiative Queue; during combat you move to the top at once; on your own Turn you get an extra Move or other Action. With negative Humanity each activation also deals its HL straight to your HP (no armour, no ablation), and you're in Extreme Cyberpsychosis."],
+                            ["Ex-Disk {warn|Mission Kit}", "Hospital", "3 (1d6)", "1,000eb (V. Expensive)", "Neuralware · Neuroport Cyberdeck Port", "Each one: a Hardware-only slot that counts as part of the deck in your Neuroport Cyberdeck Port. Two or more: **+1 NET Action** a Turn while physically plugged into an Access Point by your Personal Link."],
+                            ["Neuroport Cyberdeck Port {warn|Mission Kit}", "Hospital", "3 (1d6)", "100eb (Premium)", "Neuralware · Neuroport; max 1", "Neck port for a Neuroport-compatible Cyberdeck (bought separately; in or out as an Action). Fully connected; uses your Bodyweight suit's hardware. Range **20 m/yds** to NET Architectures, **50 m/yds** to Neuroports; walls still block. One deck at a time."],
+                            ["Self-ICE {warn|Mission Kit}", "Hospital", "3 (1d6)", "500eb (Expensive)", "Neuralware · Neuroport; max 3", "Each adds a Passwall to your Neuroport. All its Passwalls are **DV6** with one, **DV8** with two, **DV10** with three; a hacker must Breach each, a NET Action apiece, before quickhacking you."],
+                            ["Reflex Co-Processor {pill|IR2} {pill|BC}", "Hospital", "14 (4d6)", "500eb (Expensive)", "1 · Neural Link", "You can dodge bullets whatever your REF ([ranged combat](/reference/general#ranged))."],
                             ["Subdermal Grip", "Clinic", "3 (1d6)", "100eb (Premium)", "1 Neuralware slot · Neural Link", "Palm plate to use Smartguns without Interface Plugs. Also a Cyberarm option; meat arm OK."],
                             ["MicroWaldo {pill|IR3}", "Clinic", "7 (2d6)", "1,000eb (V. Expensive)", "Cyberarm + Neuralware option", "Raven Microcybernetics probes: a Medtech gets +1 to Surgery."],
                         ],
@@ -297,6 +366,7 @@ export const cyberware: RefPage = {
                         head: HEAD,
                         rows: [
                             ["Chemical Analyzer", "N/A", "3 (1d6)", "500eb (Expensive)", "Chipware Socket", "Action: identify a substance's exact chemical make-up from a database."],
+                            ["Explicit Memory Stimulator {pill|BC}", "N/A", "3 (1d6)", "100eb (Premium)", "Chipware Socket", "+2 to Concentration Checks to remember information."],
                             ["Memory Chip", "N/A", "0", "10eb (Cheap)", "Chipware Socket", "Data storage your cyberware can read and write."],
                             ["Olfactory Boost", "N/A", "7 (2d6)", "100eb (Premium)", "Chipware Socket", "Use Tracking by scent as well as sight."],
                             ["Pain Editor", "N/A", "14 (4d6)", "1,000eb (V. Expensive)", "Chipware Socket", "Ignore the effects of the Seriously Wounded Wound State."],
@@ -312,7 +382,7 @@ export const cyberware: RefPage = {
         {
             id: "cyberoptics",
             title: "Cyberoptics",
-            source: "Core Rulebook pp. 112–113, 360–361; Interface RED vol. 3 pp. 85–86, vol. 5 p. 82",
+            source: "Core Rulebook pp. 112–113, 360–361; Interface RED vol. 3 pp. 85–86, vol. 5 p. 82; Black Chrome pp. 19, 22",
             blocks: [
                 { p: "Each Cybereye replaces a meat eye and has **3 slots**. Paired options need two cybereyes, one in each, and you pay cost and HL for both. Bigger eye mounts are under [Borgware](#borgware)." },
                 {
@@ -320,6 +390,7 @@ export const cyberware: RefPage = {
                         head: HEAD,
                         rows: [
                             ["Cybereye", "Clinic", "7 (2d6)", "100eb (Premium)", "Foundation: **3 slots**", "Artificial eye."],
+                            ["Sponsored Cybereye {pill|BC}", "Clinic", "7 (2d6)", "50eb (Costly)", "Foundation: **2 slots**", "Cheap cybereye with a built-in Chyron (no slot, no HL; removing it destroys the eye). Up to once per waking hour, when the GM likes, an ad pops up: −1 to Checks needing sight until you spend an Action closing it. Some ads are real deals."],
                             ["Anti-Dazzle", "Mall", "2 (1d6/2)", "100eb (Premium)", "1 · paired", "Immune to blindness and effects from bright flashes (flashbangs)."],
                             ["Chyron", "Mall", "2 (1d6/2)", "100eb (Premium)", "1", "Picture-in-picture subscreen for messages and video from your other gear."],
                             ["Color Shift", "Mall", "2 (1d6/2)", "100eb (Premium)", "1", "Change eye colour and pattern as an Action."],
@@ -333,7 +404,7 @@ export const cyberware: RefPage = {
                             ["TeleOptics", "Clinic", "3 (1d6)", "500eb (Expensive)", "1", "See detail to 800m/yds. **+1** to single shots and Aimed Shots at targets 51m/yds+. Doesn't stack with a Sniping Scope."],
                             ["Virtuality", "Mall", "2 (1d6/2)", "100eb (Premium)", "1 · paired", "Overlays cyberspace imagery on your view, like built-in Virtuality Goggles."],
                             ["Chipware Compartment {pill|IR5}", "Clinic", "3 (1d6)", "100eb (Premium)", "3", "Hides up to 4 chips without a roll. Spin the eye to take one out as an Action."],
-                            ["Hardened Cybereye Casing {pill|IR5}", "Clinic", "3 (1d6)", "500eb (Expensive)", "1", "The eye and its options can't be disabled or destroyed by shock, EMP or Non-Black ICE."],
+                            ["Hardened Cybereye Casing {pill|IR5} {pill|BC}", "Clinic", "3 (1d6)", "500eb (Expensive)", "1", "The eye and its options can't be disabled or destroyed by shock, EMP or Non-Black ICE."],
                         ],
                         num: [2],
                     },
@@ -343,7 +414,7 @@ export const cyberware: RefPage = {
         {
             id: "cyberaudio",
             title: "Cyberaudio",
-            source: "Core Rulebook pp. 113, 361–362; Interface RED vol. 5 pp. 31, 101",
+            source: "Core Rulebook pp. 113, 361–362; Interface RED vol. 5 pp. 31, 101; Black Chrome p. 17",
             blocks: [
                 { p: "One Cyberaudio Suite only, hidden in the inner skull, with **3 slots**. A Sensor Array ([Borgware](#borgware)) adds 5 more." },
                 {
@@ -351,6 +422,7 @@ export const cyberware: RefPage = {
                         head: HEAD,
                         rows: [
                             ["Cyberaudio Suite", "Clinic", "7 (2d6)", "500eb (Expensive)", "Foundation: **3 slots**; max 1", "Inner-ear system for the options below."],
+                            ["Discount Cyberaudio Suite {pill|BC}", "Clinic", "3 (1d6)", "100eb (Premium)", "Foundation: **1 slot**; max 1 suite of any kind", "A Cyberaudio Suite with a big, obvious outer part around the ears."],
                             ["Amplified Hearing", "Mall", "3 (1d6)", "100eb (Premium)", "1", "+2 Perception for Checks that involve hearing."],
                             ["Audio Recorder", "Clinic", "2 (1d6/2)", "100eb (Premium)", "1", "Records audio to a Memory Chip or linked Agent."],
                             ["Bug Detector", "Mall", "2 (1d6/2)", "100eb (Premium)", "1", "Beeps within 2m/yds of a tap, bug or other listening device."],
@@ -376,7 +448,7 @@ export const cyberware: RefPage = {
         {
             id: "internal",
             title: "Internal body cyberware",
-            source: "Core Rulebook pp. 114, 362–363; Interface RED vol. 2 pp. 72–73, vol. 3 pp. 46–48, 105, vol. 4 p. 7, vol. 5 pp. 82, 101",
+            source: "Core Rulebook pp. 114, 362–363; Interface RED vol. 2 pp. 72–73, vol. 3 pp. 46–48, 105, vol. 4 p. 7, vol. 5 pp. 82, 101; Black Chrome pp. 20, 22",
             blocks: [
                 { p: "No foundation; up to **7 slots**. Full-body conversions double that ([FBC](#fbc))." },
                 {
@@ -399,11 +471,13 @@ export const cyberware: RefPage = {
                             ["Appetite Controller {pill|IR2} {pill|IR3}", "Hospital", "7 (2d6)", "500eb (Expensive)", "1 of 7 · Biomonitor", "Switch off hunger: no Humanity Loss from starvation stress. Still starving: after 7 days without food, a Death Save each day, +1 cumulative."],
                             ["Bodyweight AutoInjector {pill|IR4}", "Clinic", "3 (1d6)", "100eb (Premium)", "1 of 7", "Load one Street Drug dose (Action); inject it with an Action. With a Biomonitor it can fire automatically on rolling Initiative, taking a Critical Injury or reaching a chosen Wound State."],
                             ["Cyberskull {pill|IR3}", "Hospital", "14 (4d6)", "5,000eb (Luxury)", "3 of 7", "Head is no longer a 2× weak point for Aimed Shots. Immune to Cracked Skull and Broken Jaw. Comes with a Faceplate (more 100eb)."],
+                            ["Internal Body Cyberware Hardened Shielding {pill|BC}", "Hospital", "14 (4d6)", "1,000eb (V. Expensive)", "1 of 7", "All your Internal Body cyberware can't be disabled, made inoperable or destroyed by electric shock, Microwaver or EMP, or by Non-Black ICE effects."],
+                            ["RacerBracer {pill|BC}", "Hospital", "7 (2d6)", "500eb (Expensive)", "1 of 7", "Rocklin Augmentics cervical spine upgrade: immune to the Whiplash Critical Injury."],
                             ["Firebreather {pill|IR2}", "Hospital", "14 (4d6)", "1,000eb (V. Expensive)", "2 of 7", "Exotic shotgun in the throat, one incendiary shell, no attachments, concealed. Fire it by opening your mouth."],
                             ["NeuTongue {pill|IR2} {pill|IR3}", "Hospital", "7 (2d6)", "100eb (Premium)", "1 of 7", "Cybertongue: add virtual flavour through a linked Agent, or switch taste off freely."],
                             ["Quick Change Faceplate Mount {pill|IR5}", "Hospital", "14 (4d6)", "1,000eb (V. Expensive)", "1 of 7", "Your face becomes a mount: swap Faceplates as an Action. One included; more 100eb."],
                             ["Sycust Cyberspine {pill|IR5}", "Hospital", "7 (2d6)", "1,000eb (V. Expensive)", "3 of 7", "Immune to Spinal Injury. Hardened (EMP, Non-Black ICE). +1 Contortionist. Can be where a Cybersnake comes out."],
-                            ["Trauma Response Nanomatrix {pill|IR5}", "Hospital", "7 (2d6)", "1,000eb (V. Expensive)", "1 of 7 · Skin Weave or Subdermal Armor", "Once a day, Action: your Skin Weave or Subdermal Armor back to full SP. Each extra install: +1 use a day."],
+                            ["Trauma Response Nanomatrix {pill|IR5} {pill|BC}", "Hospital", "7 (2d6)", "1,000eb (V. Expensive)", "1 of 7 · Skin Weave or Subdermal Armor", "Once a day, Action: your Skin Weave or Subdermal Armor back to full SP. Each extra install: +1 use a day."],
                         ],
                         num: [2],
                     },
@@ -439,7 +513,7 @@ export const cyberware: RefPage = {
         {
             id: "cyberlimbs",
             title: "Cyberlimbs",
-            source: "Core Rulebook pp. 115–116, 364–367; Interface RED vol. 1 pp. 38–39, vol. 2 p. 73, vol. 3 pp. 46–48, 85–87, 105–108, vol. 4 pp. 7, 66–67, vol. 5 pp. 82, 99–100",
+            source: "Core Rulebook pp. 115–116, 364–367; Interface RED vol. 1 pp. 38–39, vol. 2 p. 73, vol. 3 pp. 46–48, 85–87, 105–108, vol. 4 pp. 7, 66–67, vol. 5 pp. 82, 99–100; Black Chrome pp. 9, 18–26, 37, 99; Edgerunners Mission Kit Rule Book pp. 35–36, 40",
             blocks: [
                 {
                     cards: [
@@ -463,6 +537,7 @@ export const cyberware: RefPage = {
                         head: HEAD,
                         rows: [
                             ["Cyberarm", "Hospital", "7 (2d6)", "500eb (Expensive)", "Foundation: **4 slots**", "Replacement arm with a Standard Hand."],
+                            ["Neo-Soviet Cyberarm {pill|BC}", "Hospital", "7 (2d6)", "100eb (Premium)", "Foundation: **3 slots**", "Cheap old Cyberarm with a Standard Hand (no slot, no HL). Under BODY 8: −1 to all rolls that need this arm. Its options always show when it's uncovered, so built-in weapons aren't concealed; always recognisable as a cyberarm, even under Realskinn."],
                             ["Standard Hand", "Clinic", "2 (1d6/2)", "100eb (Premium)", "No slot · meat arm OK", "Normal-looking cyberhand. Doesn't count as the meat arm's one piece."],
                             ["Big Knucks", "Clinic", "3 (1d6)", "100eb (Premium)", "1 · meat arm OK", "Armoured knuckles: Medium Melee Weapon (2d6, ROF 2), concealed."],
                             ["Cyberdeck", "Clinic", "3 (1d6)", "500eb (Expensive)", "3", "Your Cyberdeck built into the arm, with **+1 slot** for a Program or Hardware. Removing it destroys the deck (its contents survive). Still needs Interface Plugs and Neural Link."],
@@ -481,18 +556,26 @@ export const cyberware: RefPage = {
                             ["Techscanner", "Clinic", "7 (2d6)", "500eb (Expensive)", "2", "+2 Basic Tech, Cybertech, Land/Sea/Air Vehicle Tech, Electronics/Security Tech and Weaponstech."],
                             ["Tool Hand", "Clinic", "3 (1d6)", "100eb (Premium)", "1 · meat arm OK", "Screwdriver, wrench, drill and more in the fingers: never without your Techtool."],
                             ["Wolvers", "Clinic", "7 (2d6)", "500eb (Expensive)", "1 · meat arm OK", "Knuckle claws: Heavy Melee Weapon (3d6, ROF 2), concealed."],
+                            ["Gorilla Arm {warn|Mission Kit}", "Hospital", "14 (4d6)", "1,000eb (V. Expensive)", "2", "Reinforced fist: Excellent Quality Heavy Melee Weapon (3d6, ROF 2, +1 to hit). Wield weapons in this hand as if BODY 11 (two-handed weapons one-handed). In two Cyberarms: also move Thick cover, pry doors, Choke and Slam as if BODY 11."],
+                            ["Mantis Blade {warn|Mission Kit}", "Hospital", "14 (4d6)", "500eb (Expensive)", "2", "Arm blade: one-handed Excellent Quality Heavy Melee Weapon (3d6, ROF 2, +1 to hit), concealed, draw and stow without an Action. Popped up, that hand holds nothing else. Both out in two Cyberarms: no movement penalty for climbing."],
+                            ["Monowire {warn|Mission Kit}", "Clinic", "7 (2d6)", "1,000eb (V. Expensive)", "1", "Monofilament whip: one-handed Exotic Heavy Melee Weapon (3d6, ROF 2), concealed. Melee attacks from up to **6 m/yds** away. When it causes a Critical Injury, roll twice on the table and pick."],
+                            ["Projectile Launch System {warn|Mission Kit}", "Clinic", "14 (4d6)", "1,000eb (V. Expensive)", "2 · **Borgware**", "One-Handed Rocket Launcher or Grenade Launcher holding 1 rocket or grenade, working as whichever is loaded. Only a Smart attachment. Concealed, draw and stow without an Action; popped up, that hand holds nothing else."],
+                            ["Popup Net Launcher {pill|BC}", "Clinic", "7 (2d6)", "500eb (Expensive)", "3", "Pursuit Security Exotic one-handed net launcher: 1 net, ROF 1, Shoulder Arms on the Shotgun Slug range table, max 25 m/yds. Concealed, draw and stow without an Action. On a hit the net grapples the target (one net per target): no Move Action, no two-handed weapons, −2 to physical Actions. Net 15 HP; shots into it from outside hurt net and target alike. Out: DV13 Contortionist (target only) or DV13 Brawling (anyone), which destroys it. Nets 50eb."],
+                            ["Popup Shotgun {pill|BC}", "Clinic", "7 (2d6)", "1,000eb (V. Expensive)", "3", "Shotgun with a 2-shot magazine, only a Smartgun Link attachment. Concealed, draw and stow without an Action; popped up, that hand holds nothing else."],
+                            ["Modular Finger Cyberhand {pill|BC}", "Hospital", "3 (1d6)", "100eb (Premium)", "1 · meat arm OK", "Hand with room for **5 Cyberfingers**; comes with 5 Standard Cyberfingers. Cyberfingers are in their own table below."],
+                            ["Dynalar Modular Finger Enthusiast Cyberhand {pill|BC}", "Hospital", "14 (4d6)", "500eb (Expensive)", "2 · **Borgware**", "Hand with room for **8 Cyberfingers**; comes with 8 Standard Cyberfingers."],
                             ["Radline Blitzkrieg Arc-Thrower {pill|IR3}", "Hospital", "14 (4d6)", "1,000eb (V. Expensive)", "A Cyberarm itself: **0 slots**, no hand", "One-Handed Exotic Poor Quality Shotgun on Heavy Weapons: shell mode only, 4d6. 32 charges a BatteryBrick (100eb, recharges in 1 hour; swap as an Action, no hand needed). No Critical Injuries, no ablation; a target taken below 1 HP is Unconscious at 1 HP instead."],
                             ["ChainRipp {pill|IR3}", "Hospital", "14 (4d6)", "500eb (Expensive)", "4", "Wrist chainsaw: one-handed Very Heavy Melee Weapon. Rev it up (Action) and it's Excellent Quality Exotic until stowed or revved down."],
                             ["Cybermatrix Gang Jazzler {pill|IR3}", "Clinic", "7 (2d6)", "500eb (Expensive)", "1 · meat arm OK", "When you Choke in a grapple, instead of damage spend its 50eb battery (recharge 1 hour): target DV13 Resist Torture/Drugs or Unconscious for a minute. Concealed."],
                             ["Psiberstuff Watch-Man {pill|IR3}", "Mall", "3 (1d6)", "100eb (Premium)", "1", "Agent with a flip-up screen in the arm."],
-                            ["Integrated Cyberdeck Upgrade {pill|IR3}", "Clinic", "7 (2d6)", "500eb (Expensive)", "1 · arm-integrated Cyberdeck", "+1 Program or Hardware slot for the Cyberdeck in the same arm. Can be installed more than once."],
+                            ["Integrated Cyberdeck Upgrade {pill|IR3} {pill|BC}", "Clinic", "7 (2d6)", "500eb (Expensive)", "1 · arm-integrated Cyberdeck", "+1 Program or Hardware slot for the Cyberdeck in the same arm. Can be installed more than once."],
                             ["Cyberpillow {pill|IR3}", "Clinic", "0", "100eb (Premium)", "1", "Popout pillow. Nap anywhere; nothing else."],
                             ["Holo Projector Palm {pill|IR3}", "Clinic", "2 (1d6/2)", "100eb (Premium)", "1 · meat arm OK", "Soda-can-sized hologram from your Agent."],
                             ["PersonalPak KibbleWarmer {pill|IR3}", "Clinic", "3 (1d6)", "100eb (Premium)", "1", "Forearm oven for a Kibble cylinder."],
                             ["Pursuit Security Inc. Personal Shredder {pill|IR3}", "Clinic", "3 (1d6)", "100eb (Premium)", "1", "Concealed cross-cut shredder."],
                             ["Pursuit Security Inc. Gas Jet {pill|IR4}", "Clinic", "7 (2d6)", "500eb (Expensive)", "2", "Holds 3 doses of a Street Drug or 3 vials of Poison/Biotoxin; each shot needs all 3 and empties it. One Handed Exotic Shotgun, shell mode only: applies the substance instead of damage. Nasal Filters stop it. Concealed."],
                             ["Integrated Cyberscanner {pill|IR4}", "Clinic", "7 (2d6)", "500eb (Expensive)", "2", "1 minute, target within 2m/yds holding still: readout of their cyberware. Any hardened, Tech-Upgraded or unique piece gives an error."],
-                            ["Flashbulb {pill|IR5}", "Clinic", "7 (2d6)", "500eb (Expensive)", "2", "Action: a target with eyes within 25m/yds makes DV15 Resist Torture/Drugs or has Damaged Eye for 1 minute. Anti-Dazzle protects."],
+                            ["Flashbulb {pill|IR5} {pill|BC}", "Clinic", "7 (2d6)", "500eb (Expensive)", "2", "Action: a target with eyes within 25m/yds makes DV15 Resist Torture/Drugs or has Damaged Eye for 1 minute. Anti-Dazzle protects."],
                             ["Rocklin Augmentics Quick Digits {pill|IR5}", "Clinic", "3 (1d6)", "250eb (Premium)", "Cyberhand · meat arm OK", "With two or more: +1 to Conceal/Reveal Object, hand Contortionist, First Aid, Forgery, Language (Sign), Paramedic, Pick Lock, Pick Pocket. Doesn't stack with other complementary bonuses."],
                         ],
                         num: [2],
@@ -528,9 +611,58 @@ export const cyberware: RefPage = {
                             ["Plastic Covering", "Mall", "0", "100eb (Premium)", "No slot", "Coloured or patterned plastic coat."],
                             ["Realskinn Covering", "Mall", "0", "500eb (Expensive)", "No slot", "Artificial skin coat."],
                             ["Superchrome Covering", "Mall", "0", "1,000eb (V. Expensive)", "No slot", "Shiny metal coat: +2 Wardrobe & Style (once)."],
-                            ["Extra-Jointed Cyberlimb Upgrade {pill|IR2}", "Clinic", "3 (1d6)", "500eb (Expensive)", "1; one per limb", "+2 Contortionist per limb, up to four limbs (+8)."],
-                            ["Reinforced Cyberlimb Upgrade {pill|IR3}", "Clinic", "3 (1d6)", "1,000eb (V. Expensive)", "1", "Immune to Broken Arm (cyberarm) or Broken Leg (cyberleg)."],
+                            ["Extra-Jointed Cyberlimb Upgrade {pill|IR2} {pill|BC}", "Clinic", "3 (1d6)", "500eb (Expensive)", "1; one per limb", "+2 Contortionist per limb, up to four limbs (+8)."],
+                            ["Reinforced Cyberlimb Upgrade {pill|IR3} {pill|BC}", "Clinic", "3 (1d6)", "1,000eb (V. Expensive)", "1", "Immune to Broken Arm (cyberarm) or Broken Leg (cyberleg). The GM picks which limb a Critical Injury hits unless it says otherwise."],
                             ["Sponsored Covering {pill|IR3}", "Mall", "0", "50eb (Costly)", "No slot", "Lit advert on the limb. Keep the sponsor happy (show it daily, behave) and get 20eb on the 1st of each month; break the deal and they may repossess the arm."],
+                        ],
+                        num: [2],
+                    },
+                },
+                { h3: "Cyberfingers {pill|BC}" },
+                {
+                    cards: [
+                        {
+                            title: "Modular hands",
+                            blocks: [
+                                { p: "A **Cyberfinger** is cyberware shaped like a finger, and it needs a modular hand: the **Modular Finger Cyberhand** (Cyberarm option, 5 fingers, can be the one piece in a meat arm) or the **Dynalar Modular Finger Enthusiast Cyberhand** (borgware, 2 slots, 8 fingers). Each comes full of Standard Cyberfingers; swap them for the ones below." },
+                                { p: "The Dynalar Xtra-Dex Smart Glove {pill|IR4} counts as a Modular Finger Cyberhand for up to 5 Cyberfingers." },
+                            ],
+                        },
+                        {
+                            title: "Buying fingers",
+                            blocks: [
+                                { list: ["Every finger is its own piece of cyberware: pay its cost and HL, and each with HL above 0 costs 2 maximum Humanity.", "All are **Mall** installs, so you can fit them yourself.", "For 1d6/2, Black Chrome says always **round down** (Core rounds up). The fixed HL is 2 either way.", "Wirecutter/Scissor fingers are a pair: two fingers, one cost and one HL."] },
+                            ],
+                        },
+                        {
+                            title: "Hidden guns",
+                            tone: "note",
+                            blocks: [
+                                { p: "The Dartgun and One Shot Special fingers need no Check to stay concealed if you wear a glove over them." },
+                            ],
+                        },
+                    ],
+                },
+                {
+                    table: {
+                        head: HEAD,
+                        rows: [
+                            ["Airhypo Cyberfinger {pill|BC}", "Mall", "3 (1d6)", "100eb (Premium)", "Modular hand", "An Airhypo concealed in the finger."],
+                            ["Ballpoint Cyberfinger {pill|BC}", "Mall", "0", "100eb (Premium)", "Modular hand", "A ballpoint pen in the finger."],
+                            ["Bullet Storage Cyberfinger {pill|BC}", "Mall", "3 (1d6)", "100eb (Premium)", "Modular hand", "Holds 2 rounds of any bullet-type ammunition, concealed without a Check."],
+                            ["Dartgun Cyberfinger {pill|BC}", "Mall", "7 (2d6)", "500eb (Expensive)", "Modular hand", "Dartgun Exotic Weapon, one shot in the clip, concealed in the finger."],
+                            ["Flashlight Cyberfinger {pill|BC}", "Mall", "3 (1d6)", "100eb (Premium)", "Modular hand", "A flashlight in the finger."],
+                            ["Homing Tracer Cyberfinger {pill|BC}", "Mall", "3 (1d6)", "500eb (Expensive)", "Modular hand", "Points toward its linked tracer up to 1 mile (1.6 km) away. Comes with a removable fingernail tracer; spares 50eb (Costly)."],
+                            ["Laser Pointer Cyberfinger {pill|BC}", "Mall", "3 (1d6)", "100eb (Premium)", "Modular hand", "With **four or more**: Action, a target within 25 m/yds makes DV13 Resist Torture/Drugs or has Damaged Eye for 1 minute. With **eight**: Damaged Eye until Treated."],
+                            ["Lighter Cyberfinger {pill|BC}", "Mall", "3 (1d6)", "100eb (Premium)", "Modular hand", "A lighter in the fingertip."],
+                            ["Lockpick Cyberfinger {pill|BC}", "Mall", "2 (1d6/2)", "100eb (Premium)", "Modular hand", "Lockpick and tension tool: all you need to pick non-electronic locks with Pick Lock."],
+                            ["Microphone Cyberfinger {pill|BC}", "Mall", "2 (1d6/2)", "100eb (Premium)", "Modular hand", "Microphone feeding a linked Agent or other recorder."],
+                            ["Mini Air Supply Cyberfinger {pill|BC}", "Mall", "2 (1d6/2)", "500eb (Expensive)", "Modular hand", "10 minutes of air; refills from the air around you in 1 hour."],
+                            ["One Shot Special Cyberfinger {pill|BC}", "Mall", "7 (2d6)", "100eb (Premium)", "Modular hand", "Exotic Heavy Pistol, one shot in the clip. Can still fire Non-Basic Ammunition."],
+                            ["Spray Paint Cyberfinger {pill|BC}", "Mall", "3 (1d6)", "100eb (Premium)", "Modular hand", "Mini-canister of one colour of spray paint with a nozzle."],
+                            ["Squirt Cyberfinger {pill|BC}", "Mall", "3 (1d6)", "100eb (Premium)", "Modular hand", "Sprays a liquid you load (sanitiser, perfume, BBQ Kibble dressing). Acid destroys the finger."],
+                            ["Standard Cyberfinger {pill|BC}", "Mall", "0", "20eb (Everyday)", "Modular hand", "Just a finger."],
+                            ["Wirecutter/Scissor Cyberfingers {pill|BC}", "Mall", "3 (1d6)", "100eb (Premium)", "Modular hand, **2 fingers**", "Retractable blades along two fingers make wirecutters or scissors. In a pinch, a Poor Quality Light Melee Weapon. One cost and HL for the pair."],
                         ],
                         num: [2],
                     },
@@ -543,7 +675,9 @@ export const cyberware: RefPage = {
                             ["Mercurius Cyberchair {pill|IR1}", "100eb (Premium)", "No options", "Rocklin wheelchair: MOVE 5 (minus Armor Penalties), every movement option, stairs at no penalty. Steer with Interface Plugs or a hand. Attacks on it hit the pilot; MOVE Critical Injuries hit the chair (Cybertech fixes). EMP-proof."],
                             ["Spider Cyberchair {pill|IR1}", "1,000eb (V. Expensive)", "**4 slots** for Cyberarm, Cyberleg or Cyberlimb options, always count as paired", "As Mercurius, on four hydraulic legs. Options cost the same as in a cyberlimb. Chair and options EMP-proof."],
                             ["CyberDude Smart Glove {pill|IR5}", "750eb (Expensive)", "Subdermal Grip + **2 slots** for Cyberarm or Cyberlimb options", "Options work while worn; on or off is an Action. Hides the non-finger options of the hand under it. Not concealable."],
-                            ["Dynalar Xtra-Dex Smart Glove {pill|IR4}", "1,000eb (V. Expensive)", "**2 slots** for Cyberarm or Cyberlimb options, plus up to 5 Cyberfingers", "Works while connected by Interface Plugs; on or off is an Action. Hides the options of the arm under it. Not concealable. Cyberfingers are from Black Chrome."],
+                            ["Dynalar Xtra-Dex Smart Glove {pill|IR4}", "1,000eb (V. Expensive)", "**2 slots** for Cyberarm or Cyberlimb options, plus up to 5 Cyberfingers", "Works while connected by Interface Plugs; on or off is an Action. Hides the options of the arm under it. Not concealable. Counts as a Modular Finger Cyberhand for the Cyberfingers above."],
+                            ["MechaMan Smart Glove {pill|BC}", "500eb (Expensive)", "Subdermal Grip + **1 slot** for a Cyberarm or Cyberlimb option", "Tokyo Dynamics biking glove. Options cost the same as in a Cyberarm and work while worn; on or off is an Action. Options in the hand under it, cyber or meat, are blocked. The Subdermal Grip still needs a Neural Link. Not concealable."],
+                            ["SlamDance Tasmanskiy Klô {pill|BC}", "5,000eb (Luxury)", "**1 slot** for a Cyberarm or Cyberlimb option", "Battleglove with a triple-bladed Excellent Quality Exotic Very Heavy Melee Weapon (4d6, ROF 1): draw and stow without an Action, that hand does nothing else while out. +2 Interrogation when you threaten someone with it. Options cost the same as in a Cyberarm; options in the arm under it are blocked. On or off is an Action."],
                         ],
                     },
                 },
@@ -552,7 +686,7 @@ export const cyberware: RefPage = {
         {
             id: "borgware",
             title: "Borgware",
-            source: "Core Rulebook pp. 116, 367; Interface RED vol. 3 pp. 85–86, 105–108, vol. 4 pp. 20–22",
+            source: "Core Rulebook pp. 116, 367; Interface RED vol. 3 pp. 85–86, 105–108, vol. 4 pp. 20–22; Black Chrome pp. 9, 17, 51–55, 161",
             blocks: [
                 { p: "Borgware replaces most of the body or adds to it beyond the human plan. Each piece lowers maximum Humanity by **4**, not 2." },
                 {
@@ -560,6 +694,7 @@ export const cyberware: RefPage = {
                         head: HEAD,
                         rows: [
                             ["Artificial Shoulder Mount", "Hospital", "14 (4d6)", "1,000eb (V. Expensive)", "Max 1", "Mount 2 more Cyberarms under the first pair."],
+                            ["Borgware Hardened Shielding {pill|BC}", "Hospital", "14 (4d6)", "1,000eb (V. Expensive)", "One piece of borgware you already have", "That piece and the shielding can't be disabled, made inoperable or destroyed by electric shock, Microwaver or EMP, or by Non-Black ICE effects. Keeps a Linear Frame running."],
                             ["Implanted Linear Frame Sigma", "Hospital", "14 (4d6)", "1,000eb (V. Expensive)", "Needs BODY 6 and Grafted Muscle and Bone Lace", "**BODY becomes 12** (not above 12). HP and Death Save change."],
                             ["Implanted Linear Frame Beta", "Hospital", "14 (4d6)", "5,000eb (Luxury)", "Needs BODY 8 and 2 Grafted Muscle and Bone Lace", "**BODY becomes 14** (not above 14). HP and Death Save change."],
                             ["MultiOptic Mount", "Hospital", "14 (4d6)", "1,000eb (V. Expensive)", "Max 1", "Mount up to 5 more Cybereyes (bought separately)."],
@@ -577,6 +712,46 @@ export const cyberware: RefPage = {
                 {
                     p: "Spotting a frame {pill|IR4}: an Internal Sigma shows through tight clothes or bare skin to a DV13 Cybertech Check, a Beta to DV9 (and is hard to hide at all), and an Omega is obvious to anyone.",
                     muted: true,
+                },
+                {
+                    p: "Also borgware, in their own tables: David's Experimental Sandevistan {warn|Mission Kit} ([Neuralware](#neuralware)); Projectile Launch System {warn|Mission Kit} and Dynalar Modular Finger Enthusiast Cyberhand {pill|BC} ([Cyberlimbs](#cyberlimbs)); the Biosystem and Zetatech CyberConductor ([FBC](#fbc)).",
+                    muted: true,
+                },
+                { h3: "Linear frames {pill|BC}" },
+                {
+                    cards: [
+                        {
+                            title: "Internal or external",
+                            blocks: [
+                                { p: "Most Black Chrome frames come in two forms. **Internal**: installed in the body as cyberware, Hospital, needs BODY 8 and two Grafted Muscle and Bone Lace, 14 (4d6) HL, borgware. **External**: worn and piloted, no Humanity Loss." },
+                            ],
+                        },
+                        {
+                            title: "Wearing one",
+                            tone: "threat",
+                            blocks: [
+                                { p: "An external frame needs **two installations of Interface Plugs** (except the EL-F4-NT) and goes on or off with an Action. Its BODY doesn't raise your HP or change your Death Save." },
+                            ],
+                        },
+                        {
+                            title: "Every frame",
+                            blocks: [
+                                { p: "While properly connected, **BODY becomes 12**. None of these can take BODY to 13 or higher." },
+                            ],
+                        },
+                    ],
+                },
+                {
+                    table: {
+                        head: HEAD,
+                        rows: [
+                            ["Fūma Kotarō Linear Frame {pill|BC}", "Hospital (internal) or worn", "14 (4d6) internal", "5,000eb (Luxury)", "Internal: BODY 8, 2 Grafted Muscle and Bone Lace · external: 2 Interface Plugs", "Silent Yakuza stealth frame. BODY 12, **+2 Stealth**. Draw or sheathe without an Action either its two Excellent Quality Exotic Heavy Melee Weapons (3d6, ROF 2) or its Excellent Quality Exotic Light (1d6, ROF 2) and Very Heavy (4d6, ROF 1) blades; all concealed when sheathed. A drawn blade fills that hand."],
+                            ["LF-001 SWAT Linear Frame {pill|BC}", "Hospital (internal) or worn", "14 (4d6) internal", "5,000eb (Luxury)", "Internal: BODY 8, 2 Grafted Muscle and Bone Lace · external: 2 Interface Plugs", "Polska CyberTechnologies tactical frame. BODY 12; no movement penalty for climbing or swimming."],
+                            ["Vermilion Linear Frame {pill|BC}", "Hospital (internal) or worn", "14 (4d6) internal", "5,000eb (Luxury)", "Internal: BODY 8, 2 Grafted Muscle and Bone Lace · external: 2 Interface Plugs", "Wyzard Technologies spine-mounted frame. BODY 12; no movement penalty for jumping; works as paired Skate Feet."],
+                            ["EL-F4-NT Linear Frame {pill|BC}", "Worn (external only)", "—", "5,000eb (Luxury)", "No Interface Plugs: manual controls", "Zhirafa dockworker's frame. BODY 12 (no HP or Death Save change); a pair of Techtools always to hand. On or off is an Action."],
+                        ],
+                        num: [2],
+                    },
                 },
             ],
         },
@@ -741,6 +916,8 @@ export const cyberware: RefPage = {
     sources: [
         "Cyberpunk RED Core Rulebook, pp. 108–118 (cyberware chapter), 148 (Upgrade Expertise), 223–232 (cyberware Critical Injuries, surgery, Medical-grade cyberware, Bodysculpting, therapy, cyberpsychosis), 338 (Night Market installs), 345 and 348 (EMP), 358–367 (Night Market cyberware listings)",
         "Cyberpunk RED FAQ v1.3 (option slots per type, reinstalling, cyberweapon quality, EMP and linear frames)",
+        "Cyberpunk: Edgerunners Mission Kit, Rule Book pp. 25–27 (The 2070s: Neuroports, quickhacking cyberware), 34–36 (cyberware), 40 (rules reference); Edgerunner's Handbook pp. 8–10",
+        "Black Chrome, pp. 9 (keywords), 15–26 (Cyberware and Cyberfingers), 37 (MechaMan Smart Glove), 51–55 (Linear Frames), 99 (Tasmanskiy Klô), 157–161 (Black Chrome Lists)",
         "Interface RED vol. 1 pp. 37–39 and the Cyberchairs DLC v1.1",
         "Interface RED vol. 2 pp. 65–74 (Exotics of 2045)",
         "Interface RED vol. 3 pp. 45–49 (Must Have Cyberware Deals), 83–90 (12 Days of Cybermas), 91–111 (Going Metal)",

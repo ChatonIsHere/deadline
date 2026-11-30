@@ -82,6 +82,25 @@ export const exec: RefPage = {
             source: "Core Rulebook pp. 36, 105, 153, 223–224, 377–380",
         },
         {
+            id: "missionkit",
+            title: "2070s Role Tweak {warn|Mission Kit}",
+            blocks: [
+                {
+                    cards: [
+                        {
+                            title: "Reach from Rank 4",
+                            tone: "ok",
+                            blocks: [
+                                { p: "From **Teamwork Rank 4** you can source **Expensive** (500eb) items piece by piece, even when they're otherwise unavailable." },
+                            ],
+                        },
+                    ],
+                },
+                { p: "Core: only a Fixer's Operator Reach sources items that are otherwise unavailable. In the 2070s anyone can also buy straight from a manufacturer or licensed dealer at **double** the price, unless the item is custom, one of a kind, or the GM says no; nobody will buy it off you at that price. [Mission Kit rules](/reference/general#missionkit)", muted: true },
+            ],
+            source: "Edgerunners Mission Kit p. 25 (2070s Role Tweaks), p. 26 (expanded availability)",
+        },
+        {
             id: "team",
             title: "Team Members",
             blocks: [
@@ -361,5 +380,6 @@ export const exec: RefPage = {
         "Core Rulebook p. 105 (Exec starting housing), pp. 377–380 (Lifestyle, housing), pp. 223–224 (Trauma Team)",
         "Core Rulebook p. 384 (the Hustle), p. 390 (Neocorporate teams)",
         "Interface RED vol. 5 p. 6 (Breaking Your Stuff), p. 65 (Did Someone Say Murder?)",
+        "Edgerunners Mission Kit pp. 25–26 (2070s Role Tweaks, expanded availability)",
     ],
 };

@@ -4,7 +4,7 @@ export const vehicles: RefPage = {
     slug: 'vehicles',
     title: 'Vehicles & drones',
     eyebrow: 'Cyberpunk RED · Kit',
-    blurb: "Every vehicle you can buy, build or ride, with stats and prices; upgrades on the open market; bicycles and the Punknaught; repair, maintenance and malfunctions; every drone, who controls it and how; and what it costs to get around Night City.",
+    blurb: "Every vehicle you can buy, build or ride, with stats and prices, Black Chrome's models included; upgrades on the open market; bicycles and the Punknaught; repair, maintenance and malfunctions; every drone, who controls it and how; and what it costs to get around Night City.",
     sections: [
         {
             id: 'list',
@@ -39,6 +39,9 @@ export const vehicles: RefPage = {
                     },
                 },
                 {
+                    p: 'Black Chrome adds 31 named models, from a 1,000eb hoverboard to a 143,000eb road train: see [Black Chrome vehicles](#black-chrome).',
+                },
+                {
                     p: 'All core vehicles are Super Luxury. Operational radii are from the Everyday Life chapter. Fast and Furriest\'s Nomad, at Moto 4, drives a Compact Groundcar with NOS, Bulletproof Glass, Communications Center, Smuggling Upgrade and Heavy Chassis {pill|DLC}.',
                     muted: true,
                 },
@@ -62,6 +65,87 @@ export const vehicles: RefPage = {
                 },
             ],
             source: 'Core Rulebook pp. 189–191 (vehicle tables), 322–325 (How You Get Around); Interface RED vol. 3 p. 77; vol. 4 pp. 42, 68, 71; Fast and Furriest DLC',
+        },
+        {
+            id: 'black-chrome',
+            title: 'Black Chrome vehicles {pill|BC}',
+            blocks: [
+                {
+                    cards: [
+                        {
+                            title: 'How they work',
+                            blocks: [
+                                {
+                                    p: "Each model is a Core type plus the upgrades it comes with, so it plays as the Core vehicle with those [upgrades](/reference/nomad#upgrades). **Armored Chassis** gives SP13; **Bulletproof Glass** makes the glass Thin cover (15 HP), taken twice Thick (30 HP). **Incompatible with an upgrade**: it can't be fitted. **Top speed** is the book's Narrative Speed. Stats below are from the Black Chrome Lists.",
+                                },
+                            ],
+                        },
+                        {
+                            title: 'Nomad Access',
+                            tone: 'ok',
+                            blocks: [
+                                {
+                                    p: "When a Nomad adds a stock vehicle to the Family Motorpool by raising **Moto**, they can take any model whose Nomad Access is **equal to or below their new Moto Rank**. It arrives with all its listed upgrades, which cost no extra Moto; later upgrades are added as normal when Moto rises. See [Nomad](/reference/nomad#moto).",
+                                },
+                            ],
+                        },
+                    ],
+                },
+                { h3: 'Air' },
+                {
+                    table: {
+                        head: ['Vehicle', 'Type', 'SDP', 'SP', 'Seats', 'Combat MOVE', 'Top speed', 'Cost', 'Nomad Access', 'Comes with / rules'],
+                        rows: [
+                            ['SH-45 Patroller {pill|BC}', 'Gyrocopter', '35', '—', '1', '20', '100 mph / 161 kph', '16,000eb', '2', 'Dayton. Enclosed cockpit with Bulletproof Glass. No Seating Upgrade.'],
+                            ['SH-45 Patroller Law {pill|BC}', 'Gyrocopter', '35', '—', '1', '20', '100 mph / 161 kph', '21,000eb', '4', 'Police version: Bulletproof Glass ×2, Onboard Machine Gun. No Seating Upgrade.'],
+                            ['Tanson Bellhop {pill|BC}', 'Gyrocopter', '35', '—', '1', '20', '100 mph / 161 kph', '16,000eb', '1', 'Action: folds into, or out of, a wheeled carry case. No Seating Upgrade.'],
+                            ['Dayton TDT 004 {pill|BC}', 'Helicopter', '80', '—', '8', '40', '200 mph / 322 kph', '43,000eb', '7', 'Troop transport: Heavy Chassis, Seating Upgrade ×2.'],
+                            ['Zetatech Destination {pill|BC}', 'AV-4', '100', '—', '4', '40', '200 mph / 322 kph', '40,000eb', '6', 'The common compact AV. Only 4 seats; no Heavy Chassis or Seating Upgrade.'],
+                            ['Zetatech AeroVox {pill|BC}', 'AV-4', '120', '—', '6', '40', '200 mph / 322 kph', '51,000eb', '8', 'Heavy Chassis.'],
+                            ['Zetatech AeroCop {pill|BC}', 'AV-4', '120', '13', '6', '40', '200 mph / 322 kph', '58,000eb', '10', 'Heavy Chassis, Armored Chassis, Bulletproof Glass ×2, Onboard Machine Gun.'],
+                            ['Zetatech Herakles {pill|BC}', 'AV-4', '120', '13', '8', '40', '200 mph / 322 kph', '63,000eb', '10', 'Military: Armored Chassis, Bulletproof Glass, Heavy Chassis, Seating Upgrade, Onboard Machine Gun, Vehicle Heavy Weapon Mount. Not usually sold to civilians.'],
+                        ],
+                        num: [2, 3, 4, 5, 8],
+                    },
+                },
+                { h3: 'Land' },
+                {
+                    table: {
+                        head: ['Vehicle', 'Type', 'SDP', 'SP', 'Seats', 'Combat MOVE', 'Top speed', 'Cost', 'Nomad Access', 'Comes with / rules'],
+                        rows: [
+                            ['Tanson JetBoy Hoverboard {pill|BC}', 'Land vehicle (hover)', '10', '—', '1', '15', '30 mph / 48 kph', '1,000eb (V. Expensive)', '—', 'Always ridden hands-free, as if by Interface Plugs. Maneuvers use **Athletics**; basic movement needs no minimum Skill Base. Nomads and Techs can\'t upgrade it.'],
+                            ['Zonda Molly 1K {pill|BC}', 'Compact Groundcar', '50', '—', '2', '20', '60 mph / 97 kph', '15,000eb', '1', 'Old off-road workhorse. Can\'t be driven by Interface Plugs. No Heavy Chassis or Seating Upgrade.'],
+                            ['AmeriCar EconoCompact {pill|BC}', 'Compact Groundcar', '50', '—', '3', '20', '100 mph / 161 kph', '20,000eb', '1', 'Only 3 seats; no Heavy Chassis or Seating Upgrade.'],
+                            ['Makigai Ebi {pill|BC}', 'Compact Groundcar', '35', '—', '4', '20', '100 mph / 161 kph', '23,000eb', '1', 'Plastic city hatchback: 35 SDP. No Heavy Chassis.'],
+                            ['The Harvey 100 {pill|BC}', 'Roadbike', '35', '—', '2', '20', '100 mph / 161 kph', '20,000eb', '1', 'AmeriCar. No upgrades.'],
+                            ['The Harriet 100 {pill|BC}', 'Roadbike', '35', '—', '2', '20', '100 mph / 161 kph', '21,000eb', '2', 'Smuggling Upgrade.'],
+                            ['AmeriCar Family Star Van {pill|BC}', 'Compact Groundcar', '50', '—', '6', '20', '100 mph / 161 kph', '31,000eb', '2', 'Seating Upgrade.'],
+                            ["Yang's Wheels Rickshaw {pill|BC}", 'Roadbike', '35', '—', '4', '20', '100 mph / 161 kph', '21,000eb', '2', 'Seating Upgrade, as a carriage. Action: unhitch the carriage and its 2 seats.'],
+                            ['The Harvey Merc {pill|BC}', 'Roadbike', '35', '—', '2', '20', '100 mph / 161 kph', '30,000eb', '4', 'Onboard Machine Gun, Onboard Rocket Pod.'],
+                            ['Diego Motors Range Trike {pill|BC}', 'Roadbike', '55', '13', '3', '20', '100 mph / 161 kph', '31,000eb', '4', 'Armored Chassis, Heavy Chassis. No Seating Upgrade.'],
+                            ['Diego Motors Chupacabra {pill|BC}', 'Compact Groundcar', '70', '—', '6', '20', '100 mph / 161 kph', '37,000eb', '4', 'Off-road muscle car: Heavy Chassis, NOS, Seating Upgrade. Easier to find through a Fixer with Jode contacts.'],
+                            ['The Grundy {pill|BC}', 'Compact Groundcar', '70', '13', '4', '20', '100 mph / 161 kph', '41,000eb', '4', 'Scrap-built: Heavy Chassis, Armored Chassis, Combat Plow. No bulletproof glass.'],
+                            ['Militech Gorgon Security Van {pill|BC}', 'Compact Groundcar', '50', '13', '6', '20', '100 mph / 161 kph', '37,000eb', '4', 'Armored Chassis, Bulletproof Glass, Seating Upgrade.'],
+                            ['The Zacatzontli (the Zac) {pill|BC}', 'Compact Groundcar', '70', '—', '4', '20', '100 mph / 161 kph', '27,000eb', '4', 'Ortiz pickup with a sleeper: Heavy Chassis, Housing Capacity. Comes with a WorldSat Aerial Sphere, a Mr. Biscuit and five AirWell 50s (see [Gear](/reference/gear#gear)).'],
+                            ['Zonda Sliver {pill|BC}', 'Roadbike', '35', '—', '2', '20', '100 mph / 161 kph', '27,000eb', '4', 'Communications Center, Bulletproof Glass, Security Upgrade.'],
+                            ['Highway Master Artemis {pill|BC}', 'Roadbike', '35', '13', '2', '20', '100 mph / 161 kph', '60,000eb', '5', 'Brennan. Armored Chassis. Action: raise or lower a canopy that encloses you behind 2 Bulletproof Glass upgrades. Action: **supercharge** to Superbike speeds (60 MOVE, 300 mph) for up to 10 minutes; a second supercharge the same day destroys the bike when it ends.'],
+                            ['TetraCorp Badger Corporate Bus {pill|BC}', 'Compact Groundcar', '70', '13', '12', '20', '100 mph / 161 kph', '50,000eb', '6', 'Mobile boardroom: Heavy Chassis, Armored Chassis, Bulletproof Glass, Security Upgrade, Seating Upgrade ×4. Comes with a Drink Master 3000 and two KillStrom Banshee Microphones.'],
+                            ['Kaukaz Volkhov {pill|BC}', 'Compact Groundcar', '55', '13', '4', '20', '100 mph / 161 kph', '41,000eb', '7', 'Armoured pickup, hauls 8 tons: Heavy Chassis, Armored Chassis, Vehicle Heavy Weapon Mount with a Techtronika Russia BMG-500 (Black Chrome p. 122). Comes with 500 Basic Rifle rounds and a bottle of real vodka.'],
+                            ['The Paladin 500 {pill|BC}', 'High Performance Groundcar', '50', '13', '4', '40', '200 mph / 322 kph', '59,000eb', '8', 'Turbo Neon Motors. Armored Chassis, 2 front Onboard Machine Guns, NOS ×2.'],
+                            ['Quadra Thunder-X {pill|BC}', 'High Performance Groundcar', '50', '13', '4', '40', '200 mph / 322 kph', '57,000eb', '8', 'Retro muscle car: Armored Chassis, Bulletproof Glass, NOS.'],
+                            ['Zonda Parallax Cybercycle {pill|BC}', 'Superbike', '35', '13', '2', '60', '300 mph / 483 kph', '110,000eb', '8', 'Armored Chassis, NOS, Enhanced Interface Plug Integration.'],
+                            ['Street King Combat Vehicle {pill|BC}', 'High Performance Groundcar', '70', '13', '6', '40', '200 mph / 322 kph', '63,000eb', '10', 'Turbo Neon Motors. Heavy Chassis, Armored Chassis, Bulletproof Glass ×2, Seating Upgrade, NOS.'],
+                            ['TetraCorp America MegaHauler {pill|BC}', 'Compact Groundcar', '200', '13', '4', '20', '100 mph / 161 kph', '143,000eb', '10', 'Road train for 3 cargo containers. 200 SDP includes its Heavy Chassis. Armored Chassis, Bulletproof Glass ×2, Communications Center, Combat Plow, Housing Capacity, Smuggling Upgrade ×3. Cab and containers have the Security Upgrade\'s biometric locks, not its cloak.'],
+                        ],
+                        num: [2, 3, 4, 5, 8],
+                    },
+                },
+                {
+                    p: "Where the book bends Core rules: the Range Trike has a Heavy Chassis and the Harvey Merc a Rocket Pod, though Core keeps Heavy Chassis off bikes and Rocket Pods need one. They come that way from the factory. The Lists give the Volkhov 55 SDP, though a Compact Groundcar with Heavy Chassis is 70 (the Grundy and Zac are 70). The Herakles entry calls itself \"the Destination\" in its rules line, a misprint.",
+                    muted: true,
+                },
+            ],
+            source: 'Black Chrome pp. 9 (Nomad Access, keywords), 57–84 (Vehicles), 162–163 (Black Chrome Lists)',
         },
         {
             id: 'driving',
@@ -112,7 +196,7 @@ export const vehicles: RefPage = {
             title: 'Vehicle upgrades on the market',
             blocks: [
                 {
-                    p: "Bicycles and Punknaughts aside, the only vehicle upgrades in the books are the Nomad's. Their effects are on [Nomad upgrades](/reference/nomad#upgrades). Anyone can buy one when it turns up, which is rarely: **1,000eb (Very Expensive)** for those Moto Rank 1 unlocks, **5,000eb (Luxury)** for the rest. One of each per vehicle unless it stacks.",
+                    p: "Bicycles and Punknaughts aside, the only vehicle upgrades in the books are the Nomad's (Black Chrome adds models, not upgrades). Their effects are on [Nomad upgrades](/reference/nomad#upgrades). Anyone can buy one when it turns up, which is rarely: **1,000eb (Very Expensive)** for those Moto Rank 1 unlocks, **5,000eb (Luxury)** for the rest. One of each per vehicle unless it stacks.",
                 },
                 {
                     table: {
@@ -153,6 +237,15 @@ export const vehicles: RefPage = {
                             ],
                         },
                         {
+                            title: 'Nomads source vehicles {warn|Mission Kit}',
+                            tone: 'ok',
+                            blocks: [
+                                {
+                                    p: "2070s Role Tweak: from **Moto Rank 1** a Nomad can source any vehicle or vehicle upgrade piece by piece, even when it's otherwise unavailable. Anyone else short of a Fixer can buy one direct from the maker at **double the price** (Expanded Availability).",
+                                },
+                            ],
+                        },
+                        {
                             title: 'Won\'t take upgrades',
                             tone: 'threat',
                             blocks: [
@@ -161,14 +254,23 @@ export const vehicles: RefPage = {
                                         'Bicycles: their own upgrades only, and not through Moto. See [Bicycles](#bicycles).',
                                         'Punknaughts: no regular vehicle upgrades at all.',
                                         'Zonda Metrocar: no Heavy Chassis or Seating Upgrade, and no Tech upgrade to its speed.',
+                                        'Tanson JetBoy: no upgrades from a Nomad or Tech; other Black Chrome models list what they\'re incompatible with. See [Black Chrome vehicles](#black-chrome). {pill|BC}',
                                     ],
+                                },
+                            ],
+                        },
+                        {
+                            title: 'Petrochem Nitro Ultra9 {pill|BC}',
+                            blocks: [
+                                {
+                                    p: "100eb a canister. Action: pour it in the CHOOH2 tank to refill it. For 24 hours, **+5 Combat MOVE** (top speed unchanged), and any ram that would deal the vehicle `6d6` deals `12d6`.",
                                 },
                             ],
                         },
                     ],
                 },
             ],
-            source: 'Core Rulebook pp. 148, 163–165; errata v1.25 (p. 148); Interface RED vol. 3 p. 77, vol. 4 pp. 38, 68',
+            source: 'Core Rulebook pp. 148, 163–165; errata v1.25 (p. 148); Interface RED vol. 3 p. 77, vol. 4 pp. 38, 68; Black Chrome p. 49; Edgerunners Mission Kit rulebook pp. 25–26',
         },
         {
             id: 'bicycles',
@@ -472,6 +574,7 @@ export const vehicles: RefPage = {
                             ['My First GRAF3 {pill|IR1}', '1', '—', '5', 'Personal. A 1 m toy GRAF3. Nothing else. 3 hours running, then 1 hour charging.', '9', '500eb (Expensive)'],
                             ['Observer {pill|IR1}', '6', '—', '15', 'Personal. Quadrotor camera drone, records an hour of audio and video (also to your Agent). 48 hours running, 1 hour charging.', '17', '1,000eb (V. Expensive)'],
                             ['Transporter {pill|IR1}', '6', '—', '20', 'Personal. Quadrotor courier: camera, gripping arms carrying up to 13.5 kg. 48 hours running, 1 hour charging.', '21', '5,000eb (Luxury)'],
+                            ['KTech Doberman 500 {pill|BC}', '8', '11', '25', 'Personal. Four-legged guard dog: bite (Exotic Very Heavy Melee Weapon), motion detector, olfactory suite. **Combat Number 10.** 48 hours running, then an hour charging in sun or at an outlet. See below.', 'Can\'t be countered', '5,000eb (Luxury)'],
                         ],
                         num: [1, 2, 3, 5],
                     },
@@ -515,6 +618,20 @@ export const vehicles: RefPage = {
                             ],
                         },
                         {
+                            title: 'KTech Doberman 500 {pill|BC}',
+                            tone: 'ok',
+                            blocks: [
+                                {
+                                    list: [
+                                        'Linked to an Agent; relinking takes 5 minutes with both Agents within 6 m. **Can\'t be countered** with Electronics/Security Tech. Changing mode takes no Action. Never goes more than **50 m** from you.',
+                                        '**Standby**: on, but can\'t move, attack or dodge.',
+                                        '**Sentry**: stays within 8 m of you, scanning open ground within 50 m (underwater too, not through cover) with its Combat Number as Perception. Barks and points at movement; attacks a threat to you at once, GM-run, putting your safety first. Called off by Agent or voice, no Action. Can\'t dodge ranged attacks.',
+                                        '**Tracking**: give it a scent (an Action, with something the target touched) and it tracks with its Combat Number as Tracking (+4 on a target hit with Marking Scent; see [Gear](/reference/gear#gear)). No attacks; dodges melee only. Waits if it gets 50 m ahead.',
+                                    ],
+                                },
+                            ],
+                        },
+                        {
                             title: 'Savannah Eagle cloak',
                             blocks: [
                                 {
@@ -542,7 +659,7 @@ export const vehicles: RefPage = {
                     ],
                 },
             ],
-            source: 'Core Rulebook pp. 199, 212–213, 373; Core Book FAQ v1.3; Interface RED vol. 1 pp. 57–63 (All About Drones); vol. 4 pp. 7–8 (Hornet\'s Pharmacy), 52–53 (Corporate Conapts)',
+            source: 'Core Rulebook pp. 199, 212–213, 373; Core Book FAQ v1.3; Interface RED vol. 1 pp. 57–63 (All About Drones); vol. 4 pp. 7–8 (Hornet\'s Pharmacy), 52–53 (Corporate Conapts); Black Chrome pp. 9, 44–46 (KTech Doberman 500)',
         },
         {
             id: 'transit',
@@ -618,6 +735,14 @@ export const vehicles: RefPage = {
                             ],
                         },
                         {
+                            title: 'In the 2070s {warn|Mission Kit}',
+                            blocks: [
+                                {
+                                    p: 'Walking is still the commonest way around; NCART (Night Corp since 2068) is cheap and reliable; Combat Cab and Delamain taxis and AVs for those with money. Driving through your Personal (Interface Plug) works, but the NCPD frowns on hands-free driving. The Mission Kit gives no fares or rules for any of it.',
+                                },
+                            ],
+                        },
+                        {
                             title: 'Visiting Nomads {pill|NC2045}',
                             tone: 'note',
                             blocks: [
@@ -629,7 +754,7 @@ export const vehicles: RefPage = {
                     ],
                 },
             ],
-            source: 'Core Rulebook pp. 303 (Night City transport), 325 (lev trains), 376 (services), 378 (living in a vehicle); Night City 2045 pp. 16–19',
+            source: 'Core Rulebook pp. 303 (Night City transport), 325 (lev trains), 376 (services), 378 (living in a vehicle); Night City 2045 pp. 16–19; Edgerunners Mission Kit sourcebook p. 30',
         },
         {
             id: 'pointers',
@@ -659,5 +784,7 @@ export const vehicles: RefPage = {
         'Interface RED vol. 5: Breaking Your Stuff',
         'Fast and Furriest DLC (pregenerated Nomad)',
         'Night City 2045, pp. 16–19 (travel, getting around Night City)',
+        'Black Chrome pp. 9 (Nomad Access), 44–46 (KTech Doberman 500), 49 (Petrochem Nitro Ultra9), 57–84 (Vehicles), 162–163 (Black Chrome Lists)',
+        'Edgerunners Mission Kit: rulebook pp. 25–26 (2070s Role Tweaks, Expanded Availability); sourcebook p. 30 (How You Get Around)',
     ],
 };

@@ -35,6 +35,38 @@ export const rockerboy: RefPage = {
             source: "Core Rulebook pp. 30, 144–145",
         },
         {
+            id: "missionkit",
+            title: "2070s Role Tweak {warn|Mission Kit}",
+            blocks: [
+                {
+                    cards: [
+                        {
+                            title: "Reach from Rank 4",
+                            tone: "ok",
+                            blocks: [
+                                { p: "From **Charismatic Impact Rank 4** you can source **Expensive** (500eb) items piece by piece, even when they're otherwise unavailable." },
+                            ],
+                        },
+                        {
+                            title: "Facedowns",
+                            blocks: [
+                                { p: "The Mission Kit's Facedown is `COOL + 1d10` each, with no Reputation (Core: `COOL + Reputation + 1d10`). Your fame still decides who's heard of you, but it no longer adds to a Facedown. [Facedowns](/reference/general#social)" },
+                            ],
+                        },
+                        {
+                            title: "Stunning with a song",
+                            tone: "note",
+                            blocks: [
+                                { p: "The Mission Kit's example of the Rule of Cool: a Rocker sings mid-fight to stun an enemy. A Performance check (the book names no Skill; Play Instrument covers singing) against the enemy's Concentration; win, and they idle through their next Turn, watching. A GM's call, not a rule." },
+                            ],
+                        },
+                    ],
+                },
+                { p: "Core: only a Fixer's Operator Reach sources items that are otherwise unavailable. In the 2070s anyone can also buy straight from a manufacturer or licensed dealer at **double** the price, unless the item is custom, one of a kind, or the GM says no; nobody will buy it off you at that price. [Mission Kit rules](/reference/general#missionkit)", muted: true },
+            ],
+            source: "Edgerunners Mission Kit p. 25 (2070s Role Tweaks), p. 26 (expanded availability)",
+        },
+        {
             id: "using",
             title: "At the table",
             blocks: [
@@ -154,7 +186,7 @@ export const rockerboy: RefPage = {
             blocks: [
                 {
                     list: [
-                        "**Facedown**: `COOL + Reputation + 1d10` each; the loser backs down or takes −2 against that opponent until they beat them once. A Rockerboy's Reputation can come from a killer show. [Reputation and Facedown](/reference/general#social)",
+                        "**Facedown** {warn|Mission Kit}: `COOL + 1d10` each (Core adds Reputation); the loser backs down or takes −2 against that opponent until they beat them once. A Rockerboy's Reputation can come from a killer show. [Reputation and Facedown](/reference/general#social)",
                         "**Social skills** that pair with Charismatic Impact: Persuasion, Acting, Wardrobe & Style, Composition (INT), Play Instrument (TECH). [Skills](/reference/general#skills)",
                         "Charismatic Impact is a Role Ability, not a Skill: it's what you add to the roll, at Rank 1–10. Its checks still work like Skill Checks: crits, LUCK, Complementary Skills and extra time, situational modifiers, wound penalties and Critical Injuries all apply (Core FAQ v1.3).",
                         "{pill|IR5} With the optional [maintenance rules](/reference/general#maintenance), your Lifestyle counts one level higher for maintaining instruments, microphones, amps and other performance kit.",
@@ -170,5 +202,6 @@ export const rockerboy: RefPage = {
         "Core Rulebook p. 114 (AudioVox), pp. 351, 353–354 (instruments, amplifier), pp. 193–194 (Reputation, Facedown)",
         "Cyberpunk RED Core Rulebook FAQ v1.3, p. 2 (which rules apply to Charismatic Impact checks)",
         "Interface RED vol. 5 p. 6 (Breaking Your Stuff)",
+        "Edgerunners Mission Kit p. 5 (Rule of Cool), p. 15 (Facedowns), pp. 25–26 (2070s Role Tweaks, expanded availability)",
     ],
 };

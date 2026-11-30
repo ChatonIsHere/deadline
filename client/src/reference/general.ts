@@ -1,11 +1,11 @@
 import type { RefPage } from './types';
 
-// Rules every character uses, whatever their role: Core Rulebook with the official FAQ, plus optional rules from Interface RED and the DLCs (tagged).
+// Rules every character uses, whatever their role: Core Rulebook with the official FAQ, the Edgerunners Mission Kit rules the table plays with, plus optional rules from Interface RED and the DLCs (tagged).
 export const general: RefPage = {
     slug: "general",
     title: "General",
     eyebrow: "Cyberpunk RED · Everyone",
-    blurb: "Skill checks, combat turns, guns, blades, armour, wounds, healing, vehicles, facedowns and the full skill list, with the official FAQ rulings; plus the optional martial arts forms and investigation rules from Interface RED.",
+    blurb: "Skill checks, combat turns, guns, blades, armour, wounds, healing, vehicles, facedowns and the full skill list, with the official FAQ rulings and the Edgerunners Mission Kit rules in play; plus the optional martial arts forms and investigation rules from Interface RED.",
     sections: [
         {
             id: "basics",
@@ -131,6 +131,84 @@ export const general: RefPage = {
             source: "Core Rulebook pp. 128–130; roll table from Core FAQ v1.3 p. 2",
         },
         {
+            id: "missionkit",
+            title: "Mission Kit rules {warn|Mission Kit}",
+            blocks: [
+                {
+                    p: "The table plays with the Edgerunners Mission Kit. Its rulebook is a cut-down Core for the box set; where it states a rule differently, its version is the one in play, tagged {warn|Mission Kit} in the sections below with the Core rule noted. Its chapter for Core players (p. 25) adds Neuroports, Role Tweaks, expanded availability, a Humanity update and the box's gear.",
+                },
+                {
+                    table: {
+                        head: ["Rule", "In play (Mission Kit)", "Core Rulebook", "More"],
+                        rows: [
+                            ["Get Up", "\"While Prone, using this Action replaces a Character's Move Action\": standing up is your move and you keep your Action.", "An Action.", "[Actions](#actions)"],
+                            ["Throwing", "`REF + Athletics + 1d10`, always ROF 1, max 25 m: DV16 at 0–6 m, DV15 at 7–25 m. Thrown melee weapons can make Aimed Shots; grenades can't.", "`DEX + Athletics + 1d10` vs the Grenade Launcher DVs (the same numbers).", "[Grenades](#explosives)"],
+                            ["Grapple throw", "Called **Slam**. Same effect; slamming someone onto spikes or off a cliff can do more, at the GM's call.", "Called Throw.", "[Melee](#melee)"],
+                            ["Missed explosive", "Lands in another square within range, GM's choice.", "Lands somewhere in the 10 × 10 m area around the target.", "[Grenades](#explosives)"],
+                            ["Shotgun shells", "Targets behind cover aren't hit, but the cover takes the damage.", "Every target you can see within 6 m in front of you.", "[Ranged](#ranged)"],
+                            ["Firearm types", "Power, Smart and Tech weapons, and Improved Smart Ammunition.", "—", "[Ranged](#ranged)"],
+                            ["Leaning out of cover", "You're exposed for the whole Attack Action; anyone Holding an Action to attack you shoots first.", "Not covered.", "[Cover](#armor)"],
+                            ["Charged Tech weapons", "Halve SP (round up), like melee weapons.", "—", "[Armour](#armor)"],
+                            ["Ambush", "A free **Stealth Round**: one ROF 1 attack each, melee and grabs hit automatically, the GM may allow an outright kill of a minor target, and you can keep sneaking if no alarm went up.", "Ambushers Hold and fire together, then Initiative; a silent kill needs 0 HP and a failed Death Save (FAQ).", "[Combat time](#turn)"],
+                            ["Seriously Wounded", "At or below half HP.", "Below half HP (round up).", "[Wounds](#wounds)"],
+                            ["Mortally Wounded", "At **0 HP**; HP never go lower. Any further damage is an automatic Critical Injury (no mention of the Death Save penalty).", "Below 1 HP; every melee or ranged hit is a Critical Injury and +1 to the Death Save penalty.", "[Wounds](#wounds)"],
+                            ["Critical Injury tables", "`1d6`, six injuries each, with the Core's effects and DVs. Quickhack damage never crits.", "`2d6`, eleven injuries each.", "[Wounds](#wounds)"],
+                            ["Quick Fix", "Lasts until sunrise the next day.", "Lasts the rest of the day.", "[Healing](#healing)"],
+                            ["Facedown", "`COOL + 1d10` each. The Mission Kit has no Reputation rules.", "`COOL + Reputation + 1d10`.", "[Facedowns](#social)"],
+                            ["Humanity", "Loss **and Gain**, from incidents and from how you lived last month.", "Loss only, from trauma.", "[Humanity](#humanity)"],
+                        ],
+                    },
+                },
+                { h3: "Playing in the 2070s" },
+                {
+                    cards: [
+                        {
+                            title: "Neuroports",
+                            blocks: [
+                                { p: "At character creation anyone can take a **Neuroport free**: no cost, no Humanity Loss, no lower maximum Humanity. You need one before you can install any non-Medical-grade cyberware (older cyberware has been retrofitted to need it). It bundles a Neural Link with 5 Neuralware option slots, holophone, Biomonitor, Virtu, HUD, two Shard Slots and a Personal Link (Interface Plug). Bought later: 1,000eb, Hospital install, 7 (2d6) Humanity Loss. No Neuroport, no quickhacking you. [Cyberware](/reference/cyberware)" },
+                            ],
+                        },
+                        {
+                            title: "Expanded availability",
+                            blocks: [
+                                { p: "Need something you can't reach? Buy it straight from a manufacturer or licensed dealer at **double the price**, unless it's custom-made, one of a kind, or the GM says no. Nobody, Fixers and Execs included, will buy it off you at that price." },
+                            ],
+                        },
+                        {
+                            title: "Humanity update",
+                            blocks: [
+                                { p: "Humanity Loss and Gain from incidents and monthly living conditions update and expand the Core's trauma rules. [Humanity](#humanity)" },
+                            ],
+                        },
+                        {
+                            title: "Everything in the box",
+                            tone: "note",
+                            blocks: [
+                                { p: "Its weapons, Rebuilds, cyberware and drugs are fair game in any year: [Weapons](/reference/weapons), [Cyberware](/reference/cyberware), [Immunoblockers](#drugs)." },
+                            ],
+                        },
+                    ],
+                },
+                { h3: "2070s Role Tweaks" },
+                {
+                    table: {
+                        head: ["Role", "From", "Gains"],
+                        rows: [
+                            ["Fixer", "Operator 1 / 4 / 7 / 9", "Source Expensive / Very Expensive / Luxury / Super Luxury items piece by piece, even when otherwise unavailable."],
+                            ["Exec, Media, Rockerboy", "Rank 4", "Source Expensive items piece by piece, even when otherwise unavailable."],
+                            ["Lawman", "Rank 4", "Source Expensive job-related items (weapons, armour, other gear as the GM decides) the same way."],
+                            ["Nomad", "Moto 1", "Source any Vehicle or Vehicle Upgrade the same way."],
+                            ["Netrunner", "Interface 1–4", "Quickhacking; Scanner becomes a NET Action; Interface 3 skips a Neuroport's firewall. [Quickhacking](/reference/netrunner#quickhack)"],
+                            ["Solo, Tech, Medtech", "—", "No tweak."],
+                        ],
+                    },
+                },
+                { p: "Core: only a Fixer's Operator Reach sources items that are otherwise unavailable (Expensive at Rank 3, Very Expensive at 7, Luxury at 9, Super Luxury at 10). Each role page has its tweak.", muted: true },
+                { p: "The Mission Kit's lifepath is a shorter, role-free version of the Core's (origin, personality, style, values, family, childhood, crisis, life goal, friends, enemies, a tragic love affair). It changes nothing in play.", muted: true },
+            ],
+            source: "Edgerunners Mission Kit pp. 6–15 (combat, wounds, facedowns), 19–24 (lifepath), 25–26 (the 2070s: Neuroports, Role Tweaks, expanded availability), 35–36 (Neuroport); Core Rulebook pp. 160–161 (Operator Reach)",
+        },
+        {
             id: "turn",
             title: "Combat time",
             blocks: [
@@ -182,6 +260,15 @@ export const general: RefPage = {
                 {
                     cards: [
                         {
+                            title: "Stealth Round {warn|Mission Kit}",
+                            tone: "ok",
+                            blocks: [
+                                { p: "Every ambusher's `DEX + Stealth + 1d10` must beat every target's `INT + Perception + 1d10`; if even one target wins, the alarm goes up and you roll Initiative. Otherwise the ambushers get a free **Stealth Round**: one ROF 1 Attack Action each (even with a ROF 2 weapon), all at once as if Held." },
+                                { p: "Ranged and thrown attacks still roll against the range DV, but the unaware can't oppose anything: melee and Brawling attacks, grabs and grapples **hit automatically**, so make them head Aimed Shots. The GM may let an ambush kill a minor, low-HP target outright without 0 HP and a Death Save. Then check for an alarm (gunfire, screams, a dead guard's Neuroport calling it in); if all's quiet, keep sneaking and try again." },
+                                { p: "Where this differs from the Core cards below (a silent kill, the Hold-then-Initiative ambush), the Stealth Round is the rule in play.", muted: true },
+                            ],
+                        },
+                        {
                             title: "Springing an ambush",
                             blocks: [
                                 { p: "Everyone about to be ambushed rolls a contested `INT + Perception + 1d10` vs `DEX + Stealth + 1d10` against **every** ambusher. If even one of them wins, they raise the alarm and combat starts. If every ambusher wins, the ambushers can all Hold Actions and fire together; then roll Initiative." },
@@ -225,12 +312,12 @@ export const general: RefPage = {
                             ["Aimed Shot", "Attack at −8", "One shot or swing only (max 1 ROF), whole Action: head, held item or leg. See [Ranged](#ranged)."],
                             ["Grab", "`DEX + Brawling + 1d10`, both sides", "Grapple someone, snatch one item from their hands, or break a grapple. Needs a free hand."],
                             ["Choke", "`none`", "Attacker in a grapple only: your BODY straight to their HP."],
-                            ["Throw", "`none` / `DEX + Athletics + 1d10`", "Throw your grappled target to the ground (BODY to HP, Prone), or throw an object as a ranged attack."],
+                            ["Throw / Slam", "`none` / `REF + Athletics + 1d10` {warn|Mission Kit}", "Throw your grappled target to the ground (BODY to HP, Prone; the Mission Kit calls it **Slam**), or throw an object as a ranged attack (Core: `DEX + Athletics`)."],
                             ["Human Shield", "`none`", "Attacker in a grapple: use them as cover. See [Armour & cover](#armor)."],
                             ["Equip / Drop Shield", "`none`", "Each takes an Action."],
                             ["Reload", "`none`", "Fully reload with one ammo type. Never needed for bows and crossbows."],
                             ["Run", "`none`", "A second Move Action, only after you've taken your first this Turn. Not while driving."],
-                            ["Get Up", "`none`", "Stand from Prone. Needed before you can move."],
+                            ["Get Up", "`none`", "Stand from Prone; you can't move until you do. {warn|Mission Kit} It \"replaces a Character's Move Action\": standing up is your move, and you keep your Action (Core: it's your Action)."],
                             ["Stabilize", "`TECH + First Aid or Paramedic + 1d10` vs DV 10/13/15", "Start natural healing, or pull someone out of Mortally Wounded. See [Healing](#healing)."],
                             ["Use a Skill", "`STAT + Skill + 1d10`", "A quick task (3 s). Longer tasks take an Action every Turn; roll once the time is paid."],
                             ["Use an Object", "`none`", "Open a door, swap weapons, pick something up, press a detonator: anything quick that needs no Skill."],
@@ -342,9 +429,9 @@ export const general: RefPage = {
                         num: [1, 2, 3, 4, 5, 6, 7, 8],
                     },
                 },
-                { p: "\"Pistol\" covers all pistols. Thrown objects use the Grenade Launcher row, up to 25 m.", muted: true },
+                { p: "\"Pistol\" covers all pistols. Thrown objects use the Grenade Launcher row (the Mission Kit's thrown table has the same DVs: 16 at 0–6 m, 15 at 7–25 m), up to 25 m. {warn|Mission Kit} Throwing is `REF + Athletics + 1d10` and always ROF 1 (Core: DEX).", muted: true },
                 { h3: "Aimed shots" },
-                { p: "Max 1 ROF, your whole Action, **−8** to the check. Works for melee too. Not with Autofire or shotgun shells." },
+                { p: "Max 1 ROF, your whole Action, **−8** to the check. Works for melee and thrown melee weapons too. Not with Autofire, shotgun shells or grenades." },
                 {
                     table: {
                         head: ["Aim for", "Extra effect on a hit"],
@@ -361,7 +448,8 @@ export const general: RefPage = {
                         {
                             title: "Shotgun shells",
                             blocks: [
-                                { p: "One attack, `REF + Shoulder Arms + 1d10` vs **DV13**. Hit: **3d6** to every target you can see in front of you within **6 m** (3 squares), damage rolled once. REF 8+ targets can dodge individually. No Aimed Shots." },
+                                { p: "One attack, `REF + Shoulder Arms + 1d10` vs **DV13**. Hit: **3d6** to every target you can see in front of you within **6 m** (3 squares), damage rolled once; body armour only. REF 8+ targets can dodge individually. No Aimed Shots." },
+                                { p: "{warn|Mission Kit} Anyone behind cover isn't hit, but the cover takes the damage." },
                             ],
                         },
                         {
@@ -374,12 +462,26 @@ export const general: RefPage = {
                             title: "Cover",
                             blocks: [
                                 { p: "If they can't see you, they can't shoot you: they must move or destroy the cover. No partial cover. HP of common cover is under [Armour & cover](#armor)." },
+                                { p: "{warn|Mission Kit} Lean out to shoot and you're exposed for the whole Attack Action; anyone Holding an Action to attack you shoots first." },
                             ],
                         },
                     ],
                 },
+                { h3: "Power, Smart and Tech weapons {warn|Mission Kit}" },
+                {
+                    table: {
+                        head: ["Type", "Rules"],
+                        rows: [
+                            ["Power", "A Critical Injury it causes does **+5 bonus damage** (10 in all). **Ricochet**: hit a target you know is there behind cover or out of sight at −4 (an Aimed Shot takes only its −8 instead). Needs a clear path from the bounce point; range is still measured from you to the target. A Shotgun Shell can bounce off a surface within 6 m and spread 6 m in a new direction."],
+                            ["Smart", "Fires only while connected through a Personal Link (Interface Plug) or Subdermal Grip. **+1** to ranged attacks with it. Can load Improved Smart Ammunition."],
+                            ["Tech", "Its scope shows simple outlines through Thin cover. Spend your **Move Action** to charge it: it stays charged until fired or for 60 s (20 rounds). The next non-explosive attack is ROF 1, fires through Thin cover without hurting it, and ignores half the target's SP (round up)."],
+                            ["Improved Smart Ammunition", "Smart weapons only (not a Smartgun Link). 50eb per 10 arrows, bullets, slugs or shells; 500eb per grenade or rocket. Ignore every penalty for darkness, smoke, fog or other obscurement. Miss by 5 or less: shoot again at once with `14 + 1d10` (plus LUCK) against the same DV instead of your STAT + Skill; your first shot's penalties carry over. (The reference sheet says no bonuses apply to the second try.)"],
+                        ],
+                    },
+                },
+                { p: "Rebuild attachments (1,000eb, 2 slots, 1 hour to fit) turn an ordinary gun into one of these; the Mission Kit's own guns already are. See [Weapons](/reference/weapons). \"Thin\" cover is the Thin HP column under [Armour & cover](#armor).", muted: true },
             ],
-            source: "Core Rulebook pp. 170–174, 182; weapon quality p. 342; dodging and Poor melee weapons Core FAQ v1.3 pp. 2, 4",
+            source: "Core Rulebook pp. 170–174, 182; weapon quality p. 342; dodging and Poor melee weapons Core FAQ v1.3 pp. 2, 4; Edgerunners Mission Kit pp. 7–9, 11–12 (firearm types, thrown weapons, shotgun shells, cover), 30–31 (Rebuilds, Improved Smart Ammunition)",
         },
         {
             id: "autofire",
@@ -447,7 +549,8 @@ export const general: RefPage = {
                             title: "Miss",
                             tone: "threat",
                             blocks: [
-                                { p: "Roll under the DV and the GM picks where it landed within that 10 × 10 m area around your target; the blast is a new 10 × 10 m area centred there." },
+                                { p: "{warn|Mission Kit} Fail the check and it lands in another square within range, GM's choice; the blast is a new 10 × 10 m area centred there." },
+                                { p: "Core: the GM picks a spot within the 10 × 10 m area around your target.", muted: true },
                             ],
                         },
                         {
@@ -482,7 +585,7 @@ export const general: RefPage = {
                     table: {
                         head: ["Delivery", "Roll", "Damage", "Notes"],
                         rows: [
-                            ["Thrown grenade", "`DEX + Athletics + 1d10` vs Grenade Launcher DV", "6d6", "Max 25 m. An Action (Throw)."],
+                            ["Thrown grenade {warn|Mission Kit}", "`REF + Athletics + 1d10` vs DV16 (0–6 m) or DV15 (7–25 m)", "6d6", "Max 25 m. An Action, ROF 1. Can't be an Aimed Shot. Core: `DEX + Athletics` vs the Grenade Launcher DVs (the same numbers)."],
                             ["Grenade Launcher", "`REF + Heavy Weapons + 1d10` vs its DV", "6d6", "Mag 2. Heavy Weapons is a x2 Skill."],
                             ["Rocket Launcher", "`REF + Heavy Weapons + 1d10` vs its DV", "8d6", "Mag 1."],
                         ],
@@ -510,7 +613,7 @@ export const general: RefPage = {
                 },
                 { p: "Setting and defusing explosives is Demolitions (x2, TECH). **Meat** means anything not entirely inorganic: drones and full borgs aren't; \"meat eyes\" means eyes that aren't cybernetic. EMP only affects cyberware and **held** electronics, not vehicles or non-held devices, and only for a while (FAQ: anything more is the GM's call).", muted: true },
             ],
-            source: "Core Rulebook pp. 171–174, 177; ammunition pp. 96, 345–347; Core FAQ v1.3 pp. 2, 4–5, 10",
+            source: "Core Rulebook pp. 171–174, 177; ammunition pp. 96, 345–347; Core FAQ v1.3 pp. 2, 4–5, 10; Edgerunners Mission Kit pp. 9, 11",
         },
         {
             id: "melee",
@@ -571,7 +674,7 @@ export const general: RefPage = {
                         rows: [
                             ["Grab", "`DEX + Brawling + 1d10` vs `DEX + Brawling + 1d10`", "Win: take one item from their hands, or grapple them. Grappled: **both −2 to all Actions**; they can't use their Move Action and are dragged when you move; nobody in it uses two-handed weapons. You can let go for free; they (or anyone) must win a Grab against you to break it."],
                             ["Choke", "`none`", "Attacker only. Your **BODY** straight to their HP, ignores armour, no ablation. Would drop them below 0: they stay at 1 HP, Unconscious. 3 Rounds in a row: Unconscious whatever their HP."],
-                            ["Throw", "`none`", "Attacker only. Your **BODY** straight to their HP, ignores armour, no ablation. Ends the grapple; they're Prone."],
+                            ["Throw (Slam {warn|Mission Kit})", "`none`", "Attacker only. Your **BODY** straight to their HP, ignores armour, no ablation. Ends the grapple; they're Prone. Slammed onto something nasty (spikes, off a cliff): extra damage at the GM's call."],
                             ["Human Shield", "`none`", "Attacker only. See [Armour & cover](#armor)."],
                         ],
                     },
@@ -605,7 +708,7 @@ export const general: RefPage = {
                 },
                 { p: "23 more forms from Interface RED: [Martial Arts forms](#martialforms).", muted: true },
             ],
-            source: "Core Rulebook pp. 175–180; Core FAQ v1.3 pp. 4–5, 10",
+            source: "Core Rulebook pp. 175–180; Core FAQ v1.3 pp. 4–5, 10; Edgerunners Mission Kit pp. 10–11 (Slam)",
         },
         {
             id: "martialforms",
@@ -698,6 +801,7 @@ export const general: RefPage = {
                                 {
                                     list: [
                                         "Melee weapons and Martial Arts: target's SP halved, round up.",
+                                        "{warn|Mission Kit} A charged Tech weapon: SP halved, round up, as for melee.",
                                         "Armor-Piercing ammo: ablates **2** instead of 1.",
                                         "Rubber ammo: never ablates, no Critical Injuries, can't drop someone below 1 HP.",
                                         "Choke, Throw, drowning, fire: straight to HP, no ablation.",
@@ -732,7 +836,7 @@ export const general: RefPage = {
                 { p: "Prices are per location (body or head).", muted: true },
                 { h3: "Cover" },
                 {
-                    p: "You're in cover only if you're fully behind something that can stop a bullet and they have no line of sight. No partial cover. A 2 × 2 m section of cover can be attacked like a person; at 0 HP it's destroyed and the excess is lost (except [explosives](#explosives)). Steel can't be hurt by Brawling or Martial Arts unless the attacker has a Cyberarm or BODY 10+. Thick cover needs BODY 10+ (or gear) to move.",
+                    p: "You're in cover only if you're fully behind something that can stop a bullet and they have no line of sight. No partial cover. A 2 × 2 m section of cover can be attacked like a person; at 0 HP it's destroyed and the excess is lost (except [explosives](#explosives)). Steel can't be hurt by Brawling or Martial Arts unless the attacker has a Cyberarm or BODY 10+. Thick cover needs BODY 10+ (or gear) to move. {warn|Mission Kit} Lean out to shoot and you're exposed for the whole Attack Action; anyone Holding an Action to attack you shoots first. A charged Tech weapon fires through Thin cover without damaging it.",
                 },
                 {
                     table: {
@@ -766,7 +870,7 @@ export const general: RefPage = {
                     ],
                 },
             ],
-            source: "Core Rulebook pp. 97, 140, 182–186; armour repair Core FAQ v1.3 p. 10",
+            source: "Core Rulebook pp. 97, 140, 182–186; armour repair Core FAQ v1.3 p. 10; Edgerunners Mission Kit p. 12",
         },
         {
             id: "wounds",
@@ -778,8 +882,8 @@ export const general: RefPage = {
                         head: ["Wound State", "When", "Effect", "Stabilize"],
                         rows: [
                             ["Lightly Wounded", "Below full HP", "None", "DV10"],
-                            ["Seriously Wounded", "Below half HP", "**−2 to all Actions**", "DV13"],
-                            ["Mortally Wounded", "Below 1 HP", "**−4 to all Actions**, −6 MOVE (min 1). Death Save at the start of every Turn. Every melee or ranged hit causes a Critical Injury and adds +1 to your Death Save penalty.", "DV15: back to 1 HP, Unconscious for 1 minute"],
+                            ["Seriously Wounded", "At or below half HP {warn|Mission Kit} (Core: below half)", "**−2 to all Actions**", "DV13"],
+                            ["Mortally Wounded", "0 HP {warn|Mission Kit}: HP never drop below 0 (Core: below 1 HP)", "**−4 to all Actions**, −6 MOVE (min 1). Death Save at the start of every Turn. {warn|Mission Kit} Any further damage is an automatic Critical Injury. Core: every melee or ranged hit causes a Critical Injury and adds +1 to your Death Save penalty.", "DV15: back to 1 HP, Unconscious for 1 minute"],
                             ["Dead", "One failed Death Save", "Dead", "Never coming back"],
                         ],
                     },
@@ -805,6 +909,7 @@ export const general: RefPage = {
                                     p: "Whenever **two or more damage dice show 6** on a melee or ranged attack (both dice on Autofire's 2d6). Roll `2d6` on the Body table (Head table for an Aimed Shot at the head), rerolling injuries they already have. Each deals **5 bonus damage** straight to HP: no ablation, not doubled by a head shot, and it happens even if no damage got past SP.",
                                 },
                                 { p: "Injuries from anything else (an Aimed Shot at a leg, a Martial Arts move, ramming) deal the 5 bonus damage too, unless the rule says they don't, as Flashbang and Teargas do. (Core FAQ v1.3)", muted: true },
+                                { p: "{warn|Mission Kit} Roll `1d6` on its shorter tables below instead of `2d6`. Brawling and thrown damage can crit; Quickhack damage never does. A Power weapon's crits do +5 bonus damage." },
                             ],
                         },
                         {
@@ -815,7 +920,23 @@ export const general: RefPage = {
                         },
                     ],
                 },
-                { h3: "Critical Injuries to the Body" },
+                { h3: "Critical Injuries {warn|Mission Kit}" },
+                {
+                    table: {
+                        head: ["1d6", "Body", "Head (Aimed Shot at the head only)"],
+                        rows: [
+                            ["1", "Broken Ribs", "Brain Injury"],
+                            ["2", "Broken Arm", "Damaged Eye"],
+                            ["3", "Foreign Object", "Concussion"],
+                            ["4", "Broken Leg", "Damaged Ear"],
+                            ["5", "Torn Muscle", "Crushed Windpipe"],
+                            ["6", "Crushed Fingers", "Cracked Skull"],
+                        ],
+                        num: [0],
+                    },
+                },
+                { p: "Same effects, Quick Fix and Treatment DVs as the Core entries below. The Core tables still apply to injuries other rules call for by name (Spinal Injury, Whiplash, Broken Jaw…).", muted: true },
+                { h3: "Critical Injuries to the Body {pill|Core 2d6}" },
                 {
                     table: {
                         head: ["2d6", "Injury", "Effect", "Quick Fix", "Treatment"],
@@ -835,7 +956,7 @@ export const general: RefPage = {
                         num: [0],
                     },
                 },
-                { h3: "Critical Injuries to the Head" },
+                { h3: "Critical Injuries to the Head {pill|Core 2d6}" },
                 {
                     table: {
                         head: ["2d6", "Injury", "Effect", "Quick Fix", "Treatment"],
@@ -857,7 +978,7 @@ export const general: RefPage = {
                 },
                 { p: "Quick Fix and Treatment rules are under [Healing](#healing). Surgery is Medtech only.", muted: true },
             ],
-            source: "Core Rulebook pp. 79, 186–188 (repeated pp. 220–222); Core FAQ v1.3 pp. 2, 5",
+            source: "Core Rulebook pp. 79, 186–188 (repeated pp. 220–222); Core FAQ v1.3 pp. 2, 5; Edgerunners Mission Kit pp. 12–14",
         },
         {
             id: "healing",
@@ -902,7 +1023,7 @@ export const general: RefPage = {
                     table: {
                         head: ["Fix", "Takes", "Lasts", "On yourself?"],
                         rows: [
-                            ["Quick Fix", "1 minute per attempt", "Removes the Injury Effect for the rest of the day", "Yes"],
+                            ["Quick Fix", "1 minute per attempt", "Removes the Injury Effect until sunrise the next day {warn|Mission Kit} (Core: for the rest of the day)", "Yes"],
                             ["Treatment", "4 hours per attempt", "Removes the Injury Effect permanently", "No"],
                         ],
                     },
@@ -961,7 +1082,7 @@ export const general: RefPage = {
                     ],
                 },
             ],
-            source: "Core Rulebook pp. 150, 222–225",
+            source: "Core Rulebook pp. 150, 222–225; Edgerunners Mission Kit p. 14",
         },
         {
             id: "hazards",
@@ -1125,9 +1246,10 @@ export const general: RefPage = {
                 {
                     cards: [
                         {
-                            title: "Facedown",
+                            title: "Facedown {warn|Mission Kit}",
                             blocks: [
-                                { p: "When the GM calls it, both sides roll `COOL + Reputation + 1d10` (a Reputation for cowardice counts as negative). Tie: nothing happens. The loser either **backs down** or takes **−2 to all Actions against that opponent** until they've beaten them once." },
+                                { p: "When the GM calls it (players can ask for one), both sides roll `COOL + 1d10`. Tie: nothing happens. The loser either **backs down** or takes **−2 to every check against that opponent** until they've beaten them once, in any kind of fight." },
+                                { p: "Core: `COOL + Reputation + 1d10` (a Reputation for cowardice counts as negative). The Mission Kit has no Reputation rules, so it leaves it out.", muted: true },
                             ],
                         },
                         {
@@ -1193,7 +1315,7 @@ export const general: RefPage = {
                                         "Stealth vs Perception (finding someone hiding)",
                                         "Conceal/Reveal Object hides and finds hidden objects (Perception doesn't)",
                                         "Forgery is usually opposed by Forgery",
-                                        "Facedown: COOL + Reputation each side",
+                                        "Facedown: COOL each side (Core: + Reputation)",
                                     ],
                                 },
                             ],
@@ -1209,7 +1331,7 @@ export const general: RefPage = {
                     ],
                 },
             ],
-            source: "Core Rulebook pp. 82–84, 131–141, 193–194",
+            source: "Core Rulebook pp. 82–84, 131–141, 193–194; Edgerunners Mission Kit p. 15 (Facedowns)",
         },
         {
             id: "skills",
@@ -1218,6 +1340,7 @@ export const general: RefPage = {
                 {
                     p: "{warn|x2} skills cost double to buy and raise. {pill|basic} skills everyone has at 2 or more. Skills you must specialise: Language (a language), Local Expert (one neighbourhood), Science (a field), Play Instrument (an instrument), Martial Arts (a form). Each specialty is bought as a **separate Skill**, not added together (Core FAQ v1.3).",
                 },
+                { p: "{warn|Mission Kit} The Mission Kit lists a subset of these with the same STATs. One difference: thrown weapons use Athletics with **REF** (Core: DEX).", muted: true },
                 { h3: "Awareness" },
                 {
                     table: {
@@ -1236,7 +1359,7 @@ export const general: RefPage = {
                     table: {
                         head: ["Skill", "STAT", "For"],
                         rows: [
-                            ["Athletics {pill|basic}", "DEX", "Jumping, climbing, swimming, lifting, throwing: also thrown weapons and grenades."],
+                            ["Athletics {pill|basic}", "DEX", "Jumping, climbing, swimming, lifting, throwing: also thrown weapons and grenades (rolled with REF {warn|Mission Kit})."],
                             ["Contortionist", "DEX", "Slipping cuffs and bindings, squeezing into tight spaces."],
                             ["Dance", "DEX", "Dancing at a professional level."],
                             ["Endurance", "WILL", "Harsh conditions and hardship; going without food, sleep or water."],
@@ -1375,7 +1498,7 @@ export const general: RefPage = {
                 },
                 { p: "Using the relevant TECH skill, to perfect condition; anything no other TECH skill covers (armour, for one) is Basic Tech. No parts to pay for, only the time. Fail and halfway through you realise you have to start again.", muted: true },
             ],
-            source: "Core Rulebook pp. 82–85, 130–141; Core FAQ v1.3 p. 10",
+            source: "Core Rulebook pp. 82–85, 130–141; Core FAQ v1.3 p. 10; Edgerunners Mission Kit pp. 2–3, 11",
         },
         {
             id: "drugs",
@@ -1393,12 +1516,13 @@ export const general: RefPage = {
                             ["Boost", "50eb", "24 h", "+2 INT (can exceed 8).", "17", "−2 INT."],
                             ["Smash", "10eb", "4 h", "+2 Dance, Contortionist, Conversation, Human Perception, Persuasion, Acting.", "15", "−2 to those Skills; cravings."],
                             ["Synthcoke", "20eb", "4 h", "+1 REF (can exceed 8); paranoia.", "15", "−2 REF except while on it; cravings."],
+                            ["Immunoblockers {warn|Mission Kit}", "100eb", "1 month", "Regain 2d6 Humanity, not above your therapy maximum. May wear off early at a stressful moment (GM).", "21", "Not addictive; the roll avoids the crash: lose the Humanity it gave, −2 to all checks for 60 s, and unless you inject 2 more doses (an Action) in that time, 4d6 Humanity Loss that doesn't lower your maximum. If that takes you below 0: extreme cyberpsychosis (the GM may give +2 to checks) until Humanity is positive again."],
                         ],
                         num: [4],
                     },
                 },
             ],
-            source: "Core Rulebook pp. 227–229",
+            source: "Core Rulebook pp. 227–229; Edgerunners Mission Kit p. 30 (Immunoblockers)",
         },
         {
             id: "humanity",
@@ -1432,6 +1556,30 @@ export const general: RefPage = {
                         num: [2],
                     },
                 },
+                { h3: "Humanity Loss and Gain {warn|Mission Kit}" },
+                {
+                    p: "Updates and expands the trauma table above. Incidents count when they happen. Long Term Environmental Effects are worked out at the start of each month, Loss and Gain together, after you pay your Lifestyle. Gain never takes you above your therapy maximum. The lists are examples.",
+                },
+                {
+                    table: {
+                        head: ["Incident", "Humanity Loss", "Humanity Gain"],
+                        rows: [
+                            ["1d6", "Witnessing, taking part in or suffering torture. Murderous ideation. Your first credible death threat. Treated unjustly by a justice system. Robbed on the street or at home.", "Defeating a hated enemy who wronged you. Catharsis from a symbolic victory. Reconciling with estranged family. Making a true friend."],
+                            ["2d6", "Witnessing a particularly gruesome killing. Killing for the first time. Extreme physical or mental trauma. A loved one dying away from you.", "Your actions save a life. Once a week: a day doing nothing but partying with up to ten friends, spending at least 1,000eb between you (may attract attention)."],
+                            ["3d6", "Taking part in the murder of an innocent. Witnessing the murder or violent death of a loved one.", "A major life-affirming event: engagement, marriage, adoption, childbirth, a dream fulfilled. Once a month: a day partying hard with up to ten friends, at least 10,000eb between you (probably attracts attention)."],
+                        ],
+                    },
+                },
+                {
+                    table: {
+                        head: ["Each month", "Humanity Loss", "Humanity Gain"],
+                        rows: [
+                            ["1d6", "Choosing a Kibble Lifestyle this month. Last month: a Non-Fresh Food/Good Prepak Lifestyle spent mostly in a major city (information overload); mostly sleeping in a Cube Hotel; working directly or indirectly for a Corp.", "Last month: meaningful time with at least one true friend; time with your family (found or otherwise); a week off just relaxing (no downtime activities, not healing HP or Critical Injuries); most of it outside the big cities without hardship."],
+                            ["2d6", "Last month: a loved one died and you haven't held a ceremony yet; Mortally Wounded once, or Seriously Wounded three or more times; imprisoned more than a week; starvation.", "Last month: a Fresh Food Lifestyle; mostly sleeping in a Corporate Conapt or better."],
+                            ["3d6", "Last month: trapped more than a week in a war zone (anywhere worse than a Combat Zone) or a long-term disaster area.", "Four or more Gain effects at once (not counting this one) while qualifying for fewer than three Loss effects: the good life."],
+                        ],
+                    },
+                },
                 { h3: "Therapy" },
                 { p: "Pay the listed cost, or a Medtech uses Medical Tech and buys only the materials (Biotechnica sells them). One full week doing nothing else, then a roll vs the DV; failure wastes the week and materials. Medtechs can't treat themselves." },
                 {
@@ -1448,7 +1596,7 @@ export const general: RefPage = {
                 { p: "Each piece of cyberware lowers your maximum Humanity by 2 (borgware by 4; cyberware with 0 Humanity Loss doesn't count).", muted: true },
                 { p: "Uninstall cyberware and put it back in later and you take its Humanity Loss **again**, except Chipware and Quick Change Mount arms. Reattaching a severed cyberlimb isn't reinstalling. (Core FAQ v1.3)", muted: true },
             ],
-            source: "Core Rulebook pp. 80, 229–232; reinstalling Core FAQ v1.3 p. 6",
+            source: "Core Rulebook pp. 80, 229–232; reinstalling Core FAQ v1.3 p. 6; Edgerunners Mission Kit pp. 26, 28–29 (Humanity Loss and Gain)",
         },
         {
             id: "maintenance",
@@ -1530,6 +1678,7 @@ export const general: RefPage = {
         "Core Rulebook pp. 219–232 (Trauma Team: wounds, healing, street drugs, therapy, cyberpsychosis)",
         "Core Rulebook pp. 342–347 (weapon quality, ammunition)",
         "Cyberpunk RED Core Rulebook FAQ v1.3 (roll table, ambushes, dodging, area attacks, Critical Injuries, reinstalling cyberware, skill specialties, repairs)",
+        "Edgerunners Mission Kit, rulebook pp. 2–15 (skills, checks, combat, wounds, facedowns), 19–24 (lifepath), 25–29 (the 2070s: Neuroports, Role Tweaks, expanded availability, Humanity Loss and Gain), 30–31 (Immunoblockers, Rebuilds, Improved Smart Ammunition), 35–36 (Neuroport); rules reference sheets",
         "Interface RED vol. 4 pp. 24–28 (Achievements and Loot Boxes), pp. 74–83 (Cyberfists of Fury)",
         "Interface RED vol. 5 pp. 4–12 (Breaking Your Stuff), pp. 63–67 (Did Someone Say Murder?)",
     ],

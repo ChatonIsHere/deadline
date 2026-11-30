@@ -4,7 +4,7 @@ export const fixer: RefPage = {
     slug: "fixer",
     title: "Fixer",
     eyebrow: "Cyberpunk RED · Operator",
-    blurb: "Operator by rank, the Haggle roll and its deals, what you can source, selling loot and the price categories, and running Night and Midnight Markets with the full generator tables.",
+    blurb: "Operator by rank with the Mission Kit's 2070s reach, the Haggle roll and its deals, what you (and other Roles) can source, selling loot and the price categories, running Night and Midnight Markets with the full generator tables, and Black Chrome's six ready-made markets.",
     sections: [
         {
             id: "ability",
@@ -15,24 +15,31 @@ export const fixer: RefPage = {
                 },
                 {
                     table: {
-                        head: ["Rank", "Contacts & clients", "Reach", "Haggle deal", "Grease"],
+                        head: ["Rank", "Contacts & clients", "Reach {warn|Mission Kit}", "Haggle deal", "Grease"],
                         rows: [
-                            ["1–2", "Local honcho, gang lord, neighbourhood leadership", "Cheap and Everyday items", "10% more or less than market price, buying or selling", "Your immediate neighbourhood, including all local gangs"],
-                            ["3–4", "City gang honcho, minor politician, Corp Exec, well-known local", "Up to Expensive", "Buy 5 or more of the same item, get one more free", "Get along well with 1 other culture in your area, plus one of its languages at Skill Level 4"],
-                            ["5–6", "Major City player, City politico, neighbourhood celebrity", "Still up to Expensive. Once a month, with other Fixers of your rank, set up a **Night Market**; at one you helped organise, up to Super Luxury","Push the pay per person for a Job up 20%", "Get along perfectly with 2 more cultures (3 in total), plus a language for each at Level 4"],
-                            ["7–8", "Local Corp president, mayor or City manager, local celebrity", "Up to Very Expensive", "A Luxury or Super Luxury item: half now, half in a month. Miss the second payment and nobody does this deal with you again.", "Blend in perfectly with 3 more cultures (6 in total), plus a language for each at Level 4"],
-                            ["9", "Divisional Corp head, state or City zone politico, well-known celebrity", "Up to Luxury. You can set up a **Midnight Market** inside your Night Market.", "20% more or less than market price, buying or selling", "Many cultures in your area, and Corporate and government agencies too"],
+                            ["1–2", "Local honcho, gang lord, neighbourhood leadership", "Up to Expensive", "10% more or less than market price, buying or selling", "Your immediate neighbourhood, including all local gangs"],
+                            ["3–4", "City gang honcho, minor politician, Corp Exec, well-known local", "Up to Expensive at 3; up to **Very Expensive** from 4", "Buy 5 or more of the same item, get one more free", "Get along well with 1 other culture in your area, plus one of its languages at Skill Level 4"],
+                            ["5–6", "Major City player, City politico, neighbourhood celebrity", "Up to Very Expensive. Once a month, with other Fixers of your rank, set up a **Night Market**; at one you helped organise, up to Super Luxury","Push the pay per person for a Job up 20%", "Get along perfectly with 2 more cultures (3 in total), plus a language for each at Level 4"],
+                            ["7–8", "Local Corp president, mayor or City manager, local celebrity", "Up to **Luxury**", "A Luxury or Super Luxury item: half now, half in a month. Miss the second payment and nobody does this deal with you again.", "Blend in perfectly with 3 more cultures (6 in total), plus a language for each at Level 4"],
+                            ["9", "Divisional Corp head, state or City zone politico, well-known celebrity", "Up to **Super Luxury**. You can set up a **Midnight Market** inside your Night Market.", "20% more or less than market price, buying or selling", "Many cultures in your area, and Corporate and government agencies too"],
                             ["10", "Major world leader, major Corporation head, world-famous celebrity", "Up to Super Luxury", "Double the pay per person for a Dangerous Job", "Almost any group, even tight ones: secret societies, cults, exclusive clubs"],
                         ],
                         num: [0],
                     },
                 },
                 {
-                    p: "Contacts: who you can reach for goods, favours or information (you still pay for them). Reach: the highest price category you can **always** source for clients, piece by piece, even when it's otherwise unavailable. Grease: blending in, knowing each group's language, codes and status marks. You get **one language per culture** you gain, each from that culture, at Level 4: never one you already have Levels in, never the same one twice. Rank 5–6's everyday Reach stays at Expensive (Core FAQ v1.3).",
+                    callout: "**2070s Role Tweak {warn|Mission Kit}**: Reach starts at Expensive from Operator Rank 1, Very Expensive at Rank 4, Luxury at Rank 7, Super Luxury at Rank 9. This is the table's rule. Night Markets (Rank 5) and Midnight Markets (Rank 9) are unchanged.",
+                },
+                {
+                    p: "Contacts: who you can reach for goods, favours or information (you still pay for them). Reach: the highest price category you can **always** source for clients, piece by piece, even when it's otherwise unavailable. Grease: blending in, knowing each group's language, codes and status marks. You get **one language per culture** you gain, each from that culture, at Level 4: never one you already have Levels in, never the same one twice.",
+                    muted: true,
+                },
+                {
+                    p: "Core Reach, for comparison: Rank 1–2 Cheap and Everyday; 3–6 up to Expensive (the FAQ confirms 5–6 stays at Expensive outside your own Night Market); 7–8 Very Expensive; 9 Luxury; 10 Super Luxury.",
                     muted: true,
                 },
             ],
-            source: "Core Rulebook pp. 38, 159–161; Reach and Grease Core FAQ v1.3 pp. 7, 9",
+            source: "Core Rulebook pp. 38, 159–161; Reach and Grease Core FAQ v1.3 pp. 7, 9; Reach Edgerunners Mission Kit p. 25 (2070s Role Tweaks)",
         },
         {
             id: "haggle",
@@ -67,25 +74,65 @@ export const fixer: RefPage = {
             title: "Finding gear",
             blocks: [
                 {
-                    p: "There's no roll to find an item in the Core Rulebook: within your Reach you **always** find a place to source it for a client, piece by piece. Above it you need a Night Market.",
+                    p: "There's no roll for a Fixer to find an item: within your Reach you **always** find a place to source it for a client, piece by piece. Above it you need a Night Market, or the 2070s manufacturer's markup.",
                 },
                 {
                     table: {
                         head: ["Who's buying", "Can get"],
                         rows: [
-                            ["No Fixer, no Night Market", "Up to Premium only. \"If it's Expensive and you don't know a Fixer, forget about getting it at all.\""],
-                            ["Operator 1–2", "Cheap and Everyday"],
-                            ["Operator 3–4", "Up to Expensive"],
-                            ["Operator 5–6", "Up to Expensive (500eb); anything, Super Luxury included, at a Night Market you helped set up"],
-                            ["Operator 7–8", "Up to Very Expensive"],
-                            ["Operator 9", "Up to Luxury"],
-                            ["Operator 10", "Up to Super Luxury"],
+                            ["No Fixer, no Night Market", "Up to Premium (100eb) off the shelf. Anything else: pay the manufacturer **double** (below). {warn|Mission Kit}"],
+                            ["Operator 1–3 {warn|Mission Kit}", "Up to Expensive"],
+                            ["Operator 4–6 {warn|Mission Kit}", "Up to Very Expensive; at Rank 5+, anything, Super Luxury included, at a Night Market you helped set up"],
+                            ["Operator 7–8 {warn|Mission Kit}", "Up to Luxury"],
+                            ["Operator 9–10 {warn|Mission Kit}", "Up to Super Luxury"],
+                            ["Exec, Media or Rockerboy, Rank 4+ {warn|Mission Kit}", "Up to Expensive, piece by piece"],
+                            ["Lawman, Rank 4+ {warn|Mission Kit}", "Expensive items for the job (weapons, armour, other gear the GM agrees to)"],
+                            ["Nomad, Moto 1+ {warn|Mission Kit}", "Every Vehicle and Vehicle Upgrade, whatever its price"],
                             ["At a Night Market you didn't set up", "Any price category, for a short time, but only what the [generator](#nightmarket) put on the shelves. Fixer or not, you're just a customer."],
                         ],
                     },
                 },
                 {
-                    p: "The FAQ puts it in eb: no Fixer, 100eb or less (from a vendit or a street stall); Operator 3, 500eb; 7, 1,000eb; 9, 5,000eb; 10, anything. One-of-a-kind items need a Midnight Market. (Core FAQ v1.3)",
+                    cards: [
+                        {
+                            title: "Expanded availability {warn|Mission Kit}",
+                            tone: "ok",
+                            blocks: [
+                                { p: "Need something beyond your reach? Skip the Fixer and the Night Market and buy it from the manufacturer or a licensed dealer at **double the cost**. Not for custom-made or one-of-a-kind items, or anything the GM rules out. Nobody, Fixer or Exec, will ever buy it back from you at that price." },
+                            ],
+                        },
+                        {
+                            title: "Finding a Fixer or Tech {pill|BC}",
+                            blocks: [
+                                { p: "No Fixer handy? Make a **Streetwise** Check to find one who can get the item, or a Tech who can build it: DV by its price (table below). Or ask one you already know from your Lifepath or past jobs: the GM decides whether they can get it and have the time." },
+                            ],
+                        },
+                        {
+                            title: "Fixers aren't shops {pill|BC}",
+                            tone: "note",
+                            blocks: [
+                                { p: "In theory any Fixer can get anything; most specialise and stay in their lane. They're people, not stores: it can take a meeting, a month's wait, and a cut on top (Black Chrome's example Fixer adds a 100eb \"processing fee\" and wins the Facedown when the buyer objects)." },
+                            ],
+                        },
+                    ],
+                },
+                {
+                    table: {
+                        head: ["Item cost {pill|BC}", "Streetwise DV"],
+                        rows: [
+                            ["500eb (Expensive)", "DV15"],
+                            ["1,000eb (Very Expensive)", "DV17"],
+                            ["5,000eb (Luxury)", "DV21"],
+                            ["10,000eb+ (Super Luxury)", "DV24"],
+                        ],
+                    },
+                },
+                {
+                    p: "Black Chrome's DVs are guidelines: the GM decides whether an item fits the campaign and whether it comes easily, as a plot point, or as a mission of its own. Its example has a non-Fixer limited to 100eb items pass `DV17 Streetwise` to find a Fixer for a 1,000eb gun.",
+                    muted: true,
+                },
+                {
+                    p: "Core and FAQ, for comparison: without a Fixer, 100eb or less (a vendit or a street stall) and \"if it's Expensive and you don't know a Fixer, forget about getting it at all\"; Operator 3, 500eb; 7, 1,000eb; 9, 5,000eb; 10, anything; only Fixers source items. One-of-a-kind items need a Midnight Market. (Core FAQ v1.3)",
                     muted: true,
                 },
                 {
@@ -111,7 +158,7 @@ export const fixer: RefPage = {
                     ],
                 },
             ],
-            source: "Core Rulebook pp. 139, 159–161, 217–218, 337, 385; Core FAQ v1.3 pp. 6–7",
+            source: "Core Rulebook pp. 139, 159–161, 217–218, 337, 385; Core FAQ v1.3 pp. 6–7; Edgerunners Mission Kit pp. 25–26 (Role Tweaks, Expanded Availability); Black Chrome pp. 125–129 (Economics 101)",
         },
         {
             id: "selling",
@@ -257,8 +304,11 @@ export const fixer: RefPage = {
                     p: "Clothing styles carry no single price: each piece (top, jacket, footwear…) is priced by style in the Appendix. Everything sold at a Night Market is listed in the Night Market Appendix from p. 340.",
                     muted: true,
                 },
+                {
+                    callout: "**Black Chrome {pill|BC}** doesn't replace this generator or add new tables to it. It adds six ready-made Night Markets with their own Fixers, venues, invitations and stock themes: use one as is, or roll its shelves here within its theme. See [Six Night Markets](#markets).",
+                },
             ],
-            source: "Core Rulebook pp. 337–340",
+            source: "Core Rulebook pp. 337–340; Black Chrome pp. 131–155",
         },
         {
             id: "midnight",
@@ -290,6 +340,53 @@ export const fixer: RefPage = {
                 },
             ],
             source: "Core Rulebook pp. 161, 340",
+        },
+        {
+            id: "markets",
+            title: "Six Night Markets {pill|BC}",
+            blocks: [
+                { p: "Black Chrome's ready-made markets around Night City (2045 districts). Each lists who runs it, how you get in, and whether **your** Fixer can sell there." },
+                {
+                    table: {
+                        head: ["Market", "Where and when", "Run by", "Sells", "Getting an invite", "Fixers selling there"],
+                        rows: [
+                            ["3-Piece's Joint {pill|BC}", "Third floor above Short Circuit (Night City's top Tech and Netrunner bar), Little Europe, edge of the Hot Zone. Monthly, on a random schedule.", "3-Piece (Operator 5, Media Credibility 2), with his husband Brain and daughter Bug", "Tech: parts, cyberdecks, cyberdeck hardware, programs. Selection changes monthly; quality is high, nothing sold broken or incomplete unless you want it. Stalls also hold cyberfingers, weapons, fashion, cyberware. He'll trade lower-end items for favours, information and services.", "Be a Short Circuit regular until 3-Piece or Brain knows you, or someone they trust vouches. Really, Bug decides: she spots narcs, Corp plants and turncoats.", "No other Fixers set up shop. He may take pieces on commission if Brain or Bug ask."],
+                            ["Woodchipper's Block Party {pill|BC}", "A cul-de-sac in Santo Domingo by Woodchipper's garage, outdoors with live music. About every other month, depending on Nomad movements and the weather (blood rain spoils it).", "Woodchipper (Operator 5, Nomad Moto 4), the Aldecaldos' inter-Nomad mediator and the city's top Nomad gunrunner", "Guns to every guest; vehicles only to the vetted Fixers who sponsor it; outdoor living gear and ammunition. Also linear frames, cyberware and fashion; a trusted place for your first Internal Linear Frame. And the street corn.", "A Nomad in good standing with the Aldecaldo, Jode or Thelas Nations gets in with up to four guests. Anyone else earns it by helping one of them.", "Sponsor a market (**Operator 5+**): a booth, entry for you and your friends, and face time with Woodchipper."],
+                            ["Molly Anderson's Market {pill|BC}", "A hardened underground car park under a toppled high-rise in the Old Combat Zone, south of Old Japantown. One way in or out. Monthly, when the zone's been quiet enough.", "Molly Anderson (Operator 6), head of the Anderson Family gang", "A bit of everything, mostly salvaged from the dead: second-hand cyberware (refurbished cyberlimbs), touched-up guns and armour, music, security gear, vehicles, junk.", "Through Molly. An Anderson vouching is a near guarantee; Reputation in the Old Combat Zone or Old Japantown helps; volunteer a guard shift on a salvage run. Look like trouble and you'll have to prove yourself.", "Only Fixers of **lower Operator Rank than Molly** who've built her trust, and they follow her security rules."],
+                            ["Mister K's Midnight Market {pill|BC}", "Two floors above the Atlantis nightclub, The Glen. Quarterly, no fixed dates: when he has items worth it.", "Mister Kernighan (Operator 9), Night City's premier Fixer", "An auction of unique Super Luxury pieces worth **10,000eb+** (high-end vehicles, lost artworks, prototype tech). Luxury vendors rent pop-ups: restaurant, drone pets, kimonos, an art gallery, a club; also fashion and armour, weapons, vehicles.", "100 invitations by courier, to the worthy, interesting or rich. An invitation can be sold, gifted or stolen; bearers bring guests, within what the door guards find reasonable. Bribes don't work.", "Only if you bring something unique to the auction; few do below **Operator 8**. Prestigious vendors rent space cheaply."],
+                            ["Ms. Mynah's Night Market {pill|BC}", "Minimallism, an abandoned mall in Rancho Coronado among Reclaimer gardens (the whole complex is the RC Night Market). One day a month, **always the 5th**.", "Ms. Mynah (Operator 6)", "Curated stalls: food, drink, goods and services. Custom tailoring: an automated booth measures you, vendors fabricate, you shop while you wait, then a final fitting. Ready-to-wear fashion, fashion and armour, weapons, more.", "500 customers a month get a passcode by Zchat (a Ziggurat app). Show it at the door; no passcode, no entry.", "Any Operator Rank, if she thinks you're worthy and can offer something exceptional. Court her slowly: be courteous, bring gifts, prove you're trustworthy."],
+                            ["Rex Royale's Casino {pill|BC}", "A different basement of an abandoned building each time, usually north of the Little China–Upper Marina line, near One Block. Roughly monthly; sooner after a big shipment. **Dress code**: suit or cocktail dress.", "Rex Royale (Operator 8), who runs a protection racket in One Block", "Body armour and weapons, the gaudier the better (cyberware, longarms, armour, other gear, handguns); other goods now and then. Rumour says beat him at a game of chance for a discount; he takes winnings in favours.", "Hand-picked: a signed playing card from his marked deck, usually handed over in person. **52** per market; bring a guest or two.", "**Operator 4+** can run a table and sell their own wares. He favours poker buddies. To win a table, don't win the game."],
+                        ],
+                    },
+                },
+                {
+                    cards: [
+                        {
+                            title: "Security",
+                            tone: "threat",
+                            blocks: [
+                                {
+                                    list: [
+                                        "**3-Piece**: Netrunner-run Zhirafa drones; Demon-watched cameras, biometric locks, stun panels and a sleeping-gas lift on the private floor.",
+                                        "**Woodchipper**: the Aldecaldo Lobos, in the crowd, on the roofs and on bikes round the block.",
+                                        "**Molly**: only Andersons carry weapons; pat-down at the door and a turret on the entrance. Look like a weapon and an Anderson with a Microwaver shadows you; tip your escort or don't come back.",
+                                        "**Mister K**: Danger Gal on retainer; armed guards and undercover detectives.",
+                                        "**Ms. Mynah**: polite, vetted Edgerunners who owe her or take outfits as pay; gates keep shoppers out of the farms.",
+                                        "**Rex**: his own enforcers, wearing the wares, led by the Solo Grant Jung (\"Royal\").",
+                                    ],
+                                },
+                            ],
+                        },
+                        {
+                            title: "Other places to get stuff",
+                            tone: "note",
+                            blocks: [{ p: "For 100eb and under, there are shops: Oasis, Hundred Under Haven, Great River drone delivery, bodegas, vendits, Day Markets, pop-ups. [Where to shop](/reference/living#shopping)" }],
+                        },
+                    ],
+                },
+                { p: "Full stat blocks and maps for each Fixer and venue are in Black Chrome. The book spells the Midnight Market's host both Kernaghan and Kernighan.", muted: true },
+            ],
+            source: "Black Chrome pp. 131–155 (Night Markets)",
         },
         {
             id: "hustle",
@@ -364,5 +461,7 @@ export const fixer: RefPage = {
         "Core Rulebook pp. 381, 384 (Jobs, the Hustle), pp. 390–392 (teams), pp. 217–218 (buying NET Architectures), p. 139 (Streetwise, Trading)",
         "Cyberpunk RED Core Rulebook FAQ v1.3, pp. 6–9 (what you can source, Night Markets, selling loot, Grease languages)",
         "Interface RED vol. 5 p. 5 (Breaking Your Stuff), p. 108 (Solo of Fortune 2045)",
+        "Edgerunners Mission Kit pp. 25–26 (2070s Role Tweaks, Expanded Availability)",
+        "Black Chrome pp. 125–130 (Economics 101), pp. 131–156 (Night Markets)",
     ],
 };

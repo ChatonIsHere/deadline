@@ -1,6 +1,6 @@
 import type { RefPage } from './types';
 
-// Everything a player buys that isn't a weapon, armour, cyberware or a vehicle. Core Rulebook plus Interface RED.
+// Everything a player buys that isn't a weapon, armour, cyberware or a vehicle. Core Rulebook, Interface RED, Black Chrome and the Edgerunners Mission Kit.
 export const gear: RefPage = {
     slug: "gear",
     title: "Gear",
@@ -25,6 +25,15 @@ export const gear: RefPage = {
                         {
                             title: "What's in the bag",
                             blocks: [{ p: "A typical outfit: inflatable bed, Agent, a pocket of Memory Chips, a deck for Netrunners, a Techtool, portable food, personal effects, all in a shoulder bag or duffel." }],
+                        },
+                        {
+                            title: "Buying direct {warn|Mission Kit}",
+                            tone: "ok",
+                            blocks: [{ p: "Need something you can't reach? Skip the Fixer or Night Market and buy it from the maker or a licensed dealer at **double the price**, unless it's custom-made, one of a kind, or the GM rules it out. Nobody will pay you that price if you resell it. The 2070s Role Tweaks also let Fixers, Execs, Medias, Rockerboys, Lawmen and Nomads source pricier items: see their role pages." }],
+                        },
+                        {
+                            title: "Night Markets and CBK {pill|BC}",
+                            blocks: [{ p: "Black Chrome's items can turn up at a Night Market alongside the Core's (the GM rolls or picks the stock, Core p. 338). The free **CBK** app on your Agent lists what a market sells and where, and lets you buy from anywhere inside it; collect by showing the receipt. Few Fixers give refunds." }],
                         },
                     ],
                 },
@@ -52,9 +61,9 @@ export const gear: RefPage = {
         {
             id: "gear",
             title: "General gear",
-            source: "Core Rulebook pp. 100–101, 351–355; errata v1.25 (Linear Frames, Techtool); Interface RED vol. 4 “12 Days of Gearmas” pp. 65–71; vol. 5 “12 Days of REDmas” pp. 97–104",
+            source: "Core Rulebook pp. 100–101, 351–355; errata v1.25 (Linear Frames, Techtool); Interface RED vol. 4 “12 Days of Gearmas” pp. 65–71; vol. 5 “12 Days of REDmas” pp. 97–104; Black Chrome pp. 38–50, 56, 124; Edgerunners Mission Kit rulebook p. 26",
             blocks: [
-                { p: "Price categories: Cheap 10eb, Everyday 20eb, Costly 50eb, Premium 100eb, Expensive 500eb, Very Expensive 1,000eb, Luxury 5,000eb, Super Luxury 10,000eb+. Without a Fixer or a Night Market you can only buy up to Premium (Core p. 385)." },
+                { p: "Price categories: Cheap 10eb, Everyday 20eb, Costly 50eb, Premium 100eb, Expensive 500eb, Very Expensive 1,000eb, Luxury 5,000eb, Super Luxury 10,000eb+. Without a Fixer or a Night Market you can only buy up to Premium (Core p. 385), or pay double to buy direct {warn|Mission Kit} (see [Your outfit](#outfit))." },
                 { h3: "Comms & electronics" },
                 {
                     table: {
@@ -73,6 +82,7 @@ export const gear: RefPage = {
                             ["CyberDude Smart Glove {pill|IR5}", "750eb (Expensive)", "Fingerless glove with a Subdermal Grip and 2 slots for Cyberarm or Cyberlimb options (same cost to install as in a cyberarm). On or off is an Action. Non-finger options in the hand beneath are blocked; finger cyberware still works. Can't be concealed."],
                             ["Dynalar Xtra-Dex Smart Glove {pill|IR4}", "1,000eb (V. Expensive)", "2 Cyberarm/Cyberlimb option slots and counts as a Modular Finger Cyberhand for up to 5 Cyberfingers. Works only while connected by Interface Plugs. On or off (with plugging in) is an Action. Options in the arm beneath are blocked. Can't be concealed."],
                             ["MiniMag Speakers {pill|IR4}", "50eb (Costly)", "Inch-wide magnetic wireless speaker linked to an Agent within 100 m."],
+                            ["WorldSat Aerial Sphere {pill|BC}", "1,000eb (V. Expensive)", "Tethered balloon that reaches a comms tower: a CitiNet connection within 50 miles (80 km) of one, or of another connected Sphere. Use it within 100 m of the control unit. 1 hour to set up, 1 hour to take down before moving. Cut the wire (10 HP) and it's Destroyed Beyond Repair."],
                         ],
                     },
                 },
@@ -93,6 +103,11 @@ export const gear: RefPage = {
                             ["Handcuffs", "50eb (Costly)", "Restraints; broken easily by BODY over 10."],
                             ["Ion Cuffs {pill|IR4}", "500eb (Expensive)", "Non-hardened options in a non-hardened cyberlimb they bind stop working until removed. Broken easily by BODY 13 or more."],
                             ["Lock Picking Set", "20eb (Everyday)", "Pouch of tools for mechanical locks."],
+                            ["ChipVault by SecSystems {pill|BC}", "100eb (Premium)", "Floating, EMP-shielded case for up to 8 pieces of Chipware: EMP effects (Microwaver pulses) can't knock them out. Biometric lock: DV17 Electronics/Security Tech without the key, but its exposed hinge gives way to DV10 Pick Lock."],
+                            ["Streetcase by SecSystems {pill|BC}", "500eb (Expensive)", "Briefcase. Outside holster for a Heavy Pistol: drawing it takes no Action (or holds a ModFire 10x in Heavy Pistol mode with all its parts). Inside: a laptop, the included ChipVault and an included Smoke Grenade. Action, holding the handle: drop the Smoke Grenade at your feet and set it off."],
+                            ["RapiDeploy Sheath {pill|BC}", "500eb (Expensive)", "Wrist or centre-back sheath for a pistol or Light Melee Weapon: **+2 Conceal/Reveal Object** to hide a weapon that can already be concealed. Destroyed Beyond Repair only Destroys it; merely Destroyed leaves it unscathed."],
+                            ["Doberman 500 Marking Scent {pill|BC}", "50eb (Costly) for 12", "Air Pistol ammo: no damage, marks the target with a scent for 24 hours (only alcohol washes it off). Doberman 500 drones get **+4** to track them; bloodhounds and Olfactory Boost **+2**."],
+                            ["KTech Doberman 500 {pill|BC}", "5,000eb (Luxury)", "Four-legged guard drone that can't be countered. See [Drones](/reference/vehicles#drones)."],
                         ],
                     },
                 },
@@ -113,6 +128,10 @@ export const gear: RefPage = {
                             ["SkidRow PackShield {pill|IR4}", "100eb (Premium)", "Businesswear-looking backpack (a carryall) that unfolds into a Bulletproof Shield (10 HP) held in a hand. No protection while worn. Can't go in a Popup Shield."],
                             ["Linear Frame Sigma (external)", "1,000eb (V. Expensive)", "Powered exoskeleton: **BODY 12** while plugged in (no higher than 12). Doesn't change HP or Death Save. Needs 1 Interface Plug installation. Implanted frames are [Cyberware](/reference/cyberware)."],
                             ["Linear Frame Beta (external)", "5,000eb (Luxury)", "**BODY 14** while plugged in (no higher than 14). Doesn't change HP or Death Save. Needs 2 Interface Plug installations."],
+                            ["Zetatech Porta-Printer {pill|BC}", "1,000eb (V. Expensive)", "Backpack 3D printer: a Tech can use Upgrade and Fabrication Expertise anywhere, given tools for the assembly afterwards."],
+                            ["Jeeves Executive Garment Bag {pill|BC}", "1,000eb (V. Expensive)", "Cleans and repairs one Damaged or Destroyed (not Beyond Repair) piece of Fashion, Body Armor or Head Armor at a time, to full SP. Not Luxury or Super Luxury items. Time by its price: Cheap/Everyday 1 hour, Costly 6 hours, Premium 1 day, Expensive 1 week, Very Expensive 2 weeks."],
+                            ["Petrochem Nitro Ultra9 {pill|BC}", "100eb (Premium)", "Action: pour into a vehicle's CHOOH2 tank to refill it. For 24 hours its Combat MOVE is **+5** (top speed unchanged), but a ram that would deal it `6d6` deals `12d6` instead."],
+                            ["SovOil Lubricant {pill|BC}", "10eb (Cheap)", "Medical, personal or industrial lubricant, all in identical cans. No rules."],
                         ],
                     },
                 },
@@ -152,6 +171,13 @@ export const gear: RefPage = {
                             ["Food Stick", "10eb (Cheap)", "One awful meal in bar form."],
                             ["MRE", "10eb (Cheap)", "Self-heating meal; add water, hot in 2 minutes."],
                             ["Personal CarePak", "20eb (Everyday)", "Toothbrush, wet-wipes, depilatory, comb."],
+                            ["S-I-C Shower-in-a-Can {pill|BC}", "10eb (Cheap)", "Disinfecting, deodorising spray foam; one use. No rules."],
+                            ["Everest VentureWare AirWell 50 {pill|BC}", "100eb (Premium)", "Solar water condenser: 0.5 litres per 5 hours, enough to survive on but not to quench your thirst."],
+                            ["Everest VentureWare One Touch Habitat {pill|BC}", "100eb (Premium)", "Self-pitching heated, air-conditioned tent (Action to deploy or pack). Protects from Exposure to Extreme Elements (Core p. 181). Counts as Sleeping in the Wilderness, or on the Street in a city; more than 2 inside is Being Crammed (Core p. 377)."],
+                            ["Mr. Biscuit Multi-Food Processor {pill|BC}", "500eb (Expensive)", "Turns any organic matter into foul wafers in 10 minutes. Up to 10 people live without paying for a Lifestyle in a place with an Outskirts Threat Rating; cities don't have enough organic material."],
+                            ["Hydrosubsidium Universal Aqualung {pill|BC}", "5,000eb (Luxury)", "Neck ring: breathe water within 10 m of the surface."],
+                            ["The Drink Master 3000 {pill|BC}", "1,000eb (V. Expensive)", "Rolling (or backpack) bar: 10 drinks of any kind, Smash included, then 100eb to refill."],
+                            ["Triti-Fizz {pill|BC}", "10eb (Cheap)", "Night City's favourite soft drink. No rules."],
                         ],
                     },
                 },
@@ -165,6 +191,10 @@ export const gear: RefPage = {
                             ["DPI Smartsticks {pill|IR4}", "500eb (Expensive)", "Drum on any surface: **+1 Play Instrument (Drums)**. Doesn't combine with other instrument bonuses."],
                             ["Pocket Amplifier", "50eb (Costly)", "Rechargeable; sound to 100 m for 6 hours; two instruments."],
                             ["Braindance Viewer", "1,000eb (V. Expensive)", "Experience braindance recordings: every sense and emotion of the subject."],
+                            ["KillStrom Banshee Microphone {pill|BC}", "1,000eb (V. Expensive)", "Wireless headset mic: **+2 Play Instrument (Singing)**. Doesn't combine with other instrument bonuses."],
+                            ["Laser Light Electric Guitar {pill|BC}", "1,000eb (V. Expensive)", "**+1 Play Instrument (Guitar)**, not combined with other instrument bonuses. Worn openly, counts as 1 Light Tattoo toward the +2 Wardrobe & Style for 3."],
+                            ["KillStrom Sonic Boom Amp {pill|BC}", "1,000eb (V. Expensive)", "Holding an instrument linked to it, Action: everyone within **10 m** of a connected speaker makes **DV15** Resist Torture/Drugs or suffers Damaged Ear for 1 minute (no Bonus Damage). Needs a live power outlet."],
+                            ["KillStrom Typhoid Speaker {pill|BC}", "500eb (Expensive)", "Hardwired speaker for the Sonic Boom Amp: its DV goes up by 1 and its range by 90 m. Needs a live power outlet."],
                         ],
                     },
                 },
@@ -185,7 +215,7 @@ export const gear: RefPage = {
         {
             id: "fashion",
             title: "Fashion & style",
-            source: "Core Rulebook pp. 102, 105, 139, 328, 352, 356; errata v1.25 (High Fashion jewelry); Interface RED vol. 3 “Collecting the Random” pp. 62–64; vol. 5 “All About Agents” p. 32",
+            source: "Core Rulebook pp. 102, 105, 139, 328, 352, 356; errata v1.25 (High Fashion jewelry); Interface RED vol. 3 “Collecting the Random” pp. 62–64; vol. 5 “All About Agents” p. 32; Black Chrome pp. 9, 28–37, 160",
             blocks: [
                 { p: "Prices in eb per piece. High Fashion jewelry is **5,000eb** (errata; the Night Market table's 50,000 is a misprint)." },
                 {
@@ -244,6 +274,7 @@ export const gear: RefPage = {
                                     list: [
                                         "Agent: **+2 Wardrobe & Style** while wearing what it suggests.",
                                         "Wyzard Merlyn wrist Agent: **+1 Wardrobe & Style** Checks while visibly worn. {pill|IR5}",
+                                        "Laser Light Street Jacket (worn) and Laser Light Electric Guitar (worn openly) each count as 1 Light Tattoo toward the 3 you need. {pill|BC}",
                                         "Fashionware such as Light Tattoos (3 or more), SuperChrome covering, or Chemskin with Techhair (+2 Personal Grooming): see [Cyberware](/reference/cyberware).",
                                     ],
                                 },
@@ -255,12 +286,32 @@ export const gear: RefPage = {
                         },
                     ],
                 },
+                { h3: "Black Chrome fashion {pill|BC}" },
+                {
+                    table: {
+                        head: ["Item", "Cost", "Effect"],
+                        rows: [
+                            ["Masetto Holo-Wear {pill|BC}", "1,000eb (V. Expensive)", "Ankle, neck, waist and wrist projectors make you look dressed in any outfit you own for it. One outfit free; more, of any style, 100eb (Premium) each, downloaded to your Agent in a minute. Action: switch outfit through a paired Agent. EMP, a Microwaver pulse or the like shuts it off for 1 minute. Bulky clothes or gear may poke through."],
+                            ["MechaMan Smart Glove {pill|BC}", "500eb (Expensive)", "Biker glove with a Subdermal Grip (still needs a Neural Link) and 1 slot for a Cyberarm or Cyberlimb option, bought and installed as in a cyberarm. On or off is an Action. Options in the hand beneath can't be used while it's on. Can't be concealed."],
+                        ],
+                    },
+                },
+                {
+                    cards: [
+                        {
+                            title: "Armour that passes for fashion {pill|BC}",
+                            blocks: [
+                                { p: "Armour **with the Appearance of** a Fashion counts as that style, and takes a **DV13 Wardrobe & Style** or **DV15 Perception** Check to recognise as armour. Black Chrome's: Dirk Combat Jacket (Leisurewear), Laser Light Street Jacket (Urban Flash), Executive Armor and Corporate Island (Businesswear), Montage Variable Clothing Line (Generic Chic or Gang Colors, switchable; extra patterns 20eb), Mimic Clothing Kit (armours a jacket or top you own, in its style). Stats: [Armour](/reference/weapons#armor)." },
+                            ],
+                        },
+                    ],
+                },
             ],
         },
         {
             id: "agents",
             title: "Agents {pill|IR5}",
-            source: "Core Rulebook p. 352; Core FAQ v1.3; Interface RED vol. 5 “All About Agents” pp. 23–33; vol. 3 “12 Days of Cybermas” p. 86",
+            source: "Core Rulebook p. 352; Core FAQ v1.3; Interface RED vol. 5 “All About Agents” pp. 23–33; vol. 3 “12 Days of Cybermas” p. 86; Black Chrome pp. 9, 11–14, 158; Edgerunners Mission Kit rulebook p. 36, sourcebook pp. 31–32",
             blocks: [
                 {
                     cards: [
@@ -288,6 +339,10 @@ export const gear: RefPage = {
                             blocks: [{ p: "Cyberaudio option. Audio output unless linked to a Chyron; spoken or subvocal commands; few accessories; still runs apps and uses AltLink. Many users carry a cheap external one for a screen." }],
                         },
                         {
+                            title: "Holophones {warn|Mission Kit}",
+                            blocks: [{ p: "In the 2070s your phone is the brain-controlled **holophone** in your [Neuroport](/reference/cyberware#neuroport): calls, texts, limited CitiNet, scheduling, the caller's face in your HUD. A handheld holophone (a second line, a burner) works the same but by voice. Night City calls and email are free on your plan; long distance goes by satellite and costs. No phone? Public dataterms charge by the minute. The Mission Kit gives holophones no price and no Skill bonus: the Agent's +2s are Core rules." }],
+                        },
+                        {
                             title: "Built-in accessories",
                             blocks: [{ p: "Cameras, flashlights, holo-projectors, even a rudimentary Medscanner on specialist models are usually worse than the standalone tool: buy the real thing for bonuses." }],
                         },
@@ -312,6 +367,7 @@ export const gear: RefPage = {
                     },
                 },
                 { h3: "Apps" },
+                { p: "Bought on the CitiNet or from a vendor. An app that **Requires CitiNet Access** does nothing without a working connection {pill|BC}." },
                 {
                     table: {
                         head: ["App", "Cost", "Effect"],
@@ -327,6 +383,11 @@ export const gear: RefPage = {
                             ["Elflines Online Elftracker", "50eb (Costly)", "Your elf's stats, trades and elfline chat."],
                             ["WatchBox", "50eb (Costly)", "Set the Agent in a room up to 20 × 20 m; 5 minutes to learn it. Then loud noise, bright light or movement by anyone not there before sets off an alarm while the Agent stays put. DV13 Stealth avoids it. Not on Internal Agents."],
                             ["Big SAAI", "100eb (Premium)", "Library Search bonus becomes **+3**. Quietly reports on you to Ziggurat."],
+                            ["Digital Gladiator {pill|BC}", "20eb (Everyday)", "Two Agents fight a duel to the death in a GM-designed arena, between Rank 4 Solos built by Complete Package (62 STAT points, 86 Skill points, 2,550eb, no explosives; Humanity above 0). Only stops if both players agree. Ammo and the winner reset afterwards. The loser's Agent is **Destroyed Beyond Repair**; on an Internal Agent they also suffer the **Brain Injury** Critical Injury."],
+                            ["4Tify {pill|BC}", "100eb (Premium)", "Useless for home security, but spend **5 minutes** within 1 m of a piece of cover scanning it and you get **+1d6** to the next damage you deal to that cover."],
+                            ["NCPD Crime Database {pill|BC}", "500eb (Expensive)", "Upload a photo; **1 hour** later it says if they're wanted, have bounties or a record (public NCPD records only). The NCPD keeps the photo and its metadata. Requires CitiNet access in Night City."],
+                            ["Trauma Team MedScan {pill|BC}", "20eb (Everyday)", "Requires CitiNet access. Pay a Remote Specialist **100eb** for up to 1 hour: **+1** to First Aid or Paramedic to Stabilize or Quick Fix. **500eb** for one 4-hour treatment, installation, bodysculpt or surgery: **+1** to that Medical Tech or Surgery Check. Free for Trauma Team Executive subscribers (misuse can get you cut off)."],
+                            ["Ziggurat City Database {pill|BC}", "100eb (Premium) per city", "**+1 Local Expert** Checks about that city's communities and neighbourhoods."],
                         ],
                     },
                 },
@@ -386,7 +447,7 @@ export const gear: RefPage = {
         {
             id: "drugs",
             title: "More drugs & poisons {pill|IR4}",
-            source: "Interface RED vol. 4 “Hornet's Pharmacy” pp. 3–8; Core Rulebook pp. 149, 227–229, 355; Core FAQ v1.3",
+            source: "Interface RED vol. 4 “Hornet's Pharmacy” pp. 3–8; Core Rulebook pp. 149, 227–229, 355; Core FAQ v1.3; Edgerunners Mission Kit rulebook p. 30 (Immunoblockers)",
             blocks: [
                 { p: "Core street drugs (Black Lace, Blue Glass, Boost, Smash, Synthcoke) and how doses and addiction work: [Street drugs](/reference/general#drugs) and [Medtech](/reference/medtech#drugs). On taking a dose, the Primary Effect applies; when it ends, `WILL + Resist Torture/Drugs + 1d10` vs the Secondary DV or suffer the Secondary Effect." },
                 {
@@ -397,6 +458,7 @@ export const gear: RefPage = {
                             ["Prime Time", "50eb (Costly)", "4 hours: 4d6 Humanity Loss on the dose, returned when it ends (can't take you below 0). COOL and WILL +2 (no extra HP). Emotions repressed.", "17", "1 Humanity Loss. Addicted: COOL −2 except while on it."],
                             ["Sixgun", "100eb (Premium)", "4 hours: MOVE and REF −2 (min 1). +2 Speed while Jacked In. Unsafe Jack Outs not caused by a Program count as safe. Once per Turn, take 1 Humanity Loss for +1 NET Action.", "17", "Addicted: −2 Speed while Jacked In except while on it."],
                             ["Timewarp", "100eb (Premium)", "1 minute: +3 to Initiative rolls; taken mid-fight, your current Initiative rises by 3.", "17", "Addicted: −2 to Initiative rolls except while on it."],
+                            ["Immunoblockers {warn|Mission Kit}", "100eb (Premium)", "Restores **2d6 Humanity**, never above the Maximum Humanity therapy allows (Core p. 229). Lasts a month, or less if a stressful moment ends it early (GM). The GM may require more doses the closer you are to 0 Humanity.", "21", "The Humanity gained is lost and you're at −2 to all Checks for 60 seconds (20 Rounds). Inject 2 more doses (an Action) within that time or take **4d6 Humanity Loss** at the end (doesn't lower Maximum Humanity). Going negative: Extreme Cyberpsychosis, the GM plays you (and may give +2 to any Check) until you're positive again. Not addictive."],
                         ],
                         num: [3],
                     },
@@ -706,21 +768,21 @@ export const gear: RefPage = {
                     },
                 },
                 { h3: "Mystery boxes" },
-                { p: "Weapons come fully loaded (GM picks the ammo). (BC) = from Black Chrome: without it, swap in something of equal value. Other DLC items are in this reference's other pages.", muted: true },
+                { p: "Weapons come fully loaded (GM picks the ammo). {pill|BC} = from Black Chrome: weapons and armour on [Weapons & armour](/reference/weapons), cyberware on [Cyberware](/reference/cyberware), the AirWell on [General gear](#gear). Other DLC items are in this reference's other pages.", muted: true },
                 {
                     table: {
                         head: ["1d10 Box", "1", "2", "3", "4", "5", "6"],
                         rows: [
                             ["1 Bound in rope", "Rope ×2 (60 m each)", "Virtuality Goggles", "Grapple Gun", "Vial of Poison", "Urban Flash Jewelry", "Cybermatrix Gang Jazzler (Cybermas)"],
-                            ["2 Chipped paint", "Teargas Grenade", "GunMart Smart Special (BC)", "Bicycle (Spinning Your Wheels)", "Flare Gun and a Road Flare (Woodchipper's Garage)", "Bulletproof Shield", "Militech Crusher (Gunmas)"],
-                            ["3 Dripping wet", "Smash ×5", "Airhypo loaded with Black Lace", "Bodyweight AutoInjector (Hornet's Pharmacy)", "Everest VentureWare AirWell 50 (BC)", "Poison Grenade", "T-R4 Detonator Fluid (BC)"],
-                            ["4 Freezing cold", "Bohemian Mirrorshades", "Street Viper Riding Suit (BC)", "Two Sponsored Cybereyes (BC)", "SkidRow Trench (BC)", "Airhypo loaded with Prime Time", "Laser Light Street Jacket (BC)"],
-                            ["5 Gift wrapped", "Binoculars", "Light Armorjack body", "Excellent Quality Medium Pistol", "Video Camera", "NeuTongue (Must Have Cyberware Deals)", "Reflex Co-Processor (BC)"],
-                            ["6 Lime green X", "Boxed copy of Elflines Online", "Two Disposable Cell Phones", "Modular Finger Cyberhand (BC)", "Leisurewear Jewelry", "Agent", "Smart Glasses"],
-                            ["7 Melted", "Scavenged Armor body (Black Chrome+)", "Incendiary Grenade", "Neo-Soviet Cyberarm (BC)", "Stolbovoy ST-5 Assault Rifle (Gunmas)", "Everest VentureWare SurvivalMaster (Black Chrome+)", "Flamethrower"],
-                            ["8 Lipstick kiss", "Light Melee Weapon", "Mr. Studd Sexual Implant", "Shuriken Tornado Grenade (BC)", "Asia Pop Footwear", "Two Businesswear Tops", "White Hornet Tanto (BC)"],
-                            ["9 Reeking of oil", "GunMart Bubba Buster (BC)", "Overlord Handcannon (BC)", "Nomad Leathers Footwear", "Poor Quality Sniper Rifle", "Sniping Scope", "Smartgun Link"],
-                            ["10 Signs of repair", "Utility Tomahawk (BC)", "Holo Projector Palm (Must Have Cyberware Deals)", "Techtool", "Audio Recorder", "Armor Piercing Grenade", "Techscanner Cyberware"],
+                            ["2 Chipped paint", "Teargas Grenade", "GunMart Smart Special {pill|BC}", "Bicycle (Spinning Your Wheels)", "Flare Gun and a Road Flare (Woodchipper's Garage)", "Bulletproof Shield", "Militech Crusher (Gunmas)"],
+                            ["3 Dripping wet", "Smash ×5", "Airhypo loaded with Black Lace", "Bodyweight AutoInjector (Hornet's Pharmacy)", "Everest VentureWare AirWell 50 {pill|BC}", "Poison Grenade", "T-R4 Detonator Fluid {pill|BC}"],
+                            ["4 Freezing cold", "Bohemian Mirrorshades", "Street Viper Riding Suit {pill|BC}", "Two Sponsored Cybereyes {pill|BC}", "SkidRow Trench {pill|BC}", "Airhypo loaded with Prime Time", "Laser Light Street Jacket {pill|BC}"],
+                            ["5 Gift wrapped", "Binoculars", "Light Armorjack body", "Excellent Quality Medium Pistol", "Video Camera", "NeuTongue (Must Have Cyberware Deals)", "Reflex Co-Processor {pill|BC}"],
+                            ["6 Lime green X", "Boxed copy of Elflines Online", "Two Disposable Cell Phones", "Modular Finger Cyberhand {pill|BC}", "Leisurewear Jewelry", "Agent", "Smart Glasses"],
+                            ["7 Melted", "Scavenged Armor body (Black Chrome+)", "Incendiary Grenade", "Neo-Soviet Cyberarm {pill|BC}", "Stolbovoy ST-5 Assault Rifle (Gunmas)", "Everest VentureWare SurvivalMaster (Black Chrome+)", "Flamethrower"],
+                            ["8 Lipstick kiss", "Light Melee Weapon", "Mr. Studd Sexual Implant", "Shuriken Tornado Grenade {pill|BC}", "Asia Pop Footwear", "Two Businesswear Tops", "White Hornet Tanto {pill|BC}"],
+                            ["9 Reeking of oil", "GunMart Bubba Buster {pill|BC}", "Overlord Handcannon {pill|BC}", "Nomad Leathers Footwear", "Poor Quality Sniper Rifle", "Sniping Scope", "Smartgun Link"],
+                            ["10 Signs of repair", "Utility Tomahawk {pill|BC}", "Holo Projector Palm (Must Have Cyberware Deals)", "Techtool", "Audio Recorder", "Armor Piercing Grenade", "Techscanner Cyberware"],
                         ],
                     },
                 },
@@ -733,5 +795,7 @@ export const gear: RefPage = {
         "Interface RED vol. 3: Salvaging Night City pp. 31–35; Collecting the Random pp. 62–64; 12 Days of Cybermas p. 86",
         "Interface RED vol. 4: Hornet's Pharmacy pp. 3–8; Achievements and Loot Boxes pp. 23–30; 12 Days of Gearmas pp. 65–71",
         "Interface RED vol. 5: Breaking Your Stuff pp. 3–12; All About Agents pp. 23–33; Your New Best Friend pp. 71–82; 12 Days of REDmas pp. 97–104",
+        "Black Chrome pp. 5–9 (Using Black Chrome, keywords), 11–14 (Apps), 27–38 (Fashion and Armor), 39–50 (General Goods and Gear), 56 and 124 (ads), 157–161 (Black Chrome Lists)",
+        "Edgerunners Mission Kit: rulebook pp. 26 (Expanded Availability), 30 (Immunoblockers), 36 (Neuroport holophone); sourcebook pp. 31–32 (Everyday Life)",
     ],
 };

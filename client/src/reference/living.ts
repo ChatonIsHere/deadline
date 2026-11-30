@@ -1,12 +1,12 @@
 import type { RefPage } from './types';
 
 // Between gigs: rent, food, fun, money, Improvement Points and the city itself.
-// Core Rulebook first; Interface RED, the FAQ and Night City 2045 rows are tagged.
+// Core Rulebook first; Interface RED, the FAQ, Night City 2045, Black Chrome and Mission Kit rows are tagged.
 export const living: RefPage = {
     slug: "living",
     title: "Living in Night City",
     eyebrow: "Cyberpunk RED · Between gigs",
-    blurb: "Rent and Lifestyle, housing, food, fun, getting the word, the street economy, the Hustle, Improvement Points, and Night City itself: districts, transit, licences, the law and the weather.",
+    blurb: "Rent and Lifestyle (and what it covers), monthly Humanity, housing, food, fun, getting the word, the street economy and where to shop, the Hustle, Improvement Points, and Night City itself in 2045 and the 2070s: districts, transit, licences, the law and the weather.",
     sections: [
         {
             id: "month",
@@ -55,8 +55,22 @@ export const living: RefPage = {
                 },
                 { p: "A Netrunner's or Tech's Workspace isn't Housing. Sleeping in one that isn't part of your Housing counts as sleeping in a vehicle.", muted: true },
                 { p: "The campaign's own living table, downtime and crew HQ: [Crew HQ & downtime](/reference/crew).", muted: true },
+                { h3: "Humanity at the start of the month {warn|Mission Kit}" },
+                { p: "After you pay your Lifestyle, roll Humanity Loss and Humanity Gain for every long-term effect you qualify for, at the same time. Therapy's Maximum Humanity limits still apply. Incidents (torture, a first kill, saving a life, a night out…) are in [Humanity](/reference/general#humanity)." },
+                {
+                    table: {
+                        head: ["Roll", "Humanity Loss: you…", "Humanity Gain: you…"],
+                        rows: [
+                            ["1d6", "Chose a **Kibble** Lifestyle this month · lived below Good Prepak/Fresh Food last month, mostly in a major city (information overload) · slept mostly in a **Cube Hotel** last month · worked directly or indirectly for a Corp last month", "Have a true friend and spent real time with them last month · saw your family (found or otherwise) last month · took a week off just relaxing (no downtime activities, not healing HP or Critical Injuries) · spent most of last month outside major cities without environmental or lifestyle hardship"],
+                            ["2d6", "Lost a loved one last month and haven't held a ceremony · were Mortally Wounded once, or Seriously Wounded three or more times, last month · were imprisoned more than a week · starved", "Lived a **Fresh Food** Lifestyle last month · slept mostly in a **Corporate Conapt or better** last month"],
+                            ["3d6", "Were trapped more than a week in a war zone (worse than a Combat Zone) or a long-term disaster area", "Qualified for four or more other Gain effects at once while qualifying for fewer than three Loss effects: the good life"],
+                        ],
+                        num: [0],
+                    },
+                },
+                { p: "The Mission Kit's update to Core Mental Trauma. Core alone has no monthly Humanity effects. The book prints \"Non-Fresh Food/Good Prepak\": read as any Lifestyle below those two.", muted: true },
             ],
-            source: "Core Rulebook pp. 59, 105, 319–321, 377; FAQ v1.3 p. 6; Night City 2045 p. 24",
+            source: "Core Rulebook pp. 59, 105, 319–321, 377; FAQ v1.3 p. 6; Night City 2045 p. 24; Edgerunners Mission Kit pp. 28–29 (Humanity Loss and Gain)",
         },
         {
             id: "lifestyle",
@@ -74,11 +88,28 @@ export const living: RefPage = {
                         num: [1],
                     },
                 },
+                { h3: "What the payment covers {pill|BC}" },
+                {
+                    table: {
+                        head: ["Lifestyle", "Meals a day", "Agent, calls and messages", "Entertainment", "Getting around"],
+                        rows: [
+                            ["Kibble {pill|BC}", "2 Kibble", "Agent account: Data Pool, calls, texts", "Once a month: a 20eb (Everyday) outing", "Bus and subway pass. Once a month, a taxi to or from a Moderate, Corporate or Executive Threat Level area."],
+                            ["Generic Prepak {pill|BC}", "1 Kibble, 2 Generic Prepak", "As Kibble, plus a text to another city once a week", "Once a week: 20eb", "Pass. Once a week, a taxi (to or from Moderate, Corporate or Executive)."],
+                            ["Good Prepak {pill|BC}", "1 Generic Prepak, 2 Good Prepak", "Text another city once a day; a 10-minute voice call to another city once a week", "Once a day: 20eb. Once a month: 100eb (Premium)", "Pass. Once a day, a taxi (to or from Moderate, Corporate or Executive). Once a month, rent a Compact Groundcar for 24 hours."],
+                            ["Fresh Food {pill|BC}", "1 Good Prepak, 2 Fresh Food", "Text another city whenever you like; a 10-minute voice call to another city once a day; a 10-minute video call once a week", "Once a day: 50eb (Costly). Once a week: 100eb. Once a month: 500eb (Expensive)", "Pass. Once a day, a taxi anywhere in the city. Once a week, rent a Compact Groundcar for 24 hours."],
+                        ],
+                    },
+                },
+                { p: "One payment covers all of it; anything beyond comes out of your pocket. The perks add up to more than the price on purpose: bulk buying, service contracts and class discounts. They assume you play nice: wreck the rented Compact Groundcar and they won't rent you one next month. This is Black Chrome's breakdown of the Core Lifestyles above; where Core's \"going out\" is vaguer (a good bar every weekend), use these allowances.", muted: true },
                 {
                     cards: [
                         {
                             title: "Kibble",
-                            blocks: [{ p: "Kelp, plankton and soy. Covers most nutritional needs; tastes like its name. Over half the city eats it at least once a day. Corps hand it to labourers and dock the pay." }],
+                            blocks: [{ p: "Kelp, plankton and soy. Covers most nutritional needs; tastes like its name. Over half the city eats it at least once a day. Corps hand it to labourers and dock the pay. By the 2070s only the truly desperate eat it, and choosing a Kibble Lifestyle costs `1d6` Humanity a month. {warn|Mission Kit}" }],
+                        },
+                        {
+                            title: "Scop {warn|Mission Kit}",
+                            blocks: [{ p: "The 2070s diet: worm protein farmed in Biotechnica Flats, ground to paste and moulded, flavoured and dyed to look like meat, with algae-and-soy veg and vat cheese. Cloned fruit and lab-grown meat exist; real food is a luxury for the rich." }],
                         },
                         {
                             title: "Prepak",
@@ -118,7 +149,7 @@ export const living: RefPage = {
                 },
                 { p: "Restaurant meals and bar drinks are under [Fun and services](#services).", muted: true },
             ],
-            source: "Core Rulebook pp. 328–329, 331, 338–339, 351, 377; Night City 2045 p. 14; Interface RED vol. 2 p. 37",
+            source: "Core Rulebook pp. 328–329, 331, 338–339, 351, 377; Black Chrome p. 130 (Lifestyles in Detail); Edgerunners Mission Kit p. 29 and Edgerunner's Handbook pp. 29–30; Night City 2045 p. 14; Interface RED vol. 2 p. 37",
         },
         {
             id: "housing",
@@ -144,6 +175,9 @@ export const living: RefPage = {
                     },
                 },
                 { p: "Zones are Threat Ratings: see [Districts](#districts) for which district is which.", muted: true },
+                {
+                    callout: "**In the 2070s {warn|Mission Kit}**: the poor live on the lower floors of megabuildings (shared bathroom, a lock on the door) or in trailer camps outside the city; middle floors have apartments with their own bathrooms, some with only wall-mounted vending machines for a kitchen. Corps subsidise flats for middle managers and small homes in Rancho Coronado for factory staff. The rich live on skyscraper top floors or in houses in Charter Hill and North Oak. The Mission Kit gives no rents, so the prices above stand. Sleeping mostly in a Cube Hotel costs `1d6` Humanity a month; a Corporate Conapt or better gains `2d6` ([start of the month](#month)).",
+                },
                 { h3: "Sleep" },
                 {
                     cards: [
@@ -224,7 +258,7 @@ export const living: RefPage = {
                 },
                 { p: "Flavour, no rules: Cubeland by the Sea and Playhouse get half-price weekday entry to Playland by the Sea; the Unnamed Cube Hotel evicts with ceiling water jets. Interface RED vol. 4 places Dock 14 in South Night City in its text and in the Port in its table.", muted: true },
             ],
-            source: "Core Rulebook pp. 59, 377–380; Interface RED vol. 2 \"Cargo Containers & Cube Hotels\" pp. 33–37; vol. 4 \"Corporate Conapts & Studio Apartments\" pp. 45–53",
+            source: "Core Rulebook pp. 59, 377–380; Interface RED vol. 2 \"Cargo Containers & Cube Hotels\" pp. 33–37; vol. 4 \"Corporate Conapts & Studio Apartments\" pp. 45–53; Edgerunners Mission Kit pp. 28–29, Edgerunner's Handbook p. 29",
         },
         {
             id: "services",
@@ -454,7 +488,11 @@ export const living: RefPage = {
                     cards: [
                         {
                             title: "Buying",
-                            blocks: [{ p: "Without a Fixer or a Night Market you can only buy items up to **Premium (100eb)**. Only a Fixer gets things cheaper. What a Fixer can source by Operator Rank: [Fixer](/reference/fixer#sourcing)." }],
+                            blocks: [{ p: "Without a Fixer or a Night Market you can buy off the shelf up to **Premium (100eb)**. Beyond that, find a Fixer (`Streetwise`, DV15 for a 500eb item up to DV24 for 10,000eb+ {pill|BC}) or pay the manufacturer **double** {warn|Mission Kit}. Only a Fixer gets things cheaper. Who can source what: [Fixer](/reference/fixer#sourcing)." }],
+                        },
+                        {
+                            title: "Commission a Tech {pill|BC}",
+                            blocks: [{ p: "Skip the Fixer and have a Tech build it with Maker. You supply the materials, it takes time and can fail, and you'll likely owe a favour; but the relationship is yours, not the Fixer's. [Tech](/reference/tech)" }],
                         },
                         {
                             title: "Selling {pill|FAQ}",
@@ -480,7 +518,30 @@ export const living: RefPage = {
                     ],
                 },
             ],
-            source: "Core Rulebook pp. 333–338, 381, 385; FAQ v1.3 pp. 6–7; Night City 2045 pp. 23–25",
+            source: "Core Rulebook pp. 333–338, 381, 385; FAQ v1.3 pp. 6–7; Night City 2045 pp. 23–25; Black Chrome pp. 125–129; Edgerunners Mission Kit p. 26",
+        },
+        {
+            id: "shopping",
+            title: "Where to shop {pill|BC}",
+            blocks: [
+                { p: "Under 100eb (Premium) you don't need a Fixer: there are shops, even in the Time of the Red. Supply chains can't carry big chains, but these get by." },
+                {
+                    table: {
+                        head: ["Place", "What it is"],
+                        rows: [
+                            ["Oasis", "Continental Brands' convenience supermarkets, aiming to be the only source of food and daily essentials. Only Continental Brands and allied Corp products (Militech Urban Avenger ammo, SovOil toothbrushes), but one Oasis covers almost any daily need."],
+                            ["Hundred Under Haven", "The \"Euro Shop\": a small Petrochem chain across the Pacifica Confederation and Texas Free State. Ever-changing cheap plastic stock, everything under 100eb."],
+                            ["Great River", "Ziggurat's pilot program: order and pay over the CitiNet, a Transporter drone delivers within the hour. Only reaches parts of the rebuilding urban centres."],
+                            ["Bodegas", "Locally owned corner markets smaller than a Corp's living room, with a random, changing mix of food and goods, often Nomad-imported brands. The alternative to Oasis."],
+                            ["Vendits", "Flamethrower-protected vending machines. Plazas of them make mini-malls in nicer areas; one or two run by local powers in rough ones. Venditmobiles tour the neighbourhoods playing chiptune."],
+                            ["Day Markets", "The flip side of Night Markets: stable community bazaars of stalls and blankets selling what Oasis doesn't bother with, from second-hand music chips to recycled-plastic blankets."],
+                            ["Pop-ups", "Corps, factories or Fixers rent empty shopfronts to dump surplus for a few days, then vanish. Militech Urban Avenger ammo stores in Watson, Everest VentureWare survival huts in Santo Domingo, Nu-Tek's Ghostglobe Halloween in Little Europe."],
+                        ],
+                    },
+                },
+                { p: "Above 100eb you need a Fixer, a Tech, a Night Market or the manufacturer's double price: see [the street economy](#economy). The ready-made Night Markets are on [Fixer](/reference/fixer#markets).", muted: true },
+            ],
+            source: "Black Chrome p. 156 (Other Places to Get Stuff)",
         },
         {
             id: "hustle",
@@ -844,6 +905,68 @@ export const living: RefPage = {
             source: "Night City 2045 pp. 5–7 (codes), 12–14 (districts); Core Rulebook pp. 295–299",
         },
         {
+            id: "nightcity2070s",
+            title: "Night City in the 2070s {warn|Mission Kit}",
+            blocks: [
+                { p: "The Edgerunners era. After the Unification War NUSA troops reached the outskirts in 2070; councilman Lucius Rhyne called in Arasaka, whose supercarrier in Coronado Bay sent them home. Under the **Arvin Accord** Night City is an **international free city**, part of neither North California nor the NUSA. Rhyne is mayor; Arasaka dominates politics and is the city's largest employer. The Mission Kit sets lore, not prices: costs, licences and travel times on this page still apply unless noted." },
+                {
+                    table: {
+                        head: ["District", "Subdistrict", "What it's like", "Worth knowing"],
+                        rows: [
+                            ["City Center", "Corporate Plaza", "Megacorp regional HQs (Arasaka, Biotechnica, Kang Tao, Militech, Petrochem). Few places are more secure: NCPD and Corp guards everywhere.", "The View: luxury mall. Arasaka Memorial under Arasaka Tower."],
+                            ["City Center", "Downtown", "Two worlds: gleaming avenues, dark alleys where rich and poor mix.", "Electric Orgasm: unlisted bar where edgerunners plan gigs. 7th Hell club. Jinguji clothing. N54 and Night Corp HQs."],
+                            ["Heywood", "The Glen", "Seat of city government; tidy round Reconciliation Park, shabby at the edges. NCPD protects the government first.", "City Hall. El Coyote Cojo (Valentinos bar). Embers (exec club). Time Machine music store."],
+                            ["Heywood", "Vista del Rey", "Heywood's poorest, Valentinos turf, gangs nibbling at the edges.", "Delamain HQ (the AI-run cab company). Mercado Sonora market by Megabuilding H5."],
+                            ["Heywood", "Wellsprings", "Safe middle-class housing by the City Center; old and shabby further out.", "Bulwark shopping centre. The defunct water treatment plant is a quiet meeting spot."],
+                            ["Pacifica", "Coastview and West Wind", "**Combat zone.** The half-built resort the city abandoned; the Council cut water, power and CitiNet. The Voodoo Boys run it as a de facto government.", "Batty's Hotel: Voodoo Boys base with a local market. Grand Imperial Mall (unfinished). Pacifica Serenity Bible Church (Haitian community)."],
+                            ["Pacifica", "Dogtown", "**Combat zone** held by Colonel Kurt Hansen's BARGHEST militia. The black-market heart of the West Coast: anything, if you'll pay.", "EBM Petrochem Stadium: the black market, powered by a crashed aerozep's fission engine. Black Sapphire tower and its elite club. Heavy Hearts."],
+                            ["Santo Domingo", "Arroyo", "Automated factories under constant retooling; tight Corp security.", "Dewdrop Inn: low-rent motel to lie low, unless 6th Street is after you. Night City Prison. Red Dirt bar."],
+                            ["Santo Domingo", "Rancho Coronado", "Corp-built suburb for Arroyo's workers, slowly crumbling.", "A real public high school. Psychiatric Health centre (cyberpsychosis). Tripple Xtreme gym and fight pit (Animals)."],
+                            ["Watson", "Arasaka Waterfront", "Arasaka's main western port, locked down. Not Arasaka, not getting in.", "Konpeki Plaza: the city's most exclusive hotel."],
+                            ["Watson", "Kabuki", "Chinese-diaspora bazaar almost as illicit as Dogtown: buy anything but safety.", "Kabuki Roundabout stalls (brands cheap). Ho-Oh (Tyger Claws casino). Lizzie's Bar (Mox BD club). No-Tell Motel (automated)."],
+                            ["Watson", "Little China", "The first megabuildings; condos beside brothels and gambling dens.", "**The Afterlife**: Rogue's edgerunner bar, prove yourself to get in. Night City Medical Center (Trauma Team). Urmland Street: clothes, flashy cyberware. Tom's Diner. Riot."],
+                            ["Watson", "Northside Industrial", "Dead Co-Prosperity Sphere factories, now gang hideouts and warehouses.", "Maelstrom's All Foods factory. Totentanz (any gang welcome under Maelstrom's rules)."],
+                            ["Westbrook", "Charter Hill", "Clean, safe and lower-upper class: proof you've climbed out.", "Kiroshi campus. Dynalar HQ. Red Queen's Race (invite-only BD club)."],
+                            ["Westbrook", "Japantown", "Entertainment hub; the Tyger Claws take a cut of every eddie.", "Cherry Blossom market (goods found nowhere else). Jig-Jig Street. Clouds. Dark Matter."],
+                            ["Westbrook", "North Oak", "Estates of the super-rich, private security that shoots first. No invite, no entry.", "Columbarium. Chram Denya Jinja shrine. North Oak Casino and Country Club (AV only)."],
+                        ],
+                    },
+                },
+                {
+                    cards: [
+                        {
+                            title: "Getting stuff",
+                            blocks: [{ p: "With the eddies, just buy it: chain stores (All Foods, a Kiroshi outlet), or remote order from a dataterm if you'll pay delivery. Scarce or illegal? A Fixer, or the black markets of **Kabuki** or **Dogtown**. Beyond your reach, the manufacturer sells at double ([Fixer](/reference/fixer#sourcing))." }],
+                        },
+                        {
+                            title: "Getting around",
+                            blocks: [{ p: "Walking is still the commonest way. **NCART** is cheap and reliable; Night Corp bought it in 2068 after poison-gas attacks on the subway. Driving through your Personal Link is possible but the NCPD frowns on it. Taxis: Combat Cab or Delamain. AVs are for the rich. Prices and times: [Night City facts](#nightcity)." }],
+                        },
+                        {
+                            title: "Staying in touch",
+                            blocks: [{ p: "Your Neuroport has a holophone: calls with a reconstructed face in your HUD, and texts. Handheld holophones serve as second lines or burners. Calls and email **inside Night City are free** on your plan; outside goes by satellite and costs a small fortune (Netwatch probably reads your mail). Public dataterms charge by the minute. Letters need a private courier: a few eddies for a street kid, a few hundred for an armed, reputable one." }],
+                        },
+                        {
+                            title: "News and fun",
+                            blocks: [{ p: "N54 and WNS own broadcast and cable and sell packaged news to almost everyone else. Netwatch throttles the CitiNets, so netsites are dry text. At least 14 radio stations (Morro Rock Radio, 107.3), pirate stations, clubs, casinos and BDs (90% porn). XBDs are illegal black-market braindances with limiters off." }],
+                        },
+                        {
+                            title: "The NCPD",
+                            tone: "threat",
+                            blocks: [{ p: "Privatised under a non-cop CEO: half the force fired, patrols cut, tickets over solving crimes. **911 costs 5eb a minute**, and investigations run on \"donations\". Still armed like a small army, and **MaxTac** (anti-cyberpsycho) now answers calls well outside its brief." }],
+                        },
+                        {
+                            title: "REO Meatwagon",
+                            tone: "threat",
+                            blocks: [{ p: "The city's cut-rate ambulance contractor for everyone Trauma Team won't touch: old ambulances, half the patients dead before the hospital, rumoured links to scavs." }],
+                        },
+                    ],
+                },
+                { p: "Differs from the 2045 sections above: Night City 2045 makes the city a free port at the south end of the Free State of NorCal, with a free automated 911; several districts have since moved or been renamed (today's Heywood stands on the old South Night City, Pacifica's resort became combat zones). Which era you play is the GM's call; the Mission Kit's rules apply either way.", muted: true },
+            ],
+            source: "Edgerunners Mission Kit, Edgerunner's Handbook pp. 15–23 (Night City, the districts, Pacifica), p. 28 (NCPD, REO Meatwagon), pp. 29–32 (Everyday Life)",
+        },
+        {
             id: "weather",
             title: "Weather {pill|IR2}",
             blocks: [
@@ -915,5 +1038,7 @@ export const living: RefPage = {
         "Interface RED vol. 2: \"Night City Weather\" pp. 15–20, \"Cargo Containers & Cube Hotels\" pp. 33–37",
         "Interface RED vol. 4: \"Stickball\" pp. 31–34, \"Corporate Conapts & Studio Apartments\" pp. 45–53",
         "Night City 2045: codes pp. 5–7, Night City Facts pp. 9–26",
+        "Black Chrome: Economics 101 pp. 125–130 (finding a Fixer or Tech, Lifestyles in Detail), Other Places to Get Stuff p. 156",
+        "Edgerunners Mission Kit: Expanded Availability p. 26, Humanity Loss and Gain pp. 28–29; Edgerunner's Handbook pp. 15–32 (Night City, Pacifica, Everyday Life)",
     ],
 };

@@ -68,6 +68,25 @@ export const nomad: RefPage = {
             source: 'Core Rulebook pp. 161–162 (overview p. 39); IP costs p. 411; multiclassing p. 143; starting Rank Core FAQ v1.3 p. 2',
         },
         {
+            id: 'missionkit',
+            title: '2070s Role Tweak {warn|Mission Kit}',
+            blocks: [
+                {
+                    cards: [
+                        {
+                            title: 'Reach from Moto 1',
+                            tone: 'ok',
+                            blocks: [
+                                { p: 'From **Moto Rank 1** you can source **any Vehicle or Vehicle Upgrade** piece by piece, even when it\'s otherwise unavailable. That\'s buying, on top of what the Family Motorpool lends you.' },
+                            ],
+                        },
+                    ],
+                },
+                { p: 'Core: only a Fixer\'s Operator Reach sources items that are otherwise unavailable. In the 2070s anyone can also buy straight from a manufacturer or licensed dealer at **double** the price, unless the item is custom, one of a kind, or the GM says no; nobody will buy it off you at that price. [Mission Kit rules](/reference/general#missionkit)', muted: true },
+            ],
+            source: 'Edgerunners Mission Kit p. 25 (2070s Role Tweaks), p. 26 (expanded availability)',
+        },
+        {
             id: 'motorpool',
             title: 'Living with the motorpool',
             blocks: [
@@ -353,5 +372,6 @@ export const nomad: RefPage = {
         'Cyberpunk RED Core Rulebook, pp. 105, 143, 148, 171–176, 348, 411 (housing, multiclassing, Upgrade Expertise, weapons, IP)',
         'Cyberpunk RED Core Rulebook FAQ v1.3, p. 2 (starting at Rank 4)',
         'Interface RED vol. 3 p. 77 (Spinning Your Wheels); vol. 5 p. 6 (Breaking Your Stuff), p. 134 (Solo of Fortune 2045: ACPAs)',
+        'Edgerunners Mission Kit pp. 25–26 (2070s Role Tweaks, expanded availability)',
     ],
 };

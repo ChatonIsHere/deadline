@@ -36,7 +36,7 @@ export const netrunner: RefPage = {
                                     },
                                 },
                                 {
-                                    p: "Interface = your Netrunner Role Rank. Quickhacking (Mission Kit) uses a flat 3. In 2070s play Scanner is a NET Action too.",
+                                    p: "Interface = your Netrunner Role Rank. In 2070s play Scanner is a NET Action too. Quickhacking: the Mission Kit's reference sheet says up to 3 NET Actions (its rulebook just says \"multiple\"); its 2070s rules for Core games don't change this table.",
                                     muted: true,
                                 },
                             ],
@@ -70,11 +70,11 @@ export const netrunner: RefPage = {
                     table: {
                         head: ["Action", "Roll", "What it does & limits"],
                         rows: [
-                            ["Jack In", "`none`", "Within 6 m of an access point (8 m with Range Upgrade). You enter at floor 1. Walls block. Stealth: spend 1 extra NET Action and see [Stealth](#stealth)."],
+                            ["Jack In", "`none`", "Within 6 m of an access point (8 m with Range Upgrade; 20 m with a deck in a Neuroport Cyberdeck Port {warn|Mission Kit}). You enter at floor 1. Walls block. Stealth: spend 1 extra NET Action and see [Stealth](#stealth)."],
                             ["Jack Out (safe)", "`none`", "While still in range. Programs leave with you, you lose all Control Nodes, the Architecture resets. Leaving range, DeckKRASH or Giant force an **unsafe** Jack Out: you suffer the effect of every Black ICE you encountered and didn't derezz."],
                             ["Activate / Deactivate Program", "`none`", "1 NET Action each. Each loaded Program can be activated once per round. Attackers fire as part of activation and auto-deactivate. Restarting a derezzed Program takes 2 (deactivate + activate)."],
                             ["Attack with Attacker", "`Interface + ATK + 1d10` vs `DEF + 1d10`", "This is the Activate action for an Attacker. Hit: roll the Program's damage dice. ATK is never added to damage. Anti-Program Attackers only hit Programs/ICE; Anti-Personnel only hit Netrunners."],
-                            ["Backdoor", "`Interface + 1d10` vs Password DV", "Break a Password. Retry as often as you like, 1 action each. Knowing the password = automatic. Worm +2."],
+                            ["Backdoor", "`Interface + 1d10` vs Password DV", "Break a Password. Retry as often as you like, 1 action each. Knowing the password = automatic. Worm +2. {warn|Mission Kit} In the 2070s it's renamed **Breach**, and Passwords are Passwalls."],
                             ["Cloak", "`Interface + 1d10`", "Hide your traces and any Virus. Your result becomes the Pathfinder DV to find them. Skip it and the next Netrunner learns everything you did. Eraser +2."],
                             ["Control", "`Interface + 1d10` vs Node DV", "Seize a Control Node (cameras, doors, turrets, drones…). Then 1 NET Action per device operated, from anywhere in the Architecture. Each node: once per turn. Wresting it from another Netrunner/Demon: DV = their Control check. Lost on Jack Out. **Always breaks stealth.**"],
                             ["Eye-Dee", "`Interface + 1d10` vs File DV", "Learn what a File is and what it's worth."],
@@ -94,7 +94,8 @@ export const netrunner: RefPage = {
                         head: ["Item", "Type", "Why"],
                         rows: [
                             ["Neural Link", "Cyberware", "Needed for Interface Plugs. (2070s: Neuroport replaces it.)"],
-                            ["Interface Plugs", "Cyberware", "Needed to connect to a Cyberdeck."],
+                            ["Interface Plugs", "Cyberware", "Needed to connect to a Cyberdeck. (2070s: the Neuroport's Personal Link.)"],
+                            ["Neuroport Cyberdeck Port {warn|Mission Kit}", "Cyberware", "Optional: the deck plugs into your neck, no cable. Range 20 m to normal Architectures, 50 m to Neuroports. See [Cyberdecks & hardware](#decks)."],
                             ["Cyberdeck", "Gear", "Holds Programs and Hardware. Poor 5 slots / 100eb, Standard 7 / 500eb, Excellent 9 / 1,000eb."],
                             ["Virtuality Goggles", "Gear", "Without them you are effectively Unconscious in meatspace while jacked in."],
                         ],
@@ -123,7 +124,7 @@ export const netrunner: RefPage = {
                     },
                 },
                 {
-                    callout: "**Stay within 6 m of the access point.** Step out of range and you are unsafely Jacked Out, taking every un-derezzed ICE effect on the way. Have the crew guard your body.",
+                    callout: "**Stay within 6 m of the access point** (20 m with a Neuroport Cyberdeck Port {warn|Mission Kit}). Step out of range and you are unsafely Jacked Out, taking every un-derezzed ICE effect on the way. Have the crew guard your body.",
                     tone: "ice",
                 },
             ],
@@ -237,10 +238,10 @@ export const netrunner: RefPage = {
         },
         {
             id: "quickhack",
-            title: "Quickhacking {pill|2070s · optional}",
+            title: "Quickhacking {warn|Mission Kit · 2070s}",
             blocks: [
                 {
-                    p: "Hacking a person's cyberware directly through their Neuroport. Range 50 m, target must be visible and must have a Neuroport. One Meat Action *or* up to 3 Net Actions per turn, plus Move. You can only be jacked into one target at a time.",
+                    p: "Hacking a person's cyberware directly through their Neuroport. The target must be in line of sight and must have a Neuroport. Range: **50 m** with a deck in a Neuroport Cyberdeck Port; an external Cyberdeck still needs **6 m** (8 m with Range Upgrade). One Meat Action *or* your NET Actions per turn, plus Move. You can be jacked into as many Neuroports in range as you like, each a separate Jack In.",
                 },
                 { h3: "2070s Role Tweaks for Netrunners" },
                 {
@@ -258,9 +259,10 @@ export const netrunner: RefPage = {
                     table: {
                         head: ["Net Action", "Roll", "Notes"],
                         rows: [
-                            ["Jack In", "`Interface + 1d10` vs target `WILL + 1d10`", "You connect either way. Win: they don't know. Lose: they know they've been hacked."],
-                            ["Breach Passwall", "`Interface + 1d10` vs DV 6 / 8 / 10", "One per Self-ICE installed (max 3). DV rises +2 per Self-ICE. All must fall before a quickhack. Interface 3+ skips the base firewall automatically."],
-                            ["Perform Quickhack", "`Interface + 1d10` vs quickhack DV", "One attempt per target per turn."],
+                            ["Bypass the firewall {pill|Interface 1–2}", "`Interface + 1d10` vs DV6", "Every Neuroport has basic firewall security. Rolled as you Jack In, before the opposed roll; failing doesn't alert the target. Interface 3+ skips it. The firewall isn't a Passwall and isn't a floor."],
+                            ["Jack In", "`Interface + 1d10` vs target `WILL + 1d10`", "You connect either way. Win: they don't know. Lose: they know they've been hacked. A Netrunner always knows when someone hacks their Neuroport, so skip the roll against one."],
+                            ["Breach Passwall", "`Interface + 1d10` vs DV 6 / 8 / 10", "One per Self-ICE installed (max 3). DV rises +2 per Self-ICE. All must fall before a quickhack. (Breach is the 2070s name for Backdoor.)"],
+                            ["Perform Quickhack", "`Interface + 1d10` vs quickhack DV", "One attempt per target per turn: fail a Puppet and you can't try Overheat on them this turn, even with actions left. A successful hack tells the target their Neuroport is compromised (Lure excepted)."],
                             ["Jack Out", "`none`", "Clean disconnect."],
                         ],
                     },
@@ -271,15 +273,15 @@ export const netrunner: RefPage = {
                         head: ["Quickhack", "DV", "Effect", "Duration"],
                         rows: [
                             ["Impair Movement", "6", "MOVE −1; at 0 they can't move.", "60 s (20 rounds)"],
-                            ["Sonic Shock", "6", "Damaged Ear Critical Injury effect, no bonus damage.", "60 s"],
-                            ["Overheat", "8", "On fire: 4 damage straight to HP at the end of their turn, ignores armour.", "Until extinguished"],
-                            ["Short Circuit", "8", "GM picks 3 pieces of cyberware (not limbs, eyes, ears); they stop working.", "60 s"],
-                            ["Cyberware Malfunction", "10", "You pick 1 piece of cyberware to disable. Cyberlimbs act as Broken Arm/Leg.", "60 s"],
-                            ["Lure", "10", "You dictate their Move Action. Only on an unaware target; can't move them into danger.", "Next turn"],
-                            ["Slow", "10", "MOVE −1d6.", "60 s"],
-                            ["Synapse Burnout", "10", "3d6 straight to HP, ignores armour.", "Instant"],
-                            ["Puppet", "12", "You control their Action and Move Action.", "Their next turn"],
-                            ["Shard Ejection", "12", "Forcibly eject 1 piece of chipware into an adjacent square.", "Instant"],
+                            ["Sonic Shock", "6", "Damaged Ear Critical Injury effect, no bonus damage: move over 4 m on foot and they lose their next Move Action; −2 to hearing Perception.", "60 s"],
+                            ["Overheat", "8", "On fire: 4 damage straight to HP at the end of their turn, ignores armour, no ablation. Putting it out is an Action (ROF 1) on their own turn.", "Until extinguished"],
+                            ["Short Circuit", "8", "GM picks 3 pieces of cyberware (not a Cyberarm, Cyberleg, Cybereye, Cyberaudio Suite, Neuroport or Cyberdeck Port, though options in them like Mantis Blades or Low Light can be picked); they stop working.", "60 s"],
+                            ["Cyberware Malfunction", "10", "You pick 1 piece of cyberware (not the Neuroport or Cyberdeck Port) to disable, with its options. Cyberlimbs act as Broken Arm/Leg (the reference sheet says: as dismembered, hanging loose).", "60 s"],
+                            ["Lure", "10", "You dictate their Move Action at the start of their next turn. Only on an unaware target, and it doesn't alert them; can't move them into obvious danger.", "Next turn"],
+                            ["Slow", "10", "MOVE −1d6; at 0 they can't move.", "60 s"],
+                            ["Synapse Burnout", "10", "3d6 straight to HP, ignores armour, no ablation.", "Instant"],
+                            ["Puppet", "12", "You control their Action and Move Action, with their STATs and Skills: shoot their friend, pull their own grenade pin.", "Their next turn"],
+                            ["Shard Ejection", "12", "Forcibly eject 1 piece of chipware (your pick) into an adjacent square. Not through a shard slot cover, or even tape over the slot.", "Instant"],
                             ["System Reset", "12", "Unconscious and Prone. Taking damage wakes them.", "60 s"],
                         ],
                         num: [1],
@@ -291,7 +293,7 @@ export const netrunner: RefPage = {
                             title: "Defending yourself",
                             blocks: [
                                 {
-                                    list: ["**Self-ICE** cyberware: +1 Passwall each, +2 DV to all, max 3.", "**Eject** the hacker with an Action: `WILL + Concentration + 1d10` vs their `Interface + 1d10`. Success locks them out of you for 60 minutes.", "**No Neuroport** = immune."],
+                                    list: ["**Self-ICE** cyberware: +1 Passwall each, +2 DV to all, max 3.", "**Eject** the hacker with an Action: `WILL + Concentration + 1d10` vs their `Interface + 1d10`. Success locks them out of you for 60 minutes.", "A Netrunner is always jacked in to their own Neuroport, can't be jacked out of it, and can fight an intruder there.", "**No Neuroport** = immune."],
                                 },
                             ],
                             tone: "ok",
@@ -300,15 +302,50 @@ export const netrunner: RefPage = {
                             title: "A typical turn",
                             blocks: [
                                 {
-                                    p: "Unprotected target: Jack In, Quickhack, one action spare. Each Self-ICE adds a Breach before the hack lands, so a 3-Self-ICE target takes at least two turns.",
+                                    p: "Unprotected target: Jack In, then Quickhack (with 3 NET Actions, one to spare). Each Self-ICE adds a Breach before the hack lands, so a 3-Self-ICE target takes at least two turns.",
                                 },
                             ],
                             tone: "note",
                         },
                     ],
                 },
+                { h3: "With the full Core netrunning rules" },
+                {
+                    p: "A Neuroport is a small NET Architecture. With no Self-ICE or Black ICE it has one floor: the **holophone Control Node (DV10)**. Otherwise one floor per Self-ICE Passwall and per Black ICE. A Neuroport can't install Black ICE itself: it borrows any on a Cyberdeck its owner is connected to, and the owner orders the floors as they like. You can leave a Virus at the bottom as usual.",
+                },
+                {
+                    table: {
+                        head: ["Example Neuroport", "Floors, top to bottom"],
+                        rows: [
+                            ["Bare", "Holophone DV10"],
+                            ["1 Self-ICE", "Passwall DV6 · Holophone DV10"],
+                            ["2 Self-ICE", "Passwall DV8 · Passwall DV8 · Holophone DV10"],
+                            ["Connected deck", "Hellhound (from the deck) · Holophone DV10"],
+                            ["1 Self-ICE + deck", "Hellhound · Passwall DV6 · Holophone DV10"],
+                            ["2 Self-ICE + deck", "Passwall DV8 · Hellhound · Passwall DV8 · Holophone DV10"],
+                        ],
+                    },
+                },
+                {
+                    cards: [
+                        {
+                            title: "Kicked out",
+                            tone: "threat",
+                            blocks: [
+                                { p: "Booted from a Neuroport any way but your own Jack Out (being ejected, say) is an **Unsafe Jack Out**, with the usual consequences, and you can't hack that target again for 60 minutes." },
+                            ],
+                        },
+                        {
+                            title: "Direct connection",
+                            tone: "ok",
+                            blocks: [
+                                { p: "Plug your Personal Link (Interface Plug) into their Neuroport: only on a willing, unconscious or fully restrained target; an awake one knows and can try to eject you. **+1 NET Action** per turn and you bypass every Passwall (not Black ICE). Either of you moving over 2 m apart, or the cord being pulled or cut, forcibly Jacks you Out." },
+                            ],
+                        },
+                    ],
+                },
             ],
-            source: "Cyberpunk: Edgerunners Mission Kit pp. 15–17",
+            source: "Edgerunners Mission Kit pp. 15–17 (quickhacking), 25–27 (2070s Role Tweaks, quickhacking with the Core rules), 36 (Neuroport Cyberdeck Port, Self-ICE); quickhacking reference sheet",
         },
         {
             id: "vehicles",
@@ -440,6 +477,8 @@ export const netrunner: RefPage = {
                         rows: [
                             ["Bodyweight Suit", "1,000eb", "SP11 head and body armour with deck storage; +1 Hardware-only slot."],
                             ["Cyberdeck in Cyberarm", "500eb", "+1 Program/Hardware slot. Needs a Cyberarm. Can't be removed without breaking it."],
+                            ["Neuroport Cyberdeck Port {warn|Mission Kit}", "100eb", "Neuralware, needs a Neuroport; Hospital install, 3 (1d6) Humanity Loss. Slot a Port-version deck (same price as the usual kind, but it takes no Hardware) into your neck as an Action. Range 20 m to normal Architectures, 50 m to Neuroports; walls still block. Uses the Hardware in your Bodyweight Suit. One Port, one deck at a time."],
+                            ["Ex-Disk {warn|Mission Kit}", "1,000eb", "Neuralware, needs a Cyberdeck Port; Hospital install, 3 (1d6) Humanity Loss. Each one is a Hardware-only slot for the deck in your Port. With two or more: +1 NET Action every turn while your Personal Link is physically plugged into an access point."],
                         ],
                     },
                 },
@@ -470,7 +509,7 @@ export const netrunner: RefPage = {
                     },
                 },
             ],
-            source: "Core Rulebook p. 207; Interface RED vol. 3, \"Midnight with the Upload\" pp. 37–43",
+            source: "Core Rulebook p. 207; Interface RED vol. 3, \"Midnight with the Upload\" pp. 37–43; Edgerunners Mission Kit pp. 35–36 (Ex-Disk, Neuroport Cyberdeck Port)",
         },
         {
             id: "ice",
@@ -572,7 +611,7 @@ export const netrunner: RefPage = {
                             ["Being pulled out of range", "—", "—", "Unsafe Jack Out, all un-derezzed ICE effects. Crew guards your body; Range Upgrade; Entry/Assault decks make unsafe count as safe."],
                             ["Deck stolen", "DV17 Electronics/Security Tech", "—", "DNA Lock."],
                             ["Your vehicle being quickhacked (homebrew)", "`Interface + 1d10` vs DV 6 (+2 per Drive-ICE)", "—", "Drive-ICE; manual system reboot ejects the runner and clears hacks."],
-                            ["Being quickhacked (2070s)", "`Interface + 1d10`", "`WILL + 1d10`", "Self-ICE Passwalls (DV 6/8/10); Eject with WILL + Concentration; no Neuroport = immune."],
+                            ["Being quickhacked (2070s)", "`Interface + 1d10`", "`WILL + 1d10`", "Base firewall (DV6, only vs Interface 1–2); Self-ICE Passwalls (DV 6/8/10); Black ICE on a deck you're connected to; Eject with WILL + Concentration; no Neuroport = immune."],
                             ["Your crew vs a Demon's turrets/drones", "`Combat # + 1d10`", "Normal Evasion / armour", "You seize the Control Node; they shoot the turret (HP 50, SP 25)."],
                         ],
                     },
@@ -634,6 +673,6 @@ export const netrunner: RefPage = {
         "Interface RED vol. 3: Midnight with the Upload (decks, hardware), Elflines Online (Magic Sword, Vortal)",
         "Interface RED vol. 1: All About Drones, Single Shot Pack architectures",
         "Going Quiet, free RTG DLC, July 2025 (stealth netrunning)",
-        "Cyberpunk: Edgerunners Mission Kit, pp. 15–17 (quickhacking, Neuroport, Self-ICE)",
+        "Edgerunners Mission Kit, pp. 15–17 (quickhacking), 25–27 (2070s Role Tweaks, quickhacking with the Core rules), 35–36 (Ex-Disk, Neuroport, Cyberdeck Port, Self-ICE), quickhacking reference sheet",
     ],
 };

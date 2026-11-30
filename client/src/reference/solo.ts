@@ -65,6 +65,27 @@ export const solo: RefPage = {
             source: 'Core Rulebook p. 146 (overview p. 31); IP costs p. 411; multiclassing p. 143; Threat Detection and starting Rank Core FAQ v1.3 pp. 2, 9',
         },
         {
+            id: 'missionkit',
+            title: 'In the 2070s {warn|Mission Kit}',
+            blocks: [
+                { p: 'Solos get no 2070s Role Tweak: Combat Awareness works as above. What the Mission Kit changes around it:' },
+                {
+                    table: {
+                        head: ['Rule', 'In play', 'More'],
+                        rows: [
+                            ['Gun types', '**Power** guns add +5 to Critical Injury bonus damage and can ricochet round cover at −4; **Smart** guns give +1 to hit through your Personal Link or Subdermal Grip, and take Improved Smart Ammunition (reroll a near miss with `14 + 1d10`); **Tech** guns charge with your Move Action to shoot through Thin cover and ignore half SP.', '[Ranged](/reference/general#ranged)'],
+                            ['Stealth Round', 'Win the ambush and every ambusher gets one free ROF 1 attack; melee on the unaware hits automatically.', '[Combat time](/reference/general#turn)'],
+                            ['Critical Injuries', '`1d6` on shorter tables; Mortally Wounded at 0 HP, and HP go no lower.', '[Wounds](/reference/general#wounds)'],
+                            ['Throwing', '`REF + Athletics + 1d10`, ROF 1.', '[Grenades](/reference/general#explosives)'],
+                            ['Facedown', '`COOL + 1d10`, no Reputation.', '[Facedowns](/reference/general#social)'],
+                            ['Speedware', 'One piece at a time. David\'s Experimental Sandevistan (250,000eb) jumps you to the top of the Initiative Queue and gives an extra Move or Action, for 2d6 Humanity Loss each use. The Berserk Implant (an Action, then 1 hour before it works again) ignores Seriously and Mortally Wounded penalties for 60 s; you still make Death Saves.', '[Cyberware](/reference/cyberware)'],
+                        ],
+                    },
+                },
+            ],
+            source: 'Edgerunners Mission Kit pp. 7–15, 25 (no Solo tweak), 34–35 (Berserk Implant, Experimental Sandevistan)',
+        },
+        {
             id: 'loadouts',
             title: 'Loadouts by rank',
             blocks: [
@@ -163,8 +184,8 @@ export const solo: RefPage = {
                             ['Melee', 'ROF 2 except Very Heavy weapons. Martial Arts special moves.', '[Melee](/reference/general#melee)'],
                             ['Armour', 'SP is subtracted from damage; when damage gets through, that SP drops by 1 until repaired. Spot Weakness is added before SP.', '[Armour](/reference/general#armor)'],
                             ['Wounds', 'Seriously Wounded, Mortally Wounded, Death Saves, Critical Injuries.', '[Wounds](/reference/general#wounds)'],
-                            ['Facedown', '`COOL + Reputation + 1d10` each. Tie: nothing happens. Loser backs down or takes `−2` to Actions against the winner until they beat them once.', '[Social](/reference/general#social)'],
-                            ['Ambush', 'Targets roll Perception vs every ambusher\'s Stealth; all Stealth wins and you can all Hold and fire together. They can\'t dodge what they don\'t sense; melee on the unaware can be a no-roll head Aimed Shot. A silent kill: 0 HP from a silent weapon, then a failed Death Save.', '[Ambushes](/reference/general#turn)'],
+                            ['Facedown', '{warn|Mission Kit} `COOL + 1d10` each (Core adds Reputation). Tie: nothing happens. Loser backs down or takes `−2` to Actions against the winner until they beat them once.', '[Social](/reference/general#social)'],
+                            ['Ambush', '{warn|Mission Kit} Win every Stealth vs Perception roll and you get a free Stealth Round: one ROF 1 attack each, melee on the unaware auto-hits. Core: targets roll Perception vs every ambusher\'s Stealth; all Stealth wins and you can all Hold and fire together. They can\'t dodge what they don\'t sense; melee on the unaware can be a no-roll head Aimed Shot. A silent kill: 0 HP from a silent weapon, then a failed Death Save.', '[Ambushes](/reference/general#turn)'],
                         ],
                     },
                 },
@@ -239,5 +260,6 @@ export const solo: RefPage = {
         'Cyberpunk RED Core Rulebook, p. 411 (Improvement Points)',
         'Cyberpunk RED Core Rulebook FAQ v1.3, pp. 2, 3, 9 (starting Rank, Spot Weakness, ambushes, Threat Detection)',
         'Interface RED vol. 4 (Cyberfists of Fury); vol. 5 (Breaking Your Stuff, Toggle\'s Temple, Solo of Fortune 2045)',
+        'Edgerunners Mission Kit pp. 7–15 (combat, wounds, facedowns), 25 (Role Tweaks), 34–35 (Berserk Implant, Experimental Sandevistan)',
     ],
 };

@@ -44,6 +44,22 @@ export const tech: RefPage = {
             ],
         },
         {
+            id: 'missionkit',
+            title: 'In the 2070s {warn|Mission Kit}',
+            blocks: [
+                { p: 'Techs get no 2070s Role Tweak: Maker works as below. What the Mission Kit adds for a Tech:' },
+                {
+                    list: [
+                        '**Rebuilds**: attachments (1,000eb each, 2 slots) that turn an ordinary gun into a Power, Smart or Tech weapon (Tech: not grenade or rocket launchers). Fitting or removing one takes 1 hour; one per weapon. [Weapons](/reference/weapons), [firearm types](/reference/general#ranged)',
+                        'Anything in the Mission Kit can exist in 2045 too: somebody had to invent it, and the book says to call a Tech.',
+                        'Cyberware now runs through a **Neuroport**, and older cyberware has been retrofitted to need one. [Cyberware](/reference/cyberware)',
+                        'Parts out of reach can be bought direct from the maker at **double** price. [Mission Kit rules](/reference/general#missionkit)',
+                    ],
+                },
+            ],
+            source: 'Edgerunners Mission Kit pp. 25–26 (no Tech tweak, expanded availability, \"call a Tech\"), p. 30 (Rebuilds)',
+        },
+        {
             id: 'costs',
             title: 'DV, time and materials',
             source: 'Core Rulebook pp. 140, 148–149, 385',
@@ -475,5 +491,6 @@ export const tech: RefPage = {
         'Cyberpunk RED Core Rulebook FAQ v1.3, p. 10 (Maker Skills, armour repair, parts)',
         'Interface RED vol. 3 pp. 34–35 (Salvaging Night City), p. 94 (Going Metal); vol. 4 pp. 38–43 (The Dreaded Punknaught); vol. 5 pp. 5–8 (Breaking Your Stuff)',
         'Cyberchairs DLC pp. 2–3',
+        'Edgerunners Mission Kit pp. 25–26 (Role Tweaks, expanded availability), p. 30 (Rebuilds)',
     ],
 };

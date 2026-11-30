@@ -69,6 +69,25 @@ export const lawman: RefPage = {
             source: 'Core Rulebook pp. 158–159 (overview p. 37); IP costs p. 411; multiclassing p. 143',
         },
         {
+            id: 'missionkit',
+            title: '2070s Role Tweak {warn|Mission Kit}',
+            blocks: [
+                {
+                    cards: [
+                        {
+                            title: 'Reach from Rank 4',
+                            tone: 'ok',
+                            blocks: [
+                                { p: 'From **Backup Rank 4** you can source **Expensive** (500eb) items for the job piece by piece, even when they\'re otherwise unavailable: weapons, armour and other gear, as the GM decides.' },
+                            ],
+                        },
+                    ],
+                },
+                { p: 'Core: only a Fixer\'s Operator Reach sources items that are otherwise unavailable. In the 2070s anyone can also buy straight from a manufacturer or licensed dealer at **double** the price, unless the item is custom, one of a kind, or the GM says no; nobody will buy it off you at that price. [Mission Kit rules](/reference/general#missionkit)', muted: true },
+            ],
+            source: 'Edgerunners Mission Kit p. 25 (2070s Role Tweaks), p. 26 (expanded availability)',
+        },
+        {
             id: 'calling',
             title: 'Calling for backup',
             blocks: [
@@ -255,5 +274,6 @@ export const lawman: RefPage = {
         'Cyberpunk RED Core Rulebook, pp. 143, 411 (multiclassing, Improvement Points)',
         'Cyberpunk RED Core Rulebook FAQ v1.3, p. 9 (calling for Backup)',
         'Interface RED vol. 5 p. 6 (Breaking Your Stuff), pp. 63–66 (Did Someone Say Murder?)',
+        'Edgerunners Mission Kit pp. 25–26 (2070s Role Tweaks, expanded availability)',
     ],
 };
