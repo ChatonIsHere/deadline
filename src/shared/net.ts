@@ -477,8 +477,8 @@ export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicl
                     lines.push({ key: `item:${item.id}`, floor: where, label: `Password DV${item.dv}`, how: 'buy', cost: DV_PRICE[item.dv], qty: 1, craft: null });
                 } else if (item.kind === 'ice') {
                     const rule = iceRule(item.ice);
-                    // RAW: stacked Black ICE costs double or triple each
-                    buyOrCraft(`item:${item.id}`, where, count.ice > 1 && item.how === 'buy' ? `${rule.name} (×${count.ice} stacked)` : rule.name, rule.price, item.how, Math.min(count.ice, ICE_PER_FLOOR));
+                    // RAW: stacked Black ICE costs double or triple each to buy. Crafting it costs its own materials (the spec's crew van)
+                    buyOrCraft(`item:${item.id}`, where, count.ice > 1 ? `${rule.name} (${count.ice} stacked${item.how === 'buy' ? `, ×${Math.min(count.ice, ICE_PER_FLOOR)} price` : ''})` : rule.name, rule.price, item.how, Math.min(count.ice, ICE_PER_FLOOR));
                 } else {
                     count.demon++;
                     buyOrCraft(`item:${item.id}`, where, demonRule(item.demon).name, demonRule(item.demon).price, item.how);

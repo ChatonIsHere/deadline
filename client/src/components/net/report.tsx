@@ -75,8 +75,7 @@ export function NetChanges({ lines, notes, before, after }: { lines: NetChange[]
     const cost = after.total - before.total;
     const days = after.days - before.days;
     return (
-        <Card className="space-y-3 [--frame:var(--color-accent)]">
-            <CardTitle help="what's changed since it was last saved, and what that does to the cost. nothing is kept until you press Save.">Unsaved changes</CardTitle>
+        <div className="space-y-3">
             <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                 <span className="font-display text-2xl leading-none text-primary">{signedEb(cost)}</span>
                 <span className="text-xs text-muted-foreground uppercase">
@@ -106,7 +105,7 @@ export function NetChanges({ lines, notes, before, after }: { lines: NetChange[]
                     ))}
                 </ul>
             )}
-        </Card>
+        </div>
     );
 }
 

@@ -13,6 +13,7 @@ import { type Crafter, NetChanges, NetCosts, NetCrafting, NetSummaryCard } from 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, useAction } from '@/lib/api';
@@ -62,7 +63,6 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
     const [base, setBase] = useState<NetView>(net);
     const [draft, setDraft] = useState<Draft>(() => draftOf(net));
     const dirty = JSON.stringify(draft) !== JSON.stringify(draftOf(base));
-    useUnsavedChanges(dirty);
 
     // Take a newer save, unless there are changes here: then it waits until these are dealt with
     useEffect(() => {
@@ -91,6 +91,7 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
         (made) => navigate(`/net/${made.id}`),
     );
 
+    const [showChanges, setShowChanges] = useState(false);
     // A crew HQ's first setup comes out of the Server Room's budget, bought, not crafted; after that, costs are as normal
     const setup = !!place.budget && !net.bought;
     const report = useMemo(() => analyse(draft.design, NET_HOUSE, { vehicle: net.forVehicle, bought: net.boughtDesign, buyOnly: setup }), [draft, net.forVehicle, net.boughtDesign, setup]);
@@ -109,6 +110,10 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
         return { lines: changesBetween(saved, report), notes, before: saved };
     }, [dirty, draft, base, saved, report, net]);
     const budget = place.budget ?? 0;
+    // What the changes come to, on the Save button; the list itself in a dialog and in the leave prompt
+    const changeList = changes && <NetChanges lines={changes.lines} notes={changes.notes} before={changes.before} after={report} />;
+    useUnsavedChanges(dirty, changeList);
+    const delta = report.total - saved.total;
     const covered = Math.min(report.total, budget);
     const title = draft.name || netTitle(net);
     const picture = () => drawNet(draft.design, report, { title, byline: place.byline ?? (net.ownerName ? `by ${net.ownerName}` : '') });
@@ -136,13 +141,21 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
                 {canEdit && (
                     <>
                         <Button disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
-                            Save
+                            Save{dirty && delta !== 0 && <span className="tabular-nums opacity-80"> · {delta > 0 ? '+' : '−'}{eb(Math.abs(delta))}</span>}
                         </Button>
-                        {dirty && (
-                            <Button variant="ghost" onClick={() => setDraft(draftOf(base))}>
-                                Discard changes
-                            </Button>
-                        )}
+                        <Button variant="ghost" size="sm" disabled={!dirty} onClick={() => setShowChanges(true)}>
+                            What changed
+                        </Button>
+                        <Button variant="ghost" size="sm" disabled={!dirty} onClick={() => setDraft(draftOf(base))}>
+                            Discard
+                        </Button>
+                        <Dialog open={showChanges && dirty} onOpenChange={setShowChanges}>
+                            <DialogContent className="max-w-2xl">
+                                <DialogTitle>What changed</DialogTitle>
+                                <DialogDescription>Since it was last saved. Nothing is kept until you press Save.</DialogDescription>
+                                <div className="mt-4 max-h-[60vh] overflow-y-auto">{changeList}</div>
+                            </DialogContent>
+                        </Dialog>
                     </>
                 )}
                 <span className="flex-1" />
@@ -210,7 +223,6 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
                     </Button>
                 </div>
             )}
-            {changes && <NetChanges lines={changes.lines} notes={changes.notes} before={changes.before} after={report} />}
             <NetSummaryCard report={report} budget={setup ? budget : null} bought={net.bought} />
 
             <Tabs defaultValue="design">

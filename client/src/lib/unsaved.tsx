@@ -1,10 +1,10 @@
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Outlet, useBlocker, useLocation } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
 interface Guard {
-    report: (id: string, dirty: boolean) => void;
+    report: (id: string, dirty: boolean, detail?: ReactNode) => void;
     allowNext: () => void;
 }
 
@@ -27,6 +27,8 @@ export function reloadKeepingDrafts() {
  */
 export function UnsavedChangesGuard() {
     const dirty = useRef(new Set<string>());
+    // What a page says it would lose, shown in the prompt
+    const details = useRef(new Map<string, ReactNode>());
     const [anyDirty, setAnyDirty] = useState(false);
     const allowed = useRef(false);
 
@@ -47,9 +49,11 @@ export function UnsavedChangesGuard() {
 
     const guard = useMemo<Guard>(
         () => ({
-            report: (id, isDirty) => {
+            report: (id, isDirty, detail) => {
                 if (isDirty) dirty.current.add(id);
                 else dirty.current.delete(id);
+                if (isDirty && detail) details.current.set(id, detail);
+                else details.current.delete(id);
                 setAnyDirty(dirty.current.size > 0);
             },
             // Until the current task ends, which covers a navigate() straight after. What was saved
@@ -70,6 +74,7 @@ export function UnsavedChangesGuard() {
                 <DialogContent>
                     <DialogTitle>Leave without saving?</DialogTitle>
                     <DialogDescription>You've changed things on this page that aren't saved yet. Leaving throws them away.</DialogDescription>
+                    {blocker.state === 'blocked' && details.current.size > 0 && <div className="mt-4 max-h-[50vh] space-y-3 overflow-y-auto">{[...details.current.values()]}</div>}
                     <div className="mt-6 flex justify-end gap-2">
                         <Button variant="ghost" onClick={() => blocker.reset?.()}>
                             Stay
@@ -84,11 +89,11 @@ export function UnsavedChangesGuard() {
     );
 }
 
-/** Tells the guard whether this part of the page has changes that aren't saved. */
-export function useUnsavedChanges(dirty: boolean) {
+/** Tells the guard whether this part of the page has changes that aren't saved. `detail` shows in the prompt: what would be lost. */
+export function useUnsavedChanges(dirty: boolean, detail?: ReactNode) {
     const guard = useContext(GuardContext);
     const id = useId();
-    useEffect(() => guard?.report(id, dirty), [guard, id, dirty]);
+    useEffect(() => guard?.report(id, dirty, detail), [guard, id, dirty, detail]);
     useEffect(() => () => guard?.report(id, false), [guard, id]);
 }
 

@@ -75,7 +75,7 @@ A crew's are kept with the crew, on the HQ page's **NET** tab: one for the HQ an
 - **Design**: floors down the main branch, side branches from floor 3, and for a vehicle floor 0 (its quickhack node and up to 3 Drive-ICE). Each floor takes a Control Node or a File (two of them, in any mix, with the shared-floor upgrade), Black ICE (up to 3, doubled or tripled in price when bought) and a Demon, together; Passwords sit between floors, or before floor 1. The layout beside it follows the book's: a Floor tile, what's there and its DV on each row.
 - **Checks**: the spec's nine, from floor counts (3-18, 6 for a vehicle) and Control Node limits to branches and Passwords. A design that fails still saves, but can't be marked bought.
 - **Costs and crafting**: every line priced (each floor at its own tier's rate), crafted items at their materials, with each one's DV and time. The total downtime shows against the crafter's DT for their player and admins.
-- **Unsaved changes**: before saving, a card lists what's changed since the last save, line by line, and what it does to the cost and crafting time.
+- **Unsaved changes**: the Save button shows what they add to the cost, What changed lists them line by line (cost and crafting time), and so does the prompt for leaving without saving.
 - **A crew HQ's first setup** comes out of the Server Room's 20,000eb budget: Finish initial setup records it, anything over is the crew's and anything left is lost. After that, changes are priced as normal.
 - **Image**: Save image downloads the layout as a PNG with what it costs; Copy image puts it on the clipboard to paste into Discord.
 - **Bought**: marked on trust (the board doesn't move eddies) and posted in the crew chat. What's added later is priced on its own.
