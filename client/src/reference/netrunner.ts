@@ -1,3 +1,4 @@
+import { netCrafting } from './net-crafting';
 import type { RefContent } from './types';
 
 // Converted from the table's Netrunner quick reference
@@ -587,6 +588,7 @@ export const netrunner: RefContent = {
             ],
             source: "Core Rulebook pp. 204–211",
         },
+        netCrafting,
         {
             id: "defence",
             title: "Defence matrix",

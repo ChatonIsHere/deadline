@@ -41,7 +41,7 @@ function Text({ children }: { children: RefText }) {
         if (m.index > last) parts.push(children.slice(last, m.index));
         const t = m[0];
         const key = m.index;
-        if (m[1]) parts.push(<code key={key} className="bg-muted px-1.5 py-0.5 font-mono text-[0.85em] whitespace-nowrap text-primary">{t.slice(1, -1)}</code>);
+        if (m[1]) parts.push(<code key={key} className="bg-muted px-1.5 py-0.5 font-mono text-[0.85em] text-primary [box-decoration-break:clone]">{t.slice(1, -1)}</code>);
         else if (m[2]) parts.push(<strong key={key} className="font-semibold text-foreground"><Text>{t.slice(2, -2)}</Text></strong>);
         else if (m[3]) parts.push(<em key={key}>{t.slice(1, -1)}</em>);
         else if (m[4]) {
