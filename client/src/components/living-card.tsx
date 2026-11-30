@@ -1,23 +1,34 @@
-import { CUSTOM_LIMITS, CUSTOM_LIVING, type CustomLiving, LIFESTYLES, LIVING, livingFor, type LivingChoice, signed, totals } from '@shared/downtime';
+import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, type CustomLiving, LIFESTYLES, LIVING, livingFor, type LivingChoice, signed, totals } from '@shared/downtime';
+import type { RunnerHqPerks } from '@shared/schemas';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 
 const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
-/** Where a character lives and how, on their edit form. What they earn and owe follows from it. */
-export function LivingCard({ value, onChange }: { value: LivingChoice; onChange: (patch: Partial<LivingChoice>) => void }) {
+type Choice = Omit<LivingChoice, 'crewHome'> & { crewHomeId: string | null };
+
+/**
+ * Where a character lives and how, on their edit form. What they earn and owe follows from it.
+ * `homes` is crew accommodation in their crews' HQs: claiming a bed counts as owning that place.
+ */
+export function LivingCard({ value, onChange, homes = [] }: { value: Choice; onChange: (patch: Partial<Choice>) => void; homes?: RunnerHqPerks['homes'] }) {
     const custom = value.living === CUSTOM_LIVING ? value.customLiving : null;
     const setCustom = (patch: Partial<CustomLiving>) => custom && onChange({ customLiving: { ...custom, ...patch } });
+    const home = value.living === CREW_LIVING ? homes.find((h) => h.id === value.crewHomeId) : undefined;
+    const crewHome = home ? { living: home.living, crew: home.crew } : null;
 
     // Custom starts from the place they'd picked, so a flatmate or owner only changes the rent
     const pickLiving = (living: string) => {
-        if (living !== CUSTOM_LIVING) return onChange({ living: living || null, customLiving: null });
-        const from = livingFor(value.living, value.customLiving);
-        onChange({ living, customLiving: { name: from?.label ?? 'My place', dtMonth: from?.dtMonth ?? 0, dtGig: from?.dtGig ?? 0, rent: from?.rent ?? 0, humanity: from?.humanity ?? 0 } });
+        if (living.startsWith(`${CREW_LIVING}:`)) return onChange({ living: CREW_LIVING, crewHomeId: living.slice(CREW_LIVING.length + 1), customLiving: null });
+        if (living !== CUSTOM_LIVING) return onChange({ living: living || null, customLiving: null, crewHomeId: null });
+        const from = livingFor(value.living, value.customLiving, crewHome);
+        onChange({ living, crewHomeId: null, customLiving: { name: from?.label ?? 'My place', dtMonth: from?.dtMonth ?? 0, dtGig: from?.dtGig ?? 0, rent: from?.rent ?? 0, humanity: from?.humanity ?? 0 } });
     };
+    // A bed that's free, or theirs already
+    const claimable = homes.filter((h) => h.taken < h.occupants || h.id === value.crewHomeId);
 
-    const t = totals(value);
+    const t = totals({ ...value, crewHome });
     const anything = !!value.living || !!value.lifestyle;
 
     return (
@@ -28,10 +39,11 @@ export function LivingCard({ value, onChange }: { value: LivingChoice; onChange:
                     <Label htmlFor="living">Living situation</Label>
                     <Select
                         id="living"
-                        value={value.living ?? ''}
+                        value={value.living === CREW_LIVING ? `${CREW_LIVING}:${value.crewHomeId}` : (value.living ?? '')}
                         onChange={pickLiving}
                         options={[
                             { value: '', label: 'Not set' },
+                            ...claimable.map((h) => ({ value: `${CREW_LIVING}:${h.id}`, label: h.label, hint: `owned · ${h.taken + (h.id === value.crewHomeId ? 1 : 0)}/${h.occupants}` })),
                             ...LIVING.map((l) => ({ value: l.key, label: l.label, hint: `${l.dtMonth} DT · ${eb(l.rent)}` })),
                             { value: CUSTOM_LIVING, label: 'Custom', hint: 'shared or owned' },
                         ]}

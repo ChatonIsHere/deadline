@@ -44,6 +44,12 @@ export function DowntimePanel({ runner }: { runner: RunnerView }) {
                                         <Money amount={d.thisMonth.due} /> due
                                     </span>
                                     <span>humanity {signed(d.thisMonth.humanity)}</span>
+                                    {d.thisMonth.moraleSaved > 0 && <span className="text-muted-foreground">crew Morale Boost: {d.thisMonth.moraleSaved}eb off Lifestyle</span>}
+                                    {d.thisMonth.restore && (
+                                        <span className="text-muted-foreground">
+                                            restore {d.thisMonth.restore.amount} Humanity ({d.thisMonth.restore.dice}), up to your maximum
+                                        </span>
+                                    )}
                                 </>
                             )}
                         </p>

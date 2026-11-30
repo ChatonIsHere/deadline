@@ -12,6 +12,7 @@ import { useFormatSession } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
+import { RunnerHqCard } from '@/components/runner-hq';
 import { api, thumbUrl, useAction, useRunner, useUser } from '@/lib/api';
 import { usePhone } from '@/lib/media';
 
@@ -129,6 +130,8 @@ export function RunnerPage() {
                             </Card>
                         </Live>
                     )}
+
+                    {runner.downtime && hasCrews && <RunnerHqCard runnerId={runner.id} />}
 
                     {!hasText && <GigTiles title="Gigs run" gigs={runner.gigs} />}
                 </div>

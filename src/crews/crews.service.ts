@@ -14,6 +14,15 @@ import { PrismaService } from '../prisma/prisma.service';
 import { canCreateCrew, canManageCrew, isFounderRank } from '../shared/permissions';
 import { type CrewInput, type CrewInvite, type CrewMember, type CrewView, DEFAULT_RANKS, type HqInput, type Me, type NewCrewInput } from '../shared/schemas';
 import { gigRef, isFreeSlugWord, isUuid, toSlug } from '../shared/slug';
+import { periodAt } from '../shared/downtime';
+import { baseRent, reducedRent } from '../shared/hq';
+import { NIGHT_CITY_TZ } from '../shared/time';
+
+/** The HQ's monthly rent, after Rent Reduction. (HqService has the same; kept here so crews don't depend on it.) */
+export const hqRent = (crew: { hqLiving: string | null; hqRent: number | null; hqBeds: number | null }, improvements: { key: string }[]) => {
+    const base = baseRent({ living: crew.hqLiving, customRent: crew.hqRent, customBeds: crew.hqBeds });
+    return { base, due: improvements.some((i) => i.key === 'rent-reduction') ? reducedRent(base) : base };
+};
 
 const CREW_INCLUDE = {
     members: { include: { runner: true } },
@@ -22,6 +31,9 @@ const CREW_INCLUDE = {
     // Gigs with slots for the crew. Only posted ones, so nobody sees an unposted gig they shouldn't
     slots: { where: { gig: { status: { notIn: ['draft', 'pending', 'rejected'] } } }, select: { gig: true } },
     hqEntries: { include: { gig: true }, orderBy: { createdAt: 'desc' } },
+    // For whether the HQ's rent is overdue
+    improvements: { where: { key: 'rent-reduction' }, select: { key: true } },
+    rentPayments: { orderBy: { period: 'desc' }, take: 1, select: { period: true } },
 } as const satisfies Prisma.CrewInclude;
 
 /** How much of a crew's HQ IP record its page shows. */
@@ -129,6 +141,8 @@ export class CrewsService {
         const affected = await this.gigs.gigsForCrew(id);
         // Its chat stays, read-only, for those who were in it
         await this.chats?.archiveCrew(id);
+        // Anyone living in its HQ has nowhere set
+        await this.prisma.runner.updateMany({ where: { crewHome: { crewId: id } }, data: { crewHomeId: null, living: null } });
         // Their gig slots become open to anyone (ON DELETE SET NULL)
         await this.prisma.crew.delete({ where: { id } });
         await this.library.refreshUsage([crew.imageId]);
@@ -165,7 +179,13 @@ export class CrewsService {
         if (!canManageCrew(user, crew) && member.ownerId !== user.id) throw new ForbiddenException();
         if (isFounderRank(crew, member.rank)) checkFounderLeaving(user, crew, member);
 
-        await this.prisma.crewMember.delete({ where: { crewId_runnerId: { crewId: id, runnerId } } });
+        await this.prisma.$transaction([
+            this.prisma.crewMember.delete({ where: { crewId_runnerId: { crewId: id, runnerId } } }),
+            // What they had at the HQ stays with the crew
+            this.prisma.runner.updateMany({ where: { id: runnerId, crewHome: { crewId: id } }, data: { crewHomeId: null, living: null } }),
+            this.prisma.crewPractice.deleteMany({ where: { runnerId, crewId: id } }),
+            this.prisma.crewProject.deleteMany({ where: { runnerId, crewId: id } }),
+        ]);
         await this.chats?.syncCrew(id);
         return this.get(id);
     }
@@ -381,6 +401,7 @@ function toView(crew: CrewRow): CrewView {
             .map((g) => ({ id: g.id, ref: gigRef(g), name: g.name, status: g.status, sessionAt: g.sessionAt?.getTime() ?? null, imageId: g.imageId })),
         hqIp: crew.hqEntries.reduce((sum, e) => sum + e.amount, 0),
         inventoryRank: crew.inventoryRank,
+        rentOverdue: hqRent(crew, crew.improvements).due > 0 && crew.rentPayments[0]?.period !== periodAt(Date.now(), NIGHT_CITY_TZ),
         hqLog: crew.hqEntries.slice(0, HQ_LOG).map((e) => ({ id: e.id, amount: e.amount, gig: e.gig && { ref: gigRef(e.gig), name: e.gig.name }, note: e.note, by: e.byName, at: e.createdAt.getTime() })),
     };
 }

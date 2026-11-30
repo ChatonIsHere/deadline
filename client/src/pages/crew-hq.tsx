@@ -4,26 +4,42 @@ import { type FormEvent, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Icon, Live, Loading, Say } from '@/components/common';
 import { CrewInventory } from '@/components/crew-inventory';
+import { Homes, Vehicles } from '@/components/crew-hq/homes-vehicles';
+import { Improvements } from '@/components/crew-hq/improvements';
+import { HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { RunnerAvatar } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
-import { api, useAction, useCrew, useUser } from '@/lib/api';
+import { api, useAction, useCrew, useCrewHq, useUser } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
 import { cn, firstIssue } from '@/lib/utils';
 import { useDraft } from '@/lib/unsaved';
 
+/** The tab the HQ page had open, so coming back returns to it. */
+let openTab = 'overview';
+
 /**
- * A crew's HQ, on its own page off the crew's: its HQ IP (everyone can see it; founders spend it)
- * and, for the crew's players, what's in the hideout.
+ * A crew's HQ, on its own page off the crew's. Everyone sees its HQ IP. The crew's players (and
+ * admins) see the rest: the record sheet and rent, Improvements, accommodation and vehicles, and
+ * what's in the hideout.
  */
 export function CrewHqPage() {
     const { id } = useParams();
     const me = useUser();
     const { data: crew, isError } = useCrew(id);
+    const inside = !!crew && canSeeInventory(me, crew);
+    const { data: hq } = useCrewHq(crew?.id ?? '', inside);
+    const [tab, setTab] = useState(openTab);
 
     if (isError) return <Say>no such crew.</Say>;
     if (!crew) return <Loading>scanning...</Loading>;
+    const ipCard = (
+        <Live value={[crew.hqIp, crew.hqLog.length]}>
+            <HqCard crew={crew} url={`/api/crews/${crew.id}`} canSpend={canManageCrew(me, crew)} canAdd={me.isAdmin} />
+        </Live>
+    );
 
     return (
         <div className="space-y-5">
@@ -40,10 +56,48 @@ export function CrewHqPage() {
                     <h1 className="text-2xl text-primary group-hover:underline">{crew.name}</h1>
                 </div>
             </Link>
-            <Live value={[crew.hqIp, crew.hqLog.length]}>
-                <HqCard crew={crew} url={`/api/crews/${crew.id}`} canSpend={canManageCrew(me, crew)} canAdd={me.isAdmin} />
-            </Live>
-            {canSeeInventory(me, crew) && <CrewInventory crew={crew} />}
+            {!inside ? (
+                ipCard
+            ) : !hq ? (
+                <Loading>opening the door...</Loading>
+            ) : (
+                <>
+                    <RentWarning crew={crew} hq={hq} />
+                    <Tabs
+                        value={tab}
+                        onValueChange={(t) => {
+                            openTab = t;
+                            setTab(t);
+                        }}
+                    >
+                        <TabsList>
+                            <TabsTrigger value="overview">HQ</TabsTrigger>
+                            <TabsTrigger value="improvements">
+                                Improvements <span className="text-xs opacity-60">{hq.improvements.length}</span>
+                            </TabsTrigger>
+                            <TabsTrigger value="living">Living and vehicles</TabsTrigger>
+                            <TabsTrigger value="inventory">Inventory</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="overview" className="space-y-5">
+                            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                                <HqRecord crew={crew} hq={hq} />
+                                <RentCard hq={hq} />
+                            </div>
+                            {ipCard}
+                        </TabsContent>
+                        <TabsContent value="improvements">
+                            <Improvements crew={crew} hq={hq} />
+                        </TabsContent>
+                        <TabsContent value="living" className="grid items-start gap-5 lg:grid-cols-2">
+                            <Homes crew={crew} hq={hq} />
+                            <Vehicles crew={crew} hq={hq} />
+                        </TabsContent>
+                        <TabsContent value="inventory">
+                            <CrewInventory crew={crew} />
+                        </TabsContent>
+                    </Tabs>
+                </>
+            )}
         </div>
     );
 }

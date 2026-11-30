@@ -8,7 +8,7 @@ import { stringList } from '../prisma/json';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { canLogIn, canSeeGig } from '../shared/permissions';
-import { CUSTOM_LIVING, hasLiving } from '../shared/downtime';
+import { CREW_LIVING, type CrewHomeChoice, CUSTOM_LIVING, hasLiving, LIVING } from '../shared/downtime';
 import { config } from '../config';
 import { checkCount } from '../limits';
 import { FIXER_ROLE, type FixerSummary, type GigLink, type Me, type Rating, type RetireInput, type RunnerCard, type Review, type RunnerInput, type RunnerSummary, type RunnerView } from '../shared/schemas';
@@ -172,16 +172,31 @@ export class RunnersService {
     }
 
     /**
-     * Custom numbers only stay while living is custom. The first time a character has a living
-     * situation or lifestyle, their monthly DT starts from next month.
+     * Custom numbers only stay while living is custom. Crew accommodation has to be in an HQ of a
+     * crew they're in, with room for them. The first time a character has a living situation or
+     * lifestyle, their monthly DT starts from next month.
      */
     private async livingFields(input: RunnerInput, ownerId: string | null, existing?: Runner) {
         const customLiving = input.living === CUSTOM_LIVING ? input.customLiving : null;
-        const starts = !!ownerId && !existing?.downtimeGrantedFor && hasLiving({ ...input, customLiving });
+        const crewHome = input.living === CREW_LIVING ? await this.crewHome(input.crewHomeId!, existing) : null;
+        const starts = !!ownerId && !existing?.downtimeGrantedFor && hasLiving({ ...input, customLiving, crewHome });
         return {
             customLiving: customLiving ?? Prisma.DbNull,
+            crewHomeId: crewHome ? input.crewHomeId : null,
             ...(starts && { downtimeGrantedFor: await this.downtime.startMonth(ownerId) }),
         };
+    }
+
+    /** Accommodation a runner can claim: in a crew they're in, with a bed free (theirs counts as free). */
+    private async crewHome(homeId: string, runner?: Runner): Promise<CrewHomeChoice> {
+        const home = await this.prisma.crewHome.findUnique({ where: { id: homeId }, include: { crew: { include: { members: true } }, _count: { select: { runners: true } } } });
+        if (!home) throw new BadRequestException('That crew accommodation is gone. Pick somewhere else.');
+        if (!runner || !home.crew.members.some((m) => m.runnerId === runner.id)) throw new BadRequestException(`Only ${home.crew.name}'s runners can live in its HQ.`);
+        if (runner.status !== 'active') throw new BadRequestException(`${runner.handle} is ${runner.status}.`);
+        const place = LIVING.find((l) => l.key === home.living)!;
+        const others = home._count.runners - (runner.crewHomeId === home.id ? 1 : 0);
+        if (place.occupants !== null && others >= place.occupants) throw new BadRequestException(`${home.crew.name}'s ${place.label} is full.`);
+        return { living: home.living, crew: home.crew.name };
     }
 
     private async photoIds(runnerId: string): Promise<string[]> {
@@ -253,6 +268,8 @@ export class RunnersService {
         if (input.status !== 'active') {
             await this.gigs.dropRunner(id);
             await this.prisma.crewInvite.deleteMany({ where: { runnerId: id } });
+            // Their bed in a crew HQ goes back to the crew
+            if (r.crewHomeId) await this.prisma.runner.update({ where: { id }, data: { crewHomeId: null, living: null } });
         }
         this.gigs.refresh(await this.liveGigs(id));
         return this.get(user, id);

@@ -3,6 +3,7 @@ import { MembersService } from '../discord/members.service';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import { downtimeInput, type DowntimeInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
+import { HqService } from '../crews/hq.service';
 import { DowntimeService } from './downtime.service';
 import { RunnersService } from './runners.service';
 
@@ -13,6 +14,7 @@ export class RunnersController {
         private readonly runners: RunnersService,
         private readonly members: MembersService,
         private readonly downtime: DowntimeService,
+        private readonly hq: HqService,
     ) {}
 
     @Get('runners')
@@ -50,6 +52,12 @@ export class RunnersController {
     }
 
     /** Recording DT spent. Their player or an admin. */
+    /** What the runner gets from their crews' HQs, and crew accommodation they could claim. Their player and admins. */
+    @Get('runners/:id/hq')
+    hqPerks(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
+        return this.hq.perks(user, id);
+    }
+
     @Post('runners/:id/downtime/spend')
     @HttpCode(204)
     spend(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(downtimeInput)) body: DowntimeInput) {

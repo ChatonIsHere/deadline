@@ -1,4 +1,5 @@
 import { type APIEmbed, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
+import { periodName } from '../shared/downtime';
 import type { CrewView, RunnerCard } from '../shared/schemas';
 import { packEmbeds } from './embed-pack';
 import type { EmojiLookup } from './emoji.service';
@@ -21,6 +22,20 @@ export function inviteMessage(crew: { id: string; slug: string; name: string; ta
         new ButtonBuilder().setLabel('See the crew').setStyle(ButtonStyle.Link).setURL(`${boardUrl}/crews/${crew.slug}`),
     );
     return { embeds: [embed], components: [buttons] };
+}
+
+/** Founders' DM at the turn of the Night City month: the HQ's rent is due. */
+export function rentDueMessage(crew: { slug: string; name: string }, hqName: string, due: number, period: string, boardUrl: string) {
+    const line = lineEmbed(voice.rentDue(crew.name));
+    const embed = {
+        ...line,
+        color: COLOURS.cancelled,
+        title: `Rent due // ${periodName(period)}`,
+        url: `${boardUrl}/crews/${crew.slug}/hq`,
+        description: [line.description, `**${hqName || `${crew.name} HQ`}**: ${due.toLocaleString('en-GB')}eb for ${periodName(period)}. A founder marks it paid on the HQ page.`].join('\n\n'),
+    };
+    const open = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setLabel('Open the HQ').setStyle(ButtonStyle.Link).setURL(`${boardUrl}/crews/${crew.slug}/hq`));
+    return { embeds: [embed], components: [open] };
 }
 
 /** /crew: one field per rank with its runners, then allies. Big crews spill into more messages. */

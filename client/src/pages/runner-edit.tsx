@@ -11,7 +11,7 @@ import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { UploadButton } from '@/components/upload-button';
-import { api, useAction, usePlayers, useRoles, useRunner, useUser } from '@/lib/api';
+import { api, useAction, usePlayers, useRoles, useRunner, useRunnerHq, useUser } from '@/lib/api';
 import { useDraft, useUnsavedForm } from '@/lib/unsaved';
 import { cn, firstIssue } from '@/lib/utils';
 
@@ -40,6 +40,8 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
     const next = asked?.startsWith('/') && !asked.startsWith('//') ? asked : null;
     const roles = useRoles().data ?? [];
     const players = usePlayers(me.isAdmin).data ?? [];
+    // Accommodation in their crews' HQs they could claim
+    const homes = useRunnerHq(runner?.id).data?.homes ?? [];
     const [error, setError] = useState('');
     const [form, setForm] = useDraft<RunnerInput>('runner', () => ({
         handle: runner?.handle ?? '',
@@ -51,6 +53,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
         living: runner?.downtime?.living ?? null,
         lifestyle: runner?.downtime?.lifestyle ?? null,
         customLiving: runner?.downtime?.customLiving ?? null,
+        crewHomeId: runner?.downtime?.crewHomeId ?? null,
         fixerAlias: runner?.fixerAlias ?? null,
         officeLocation: runner?.officeLocation ?? null,
         specialties: runner?.specialties ?? null,
@@ -150,7 +153,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                 </div>
             </div>
 
-            <LivingCard value={form} onChange={set} />
+            <LivingCard value={form} onChange={set} homes={homes} />
 
             {isFixer && (
                 <Card className='space-y-4'>

@@ -39,6 +39,7 @@ const input = (patch: Partial<RunnerInput> = {}): RunnerInput => ({
     living: null,
     lifestyle: null,
     customLiving: null,
+    crewHomeId: null,
     fixerAlias: null,
     officeLocation: null,
     specialties: null,

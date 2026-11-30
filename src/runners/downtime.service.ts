@@ -9,14 +9,24 @@ import { NotifyService } from '../discord/notify.service';
 import { voice } from '../discord/voice';
 import type { Db, Tx } from '../prisma/prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { DEFAULT_TZ, hasLiving, type CustomLiving, type LivingChoice, periodAt, previousPeriod, totals } from '../shared/downtime';
+import { perksFor, perksOf, type RunnerPerks } from '../crews/hq-perks';
+import { type CrewHomeChoice, DEFAULT_TZ, hasLiving, type CustomLiving, lifestyleCost, type LivingChoice, periodAt, previousPeriod, totals } from '../shared/downtime';
+import { MORALE_SAVING, moraleRestore } from '../shared/hq';
 import type { DowntimeInput, DowntimeView, Me } from '../shared/schemas';
 
 /** A runner row as the living tables read it. */
 /** How long before the month turns over players are warned about DT they haven't used. */
 const WARN_AHEAD = 24 * 3_600_000;
 
-const choiceOf = (r: Pick<Runner, 'living' | 'lifestyle' | 'customLiving'>): LivingChoice => ({ living: r.living, lifestyle: r.lifestyle, customLiving: r.customLiving as unknown as CustomLiving | null });
+const choiceOf = (r: Pick<Runner, 'living' | 'lifestyle' | 'customLiving'>, crewHome: CrewHomeChoice | null = null): LivingChoice => ({
+    living: r.living,
+    lifestyle: r.lifestyle,
+    customLiving: r.customLiving as unknown as CustomLiving | null,
+    crewHome,
+});
+
+/** A d6. Tests swap it for a loaded one. */
+export const dice = { d6: () => 1 + Math.floor(Math.random() * 6) };
 
 /**
  * Downtime: what characters earn from where and how they live, on completing a gig and at the
@@ -74,12 +84,14 @@ export class DowntimeService {
         const runners = await this.prisma.runner.findMany({ where: { ownerId: { not: null }, downtimeGrantedFor: { not: null } }, orderBy: { handle: 'asc' } });
         const zones = await this.zones(this.prisma, [...new Set(runners.map((r) => r.ownerId!))]);
         const lines = new Map<string, { period: string; lines: MonthlyLine[] }>();
+        const due = runners.filter((r) => periodAt(now, zones.get(r.ownerId!)!) > r.downtimeGrantedFor!);
+        const perks = await perksOf(this.prisma, due);
 
-        for (const r of runners) {
+        for (const r of due) {
             const period = periodAt(now, zones.get(r.ownerId!)!);
             // Only ever forward, so changing timezone can't pay a month twice
             if (period <= r.downtimeGrantedFor!) continue;
-            const line = await this.grant(r, period);
+            const line = await this.grant(r, period, perksFor(perks, r.id));
             if (!line) continue;
             const group = lines.get(r.ownerId!) ?? { period, lines: [] };
             group.lines.push(line);
@@ -120,16 +132,26 @@ export class DowntimeService {
         }
     }
 
-    /** One character's month. Retired and flatlined characters just move on, so coming back pays nothing extra. */
-    private grant(r: Runner, period: string): Promise<MonthlyLine | null> {
+    /**
+     * One character's month. Retired and flatlined characters just move on, so coming back pays
+     * nothing extra. A crew's Morale Boost takes 50eb off their Lifestyle and, once Upgraded,
+     * rolls the Humanity they restore.
+     */
+    private grant(r: Runner, period: string, perks: RunnerPerks): Promise<MonthlyLine | null> {
         return this.prisma.$transaction(async (tx) => {
             const { count } = await tx.runner.updateMany({ where: { id: r.id, downtimeGrantedFor: r.downtimeGrantedFor }, data: { downtimeGrantedFor: period } });
-            const choice = choiceOf(r);
+            const choice = choiceOf(r, perks.crewHome);
             if (!count || r.status !== 'active' || !hasLiving(choice)) return null;
-            const { dtMonth, due, humanity } = totals(choice);
+            const { dtMonth, due: full, humanity } = totals(choice);
+            const moraleSaved = perks.morale === null ? 0 : Math.min(MORALE_SAVING, lifestyleCost(r.lifestyle));
+            const due = full - moraleSaved;
+            const roll = perks.morale === null ? null : moraleRestore(perks.morale);
+            const restore = roll ? { amount: roll.roll(dice.d6), dice: roll.dice } : null;
             const skippable = r.lastGigMonth !== previousPeriod(period);
-            await tx.downtimeEntry.create({ data: { runnerId: r.id, month: period, amount: dtMonth, kind: 'monthly', rent: due, humanity, skippable } });
-            return { runnerId: r.id, handle: r.handle, dt: dtMonth, due, humanity, skippable, period };
+            await tx.downtimeEntry.create({
+                data: { runnerId: r.id, month: period, amount: dtMonth, kind: 'monthly', rent: due, humanity, skippable, moraleSaved: moraleSaved || null, restore: restore?.amount ?? null, restoreDice: restore?.dice ?? null },
+            });
+            return { runnerId: r.id, handle: r.handle, dt: dtMonth, due, humanity, skippable, period, moraleSaved, restore };
         });
     }
 
@@ -137,11 +159,12 @@ export class DowntimeService {
     async forGig(tx: Tx, runners: Runner[], gigName: string, now = Date.now()): Promise<Map<string, number>> {
         const zones = await this.zones(tx, [...new Set(runners.flatMap((r) => (r.ownerId ? [r.ownerId] : [])))]);
         const earned = new Map<string, number>();
+        const perks = await perksOf(tx, runners);
         for (const r of runners) {
             if (!r.ownerId) continue;
             const month = periodAt(now, zones.get(r.ownerId)!);
             await tx.runner.update({ where: { id: r.id }, data: { lastGigMonth: month } });
-            const { dtGig } = totals(choiceOf(r));
+            const { dtGig } = totals(choiceOf(r, perksFor(perks, r.id).crewHome));
             if (!dtGig) continue;
             await tx.downtimeEntry.create({ data: { runnerId: r.id, month, amount: dtGig, kind: 'gig', note: gigName } });
             earned.set(r.id, dtGig);
@@ -154,13 +177,23 @@ export class DowntimeService {
         const month = await this.period(this.prisma, r.ownerId!, now);
         const entries = await this.prisma.downtimeEntry.findMany({ where: { runnerId: r.id, month }, orderBy: { createdAt: 'desc' } });
         const monthly = entries.find((e) => e.kind === 'monthly');
-        const choice = choiceOf(r);
+        const choice = choiceOf(r, perksFor(await perksOf(this.prisma, [r]), r.id).crewHome);
         return {
             month,
             ...choice,
+            crewHomeId: r.crewHomeId,
             totals: totals(choice),
             balance: entries.reduce((sum, e) => sum + e.amount, 0),
-            thisMonth: monthly ? { dt: monthly.amount, due: monthly.rent ?? 0, humanity: monthly.humanity ?? 0, skipped: !!monthly.note } : null,
+            thisMonth: monthly
+                ? {
+                      dt: monthly.amount,
+                      due: monthly.rent ?? 0,
+                      humanity: monthly.humanity ?? 0,
+                      skipped: !!monthly.note,
+                      restore: monthly.restore !== null && monthly.restoreDice ? { amount: monthly.restore, dice: monthly.restoreDice } : null,
+                      moraleSaved: monthly.moraleSaved ?? 0,
+                  }
+                : null,
             canSkip: !!monthly?.skippable && !entries.some((e) => e.kind === 'spend'),
             entries: entries.map((e) => ({ id: e.id, amount: e.amount, kind: e.kind, note: e.note, at: e.createdAt.getTime() })),
         };
@@ -207,7 +240,7 @@ export class DowntimeService {
             const monthly = await tx.downtimeEntry.findFirst({ where: { runnerId, month, kind: 'monthly', skippable: true } });
             if (!monthly) throw new BadRequestException(voice.dtNothingToSkip);
             if (await tx.downtimeEntry.count({ where: { runnerId, month, kind: 'spend' } })) throw new BadRequestException(voice.dtAlreadySpent);
-            await tx.downtimeEntry.update({ where: { id: monthly.id }, data: { amount: 0, rent: 0, humanity: 0, skippable: false, note: 'Skipped: no game last month', createdBy: user.id } });
+            await tx.downtimeEntry.update({ where: { id: monthly.id }, data: { amount: 0, rent: 0, humanity: 0, restore: null, restoreDice: null, moraleSaved: null, skippable: false, note: 'Skipped: no game last month', createdBy: user.id } });
             return { handle: runner.handle, month };
         });
     }

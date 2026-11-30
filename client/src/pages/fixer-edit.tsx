@@ -43,6 +43,7 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
         living: null,
         lifestyle: null,
         customLiving: null,
+        crewHomeId: null,
         fixerAlias: null,
         officeLocation: fixer?.officeLocation ?? null,
         specialties: fixer?.specialties ?? null,

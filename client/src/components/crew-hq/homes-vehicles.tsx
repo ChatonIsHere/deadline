@@ -1,0 +1,263 @@
+import { HOME_PLACES, installCost, upgradeCost } from '@shared/hq';
+import { LIVING } from '@shared/downtime';
+import { canKeepInventory, canManageCrew } from '@shared/permissions';
+import { type CrewHqView, type CrewVehicleView, type CrewView, vehicleInput } from '@shared/schemas';
+import { Pencil, X } from 'lucide-react';
+import { type FormEvent, useMemo, useState } from 'react';
+import { ConfirmButton, Say } from '@/components/common';
+import { RunnerChip } from '@/components/runner';
+import { UploadButton } from '@/components/upload-button';
+import { Button } from '@/components/ui/button';
+import { Card, CardTitle } from '@/components/ui/card';
+import { Combobox } from '@/components/ui/combobox';
+import { Input, Label, Textarea } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { api, artPreviewUrl, useAction, useUser } from '@/lib/api';
+import { itemFacts, useItemCatalog } from '@/lib/items';
+import { firstIssue } from '@/lib/utils';
+import { eb } from './record';
+
+const base = (crew: CrewView) => `/api/crews/${crew.id}/hq`;
+const placeOf = (key: string) => LIVING.find((l) => l.key === key)!;
+
+/**
+ * Accommodation founders install in the HQ: a place from the living table for its price less
+ * 5,000eb, upgraded later for the difference. Crew members claim a bed on their runner's edit page.
+ */
+export function Homes({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
+    const me = useUser();
+    const founder = canManageCrew(me, crew);
+    const [living, setLiving] = useState('');
+    const install = useAction(() => api(`${base(crew)}/homes`, 'POST', { living }), 'accommodation installed.', () => setLiving(''));
+    const remove = useAction((id: string) => api(`${base(crew)}/homes/${id}`, 'DELETE'), 'accommodation taken out.');
+    const picked = HOME_PLACES.find((l) => l.key === living);
+
+    return (
+        <Card className="space-y-3">
+            <CardTitle help="living space installed in the HQ. it costs its price on the living table less 5,000eb, and counts as owned: whoever claims it gets the place's DT and humanity with no rent. claim it on your runner's edit page.">
+                Crew accommodation
+            </CardTitle>
+            {!hq.homes.length && <Say>none installed.</Say>}
+            <ul className="space-y-3">
+                {hq.homes.map((h) => {
+                    const place = placeOf(h.living);
+                    return (
+                        <li key={h.id} className="live-in space-y-1.5">
+                            <div className="flex flex-wrap items-baseline gap-x-3">
+                                <span className="font-display text-primary">{place.label}</span>
+                                <span className="text-xs text-muted-foreground">
+                                    {h.claimedBy.length}/{place.occupants ?? '?'} claimed · {place.dtMonth} DT a month, +{place.dtGig} a gig, humanity {place.humanity >= 0 ? '+' : ''}
+                                    {place.humanity} · {eb(h.paid)} paid
+                                </span>
+                            </div>
+                            {h.claimedBy.length > 0 && (
+                                <div className="flex flex-wrap gap-2">
+                                    {h.claimedBy.map((r) => (
+                                        <RunnerChip key={r.id} runner={r} />
+                                    ))}
+                                </div>
+                            )}
+                            {founder && <UpgradeHome crew={crew} home={h} onRemove={() => remove.mutate(h.id)} />}
+                        </li>
+                    );
+                })}
+            </ul>
+            {founder && (
+                <div className="space-y-2 border-t border-border pt-3">
+                    <div className="flex flex-wrap gap-2">
+                        <Select
+                            className="min-w-48 flex-1"
+                            value={living}
+                            onChange={setLiving}
+                            placeholder="Install accommodation..."
+                            options={HOME_PLACES.map((l) => ({ value: l.key, label: l.label, hint: eb(installCost(l)) }))}
+                        />
+                        <ConfirmButton
+                            variant="default"
+                            size="sm"
+                            label="Install"
+                            title={`Install ${picked?.label ?? 'accommodation'}?`}
+                            description={picked ? `${eb(installCost(picked))} (its ${eb(picked.price)} price, less 5,000eb). The board records it on trust: take the eddies off whoever paid.` : 'Pick a place first.'}
+                            onConfirm={() => picked && install.mutate()}
+                        />
+                    </div>
+                </div>
+            )}
+        </Card>
+    );
+}
+
+function UpgradeHome({ crew, home, onRemove }: { crew: CrewView; home: CrewHqView['homes'][number]; onRemove: () => void }) {
+    const [living, setLiving] = useState('');
+    const from = placeOf(home.living);
+    const better = HOME_PLACES.filter((l) => l.price > from.price && (l.occupants === null || l.occupants >= home.claimedBy.length));
+    const to = better.find((l) => l.key === living);
+    const upgrade = useAction(() => api(`${base(crew)}/homes/${home.id}`, 'PATCH', { living }), 'accommodation upgraded.', () => setLiving(''));
+    return (
+        <div className="flex flex-wrap gap-2">
+            {better.length > 0 && (
+                <>
+                    <Select className="min-w-48 flex-1" value={living} onChange={setLiving} placeholder="Upgrade to..." options={better.map((l) => ({ value: l.key, label: l.label, hint: eb(upgradeCost(from, l)) }))} />
+                    <ConfirmButton
+                        variant="outline"
+                        size="sm"
+                        label="Upgrade"
+                        title={`Upgrade to ${to?.label ?? '...'}?`}
+                        description={to ? `${eb(upgradeCost(from, to))}: the difference in price, with no discount this time. Recorded on trust.` : 'Pick a place first.'}
+                        onConfirm={() => to && upgrade.mutate()}
+                    />
+                </>
+            )}
+            <ConfirmButton size="sm" label="Take out" title={`Take out the ${from.label}?`} description="Whoever lives there has nowhere set until they pick again. Nothing is refunded." onConfirm={onRemove} />
+        </div>
+    );
+}
+
+/** The crew's vehicles. The Garage's groundcar can't be taken out; everything else is up to the inventory's keepers. */
+export function Vehicles({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
+    const me = useUser();
+    const keep = canKeepInventory(me, crew);
+    const [editing, setEditing] = useState<string | null>(null);
+    const remove = useAction((id: string) => api(`${base(crew)}/vehicles/${id}`, 'DELETE'), 'vehicle gone.');
+    const full = hq.parking !== null && hq.vehicles.length > hq.parking;
+
+    return (
+        <Card className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+                <CardTitle help="vehicles the crew keeps. the Garage comes with a Compact Groundcar, which goes with the Garage.">Vehicles</CardTitle>
+                {hq.parking !== null && (
+                    <span className={full ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
+                        {hq.vehicles.length}/{hq.parking} parking
+                    </span>
+                )}
+            </div>
+            {!hq.vehicles.length && <Say>no vehicles.</Say>}
+            <ul className="grid gap-4 md:grid-cols-2">
+                {hq.vehicles.map((v) =>
+                    editing === v.id ? (
+                        <li key={v.id} className="md:col-span-2">
+                            <VehicleForm crew={crew} vehicle={v} onDone={() => setEditing(null)} />
+                        </li>
+                    ) : (
+                        <li key={v.id} className="live-in space-y-1.5">
+                            {v.imageId && <img src={artPreviewUrl(v.imageId)} alt="" className="cut aspect-video w-full object-cover [--cut:10px]" />}
+                            <div className="flex items-start gap-2">
+                                <div className="min-w-0 flex-1">
+                                    <p className="font-display text-primary">{v.nickname || v.name}</p>
+                                    <p className="text-xs text-muted-foreground">
+                                        {v.nickname && `${v.name} · `}
+                                        {v.garage ? "the Garage's" : `added by ${v.by ?? 'someone'}`}
+                                    </p>
+                                </div>
+                                {keep && (
+                                    <>
+                                        <Button variant="ghost" size="icon" title="Edit" aria-label={`Edit ${v.nickname || v.name}`} onClick={() => setEditing(v.id)}>
+                                            <Pencil className="size-4" />
+                                        </Button>
+                                        {!v.garage && (
+                                            <Button variant="ghost" size="icon" title="Remove" aria-label={`Remove ${v.nickname || v.name}`} onClick={() => remove.mutate(v.id)}>
+                                                <X className="size-4" />
+                                            </Button>
+                                        )}
+                                    </>
+                                )}
+                            </div>
+                            {v.upgrades.length > 0 && <p className="text-sm">{v.upgrades.join(' · ')}</p>}
+                            {v.note && <p className="text-sm whitespace-pre-line text-muted-foreground">{v.note}</p>}
+                        </li>
+                    ),
+                )}
+            </ul>
+            {keep && editing !== 'new' && (
+                <Button variant="outline" size="sm" onClick={() => setEditing('new')}>
+                    Add a vehicle
+                </Button>
+            )}
+            {keep && editing === 'new' && <VehicleForm crew={crew} onDone={() => setEditing(null)} />}
+        </Card>
+    );
+}
+
+function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: CrewVehicleView; onDone: () => void }) {
+    const catalog = useItemCatalog();
+    const [form, setForm] = useState({ name: vehicle?.name ?? '', nickname: vehicle?.nickname ?? '', upgrades: vehicle?.upgrades ?? [], note: vehicle?.note ?? '', imageId: vehicle?.imageId ?? null });
+    const [error, setError] = useState('');
+    const set = (patch: Partial<typeof form>) => setForm({ ...form, ...patch });
+    const models = useMemo(() => (catalog?.items ?? []).filter((i) => i.kind === 'vehicle').map((i) => ({ value: i.name, hint: itemFacts(i) })), [catalog]);
+    const upgrades = useMemo(() => (catalog?.items ?? []).filter((i) => i.kind === 'upgrade').map((i) => ({ value: i.name, hint: itemFacts(i) })), [catalog]);
+    const [adding, setAdding] = useState('');
+    const addUpgrade = () => {
+        const name = adding.trim();
+        if (name && !form.upgrades.includes(name)) set({ upgrades: [...form.upgrades, name] });
+        setAdding('');
+    };
+    const save = useAction((input: unknown) => (vehicle ? api(`${base(crew)}/vehicles/${vehicle.id}`, 'PATCH', input) : api(`${base(crew)}/vehicles`, 'POST', input)), 'vehicle saved.', onDone);
+    const submit = (e: FormEvent) => {
+        e.preventDefault();
+        const result = vehicleInput.safeParse(form);
+        if (!result.success) return setError(firstIssue(result.error));
+        save.mutate(result.data);
+    };
+    return (
+        <form onSubmit={submit} className="cut-frame space-y-2 p-3 [--cut:8px] [--frame:var(--color-primary)]">
+            <div className="grid gap-2 sm:grid-cols-2">
+                <div>
+                    <Label htmlFor="vehicle-name">Model</Label>
+                    {vehicle?.garage ? (
+                        <Input id="vehicle-name" value={form.name} disabled />
+                    ) : (
+                        <Combobox id="vehicle-name" value={form.name} onChange={(name) => set({ name })} suggestions={models} maxLength={80} placeholder="e.g. Roadbike" />
+                    )}
+                </div>
+                <div>
+                    <Label htmlFor="vehicle-nickname">Nickname</Label>
+                    <Input id="vehicle-nickname" value={form.nickname} onChange={(e) => set({ nickname: e.target.value })} maxLength={60} placeholder="optional" />
+                </div>
+            </div>
+            <div>
+                <Label htmlFor="vehicle-upgrade">Vehicle Upgrades</Label>
+                {form.upgrades.length > 0 && (
+                    <div className="mb-2 flex flex-wrap gap-1">
+                        {form.upgrades.map((u) => (
+                            <span key={u} className="cut flex items-center gap-1 bg-muted py-0.5 pr-1 pl-2 text-xs [--cut:4px]">
+                                {u}
+                                <button type="button" className="cursor-pointer text-muted-foreground hover:text-foreground" aria-label={`Remove ${u}`} onClick={() => set({ upgrades: form.upgrades.filter((x) => x !== u) })}>
+                                    <X className="size-3" />
+                                </button>
+                            </span>
+                        ))}
+                    </div>
+                )}
+                <div className="flex gap-2">
+                    <div className="flex-1">
+                        <Combobox id="vehicle-upgrade" value={adding} onChange={setAdding} suggestions={upgrades} maxLength={80} placeholder="e.g. Bulletproof Glass" openEmpty={false} />
+                    </div>
+                    <Button type="button" variant="outline" size="sm" className="mt-1" disabled={!adding.trim() || form.upgrades.length >= 20} onClick={addUpgrade}>
+                        Fit
+                    </Button>
+                </div>
+            </div>
+            <div>
+                <Label htmlFor="vehicle-note">Note</Label>
+                <Textarea id="vehicle-note" rows={2} value={form.note} onChange={(e) => set({ note: e.target.value })} maxLength={500} />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+                <UploadButton options={{ kind: 'art' }} onUploaded={([imageId]) => set({ imageId })} />
+                {form.imageId && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => set({ imageId: null })}>
+                        Remove picture
+                    </Button>
+                )}
+                <span className="ml-auto flex gap-2">
+                    <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" size="sm" disabled={save.isPending || !form.name.trim()}>
+                        Save
+                    </Button>
+                </span>
+            </div>
+            {error && <p className="text-sm text-destructive">{error}</p>}
+        </form>
+    );
+}

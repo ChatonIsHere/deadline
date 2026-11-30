@@ -40,7 +40,27 @@ A crew is a group of runners with ranks and an optional square logo. A gig can h
 - **Invites**: Founders invite a player's runner. The player gets a DM with Join and Decline, and the invite also shows on their **Me** page. New members start at the bottom rank. Admins can also add a runner straight in.
 - **Allies** are runners (or NPC fixers) the crew knows and trusts without them being members. Founders can invite an ally to join from the list.
 - Renaming a rank keeps its runners. Runners in a removed rank drop to the bottom one.
-- **HQ** (the button on the crew page) has the crew's HQ IP and, for the crew's players only, the **hideout inventory**: what the crew keeps, how many of each and an optional note. Founders keep it, and can pick one more rank to keep it with them (**Kept by**). Typing a name suggests what's already in the hideout, then Cyberpunk RED's items from the core rulebook, Black Chrome, the free DLC and Elflines Online, with their kind and price; anything else can be typed in too. Stashing a name and note that's already there adds to it. The list is grouped by kind. Admins can see and change any crew's.
+- **HQ** (the button on the crew page) has the crew's HQ IP and, for the crew's players only, the headquarters (see **Crew HQ**) and the **hideout inventory**: what the crew keeps, how many of each and an optional note. Founders keep it, and can pick one more rank to keep it with them (**Kept by**). Typing a name suggests what's already in the hideout, then Cyberpunk RED's items from the core rulebook, Black Chrome, the free DLC and Elflines Online, with their kind and price; anything else can be typed in too. Stashing a name and note that's already there adds to it. The list is grouped by kind. Admins can see and change any crew's.
+
+## Crew HQ
+
+Base building from R. Talsorian's *No Place Like Home*, with the campaign's own rent and accommodation. The rules data is `src/shared/hq.ts`. Everyone can see a crew's HQ IP; only its players and admins see the rest, on the HQ page's tabs.
+
+- **The HQ**: a name, location, description and picture, and a place on the living table (or its own rent and beds), which sets the rent, beds and parking. Founders edit it.
+- **Improvements**: the twelve from the book, each 40 HQ IP to buy and 40 to Upgrade. Morale Boost Upgrades up to 10 times; Rent Reduction once per bed the place started with. Founders and admins buy, with a confirmation that shows what's left. The HQ IP comes off the crew's balance and shows in its history, and the purchase is posted in the crew chat as the founder's runner. Each has a picture slot.
+- **Rent Reduction** makes the rent one category cheaper on the living table (a Coffin Hotel drops to 100eb). Only the cost changes, not what the place gives.
+- **Rent**: at noon on the 1st, Night City time, founders get a DM (Notifications: Crew HQ rent) if the HQ has rent. Until a founder marks the month paid, the HQ page and the crew page show a big red warning. Nothing is locked.
+- **Crew accommodation**: founders install a place from the living table for its price less 5,000eb, and can upgrade it later for the difference in price (no discount again). Crew members claim a bed on their runner's edit page, up to its occupants. It counts as owned: the place's DT and humanity, no rent. Leaving the crew, retiring or dying gives the bed back. The board records the eddies on trust.
+- **Vehicles**: the crew's own, with Vehicle Upgrades and a picture. The Garage comes with a Compact Groundcar that can't be removed; if it's destroyed beyond repair, the Garage and its Upgrade go with it, without a refund.
+- **Automated benefits**:
+  - A Morale Boost takes 50eb off each member's Lifestyle in the monthly DT DM, and from Upgrade 1 rolls the Humanity they restore (1d6/2, then 1d6 at 4, best of two at 9). LUCK from Upgrades 3 and 7 shows on their profile. A runner in two crews gets the better one.
+  - Training Area: a member spends a week (7 DT) to Practice a skill (two for a Solo once Upgraded). It shows on their profile and clears when the crew next earns HQ IP at a debrief.
+  - Studio (Upgraded): Rockerboys run projects, +2 for each week (7 DT) spent, until finished, abandoned or a 1 is rolled.
+  - Garage (Upgraded): Nomads spend a week to re-spec their Moto choices.
+  - Lockup: one prisoner, three once Upgraded, with days held (Lawmen get +2 to Interrogation after a day).
+  - Server Room: shows the 20,000eb NET Architecture budget. The NET Architecture builder is still to come.
+  - Workstation: records the Exec's Team Member. While an Upgraded Workstation is marked lost, nothing else can be bought.
+- **Runner profiles** (their player and admins) list what their crews' HQs do for them: benefits for everyone and for their roles, LUCK, Practice and Studio projects.
 
 ## Links
 

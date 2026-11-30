@@ -124,7 +124,20 @@ model Crew {
   inventoryRank String? @map("inventory_rank")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  image   Image?       @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  // The crew's headquarters (shared/hq.ts)
+  hqName        String  @default("") @map("hq_name")
+  hqLocation    String  @default("") @map("hq_location")
+  hqDescription String  @default("") @map("hq_description")
+  /// A place on the living table (its key), "custom" for its own rent and beds, or none yet
+  hqLiving      String? @map("hq_living")
+  hqRent        Int?    @map("hq_rent")
+  hqBeds        Int?    @map("hq_beds")
+  hqImageId     String? @map("hq_image_id") @db.Uuid
+  /// The Night City month founders were last told rent is due for ("2026-12")
+  rentRemindedFor String? @map("rent_reminded_for")
+
+  image   Image?       @relation("CrewLogo", fields: [imageId], references: [id], onDelete: SetNull)
+  hqImage Image?       @relation("CrewHqImage", fields: [hqImageId], references: [id], onDelete: SetNull)
   members CrewMember[]
   allies  CrewAlly[]
   invites CrewInvite[]
@@ -132,9 +145,17 @@ model Crew {
   inviteDeclines CrewInviteDecline[]
   hqEntries CrewHqEntry[]
   items     CrewItem[]
+  improvements CrewImprovement[]
+  homes        CrewHome[]
+  vehicles     CrewVehicle[]
+  rentPayments CrewRentPayment[]
+  prisoners    CrewPrisoner[]
+  practices    CrewPractice[]
+  projects     CrewProject[]
   chat      Chat?
 
   @@index([imageId])
+  @@index([hqImageId])
   @@map("crews")
 }
 
@@ -239,6 +260,11 @@ model Runner {
 
   image       Image?       @relation("RunnerPicture", fields: [imageId], references: [id], onDelete: SetNull)
   photos      RunnerPhoto[]
+  /// Crew accommodation they've claimed (living is "crew")
+  crewHomeId  String?      @map("crew_home_id") @db.Uuid
+  crewHome    CrewHome?    @relation(fields: [crewHomeId], references: [id], onDelete: SetNull)
+  practice    CrewPractice?
+  projects    CrewProject[]
   memberships CrewMember[]
   allyOf      CrewAlly[]
   invites     CrewInvite[]
@@ -254,6 +280,7 @@ model Runner {
 
   @@index([ownerId])
   @@index([imageId])
+  @@index([crewHomeId])
   @@map("runners")
 }
 
@@ -421,6 +448,134 @@ model CrewItem {
   @@map("crew_items")
 }
 
+/// An HQ Improvement a crew bought, and how many times it's been Upgraded.
+model CrewImprovement {
+  crewId    String   @map("crew_id") @db.Uuid
+  /// shared/hq.ts IMPROVEMENT_KEYS
+  key       String
+  upgrades  Int      @default(0)
+  /// A picture of it
+  imageId   String?  @map("image_id") @db.Uuid
+  /// Workstation: the Team Member it improves. Morale Boost: the crew's own tenth benefit.
+  note      String   @default("")
+  /// An upgraded Workstation that was lost: nothing else can be bought until it's restored
+  lost      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  crew  Crew   @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  image Image? @relation(fields: [imageId], references: [id], onDelete: SetNull)
+
+  @@id([crewId, key])
+  @@index([imageId])
+  @@map("crew_improvements")
+}
+
+/// Accommodation installed in a crew's HQ: a place on the living table its members can claim as theirs.
+model CrewHome {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  crewId    String   @map("crew_id") @db.Uuid
+  /// A living table key (shared/downtime.ts)
+  living    String
+  /// Eb paid for it so far, installing and upgrading
+  paid      Int
+  byName    String?  @map("by_name")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  crew    Crew     @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  runners Runner[]
+
+  @@index([crewId])
+  @@map("crew_homes")
+}
+
+/// A vehicle the crew keeps. The Garage's groundcar is one, and can't be removed.
+model CrewVehicle {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  crewId    String   @map("crew_id") @db.Uuid
+  /// The model ("Compact Groundcar")
+  name      String
+  nickname  String   @default("")
+  /// Vehicle Upgrades fitted (string[])
+  upgrades  Json     @default("[]")
+  note      String   @default("")
+  imageId   String?  @map("image_id") @db.Uuid
+  /// The Garage's own: goes with the Garage
+  garage    Boolean  @default(false)
+  byName    String?  @map("by_name")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  crew  Crew   @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  image Image? @relation(fields: [imageId], references: [id], onDelete: SetNull)
+
+  @@index([crewId])
+  @@index([imageId])
+  @@map("crew_vehicles")
+}
+
+/// A month's HQ rent, marked paid by a founder.
+model CrewRentPayment {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  crewId    String   @map("crew_id") @db.Uuid
+  /// The Night City month, "2026-12"
+  period    String
+  amount    Int
+  byUserId  String?  @map("by_user_id")
+  byName    String?  @map("by_name")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  crew Crew @relation(fields: [crewId], references: [id], onDelete: Cascade)
+
+  @@unique([crewId, period])
+  @@map("crew_rent_payments")
+}
+
+/// Someone held in the HQ's Lockup.
+model CrewPrisoner {
+  id    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  crewId String  @map("crew_id") @db.Uuid
+  name  String
+  note  String   @default("")
+  since DateTime @default(now()) @db.Timestamptz(3)
+
+  crew Crew @relation(fields: [crewId], references: [id], onDelete: Cascade)
+
+  @@index([crewId])
+  @@map("crew_prisoners")
+}
+
+/// Skills a runner Practiced at a crew's Training Area. Gone when the crew next earns IP from a gig.
+model CrewPractice {
+  runnerId  String   @id @map("runner_id") @db.Uuid
+  crewId    String   @map("crew_id") @db.Uuid
+  /// string[]
+  skills    Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  runner Runner @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  crew   Crew   @relation(fields: [crewId], references: [id], onDelete: Cascade)
+
+  @@index([crewId])
+  @@map("crew_practices")
+}
+
+/// A Rockerboy's art project in the crew's Studio: +2 for each week spent on it.
+model CrewProject {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  crewId    String   @map("crew_id") @db.Uuid
+  runnerId  String   @map("runner_id") @db.Uuid
+  name      String
+  weeks     Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  crew   Crew   @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  runner Runner @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+
+  @@index([crewId])
+  @@index([runnerId])
+  @@map("crew_projects")
+}
+
 /// Extra rewards for one runner, on top of the crew's.
 model GigReward {
   id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -470,6 +625,10 @@ model DowntimeEntry {
   humanity  Int?
   /// Month start only: no game the month before, so it can be skipped
   skippable Boolean      @default(false)
+  /// Month start only: a crew Morale Boost's Humanity roll and the dice it was, and Lifestyle it saved
+  restore     Int?
+  restoreDice String?  @map("restore_dice")
+  moraleSaved Int?     @map("morale_saved")
   createdBy String?      @map("created_by")
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -524,7 +683,10 @@ model Image {
   gigs    Gig[]
   runners Runner[] @relation("RunnerPicture")
   artOf   RunnerPhoto[]
-  crews   Crew[]
+  crews   Crew[]  @relation("CrewLogo")
+  crewHqs Crew[]  @relation("CrewHqImage")
+  crewImprovements CrewImprovement[]
+  crewVehicles     CrewVehicle[]
   chatImages ChatMessageImage[]
   newsArticles NewsArticle[]
   newsBoxes    NewsBox[]

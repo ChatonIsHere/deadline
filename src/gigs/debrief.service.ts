@@ -74,7 +74,11 @@ export class DebriefService {
             await tx.gigReward.deleteMany({ where: { gigId: id } });
             // Nobody is waiting for a slot on a finished gig
             await this.gigs.clearReserves(id, tx);
-            if (hq.size) await tx.crewHqEntry.createMany({ data: [...hq].map(([crewId, amount]) => ({ crewId, amount, gigId: id, byUserId: user.id, byName: user.name })) });
+            if (hq.size) {
+                await tx.crewHqEntry.createMany({ data: [...hq].map(([crewId, amount]) => ({ crewId, amount, gigId: id, byUserId: user.id, byName: user.name })) });
+                // Practice at a crew's Training Area lasts until the crew next earns IP
+                await tx.crewPractice.deleteMany({ where: { crewId: { in: [...hq.keys()] } } });
+            }
             const extras = input.runners.filter((r) => r.eb || r.ip || r.text);
             // A cut of nothing isn't worth a line
             const rows = new Map(extras.map((r) => [r.runnerId, { gigId: id, ...r, share: shares.get(r.runnerId) || null }]));

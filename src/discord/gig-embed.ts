@@ -219,12 +219,22 @@ export interface MonthlyLine {
     humanity: number;
     skippable: boolean;
     period: string;
+    /** Lifestyle a crew Morale Boost took off what's due */
+    moraleSaved?: number;
+    /** Humanity a crew Morale Boost restores (up to their maximum), and the dice it was */
+    restore?: { amount: number; dice: string } | null;
 }
+
+/** What a crew Morale Boost did for a character's month, as a line, or ''. */
+const moraleLine = (l: MonthlyLine) => {
+    const parts = [l.moraleSaved ? `${l.moraleSaved}eb off Lifestyle` : '', l.restore ? `restore ${l.restore.amount} Humanity (${l.restore.dice}), up to your maximum` : ''].filter(Boolean);
+    return parts.length ? `\nCrew Morale Boost: ${parts.join(', ')}.` : '';
+};
 
 /** A player's DT and what's due for the new month, a part per character. */
 export function monthlyMessage(period: string, lines: MonthlyLine[], emoji: EmojiLookup, boardUrl: string) {
     const said = voice.monthStart();
-    const fields = lines.slice(0, 25).map((l) => ({ name: l.handle, value: `+${l.dt} DT · ${money(l.due, emoji)} due · humanity ${signed(l.humanity)}${l.skippable ? '\n*No game last month, so you can skip this one.*' : ''}` }));
+    const fields = lines.slice(0, 25).map((l) => ({ name: l.handle, value: `+${l.dt} DT · ${money(l.due, emoji)} due · humanity ${signed(l.humanity)}${moraleLine(l)}${l.skippable ? '\n*No game last month, so you can skip this one.*' : ''}` }));
     const embed: APIEmbed = { color: SITE.yellow, title: `Month start // ${periodName(period)}`, description: said.text.replace(/^./, (c) => c.toUpperCase()), fields };
 
     const skips = lines.filter((l) => l.skippable).slice(0, 19);

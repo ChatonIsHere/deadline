@@ -193,6 +193,7 @@ export class Commands {
                 living: null,
                 lifestyle: null,
                 customLiving: null,
+                crewHomeId: null,
                 fixerAlias: null,
                 officeLocation: null,
                 specialties: null,

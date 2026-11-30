@@ -170,7 +170,7 @@ describe('DowntimeService', () => {
             assert.equal((await view(r.id)).canSkip, true);
             await downtime.skip(a, r.id, undefined, DEC);
             const after = await view(r.id);
-            assert.deepEqual([after.balance, after.canSkip, after.thisMonth], [0, false, { dt: 0, due: 0, humanity: 0, skipped: true }]);
+            assert.deepEqual([after.balance, after.canSkip, after.thisMonth], [0, false, { dt: 0, due: 0, humanity: 0, skipped: true, restore: null, moraleSaved: 0 }]);
         });
 
         it('is not offered after a month with a game', async () => {

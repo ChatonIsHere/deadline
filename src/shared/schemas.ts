@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { CUSTOM_LIMITS, CUSTOM_LIVING, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
+import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
+import type { ImprovementKey } from './hq';
 import type { ChatEmoji, ChatSticker } from './chat-text';
 import { MAX_ART } from './images';
 import { isTimeZone, WEEK_HOURS } from './time';
@@ -164,16 +165,20 @@ export const runnerInput = z.object({
     specialties: optionalText(150),
     contact: optionalText(150),
     /** Where and how they live, which sets their downtime. See shared/downtime.ts. */
-    living: z.enum([...LIVING.map((l) => l.key), CUSTOM_LIVING]).nullable().default(null),
+    living: z.enum([...LIVING.map((l) => l.key), CUSTOM_LIVING, CREW_LIVING]).nullable().default(null),
     lifestyle: z.enum(LIFESTYLES.map((l) => l.key)).nullable().default(null),
     customLiving: customLiving.nullable().default(null),
+    /** With living "crew": the crew accommodation they're claiming. */
+    crewHomeId: id.nullable().default(null),
     /** Admins only: who plays this runner. null makes an NPC fixer. Left out means the person saving it (new) or no change (edit). */
     ownerId: z
         .string()
         .regex(/^\d+$/)
         .nullable()
         .optional(),
-}).refine((r) => r.living !== CUSTOM_LIVING || r.customLiving, { path: ['customLiving'], message: 'Fill in the custom place' });
+})
+    .refine((r) => r.living !== CUSTOM_LIVING || r.customLiving, { path: ['customLiving'], message: 'Fill in the custom place' })
+    .refine((r) => r.living !== CREW_LIVING || r.crewHomeId, { path: ['crewHomeId'], message: 'Pick the crew accommodation' });
 export type RunnerInput = z.infer<typeof runnerInput>;
 
 /** Recording downtime spent, or an admin adding some. */
@@ -245,11 +250,12 @@ const timezone = z.string().max(64).refine(isTimeZone, 'Unknown timezone');
  *
  * gigUpdates: your place on a gig (moved up from the reserves, put on or taken off by an
  * admin, dropped for not confirming, the gig cancelled or its time cleared). payouts: your cut
- * after a gig. downtime: DT and what's due each month. crewInvites: invites to a crew.
+ * after a gig. downtime: DT and what's due each month. crewInvites: invites to a crew. crewRent:
+ * founders, when their crew's HQ rent is due.
  * fixerApprovals, fixerRatings: gigs you put out. approvals: admins, gigs waiting for sign-off.
  * Nobody is told about things they did themselves.
  */
-export const NOTIFY_KINDS = ['gigUpdates', 'payouts', 'downtime', 'crewInvites', 'fixerApprovals', 'fixerRatings', 'approvals'] as const;
+export const NOTIFY_KINDS = ['gigUpdates', 'payouts', 'downtime', 'crewInvites', 'crewRent', 'fixerApprovals', 'fixerRatings', 'approvals'] as const;
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 
 /** New gig heads-ups: none, every gig, gigs with slots for your crews, or gigs from fixers you pick. */
@@ -267,6 +273,7 @@ export const NOTIFY_DEFAULTS: NotifySettings = {
     payouts: true,
     downtime: true,
     crewInvites: true,
+    crewRent: true,
     fixerApprovals: true,
     fixerRatings: true,
     approvals: true,
@@ -489,11 +496,13 @@ export interface RunnerView extends RunnerSummary {
 export interface DowntimeView extends LivingChoice {
     /** The DT month it is for their player, "2026-11". */
     month: string;
+    /** The crew accommodation they've claimed, when living is "crew" */
+    crewHomeId: string | null;
     /** What their current living situation and lifestyle add up to. */
     totals: Totals;
     balance: number;
-    /** What this month's start paid and asked for, once it has. */
-    thisMonth: { dt: number; due: number; humanity: number; skipped: boolean } | null;
+    /** What this month's start paid and asked for, once it has. `restore`: a crew Morale Boost's Humanity roll. */
+    thisMonth: { dt: number; due: number; humanity: number; skipped: boolean; restore: { amount: number; dice: string } | null; moraleSaved: number } | null;
     canSkip: boolean;
     /** This month's, newest first. */
     entries: { id: string; amount: number; kind: 'monthly' | 'gig' | 'spend' | 'admin'; note: string | null; at: number }[];
@@ -666,6 +675,8 @@ export interface CrewView {
     hqLog: CrewHqEntry[];
     /** A rank that keeps the hideout's inventory along with the founders. */
     inventoryRank: string | null;
+    /** The HQ has rent due this Night City month and it isn't marked paid */
+    rentOverdue: boolean;
 }
 
 /** The most of one thing a hideout can hold. */
@@ -702,6 +713,115 @@ export const crewItemCountInput = z.object({
 
 /** The rank that keeps the inventory with the founders, or null for founders only. */
 export const inventoryRankInput = z.object({ rank: z.string().trim().max(30).nullable() });
+
+// Crew HQ (shared/hq.ts)
+
+export interface CrewImprovementView {
+    key: ImprovementKey;
+    upgrades: number;
+    imageId: string | null;
+    note: string;
+    lost: boolean;
+    at: number;
+}
+
+export interface CrewHomeView {
+    id: string;
+    /** A living table key */
+    living: string;
+    /** Eb paid for it, installing and upgrading */
+    paid: number;
+    claimedBy: RunnerCard[];
+    by: string | null;
+}
+
+export interface CrewVehicleView {
+    id: string;
+    name: string;
+    nickname: string;
+    upgrades: string[];
+    note: string;
+    imageId: string | null;
+    /** The Garage's groundcar: can't be removed */
+    garage: boolean;
+    by: string | null;
+    at: number;
+}
+
+export interface CrewHqView {
+    name: string;
+    location: string;
+    description: string;
+    /** A living table key, "custom", or null for none picked */
+    living: string | null;
+    customRent: number | null;
+    customBeds: number | null;
+    imageId: string | null;
+    /** Monthly rent before and after Rent Reduction */
+    rent: { base: number; due: number };
+    /** Beds, with Rent Reduction's Upgrades. Null when the place has none to count. */
+    beds: number | null;
+    parking: number | null;
+    /** The Night City month it is, whether its rent is paid, and the last payments */
+    rentMonth: string;
+    rentPaid: boolean;
+    payments: { period: string; amount: number; by: string | null; at: number }[];
+    improvements: CrewImprovementView[];
+    homes: CrewHomeView[];
+    vehicles: CrewVehicleView[];
+    prisoners: { id: string; name: string; note: string; since: number }[];
+    practices: { runner: RunnerCard; skills: string[]; at: number }[];
+    projects: { id: string; runner: RunnerCard; name: string; weeks: number; at: number }[];
+}
+
+export const hqDetailsInput = z.object({
+    name: z.string().trim().max(80).default(''),
+    location: z.string().trim().max(120).default(''),
+    description: z.string().trim().max(2000).default(''),
+    living: z.enum([...LIVING.map((l) => l.key), CUSTOM_LIVING]).nullable().default(null),
+    customRent: z.number().int().min(0).max(CUSTOM_LIMITS.rent).nullable().default(null),
+    customBeds: z.number().int().min(0).max(50).nullable().default(null),
+    imageId: id.nullable().default(null),
+});
+export type HqDetailsInput = z.infer<typeof hqDetailsInput>;
+
+/** Buying an Improvement (level 0) or its next Upgrade (1, 2...). The level guards against buying twice. */
+export const buyInput = z.object({ level: z.number().int().min(0).max(50), note: z.string().trim().max(200).optional() });
+export type BuyInput = z.infer<typeof buyInput>;
+
+export const improvementInput = z.object({ imageId: id.nullable().optional(), note: z.string().trim().max(200).optional(), lost: z.boolean().optional() });
+export type ImprovementInput = z.infer<typeof improvementInput>;
+
+export const homeInput = z.object({ living: z.enum(LIVING.filter((l) => l.price > 0).map((l) => l.key)) });
+
+export const vehicleInput = z.object({
+    name: text(80),
+    nickname: z.string().trim().max(60).default(''),
+    upgrades: z.array(text(80)).max(20).default([]),
+    note: z.string().trim().max(500).default(''),
+    imageId: id.nullable().default(null),
+});
+export type VehicleInput = z.infer<typeof vehicleInput>;
+
+export const prisonerInput = z.object({ name: text(80), note: z.string().trim().max(300).default('') });
+export const practiceInput = z.object({ runnerId: id, skills: z.array(z.string()).min(1).max(2) });
+export const projectInput = z.object({ runnerId: id, name: text(80) });
+export const runnerOnlyInput = z.object({ runnerId: id });
+
+/** What a runner gets from their crews' HQs, for their profile. Their player and admins only. */
+export interface RunnerHqPerks {
+    crews: {
+        crew: { id: string; slug: string; name: string };
+        /** Benefits for anyone in the crew, or for this runner's roles */
+        benefits: { improvement: string; upgraded: boolean; text: string }[];
+        luck: number;
+        rentPaid: boolean;
+    }[];
+    practice: { crew: string; skills: string[]; at: number } | null;
+    projects: { crew: string; name: string; weeks: number }[];
+    /** Crew accommodation they could claim on their edit form, with the one they have */
+    homes: { id: string; crew: string; living: string; label: string; taken: number; occupants: number }[];
+}
 
 /** A crew asking one of your runners to join. */
 export interface CrewInvite {

@@ -1,0 +1,243 @@
+import { emptyDb, prisma } from '../test-db';
+import assert from 'node:assert/strict';
+import { after, beforeEach, describe, it } from 'node:test';
+import type { Client } from 'discord.js';
+import { PrefsService } from '../auth/prefs.service';
+import type { EmojiService } from '../discord/emoji.service';
+import type { GigPostService } from '../discord/gig-post.service';
+import type { MembersService } from '../discord/members.service';
+import { NotifyService } from '../discord/notify.service';
+import { GigsService } from '../gigs/gigs.service';
+import type { LibraryService } from '../library/library.service';
+import { dice, DowntimeService } from '../runners/downtime.service';
+import type { SettingsService } from '../settings/settings.service';
+import type { Me } from '../shared/schemas';
+import { toSlug } from '../shared/slug';
+import { CrewsService } from './crews.service';
+import { HqService } from './hq.service';
+
+const person = (id: string, roles: Partial<Me> = {}): Me => ({ id, name: id, avatar: null, isOwner: false, isAdmin: false, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false, ...roles });
+const admin = person('admin', { isAdmin: true, isEdgerunner: false });
+const [a, b] = [person('a'), person('b')];
+
+/** Mid-November in Night City, and just after noon on 1 December there (UTC-8). */
+const NOV = new Date('2026-11-15T20:00:00Z').getTime();
+const DEC = new Date('2026-12-01T20:05:00Z').getTime();
+
+let dms: { kind: string; users: string[] }[] = [];
+const members = { member: (id: string) => ({ id, name: id, avatar: null }), isEdgerunner: () => true, isFixerRunner: () => false, admins: () => [], dm: async () => [] } as unknown as MembersService;
+const posts = { sync: async () => ({ threadId: 'thread', overflowIds: [] }) } as unknown as GigPostService;
+const settings = { get: () => ({ guildId: '1', reminderHours: 8, confirmHours: 48 }) } as unknown as SettingsService;
+const library = { exists: async () => true, pick: async () => null, refreshUsage: async () => {} } as unknown as LibraryService;
+const emoji = { get: () => '' } as unknown as EmojiService;
+
+describe('HqService', () => {
+    let crews: CrewsService;
+    let hq: HqService;
+    let downtime: DowntimeService;
+    let crewId: string;
+    let ids: Record<string, string>;
+
+    const addRunner = async (ownerId: string, handle: string, data: object = {}) =>
+        (ids[handle] = (await prisma.runner.create({ data: { ownerId, handle, role: 'Solo', slug: toSlug(handle), ...data } })).id);
+    const giveIp = (amount: number) => prisma.crewHqEntry.create({ data: { crewId, amount, byName: 'admin' } });
+    const balance = async () => (await crews.get(crewId)).hqIp;
+
+    beforeEach(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        await emptyDb();
+        const prefs = new PrefsService(prisma);
+        const notify = new NotifyService(prefs, members, prisma);
+        (notify as unknown as { send: (kind: string, users: string[]) => Promise<string[]> }).send = async (kind, users) => {
+            dms.push({ kind, users });
+            return users;
+        };
+        const gigs = new GigsService(prisma, members, posts, settings, library, prefs, notify);
+        crews = new CrewsService(prisma, members, gigs, notify, library);
+        downtime = new DowntimeService(prisma, notify, emoji, { isReady: () => true } as unknown as Client);
+        hq = new HqService(prisma, crews, downtime, library, notify);
+        dms = [];
+        ids = {};
+        await addRunner('a', 'Ace', { living: 'low-1', lifestyle: 'low', downtimeGrantedFor: '2026-11' });
+        await addRunner('b', 'Bix', { role: 'Nomad', living: 'low-1', lifestyle: 'middle', downtimeGrantedFor: '2026-11' });
+        crewId = (await crews.create(a, { name: 'Moxes', tagline: '', runnerId: ids.Ace })).id;
+        await crews.addMember(admin, crewId, ids.Bix);
+    });
+
+    after(() => prisma.$disconnect());
+
+    describe('Improvements', () => {
+        it('takes HQ IP once, from founders only, and the Garage brings its groundcar', async () => {
+            await giveIp(100);
+            await assert.rejects(hq.buy(b, crewId, 'garage', { level: 0 }), /Only the Founder rank runs the HQ/);
+            const view = await hq.buy(a, crewId, 'garage', { level: 0 });
+            assert.deepEqual(
+                view.improvements.map((i) => [i.key, i.upgrades]),
+                [['garage', 0]],
+            );
+            assert.deepEqual(
+                view.vehicles.map((v) => [v.name, v.garage]),
+                [['Compact Groundcar', true]],
+            );
+            assert.equal(await balance(), 60);
+            // The same click twice
+            await assert.rejects(hq.buy(a, crewId, 'garage', { level: 0 }), /already at that/);
+            await hq.buy(a, crewId, 'garage', { level: 1 });
+            await assert.rejects(hq.buy(a, crewId, 'garage', { level: 2 }), /can't be Upgraded any further/);
+            await assert.rejects(hq.buy(a, crewId, 'medbay', { level: 0 }), /Moxes has 20 HQ IP/);
+            const log = (await crews.get(crewId)).hqLog.map((e) => [e.amount, e.note]);
+            assert.deepEqual(log.slice(0, 2), [
+                [-40, 'HQ: Garage Upgrade'],
+                [-40, 'HQ: Garage'],
+            ]);
+        });
+
+        it("keeps the Garage's groundcar until it's destroyed, and the Garage goes with it", async () => {
+            await giveIp(40);
+            const { vehicles } = await hq.buy(a, crewId, 'garage', { level: 0 });
+            await assert.rejects(hq.removeVehicle(a, crewId, vehicles[0].id), /stays with the Garage/);
+            const renamed = await hq.updateVehicle(a, crewId, vehicles[0].id, { name: 'Tank', nickname: 'Betsy', upgrades: ['NOS'], note: '', imageId: null });
+            assert.deepEqual([renamed.vehicles[0].name, renamed.vehicles[0].nickname, renamed.vehicles[0].upgrades], ['Compact Groundcar', 'Betsy', ['NOS']]);
+            const gone = await hq.destroyGarage(a, crewId);
+            assert.deepEqual([gone.improvements, gone.vehicles], [[], []]);
+            assert.equal(await balance(), 0);
+        });
+
+        it('stops all buying while an upgraded Workstation is lost', async () => {
+            await giveIp(200);
+            await hq.buy(a, crewId, 'workstation', { level: 0, note: 'Hiro' });
+            await assert.rejects(hq.improvement(a, crewId, 'workstation', { lost: true }), /Only an upgraded Workstation/);
+            await hq.buy(a, crewId, 'workstation', { level: 1 });
+            await hq.improvement(a, crewId, 'workstation', { lost: true });
+            await assert.rejects(hq.buy(a, crewId, 'medbay', { level: 0 }), /Restore it/);
+            await hq.improvement(a, crewId, 'workstation', { lost: false });
+            await hq.buy(a, crewId, 'medbay', { level: 0 });
+        });
+
+        it('only shows the HQ to the crew and admins', async () => {
+            await assert.rejects(hq.view(person('c'), crewId), /Only the crew/);
+            await hq.view(b, crewId);
+            await hq.view(admin, crewId);
+        });
+    });
+
+    describe('rent', () => {
+        it('comes from the place, one category cheaper with Rent Reduction, and is marked paid each month', async () => {
+            await giveIp(200);
+            await assert.rejects(hq.buy(a, crewId, 'rent-reduction', { level: 0 }), /needs an HQ with rent/);
+            let view = await hq.details(a, crewId, { name: 'The Den', location: 'Watson', description: '', living: 'low-2', customRent: null, customBeds: null, imageId: null }, NOV);
+            assert.deepEqual([view.rent, view.beds, view.rentPaid], [{ base: 1500, due: 1500 }, 2, false]);
+            assert.equal((await crews.get(crewId)).rentOverdue, true);
+
+            view = await hq.buy(a, crewId, 'rent-reduction', { level: 0 }, NOV);
+            assert.deepEqual(view.rent, { base: 1500, due: 1000 });
+            // Each Upgrade is a bed, up to double what the place had
+            await hq.buy(a, crewId, 'rent-reduction', { level: 1 }, NOV);
+            view = await hq.buy(a, crewId, 'rent-reduction', { level: 2 }, NOV);
+            assert.equal(view.beds, 4);
+            await assert.rejects(hq.buy(a, crewId, 'rent-reduction', { level: 3 }, NOV), /already doubled/);
+
+            await assert.rejects(hq.payRent(b, crewId, NOV));
+            view = await hq.payRent(a, crewId, NOV);
+            assert.deepEqual([view.rentPaid, view.payments[0].amount], [true, 1000]);
+            await assert.rejects(hq.payRent(a, crewId, NOV), /already paid/);
+            assert.equal((await crews.get(crewId)).rentOverdue, false);
+        });
+
+        it('reminds founders once at the turn of the Night City month, unless it is paid', async () => {
+            await hq.details(a, crewId, { name: '', location: '', description: '', living: 'custom', customRent: 600, customBeds: 2, imageId: null }, NOV);
+            await hq.remind(NOV);
+            assert.equal(dms.length, 0);
+            await hq.remind(DEC);
+            await hq.remind(DEC);
+            assert.deepEqual(dms, [{ kind: 'crewRent', users: ['a'] }]);
+        });
+    });
+
+    describe('crew accommodation', () => {
+        it('installs for the price less 5,000eb, and upgrades for the difference', async () => {
+            let view = await hq.installHome(a, crewId, 'low-1');
+            assert.equal(view.homes[0].paid, 10_000);
+            view = await hq.upgradeHome(a, crewId, view.homes[0].id, 'middle-2');
+            assert.deepEqual([view.homes[0].living, view.homes[0].paid], ['middle-2', 70_000]);
+            await assert.rejects(hq.upgradeHome(a, crewId, view.homes[0].id, 'low-3'), /better place/);
+            await assert.rejects(hq.installHome(b, crewId, 'low-1'));
+        });
+
+        it("counts as owned: the place's DT and humanity, no rent", async () => {
+            const { homes } = await hq.installHome(a, crewId, 'middle-2');
+            await prisma.runner.update({ where: { id: ids.Bix }, data: { living: 'crew', crewHomeId: homes[0].id } });
+            const perks = await hq.perks(b, ids.Bix);
+            assert.deepEqual(
+                perks.homes.map((h) => [h.label, h.taken, h.occupants]),
+                [['Moxes HQ: Middle class, 2 occupants', 0, 2]],
+            );
+            const view = await downtime.view(await prisma.runner.findUniqueOrThrow({ where: { id: ids.Bix } }), NOV);
+            // Middle class place (21 DT, 0eb, +3) and Middle class lifestyle (6 DT, 600eb)
+            assert.deepEqual(view.totals, { dtMonth: 27, dtGig: 11, due: 600, humanity: 3 });
+            // Leaving the crew gives the bed back
+            await crews.removeMember(admin, crewId, ids.Bix);
+            const after = await prisma.runner.findUniqueOrThrow({ where: { id: ids.Bix } });
+            assert.deepEqual([after.living, after.crewHomeId], [null, null]);
+        });
+    });
+
+    describe("members' downtime", () => {
+        it('Practices one skill for a week of DT, and a Solo two once Upgraded', async () => {
+            await giveIp(80);
+            await prisma.downtimeEntry.create({ data: { runnerId: ids.Ace, month: '2026-11', amount: 20, kind: 'admin' } });
+            await assert.rejects(hq.practice(a, crewId, ids.Ace, ['Handgun'], NOV), /doesn't have a Training Area/);
+            await hq.buy(a, crewId, 'training-area', { level: 0 });
+            await assert.rejects(hq.practice(a, crewId, ids.Ace, ['Handgun', 'Evasion'], NOV), /one skill at a time/);
+            await assert.rejects(hq.practice(b, crewId, ids.Ace, ['Handgun'], NOV));
+            await hq.practice(a, crewId, ids.Ace, ['Handgun'], NOV);
+            await hq.buy(a, crewId, 'training-area', { level: 1 });
+            const view = await hq.practice(a, crewId, ids.Ace, ['Handgun', 'Evasion'], NOV);
+            assert.deepEqual(
+                view.practices.map((p) => [p.runner.handle, p.skills]),
+                [['Ace', ['Handgun', 'Evasion']]],
+            );
+            assert.equal((await downtime.view(await prisma.runner.findUniqueOrThrow({ where: { id: ids.Ace } }), NOV)).balance, 6);
+            await assert.rejects(hq.practice(a, crewId, ids.Ace, ['Handgun'], NOV), /DT/);
+        });
+
+        it('lets a Nomad re-spec in the upgraded Garage', async () => {
+            await giveIp(80);
+            await prisma.downtimeEntry.create({ data: { runnerId: ids.Bix, month: '2026-11', amount: 7, kind: 'admin' } });
+            await hq.buy(a, crewId, 'garage', { level: 0 });
+            await assert.rejects(hq.respec(b, crewId, ids.Bix, NOV), /Garage Upgraded/);
+            await hq.buy(a, crewId, 'garage', { level: 1 });
+            await assert.rejects(hq.respec(a, crewId, ids.Ace, NOV), /for Nomads/);
+            await hq.respec(b, crewId, ids.Bix, NOV);
+        });
+
+        it('jails up to the cells the Lockup has', async () => {
+            await giveIp(40);
+            await assert.rejects(hq.jail(a, crewId, { name: 'Gonk', note: '' }), /doesn't have a Lockup/);
+            await hq.buy(a, crewId, 'lockup', { level: 0 });
+            const { prisoners } = await hq.jail(a, crewId, { name: 'Gonk', note: '' });
+            await assert.rejects(hq.jail(a, crewId, { name: 'Other', note: '' }), /one cell/);
+            assert.deepEqual((await hq.release(a, crewId, prisoners[0].id)).prisoners, []);
+        });
+
+        it("Morale Boost takes 50eb off Lifestyle and rolls each member's monthly Humanity", async () => {
+            await giveIp(200);
+            await hq.buy(a, crewId, 'morale-boost', { level: 0 });
+            for (const level of [1, 2, 3, 4]) await hq.buy(a, crewId, 'morale-boost', { level });
+            const real = dice.d6;
+            dice.d6 = () => 5;
+            try {
+                await downtime.run(DEC);
+            } finally {
+                dice.d6 = real;
+            }
+            const entry = await prisma.downtimeEntry.findFirstOrThrow({ where: { runnerId: ids.Ace, kind: 'monthly' } });
+            // Low place 1,000 + low lifestyle 300, less 50
+            assert.deepEqual([entry.rent, entry.moraleSaved, entry.restore, entry.restoreDice], [1250, 50, 5, '1d6']);
+            const perks = await hq.perks(a, ids.Ace);
+            assert.equal(perks.crews[0].luck, 1);
+            // Upgrade 4's roll replaces Upgrade 1's
+            assert.ok(!perks.crews[0].benefits.some((x) => x.text.includes('1d6/2')));
+        });
+    });
+});

@@ -1,4 +1,4 @@
-import { canManageCrew, isFounderRank } from '@shared/permissions';
+import { canManageCrew, canSeeInventory, isFounderRank } from '@shared/permissions';
 import type { CrewView, RunnerCard } from '@shared/schemas';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
@@ -76,6 +76,11 @@ export function Crew() {
                             </div>
                         </div>
                     </Live>
+                    {crew.rentOverdue && canSeeInventory(me, crew) && (
+                        <Link to={`/crews/${crew.slug}/hq`} role="alert" className="cut block bg-destructive px-5 py-3 font-display tracking-wider text-destructive-foreground uppercase [--cut:12px] hover:bg-destructive/85">
+                            Rent's due on the HQ. Pay up →
+                        </Link>
+                    )}
                     {!crew.members.length && <Say>no runners yet.</Say>}
                     {crew.ranks.map((rank) => {
                         const members = crew.members.filter((m) => m.rank === rank);

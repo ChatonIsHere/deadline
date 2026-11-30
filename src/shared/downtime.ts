@@ -63,6 +63,16 @@ export const LIFESTYLES: Lifestyle[] = [
 /** The living option for a shared or owned place, with its own numbers. */
 export const CUSTOM_LIVING = 'custom';
 
+/** The living option for accommodation claimed in a crew's HQ: its place's numbers, with no rent (the crew owns it). */
+export const CREW_LIVING = 'crew';
+
+/** Claimed crew accommodation, as the living tables read it. */
+export interface CrewHomeChoice {
+    /** The place on the table it is */
+    living: string;
+    crew: string;
+}
+
 /** Custom living can't do better than the best place on the table, or worse on humanity than the worst. */
 export const CUSTOM_LIMITS = { dtMonth: 28, dtGig: 11, minHumanity: -1, maxHumanity: 7, rent: 1_000_000 };
 
@@ -78,17 +88,23 @@ export interface LivingChoice {
     living: string | null;
     lifestyle: string | null;
     customLiving: CustomLiving | null;
+    /** When living is "crew": the crew accommodation they claimed. Gone (null) counts as nowhere. */
+    crewHome?: CrewHomeChoice | null;
 }
 
 /** What a living choice gives, or null if none is set. */
-export function livingFor(living: string | null, custom: CustomLiving | null): Pick<Living, 'label' | 'dtMonth' | 'dtGig' | 'rent' | 'humanity'> | null {
+export function livingFor(living: string | null, custom: CustomLiving | null, crewHome?: CrewHomeChoice | null): Pick<Living, 'label' | 'dtMonth' | 'dtGig' | 'rent' | 'humanity'> | null {
     if (living === CUSTOM_LIVING) return custom && { label: custom.name, dtMonth: custom.dtMonth, dtGig: custom.dtGig, rent: custom.rent, humanity: custom.humanity };
+    if (living === CREW_LIVING) {
+        const place = crewHome && LIVING.find((l) => l.key === crewHome.living);
+        return place ? { label: `${crewHome.crew} HQ: ${place.label}`, dtMonth: place.dtMonth, dtGig: place.dtGig, rent: 0, humanity: place.humanity } : null;
+    }
     return LIVING.find((l) => l.key === living) ?? null;
 }
 
 /** What a character's living situation and lifestyle add up to. Either one unset counts as nothing. */
-export function totals({ living, lifestyle, customLiving }: LivingChoice) {
-    const home = livingFor(living, customLiving);
+export function totals({ living, lifestyle, customLiving, crewHome }: LivingChoice) {
+    const home = livingFor(living, customLiving, crewHome);
     const style = LIFESTYLES.find((l) => l.key === lifestyle);
     return {
         dtMonth: (home?.dtMonth ?? 0) + (style?.dtMonth ?? 0),
@@ -100,7 +116,10 @@ export function totals({ living, lifestyle, customLiving }: LivingChoice) {
 export type Totals = ReturnType<typeof totals>;
 
 /** Whether a character has a living situation or lifestyle at all. */
-export const hasLiving = (c: LivingChoice) => !!livingFor(c.living, c.customLiving) || LIFESTYLES.some((l) => l.key === c.lifestyle);
+export const hasLiving = (c: LivingChoice) => !!livingFor(c.living, c.customLiving, c.crewHome) || LIFESTYLES.some((l) => l.key === c.lifestyle);
+
+/** What a character's lifestyle costs a month, before any crew Morale Boost. */
+export const lifestyleCost = (lifestyle: string | null) => LIFESTYLES.find((l) => l.key === lifestyle)?.cost ?? 0;
 
 /** The zone a month turns over in for someone who hasn't picked one. */
 export const DEFAULT_TZ = NIGHT_CITY_TZ;

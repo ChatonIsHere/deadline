@@ -1,0 +1,476 @@
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
+import type { Prisma } from '@prisma/client';
+import { Client } from 'discord.js';
+import { ChatsService } from '../chats/chats.service';
+import { config } from '../config';
+import { rentDueMessage } from '../discord/crew-messages';
+import { NotifyService } from '../discord/notify.service';
+import { toCard } from '../gigs/gigs.service';
+import { LibraryService } from '../library/library.service';
+import type { Tx } from '../prisma/prisma.service';
+import { stringList } from '../prisma/json';
+import { PrismaService } from '../prisma/prisma.service';
+import { DowntimeService } from '../runners/downtime.service';
+import { CUSTOM_LIVING, LIVING, periodAt } from '../shared/downtime';
+import {
+    baseBeds,
+    baseRent,
+    HOME_PLACES,
+    HQ_COST,
+    IMPROVEMENT_KEYS,
+    IMPROVEMENTS,
+    type ImprovementKey,
+    improvementRule,
+    installCost,
+    isFor,
+    maxUpgrades,
+    moraleBenefits,
+    moraleLuck,
+    placeOf,
+    PRACTICE_SKILLS,
+    reducedRent,
+    upgradeCost,
+    WEEK_DT,
+} from '../shared/hq';
+import { canKeepInventory, canManageCrew, canSeeInventory, isFounderRank } from '../shared/permissions';
+import type { BuyInput, CrewHqView, CrewView, HqDetailsInput, ImprovementInput, Me, RunnerHqPerks, VehicleInput } from '../shared/schemas';
+import { NIGHT_CITY_TZ } from '../shared/time';
+import { CrewsService, hqRent } from './crews.service';
+
+const HQ_INCLUDE = {
+    improvements: { orderBy: { createdAt: 'asc' } },
+    homes: { include: { runners: true }, orderBy: { createdAt: 'asc' } },
+    vehicles: { orderBy: [{ garage: 'desc' }, { createdAt: 'asc' }] },
+    rentPayments: { orderBy: { period: 'desc' }, take: 12 },
+    prisoners: { orderBy: { since: 'asc' } },
+    practices: { include: { runner: true }, orderBy: { createdAt: 'desc' } },
+    projects: { include: { runner: true }, orderBy: { createdAt: 'asc' } },
+} as const satisfies Prisma.CrewInclude;
+type HqRow = Prisma.CrewGetPayload<{ include: typeof HQ_INCLUDE }>;
+
+/** The Night City month, which crew rent runs on. */
+export const rentMonth = (now = Date.now()) => periodAt(now, NIGHT_CITY_TZ);
+
+const rolesOf = (r: { role: string; extraRoles: Prisma.JsonValue }) => [r.role, ...stringList(r.extraRoles)];
+const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
+
+/**
+ * Crew headquarters (No Place Like Home, shared/hq.ts). The crew's players see it, and admins.
+ * Founders (and admins) set it up, buy Improvements and Upgrades with HQ IP, install crew
+ * accommodation and mark rent paid. The inventory's keepers look after vehicles and prisoners.
+ * Members use the Training Area, Studio and Garage with their own runners' downtime.
+ * What founders do is posted in the crew's chat as their character.
+ */
+@Injectable()
+export class HqService {
+    private readonly logger = new Logger(HqService.name);
+
+    constructor(
+        private readonly prisma: PrismaService,
+        private readonly crews: CrewsService,
+        private readonly downtime: DowntimeService,
+        private readonly library: LibraryService,
+        private readonly notify: NotifyService,
+        @Optional() private readonly chats?: ChatsService,
+        @Optional() @Inject(Client) private readonly client?: Client,
+    ) {}
+
+    async view(user: Me, crewId: string, now = Date.now()): Promise<CrewHqView> {
+        const crew = await this.crews.get(crewId);
+        if (!canSeeInventory(user, crew)) throw new ForbiddenException("Only the crew can see inside its HQ.");
+        return this.toView(await this.row(crewId), now);
+    }
+
+    /** Name, place, description and picture. Founders and admins. */
+    async details(user: Me, crewId: string, input: HqDetailsInput, now = Date.now()): Promise<CrewHqView> {
+        await this.found(user, crewId);
+        const before = await this.row(crewId);
+        if (input.imageId && input.imageId !== before.hqImageId && !(await this.library.exists(input.imageId))) throw new BadRequestException('That picture is gone. Upload it again.');
+        const custom = input.living === CUSTOM_LIVING;
+        const data = {
+            hqName: input.name,
+            hqLocation: input.location,
+            hqDescription: input.description,
+            hqLiving: input.living,
+            hqRent: custom ? (input.customRent ?? 0) : null,
+            hqBeds: custom ? input.customBeds : null,
+            hqImageId: input.imageId,
+        };
+        // Rent starts being asked for next month, not the moment it's set
+        const rentNow = hqRent(data, before.improvements).due > 0;
+        await this.prisma.crew.update({ where: { id: crewId }, data: { ...data, ...(rentNow && !before.rentRemindedFor && { rentRemindedFor: rentMonth(now) }) } });
+        await this.library.refreshUsage([input.imageId, before.hqImageId]);
+        return this.toView(await this.row(crewId), now);
+    }
+
+    /**
+     * Buys an Improvement (level 0) or its next Upgrade with the crew's HQ IP. `level` is what
+     * the founder saw, so a double click can't buy twice. The Garage comes with its groundcar.
+     */
+    async buy(user: Me, crewId: string, key: string, { level, note }: BuyInput, now = Date.now()): Promise<CrewHqView> {
+        const crew = await this.found(user, crewId);
+        const rule = improvementRule(key);
+        if (!rule) throw new NotFoundException('No such Improvement.');
+        let left = 0;
+        await this.prisma.$transaction(async (tx) => {
+            await this.lock(tx, crewId);
+            const row = await tx.crew.findUniqueOrThrow({ where: { id: crewId }, include: { improvements: true } });
+            const place = { living: row.hqLiving, customRent: row.hqRent, customBeds: row.hqBeds };
+            const lostStation = row.improvements.find((i) => i.key === 'workstation' && i.lost);
+            if (lostStation) throw new BadRequestException('The upgraded Workstation is lost. Restore it before buying anything else.');
+            const have = row.improvements.find((i) => i.key === key);
+            const next = have ? have.upgrades + 1 : 0;
+            if (level !== next) throw new ConflictException(have ? `${rule.name} is already at that. Refresh to see it.` : `${rule.name} isn't bought yet.`);
+            if (have && have.upgrades >= maxUpgrades(key, place)) {
+                throw new BadRequestException(key === 'rent-reduction' ? (baseBeds(place) ? `The HQ's beds are already doubled.` : 'Set how many beds the HQ has first.') : `${rule.name} can't be Upgraded any further.`);
+            }
+            if (key === 'rent-reduction' && !have && baseRent(place) <= 0) throw new BadRequestException("Rent Reduction needs an HQ with rent. Set the HQ's place first.");
+            const { _sum } = await tx.crewHqEntry.aggregate({ where: { crewId }, _sum: { amount: true } });
+            const balance = _sum.amount ?? 0;
+            if (balance < HQ_COST) throw new BadRequestException(`${crew.name} has ${balance} HQ IP. ${rule.name} costs ${HQ_COST}.`);
+            left = balance - HQ_COST;
+
+            const what = !have ? rule.name : rule.upgrades > 1 || key === 'rent-reduction' ? `${rule.name} Upgrade ${next}` : `${rule.name} Upgrade`;
+            await tx.crewHqEntry.create({ data: { crewId, amount: -HQ_COST, note: `HQ: ${what}`, byUserId: user.id, byName: user.name } });
+            if (have) await tx.crewImprovement.update({ where: { crewId_key: { crewId, key } }, data: { upgrades: next, ...(note !== undefined && { note }) } });
+            else await tx.crewImprovement.create({ data: { crewId, key, note: note ?? '' } });
+            if (key === 'garage' && !have) await tx.crewVehicle.create({ data: { crewId, name: 'Compact Groundcar', garage: true, byName: user.name } });
+        });
+        const after = await this.row(crewId);
+        const upgrades = after.improvements.find((i) => i.key === key)!.upgrades;
+        this.post(user, crewId, `🏗️ HQ: ${upgrades ? `Upgraded the ${rule.name}${upgrades > 1 ? ` (${upgrades})` : ''}` : `Bought the ${rule.name}`}. −${HQ_COST} HQ IP, ${left} left.`);
+        return this.toView(after, now);
+    }
+
+    /** A picture, the note (Workstation's Team Member, Morale Boost's own tenth), or an upgraded Workstation lost or restored. */
+    async improvement(user: Me, crewId: string, key: string, input: ImprovementInput, now = Date.now()): Promise<CrewHqView> {
+        await this.found(user, crewId);
+        const have = await this.prisma.crewImprovement.findUnique({ where: { crewId_key: { crewId, key } } });
+        if (!have) throw new NotFoundException("The HQ doesn't have that.");
+        if (input.lost !== undefined && (key !== 'workstation' || !have.upgrades)) throw new BadRequestException('Only an upgraded Workstation can be lost and restored.');
+        if (input.imageId && input.imageId !== have.imageId && !(await this.library.exists(input.imageId))) throw new BadRequestException('That picture is gone. Upload it again.');
+        await this.prisma.crewImprovement.update({ where: { crewId_key: { crewId, key } }, data: { imageId: input.imageId, note: input.note, lost: input.lost } });
+        if (input.imageId !== undefined) await this.library.refreshUsage([input.imageId, have.imageId]);
+        if (input.lost !== undefined && input.lost !== have.lost) this.post(user, crewId, input.lost ? '🏗️ HQ: The Workstation is lost. Nothing else can be bought until it is restored.' : '🏗️ HQ: The Workstation is restored.');
+        return this.toView(await this.row(crewId), now);
+    }
+
+    /** The groundcar Destroyed Beyond Repair: the Garage and its Upgrade go with it, and nothing is refunded. */
+    async destroyGarage(user: Me, crewId: string, now = Date.now()): Promise<CrewHqView> {
+        await this.found(user, crewId);
+        const garage = await this.prisma.crewImprovement.findUnique({ where: { crewId_key: { crewId, key: 'garage' } } });
+        if (!garage) throw new NotFoundException("The HQ doesn't have a Garage.");
+        await this.prisma.$transaction([this.prisma.crewVehicle.deleteMany({ where: { crewId, garage: true } }), this.prisma.crewImprovement.delete({ where: { crewId_key: { crewId, key: 'garage' } } })]);
+        await this.library.refreshUsage([garage.imageId]);
+        this.post(user, crewId, "🏗️ HQ: The Garage's groundcar was destroyed beyond repair, and the Garage with it.");
+        return this.toView(await this.row(crewId), now);
+    }
+
+    /** This Night City month's rent, marked paid. Founders and admins. */
+    async payRent(user: Me, crewId: string, now = Date.now()): Promise<CrewHqView> {
+        await this.found(user, crewId);
+        const row = await this.row(crewId);
+        const { due } = hqRent(row, row.improvements);
+        if (due <= 0) throw new BadRequestException('The HQ has no rent to pay.');
+        const period = rentMonth(now);
+        try {
+            await this.prisma.crewRentPayment.create({ data: { crewId, period, amount: due, byUserId: user.id, byName: user.name } });
+        } catch (err) {
+            if ((err as { code?: string }).code === 'P2002') throw new ConflictException("This month's rent is already paid.");
+            throw err;
+        }
+        this.post(user, crewId, `🏗️ HQ: Rent paid for this month, ${eb(due)}.`);
+        return this.toView(await this.row(crewId), now);
+    }
+
+    // Crew accommodation: a place from the living table, installed for its price less HOME_DISCOUNT
+
+    async installHome(user: Me, crewId: string, living: string, now = Date.now()): Promise<CrewHqView> {
+        await this.found(user, crewId);
+        const place = HOME_PLACES.find((l) => l.key === living);
+        if (!place) throw new BadRequestException('Pick a place on the living table.');
+        const cost = installCost(place);
+        await this.prisma.crewHome.create({ data: { crewId, living, paid: cost, byName: user.name } });
+        this.post(user, crewId, `🏗️ HQ: Installed crew accommodation, ${place.label}, for ${eb(cost)}. Crew members can claim it on their runner's edit page.`);
+        return this.toView(await this.row(crewId), now);
+    }
+
+    /** Moves accommodation up to a better place, paying the difference in price (no discount this time). */
+    async upgradeHome(user: Me, crewId: string, homeId: string, living: string, now = Date.now()): Promise<CrewHqView> {
+        await this.found(user, crewId);
+        const home = await this.prisma.crewHome.findFirst({ where: { id: homeId, crewId }, include: { runners: true } });
+        if (!home) throw new NotFoundException("That accommodation isn't in the HQ.");
+        const from = HOME_PLACES.find((l) => l.key === home.living)!;
+        const to = HOME_PLACES.find((l) => l.key === living);
+        if (!to || to.price <= from.price) throw new BadRequestException('Pick a better place than it is now.');
+        if (to.occupants !== null && home.runners.length > to.occupants) throw new BadRequestException(`${home.runners.length} runners live there. ${to.label} has room for ${to.occupants}.`);
+        const cost = upgradeCost(from, to);
+        await this.prisma.crewHome.update({ where: { id: homeId }, data: { living, paid: home.paid + cost } });
+        this.post(user, crewId, `🏗️ HQ: Upgraded crew accommodation from ${from.label} to ${to.label} for ${eb(cost)}.`);
+        return this.toView(await this.row(crewId), now);
+    }
+
+    /** Takes accommodation out. Whoever lived there has nowhere set until they pick again. */
+    async removeHome(user: Me, crewId: string, homeId: string, now = Date.now()): Promise<CrewHqView> {
+        await this.found(user, crewId);
+        const home = await this.prisma.crewHome.findFirst({ where: { id: homeId, crewId } });
+        if (!home) throw new NotFoundException("That accommodation isn't in the HQ.");
+        await this.prisma.$transaction([this.prisma.runner.updateMany({ where: { crewHomeId: homeId }, data: { crewHomeId: null, living: null } }), this.prisma.crewHome.delete({ where: { id: homeId } })]);
+        return this.toView(await this.row(crewId), now);
+    }
+
+    // Vehicles. The inventory's keepers look after them.
+
+    async addVehicle(user: Me, crewId: string, input: VehicleInput, now = Date.now()): Promise<CrewHqView> {
+        await this.keep(user, crewId);
+        if (input.imageId && !(await this.library.exists(input.imageId))) throw new BadRequestException('That picture is gone. Upload it again.');
+        await this.prisma.crewVehicle.create({ data: { crewId, ...input, byName: user.name } });
+        await this.library.refreshUsage([input.imageId]);
+        return this.toView(await this.row(crewId), now);
+    }
+
+    /** The Garage's groundcar keeps its model; its nickname, Upgrades, note and picture can change. */
+    async updateVehicle(user: Me, crewId: string, vehicleId: string, input: VehicleInput, now = Date.now()): Promise<CrewHqView> {
+        await this.keep(user, crewId);
+        const vehicle = await this.prisma.crewVehicle.findFirst({ where: { id: vehicleId, crewId } });
+        if (!vehicle) throw new NotFoundException("That vehicle isn't the crew's any more.");
+        if (input.imageId && input.imageId !== vehicle.imageId && !(await this.library.exists(input.imageId))) throw new BadRequestException('That picture is gone. Upload it again.');
+        await this.prisma.crewVehicle.update({ where: { id: vehicleId }, data: { ...input, name: vehicle.garage ? vehicle.name : input.name, byName: user.name } });
+        await this.library.refreshUsage([input.imageId, vehicle.imageId]);
+        return this.toView(await this.row(crewId), now);
+    }
+
+    async removeVehicle(user: Me, crewId: string, vehicleId: string, now = Date.now()): Promise<CrewHqView> {
+        await this.keep(user, crewId);
+        const vehicle = await this.prisma.crewVehicle.findFirst({ where: { id: vehicleId, crewId } });
+        if (vehicle?.garage) throw new BadRequestException("The Garage's groundcar stays with the Garage. If it's destroyed beyond repair, say so on the Garage.");
+        if (vehicle) {
+            await this.prisma.crewVehicle.delete({ where: { id: vehicleId } });
+            await this.library.refreshUsage([vehicle.imageId]);
+        }
+        return this.toView(await this.row(crewId), now);
+    }
+
+    // The Lockup: one cell, three once Upgraded
+
+    async jail(user: Me, crewId: string, input: { name: string; note: string }, now = Date.now()): Promise<CrewHqView> {
+        await this.keep(user, crewId);
+        const row = await this.row(crewId);
+        const lockup = row.improvements.find((i) => i.key === 'lockup');
+        if (!lockup) throw new BadRequestException("The HQ doesn't have a Lockup.");
+        const cells = lockup.upgrades ? 3 : 1;
+        if (row.prisoners.length >= cells) throw new BadRequestException(cells === 1 ? 'The Lockup has one cell, and someone is in it.' : 'All three cells are taken.');
+        await this.prisma.crewPrisoner.create({ data: { crewId, ...input } });
+        return this.toView(await this.row(crewId), now);
+    }
+
+    async release(user: Me, crewId: string, prisonerId: string, now = Date.now()): Promise<CrewHqView> {
+        await this.keep(user, crewId);
+        await this.prisma.crewPrisoner.deleteMany({ where: { id: prisonerId, crewId } });
+        return this.toView(await this.row(crewId), now);
+    }
+
+    // What members do with their own runners' downtime
+
+    /** A week of DT at the Training Area: +1 to one skill (two for a Solo, once Upgraded) until the crew next earns IP. */
+    async practice(user: Me, crewId: string, runnerId: string, skills: string[], now = Date.now()): Promise<CrewHqView> {
+        const { crew, runner, improvement } = await this.member(user, crewId, runnerId, 'training-area');
+        const picked = [...new Set(skills)];
+        if (picked.some((s) => !PRACTICE_SKILLS.includes(s))) throw new BadRequestException(`The Training Area covers ${PRACTICE_SKILLS.join(', ')}.`);
+        const most = improvement.upgrades && rolesOf(runner).includes('Solo') ? 2 : 1;
+        if (picked.length > most) throw new BadRequestException(most === 1 ? 'Practice one skill at a time.' : 'Practice two skills at most.');
+        await this.downtime.spend(user, runnerId, { amount: WEEK_DT, note: `Practice at ${crew.name} HQ: ${picked.join(', ')}` }, now);
+        await this.prisma.crewPractice.upsert({ where: { runnerId }, create: { runnerId, crewId, skills: picked }, update: { crewId, skills: picked, createdAt: new Date(now) } });
+        return this.toView(await this.row(crewId), now);
+    }
+
+    /** A Rockerboy starts a project in the upgraded Studio. Each week on it is +2. */
+    async startProject(user: Me, crewId: string, runnerId: string, name: string, now = Date.now()): Promise<CrewHqView> {
+        const { runner, improvement } = await this.member(user, crewId, runnerId, 'studio');
+        if (!improvement.upgrades) throw new BadRequestException('Projects need the Studio Upgraded.');
+        if (!rolesOf(runner).includes('Rockerboy')) throw new BadRequestException('Studio projects are for Rockerboys.');
+        await this.prisma.crewProject.create({ data: { crewId, runnerId, name } });
+        return this.toView(await this.row(crewId), now);
+    }
+
+    /** Another week on a project: a week of DT for another +2. */
+    async projectWeek(user: Me, crewId: string, projectId: string, now = Date.now()): Promise<CrewHqView> {
+        const project = await this.prisma.crewProject.findFirst({ where: { id: projectId, crewId } });
+        if (!project) throw new NotFoundException('That project is over.');
+        const { crew } = await this.member(user, crewId, project.runnerId, 'studio');
+        await this.downtime.spend(user, project.runnerId, { amount: WEEK_DT, note: `Studio week at ${crew.name} HQ: ${project.name}` }, now);
+        await this.prisma.crewProject.update({ where: { id: projectId }, data: { weeks: { increment: 1 } } });
+        return this.toView(await this.row(crewId), now);
+    }
+
+    /** Done, abandoned, or a 1 was rolled and the bonus is gone. The runner's player, founders or admins. */
+    async endProject(user: Me, crewId: string, projectId: string, how: 'done' | 'fumble' | 'abandon', now = Date.now()): Promise<CrewHqView> {
+        const project = await this.prisma.crewProject.findFirst({ where: { id: projectId, crewId }, include: { runner: true } });
+        if (!project) throw new NotFoundException('That project is over.');
+        const crew = await this.crews.get(crewId);
+        if (project.runner.ownerId !== user.id && !canManageCrew(user, crew)) throw new ForbiddenException();
+        await this.prisma.crewProject.delete({ where: { id: projectId } });
+        if (how === 'done') this.post(user, crewId, `🎵 ${project.runner.handle} finished "${project.name}" in the Studio after ${project.weeks} week${project.weeks === 1 ? '' : 's'}.`);
+        return this.toView(await this.row(crewId), now);
+    }
+
+    /** A Nomad re-specs their Moto choices in the upgraded Garage: a week of DT. */
+    async respec(user: Me, crewId: string, runnerId: string, now = Date.now()): Promise<CrewHqView> {
+        const { crew, runner, improvement } = await this.member(user, crewId, runnerId, 'garage');
+        if (!improvement.upgrades) throw new BadRequestException('Re-specs need the Garage Upgraded.');
+        if (!rolesOf(runner).includes('Nomad')) throw new BadRequestException('Re-specs are for Nomads.');
+        await this.downtime.spend(user, runnerId, { amount: WEEK_DT, note: `Moto re-spec in ${crew.name}'s Garage` }, now);
+        this.post(user, crewId, `🔧 ${runner.handle} spent a week in the Garage re-speccing their rides.`);
+        return this.toView(await this.row(crewId), now);
+    }
+
+    /** What a runner gets from their crews' HQs, and accommodation they could claim. Their player and admins. */
+    async perks(user: Me, runnerId: string, now = Date.now()): Promise<RunnerHqPerks> {
+        const runner = await this.prisma.runner.findUnique({ where: { id: runnerId }, include: { practice: { include: { crew: true } }, projects: { include: { crew: true } } } });
+        if (!runner) throw new NotFoundException('No such runner.');
+        if (!user.isAdmin && runner.ownerId !== user.id) throw new ForbiddenException();
+        const roles = rolesOf(runner);
+        const memberships = await this.prisma.crewMember.findMany({ where: { runnerId }, include: { crew: { include: { improvements: true, homes: { include: { _count: { select: { runners: true } } } }, rentPayments: { where: { period: rentMonth(now) } } } } } });
+        return {
+            crews: memberships.map(({ crew }) => {
+                const benefits: RunnerHqPerks['crews'][number]['benefits'] = [];
+                for (const rule of IMPROVEMENTS) {
+                    const have = crew.improvements.find((i) => i.key === rule.key);
+                    if (!have) continue;
+                    for (const b of rule.benefits) if (b.level <= have.upgrades && isFor(b, roles)) benefits.push({ improvement: rule.name, upgraded: b.level > 0, text: b.text });
+                    if (rule.key === 'morale-boost') {
+                        for (const m of moraleBenefits(have.upgrades)) benefits.push({ improvement: rule.name, upgraded: true, text: m.level === 10 && have.note ? have.note : m.text });
+                    }
+                    if (rule.key === 'workstation' && have.note && roles.includes('Exec')) benefits.push({ improvement: rule.name, upgraded: false, text: `Improved Team Member: ${have.note}` });
+                }
+                const morale = crew.improvements.find((i) => i.key === 'morale-boost');
+                return {
+                    crew: { id: crew.id, slug: crew.slug, name: crew.name },
+                    benefits,
+                    luck: morale ? moraleLuck(morale.upgrades) : 0,
+                    rentPaid: hqRent(crew, crew.improvements).due <= 0 || crew.rentPayments.length > 0,
+                };
+            }),
+            practice: runner.practice ? { crew: runner.practice.crew.name, skills: stringList(runner.practice.skills), at: runner.practice.createdAt.getTime() } : null,
+            projects: runner.projects.map((p) => ({ crew: p.crew.name, name: p.name, weeks: p.weeks })),
+            homes: memberships.flatMap(({ crew }) =>
+                crew.homes.map((h) => {
+                    const place = LIVING.find((l) => l.key === h.living)!;
+                    return { id: h.id, crew: crew.name, living: h.living, label: `${crew.name} HQ: ${place.label}`, taken: h._count.runners - (runner.crewHomeId === h.id ? 1 : 0), occupants: place.occupants ?? 0 };
+                }),
+            ),
+        };
+    }
+
+    /**
+     * At the turn of the Night City month (noon on the 1st), founders of a crew with rent due get
+     * a DM. Once a month per crew; marking rent paid on the HQ page clears the warning.
+     */
+    @Cron('*/5 * * * *')
+    async tick() {
+        if (!this.client?.isReady()) return;
+        try {
+            await this.remind();
+        } catch (err) {
+            this.logger.error(`Rent reminders failed: ${err}`);
+        }
+    }
+
+    async remind(now = Date.now()) {
+        const period = rentMonth(now);
+        const crews = await this.prisma.crew.findMany({
+            where: { hqLiving: { not: null }, OR: [{ rentRemindedFor: null }, { rentRemindedFor: { lt: period } }] },
+            include: { improvements: true, rentPayments: { where: { period } }, members: { include: { runner: true } } },
+        });
+        for (const crew of crews) {
+            const { due } = hqRent(crew, crew.improvements);
+            const { count } = await this.prisma.crew.updateMany({ where: { id: crew.id, rentRemindedFor: crew.rentRemindedFor }, data: { rentRemindedFor: period } });
+            if (!count || due <= 0 || crew.rentPayments.length) continue;
+            const ranks = stringList(crew.ranks);
+            const founders = [...new Set(crew.members.filter((m) => isFounderRank({ ranks }, m.rank) && m.runner.ownerId && m.runner.status === 'active').map((m) => m.runner.ownerId!))];
+            await this.notify.send('crewRent', founders, rentDueMessage(crew, crew.hqName, due, period, config.PUBLIC_URL)).catch((err) => this.logger.error(`Couldn't remind ${crew.name}'s founders: ${err}`));
+        }
+    }
+
+    // Helpers
+
+    /** Says what happened in the crew's chat, as the user's runner in the crew. Admins outside it say nothing. */
+    private post(user: Me, crewId: string, body: string) {
+        void (async () => {
+            const chat = await this.prisma.chat.findUnique({ where: { crewId } });
+            if (!chat || !this.chats) return;
+            const crew = await this.crews.get(crewId);
+            const mine = crew.members.filter((m) => m.ownerId === user.id && m.status === 'active');
+            const as = mine.find((m) => isFounderRank(crew, m.rank)) ?? mine[0];
+            if (!as) return;
+            await this.chats.send(user, chat.id, { asRunnerId: as.id, body, imageIds: [], stickerIds: [] }, { quiet: true });
+        })().catch((err) => this.logger.warn(`Couldn't post to crew ${crewId}'s chat: ${err}`));
+    }
+
+    private async found(user: Me, crewId: string): Promise<CrewView> {
+        const crew = await this.crews.get(crewId);
+        if (!canManageCrew(user, crew)) throw new ForbiddenException(`Only the ${crew.ranks[0]} rank runs the HQ.`);
+        return crew;
+    }
+
+    private async keep(user: Me, crewId: string): Promise<CrewView> {
+        const crew = await this.crews.get(crewId);
+        if (!canKeepInventory(user, crew)) throw new ForbiddenException(`Only the ${crew.ranks[0]}${crew.inventoryRank ? ` and ${crew.inventoryRank}` : ''} rank${crew.inventoryRank ? 's' : ''} keep the hideout.`);
+        return crew;
+    }
+
+    /** A runner of the user's (any, for admins) in the crew, active, and the Improvement they're using. */
+    private async member(user: Me, crewId: string, runnerId: string, key: ImprovementKey) {
+        const crew = await this.crews.get(crewId);
+        const card = crew.members.find((m) => m.id === runnerId);
+        if (!card) throw new BadRequestException("That runner isn't in the crew.");
+        if (!user.isAdmin && card.ownerId !== user.id) throw new ForbiddenException();
+        if (card.status !== 'active') throw new BadRequestException(`${card.handle} is ${card.status}.`);
+        const improvement = await this.prisma.crewImprovement.findUnique({ where: { crewId_key: { crewId, key } } });
+        if (!improvement) throw new BadRequestException(`The HQ doesn't have a ${improvementRule(key)!.name}.`);
+        const runner = await this.prisma.runner.findUniqueOrThrow({ where: { id: runnerId } });
+        return { crew, runner, improvement };
+    }
+
+    private async lock(tx: Tx, crewId: string) {
+        await tx.$queryRaw`SELECT id FROM crews WHERE id = ${crewId}::uuid FOR UPDATE`;
+    }
+
+    private async row(crewId: string): Promise<HqRow> {
+        const row = await this.prisma.crew.findUnique({ where: { id: crewId }, include: HQ_INCLUDE });
+        if (!row) throw new NotFoundException('No such crew.');
+        return row;
+    }
+
+    private toView(c: HqRow, now: number): CrewHqView {
+        const place = { living: c.hqLiving, customRent: c.hqRent, customBeds: c.hqBeds };
+        const rent = hqRent(c, c.improvements);
+        const reduction = c.improvements.find((i) => i.key === 'rent-reduction');
+        const beds = baseBeds(place);
+        const month = rentMonth(now);
+        return {
+            name: c.hqName,
+            location: c.hqLocation,
+            description: c.hqDescription,
+            living: c.hqLiving,
+            customRent: c.hqRent,
+            customBeds: c.hqBeds,
+            imageId: c.hqImageId,
+            rent,
+            beds: beds === null ? null : beds + (reduction?.upgrades ?? 0),
+            parking: placeOf(place)?.parking ?? null,
+            rentMonth: month,
+            rentPaid: rent.due <= 0 || c.rentPayments.some((p) => p.period === month),
+            payments: c.rentPayments.map((p) => ({ period: p.period, amount: p.amount, by: p.byName, at: p.createdAt.getTime() })),
+            improvements: c.improvements
+                .filter((i) => (IMPROVEMENT_KEYS as readonly string[]).includes(i.key))
+                .map((i) => ({ key: i.key as ImprovementKey, upgrades: i.upgrades, imageId: i.imageId, note: i.note, lost: i.lost, at: i.createdAt.getTime() })),
+            homes: c.homes.map((h) => ({ id: h.id, living: h.living, paid: h.paid, claimedBy: h.runners.map(toCard), by: h.byName })),
+            vehicles: c.vehicles.map((v) => ({ id: v.id, name: v.name, nickname: v.nickname, upgrades: stringList(v.upgrades), note: v.note, imageId: v.imageId, garage: v.garage, by: v.byName, at: v.updatedAt.getTime() })),
+            prisoners: c.prisoners.map((p) => ({ id: p.id, name: p.name, note: p.note, since: p.since.getTime() })),
+            practices: c.practices.map((p) => ({ runner: toCard(p.runner), skills: stringList(p.skills), at: p.createdAt.getTime() })),
+            projects: c.projects.map((p) => ({ id: p.id, runner: toCard(p.runner), name: p.name, weeks: p.weeks, at: p.createdAt.getTime() })),
+        };
+    }
+}
