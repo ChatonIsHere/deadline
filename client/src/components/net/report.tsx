@@ -159,7 +159,7 @@ export type Crafter = { id: string; handle: string; role: string; extraRoles: st
  * What's crafted: each item's DV, time and materials, and the chance the crafter beats it.
  * Their DT shows for their player and admins.
  */
-export function NetCrafting({ report, crafter, crafterName, settings, runners, canEdit, onChange }: { report: NetReport; crafter: NetCrafter; crafterName: string | null; settings: NetSettings; runners: Crafter[]; canEdit: boolean; onChange: (c: NetCrafter) => void }) {
+export function NetCrafting({ report, crafter, crafterName, settings, runners, canEdit, buyOnly, onChange }: { report: NetReport; crafter: NetCrafter; crafterName: string | null; settings: NetSettings; runners: Crafter[]; canEdit: boolean; buyOnly?: boolean; onChange: (c: NetCrafter) => void }) {
     const crafts = report.lines.filter((l) => l.craft);
     const { data: runner } = useRunner(crafter.runnerId ?? undefined);
     const dt = runner?.downtime?.balance;
@@ -234,7 +234,7 @@ export function NetCrafting({ report, crafter, crafterName, settings, runners, c
                     </table>
                 </div>
             ) : (
-                <p className="text-sm text-muted-foreground">Nothing is crafted. Set Black ICE, Demons, Drive-ICE or programs to Craft.</p>
+                <p className="text-sm text-muted-foreground">{buyOnly ? "The initial setup is bought with the Server Room's budget, so nothing is crafted. Crafting opens up once it's set up." : 'Nothing is crafted. Set Black ICE, Demons, Drive-ICE or programs to Craft.'}</p>
             )}
             {crafter.runnerId && report.days > 0 && (
                 <p className={cn('text-sm', dt !== undefined && dt < Math.ceil(report.days) ? 'text-destructive' : 'text-muted-foreground')}>

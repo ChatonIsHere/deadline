@@ -420,7 +420,20 @@ const ICE_PER_FLOOR = 3;
 const NODES_PER_FLOOR = 2;
 
 /** Prices, checks and the crafting list for a design under these rules. */
-export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicle: boolean; bought?: NetDesign | null }): NetReport {
+/** The same design with everything bought, nothing crafted. */
+export function buyEverything(design: NetDesign): NetDesign {
+    const d = structuredClone(design);
+    if (d.floor0) d.floor0.how = 'buy';
+    for (const b of d.branches) for (const f of b.floors) for (const i of f.items) if (i.kind === 'ice' || i.kind === 'demon') i.how = 'buy';
+    for (const p of d.programs) p.how = 'buy';
+    return d;
+}
+
+/**
+ * Prices, checks and the crafting list for a design under these rules. `buyOnly`: a crew HQ's
+ * initial setup, bought with the Server Room's budget, so nothing can be crafted.
+ */
+export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicle: boolean; bought?: NetDesign | null; buyOnly?: boolean }): NetReport {
     const issues: NetIssue[] = [];
     const lines: NetLine[] = [];
     const numbers = floorNumbers(design);
@@ -531,6 +544,11 @@ export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicl
     if (demons > maxDemons) issues.push({ check: 6, text: `${floors} floors take ${maxDemons} Demon${maxDemons === 1 ? '' : 's'} at most (one per 6 floors). This has ${demons}.` });
 
     for (const p of design.programs) buyOrCraft(`program:${p.id}`, 'spare', programRule(p.program).name, programRule(p.program).price, p.how);
+
+    // Check 10 (house): the initial setup is bought with the budget, not crafted
+    const crafted = lines.filter((l) => l.how === 'craft');
+    if (opts.buyOnly && crafted.length)
+        issues.push({ check: 10, text: `The initial setup is bought with the Server Room's budget, so nothing is crafted: ${crafted.map((l) => l.label).join(', ')} ${crafted.length === 1 ? 'is' : 'are'} set to Craft.` });
 
     let sinceBought: number | null = null;
     if (opts.bought) {

@@ -1,4 +1,4 @@
-import { analyse, changesBetween, NET_SETTINGS, type NetCrafter, type NetDesign, type NetSettings, type NetView } from '@shared/net';
+import { analyse, buyEverything, changesBetween, NET_SETTINGS, type NetCrafter, type NetDesign, type NetSettings, type NetView } from '@shared/net';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Copy, ImageDown, Link2 } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -92,13 +92,15 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
         (made) => navigate(`/net/${made.id}`),
     );
 
-    const report = useMemo(() => analyse(draft.design, draft.settings, { vehicle: net.forVehicle, bought: net.boughtDesign }), [draft, net.forVehicle, net.boughtDesign]);
+    // A crew HQ's first setup comes out of the Server Room's budget, bought, not crafted; after that, costs are as normal
+    const setup = !!place.budget && !net.bought;
+    const report = useMemo(() => analyse(draft.design, draft.settings, { vehicle: net.forVehicle, bought: net.boughtDesign, buyOnly: setup }), [draft, net.forVehicle, net.boughtDesign, setup]);
     const canEdit = net.canEdit;
     const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
     const stale = net.updatedAt !== base.updatedAt;
     const chat = place.crew ? ' It is posted in the crew chat.' : '';
     // What the unsaved changes do: line by line against what's saved, with their cost
-    const saved = useMemo(() => analyse(base.design, base.settings, { vehicle: net.forVehicle, bought: net.boughtDesign }), [base, net.forVehicle, net.boughtDesign]);
+    const saved = useMemo(() => analyse(base.design, base.settings, { vehicle: net.forVehicle, bought: net.boughtDesign, buyOnly: setup }), [base, net.forVehicle, net.boughtDesign, setup]);
     const changes = useMemo(() => {
         if (!dirty) return null;
         const notes = [
@@ -108,8 +110,6 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
         ];
         return { lines: changesBetween(saved, report), notes, before: saved };
     }, [dirty, draft, base, saved, report, net]);
-    // A crew HQ's first setup comes out of the Server Room's budget; after that, costs are as normal
-    const setup = !!place.budget && !net.bought;
     const budget = place.budget ?? 0;
     const covered = Math.min(report.total, budget);
     const title = draft.name || netTitle(net);
@@ -204,6 +204,14 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
             )}
             {place.extra}
 
+            {canEdit && setup && report.lines.some((l) => l.how === 'craft') && (
+                <div role="alert" className="cut flex flex-wrap items-center gap-3 bg-destructive px-4 py-2 text-sm text-destructive-foreground [--cut:8px]">
+                    The initial setup is bought with the Server Room's budget, so nothing can be crafted.
+                    <Button size="sm" variant="outline" className="text-foreground" onClick={() => set({ design: buyEverything(draft.design) })}>
+                        Buy everything instead
+                    </Button>
+                </div>
+            )}
             {changes && <NetChanges lines={changes.lines} notes={changes.notes} before={changes.before} after={report} />}
             <NetSummaryCard report={report} budget={setup ? budget : null} bought={net.bought} />
 
@@ -218,7 +226,7 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
                         {canEdit && (
                             <Card>
                                 <CardTitle help="floors run down from the entry. side branches split off the main branch from floor 3, and the main branch goes deepest.">Build</CardTitle>
-                                <NetEditor design={draft.design} settings={draft.settings} vehicle={net.forVehicle} issues={report.issues} onChange={(design) => set({ design })} />
+                                <NetEditor design={draft.design} settings={draft.settings} vehicle={net.forVehicle} issues={report.issues} buyOnly={setup} onChange={(design) => set({ design })} />
                             </Card>
                         )}
                         <Card className="xl:sticky xl:top-4">
@@ -228,7 +236,7 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
                     </div>
                 </TabsContent>
                 <TabsContent value="costs" className="space-y-5">
-                    <NetCrafting report={report} crafter={draft.crafter} crafterName={net.crafterName} settings={draft.settings} runners={place.crafters} canEdit={canEdit} onChange={(crafter) => set({ crafter })} />
+                    <NetCrafting report={report} crafter={draft.crafter} crafterName={net.crafterName} settings={draft.settings} runners={place.crafters} canEdit={canEdit} buyOnly={setup} onChange={(crafter) => set({ crafter })} />
                     <NetCosts report={report} />
                 </TabsContent>
                 <TabsContent value="rules">

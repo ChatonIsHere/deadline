@@ -33,7 +33,19 @@ const howOptions = [
 ];
 const KIND_NAMES: Record<NetItemKind, string> = { node: 'Control Node', file: 'File', password: 'Password', ice: 'Black ICE', demon: 'Demon' };
 
-function newItem(kind: NetItemKind): NetItem {
+/** Craft or Buy, or just Buy when nothing can be crafted (a crew HQ's initial setup). */
+function HowField({ how, buyOnly, onChange }: { how: 'buy' | 'craft'; buyOnly: boolean; onChange: (how: 'buy' | 'craft') => void }) {
+    if (!buyOnly) return <Select value={how} onChange={(v) => onChange(v as 'buy' | 'craft')} options={howOptions} />;
+    return how === 'buy' ? (
+        <span className="text-sm text-muted-foreground">Buy</span>
+    ) : (
+        <Button size="sm" variant="ghost" className="text-destructive" title="The initial setup is bought, not crafted" onClick={() => onChange('buy')}>
+            Craft: buy it
+        </Button>
+    );
+}
+
+function newItem(kind: NetItemKind, how: 'buy' | 'craft'): NetItem {
     const id = newNetId();
     switch (kind) {
         case 'node':
@@ -42,9 +54,9 @@ function newItem(kind: NetItemKind): NetItem {
         case 'password':
             return { id, kind, dv: 6 };
         case 'ice':
-            return { id, kind, ice: 'wisp', how: 'craft' };
+            return { id, kind, ice: 'wisp', how };
         case 'demon':
-            return { id, kind, demon: 'imp', how: 'craft' };
+            return { id, kind, demon: 'imp', how };
     }
 }
 
@@ -54,7 +66,23 @@ const newFloor = (): NetFloor => ({ id: newNetId(), items: [], shared: false, ba
  * Builds a design: floor 0 for a vehicle, the main branch and any side branches floor by floor,
  * and spare deck programs. `onChange` gets a changed copy.
  */
-export function NetEditor({ design, settings, vehicle, issues, onChange }: { design: NetDesign; settings: NetSettings; vehicle: boolean; issues: NetIssue[]; onChange: (d: NetDesign) => void }) {
+export function NetEditor({
+    design,
+    settings,
+    vehicle,
+    issues,
+    buyOnly = false,
+    onChange,
+}: {
+    design: NetDesign;
+    settings: NetSettings;
+    vehicle: boolean;
+    issues: NetIssue[];
+    /** A crew HQ's initial setup: everything is bought with the Server Room's budget */
+    buyOnly?: boolean;
+    onChange: (d: NetDesign) => void;
+}) {
+    const defaultHow = buyOnly ? 'buy' : 'craft';
     const edit: Edit = (change) => {
         const next = structuredClone(design);
         change(next);
@@ -86,11 +114,11 @@ export function NetEditor({ design, settings, vehicle, issues, onChange }: { des
                             </div>
                             <div>
                                 <Label>How</Label>
-                                <Select value={design.floor0.how} onChange={(v) => edit((d) => void (d.floor0!.how = v as 'buy' | 'craft'))} options={howOptions} />
+                                <HowField how={design.floor0.how} buyOnly={buyOnly} onChange={(v) => edit((d) => void (d.floor0!.how = v))} />
                             </div>
                         </div>
                     ) : (
-                        <Button size="sm" variant="outline" onClick={() => edit((d) => void (d.floor0 = { node: 'Vehicle controls', driveIce: 0, how: 'craft' }))}>
+                        <Button size="sm" variant="outline" onClick={() => edit((d) => void (d.floor0 = { node: 'Vehicle controls', driveIce: 0, how: defaultHow }))}>
                             Add floor 0
                         </Button>
                     )}
@@ -123,6 +151,7 @@ export function NetEditor({ design, settings, vehicle, issues, onChange }: { des
                             floor={f}
                             number={numbers.get(f.id)!}
                             settings={settings}
+                            buyOnly={buyOnly}
                             bad={bad.has(f.id)}
                             canBarrier={fi > 0 || bi > 0 || !!design.floor0}
                             first={fi === 0}
@@ -161,13 +190,13 @@ export function NetEditor({ design, settings, vehicle, issues, onChange }: { des
                 {design.programs.map((p, pi) => (
                     <div key={p.id} className="grid grid-cols-[minmax(0,1fr)_7rem_2rem] items-center gap-2">
                         <Select value={p.program} onChange={(v) => edit((d) => void (d.programs[pi].program = v))} options={PROGRAMS.map((r) => ({ value: r.key, label: r.name, hint: `${eb(r.price)} · ${r.effect}` }))} />
-                        <Select value={p.how} onChange={(v) => edit((d) => void (d.programs[pi].how = v as 'buy' | 'craft'))} options={howOptions} />
+                        <HowField how={p.how} buyOnly={buyOnly} onChange={(v) => edit((d) => void (d.programs[pi].how = v))} />
                         <Button variant="ghost" size="icon" title="Remove" aria-label="Remove the program" onClick={() => edit((d) => void d.programs.splice(pi, 1))}>
                             <X className="size-4" />
                         </Button>
                     </div>
                 ))}
-                <Button size="sm" variant="ghost" onClick={() => edit((d) => void d.programs.push({ id: newNetId(), program: 'eraser', how: 'craft' }))}>
+                <Button size="sm" variant="ghost" onClick={() => edit((d) => void d.programs.push({ id: newNetId(), program: 'eraser', how: defaultHow }))}>
                     <Plus className="size-3.5" /> Program
                 </Button>
             </section>
@@ -179,6 +208,7 @@ function FloorEditor({
     floor,
     number,
     settings,
+    buyOnly,
     bad,
     canBarrier,
     first,
@@ -190,6 +220,7 @@ function FloorEditor({
     floor: NetFloor;
     number: number;
     settings: NetSettings;
+    buyOnly: boolean;
     bad: boolean;
     canBarrier: boolean;
     first: boolean;
@@ -240,11 +271,11 @@ function FloorEditor({
                     </span>
                 </div>
                 {floor.items.map((item, ii) => (
-                    <ItemRow key={item.id} item={item} edit={(change) => edit((f) => change(f.items[ii]))} remove={() => edit((f) => void f.items.splice(ii, 1))} />
+                    <ItemRow key={item.id} item={item} buyOnly={buyOnly} edit={(change) => edit((f) => change(f.items[ii]))} remove={() => edit((f) => void f.items.splice(ii, 1))} />
                 ))}
                 <div className="flex flex-wrap gap-1">
                     {kinds.map((k) => (
-                        <Button key={k} variant="ghost" size="sm" onClick={() => edit((f) => void f.items.push(newItem(k)))}>
+                        <Button key={k} variant="ghost" size="sm" onClick={() => edit((f) => void f.items.push(newItem(k, buyOnly ? 'buy' : 'craft')))}>
                             <Plus className="size-3" /> {KIND_NAMES[k]}
                         </Button>
                     ))}
@@ -254,7 +285,7 @@ function FloorEditor({
     );
 }
 
-function ItemRow({ item, edit, remove }: { item: NetItem; edit: (change: (i: NetItem) => void) => void; remove: () => void }) {
+function ItemRow({ item, buyOnly, edit, remove }: { item: NetItem; buyOnly: boolean; edit: (change: (i: NetItem) => void) => void; remove: () => void }) {
     const removeButton = (
         <Button variant="ghost" size="icon" title="Remove" aria-label={`Remove the ${KIND_NAMES[item.kind]}`} onClick={remove}>
             <X className="size-4" />
@@ -295,7 +326,7 @@ function ItemRow({ item, edit, remove }: { item: NetItem; edit: (change: (i: Net
             ) : (
                 <Select value={item.demon} onChange={(v) => edit((i) => void ((i as { demon: string }).demon = v))} options={DEMONS.map((r) => ({ value: r.key, label: r.name, hint: eb(r.price) }))} />
             )}
-            <Select value={item.how} onChange={(v) => edit((i) => void ((i as { how: string }).how = v))} options={howOptions} />
+            <HowField how={item.how} buyOnly={buyOnly} onChange={(v) => edit((i) => void ((i as { how: string }).how = v))} />
             {removeButton}
             <p className="col-start-2 col-end-4 text-xs text-muted-foreground">
                 {rule ? `${rule.type}: ${rule.effect}` : demon ? `REZ ${demon.rez}, Interface ${demon.interface}, ${demon.actions} NET Actions, Combat Number 14` : ''}

@@ -155,9 +155,9 @@ export class NetService {
         const row = await this.row(crewId, netId);
         await this.editable(user, row);
         const { design, settings } = this.parts(row);
-        const report = analyse(design, settings, { vehicle: row.forVehicle, bought: this.bought(row) });
-        if (report.issues.length) throw new BadRequestException(`It doesn't pass the checks yet: ${report.issues[0].text}`);
         const setup = !row.boughtDesign && row.kind === 'hq' && !!row.crewId && (await this.prisma.crewImprovement.count({ where: { crewId: row.crewId, key: 'server-room' } })) > 0;
+        const report = analyse(design, settings, { vehicle: row.forVehicle, bought: this.bought(row), buyOnly: setup });
+        if (report.issues.length) throw new BadRequestException(`It doesn't pass the checks yet: ${report.issues[0].text}`);
         const budget = setup ? Math.min(report.total, SERVER_ROOM_BUDGET) : 0;
         const paid = (row.boughtDesign ? (report.sinceBought ?? 0) : report.total) - budget;
         if (row.boughtDesign && paid <= 0) throw new BadRequestException("Nothing's been added since it was bought.");

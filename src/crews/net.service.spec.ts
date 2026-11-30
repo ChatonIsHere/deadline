@@ -112,6 +112,12 @@ describe('NetService', () => {
     it("pays the HQ's first setup from the Server Room's budget, then prices changes as normal", async () => {
         await prisma.crewImprovement.create({ data: { crewId, key: 'server-room', upgrades: 0 } });
         let view = await net.create(a, crewId, { kind: 'hq', vehicleId: null, name: '' });
+        // Bought with the budget, not crafted
+        const crafted = structuredClone(view.design);
+        crafted.branches[0].floors[0].items = [{ id: 'w', kind: 'ice', ice: 'wisp', how: 'craft' }];
+        view = await saveAs(a, view, { design: crafted });
+        await assert.rejects(net.markBought(a, crewId, view.id), /nothing is crafted: Wisp is set to Craft/);
+        view = await saveAs(a, view, { design: view.design.branches[0].floors[0].items.length ? { ...crafted, branches: [{ ...crafted.branches[0], floors: crafted.branches[0].floors.map((f) => ({ ...f, items: [] })) }] } : crafted });
         view = await net.markBought(a, crewId, view.id);
         assert.deepEqual(view.bought && [view.bought.budget, view.bought.total], [3_000, 0]);
         const more = structuredClone(view.design);
