@@ -1,4 +1,4 @@
-import { analyse, type NetCrafter, type NetDesign, type NetSettings, type NetView } from '@shared/net';
+import { analyse, changesBetween, NET_SETTINGS, type NetCrafter, type NetDesign, type NetSettings, type NetView } from '@shared/net';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Copy, ImageDown, Link2 } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -9,7 +9,7 @@ import { NetDiagram } from '@/components/net/diagram';
 import { NetEditor } from '@/components/net/editor';
 import { canCopyImage, copyNetImage, drawNet, saveNetImage } from '@/components/net/export-image';
 import { eb, netTitle } from '@/components/net/net-list';
-import { type Crafter, NetCosts, NetCrafting, NetRules, NetSummaryCard } from '@/components/net/report';
+import { type Crafter, NetChanges, NetCosts, NetCrafting, NetRules, NetSummaryCard } from '@/components/net/report';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -97,6 +97,21 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
     const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
     const stale = net.updatedAt !== base.updatedAt;
     const chat = place.crew ? ' It is posted in the crew chat.' : '';
+    // What the unsaved changes do: line by line against what's saved, with their cost
+    const saved = useMemo(() => analyse(base.design, base.settings, { vehicle: net.forVehicle, bought: net.boughtDesign }), [base, net.forVehicle, net.boughtDesign]);
+    const changes = useMemo(() => {
+        if (!dirty) return null;
+        const notes = [
+            ...(draft.name !== base.name ? [`Renamed "${draft.name || netTitle({ ...net, name: '' })}"`] : []),
+            ...NET_SETTINGS.filter((s) => draft.settings[s.key] !== base.settings[s.key]).map((s) => `${s.name}: ${draft.settings[s.key] ? 'house rule' : 'RAW'}`),
+            ...(JSON.stringify(draft.crafter) !== JSON.stringify(base.crafter) ? ['Crafter, base or LUCK changed'] : []),
+        ];
+        return { lines: changesBetween(saved, report), notes, before: saved };
+    }, [dirty, draft, base, saved, report, net]);
+    // A crew HQ's first setup comes out of the Server Room's budget; after that, costs are as normal
+    const setup = !!place.budget && !net.bought;
+    const budget = place.budget ?? 0;
+    const covered = Math.min(report.total, budget);
     const title = draft.name || netTitle(net);
     const picture = () => drawNet(draft.design, report, { title, byline: place.byline ?? (net.ownerName ? `by ${net.ownerName}` : '') });
     const fail = (err: unknown) => toast.error(err instanceof Error ? err.message : "Couldn't make the picture.");
@@ -151,12 +166,14 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
                         <ConfirmButton
                             variant="default"
                             size="sm"
-                            label={net.bought ? 'Mark additions bought' : 'Mark bought'}
-                            title={net.bought ? 'Mark what was added as bought?' : `Mark it bought for ${eb(report.total)}?`}
+                            label={setup ? 'Finish initial setup' : net.bought ? 'Mark additions bought' : 'Mark bought'}
+                            title={setup ? "Finish the HQ's initial setup?" : net.bought ? 'Mark what was added as bought?' : `Mark it bought for ${eb(report.total)}?`}
                             description={
-                                net.bought
-                                    ? `Records ${eb(report.sinceBought ?? 0)} of new floors and items as bought.${chat} The board doesn't move the eddies: take them off whoever paid.`
-                                    : `Records it as bought: ${eb(report.purchase)} to buy and ${eb(report.materials)} in materials.${chat} The board doesn't move the eddies: take them off whoever paid.`
+                                setup
+                                    ? `The Server Room's ${eb(budget)} budget covers ${eb(covered)}${report.total > budget ? `, and the crew pays the other ${eb(report.total - budget)}` : `; the ${eb(budget - report.total)} left over is lost`}. After this, changes are priced as normal.${chat}`
+                                    : net.bought
+                                      ? `Records ${eb(report.sinceBought ?? 0)} of new floors and items as bought.${chat} The board doesn't move the eddies: take them off whoever paid.`
+                                      : `Records it as bought: ${eb(report.purchase)} to buy and ${eb(report.materials)} in materials.${chat} The board doesn't move the eddies: take them off whoever paid.`
                             }
                             onConfirm={() => markBought.mutate()}
                             disabled={dirty || report.issues.length > 0 || (!!net.bought && !report.sinceBought)}
@@ -187,7 +204,8 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
             )}
             {place.extra}
 
-            <NetSummaryCard report={report} budget={place.budget ?? null} bought={net.bought} />
+            {changes && <NetChanges lines={changes.lines} notes={changes.notes} before={changes.before} after={report} />}
+            <NetSummaryCard report={report} budget={setup ? budget : null} bought={net.bought} />
 
             <Tabs defaultValue="design">
                 <TabsList>

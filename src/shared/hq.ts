@@ -321,3 +321,21 @@ export const upgradeCost = (from: Living, to: Living) => to.price - from.price;
 
 /** Whether someone with these roles gets a benefit. */
 export const isFor = (benefit: Pick<Benefit, 'for'>, roles: string[]) => benefit.for === 'all' || benefit.for.some((r) => roles.includes(r));
+
+/** Every role among a crew's active runners. */
+export const crewRoles = (members: { role: string; extraRoles: string[]; status: string }[]) => [...new Set(members.filter((m) => m.status === 'active').flatMap((m) => [m.role, ...m.extraRoles]))];
+
+/** Shown and sold whatever the crew is: their Upgrades build on each other, or help everyone. */
+const ALWAYS_OFFERED: string[] = ['morale-boost', 'rent-reduction'];
+
+/** Whether anyone in a crew with these roles can use an Improvement at all. The Evidence Wall is no use without a Lawman or Media. */
+export const canUseImprovement = (rule: ImprovementRule, roles: string[]) => ALWAYS_OFFERED.includes(rule.key) || rule.benefits.some((b) => isFor(b, roles));
+
+/** Whether anyone can use what its Upgrade adds. A Server Room Upgrade is for Netrunners, a Garage Upgrade for Nomads. */
+export const canUseUpgrade = (rule: ImprovementRule, roles: string[]) => ALWAYS_OFFERED.includes(rule.key) || rule.benefits.some((b) => b.level >= 1 && isFor(b, roles));
+
+/** Who an Improvement (or its Upgrade) is for, as "Lawmen and Medias". */
+export function whoFor(rule: ImprovementRule, upgrade: boolean) {
+    const roles = [...new Set(rule.benefits.filter((b) => !upgrade || b.level >= 1).flatMap((b) => (b.for === 'all' ? [] : b.for)))];
+    return roles.map((r) => (r.endsWith('man') ? `${r.slice(0, -3)}men` : `${r}s`)).join(' and ') || 'nobody';
+}

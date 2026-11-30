@@ -542,6 +542,8 @@ model NetArchitecture {
   boughtAt     DateTime? @map("bought_at") @db.Timestamptz(3)
   boughtBy     String?   @map("bought_by")
   boughtTotal  Int?      @map("bought_total")
+  /// How much of the Server Room's budget the HQ's first setup used. The rest of the first setup, and everything after, is the crew's to pay
+  setupBudget  Int?      @map("setup_budget")
   byName       String?   @map("by_name")
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)

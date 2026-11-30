@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { analyse, blankDesign, craftChance, craftOf, formatDays, NET_HOUSE, type NetDesign, netDesign, type NetFloor, tierOf } from './net';
+import { analyse, blankDesign, changesBetween, craftChance, craftOf, formatDays, NET_HOUSE, type NetDesign, netDesign, type NetFloor, tierOf } from './net';
 
 const floor = (id: string, items: NetFloor['items'] = [], extra: Partial<NetFloor> = {}): NetFloor => ({ id, items, shared: false, barrier: null, ...extra });
 
@@ -112,6 +112,24 @@ describe('NET architecture', () => {
         assert.equal(craftChance(17, 0, 24), 0.3);
         assert.equal(craftChance(17, 0, 29), 0.08);
         assert.equal(craftChance(17, 2, 24), 0.5);
+    });
+
+    it('lists what changed between two versions, with what each costs', () => {
+        const before = blankDesign(false);
+        before.branches[0].floors[0].items = [{ id: 'f', kind: 'file', name: 'Logs', dv: 6 }];
+        const after = structuredClone(before);
+        after.branches[0].floors[0].items = [{ id: 'f', kind: 'file', name: 'Logs', dv: 8 }];
+        after.branches[0].floors[1].items = [{ id: 'h', kind: 'ice', ice: 'hellhound', how: 'craft' }];
+        after.branches[0].floors.splice(2, 1);
+        const changes = changesBetween(analyse(before, NET_HOUSE, { vehicle: false }), analyse(after, NET_HOUSE, { vehicle: false }));
+        assert.deepEqual(
+            changes.map((c) => [c.kind, c.label, c.cost, c.days]),
+            [
+                ['changed', 'File DV8: Logs', 500, 0],
+                ['added', 'Hellhound (crafted)', 100, 7],
+                ['removed', 'Floor 3', -1_000, -0],
+            ],
+        );
     });
 
     it('reads a saved design back', () => {

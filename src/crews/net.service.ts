@@ -18,6 +18,7 @@ import {
     type NetSummary,
     type NetView,
 } from '../shared/net';
+import { SERVER_ROOM_BUDGET } from '../shared/hq';
 import { canDesignNet, canSeeInventory } from '../shared/permissions';
 import type { CrewView, Me } from '../shared/schemas';
 import { CrewsService } from './crews.service';
@@ -145,20 +146,37 @@ export class NetService {
         return this.toView(await this.row(crewId, netId), user, true);
     }
 
-    /** Marks it bought (recorded on trust), so what's added later is priced on its own. Only a design that passes every check. */
+    /**
+     * Marks it bought (recorded on trust), so what's added later is priced on its own. Only a design
+     * that passes every check. A crew HQ's first setup comes out of the Server Room's budget: what's
+     * left of it is lost, and anything over it is the crew's.
+     */
     async markBought(user: Me, crewId: string | null, netId: string): Promise<NetView> {
         const row = await this.row(crewId, netId);
         await this.editable(user, row);
         const { design, settings } = this.parts(row);
         const report = analyse(design, settings, { vehicle: row.forVehicle, bought: this.bought(row) });
         if (report.issues.length) throw new BadRequestException(`It doesn't pass the checks yet: ${report.issues[0].text}`);
-        const paid = row.boughtDesign ? (report.sinceBought ?? 0) : report.total;
+        const setup = !row.boughtDesign && row.kind === 'hq' && !!row.crewId && (await this.prisma.crewImprovement.count({ where: { crewId: row.crewId, key: 'server-room' } })) > 0;
+        const budget = setup ? Math.min(report.total, SERVER_ROOM_BUDGET) : 0;
+        const paid = (row.boughtDesign ? (report.sinceBought ?? 0) : report.total) - budget;
         if (row.boughtDesign && paid <= 0) throw new BadRequestException("Nothing's been added since it was bought.");
         await this.prisma.netArchitecture.update({
             where: { id: netId },
-            data: { boughtDesign: design, boughtAt: new Date(), boughtBy: user.name, boughtTotal: (row.boughtTotal ?? 0) + paid },
+            data: { boughtDesign: design, boughtAt: new Date(), boughtBy: user.name, boughtTotal: (row.boughtTotal ?? 0) + paid, ...(setup && { setupBudget: budget }) },
         });
-        if (row.crewId) this.hq.post(user, row.crewId, row.boughtDesign ? `🖥️ NET: Added to ${this.title(row)} for ${eb(paid)}.` : `🖥️ NET: Bought ${this.title(row)}, ${report.floors} floors, for ${eb(paid)}.`);
+        if (row.crewId) {
+            const what = this.title(row);
+            this.hq.post(
+                user,
+                row.crewId,
+                setup
+                    ? `🖥️ NET: Set up ${what}, ${report.floors} floors, with ${eb(budget)} of the Server Room's ${eb(SERVER_ROOM_BUDGET)} budget${paid > 0 ? ` and ${eb(paid)} from the crew` : ''}.`
+                    : row.boughtDesign
+                      ? `🖥️ NET: Added to ${what} for ${eb(paid)}.`
+                      : `🖥️ NET: Bought ${what}, ${report.floors} floors, for ${eb(paid)}.`,
+            );
+        }
         return this.toView(await this.row(crewId, netId), user, true);
     }
 
@@ -166,7 +184,7 @@ export class NetService {
     async clearBought(user: Me, crewId: string | null, netId: string): Promise<NetView> {
         const row = await this.row(crewId, netId);
         await this.editable(user, row);
-        await this.prisma.netArchitecture.update({ where: { id: netId }, data: { boughtDesign: Prisma.DbNull, boughtAt: null, boughtBy: null, boughtTotal: null } });
+        await this.prisma.netArchitecture.update({ where: { id: netId }, data: { boughtDesign: Prisma.DbNull, boughtAt: null, boughtBy: null, boughtTotal: null, setupBudget: null } });
         return this.toView(await this.row(crewId, netId), user, true);
     }
 
@@ -217,7 +235,7 @@ export class NetService {
             floors: floorCount(design),
             valid: !report.issues.length,
             total: report.total,
-            bought: row.boughtAt ? { at: row.boughtAt.getTime(), by: row.boughtBy, total: row.boughtTotal ?? 0 } : null,
+            bought: row.boughtAt ? { at: row.boughtAt.getTime(), by: row.boughtBy, total: row.boughtTotal ?? 0, budget: row.setupBudget } : null,
             updatedAt: row.updatedAt.getTime(),
         };
     }

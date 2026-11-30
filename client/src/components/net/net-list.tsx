@@ -105,6 +105,15 @@ export function ServerRoomNet({ crew, budget }: { crew: CrewView; budget: number
         ) : (
             <p className="text-xs text-muted-foreground">No NET Architecture designed yet.</p>
         );
+    if (net.bought?.budget != null)
+        return (
+            <p className="text-sm">
+                <Link to={netUrl(crew, net.id)} className="font-display text-primary hover:underline">
+                    {netTitle(net)}
+                </Link>
+                : set up with {eb(net.bought.budget)} of {eb(budget)}. Changes since are the crew's to pay.
+            </p>
+        );
     const left = budget - net.total;
     return (
         <p className="text-sm">

@@ -1,5 +1,5 @@
 import { canKeepInventory, canManageCrew } from '@shared/permissions';
-import { HQ_COST, IMPROVEMENTS, type ImprovementRule, maxUpgrades, MORALE_LEVELS, moraleBenefits, PRACTICE_SKILLS, SERVER_ROOM_BUDGET, WEEK_DT } from '@shared/hq';
+import { canUseImprovement, canUseUpgrade, crewRoles, HQ_COST, IMPROVEMENTS, type ImprovementRule, isFor, maxUpgrades, MORALE_LEVELS, moraleBenefits, PRACTICE_SKILLS, SERVER_ROOM_BUDGET, WEEK_DT, whoFor } from '@shared/hq';
 import type { CrewHqView, CrewImprovementView, CrewView } from '@shared/schemas';
 import { Check, ImagePlus, Lock, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
@@ -31,6 +31,11 @@ const ORDERED = [...IMPROVEMENTS].sort((a, b) => ORDER.indexOf(a.key) - ORDER.in
 export function Improvements({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const lost = hq.improvements.some((i) => i.key === 'workstation' && i.lost);
     const wide = useMediaQuery('(min-width: 1024px)');
+    // Only what someone in the crew can use, and whatever it already has
+    const roles = crewRoles(crew.members);
+    const has = (key: string) => hq.improvements.some((i) => i.key === key);
+    const shown = ORDERED.filter((rule) => has(rule.key) || canUseImprovement(rule, roles));
+    const hidden = ORDERED.filter((rule) => !shown.includes(rule));
     return (
         <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
@@ -42,22 +47,29 @@ export function Improvements({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
             <div className="flex items-start gap-4">
                 {(wide ? [0, 1] : [0]).map((col) => (
                     <div key={col} className="min-w-0 flex-1 space-y-4">
-                        {ORDERED.filter((_, i) => !wide || i % 2 === col).map((rule) => (
-                            <ImprovementCard key={rule.key} crew={crew} hq={hq} rule={rule} have={hq.improvements.find((i) => i.key === rule.key)} blocked={lost && rule.key !== 'workstation'} />
+                        {shown.filter((_, i) => !wide || i % 2 === col).map((rule) => (
+                            <ImprovementCard key={rule.key} crew={crew} hq={hq} rule={rule} roles={roles} have={hq.improvements.find((i) => i.key === rule.key)} blocked={lost && rule.key !== 'workstation'} />
                         ))}
                     </div>
                 ))}
             </div>
+            {hidden.length > 0 && (
+                <p className="text-xs text-muted-foreground">
+                    Not shown, as nobody in {crew.name} could use them: {hidden.map((r) => `${r.name} (${whoFor(r, false)})`).join(', ')}.
+                </p>
+            )}
         </div>
     );
 }
 
-function ImprovementCard({ crew, hq, rule, have, blocked }: { crew: CrewView; hq: CrewHqView; rule: ImprovementRule; have?: CrewImprovementView; blocked: boolean }) {
+function ImprovementCard({ crew, hq, rule, roles, have, blocked }: { crew: CrewView; hq: CrewHqView; rule: ImprovementRule; roles: string[]; have?: CrewImprovementView; blocked: boolean }) {
     const me = useUser();
     const founder = canManageCrew(me, crew);
     const max = maxUpgrades(rule.key, { living: hq.living, customRent: hq.customRent, customBeds: hq.customBeds });
     const level = have ? have.upgrades : -1;
     const setPicture = useAction((imageId: string | null) => api(`${base(crew)}/improvements/${rule.key}`, 'PATCH', { imageId }), 'picture saved.');
+    // A benefit for a role nobody in the crew has isn't listed
+    const benefits = rule.benefits.filter((b) => isFor(b, roles));
 
     return (
         <Card className={cn('space-y-3', !have && 'opacity-80')}>
@@ -70,7 +82,7 @@ function ImprovementCard({ crew, hq, rule, have, blocked }: { crew: CrewView; hq
             </div>
             {have?.imageId && <img src={artPreviewUrl(have.imageId)} alt="" className="cut aspect-video w-full object-cover [--cut:10px]" />}
             <ul className="space-y-1.5 text-sm">
-                {rule.benefits.map((b, i) => (
+                {benefits.map((b, i) => (
                     <li key={i} className={cn('flex gap-2', b.level > level && 'text-muted-foreground')}>
                         {b.level <= level ? <Check className="mt-0.5 size-4 shrink-0 text-success" /> : <Lock className="mt-0.5 size-4 shrink-0" />}
                         <span>
@@ -82,6 +94,7 @@ function ImprovementCard({ crew, hq, rule, have, blocked }: { crew: CrewView; hq
                     </li>
                 ))}
             </ul>
+            {!benefits.length && <p className="text-sm text-muted-foreground">Nobody in the crew can use it at the moment: it's for {whoFor(rule, false)}.</p>}
             {rule.key === 'morale-boost' && <MoraleTable crew={crew} have={have} founder={founder} />}
             {have && <Extras crew={crew} hq={hq} have={have} />}
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -95,7 +108,7 @@ function ImprovementCard({ crew, hq, rule, have, blocked }: { crew: CrewView; hq
                         )}
                     </>
                 )}
-                {founder && level < max && <BuyButton crew={crew} rule={rule} level={level + 1} blocked={blocked} />}
+                {founder && level < max && (level < 0 || canUseUpgrade(rule, roles)) && <BuyButton crew={crew} rule={rule} level={level + 1} blocked={blocked} />}
             </div>
         </Card>
     );

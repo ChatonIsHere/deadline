@@ -1,4 +1,4 @@
-import { craftChance, formatDays, NET_SETTINGS, type NetCrafter, type NetReport, type NetSettings, type NetSettingKey, NET_HOUSE } from '@shared/net';
+import { craftChance, formatDays, NET_SETTINGS, type NetChange, type NetCrafter, type NetReport, type NetSettings, type NetSettingKey, NET_HOUSE } from '@shared/net';
 import { CircleCheck, TriangleAlert } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,7 @@ function Fact({ label, children, bad }: { label: string; children: React.ReactNo
 }
 
 /** The checks and what it all comes to. `budget`: the Server Room's, for the HQ's architecture. */
-export function NetSummaryCard({ report, budget, bought }: { report: NetReport; budget: number | null; bought: { total: number; by: string | null } | null }) {
+export function NetSummaryCard({ report, budget, bought }: { report: NetReport; budget: number | null; bought: { total: number; by: string | null; budget: number | null } | null }) {
     const ok = !report.issues.length;
     return (
         <Card className="space-y-4">
@@ -55,15 +55,58 @@ export function NetSummaryCard({ report, budget, bought }: { report: NetReport; 
             </dl>
             {bought && (
                 <p className="text-sm">
-                    Bought for {eb(bought.total)}
+                    {bought.budget !== null ? `Set up with ${eb(bought.budget)} of the Server Room's budget${bought.total > 0 ? ` and ${eb(bought.total)} from the crew` : ''}` : `Bought for ${eb(bought.total)}`}
                     {bought.by && ` by ${bought.by}`}.{' '}
                     {report.sinceBought ? <span className="text-primary">{eb(report.sinceBought)} added since.</span> : <span className="text-muted-foreground">Nothing added since.</span>}
                 </p>
             )}
             {budget !== null && (
                 <p className={cn('text-sm', report.total > budget ? 'text-destructive' : 'text-muted-foreground')}>
-                    Server Room budget: {eb(report.total)} of {eb(budget)}, {report.total > budget ? `${eb(report.total - budget)} over` : `${eb(budget - report.total)} left (leftovers are lost)`}.
+                    Initial setup, from the Server Room's budget: {eb(report.total)} of {eb(budget)}, {report.total > budget ? `${eb(report.total - budget)} over, for the crew to pay` : `${eb(budget - report.total)} left (lost once it's set up)`}. After setup, changes are priced as normal.
                 </p>
+            )}
+        </Card>
+    );
+}
+
+const signedEb = (n: number) => (n > 0 ? `+${eb(n)}` : n < 0 ? `−${eb(-n)}` : '0eb');
+const signedDays = (d: number) => (d > 0 ? `+${formatDays(d)}` : d < 0 ? `−${formatDays(-d)}` : '');
+
+/** Before saving: what's changed since the last save, line by line, and what it all comes to. */
+export function NetChanges({ lines, notes, before, after }: { lines: NetChange[]; notes: string[]; before: NetReport; after: NetReport }) {
+    const cost = after.total - before.total;
+    const days = after.days - before.days;
+    return (
+        <Card className="space-y-3 [--frame:var(--color-accent)]">
+            <CardTitle help="what's changed since it was last saved, and what that does to the cost. nothing is kept until you press Save.">Unsaved changes</CardTitle>
+            <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                <span className="font-display text-2xl leading-none text-primary">{signedEb(cost)}</span>
+                <span className="text-xs text-muted-foreground uppercase">
+                    purchase {signedEb(after.purchase - before.purchase)} · materials {signedEb(after.materials - before.materials)}
+                    {days !== 0 && ` · crafting ${signedDays(days)}`}
+                </span>
+            </p>
+            {lines.length > 0 && (
+                <ul className="space-y-1 text-sm">
+                    {lines.map((c, i) => (
+                        <li key={i} className="flex flex-wrap items-baseline gap-x-2">
+                            <span className={cn('w-4 shrink-0 font-display', c.kind === 'added' ? 'text-success' : c.kind === 'removed' ? 'text-destructive' : 'text-accent')}>{c.kind === 'added' ? '+' : c.kind === 'removed' ? '−' : '~'}</span>
+                            <span className="text-xs text-muted-foreground">{c.floor === 'spare' ? 'spare' : `floor ${c.floor}`}</span>
+                            <span className={cn(c.kind === 'removed' && 'line-through opacity-70')}>{c.was ? `${c.was} → ${c.label}` : c.label}</span>
+                            <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                                {signedEb(c.cost)}
+                                {c.days ? ` · ${signedDays(c.days)}` : ''}
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {notes.length > 0 && (
+                <ul className="space-y-0.5 text-xs text-muted-foreground">
+                    {notes.map((n) => (
+                        <li key={n}>~ {n}</li>
+                    ))}
+                </ul>
             )}
         </Card>
     );

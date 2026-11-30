@@ -295,7 +295,8 @@ export interface NetSummary {
     floors: number;
     valid: boolean;
     total: number;
-    bought: { at: number; by: string | null; total: number } | null;
+    /** `total`: what the crew paid; `budget`: what the Server Room's budget covered of the HQ's first setup */
+    bought: { at: number; by: string | null; total: number; budget: number | null } | null;
     updatedAt: number;
 }
 
@@ -384,6 +385,35 @@ export interface NetReport {
     days: number;
     /** What's been added since it was bought, or null if it hasn't been */
     sinceBought: number | null;
+}
+
+export interface NetChange {
+    kind: 'added' | 'removed' | 'changed';
+    floor: string;
+    label: string;
+    /** What it was, for a change */
+    was?: string;
+    /** What it does to the cost and the crafting time (days) */
+    cost: number;
+    days: number;
+}
+
+const lineText = (l: NetLine) => (l.how === 'craft' ? `${l.label} (crafted)` : l.label);
+
+/** What changed between two versions of a design, line by line, with what each change costs. */
+export function changesBetween(before: NetReport, after: NetReport): NetChange[] {
+    const old = new Map(before.lines.map((l) => [l.key, l]));
+    const now = new Set(after.lines.map((l) => l.key));
+    const changes: NetChange[] = [];
+    for (const l of after.lines) {
+        const o = old.get(l.key);
+        const days = l.craft?.days ?? 0;
+        if (!o) changes.push({ kind: 'added', floor: l.floor, label: lineText(l), cost: l.cost, days });
+        else if (o.label !== l.label || o.cost !== l.cost || o.how !== l.how || o.floor !== l.floor)
+            changes.push({ kind: 'changed', floor: l.floor, label: lineText(l), was: `${lineText(o)}${o.floor !== l.floor ? ` on ${o.floor}` : ''}`, cost: l.cost - o.cost, days: days - (o.craft?.days ?? 0) });
+    }
+    for (const o of before.lines) if (!now.has(o.key)) changes.push({ kind: 'removed', floor: o.floor, label: lineText(o), cost: -o.cost, days: -(o.craft?.days ?? 0) });
+    return changes;
 }
 
 const ICE_PER_FLOOR = 3;

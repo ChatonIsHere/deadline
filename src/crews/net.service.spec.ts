@@ -109,6 +109,18 @@ describe('NetService', () => {
         assert.equal(view.bought?.total, 5_500);
     });
 
+    it("pays the HQ's first setup from the Server Room's budget, then prices changes as normal", async () => {
+        await prisma.crewImprovement.create({ data: { crewId, key: 'server-room', upgrades: 0 } });
+        let view = await net.create(a, crewId, { kind: 'hq', vehicleId: null, name: '' });
+        view = await net.markBought(a, crewId, view.id);
+        assert.deepEqual(view.bought && [view.bought.budget, view.bought.total], [3_000, 0]);
+        const more = structuredClone(view.design);
+        more.branches[0].floors.push({ id: 'f4', items: [], shared: false, barrier: null });
+        view = await saveAs(a, view, { design: more });
+        view = await net.markBought(a, crewId, view.id);
+        assert.deepEqual(view.bought && [view.bought.budget, view.bought.total], [3_000, 1_000]);
+    });
+
     describe("a player's own", () => {
         it('are only theirs, with admins able to look', async () => {
             const mine = await net.createOwn(c, { name: 'Safehouse', vehicle: false });

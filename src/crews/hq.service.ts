@@ -15,6 +15,9 @@ import { DowntimeService } from '../runners/downtime.service';
 import { CUSTOM_LIVING, LIVING, periodAt } from '../shared/downtime';
 import {
     baseBeds,
+    canUseImprovement,
+    canUseUpgrade,
+    crewRoles,
     baseRent,
     HOME_PLACES,
     HQ_COST,
@@ -32,6 +35,7 @@ import {
     reducedRent,
     upgradeCost,
     WEEK_DT,
+    whoFor,
 } from '../shared/hq';
 import { canKeepInventory, canManageCrew, canSeeInventory, isFounderRank } from '../shared/permissions';
 import type { BuyInput, CrewHqView, CrewView, HqDetailsInput, ImprovementInput, Me, RunnerHqPerks, VehicleInput } from '../shared/schemas';
@@ -130,6 +134,11 @@ export class HqService {
             const balance = _sum.amount ?? 0;
             if (balance < HQ_COST) throw new BadRequestException(`${crew.name} has ${balance} HQ IP. ${rule.name} costs ${HQ_COST}.`);
             left = balance - HQ_COST;
+
+            // Nothing nobody in the crew can use
+            const roles = crewRoles(crew.members);
+            if (!have && !canUseImprovement(rule, roles)) throw new BadRequestException(`Nobody in ${crew.name} can use the ${rule.name}: it's for ${whoFor(rule, false)}.`);
+            if (have && !canUseUpgrade(rule, roles)) throw new BadRequestException(`Nobody in ${crew.name} can use the ${rule.name} Upgrade: it's for ${whoFor(rule, true)}.`);
 
             const what = !have ? rule.name : rule.upgrades > 1 || key === 'rent-reduction' ? `${rule.name} Upgrade ${next}` : `${rule.name} Upgrade`;
             await tx.crewHqEntry.create({ data: { crewId, amount: -HQ_COST, note: `HQ: ${what}`, byUserId: user.id, byName: user.name } });

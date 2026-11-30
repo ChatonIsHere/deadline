@@ -103,8 +103,21 @@ describe('HqService', () => {
             assert.equal(await balance(), 0);
         });
 
+        it('only sells what someone in the crew can use', async () => {
+            await giveIp(200);
+            // Ace is a Solo and Bix a Nomad: no Lawman, Media or Netrunner
+            await assert.rejects(hq.buy(a, crewId, 'evidence-wall', { level: 0 }), /Nobody in Moxes can use the Evidence Wall: it's for Lawmen and Medias/);
+            await hq.buy(a, crewId, 'server-room', { level: 0 });
+            await assert.rejects(hq.buy(a, crewId, 'server-room', { level: 1 }), /Server Room Upgrade: it's for Netrunners/);
+            // Three cells help anyone, Lawman or not
+            await hq.buy(a, crewId, 'lockup', { level: 0 });
+            await hq.buy(a, crewId, 'lockup', { level: 1 });
+            assert.equal(await balance(), 80);
+        });
+
         it('stops all buying while an upgraded Workstation is lost', async () => {
             await giveIp(200);
+            await prisma.runner.update({ where: { id: ids.Ace }, data: { extraRoles: ['Exec'] } });
             await hq.buy(a, crewId, 'workstation', { level: 0, note: 'Hiro' });
             await assert.rejects(hq.improvement(a, crewId, 'workstation', { lost: true }), /Only an upgraded Workstation/);
             await hq.buy(a, crewId, 'workstation', { level: 1 });
