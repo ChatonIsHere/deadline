@@ -1,12 +1,13 @@
 import { analyse, type NetCrafter, type NetDesign, type NetSettings, type NetView } from '@shared/net';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Copy, Link2 } from 'lucide-react';
+import { Copy, ImageDown, Link2 } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { ConfirmButton } from '@/components/common';
 import { NetDiagram } from '@/components/net/diagram';
 import { NetEditor } from '@/components/net/editor';
+import { canCopyImage, copyNetImage, drawNet, saveNetImage } from '@/components/net/export-image';
 import { eb, netTitle } from '@/components/net/net-list';
 import { type Crafter, NetCosts, NetCrafting, NetRules, NetSummaryCard } from '@/components/net/report';
 import { Badge } from '@/components/ui/badge';
@@ -47,6 +48,8 @@ export interface NetPlace {
     crew?: boolean;
     /** More above the summary: sharing */
     extra?: ReactNode;
+    /** Whose it is, on the exported picture */
+    byline?: string;
 }
 
 /**
@@ -94,6 +97,9 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
     const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
     const stale = net.updatedAt !== base.updatedAt;
     const chat = place.crew ? ' It is posted in the crew chat.' : '';
+    const title = draft.name || netTitle(net);
+    const picture = () => drawNet(draft.design, report, { title, byline: place.byline ?? (net.ownerName ? `by ${net.ownerName}` : '') });
+    const fail = (err: unknown) => toast.error(err instanceof Error ? err.message : "Couldn't make the picture.");
 
     return (
         <div className="space-y-5">
@@ -127,6 +133,14 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
                     </>
                 )}
                 <span className="flex-1" />
+                <Button variant="outline" size="sm" title="Save the layout as a picture (PNG)" onClick={() => void picture().then((c) => saveNetImage(c, title)).catch(fail)}>
+                    <ImageDown className="size-3.5" /> Save image
+                </Button>
+                {canCopyImage() && (
+                    <Button variant="ghost" size="sm" title="Copy the layout as a picture, to paste into Discord" onClick={() => void copyNetImage(picture()).then(() => toast.success('picture copied.')).catch(fail)}>
+                        Copy image
+                    </Button>
+                )}
                 {place.copyUrl && (
                     <Button variant="outline" size="sm" disabled={dirty || copy.isPending} title={dirty ? 'Save first: the copy is of what is saved.' : undefined} onClick={() => copy.mutate()}>
                         <Copy className="size-3.5" /> Save a copy to mine

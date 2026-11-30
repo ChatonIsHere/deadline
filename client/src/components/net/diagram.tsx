@@ -18,7 +18,7 @@ export function itemLabel(item: NetItem): string {
 }
 
 /** The DV a floor shows: its Password's, File's or Control Node's. */
-const floorDv = (f: NetFloor) => {
+export const floorDv = (f: NetFloor) => {
     const dvs = f.items.flatMap((i) => ('dv' in i ? [i.dv] : []));
     return dvs.length ? Math.max(...dvs) : null;
 };

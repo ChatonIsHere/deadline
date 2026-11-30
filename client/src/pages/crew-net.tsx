@@ -36,6 +36,7 @@ export function CrewNetPage() {
                 afterDelete: `/crews/${crew.slug}/hq`,
                 copyUrl: `/api/net/${net.id}/copy`,
                 crew: true,
+                byline: crew.name,
             }}
         />
     );
