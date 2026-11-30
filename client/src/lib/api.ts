@@ -75,6 +75,12 @@ export const useCrewHq = (crewId: string, enabled = true) => useQuery({ queryKey
 /** A crew's NET Architectures. Only its players (and admins) can see them. */
 export const useCrewNets = (crewId: string, enabled = true) => useQuery({ queryKey: ['crews', crewId, 'net'], queryFn: () => api<NetSummary[]>(`/api/crews/${crewId}/net`), retry: false, enabled });
 export const netKey = (crewId: string, netId: string) => ['crews', crewId, 'net', netId];
+/** A player's own NET Architectures, and ones shared with a view-only link. */
+export const useMyNets = () => useQuery({ queryKey: ['net-designs'], queryFn: () => api<NetSummary[]>('/api/net') });
+export const ownNetKey = (netId: string) => ['net-designs', netId];
+export const useOwnNet = (netId: string | undefined) => useQuery({ queryKey: ownNetKey(netId ?? ''), queryFn: () => api<NetView>(`/api/net/${netId}`), retry: false, enabled: !!netId });
+export const useSharedNet = (token: string | undefined) =>
+    useQuery({ queryKey: ['net-designs', 'shared', token], queryFn: () => api<NetView>(`/api/net/shared/${token}`), retry: false, enabled: !!token });
 export const useNet = (crewId: string | undefined, netId: string | undefined) =>
     useQuery({ queryKey: netKey(crewId ?? '', netId ?? ''), queryFn: () => api<NetView>(`/api/crews/${crewId}/net/${netId}`), retry: false, enabled: !!crewId && !!netId });
 /** What a runner gets from their crews' HQs, and accommodation they could claim. Their player and admins. */

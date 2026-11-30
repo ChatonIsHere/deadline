@@ -108,4 +108,49 @@ describe('NetService', () => {
         view = await net.markBought(a, crewId, view.id);
         assert.equal(view.bought?.total, 5_500);
     });
+
+    describe("a player's own", () => {
+        it('are only theirs, with admins able to look', async () => {
+            const mine = await net.createOwn(c, { name: 'Safehouse', vehicle: false });
+            assert.equal(mine.kind, 'personal');
+            assert.equal(mine.canEdit, true);
+            await net.createOwn(c, { name: 'Rig', vehicle: true });
+            assert.deepEqual((await net.mine(c)).map((n) => [n.name, n.forVehicle]).sort(), [['Rig', true], ['Safehouse', false]]);
+            assert.deepEqual(await net.mine(a), []);
+            await assert.rejects(net.get(a, null, mine.id), /No such/);
+            assert.equal((await net.get(admin, null, mine.id)).canEdit, false);
+            await assert.rejects(net.save(admin, null, mine.id, { name: 'x', design: mine.design, settings: mine.settings, crafter: mine.crafter, updatedAt: mine.updatedAt }), /Only its owner/);
+            // Not through a crew's address either
+            await assert.rejects(net.get(c, crewId, mine.id), /No such/);
+        });
+
+        it('take only their own runners as the crafter', async () => {
+            const mine = await net.createOwn(c, { name: '', vehicle: false });
+            const save = (runnerId: string) => net.save(c, null, mine.id, { name: '', design: mine.design, settings: mine.settings, crafter: { runnerId, base: 15, luck: 0 }, updatedAt: mine.updatedAt });
+            await assert.rejects(save(ids.Ace), /one of your runners/);
+            assert.equal((await save(ids.Cog)).crafterName, 'Cog');
+        });
+
+        it('share a view-only link anyone can open and copy, until it is turned off', async () => {
+            const mine = await net.createOwn(c, { name: 'Safehouse', vehicle: false });
+            const shared = await net.share(c, mine.id, true);
+            const token = shared.shareToken!;
+            assert.equal(shared.updatedAt, mine.updatedAt);
+            const seen = await net.shared(a, token);
+            assert.deepEqual([seen.name, seen.canEdit, seen.shareToken, seen.ownerName], ['Safehouse', false, null, 'c']);
+            const copy = await net.copy(a, { token });
+            assert.deepEqual([copy.name, copy.canEdit, copy.kind], ['Safehouse (copy)', true, 'personal']);
+            assert.equal((await net.mine(a)).length, 1);
+            await assert.rejects(net.share(a, mine.id, true), /No such/);
+            await net.share(c, mine.id, false);
+            await assert.rejects(net.shared(a, token), /doesn't work any more/);
+        });
+
+        it("copies a crew's into their own, for the crew's players", async () => {
+            const crewNet = await net.create(a, crewId, { kind: 'hq', vehicleId: null, name: '' });
+            const copy = await net.copy(c, { netId: crewNet.id });
+            assert.deepEqual([copy.crewId, copy.name], [null, "The HQ's NET Architecture (copy)"]);
+            await assert.rejects(net.copy(outsider, { netId: crewNet.id }), /Only the crew/);
+        });
+    });
 });

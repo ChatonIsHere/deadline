@@ -1,5 +1,4 @@
 import { craftChance, formatDays, NET_SETTINGS, type NetCrafter, type NetReport, type NetSettings, type NetSettingKey, NET_HOUSE } from '@shared/net';
-import type { CrewView } from '@shared/schemas';
 import { CircleCheck, TriangleAlert } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -110,15 +109,19 @@ export function NetCosts({ report }: { report: NetReport }) {
     );
 }
 
+/** A runner who can be picked to craft. */
+export type Crafter = { id: string; handle: string; role: string; extraRoles: string[] };
+
 /**
  * What's crafted: each item's DV, time and materials, and the chance the crafter beats it.
  * Their DT shows for their player and admins.
  */
-export function NetCrafting({ report, crafter, settings, crew, canEdit, onChange }: { report: NetReport; crafter: NetCrafter; settings: NetSettings; crew: CrewView; canEdit: boolean; onChange: (c: NetCrafter) => void }) {
+export function NetCrafting({ report, crafter, crafterName, settings, runners, canEdit, onChange }: { report: NetReport; crafter: NetCrafter; crafterName: string | null; settings: NetSettings; runners: Crafter[]; canEdit: boolean; onChange: (c: NetCrafter) => void }) {
     const crafts = report.lines.filter((l) => l.craft);
     const { data: runner } = useRunner(crafter.runnerId ?? undefined);
     const dt = runner?.downtime?.balance;
-    const members = crew.members.filter((m) => m.status === 'active');
+    // Whoever was picked stays in the list, even if they can't be picked now
+    const members = crafter.runnerId && crafterName && !runners.some((r) => r.id === crafter.runnerId) ? [...runners, { id: crafter.runnerId, handle: crafterName, role: '', extraRoles: [] }] : runners;
     const formula = settings.netrunnerCrafting ? 'TECH + Electronics/Security Tech + Interface' : "a Tech's crafting base with Maker";
 
     return (
@@ -131,7 +134,7 @@ export function NetCrafting({ report, crafter, settings, crew, canEdit, onChange
                         value={crafter.runnerId ?? ''}
                         onChange={(v) => onChange({ ...crafter, runnerId: v || null })}
                         disabled={!canEdit}
-                        options={[{ value: '', label: 'Nobody picked' }, ...members.map((m) => ({ value: m.id, label: m.handle, hint: [m.role, ...m.extraRoles].join(', ') }))]}
+                        options={[{ value: '', label: 'Nobody picked' }, ...members.map((m) => ({ value: m.id, label: m.handle, hint: [m.role, ...m.extraRoles].filter(Boolean).join(', ') }))]}
                     />
                 </div>
                 <div>
@@ -193,7 +196,7 @@ export function NetCrafting({ report, crafter, settings, crew, canEdit, onChange
             {crafter.runnerId && report.days > 0 && (
                 <p className={cn('text-sm', dt !== undefined && dt < Math.ceil(report.days) ? 'text-destructive' : 'text-muted-foreground')}>
                     {formatDays(report.days)} of downtime (a month counts as 28 days).{' '}
-                    {dt !== undefined ? `${runner?.handle} has ${dt} DT.` : "Their DT is for their player and the admins to see."}
+                    {dt !== undefined ? `${runner?.handle ?? crafterName} has ${dt} DT.` : "Their DT is for their player and the admins to see."}
                 </p>
             )}
             {!crafter.base && crafts.length > 0 && <p className="text-xs text-muted-foreground">Set the crafter's base ({formula}) to see their chances.</p>}

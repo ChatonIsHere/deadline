@@ -1,0 +1,237 @@
+import { analyse, type NetCrafter, type NetDesign, type NetSettings, type NetView } from '@shared/net';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Copy, Link2 } from 'lucide-react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { toast } from 'sonner';
+import { ConfirmButton } from '@/components/common';
+import { NetDiagram } from '@/components/net/diagram';
+import { NetEditor } from '@/components/net/editor';
+import { eb, netTitle } from '@/components/net/net-list';
+import { type Crafter, NetCosts, NetCrafting, NetRules, NetSummaryCard } from '@/components/net/report';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { api, useAction } from '@/lib/api';
+import { useUnsavedChanges } from '@/lib/unsaved';
+
+interface Draft {
+    name: string;
+    design: NetDesign;
+    settings: NetSettings;
+    crafter: NetCrafter;
+}
+
+const draftOf = (net: NetView): Draft => ({ name: net.name, design: net.design, settings: net.settings, crafter: net.crafter });
+
+export interface NetPlace {
+    /** The API address of this architecture */
+    url: string;
+    /** Its query key, to update after a save */
+    queryKey: unknown[];
+    /** Where "back" goes, and what it says */
+    back: { to: string; label: string };
+    /** What it is, on a badge */
+    badge: string;
+    /** Who can be picked to craft */
+    crafters: Crafter[];
+    /** The Server Room's budget, for a crew HQ's */
+    budget?: number | null;
+    /** Where to go once it's deleted */
+    afterDelete: string;
+    /** Where copying it into the player's own posts to, if they can */
+    copyUrl?: string;
+    /** Marking bought posts in the crew chat */
+    crew?: boolean;
+    /** More above the summary: sharing */
+    extra?: ReactNode;
+}
+
+/**
+ * The NET Architecture designer: build it floor by floor (if they can change it), see it laid out
+ * like the book's, and what it costs and takes to craft. Used for a player's own, a crew's and a
+ * shared link's (view only).
+ */
+export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
+    const navigate = useNavigate();
+    const queryClient = useQueryClient();
+    const [base, setBase] = useState<NetView>(net);
+    const [draft, setDraft] = useState<Draft>(() => draftOf(net));
+    const dirty = JSON.stringify(draft) !== JSON.stringify(draftOf(base));
+    useUnsavedChanges(dirty);
+
+    // Take a newer save, unless there are changes here: then it waits until these are dealt with
+    useEffect(() => {
+        if (!dirty) {
+            setBase(net);
+            setDraft(draftOf(net));
+        }
+    }, [net.updatedAt, net.id]);
+
+    const save = useMutation({
+        mutationFn: () => api<NetView>(place.url, 'PUT', { ...draft, updatedAt: base.updatedAt }),
+        onSuccess: (saved) => {
+            queryClient.setQueryData(place.queryKey, saved);
+            setBase(saved);
+            setDraft(draftOf(saved));
+            toast.success('design saved.');
+        },
+        onError: (err) => toast.error(err.message),
+    });
+    const markBought = useAction(() => api(`${place.url}/bought`, 'POST'), 'marked bought.');
+    const clearBought = useAction(() => api(`${place.url}/bought`, 'DELETE'), 'no longer marked bought.');
+    const remove = useAction(() => api(place.url, 'DELETE'), 'NET Architecture deleted.', () => navigate(place.afterDelete));
+    const copy = useAction(
+        () => api<NetView>(place.copyUrl!, 'POST'),
+        'copied into your NET Architectures.',
+        (made) => navigate(`/net/${made.id}`),
+    );
+
+    const report = useMemo(() => analyse(draft.design, draft.settings, { vehicle: net.forVehicle, bought: net.boughtDesign }), [draft, net.forVehicle, net.boughtDesign]);
+    const canEdit = net.canEdit;
+    const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
+    const stale = net.updatedAt !== base.updatedAt;
+    const chat = place.crew ? ' It is posted in the crew chat.' : '';
+
+    return (
+        <div className="space-y-5">
+            <div className="flex flex-wrap items-end gap-3">
+                <div className="min-w-0 flex-1">
+                    <Link to={place.back.to} className="text-xs tracking-widest text-muted-foreground hover:underline">
+                        // {place.back.label}
+                    </Link>
+                    {canEdit ? (
+                        <Input value={draft.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} placeholder={netTitle({ ...net, name: '' })} aria-label="Name" className="mt-1 max-w-lg font-display text-lg" />
+                    ) : (
+                        <h1 className="text-2xl text-primary">{netTitle(net)}</h1>
+                    )}
+                    {!canEdit && net.ownerName && <p className="text-sm text-muted-foreground">by {net.ownerName}</p>}
+                </div>
+                <Badge variant="muted">{place.badge}</Badge>
+                {net.bought && <Badge variant="success">Bought</Badge>}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+                {canEdit && (
+                    <>
+                        <Button disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+                            Save
+                        </Button>
+                        {dirty && (
+                            <Button variant="ghost" onClick={() => setDraft(draftOf(base))}>
+                                Discard changes
+                            </Button>
+                        )}
+                    </>
+                )}
+                <span className="flex-1" />
+                {place.copyUrl && (
+                    <Button variant="outline" size="sm" disabled={dirty || copy.isPending} title={dirty ? 'Save first: the copy is of what is saved.' : undefined} onClick={() => copy.mutate()}>
+                        <Copy className="size-3.5" /> Save a copy to mine
+                    </Button>
+                )}
+                {canEdit && (
+                    <>
+                        <ConfirmButton
+                            variant="default"
+                            size="sm"
+                            label={net.bought ? 'Mark additions bought' : 'Mark bought'}
+                            title={net.bought ? 'Mark what was added as bought?' : `Mark it bought for ${eb(report.total)}?`}
+                            description={
+                                net.bought
+                                    ? `Records ${eb(report.sinceBought ?? 0)} of new floors and items as bought.${chat} The board doesn't move the eddies: take them off whoever paid.`
+                                    : `Records it as bought: ${eb(report.purchase)} to buy and ${eb(report.materials)} in materials.${chat} The board doesn't move the eddies: take them off whoever paid.`
+                            }
+                            onConfirm={() => markBought.mutate()}
+                            disabled={dirty || report.issues.length > 0 || (!!net.bought && !report.sinceBought)}
+                        />
+                        {net.bought && (
+                            <ConfirmButton size="sm" label="Not bought" title="Forget it was bought?" description="For a mistaken mark: what was bought is forgotten, so everything is priced as new again." onConfirm={() => clearBought.mutate()} />
+                        )}
+                        <ConfirmButton size="sm" label="Delete" title={`Delete ${netTitle(net)}?`} description="The whole design goes, and any link to it stops working. It can't be undone." onConfirm={() => remove.mutate()} />
+                    </>
+                )}
+            </div>
+            {canEdit && dirty && report.issues.length === 0 && <p className="text-xs text-muted-foreground">Save before marking it bought.</p>}
+            {stale && dirty && (
+                <div role="alert" className="cut flex flex-wrap items-center gap-3 bg-destructive px-4 py-2 text-sm text-destructive-foreground [--cut:8px]">
+                    Someone else saved this design while you worked. Saving yours will be refused.
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-foreground"
+                        onClick={() => {
+                            setBase(net);
+                            setDraft(draftOf(net));
+                        }}
+                    >
+                        Take theirs
+                    </Button>
+                </div>
+            )}
+            {place.extra}
+
+            <NetSummaryCard report={report} budget={place.budget ?? null} bought={net.bought} />
+
+            <Tabs defaultValue="design">
+                <TabsList>
+                    <TabsTrigger value="design">Design</TabsTrigger>
+                    <TabsTrigger value="costs">Costs and crafting</TabsTrigger>
+                    <TabsTrigger value="rules">House rules</TabsTrigger>
+                </TabsList>
+                <TabsContent value="design">
+                    <div className={canEdit ? 'grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : undefined}>
+                        {canEdit && (
+                            <Card>
+                                <CardTitle help="floors run down from the entry. side branches split off the main branch from floor 3, and the main branch goes deepest.">Build</CardTitle>
+                                <NetEditor design={draft.design} settings={draft.settings} vehicle={net.forVehicle} issues={report.issues} onChange={(design) => set({ design })} />
+                            </Card>
+                        )}
+                        <Card className="xl:sticky xl:top-4">
+                            <CardTitle>Layout</CardTitle>
+                            <NetDiagram design={draft.design} issues={report.issues} />
+                        </Card>
+                    </div>
+                </TabsContent>
+                <TabsContent value="costs" className="space-y-5">
+                    <NetCrafting report={report} crafter={draft.crafter} crafterName={net.crafterName} settings={draft.settings} runners={place.crafters} canEdit={canEdit} onChange={(crafter) => set({ crafter })} />
+                    <NetCosts report={report} />
+                </TabsContent>
+                <TabsContent value="rules">
+                    <NetRules settings={draft.settings} canEdit={canEdit} onChange={(settings) => set({ settings })} />
+                </TabsContent>
+            </Tabs>
+        </div>
+    );
+}
+
+/** For a player's own: a view-only link anyone signed in can open, or none. */
+export function NetSharing({ net }: { net: NetView }) {
+    const link = net.shareToken ? `${location.origin}/net/shared/${net.shareToken}` : null;
+    const share = useAction(() => api(`/api/net/${net.id}/share`, 'POST'), net.shareToken ? 'new link made: the old one stopped working.' : 'view-only link made.');
+    const unshare = useAction(() => api(`/api/net/${net.id}/share`, 'DELETE'), 'link turned off.');
+    return (
+        <Card className="flex flex-wrap items-center gap-2">
+            <Link2 className="size-4 shrink-0 text-accent" />
+            {link ? (
+                <>
+                    <Input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="View-only link" className="min-w-0 flex-1 text-sm" />
+                    <Button size="sm" variant="outline" onClick={() => void navigator.clipboard.writeText(link).then(() => toast.success('link copied.'))}>
+                        Copy link
+                    </Button>
+                    <ConfirmButton size="sm" label="New link" title="Make a new link?" description="The old link stops working. Anyone who still needs to look will need the new one." onConfirm={() => share.mutate()} />
+                    <ConfirmButton size="sm" label="Stop sharing" title="Stop sharing it?" description="The link stops working. You can share it again later with a new link." onConfirm={() => unshare.mutate()} />
+                </>
+            ) : (
+                <>
+                    <p className="flex-1 text-sm text-muted-foreground">Only you can see this. A view-only link lets anyone signed in to the board look at it and save a copy.</p>
+                    <Button size="sm" variant="outline" disabled={share.isPending} onClick={() => share.mutate()}>
+                        Share view-only
+                    </Button>
+                </>
+            )}
+        </Card>
+    );
+}

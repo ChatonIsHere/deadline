@@ -43,6 +43,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         { to: '/runners', label: 'Runners' },
         { to: '/fixers', label: 'Fixers' },
         { to: '/crews', label: 'Crews' },
+        { to: '/net', label: 'NET Architectures' },
         { to: '/news', label: 'News' },
         { to: '/me', label: 'Me' },
         ...(me.isAdmin ? [{ to: '/admin/settings', label: 'Settings' }, { to: '/admin/library', label: 'Image library' }, { to: '/admin/availability', label: 'Player availability' }, { to: '/admin/chats', label: 'All chats' }] : []),

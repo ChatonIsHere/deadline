@@ -64,13 +64,15 @@ Base building from R. Talsorian's *No Place Like Home*, with the campaign's own 
 
 ## NET Architectures
 
-A designer for the crew's NET Architectures, on the HQ page's **NET** tab: one for the HQ and one for each vehicle that needs one. The rules are `src/shared/net.ts`: Cyberpunk RED's (core pp.209-217) with the table's house rules, each a setting on the design's **House rules** tab (ICE sharing a floor stays RAW until the GM confirms it).
+A NET Architecture designer, on its own at **/net** (the NET channel). Every player keeps their own there: they start, save, change and delete as many as they like (50 at most), one for a vehicle if they tick it. Each is theirs alone until they share a **view-only link**: anyone signed in can open it and save a copy into their own. A new link stops the old one working, and so does turning sharing off. Admins can look at anyone's.
+
+A crew's are kept with the crew, on the HQ page's **NET** tab: one for the HQ and one for each vehicle that needs one. The crew's players can copy one into their own. The rules are `src/shared/net.ts`: Cyberpunk RED's (core pp.209-217) with the table's house rules, each a setting on the design's **House rules** tab (ICE sharing a floor stays RAW until the GM confirms it).
 
 - **Design**: floors down the main branch, side branches from floor 3, and for a vehicle floor 0 (its quickhack node and up to 3 Drive-ICE). Each floor takes Control Nodes, a File, Black ICE (up to 3, doubled or tripled in price when bought) and a Demon; Passwords sit between floors. The layout beside it follows the book's: a Floor tile, what's there and its DV on each row.
 - **Checks**: the spec's nine, from floor counts (3-18, 6 for a vehicle) and Control Node limits to branches and Passwords. A design that fails still saves, but can't be marked bought.
 - **Costs and crafting**: every line priced (each floor at its own tier's rate), crafted items at their materials, with each one's DV, time and the crafter's chance from their base and LUCK. The total downtime shows against the crafter's DT for their player and admins.
 - **Bought**: marked on trust (the board doesn't move eddies) and posted in the crew chat. What's added later is priced on its own.
-- Whoever keeps the hideout and the crew's Netrunners design; the crew's players can look. The HQ's shows against the Server Room's 20,000eb budget.
+- A crew's: whoever keeps the hideout and the crew's Netrunners design; the crew's players can look. The HQ's shows against the Server Room's 20,000eb budget, and marking one bought posts in the crew chat. The crafter is picked from the crew, or from the player's own runners for their own.
 
 ## Links
 

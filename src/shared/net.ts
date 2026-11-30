@@ -255,11 +255,19 @@ export const netCrafter = z.object({
 });
 export type NetCrafter = z.infer<typeof netCrafter>;
 
-export const NET_KINDS = ['hq', 'vehicle'] as const;
+/** A crew's HQ or vehicle, or a player's own. */
+export const NET_KINDS = ['hq', 'vehicle', 'personal'] as const;
 export type NetKind = (typeof NET_KINDS)[number];
 
-export const netCreateInput = z.object({ kind: z.enum(NET_KINDS), vehicleId: z.uuid().nullable().default(null), name: z.string().trim().max(80).default('') });
+/** Most architectures a player keeps of their own. */
+export const MAX_OWN_NETS = 50;
+
+export const netCreateInput = z.object({ kind: z.enum(['hq', 'vehicle']), vehicleId: z.uuid().nullable().default(null), name: z.string().trim().max(80).default('') });
 export type NetCreateInput = z.infer<typeof netCreateInput>;
+
+/** A player's own: what it's called, and whether it's for a vehicle (floor 0, 6 floors at most). */
+export const netNewInput = z.object({ name: z.string().trim().max(80).default(''), vehicle: z.boolean().default(false) });
+export type NetNewInput = z.infer<typeof netNewInput>;
 
 export const netSaveInput = z.object({
     name: z.string().trim().max(80).default(''),
@@ -275,7 +283,15 @@ export interface NetSummary {
     id: string;
     kind: NetKind;
     name: string;
+    /** The crew vehicle it's for */
     vehicle: { id: string; name: string; nickname: string } | null;
+    /** Built for a vehicle: floor 0 and the portable cap */
+    forVehicle: boolean;
+    crewId: string | null;
+    /** Whose own it is */
+    ownerName: string | null;
+    /** The view-only link's token, for its owner while it's shared */
+    shareToken: string | null;
     floors: number;
     valid: boolean;
     total: number;
@@ -287,8 +303,11 @@ export interface NetView extends NetSummary {
     design: NetDesign;
     settings: NetSettings;
     crafter: NetCrafter;
+    crafterName: string | null;
     /** What was bought, to price what's been added since */
     boughtDesign: NetDesign | null;
+    /** Whether the one asking can change it */
+    canEdit: boolean;
 }
 
 /** A new random ID for a floor or item. */
@@ -297,9 +316,9 @@ export const newNetId = () => Math.random().toString(36).slice(2, 10);
 const floor = (): NetFloor => ({ id: newNetId(), items: [], shared: false, barrier: null });
 
 /** A fresh design: three empty floors, and floor 0 for a vehicle. */
-export function blankDesign(kind: NetKind): NetDesign {
+export function blankDesign(vehicle: boolean): NetDesign {
     return {
-        floor0: kind === 'vehicle' ? { node: 'Vehicle controls', driveIce: 0, how: 'craft' } : null,
+        floor0: vehicle ? { node: 'Vehicle controls', driveIce: 0, how: 'craft' } : null,
         branches: [{ id: newNetId(), from: null, floors: [floor(), floor(), floor()] }],
         programs: [],
     };

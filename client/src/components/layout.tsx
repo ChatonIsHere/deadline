@@ -112,6 +112,7 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
         { to: '/crews', label: 'Crews', short: 'CRW' },
         { to: '/news', label: 'News', short: 'NWS' },
         { to: '/messages', label: 'Messages', short: 'MSG', badge: unread },
+        { to: '/net', label: 'NET', short: 'NET' },
         // Settings, the picture library and player availability, as tabs
         ...(me.isAdmin ? [{ to: '/admin', label: 'Admin', short: 'ADM' }] : []),
     ];

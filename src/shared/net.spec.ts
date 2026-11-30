@@ -56,7 +56,7 @@ describe('NET architecture', () => {
     });
 
     it('prices floors at their own tier, or all at the top tier by RAW', () => {
-        const design = blankDesign('hq');
+        const design = blankDesign(false);
         design.branches[0].floors = Array.from({ length: 7 }, (_, i) => floor(`f${i}`));
         assert.equal(analyse(design, NET_HOUSE, { vehicle: false }).purchase, 6 * 1_000 + 5_000);
         assert.equal(analyse(design, { ...NET_HOUSE, tieredPricing: false }, { vehicle: false }).purchase, 7 * 5_000);
@@ -64,7 +64,7 @@ describe('NET architecture', () => {
     });
 
     it('caps a vehicle at 6 floors and checks nodes, demons and branches', () => {
-        const design = blankDesign('vehicle');
+        const design = blankDesign(true);
         design.branches[0].floors = Array.from({ length: 7 }, (_, i) => floor(`f${i}`, [{ id: `n${i}`, kind: 'node', name: '', dv: 6 }]));
         design.branches[0].floors[0].items.push({ id: 'd1', kind: 'demon', demon: 'imp', how: 'buy' }, { id: 'd2', kind: 'demon', demon: 'imp', how: 'buy' });
         design.branches.push({ id: 'side', from: 2, floors: [floor('s1')] });
@@ -73,7 +73,7 @@ describe('NET architecture', () => {
     });
 
     it('asks for the shared-floor upgrade before two nodes go on one floor', () => {
-        const design = blankDesign('hq');
+        const design = blankDesign(false);
         design.branches[0].floors[0].items = [
             { id: 'a', kind: 'node', name: '', dv: 6 },
             { id: 'b', kind: 'node', name: '', dv: 6 },
@@ -87,7 +87,7 @@ describe('NET architecture', () => {
     });
 
     it('doubles and triples bought Black ICE stacked on a floor', () => {
-        const design = blankDesign('hq');
+        const design = blankDesign(false);
         design.branches[0].floors[0].items = [
             { id: 'a', kind: 'ice', ice: 'asp', how: 'buy' },
             { id: 'b', kind: 'ice', ice: 'asp', how: 'buy' },
@@ -96,7 +96,7 @@ describe('NET architecture', () => {
     });
 
     it('prices only what was added since it was bought, and blocks new floors by RAW', () => {
-        const bought = blankDesign('hq');
+        const bought = blankDesign(false);
         const now = structuredClone(bought);
         now.branches[0].floors.push(floor('new'));
         assert.equal(analyse(now, NET_HOUSE, { vehicle: false, bought }).sinceBought, 1_000);

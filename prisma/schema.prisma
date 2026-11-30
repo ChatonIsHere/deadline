@@ -515,12 +515,20 @@ model CrewVehicle {
   @@map("crew_vehicles")
 }
 
-/// A NET Architecture a crew designs: its HQ's (one), or a vehicle's. See src/shared/net.ts.
+/// A NET Architecture: a player's own, or a crew's (its HQ's, one, or a vehicle's). See src/shared/net.ts.
 model NetArchitecture {
   id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  crewId       String    @map("crew_id") @db.Uuid
-  /// "hq" or "vehicle"
+  /// A crew's, or null for a player's own
+  crewId       String?   @map("crew_id") @db.Uuid
+  /// The player whose own it is (their Discord ID)
+  ownerId      String?   @map("owner_id")
+  ownerName    String?   @map("owner_name")
+  /// "hq" or "vehicle" for a crew's, "personal" for a player's
   kind         String
+  /// Built for a vehicle: floor 0 and the portable cap
+  forVehicle   Boolean   @default(false) @map("for_vehicle")
+  /// Anyone signed in with this link can look (players' own only)
+  shareToken   String?   @unique @map("share_token")
   vehicleId    String?   @unique @map("vehicle_id") @db.Uuid
   name         String    @default("")
   /// NetDesign
@@ -538,10 +546,11 @@ model NetArchitecture {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  crew    Crew         @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  crew    Crew?        @relation(fields: [crewId], references: [id], onDelete: Cascade)
   vehicle CrewVehicle? @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@index([crewId])
+  @@index([ownerId])
   @@map("net_architectures")
 }
 
