@@ -12,25 +12,36 @@ import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { ServerRoomNet } from '@/components/net/net-list';
 import { api, artPreviewUrl, useAction, useUser } from '@/lib/api';
+import { useMediaQuery } from '@/lib/media';
 import { cn } from '@/lib/utils';
 import { eb } from './record';
 
 const base = (crew: CrewView) => `/api/crews/${crew.id}/hq`;
 const days = (since: number) => Math.floor((Date.now() - since) / 86_400_000);
 
+/** What helps the whole crew first (Morale Boost, Rent Reduction), then what helps everyone in part, then role-only ones. */
+const forEveryone = (rule: ImprovementRule) => (rule.benefits.every((b) => b.for === 'all') ? 2 : rule.benefits.some((b) => b.for === 'all') ? 1 : 0);
+const ORDERED = [...IMPROVEMENTS].sort((a, b) => forEveryone(b) - forEveryone(a));
+
 /** Every Improvement: what it does, what the crew has, and buying more. */
 export function Improvements({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const lost = hq.improvements.some((i) => i.key === 'workstation' && i.lost);
+    const wide = useMediaQuery('(min-width: 1024px)');
     return (
         <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
                 Each Improvement and Upgrade costs {HQ_COST} HQ IP, and {crew.name} has <span className="font-display text-primary">{crew.hqIp}</span>. Founders buy them; spending HQ IP should be a crew decision.
             </p>
             {lost && <p className="cut bg-destructive px-4 py-2 text-sm text-destructive-foreground [--cut:8px]">The upgraded Workstation is lost. Nothing else can be bought until it's restored.</p>}
-            {/* Columns, not a grid: cards differ a lot in height, and rows left gaps */}
-            <div className="gap-4 lg:columns-2">
-                {IMPROVEMENTS.map((rule) => (
-                    <ImprovementCard key={rule.key} crew={crew} hq={hq} rule={rule} have={hq.improvements.find((i) => i.key === rule.key)} blocked={lost && rule.key !== 'workstation'} />
+            {/* Two stacks, not a grid: cards differ a lot in height, and rows left gaps. Dealt left and
+                right in turn, so what helps the whole crew heads both. */}
+            <div className="flex items-start gap-4">
+                {(wide ? [0, 1] : [0]).map((col) => (
+                    <div key={col} className="min-w-0 flex-1 space-y-4">
+                        {ORDERED.filter((_, i) => !wide || i % 2 === col).map((rule) => (
+                            <ImprovementCard key={rule.key} crew={crew} hq={hq} rule={rule} have={hq.improvements.find((i) => i.key === rule.key)} blocked={lost && rule.key !== 'workstation'} />
+                        ))}
+                    </div>
                 ))}
             </div>
         </div>
@@ -45,7 +56,7 @@ function ImprovementCard({ crew, hq, rule, have, blocked }: { crew: CrewView; hq
     const setPicture = useAction((imageId: string | null) => api(`${base(crew)}/improvements/${rule.key}`, 'PATCH', { imageId }), 'picture saved.');
 
     return (
-        <Card className={cn('mb-4 break-inside-avoid space-y-3', !have && 'opacity-80')}>
+        <Card className={cn('space-y-3', !have && 'opacity-80')}>
             <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
                     <h3 className="font-display text-lg text-primary">{rule.name}</h3>
