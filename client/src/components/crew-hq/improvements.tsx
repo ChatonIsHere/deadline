@@ -27,7 +27,8 @@ export function Improvements({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                 Each Improvement and Upgrade costs {HQ_COST} HQ IP, and {crew.name} has <span className="font-display text-primary">{crew.hqIp}</span>. Founders buy them; spending HQ IP should be a crew decision.
             </p>
             {lost && <p className="cut bg-destructive px-4 py-2 text-sm text-destructive-foreground [--cut:8px]">The upgraded Workstation is lost. Nothing else can be bought until it's restored.</p>}
-            <div className="grid items-start gap-4 lg:grid-cols-2">
+            {/* Columns, not a grid: cards differ a lot in height, and rows left gaps */}
+            <div className="gap-4 lg:columns-2">
                 {IMPROVEMENTS.map((rule) => (
                     <ImprovementCard key={rule.key} crew={crew} hq={hq} rule={rule} have={hq.improvements.find((i) => i.key === rule.key)} blocked={lost && rule.key !== 'workstation'} />
                 ))}
@@ -44,7 +45,7 @@ function ImprovementCard({ crew, hq, rule, have, blocked }: { crew: CrewView; hq
     const setPicture = useAction((imageId: string | null) => api(`${base(crew)}/improvements/${rule.key}`, 'PATCH', { imageId }), 'picture saved.');
 
     return (
-        <Card className={cn('space-y-3', !have && 'opacity-80')}>
+        <Card className={cn('mb-4 break-inside-avoid space-y-3', !have && 'opacity-80')}>
             <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
                     <h3 className="font-display text-lg text-primary">{rule.name}</h3>
@@ -71,7 +72,7 @@ function ImprovementCard({ crew, hq, rule, have, blocked }: { crew: CrewView; hq
             <div className="flex flex-wrap items-center justify-end gap-2">
                 {have && founder && (
                     <>
-                        <UploadButton options={{ kind: 'art' }} onUploaded={([id]) => setPicture.mutate(id)} className="mr-auto" />
+                        <UploadButton options={{ kind: 'art' }} onUploaded={([id]) => setPicture.mutate(id)} label={have.imageId ? 'Change picture' : 'Add a picture'} variant="ghost" className="mr-auto" />
                         {have.imageId && (
                             <Button variant="ghost" size="icon" title="Remove the picture" onClick={() => setPicture.mutate(null)}>
                                 <X className="size-4" />

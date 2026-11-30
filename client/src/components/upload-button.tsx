@@ -18,6 +18,8 @@ export function UploadButton({
     multiple = false,
     limit,
     className,
+    label = 'Upload',
+    variant = 'outline',
 }: {
     options?: UploadOptions;
     onUploaded: (ids: string[]) => void | Promise<void>;
@@ -25,6 +27,9 @@ export function UploadButton({
     /** Most files to take at once. Art only: there's room for this many more. */
     limit?: number;
     className?: string;
+    /** What the button says */
+    label?: string;
+    variant?: 'outline' | 'ghost';
 }) {
     const input = useRef<HTMLInputElement>(null);
     const [queue, setQueue] = useState<File[]>([]);
@@ -90,8 +95,8 @@ export function UploadButton({
 
     return (
         <>
-            <Button type="button" variant="outline" size="sm" className={cn(className)} disabled={uploading} onClick={() => input.current?.click()}>
-                <Upload className="size-4" /> {uploading ? 'Uploading' : 'Upload'}
+            <Button type="button" variant={variant} size="sm" className={cn(className)} disabled={uploading} onClick={() => input.current?.click()}>
+                <Upload className="size-4" /> {uploading ? 'Uploading' : label}
             </Button>
             <input ref={input} type="file" accept="image/*" multiple={multiple} hidden onChange={pick} />
             <CropDialog
