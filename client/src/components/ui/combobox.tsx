@@ -2,6 +2,7 @@ import { Popover } from 'radix-ui';
 import { type KeyboardEvent, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { optionClass, panelClass } from '@/components/ui/select';
+import { searchable as plain } from '@/lib/utils';
 
 export interface Suggestion {
     value: string;
@@ -11,14 +12,6 @@ export interface Suggestion {
 
 const MAX_SHOWN = 8;
 
-/** Text as matching sees it: no case, accents or symbols. */
-const plain = (s: string) =>
-    s
-        .normalize('NFD')
-        .replace(/\p{M}/gu, '')
-        .toLowerCase()
-        .replace(/[^\p{L}\p{N}]+/gu, ' ')
-        .trim();
 
 /**
  * Filters suggestions by what's typed: every word of it, in any order ("pistol ap" finds

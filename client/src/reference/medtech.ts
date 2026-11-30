@@ -1,8 +1,6 @@
-import type { RefPage } from './types';
+import type { RefContent } from './types';
 
-export const medtech: RefPage = {
-    slug: 'medtech',
-    title: 'Medtech',
+export const medtech: RefContent = {
     eyebrow: 'Cyberpunk RED · Medicine',
     blurb: 'Medicine and its three specialties, pharmaceuticals and cryotanks, stabilization and Critical Injury DVs, installing cyberware, and therapy for Humanity and addiction.',
     sections: [

@@ -1,8 +1,6 @@
-import type { RefPage } from './types';
+import type { RefContent } from './types';
 
-export const rockerboy: RefPage = {
-    slug: "rockerboy",
-    title: "Rockerboy",
+export const rockerboy: RefContent = {
     eyebrow: "Cyberpunk RED · Charismatic Impact",
     blurb: "Charismatic Impact by rank, the rolls for making fans and calling in favours, gigs and the Rockerboy hustle, and the kit and crew that go with the Role.",
     sections: [

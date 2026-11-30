@@ -35,12 +35,16 @@ export type RefSection = {
     blocks: RefBlock[];
 };
 
-export type RefPage = {
-    /** Its URL: /reference/<slug> */
-    slug: string;
-    title: string;
+/** A page's content. Its slug and title are in list.ts, which the always-loaded command palette reads. */
+export type RefContent = {
     eyebrow: string;
     blurb: string;
     sections: RefSection[];
     sources: string[];
+};
+
+export type RefPage = RefContent & {
+    /** Its URL: /reference/<slug> */
+    slug: string;
+    title: string;
 };

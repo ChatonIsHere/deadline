@@ -1,8 +1,6 @@
-import type { RefPage } from './types';
+import type { RefContent } from './types';
 
-export const media: RefPage = {
-    slug: "media",
-    title: "Media",
+export const media: RefContent = {
     eyebrow: "Cyberpunk RED · Credibility",
     blurb: "Credibility by rank, the passive and active rumour rolls, publishing a story and whether anyone believes it, where the news goes out in the Time of the Red, and the optional investigation rules.",
     sections: [

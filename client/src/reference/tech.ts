@@ -1,8 +1,6 @@
-import type { RefPage } from './types';
+import type { RefContent } from './types';
 
-export const tech: RefPage = {
-    slug: 'tech',
-    title: 'Tech',
+export const tech: RefContent = {
     eyebrow: 'Cyberpunk RED · Maker',
     blurb: 'Maker and its four Expertises, the DV, time and material cost of every repair, upgrade, fabrication and invention, jury-rigging, and the TECH Skills behind them; plus salvaging, gear maintenance and building a Punknaught from Interface RED.',
     sections: [

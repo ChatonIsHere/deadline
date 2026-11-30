@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, createRoutesFromElements, Navigate, Route, useLocation } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { Layout } from '@/components/layout';
+import { RouteError } from '@/components/route-error';
 import { Toaster } from '@/components/ui/sonner';
 import { loadConfig } from '@/lib/api';
 import { UnsavedChangesGuard } from '@/lib/unsaved';
@@ -46,7 +47,7 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 10
 // A data router, so a page with unsaved changes can ask before you leave it (lib/unsaved.tsx)
 const router = createBrowserRouter(
     createRoutesFromElements(
-        <Route element={<UnsavedChangesGuard />}>
+        <Route element={<UnsavedChangesGuard />} errorElement={<RouteError />}>
             <Route path="/login" element={<Login />} />
             <Route element={<Layout />}>
                 {/* Signed in, the root is the gig list */}

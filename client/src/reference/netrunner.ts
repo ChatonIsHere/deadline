@@ -1,9 +1,7 @@
-import type { RefPage } from './types';
+import type { RefContent } from './types';
 
 // Converted from the table's Netrunner quick reference
-export const netrunner: RefPage = {
-    slug: "netrunner",
-    title: "Netrunner",
+export const netrunner: RefContent = {
     eyebrow: "Cyberpunk RED · Netrunning",
     blurb: "Every NET Action, roll and counter in one place: Core Rulebook netrunning, Interface RED vol. 3 decks and hardware, the Going Quiet stealth rules, and Edgerunners Mission Kit quickhacking.",
     sections: [

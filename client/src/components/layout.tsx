@@ -66,15 +66,20 @@ function useReloadWhenOutdated(pathname: string) {
 export function Layout() {
     const { data: me, isPending, isError } = useMe();
     useLiveUpdates(!!me);
-    const { pathname } = useLocation();
+    const { pathname, hash } = useLocation();
     useReloadWhenOutdated(pathname);
     const [palette, setPalette] = useState(false);
-    // On phones the page scrolls inside this, so a new page starts at its top
+    // On phones the page scrolls inside this, so a new page starts at its top, or at the part of it
+    // a link's #hash names (the quick reference's sections)
     const scroller = useRef<HTMLDivElement>(null);
-    // Braces: newer browsers return a promise from scrollTo, which React would take as a cleanup
     useEffect(() => {
-        scroller.current?.scrollTo(0, 0);
-    }, [pathname]);
+        const target = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+        if (target) target.scrollIntoView({ block: 'start' });
+        // Braces: newer browsers return a promise from scrollTo, which React would take as a cleanup
+        else {
+            scroller.current?.scrollTo(0, 0);
+        }
+    }, [pathname, hash]);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {

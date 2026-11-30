@@ -1,9 +1,7 @@
-import type { RefPage } from './types';
+import type { RefContent } from './types';
 
 // Rules every character uses, whatever their role: Core Rulebook with the official FAQ, the Edgerunners Mission Kit's carryovers for Core games, plus optional rules from Interface RED and the DLCs (tagged).
-export const general: RefPage = {
-    slug: "general",
-    title: "General",
+export const general: RefContent = {
     eyebrow: "Cyberpunk RED · Everyone",
     blurb: "Skill checks, combat turns, guns, blades, armour, wounds, healing, vehicles, facedowns and the full skill list, with the official FAQ rulings and the Edgerunners Mission Kit's 2070s carryovers; plus the optional martial arts forms and investigation rules from Interface RED.",
     sections: [

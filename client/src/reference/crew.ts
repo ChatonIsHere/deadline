@@ -1,18 +1,21 @@
-import { LIFESTYLES, LIVING } from '@shared/downtime';
+import { LIFESTYLES, LIVING, signed } from '@shared/downtime';
 import { HOME_DISCOUNT, HQ_COST, HQ_PLACES, IMPROVEMENTS, MORALE_LEVELS, MORALE_SAVING, PRACTICE_SKILLS, SERVER_ROOM_BUDGET, WEEK_DT, type Benefit } from '@shared/hq';
 import { CRAFT, DV_PRICE, TIERS } from '@shared/net';
-import type { RefPage } from './types';
+import type { RefContent } from './types';
 
 // Built from the board's own rules data, so it always says what the HQ and downtime pages do.
 
 const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
-const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 const who = (b: Benefit) => (b.for === 'all' ? '' : `{pill|${b.for.join(' · ')}} `);
 const benefits = (list: Benefit[]) => list.map((b) => `${who(b)}${b.text}`).join(' ');
+const NPLH = "No Place Like Home, with the campaign's rules";
+/** Improvements whose Upgrades aren't a list of benefits */
+const UPGRADE_NOTE: Partial<Record<string, string>> = {
+    'morale-boost': 'Up to 10 Upgrades: see [Morale Boost](#morale).',
+    'rent-reduction': 'Once per bed the place started with: rent one step cheaper each time.',
+};
 
-export const crew: RefPage = {
-    slug: 'crew',
-    title: 'Crew HQ & downtime',
+export const crew: RefContent = {
     eyebrow: 'Campaign rules · No Place Like Home',
     blurb: "The campaign's crew headquarters, downtime and NET Architecture prices: what every Improvement does, where an HQ can be, and what living costs.",
     sections: [
@@ -34,7 +37,7 @@ export const crew: RefPage = {
         {
             id: 'improvements',
             title: 'Improvements',
-            source: 'No Place Like Home, with the campaign\'s rules',
+            source: NPLH,
             blocks: [
                 { p: 'Benefits tagged with roles are for crew members with those roles; the rest are for everyone. The HQ page only shows those your crew can use.' },
                 {
@@ -44,11 +47,7 @@ export const crew: RefPage = {
                             i.name,
                             i.blurb,
                             benefits(i.benefits.filter((b) => b.level === 0)),
-                            i.key === 'morale-boost'
-                                ? 'Up to 10 Upgrades: see [Morale Boost](#morale).'
-                                : i.key === 'rent-reduction'
-                                  ? 'Once per bed the place started with: rent one step cheaper each time.'
-                                  : benefits(i.benefits.filter((b) => b.level >= 1)) || '—',
+                            UPGRADE_NOTE[i.key] ?? (benefits(i.benefits.filter((b) => b.level >= 1)) || '—'),
                         ]),
                     },
                 },
@@ -58,7 +57,7 @@ export const crew: RefPage = {
         {
             id: 'morale',
             title: 'Morale Boost',
-            source: 'No Place Like Home, with the campaign\'s rules',
+            source: NPLH,
             blocks: [
                 { p: `Bought, it takes **${eb(MORALE_SAVING)}** off each member's monthly Lifestyle. Each Upgrade adds the next level; some replace an earlier one. The board never rolls: it tells you what to roll for Humanity.` },
                 {

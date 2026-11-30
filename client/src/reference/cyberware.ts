@@ -1,10 +1,8 @@
-import type { RefPage } from './types';
+import type { RefContent } from './types';
 
 const HEAD = ["Cyberware", "Install", "HL", "Cost", "Slots · needs", "Effect"];
 
-export const cyberware: RefPage = {
-    slug: "cyberware",
-    title: "Cyberware",
+export const cyberware: RefContent = {
     eyebrow: "Cyberpunk RED · Chrome",
     blurb: "Every piece of cyberware you can buy, by type: install, Humanity Loss, cost, slots and what it does. Plus option slots, installation, Humanity and maximum Humanity, EMP and damage, removing chrome, full-body conversions and Bioexotics. Core Rulebook, the Edgerunners Mission Kit (Neuroport and 2070s chrome), Black Chrome (cyberfingers, linear frames) and Interface RED.",
     sections: [

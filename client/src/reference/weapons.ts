@@ -1,9 +1,7 @@
-import type { RefPage } from './types';
+import type { RefContent } from './types';
 
 // The full weapon and armour catalogue: Core Rulebook, Edgerunners Mission Kit, Black Chrome and Interface RED. Combat rules live on the general page.
-export const weapons: RefPage = {
-    slug: "weapons",
-    title: "Weapons & armour",
+export const weapons: RefContent = {
     eyebrow: "Cyberpunk RED · Kit",
     blurb: "Every weapon type, quality, attachment, ammunition and grenade, the exotic weapons, the Mission Kit's Power, Smart and Tech guns, every named gun, blade and explosive from Black Chrome and Interface RED, armour and shields, and ACPA power armour. How to shoot them is on the General page.",
     sections: [
@@ -720,7 +718,7 @@ export const weapons: RefPage = {
                             ["GunMart Porta-Morta {pill|IR5}", "Poor Grenade Launcher", "6d6", "6", "2", "600eb (Expensive)", "2 slots. Drum Magazine."],
                             ["Militech Mini-Grenade {pill|IR5}", "Standard Grenade Launcher", "6d6", "2", "2", "500eb", "3 slots."],
                             ["Towa Manufacturing Type-G {pill|IR5}", "Poor Grenade Launcher", "6d6", "2", "2", "100eb", "3 slots."],
-                            ["Towa Manufacturing Type-G*2 {pill|IR5}", "Standard Grenade Launcher", "6d6", "2", "2", "500eb", "3 slots. Two different loads; pick each shot. No magazine attachments."],
+                            ["Towa Manufacturing Type-G∗2 {pill|IR5}", "Standard Grenade Launcher", "6d6", "2", "2", "500eb", "3 slots. Two different loads; pick each shot. No magazine attachments."],
                             ["Tsunami Arms Type-18 {pill|IR5}", "Excellent Grenade Launcher", "6d6", "2", "2", "1,000eb", "3 slots."],
                             ["Tsunami Arms Type-18-S {pill|IR5}", "Excellent Grenade Launcher", "6d6", "2", "2", "1,500eb (Very Expensive)", "1 slot. Smartgun Link."],
                             ["Flare Gun {pill|IR3}", "Exotic Grenade Launcher", "6d6", "1", "1", "100eb", "All grenade loads, plus road flares (no blast; seen 3 miles off in the air). Too bulky for Popup cyberware."],
@@ -731,7 +729,7 @@ export const weapons: RefPage = {
                             ["Militech Starshot L-ATGM-N {pill|IR5}", "Excellent Rocket Launcher", "8d6", "1", "2", "1,500eb (Very Expensive)", "2 slots. Infrared Nightvision Scope."],
                             ["Militech Urban {pill|IR5}", "Standard Rocket Launcher", "8d6", "1", "2", "500eb", "3 slots."],
                             ["Towa Manufacturing Type-R {pill|IR5}", "Poor Rocket Launcher", "8d6", "1", "2", "100eb", "3 slots."],
-                            ["Towa Manufacturing Type-R*2 {pill|IR5}", "Standard Rocket Launcher", "8d6", "2", "2", "500eb", "3 slots. Two different loads; pick each shot. Two-Action reload. No magazine attachments."],
+                            ["Towa Manufacturing Type-R∗2 {pill|IR5}", "Standard Rocket Launcher", "8d6", "2", "2", "500eb", "3 slots. Two different loads; pick each shot. Two-Action reload. No magazine attachments."],
                             ["Biotechnica Enviro-launcher {pill|IR3}", "Exotic Rocket Launcher", "8d6", "1", "2", "500eb", "Single use. An Action twists the handle and it decomposes within an hour."],
                             ["BudgetArms Triple Treat {pill|IR3}", "Poor Exotic Rocket Launcher", "8d6", "2", "2", "500eb", "Fixed Poor Exotic Grenade Launcher Underbarrel. Fires Non-Basic rockets and grenades. (Its table calls it the Triple Threat.)"],
                             ["Midnight Arms SDF-45 {pill|IR3}", "Exotic Rocket Launcher", "8d6", "4", "2", "1,000eb", "AP rockets, max 400 m. Fires two at once and you don't roll: the GM puts each within 50 m of the target, at least 10 m apart. Only those who can dodge bullets may dodge, `DV15 Evasion`."],

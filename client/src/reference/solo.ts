@@ -1,8 +1,6 @@
-import type { RefPage } from './types';
+import type { RefContent } from './types';
 
-export const solo: RefPage = {
-    slug: 'solo',
-    title: 'Solo',
+export const solo: RefContent = {
     eyebrow: 'Cyberpunk RED · Combat Awareness',
     blurb: 'Combat Awareness option by option: what each costs, when you can move the points, sample loadouts by rank, and the fight rules a Solo leans on.',
     sections: [

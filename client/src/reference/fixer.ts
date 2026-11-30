@@ -1,8 +1,6 @@
-import type { RefPage } from './types';
+import type { RefContent } from './types';
 
-export const fixer: RefPage = {
-    slug: "fixer",
-    title: "Fixer",
+export const fixer: RefContent = {
     eyebrow: "Cyberpunk RED · Operator",
     blurb: "Operator by rank with the Mission Kit's 2070s reach, the Haggle roll and its deals, what you (and other Roles) can source, selling loot and the price categories, running Night and Midnight Markets with the full generator tables, and Black Chrome's six ready-made markets.",
     sections: [

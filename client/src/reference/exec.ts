@@ -1,11 +1,9 @@
-import type { RefPage } from './types';
+import type { RefContent } from './types';
 
 const STATS = ["1d6", "INT", "REF", "DEX", "TECH", "COOL", "WILL", "MOVE", "BODY", "EMP"];
 const ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
-export const exec: RefPage = {
-    slug: "exec",
-    title: "Exec",
+export const exec: RefContent = {
     eyebrow: "Cyberpunk RED · Teamwork",
     blurb: "Teamwork by rank: the suit, the Conapt, Trauma Team cover and up to three Team Members, with how to roll them up and how to keep them loyal.",
     sections: [

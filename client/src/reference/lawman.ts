@@ -1,8 +1,6 @@
-import type { RefPage } from './types';
+import type { RefContent } from './types';
 
-export const lawman: RefPage = {
-    slug: 'lawman',
-    title: 'Lawman',
+export const lawman: RefContent = {
     eyebrow: 'Cyberpunk RED · Backup',
     blurb: 'Backup rank by rank: who answers the call, what they carry and arrive in, and how the call and the wait are rolled.',
     sections: [

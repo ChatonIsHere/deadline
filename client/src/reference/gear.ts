@@ -1,9 +1,7 @@
-import type { RefPage } from './types';
+import type { RefContent } from './types';
 
 // Everything a player buys that isn't a weapon, armour, cyberware or a vehicle. Core Rulebook, Interface RED, Black Chrome and the Edgerunners Mission Kit.
-export const gear: RefPage = {
-    slug: "gear",
-    title: "Gear",
+export const gear: RefContent = {
     eyebrow: "Cyberpunk RED · Your outfit",
     blurb: "General gear, fashion and style, Agents and their apps, street drugs beyond the core, cyberpets, maintenance and malfunctions, salvaging, and achievements with mystery boxes.",
     sections: [

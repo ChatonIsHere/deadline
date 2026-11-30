@@ -1,8 +1,6 @@
-import type { RefPage } from './types';
+import type { RefContent } from './types';
 
-export const vehicles: RefPage = {
-    slug: 'vehicles',
-    title: 'Vehicles & drones',
+export const vehicles: RefContent = {
     eyebrow: 'Cyberpunk RED · Kit',
     blurb: "Every vehicle you can buy, build or ride, with stats and prices, Black Chrome's models included; upgrades on the open market; bicycles and the Punknaught; repair, maintenance and malfunctions; every drone, who controls it and how; and what it costs to get around Night City.",
     sections: [

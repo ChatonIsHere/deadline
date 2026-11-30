@@ -1,8 +1,6 @@
-import type { RefPage } from './types';
+import type { RefContent } from './types';
 
-export const nomad: RefPage = {
-    slug: 'nomad',
-    title: 'Nomad',
+export const nomad: RefContent = {
     eyebrow: 'Cyberpunk RED · Moto',
     blurb: 'Moto and the Family Motorpool: what each Rank unlocks, how vehicles are swapped and repaired, every vehicle and Nomad upgrade with stats, and the driving rolls.',
     sections: [
