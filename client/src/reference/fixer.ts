@@ -4,7 +4,7 @@ export const fixer: RefPage = {
     slug: "fixer",
     title: "Fixer",
     eyebrow: "Cyberpunk RED · Operator",
-    blurb: "Operator by rank, the Haggle roll and its deals, what you can source and the price categories, and running Night and Midnight Markets with the full generator tables.",
+    blurb: "Operator by rank, the Haggle roll and its deals, what you can source, selling loot and the price categories, and running Night and Midnight Markets with the full generator tables.",
     sections: [
         {
             id: "ability",
@@ -19,7 +19,7 @@ export const fixer: RefPage = {
                         rows: [
                             ["1–2", "Local honcho, gang lord, neighbourhood leadership", "Cheap and Everyday items", "10% more or less than market price, buying or selling", "Your immediate neighbourhood, including all local gangs"],
                             ["3–4", "City gang honcho, minor politician, Corp Exec, well-known local", "Up to Expensive", "Buy 5 or more of the same item, get one more free", "Get along well with 1 other culture in your area, plus one of its languages at Skill Level 4"],
-                            ["5–6", "Major City player, City politico, neighbourhood celebrity", "Once a month, with other Fixers of your rank, set up a **Night Market**; at one you helped organise, up to Super Luxury", "Push the pay per person for a Job up 20%", "Get along perfectly with 2 more cultures (3 in total), plus a language for each at Level 4"],
+                            ["5–6", "Major City player, City politico, neighbourhood celebrity", "Still up to Expensive. Once a month, with other Fixers of your rank, set up a **Night Market**; at one you helped organise, up to Super Luxury","Push the pay per person for a Job up 20%", "Get along perfectly with 2 more cultures (3 in total), plus a language for each at Level 4"],
                             ["7–8", "Local Corp president, mayor or City manager, local celebrity", "Up to Very Expensive", "A Luxury or Super Luxury item: half now, half in a month. Miss the second payment and nobody does this deal with you again.", "Blend in perfectly with 3 more cultures (6 in total), plus a language for each at Level 4"],
                             ["9", "Divisional Corp head, state or City zone politico, well-known celebrity", "Up to Luxury. You can set up a **Midnight Market** inside your Night Market.", "20% more or less than market price, buying or selling", "Many cultures in your area, and Corporate and government agencies too"],
                             ["10", "Major world leader, major Corporation head, world-famous celebrity", "Up to Super Luxury", "Double the pay per person for a Dangerous Job", "Almost any group, even tight ones: secret societies, cults, exclusive clubs"],
@@ -28,11 +28,11 @@ export const fixer: RefPage = {
                     },
                 },
                 {
-                    p: "Contacts: who you can reach for goods, favours or information (you still pay for them). Reach: the highest price category you can **always** source for clients, piece by piece, even when it's otherwise unavailable. Grease: blending in, knowing each group's language, codes and status marks. Languages are ones you don't already know.",
+                    p: "Contacts: who you can reach for goods, favours or information (you still pay for them). Reach: the highest price category you can **always** source for clients, piece by piece, even when it's otherwise unavailable. Grease: blending in, knowing each group's language, codes and status marks. You get **one language per culture** you gain, each from that culture, at Level 4: never one you already have Levels in, never the same one twice. Rank 5–6's everyday Reach stays at Expensive (Core FAQ v1.3).",
                     muted: true,
                 },
             ],
-            source: "Core Rulebook pp. 38, 159–161",
+            source: "Core Rulebook pp. 38, 159–161; Reach and Grease Core FAQ v1.3 pp. 7, 9",
         },
         {
             id: "haggle",
@@ -76,13 +76,17 @@ export const fixer: RefPage = {
                             ["No Fixer, no Night Market", "Up to Premium only. \"If it's Expensive and you don't know a Fixer, forget about getting it at all.\""],
                             ["Operator 1–2", "Cheap and Everyday"],
                             ["Operator 3–4", "Up to Expensive"],
-                            ["Operator 5–6", "Up to Super Luxury, at a Night Market you helped organise (no higher everyday Reach is listed)"],
+                            ["Operator 5–6", "Up to Expensive (500eb); anything, Super Luxury included, at a Night Market you helped set up"],
                             ["Operator 7–8", "Up to Very Expensive"],
                             ["Operator 9", "Up to Luxury"],
                             ["Operator 10", "Up to Super Luxury"],
-                            ["At a Fixers' Night Market", "Every price category, for a short time, from whatever the [generator](#nightmarket) puts on the shelves"],
+                            ["At a Night Market you didn't set up", "Any price category, for a short time, but only what the [generator](#nightmarket) put on the shelves. Fixer or not, you're just a customer."],
                         ],
                     },
+                },
+                {
+                    p: "The FAQ puts it in eb: no Fixer, 100eb or less (from a vendit or a street stall); Operator 3, 500eb; 7, 1,000eb; 9, 5,000eb; 10, anything. One-of-a-kind items need a Midnight Market. (Core FAQ v1.3)",
+                    muted: true,
                 },
                 {
                     cards: [
@@ -107,7 +111,35 @@ export const fixer: RefPage = {
                     ],
                 },
             ],
-            source: "Core Rulebook pp. 139, 159–161, 217–218, 337, 385",
+            source: "Core Rulebook pp. 139, 159–161, 217–218, 337, 385; Core FAQ v1.3 pp. 6–7",
+        },
+        {
+            id: "selling",
+            title: "Selling loot",
+            blocks: [
+                {
+                    p: "Working gear sells for its **listed cost**: new or used doesn't matter in the Time of the Red, only working or broken. Three ways to sell:",
+                },
+                {
+                    table: {
+                        head: ["Route", "How it goes"],
+                        rows: [
+                            ["To a Fixer", "Your `COOL + Trading + your Operator Rank (if any) + 1d10` vs their `COOL + Trading + Operator + 1d10`. You win: full price. They win: 10–20% less, depending on their Rank, and they resell it 10–20% higher."],
+                            ["On consignment", "The Fixer sells it for a fee: a typical Operator 4 Fixer is Professional Services (Good), 100eb an hour; the GM says how long it takes."],
+                            ["Barter", "Trade straight across at a Night Market stall, item for item at full value, nobody taking a cut."],
+                        ],
+                    },
+                },
+                { h3: "Damaged and broken gear {pill|IR5}" },
+                {
+                    list: [
+                        "With the optional maintenance rules, **Damaged** gear a buyer knows about sells one price category lower (a Damaged assault rifle: 100eb). Few Fixers buy Damaged items worth 20eb or less.",
+                        "Some Fixers buy **Destroyed** gear two categories lower (50eb for that rifle); few touch Destroyed Beyond Repair.",
+                        "A Fixer with **Operator 4+** spots Damaged gear automatically, unless someone disguised it (usually with Forgery).",
+                    ],
+                },
+            ],
+            source: "Core FAQ v1.3 pp. 7–8; Interface RED vol. 5 p. 5 (Breaking Your Stuff)",
         },
         {
             id: "prices",
@@ -293,8 +325,23 @@ export const fixer: RefPage = {
                     },
                 },
                 { p: "Best-case guideline pay; your Haggle deals at Rank 5 and 10 work on these numbers.", muted: true },
+                { h3: "Mercenary Missions {pill|IR5}" },
+                {
+                    p: "For the optional Mercenary Level (*Solo of Fortune 2045*). Operator negotiates Mission pay the same way it does Job pay. The operational budget is handed over at the start; nothing bought with it, or left of it, is yours to keep. Every Mission survived counts as at least a successful one for Group IP.",
+                },
+                {
+                    table: {
+                        head: ["Mission", "Resistance", "Operational budget (per person)", "Pay (per person)"],
+                        rows: [
+                            ["\"Easy\"", "Organized, armed resistance expected.", "1,000–5,000eb", "3,000–4,000eb"],
+                            ["Typical", "Entrenched and far more numerous, but you have tactical advantages.", "2,000–7,000eb", "4,000–7,000eb"],
+                            ["Dangerous", "Outnumbered, outclassed, outgunned.", "10,000–30,000eb", "6,000–9,000eb"],
+                        ],
+                    },
+                },
+                { p: "The Dangerous budget is printed as \"10,0000 to 30,000eb\"; 10,000 is the likely intent.", muted: true },
             ],
-            source: "Core Rulebook pp. 381, 384, 390–392",
+            source: "Core Rulebook pp. 381, 384, 390–392; Interface RED vol. 5 p. 108 (Solo of Fortune 2045)",
         },
         {
             id: "pointers",
@@ -315,5 +362,7 @@ export const fixer: RefPage = {
         "Cyberpunk RED Core Rulebook, p. 38 (the Role), pp. 159–161 (Operator)",
         "Core Rulebook pp. 337–340 (Night Markets, Midnight Markets, Night Market Appendix), p. 385 (price categories)",
         "Core Rulebook pp. 381, 384 (Jobs, the Hustle), pp. 390–392 (teams), pp. 217–218 (buying NET Architectures), p. 139 (Streetwise, Trading)",
+        "Cyberpunk RED Core Rulebook FAQ v1.3, pp. 6–9 (what you can source, Night Markets, selling loot, Grease languages)",
+        "Interface RED vol. 5 p. 5 (Breaking Your Stuff), p. 108 (Solo of Fortune 2045)",
     ],
 };

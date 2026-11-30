@@ -22,7 +22,7 @@ export const solo: RefPage = {
                             ['Initiative Reaction', '1 per +1', '+1 to Initiative rolls per point.'],
                             ['Precision Attack', '3 / 6 / 9', '+1 / +2 / +3 to every Attack you make.'],
                             ['Spot Weakness', '1 per +1', '+1 per point to the damage of your **first successful Attack each Round**, added before armour.'],
-                            ['Threat Detection', '1 per +1', '+1 per point to Perception Checks.'],
+                            ['Threat Detection', '1 per +1', '+1 per point to **every** Perception Check, not just combat ones. Not Human Perception, which is a different Skill.'],
                         ],
                     },
                 },
@@ -55,14 +55,14 @@ export const solo: RefPage = {
                             title: 'Raising your Rank',
                             blocks: [
                                 {
-                                    p: 'New characters start at Rank 4. Each Rank costs **60 IP × the new Rank** (Rank 5 = 300 IP) and you can\'t skip Ranks. You can start a second Role once Combat Awareness is at 4: you keep it and can still raise it.',
+                                    p: 'New characters start at Rank 4 with the full benefit: 4 points, as if they had gained a Rank four times. Each Rank costs **60 IP × the new Rank** (Rank 5 = 300 IP) and you can\'t skip Ranks. You can start a second Role once Combat Awareness is at 4: you keep it and can still raise it.',
                                 },
                             ],
                         },
                     ],
                 },
             ],
-            source: 'Core Rulebook p. 146 (overview p. 31); IP costs p. 411; multiclassing p. 143',
+            source: 'Core Rulebook p. 146 (overview p. 31); IP costs p. 411; multiclassing p. 143; Threat Detection and starting Rank Core FAQ v1.3 pp. 2, 9',
         },
         {
             id: 'loadouts',
@@ -112,13 +112,23 @@ export const solo: RefPage = {
                     ],
                 },
                 {
+                    table: {
+                        head: ['Spot Weakness on…', 'Order (Core FAQ v1.3)'],
+                        rows: [
+                            ['A normal hit', '(damage + Spot Weakness) − SP'],
+                            ['Autofire', '(`2d6` × amount you beat the DV by, up to the cap) + Spot Weakness, then − SP'],
+                            ['A head Aimed Shot', '((damage + Spot Weakness) − head SP) × 2'],
+                        ],
+                    },
+                },
+                {
                     cards: [
                         {
                             title: 'What the book leaves open',
                             tone: 'note',
                             blocks: [
                                 {
-                                    p: "Damage Deflection just says the first damage you take each Round, without saying before or after armour. Spot Weakness is explicitly before armour. Neither says how it works with Autofire's multiplied damage. GM's call.",
+                                    p: "Damage Deflection just says the first damage you take each Round, without saying before or after armour, or how it meets Autofire's multiplied damage; the FAQ doesn't settle it. GM's call.",
                                 },
                             ],
                         },
@@ -134,7 +144,7 @@ export const solo: RefPage = {
                     ],
                 },
             ],
-            source: 'Core Rulebook p. 146; Initiative p. 168; ranged attacks pp. 172–173',
+            source: 'Core Rulebook p. 146; Initiative p. 168; ranged attacks pp. 172–173; Spot Weakness order Core FAQ v1.3 p. 3',
         },
         {
             id: 'fight',
@@ -154,11 +164,53 @@ export const solo: RefPage = {
                             ['Armour', 'SP is subtracted from damage; when damage gets through, that SP drops by 1 until repaired. Spot Weakness is added before SP.', '[Armour](/reference/general#armor)'],
                             ['Wounds', 'Seriously Wounded, Mortally Wounded, Death Saves, Critical Injuries.', '[Wounds](/reference/general#wounds)'],
                             ['Facedown', '`COOL + Reputation + 1d10` each. Tie: nothing happens. Loser backs down or takes `−2` to Actions against the winner until they beat them once.', '[Social](/reference/general#social)'],
+                            ['Ambush', 'Targets roll Perception vs every ambusher\'s Stealth; all Stealth wins and you can all Hold and fire together. They can\'t dodge what they don\'t sense; melee on the unaware can be a no-roll head Aimed Shot. A silent kill: 0 HP from a silent weapon, then a failed Death Save.', '[Ambushes](/reference/general#turn)'],
                         ],
                     },
                 },
             ],
-            source: 'Core Rulebook pp. 168–194',
+            source: 'Core Rulebook pp. 168–194; ambushes Core FAQ v1.3 p. 3',
+        },
+        {
+            id: 'supplements',
+            title: 'From the supplements',
+            blocks: [
+                {
+                    cards: [
+                        {
+                            title: 'Maintenance {pill|IR5}',
+                            tone: 'ok',
+                            blocks: [{ p: 'With the optional maintenance rules, a Solo\'s Lifestyle counts one level higher for maintaining weapons and armour. [Maintenance](/reference/general#maintenance)' }],
+                        },
+                        {
+                            title: 'Martial Arts that care about Solos {pill|IR4}',
+                            blocks: [
+                                {
+                                    list: [
+                                        '**Woo Technique** (Gun Fu): Combat Awareness Rank 1 meets its requirement in place of Handgun 4. Gun Fu attacks out to 25 m with your pistol.',
+                                        '**Armed & Dangerous** (Multiarm Melee): one option is reassigning Combat Awareness without an Action.',
+                                    ],
+                                },
+                                { p: '[All the forms](/reference/general#martialforms)', muted: true },
+                            ],
+                        },
+                        {
+                            title: 'Mercenary Level {pill|IR5}',
+                            tone: 'note',
+                            blocks: [
+                                { p: '*Solo of Fortune 2045* is an optional tougher tier: planned military missions instead of Street jobs, Hardened enemies (Hardened Lieutenants as the norm), rival crews with Role Abilities and LUCK. Using its gear makes your Edgerunner Hardened. Pay comes with an operational budget you can\'t keep, and loot belongs to the employer; see [Fixer](/reference/fixer#hustle) for mission pay.' },
+                            ],
+                        },
+                        {
+                            title: 'Toggle\'s Temple {pill|IR5}',
+                            blocks: [
+                                { p: 'Underground armoury and range under the Hot Zone\'s west edge, entered from Little Europe\'s sewers. In by introduction, Toggle\'s invite or DV21 Streetwise (harder for cops and Corps). 20eb a visit: borrow any gun in the armoury, loaded with Basic ammo, for the range or the "crime house" course; you pay for what you break.' },
+                            ],
+                        },
+                    ],
+                },
+            ],
+            source: 'Interface RED vol. 4 pp. 78, 81 (Cyberfists of Fury); vol. 5 p. 6 (Breaking Your Stuff), p. 37 (Toggle\'s Temple), pp. 106–108 (Solo of Fortune 2045)',
         },
         {
             id: 'lifepath',
@@ -185,5 +237,7 @@ export const solo: RefPage = {
         'Cyberpunk RED Core Rulebook, p. 55 (Solo lifepath)',
         'Cyberpunk RED Core Rulebook, pp. 168–194 (Friday Night Firefight)',
         'Cyberpunk RED Core Rulebook, p. 411 (Improvement Points)',
+        'Cyberpunk RED Core Rulebook FAQ v1.3, pp. 2, 3, 9 (starting Rank, Spot Weakness, ambushes, Threat Detection)',
+        'Interface RED vol. 4 (Cyberfists of Fury); vol. 5 (Breaking Your Stuff, Toggle\'s Temple, Solo of Fortune 2045)',
     ],
 };

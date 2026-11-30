@@ -156,16 +156,19 @@ export const rockerboy: RefPage = {
                     list: [
                         "**Facedown**: `COOL + Reputation + 1d10` each; the loser backs down or takes −2 against that opponent until they beat them once. A Rockerboy's Reputation can come from a killer show. [Reputation and Facedown](/reference/general#social)",
                         "**Social skills** that pair with Charismatic Impact: Persuasion, Acting, Wardrobe & Style, Composition (INT), Play Instrument (TECH). [Skills](/reference/general#skills)",
-                        "Charismatic Impact is a Role Ability, not a Skill: it's what you add to the roll, at Rank 1–10.",
+                        "Charismatic Impact is a Role Ability, not a Skill: it's what you add to the roll, at Rank 1–10. Its checks still work like Skill Checks: crits, LUCK, Complementary Skills and extra time, situational modifiers, wound penalties and Critical Injuries all apply (Core FAQ v1.3).",
+                        "{pill|IR5} With the optional [maintenance rules](/reference/general#maintenance), your Lifestyle counts one level higher for maintaining instruments, microphones, amps and other performance kit.",
                     ],
                 },
             ],
-            source: "Core Rulebook pp. 193–194",
+            source: "Core Rulebook pp. 193–194; Core FAQ v1.3 p. 2; Interface RED vol. 5 p. 6",
         },
     ],
     sources: [
         "Cyberpunk RED Core Rulebook, p. 30 (the Role), pp. 144–145 (Charismatic Impact)",
         "Core Rulebook pp. 381–382, 384 (the Hustle), p. 390 (Bands)",
         "Core Rulebook p. 114 (AudioVox), pp. 351, 353–354 (instruments, amplifier), pp. 193–194 (Reputation, Facedown)",
+        "Cyberpunk RED Core Rulebook FAQ v1.3, p. 2 (which rules apply to Charismatic Impact checks)",
+        "Interface RED vol. 5 p. 6 (Breaking Your Stuff)",
     ],
 };

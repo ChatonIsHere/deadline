@@ -4,7 +4,7 @@ export const tech: RefPage = {
     slug: 'tech',
     title: 'Tech',
     eyebrow: 'Cyberpunk RED · Maker',
-    blurb: 'Maker and its four Expertises, the DV, time and material cost of every repair, upgrade, fabrication and invention, jury-rigging, and the TECH Skills behind them.',
+    blurb: 'Maker and its four Expertises, the DV, time and material cost of every repair, upgrade, fabrication and invention, jury-rigging, and the TECH Skills behind them; plus salvaging, gear maintenance and building a Punknaught from Interface RED.',
     sections: [
         {
             id: 'maker',
@@ -226,7 +226,7 @@ export const tech: RefPage = {
         {
             id: 'fabricate',
             title: 'Fabrication Expertise',
-            source: 'Core Rulebook pp. 148, 385',
+            source: 'Core Rulebook pp. 148, 385; Skills for drugs, explosives and programs Core FAQ v1.3 p. 10',
             blocks: [
                 {
                     list: [
@@ -235,6 +235,15 @@ export const tech: RefPage = {
                         'Materials: one price category below the item (Super Luxury: half its price; Cheap: 5eb).',
                         'Failure: start again halfway through; materials survive.',
                     ],
+                },
+                {
+                    table: {
+                        head: ['Making…', 'Skill (Core FAQ v1.3)'],
+                        rows: [
+                            ['Poisons, street drugs, biotoxins, explosives', 'Basic Tech'],
+                            ['Cyberdeck programs and hardware', 'Electronics/Security Tech'],
+                        ],
+                    },
                 },
                 {
                     callout: 'Fabricating saves a category\'s worth of money and gets you items you couldn\'t otherwise buy: without a Fixer or a Night Market only items up to Premium are for sale.',
@@ -264,7 +273,7 @@ export const tech: RefPage = {
         {
             id: 'repair',
             title: 'Repairing',
-            source: 'Core Rulebook pp. 140, 186, 191, 223, 226, 351–355, 364',
+            source: 'Core Rulebook pp. 140, 186, 191, 223, 226, 351–355, 364; armour and parts Core FAQ v1.3 p. 10; Cyberchairs DLC pp. 2–3; Interface RED vol. 3 p. 94 (Going Metal)',
             blocks: [
                 {
                     cards: [
@@ -303,12 +312,19 @@ export const tech: RefPage = {
                             blocks: [
                                 {
                                     list: [
-                                        'Armor that took damage loses 1 SP per hit until it is repaired. The book doesn\'t say which Skill or DV repairs ablated armor: ask the GM. Skin Weave and Subdermal Armor regain 1 SP per day of natural healing.',
+                                        'Armor loses 1 SP per hit that gets through until it is repaired. Repair it with **Basic Tech** at the DV and time for its price category: anything no other TECH Skill covers is Basic Tech (Core FAQ v1.3). Skin Weave and Subdermal Armor regain 1 SP per day of natural healing.',
                                         'Cyberware destroyed while being harvested is worthless until repaired with **Cybertech**.',
                                         'Critical Injuries to cyber parts (cyberlimbs, cybereyes, cyberaudio…) can be Quick Fixed or Treated with **Cybertech** at the listed DV and time instead of First Aid, Paramedic or Surgery. See [Critical injuries](/reference/medtech#criticals).',
+                                        '{pill|DLC} Cyberchairs: a Critical Injury that lowers MOVE lowers the chair\'s MOVE instead, and is Quick Fixed or Treated on the chair with Cybertech. Options go in like cyberlimb options and cost the same to install.',
+                                        '{pill|IR3} Moving a borg\'s Biosystem into a new Full Body Conversion: DV17 **Cybertech** or Surgery, 4 hours, retry freely; failure doesn\'t hurt the occupant, who can even do it unaided.',
                                     ],
                                 },
                             ],
+                        },
+                        {
+                            title: 'Parts',
+                            tone: 'ok',
+                            blocks: [{ p: 'Repairs need no parts or payment, just the time (time you could have spent on a Hustle). (Core FAQ v1.3)' }],
                         },
                     ],
                 },
@@ -323,6 +339,59 @@ export const tech: RefPage = {
                         ],
                     },
                 },
+            ],
+        },
+        {
+            id: 'maintain',
+            title: 'Maintenance & malfunctions {pill|IR5}',
+            source: 'Interface RED vol. 5 pp. 5–8 (Breaking Your Stuff)',
+            blocks: [
+                { p: 'With the optional gear-maintenance rules (full rules: [Damaged gear](/reference/general#maintenance)):' },
+                {
+                    cards: [
+                        {
+                            title: 'Your edge',
+                            tone: 'ok',
+                            blocks: [{ p: 'A Tech\'s Lifestyle counts **one level higher** for maintaining any gear they own. Anyone else\'s gear past their Lifestyle needs a monthly check, and you can make it for them.' }],
+                        },
+                        {
+                            title: 'Jury-rig a malfunction',
+                            blocks: [{ p: 'Field Expertise 1+: an Action and a check vs the item\'s **maintenance DV** (13 / 15 / 17 / 21 by value). It works properly for **10 minutes per Field Rank**, then the malfunction returns. Maintenance clears it for good.' }],
+                        },
+                        {
+                            title: 'Broken gear as materials',
+                            blocks: [{ p: 'Damaged gear breaks down into materials one price category below its cost; Destroyed gear two below (a Damaged assault rifle: 100eb; a Destroyed one: 50eb). Destroyed Beyond Repair is practically worthless.' }],
+                        },
+                    ],
+                },
+                {
+                    table: {
+                        head: ['Gear', 'Maintained with'],
+                        rows: [
+                            ['Armour, general gear', 'Basic Tech'],
+                            ['Cyberdecks, drones, personal electronics', 'Electronics/Security Tech'],
+                            ['Cyberware', 'Cybertech'],
+                            ['Weapons', 'Weaponstech'],
+                            ['Vehicles', 'Land / Sea / Air Vehicle Tech'],
+                        ],
+                    },
+                },
+            ],
+        },
+        {
+            id: 'salvage',
+            title: 'Salvaging {pill|IR3}',
+            source: 'Interface RED vol. 3 pp. 34–35 (Salvaging Night City)',
+            blocks: [
+                { p: "A week of downtime picking through ruins: a `TECH + Basic Tech + 1d10` check sets how much you find, and everything comes back **Destroyed**, so it's a Tech's job twice over: you find it, then repair it (or break it down for Maker materials). Full rules: [Salvaging](/reference/gear#salvage)." },
+            ],
+        },
+        {
+            id: 'punknaught',
+            title: 'Building a Punknaught {pill|IR4}',
+            source: 'Interface RED vol. 4 pp. 38–43 (The Dreaded Punknaught)',
+            blocks: [
+                { p: "A Tech is the **Construction Boss**: after the Salvage Boss's Basic Tech checks find the parts, you roll `TECH + Land Vehicle Tech + Field Expertise + 1d10` vs DV13 plus each part's modifier. It runs 1 hour per point you beat the DV by, then makes Death Saves against **your TECH**; Field Expertise can't jury-rig it. Parts, stats and the death table: [Punknaught](/reference/vehicles#punknaught)." },
             ],
         },
         {
@@ -391,6 +460,7 @@ export const tech: RefPage = {
                         '[Vehicles](/reference/general#vehicles): SDP, weak points, combat.',
                         '[Explosives](/reference/general#explosives): what Demolitions is for.',
                         '[Medtech](/reference/medtech#criticals): Critical Injury DVs, including the Cybertech ones.',
+                        '{pill|IR5} [Investigations](/reference/general#investigation): Chemical Analysis (Basic Tech) and Digital Scavenging (Electronics/Security Tech) clues.',
                     ],
                 },
             ],
@@ -402,5 +472,8 @@ export const tech: RefPage = {
         'Core Rulebook, pp. 147–149 (Maker), pp. 163–165 (Nomad vehicle upgrades)',
         'Core Rulebook, pp. 186, 191, 223, 226 (armor ablation, vehicle SDP, cyber Critical Injuries, harvesting)',
         'Core Rulebook, pp. 342, 351–355, 364, 381–385 (weapon quality, gear, hustle, price categories)',
+        'Cyberpunk RED Core Rulebook FAQ v1.3, p. 10 (Maker Skills, armour repair, parts)',
+        'Interface RED vol. 3 pp. 34–35 (Salvaging Night City), p. 94 (Going Metal); vol. 4 pp. 38–43 (The Dreaded Punknaught); vol. 5 pp. 5–8 (Breaking Your Stuff)',
+        'Cyberchairs DLC pp. 2–3',
     ],
 };

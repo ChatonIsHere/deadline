@@ -58,11 +58,14 @@ export const nomad: RefPage = {
                     },
                 },
                 {
-                    p: "The book doesn't say how many vehicles or upgrades a new Nomad starting at Rank 4 already has; the rule only triggers when the Rank goes up. Settle it with the GM. (Its multiclassing example: a Solo buys Moto 1 and picks a bike.)",
+                    callout: "**A new Nomad starts with four Motorpool picks.** The FAQ rules that a character starting at Rank 4 gets the Role Ability's full benefit, treated as gaining a Rank four separate times: so four choices, each a stock vehicle or an upgrade of the Rank you'd just reached (all Moto 1–4 options).",
+                },
+                {
+                    p: "The FAQ's example is a Medtech's specialty points; it applies to every Role Ability. (The book's multiclassing example: a Solo buys Moto 1 and picks a bike.)",
                     muted: true,
                 },
             ],
-            source: 'Core Rulebook pp. 161–162 (overview p. 39); IP costs p. 411; multiclassing p. 143',
+            source: 'Core Rulebook pp. 161–162 (overview p. 39); IP costs p. 411; multiclassing p. 143; starting Rank Core FAQ v1.3 p. 2',
         },
         {
             id: 'motorpool',
@@ -78,6 +81,8 @@ export const nomad: RefPage = {
                             ['Day-to-day damage', 'Yours to fix (bullet removal and the like). Use your Vehicle Tech skill, Moto added.'],
                             ['Rank 10', 'You\'re promoted to Family leadership: **all** your Family Vehicles can be out at once. New vehicles after that cost market price; new upgrades **1,000eb each**.'],
                             ['Living in it', 'Housing Capacity turns a Groundcar or AV-4 into a Kombi (bed, toilet, shower, small kitchen): the Nomad\'s extra housing option at character creation.'],
+                            ['Maintenance {pill|IR5}', 'With the optional maintenance rules, Family vehicles and upgrades from Moto never need maintaining. [Maintenance](/reference/general#maintenance)'],
+                            ['Bicycles {pill|IR3}', 'Can\'t be taken or upgraded through Moto. Ridden with Athletics and repaired with Basic Tech, neither of which Moto adds to.'],
                         ],
                     },
                 },
@@ -103,7 +108,7 @@ export const nomad: RefPage = {
                     ],
                 },
             ],
-            source: 'Core Rulebook pp. 162–165; Tech Upgrade Expertise p. 148; housing p. 105',
+            source: 'Core Rulebook pp. 162–165; Tech Upgrade Expertise p. 148; housing p. 105; Interface RED vol. 3 p. 77 (Spinning Your Wheels), vol. 5 p. 6 (Breaking Your Stuff)',
         },
         {
             id: 'vehicles',
@@ -291,11 +296,14 @@ export const nomad: RefPage = {
                     ],
                 },
                 {
-                    p: 'Moto adds to Drive and Pilot *checks*. The book doesn\'t say whether it also counts toward the "over 9" test for basic driving, which isn\'t a roll.',
+                    p: 'Moto adds to Drive and Pilot *checks*. The book doesn\'t say whether it also counts toward the "over 9" test for basic driving, which isn\'t a roll, and the FAQ doesn\'t cover it. Vehicle SP is also left as is: stock vehicles list none.',
                     muted: true,
                 },
+                {
+                    p: '{pill|IR5} **Powered armour (ACPA)**: piloting one over 4 hours in a day normally costs −1 to all checks until a day\'s rest; Moto (or Interface) 4+ spares you that. Everyone takes −2 after 8 hours.',
+                },
             ],
-            source: 'Core Rulebook pp. 161, 191–192',
+            source: 'Core Rulebook pp. 161, 191–192; ACPAs Interface RED vol. 5 p. 134 (Solo of Fortune 2045)',
         },
         {
             id: 'lifepath',
@@ -343,5 +351,7 @@ export const nomad: RefPage = {
         'Cyberpunk RED Core Rulebook, pp. 68–69 (Nomad lifepath)',
         'Cyberpunk RED Core Rulebook, pp. 189–192 (Vehicle Combat)',
         'Cyberpunk RED Core Rulebook, pp. 105, 143, 148, 171–176, 348, 411 (housing, multiclassing, Upgrade Expertise, weapons, IP)',
+        'Cyberpunk RED Core Rulebook FAQ v1.3, p. 2 (starting at Rank 4)',
+        'Interface RED vol. 3 p. 77 (Spinning Your Wheels); vol. 5 p. 6 (Breaking Your Stuff), p. 134 (Solo of Fortune 2045: ACPAs)',
     ],
 };

@@ -112,10 +112,19 @@ export const lawman: RefPage = {
                                 },
                             ],
                         },
+                        {
+                            title: 'When you can call',
+                            tone: 'ok',
+                            blocks: [
+                                {
+                                    p: '"In danger" isn\'t strict rules text: you can be in danger without being in combat, so you can call **before** a fight starts. Whether it was danger enough is your Boss\'s call, and you can bend the department\'s guidelines a long way. Don\'t call the cops on your own crimes. (Core FAQ v1.3)',
+                                },
+                            ],
+                        },
                     ],
                 },
             ],
-            source: 'Core Rulebook p. 158',
+            source: 'Core Rulebook p. 158; Core FAQ v1.3 p. 9',
         },
         {
             id: 'gear',
@@ -174,6 +183,34 @@ export const lawman: RefPage = {
             source: 'Core Rulebook pp. 158–159; weapons p. 171; armour p. 185; vehicles pp. 190–191',
         },
         {
+            id: 'investigation',
+            title: 'Working a case {pill|IR5}',
+            blocks: [
+                {
+                    p: 'With the optional investigation system, a case is a **Mystery** with a Complexity; Evidence Checks on Clues wear it down, and failures cost **Focus** (10 + 5 × INT and WILL averaged, round up). Full rules: [Investigations](/reference/general#investigation).',
+                },
+                {
+                    table: {
+                        head: ['Clue', 'Skills', 'Damage', 'Fumble'],
+                        rows: [
+                            ['Forensics', 'Criminology, Deduction', '3d6', 'Key evidence Destroyed Beyond Repair'],
+                            ['Interrogation', 'Human Perception, Interrogation', '2d6', 'Nobody in the Crew can retry it'],
+                            ['Observation', 'Human Perception, Perception', '2d6', '—'],
+                            ['Tracking', 'Tracking', '2d6', '—'],
+                            ['Tailing', 'Stealth', '3d6', 'The subject turns aggressive or scared'],
+                            ['Autopsy', 'Paramedic, Surgery', '3d6', 'Body damaged: −4 to further checks on it'],
+                        ],
+                        num: [2],
+                    },
+                },
+                {
+                    p: 'Stuck? DV15 Deduction for a hint where the next Clue is, 1d6 Focus either way. Each person gets one Evidence Check per Clue per day.',
+                    muted: true,
+                },
+            ],
+            source: 'Interface RED vol. 5 pp. 63–66 (Did Someone Say Murder?)',
+        },
+        {
             id: 'lifepath',
             title: 'Lawman lifepath',
             blocks: [
@@ -204,9 +241,11 @@ export const lawman: RefPage = {
                         '[Explosives](/reference/general#explosives): the Marshal\'s grenade launcher and C-SWAT\'s rockets hit a 10 × 10 m area. Mind the Crew.',
                         "[Armour](/reference/general#armor) and [Wounds](/reference/general#wounds): backup's BODY is listed for things like Death Saves.",
                         '[Skills](/reference/general#skills) and [Social](/reference/general#social): Criminology, Interrogation, Perception and the rest of the day job.',
+                        '{pill|IR5} With the optional [maintenance rules](/reference/general#maintenance), your Lifestyle counts one level higher for maintaining weapons and armour.',
                     ],
                 },
             ],
+            source: 'Interface RED vol. 5 p. 6 (maintenance)',
         },
     ],
     sources: [
@@ -214,5 +253,7 @@ export const lawman: RefPage = {
         'Cyberpunk RED Core Rulebook, p. 65 (Lawman lifepath)',
         'Cyberpunk RED Core Rulebook, pp. 171, 185, 190–191 (weapons, armour, vehicles)',
         'Cyberpunk RED Core Rulebook, pp. 143, 411 (multiclassing, Improvement Points)',
+        'Cyberpunk RED Core Rulebook FAQ v1.3, p. 9 (calling for Backup)',
+        'Interface RED vol. 5 p. 6 (Breaking Your Stuff), pp. 63–66 (Did Someone Say Murder?)',
     ],
 };

@@ -1,9 +1,9 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, useLocation, useParams, useSearchParams } from 'react-router';
 import { Say } from '@/components/common';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { REFERENCE_PAGES, referenceUrl } from '@/reference';
+import { REFERENCE_BY_GROUP, REFERENCE_PAGES, referenceUrl } from '@/reference';
 import type { RefBlock, RefCard, RefPage, RefSection, RefText } from '@/reference/types';
 
 const TONES = { ice: 'border-destructive bg-destructive/15 text-destructive', good: 'border-success bg-success/15 text-success', warn: 'border-accent bg-accent/15 text-accent', pill: 'border-border text-muted-foreground' } as const;
@@ -59,7 +59,16 @@ function Text({ children }: { children: RefText }) {
 type Query = string[];
 const toQuery = (text: string): Query => text.toLowerCase().split(/\s+/).filter(Boolean);
 /** The words a reader sees: no markup, and a tag's text without its tone */
-const plain = (t: RefText) => t.replace(/\{\w+\|/g, ' ').replace(/\]\([^)]+\)/g, ' ').replace(/[`*[\]{}]/g, '').toLowerCase();
+const plainCache = new Map<RefText, string>();
+// Worked out once per line of text: searching every page goes through them all on each keystroke
+const plain = (t: RefText) => {
+    let p = plainCache.get(t);
+    if (p === undefined) {
+        p = t.replace(/\{\w+\|/g, ' ').replace(/\]\([^)]+\)/g, ' ').replace(/[`*[\]{}]/g, '').toLowerCase();
+        plainCache.set(t, p);
+    }
+    return p;
+};
 const hasText = (q: Query, ...texts: RefText[]) => {
     const all = texts.map(plain).join(' ');
     return q.every((w) => all.includes(w));
@@ -198,20 +207,26 @@ function Blocks({ blocks }: { blocks: RefBlock[] }) {
     });
 }
 
-/** The pages there are, as tabs: each its own URL. */
+/** The pages there are, by group, each its own URL. They wrap rather than scroll, so every page is in sight. */
 function PageLinks() {
     return (
-        <nav className="flex gap-1 overflow-x-auto shadow-[inset_0_-2px_0_var(--color-border)] [scrollbar-width:none]" aria-label="Quick reference pages">
-            {REFERENCE_PAGES.map((p) => (
-                <NavLink
-                    key={p.slug}
-                    to={referenceUrl(p)}
-                    className={({ isActive }) =>
-                        cn('shrink-0 border-b-3 border-transparent px-3 py-2 font-display text-sm tracking-wider whitespace-nowrap text-muted-foreground uppercase hover:text-foreground', isActive && 'border-primary text-primary')
-                    }
-                >
-                    {p.title}
-                </NavLink>
+        <nav className="flex flex-wrap items-baseline gap-x-5 gap-y-1 border-b-2 border-border pb-2" aria-label="Quick reference pages">
+            <Link to={referenceUrl()} className="font-display text-sm tracking-wider text-muted-foreground uppercase hover:text-foreground">
+                Search
+            </Link>
+            {REFERENCE_BY_GROUP.map((g) => (
+                <div key={g.name} className="flex flex-wrap items-baseline gap-x-1">
+                    <span className="mr-1 text-[11px] tracking-widest text-muted-foreground/70 uppercase">{g.name}</span>
+                    {g.pages.map((p) => (
+                        <NavLink
+                            key={p.slug}
+                            to={referenceUrl(p)}
+                            className={({ isActive }) => cn('border-b-2 border-transparent px-1.5 py-0.5 font-display text-sm tracking-wider whitespace-nowrap text-muted-foreground uppercase hover:text-foreground', isActive && 'border-primary text-primary')}
+                        >
+                            {p.title}
+                        </NavLink>
+                    ))}
+                </div>
             ))}
         </nav>
     );
@@ -224,7 +239,8 @@ const MAX_RESULTS = 25;
 export function ReferenceIndexPage() {
     const [params, setParams] = useSearchParams();
     const [text, setText] = useState(params.get('q') ?? '');
-    const query = toQuery(text);
+    // Typing stays quick; the results catch up a moment later
+    const query = toQuery(useDeferredValue(text));
     const results = useMemo(
         () => REFERENCE_PAGES.flatMap((page) => page.sections.flatMap((s) => {
             const blocks = filterSection(s, query);
@@ -274,19 +290,26 @@ export function ReferenceIndexPage() {
     );
 }
 
-/** Every page: the general one first, then the roles. */
+/** Every page, by group. */
 function Contents() {
     return (
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {REFERENCE_PAGES.map((page) => (
-                <li key={page.slug}>
-                    <Link to={referenceUrl(page)} className="cut-frame block h-full p-4 hover:[--frame:var(--color-primary)]">
-                        <span className="font-display tracking-wider text-primary uppercase">{page.title}</span>
-                        <span className="mt-1 block text-sm text-muted-foreground">{page.blurb}</span>
-                    </Link>
-                </li>
+        <div className="space-y-6">
+            {REFERENCE_BY_GROUP.map((g) => (
+                <section key={g.name} className="space-y-2">
+                    <h2 className="text-xs tracking-widest text-accent uppercase">{g.name}</h2>
+                    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        {g.pages.map((page) => (
+                            <li key={page.slug}>
+                                <Link to={referenceUrl(page)} className="cut-frame block h-full p-4 hover:[--frame:var(--color-primary)]">
+                                    <span className="font-display tracking-wider text-primary uppercase">{page.title}</span>
+                                    <span className="mt-1 block text-sm text-muted-foreground">{page.blurb}</span>
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
             ))}
-        </ul>
+        </div>
     );
 }
 
@@ -302,7 +325,7 @@ function RefPageView({ page }: { page: RefPage }) {
     // A search from the contents page carries on here
     const [params] = useSearchParams();
     const [query, setQuery] = useState(params.get('q') ?? '');
-    const q = toQuery(query);
+    const q = toQuery(useDeferredValue(query));
     const shown = useMemo(
         () => page.sections.map((s) => ({ s, blocks: filterSection(s, q) })).filter((x) => x.blocks),
         // eslint-disable-next-line react-hooks/exhaustive-deps

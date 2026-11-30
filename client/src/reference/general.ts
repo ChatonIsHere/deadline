@@ -1,11 +1,11 @@
 import type { RefPage } from './types';
 
-// Rules every character uses, whatever their role. Core Rulebook only.
+// Rules every character uses, whatever their role: Core Rulebook with the official FAQ, plus optional rules from Interface RED and the DLCs (tagged).
 export const general: RefPage = {
     slug: "general",
     title: "General",
     eyebrow: "Cyberpunk RED · Everyone",
-    blurb: "Skill checks, combat turns, guns, blades, armour, wounds, healing, vehicles, facedowns and the full skill list: the Core Rulebook rules every character uses.",
+    blurb: "Skill checks, combat turns, guns, blades, armour, wounds, healing, vehicles, facedowns and the full skill list, with the official FAQ rulings; plus the optional martial arts forms and investigation rules from Interface RED.",
     sections: [
         {
             id: "basics",
@@ -115,8 +115,20 @@ export const general: RefPage = {
                     },
                 },
                 { p: "Positive modifiers usually come from gear, cyberware, Role Abilities or drugs.", muted: true },
+                { h3: "Which rules apply to which roll" },
+                {
+                    table: {
+                        head: ["Roll", "Crits", "LUCK", "Complementary / extra time", "Modifiers", "Wound penalties", "Critical Injuries"],
+                        rows: [
+                            ["Skill Check (`STAT + Skill + 1d10`)", "Yes", "Yes", "Yes", "Yes", "Yes", "Yes"],
+                            ["Initiative", "Yes", "Yes", "No", "Yes", "No", "No"],
+                            ["Death Save", "No", "No", "No", "No", "No", "Only those that raise your Death Save penalty"],
+                            ["Charismatic Impact, Interface", "Yes", "Yes", "Yes", "Yes", "Yes", "Yes"],
+                        ],
+                    },
+                },
             ],
-            source: "Core Rulebook pp. 128–130",
+            source: "Core Rulebook pp. 128–130; roll table from Core FAQ v1.3 p. 2",
         },
         {
             id: "turn",
@@ -166,8 +178,39 @@ export const general: RefPage = {
                 {
                     callout: "Starting a vehicle puts the driver straight to the **top** of the Initiative Queue. See [Vehicles](#vehicles).",
                 },
+                { h3: "Ambushes and surprise" },
+                {
+                    cards: [
+                        {
+                            title: "Springing an ambush",
+                            blocks: [
+                                { p: "Everyone about to be ambushed rolls a contested `INT + Perception + 1d10` vs `DEX + Stealth + 1d10` against **every** ambusher. If even one of them wins, they raise the alarm and combat starts. If every ambusher wins, the ambushers can all Hold Actions and fire together; then roll Initiative." },
+                            ],
+                        },
+                        {
+                            title: "Unseen attackers",
+                            tone: "ok",
+                            blocks: [
+                                { p: "You can't dodge what you don't sense. Ambushers can still miss, but Extra Time and a Complementary Skill help line up an Aimed Shot. Melee on someone who doesn't know you're there can be a head Aimed Shot with no roll." },
+                            ],
+                        },
+                        {
+                            title: "Silent kills",
+                            tone: "threat",
+                            blocks: [
+                                { p: "A perfect ambush with a silent weapon (bow, crossbow, dart gun, thrown or held melee weapon) that takes the victim to 0 HP, after which they must also fail their Death Save straight away." },
+                            ],
+                        },
+                        {
+                            title: "Defenses in the queue",
+                            blocks: [
+                                { p: "Controlled by a Demon: the Demon's Initiative. Controlled by a person: theirs. Uncontrolled: they join the queue when their trigger goes off and stay there if they repeat; if a defense starts the fight, it goes first." },
+                            ],
+                        },
+                    ],
+                },
             ],
-            source: "Core Rulebook pp. 126–127, 168–169",
+            source: "Core Rulebook pp. 126–127, 168–169; ambushes and defenses Core FAQ v1.3 pp. 3–4",
         },
         {
             id: "actions",
@@ -251,12 +294,13 @@ export const general: RefPage = {
                             tone: "ok",
                             blocks: [
                                 { p: "A target with **REF 8 or higher** may choose to dodge instead: your attack must beat their `DEX + Evasion + 1d10` rather than the range DV. Works against Autofire, shotgun shells, thrown objects and explosions too." },
+                                { p: "They declare and roll the dodge **before** your Attack Check; their total is your DV. No limit on how many they can dodge in a Round. (Core FAQ v1.3)", muted: true },
                             ],
                         },
                         {
                             title: "Weapon quality",
                             blocks: [
-                                { p: "**Excellent**: +1 to attack with it. **Poor**: jams on a Critical Failure (a natural 1); an Action to clear it, no roll." },
+                                { p: "**Excellent**: +1 to attack with it. **Poor**: jams on a Critical Failure (a natural 1); an Action to clear it, no roll. A **Poor melee weapon** that rolls a 1 comes loose or bends: an Action to fix it before you can swing it again (Core FAQ v1.3)." },
                             ],
                         },
                     ],
@@ -335,7 +379,7 @@ export const general: RefPage = {
                     ],
                 },
             ],
-            source: "Core Rulebook pp. 170–174, 182; weapon quality p. 342",
+            source: "Core Rulebook pp. 170–174, 182; weapon quality p. 342; dodging and Poor melee weapons Core FAQ v1.3 pp. 2, 4",
         },
         {
             id: "autofire",
@@ -352,7 +396,7 @@ export const general: RefPage = {
                                         "Roll `REF + Autofire + 1d10` vs the **Autofire** DV table below, not the single-shot one.",
                                         "Hit: roll **2d6 × the amount you beat the DV by**, up to the weapon's cap: **×3** SMG / Heavy SMG, **×4** Assault Rifle. Armour applies to the total.",
                                         "Both damage dice show 6: a **Critical Injury** too.",
-                                        "No Aimed Shots. REF 8+ targets can still dodge (their roll is the DV to beat).",
+                                        "No Aimed Shots. REF 8+ targets can still dodge: they roll Evasion before you roll, and their total is the DV to beat.",
                                     ],
                                 },
                             ],
@@ -385,7 +429,7 @@ export const general: RefPage = {
                 },
                 { p: "Example from the book: beat DV17 by 4 with an assault rifle, roll 10 on 2d6, deal 40.", muted: true },
             ],
-            source: "Core Rulebook pp. 173–174",
+            source: "Core Rulebook pp. 173–174; dodging Core FAQ v1.3 p. 4",
         },
         {
             id: "explosives",
@@ -417,6 +461,19 @@ export const general: RefPage = {
                             title: "Cover vs blasts",
                             blocks: [
                                 { p: "Someone behind cover is untouched unless the blast is enough to destroy the cover; if it is, they take **full** damage. The one exception to \"excess damage to cover is lost\"." },
+                            ],
+                        },
+                        {
+                            title: "Body armour only",
+                            blocks: [
+                                { p: "Area attacks (grenades, rockets, shotgun shells) can't be Aimed Shots, so they never hit the head: only **body** SP is subtracted and ablated. (Core FAQ v1.3)" },
+                            ],
+                        },
+                        {
+                            title: "Crits in an area",
+                            tone: "threat",
+                            blocks: [
+                                { p: "Two or more 6s on an area attack's damage: **everyone hit** gets a Critical Injury, each rolling their own on the Body table. (Core FAQ v1.3)" },
                             ],
                         },
                     ],
@@ -451,9 +508,9 @@ export const general: RefPage = {
                         ],
                     },
                 },
-                { p: "Setting and defusing explosives is Demolitions (x2, TECH).", muted: true },
+                { p: "Setting and defusing explosives is Demolitions (x2, TECH). **Meat** means anything not entirely inorganic: drones and full borgs aren't; \"meat eyes\" means eyes that aren't cybernetic. EMP only affects cyberware and **held** electronics, not vehicles or non-held devices, and only for a while (FAQ: anything more is the GM's call).", muted: true },
             ],
-            source: "Core Rulebook pp. 171–174, 177; ammunition pp. 96, 345–347",
+            source: "Core Rulebook pp. 171–174, 177; ammunition pp. 96, 345–347; Core FAQ v1.3 pp. 2, 4–5, 10",
         },
         {
             id: "melee",
@@ -539,8 +596,79 @@ export const general: RefPage = {
                         ],
                     },
                 },
+                {
+                    list: [
+                        "Each form is a **separate Skill**: Karate 4 and Aikido 3 aren't Martial Arts 7. A form's special moves use that form; a plain Martial Arts attack uses your highest form.",
+                        "Choke and Throw need **no check** once you're grappling them.",
+                        "Injuries a move inflicts (Broken Ribs, Spinal Injury…) come with the usual 5 bonus damage. If the damage roll also shows two 6s, they get **another** Critical Injury on top.",
+                    ],
+                },
+                { p: "23 more forms from Interface RED: [Martial Arts forms](#martialforms).", muted: true },
             ],
-            source: "Core Rulebook pp. 175–180",
+            source: "Core Rulebook pp. 175–180; Core FAQ v1.3 pp. 4–5, 10",
+        },
+        {
+            id: "martialforms",
+            title: "More Martial Arts forms {pill|IR4}",
+            blocks: [
+                {
+                    p: "Optional forms from *Cyberfists of Fury*. Each is its own Martial Arts Skill (x2, DEX) with two special moves, rolled `DEX + Martial Arts (that form) + 1d10` vs the DV or the target's `DEX + Evasion + 1d10`. Plain Martial Arts attacks work as in the Core Rulebook: ROF 2, BODY-based damage, half armour. A move is usable **once per your Turn** unless it says **any time**. No Aimed Shots unless the move says so.",
+                },
+                {
+                    table: {
+                        head: ["Move", "Form", "Needs", "Roll", "Effect"],
+                        rows: [
+                            ["Counter Strike", "Arasaka-te", "Your Turn; took damage from a Brawling, Martial Arts or Melee Weapon attack since your last Turn", "DV15", "Rest of your Turn: Martial Arts or melee Aimed Shots at whoever did it are −5 instead of −8."],
+                            ["Escape Hold", "Arasaka-te", "Your Turn; you're the defender in a grapple", "DV15", "You're free."],
+                            ["Coordinated Combination", "Arnis", "Hit the same target twice this Turn with Martial Arts (Arnis), Light/Medium melee weapons or melee cyberweapons", "DV15", "They suffer **Torn Muscle**, without its bonus damage."],
+                            ["Disarming Technique", "Arnis", "Your Turn; holding a melee weapon; dodged at least one and every melee weapon attack since your last Turn", "DV15", "One melee weapon held by someone in reach who attacked you with one is now in your hands or on the floor."],
+                            ["Knockout Punch", "Boxing", "BODY 8+; replaces your 2 attacks", "vs Evasion at −5", "Hits the head like an Aimed Shot: damage plus **Broken Jaw** (no second one if they have it)."],
+                            ["Punch Combination", "Boxing", "Hit the same target with 2 Brawling attacks this Turn", "DV15", "One more Brawling attack on them."],
+                            ["Rhythmic Recovery", "Capoeira", "Missed with a Capoeira attack this Turn", "DV15", "One Brawling attack on a target in reach."],
+                            ["Slash Dance", "Capoeira", "This Turn you crit with a Light/Medium melee weapon or melee cyberweapon, or spent 4+ LUCK on an attack with one (or on Rhythmic Recovery)", "DV15", "One Capoeira attack on a target in reach."],
+                            ["Shaolin Step", "Choy Li Fut", "MOVE 6+; your Turn; dodged at least one and every attack since your last Turn; not Run yet", "DV15", "Run without spending your Action (once this Turn)."],
+                            ["Sweeping Fist", "Choy Li Fut", "MOVE 6+; hit the same target with 2 Choy Li Fut attacks this Turn", "DV15", "One Brawling attack on someone in reach you haven't hit this Turn."],
+                            ["Environmental Improvisation", "Drunken Fist", "LUCK STAT 4+", "DV13", "Pick a painful object or surface in reach: this Turn your Brawling near it ignores half armour; the GM may raise its damage, up to 4d6."],
+                            ["Lucky Stumble", "Drunken Fist", "**Any time.** LUCK STAT 4+; attacked by something you're unaware of (even unconscious)", "DV15", "Dodge it as if you could dodge bullets. First success each session: regain 2 spent LUCK."],
+                            ["Combat Reload", "Gun Fu", "Hit with a Gun Fu attack; not Reloaded this Turn", "DV15", "Reload the weapon in your hand without an Action."],
+                            ["Woo Technique", "Gun Fu", "Handgun 4+ or Combat Awareness 1+; your Turn; holding a one-handed ROF 2 Handgun weapon doing 1d6+", "DV15", "Until end of Turn: Gun Fu attacks reach **25 m** but stay melee (half armour; anyone can dodge); use the gun's damage if higher; your Gun Fu Skill counts as no higher than Handgun; each attack spends ammo and adds its effects (none left: it fails); no other weapon features apply."],
+                            ["Aiki", "Jujutsu", "Hit with a non-Gun Fu Martial Arts attack, about to deal damage", "DV15", "Rest of Turn, use **their** BODY for your Brawling and Martial Arts damage against them."],
+                            ["Throwing Technique", "Jujutsu", "WILL 6+; hit the same target with 2 Jujutsu attacks this Turn", "DV15", "Throw someone in reach you attacked this Turn, no grapple needed; you may use their BODY for the damage."],
+                            ["Cut the Bullet", "Kendo", "**Any time.** WILL 8+, Melee Weapon 6+; aware of the attacker; holding a melee weapon (drawing an easy one counts, stowing it after is free); targeted by a single shot or thrown weapon, or inside a ranged explosive's intended area", "vs their Attack Check", "Win: the attack is negated. Lose: it hits you, and an explosive centres on you. Not a dodge; not vs non-physical attacks."],
+                            ["Ki Ken Tai no Ichi", "Kendo", "In combat; an Action", "DV15", "Your first melee Aimed Shot next Turn is at −2 instead of −8."],
+                            ["Contact Combat", "Krav Maga", "This Turn you crit with an Aikido, Boxing, Judo, Karate, Krav Maga or Wrestling attack or move", "DV15", "One Brawling attack on someone you crit this Turn."],
+                            ["Punishing Blow", "Krav Maga", "Dodged at least one melee attack and every attack since your last Turn", "DV15", "One Brawling attack on someone who attacked you in melee since your last Turn."],
+                            ["Five Forms", "Kung Fu", "Kung Fu 4+; replaces your 2 attacks", "vs Evasion", "Pick two animals. Hit: damage plus the first; your next melee hit on a later Turn this combat gets the second. **Crane** Damaged Eye (no bonus damage). **Dragon** +1 to your next attack on them. **Leopard** +2 MOVE this Turn. **Snake** regain 1 LUCK. **Tiger** their worn armour ablated 1 more."],
+                            ["Superior Stance", "Kung Fu", "Your Turn; hit with a Martial Arts attack this Turn", "DV17", "Move to the top of the Initiative Queue."],
+                            ["Hassetsu", "Kyudo", "Not Prone or grappled; holding an Archery weapon (drawing counts); an Action", "DV15", "Kyudo stance: your first ROF 1 Archery attack each Turn does **+2d6**. Ends if you move over 6 m in a Turn, take melee damage, are grappled, go Prone, lose your last bow, or combat ends. Riding (not driving) is fine."],
+                            ["Zaiteki", "Kyudo", "Hit with an Archery Aimed Shot this Turn", "DV15", "Regain up to 2 spent LUCK."],
+                            ["Combat Knife Training", "Militech Commando", "**Any time.** Your first attack this Turn is with a Light or Medium melee weapon", "DV15", "That weapon does **4d6** but is ROF 1 until end of Turn."],
+                            ["Commando Disarm", "Militech Commando", "**Any time.** Two hands free; target in reach holding a weapon; an Action", "vs their `DEX + Brawling + 1d10`", "Take one of their weapons, then attack them with it as if you hadn't used your Action."],
+                            ["Conditioned Ferocity", "Muay Thai", "Your Turn; damaged someone with a Martial Arts attack since the start of your last Turn", "DV15", "Until end of Turn: Brawling +1d6 damage (max 4d6) and +1 to hit."],
+                            ["Conditioned Power", "Muay Thai", "Your Turn; damaged someone with a Brawling attack since the start of your last Turn", "DV15", "Your next Martial Arts attack this Turn does +1d6."],
+                            ["Armed & Dangerous", "Multiarm Melee", "Once per Brawling attack, before rolling; your Turn; you have more arms than the target", "DV15 (DV17 after the first this Turn)", "Pick one: roll the d10 twice and keep the better; Aimed Shot at −5 instead of −8; a Solo reassigns Combat Awareness without an Action."],
+                            ["Smack Together", "Multiarm Melee", "BODY 6+; attacker in 2+ grapples; an Action", "DV15", "Your BODY straight to the HP of everyone you're grappling."],
+                            ["Borg Fist", "PanzerFaust", "BODY 10+; replaces your 2 attacks; target has lower BODY", "vs Evasion", "One PanzerFaust attack doing **5d6** (6d6 if your Humanity is below 0)."],
+                            ["Inner Chrome", "PanzerFaust", "Full Body Conversion or Humanity below 0; in combat; some of your cyberware has a Critical Injury (not Lost/Dismembered) or is damaged or disabled", "DV11, +2 per affected piece", "Until combat ends your cyberware works and Quick-Fixable cyber injuries count as Quick Fixed (no SP back). Until your next Turn it can't be hurt or disabled; at Humanity below 0 and DV15+, until combat ends."],
+                            ["Internal Power", "Silat", "WILL 6+; hit the same target with 2 Silat attacks or 2 Light/Medium melee weapon attacks", "DV15", "One Brawling attack on a target in reach."],
+                            ["Violent Leverage", "Silat", "Your Turn; this Turn you grappled someone you hadn't grappled this combat", "DV15", "One Melee Weapon attack on a target in reach."],
+                            ["Dirty Blow", "Sov-System", "BODY 4+; replaces your 2 attacks", "vs Evasion", "Damage plus a random **Body Critical Injury** (Foreign Object: roll again)."],
+                            ["Revenge Strike", "Sov-System", "BODY 4+; your Turn; you took a Critical Injury from a melee attack or move since your last Turn", "DV15", "One Sov-System attack on whoever did it; if it crits, regain up to 2 LUCK."],
+                            ["Deashi", "Sumo", "**Any time.** BODY 7+; about to be grappled or thrown (even Counter Throw)", "DV15", "You aren't, and you may move yourself and them up to 6 m in any direction."],
+                            ["Niramiai", "Sumo", "**Any time.** COOL 4+; in a Facedown", "DV15", "+2 to your Facedown roll."],
+                            ["Joint Manipulation", "Tai Chi", "**Any time.** Someone in reach missed you with a melee attack", "DV15", "One of their hands is useless until the end of their next Turn (they don't drop what it holds)."],
+                            ["Lu", "Tai Chi", "**Any time.** WILL 8+; someone in reach just succeeded at a special move", "vs their special move roll", "Their move fails, unless they answer with Lu and beat yours."],
+                            ["Advantaged Position", "Thamoc", "Your Turn; attacker in a grapple", "DV15", "Rest of Turn: Martial Arts or melee Aimed Shots at the person you're grappling are −5 instead of −8."],
+                            ["Weapon Retention", "Thamoc", "**Any time.** About to be disarmed", "DV15", "You keep the weapon."],
+                            ["Grit", "Thrash Sambo", "**Any time.** About to suffer a Critical Injury", "DV15", "No bonus damage from it; you still suffer its effect."],
+                            ["Thick Skin", "Thrash Sambo", "**Any time.** Taking damage from a melee attack", "DV15", "−2 damage (−4 vs a Martial Arts attack), after armour."],
+                            ["Chokehold", "Wrestling", "Your Turn; attacker in a grapple; not Choked yet this Turn", "DV15", "Choke without spending an Action; not that target again this Turn."],
+                            ["Reversal", "Wrestling", "Your Turn; defender in a grapple, neither of you in another", "DV15", "The grapple flips: you're the attacker now."],
+                        ],
+                    },
+                },
+            ],
+            source: "Interface RED vol. 4 pp. 74–83 (Cyberfists of Fury)",
         },
         {
             id: "armor",
@@ -576,6 +704,11 @@ export const general: RefPage = {
                                     ],
                                 },
                             ],
+                        },
+                        {
+                            title: "Repairing armour",
+                            tone: "note",
+                            blocks: [{ p: "**Basic Tech**, at the DV and time for the armour's price category ([Repairing an item](#skills)). No parts to buy, just the time. (Core FAQ v1.3)" }],
                         },
                     ],
                 },
@@ -633,7 +766,7 @@ export const general: RefPage = {
                     ],
                 },
             ],
-            source: "Core Rulebook pp. 97, 182–186",
+            source: "Core Rulebook pp. 97, 140, 182–186; armour repair Core FAQ v1.3 p. 10",
         },
         {
             id: "wounds",
@@ -661,6 +794,7 @@ export const general: RefPage = {
                                 {
                                     p: "Start of each Turn while Mortally Wounded: roll `1d10` + your Death Save penalty. **Under your BODY**: you live and take your Turn. A natural **10 always fails**. Each save adds +1 to the penalty until Stabilization brings you to 1 HP, when it resets to your base penalty (which some Critical Injuries raise permanently).",
                                 },
+                                { p: "No LUCK, no critical success or failure, no Complementary Skills, situational modifiers or wound penalties: only Critical Injuries that raise the penalty change it. (Core FAQ v1.3)", muted: true },
                             ],
                         },
                         {
@@ -670,6 +804,7 @@ export const general: RefPage = {
                                 {
                                     p: "Whenever **two or more damage dice show 6** on a melee or ranged attack (both dice on Autofire's 2d6). Roll `2d6` on the Body table (Head table for an Aimed Shot at the head), rerolling injuries they already have. Each deals **5 bonus damage** straight to HP: no ablation, not doubled by a head shot, and it happens even if no damage got past SP.",
                                 },
+                                { p: "Injuries from anything else (an Aimed Shot at a leg, a Martial Arts move, ramming) deal the 5 bonus damage too, unless the rule says they don't, as Flashbang and Teargas do. (Core FAQ v1.3)", muted: true },
                             ],
                         },
                         {
@@ -722,7 +857,7 @@ export const general: RefPage = {
                 },
                 { p: "Quick Fix and Treatment rules are under [Healing](#healing). Surgery is Medtech only.", muted: true },
             ],
-            source: "Core Rulebook pp. 79, 186–188 (repeated pp. 220–222)",
+            source: "Core Rulebook pp. 79, 186–188 (repeated pp. 220–222); Core FAQ v1.3 pp. 2, 5",
         },
         {
             id: "healing",
@@ -861,6 +996,7 @@ export const general: RefPage = {
                     },
                 },
                 { p: "Environmental damage, fire, radiation, poisons and drugs can't cause Critical Injuries unless their description says they do.", muted: true },
+                { p: "Weather hazards (acid rain, ash storms, heat waves…) from the *Night City Weather* DLC: see [Weather](/reference/living#weather).", muted: true },
             ],
             source: "Core Rulebook pp. 180–181",
         },
@@ -923,7 +1059,7 @@ export const general: RefPage = {
                 { h3: "Ramming" },
                 {
                     list: [
-                        "Driving into anything with HP (person, cover, vehicle): **6d6 to both** sides, and **everyone involved** suffers **Whiplash** (Critical Injury).",
+                        "Driving into anything with HP (person, cover, vehicle): **6d6 to both** sides, and **everyone involved** suffers **Whiplash** (Critical Injury), with its 5 bonus damage.",
                         "Cover or vehicle reduced to 0 HP: you keep going. Otherwise you stop. You always keep going after hitting a pedestrian; if they're still above 0 HP they can choose to end up on your vehicle.",
                         "On foot, dodge a ramming vehicle with `DEX + Evasion + 1d10` vs **DV13** (anyone can). Success: you can choose to end up on top of it.",
                     ],
@@ -980,7 +1116,7 @@ export const general: RefPage = {
                     muted: true,
                 },
             ],
-            source: "Core Rulebook pp. 189–192; repair p. 140",
+            source: "Core Rulebook pp. 189–192; repair p. 140; bonus damage Core FAQ v1.3 p. 5",
         },
         {
             id: "social",
@@ -1080,7 +1216,7 @@ export const general: RefPage = {
             title: "Skill list",
             blocks: [
                 {
-                    p: "{warn|x2} skills cost double to buy and raise. {pill|basic} skills everyone has at 2 or more. Skills you must specialise when you raise them: Language (a language), Local Expert (one neighbourhood), Science (a field), Play Instrument (an instrument), Martial Arts (a form).",
+                    p: "{warn|x2} skills cost double to buy and raise. {pill|basic} skills everyone has at 2 or more. Skills you must specialise: Language (a language), Local Expert (one neighbourhood), Science (a field), Play Instrument (an instrument), Martial Arts (a form). Each specialty is bought as a **separate Skill**, not added together (Core FAQ v1.3).",
                 },
                 { h3: "Awareness" },
                 {
@@ -1237,9 +1373,9 @@ export const general: RefPage = {
                         num: [1],
                     },
                 },
-                { p: "Using the relevant TECH skill, to perfect condition. Fail and halfway through you realise you have to start again.", muted: true },
+                { p: "Using the relevant TECH skill, to perfect condition; anything no other TECH skill covers (armour, for one) is Basic Tech. No parts to pay for, only the time. Fail and halfway through you realise you have to start again.", muted: true },
             ],
-            source: "Core Rulebook pp. 82–85, 130–141",
+            source: "Core Rulebook pp. 82–85, 130–141; Core FAQ v1.3 p. 10",
         },
         {
             id: "drugs",
@@ -1310,8 +1446,80 @@ export const general: RefPage = {
                     },
                 },
                 { p: "Each piece of cyberware lowers your maximum Humanity by 2 (borgware by 4; cyberware with 0 Humanity Loss doesn't count).", muted: true },
+                { p: "Uninstall cyberware and put it back in later and you take its Humanity Loss **again**, except Chipware and Quick Change Mount arms. Reattaching a severed cyberlimb isn't reinstalling. (Core FAQ v1.3)", muted: true },
             ],
-            source: "Core Rulebook pp. 80, 229–232",
+            source: "Core Rulebook pp. 80, 229–232; reinstalling Core FAQ v1.3 p. 6",
+        },
+        {
+            id: "maintenance",
+            title: "Damaged gear & maintenance {pill|IR5}",
+            blocks: [
+                { p: "Optional rules from *Breaking Your Stuff*: gear becomes Damaged and can malfunction; your Lifestyle covers maintenance up to a price, anything dearer needs a monthly check. Some Roles get an edge (Tech, Solo, Lawman, Netrunner, Media, Rockerboy) or skip it for Role gear (Exec, Medtech, Nomad). Full rules: [Breaking your stuff](/reference/gear#breaking)." },
+            ],
+            source: "Interface RED vol. 5 pp. 4–12 (Breaking Your Stuff)",
+        },
+        {
+            id: "investigation",
+            title: "Investigations {pill|IR5}",
+            blocks: [
+                { p: "Optional system from *Did Someone Say Murder?*: the GM builds a Mystery with Clues; the Crew rolls Evidence Checks to wear it down." },
+                {
+                    cards: [
+                        {
+                            title: "Focus",
+                            blocks: [
+                                { p: "A new derived stat: **10 + 5 × (INT and WILL averaged, round up)**, the same maths as HP. At 0 you can't make Evidence Checks. One pool for every mystery you're on. A day of rest (no Hustle, no Role Ability) restores INT + WILL Focus; a DV15 Concentration Check adds 5 more." },
+                            ],
+                        },
+                        {
+                            title: "Evidence Check",
+                            blocks: [
+                                { p: "A Skill Check vs the Clue's DV, once per Clue per person per day, and only with a reason to think it's a clue. Success: roll the Clue's damage, minus its Obfuscation, off the Mystery's Complexity. Failure: take its Focus damage. A 1 that fails is a Fumble and can make things worse (Fumble Recovery doesn't help). One success collects the Clue for the Crew." },
+                            ],
+                        },
+                        {
+                            title: "Stuck?",
+                            tone: "note",
+                            blocks: [
+                                { p: "DV15 Deduction for a hint where the next Clue might be: 1d6 Focus either way. Obstacles (authority, legal, territory, red herrings…) cost 1d6 Focus to overcome, 2d6 if you fail." },
+                            ],
+                        },
+                    ],
+                },
+                {
+                    table: {
+                        head: ["Clue", "Skills", "Damage", "On a failure"],
+                        rows: [
+                            ["Auditing", "Accounting, Bureaucracy", "3d6", "2d6 Focus"],
+                            ["Autopsy", "Paramedic, Surgery", "3d6", "3d6 Focus; Fumble: body damaged, −4 to further checks on it"],
+                            ["Chemical Analysis", "Basic Tech, a Science", "2d6", "2d6 Focus; Fumble: sample destroyed"],
+                            ["Deciphering", "Cryptography", "2d6", "1d6 Focus"],
+                            ["Digital Scavenging", "Electronics/Security Tech", "3d6", "3d6 Focus; Fumble: device Destroyed"],
+                            ["Forensics", "Criminology, Deduction", "3d6", "3d6 Focus; Fumble: key evidence Destroyed Beyond Repair"],
+                            ["Gossip", "Conversation, Persuasion, Streetwise", "2d6", "1d6 Focus"],
+                            ["Interrogation", "Human Perception, Interrogation", "2d6", "2d6 Focus; Fumble: nobody in the Crew can retry it"],
+                            ["Observation", "Human Perception, Perception", "2d6", "1d6 Focus"],
+                            ["Research", "Education, Library Search", "2d6", "1d6 Focus"],
+                            ["Tailing", "Stealth", "3d6", "2d6 Focus; Fumble: the subject turns aggressive or scared"],
+                            ["Tracking", "Tracking", "2d6", "1d6 Focus"],
+                        ],
+                        num: [2],
+                    },
+                },
+                {
+                    p: "Obfuscation works like SP on the damage: None 0, Light 2, Heavy 4, Near Total 6. Complexity: Easy 25, Average 50, Challenging 100, Difficult 150, Legendary 200. These are examples; a Player can argue for another Skill.",
+                    muted: true,
+                },
+            ],
+            source: "Interface RED vol. 5 pp. 63–67 (Did Someone Say Murder?)",
+        },
+        {
+            id: "achievements",
+            title: "Achievements {pill|IR4}",
+            blocks: [
+                { p: "Optional: the Crew earns each Achievement once and spends it on a d10 reroll or a Mystery Box. The list and the boxes: [Achievements and loot boxes](/reference/gear#loot)." },
+            ],
+            source: "Interface RED vol. 4 pp. 24–28 (Achievements and Loot Boxes)",
         },
     ],
     sources: [
@@ -1321,5 +1529,8 @@ export const general: RefPage = {
         "Core Rulebook pp. 167–194 (Friday Night Firefight: combat, damage, vehicles, reputation, facedowns)",
         "Core Rulebook pp. 219–232 (Trauma Team: wounds, healing, street drugs, therapy, cyberpsychosis)",
         "Core Rulebook pp. 342–347 (weapon quality, ammunition)",
+        "Cyberpunk RED Core Rulebook FAQ v1.3 (roll table, ambushes, dodging, area attacks, Critical Injuries, reinstalling cyberware, skill specialties, repairs)",
+        "Interface RED vol. 4 pp. 24–28 (Achievements and Loot Boxes), pp. 74–83 (Cyberfists of Fury)",
+        "Interface RED vol. 5 pp. 4–12 (Breaking Your Stuff), pp. 63–67 (Did Someone Say Murder?)",
     ],
 };

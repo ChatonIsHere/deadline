@@ -12,7 +12,7 @@ export const medtech: RefPage = {
             source: 'Core Rulebook pp. 34, 142, 149–150',
             blocks: [
                 {
-                    p: 'Each time your **Medicine Rank** goes up by 1, put **1 point** into one of three specialties. You start at Medicine 4, so 4 points. Surgery and Medical Tech are only available to Medtechs, and only through these specialties.',
+                    p: 'Each time your **Medicine Rank** goes up by 1, put **1 point** into one of three specialties. You start at Medicine 4, so 4 points (treat it as gaining a Rank four times: Core FAQ v1.3). Surgery and Medical Tech are only available to Medtechs, and only through these specialties.',
                 },
                 {
                     table: {
@@ -90,9 +90,9 @@ export const medtech: RefPage = {
         {
             id: 'pharma',
             title: 'Pharmaceuticals',
-            source: 'Core Rulebook pp. 149–150, 352',
+            source: 'Core Rulebook pp. 149–150, 352; Sedative and Veritas Interface RED vol. 4 p. 6 (Hornet\'s Pharmacy)',
             blocks: [
-                { p: 'Each point in Pharmaceuticals unlocks one of these (all five at 5 points).' },
+                { p: 'Each point in Pharmaceuticals unlocks one of these: the Core five, plus two more if your table uses Interface RED.' },
                 {
                     table: {
                         head: ['Drug', 'Effect', 'Limit'],
@@ -102,6 +102,8 @@ export const medtech: RefPage = {
                             ['Speedheal', 'Immediately heals **BODY + WILL** HP. Not on a Mortally Wounded target.', 'Once per day.'],
                             ['Stim', 'Ignore all Seriously Wounded penalties for an hour.', 'Once per day.'],
                             ['Surge', 'Function unimpaired without sleep for 24 hours.', 'Once per week.'],
+                            ['Sedative {pill|IR4}', 'Willing: unconscious for 4 hours, and Treatments on them get **+2** to the Surgery check. Unwilling: DV15 Resist Torture/Drugs or unconscious for 1 minute, or until damaged or roused by someone\'s Action.', '—'],
+                            ['Veritas {pill|IR4}', 'DV17 Resist Torture/Drugs or a hazy, suggestible state for 10 minutes: **−5** to Acting, Concentration, Conversation, Deduction, Human Perception and Persuasion.', '—'],
                         ],
                     },
                 },
@@ -306,7 +308,7 @@ export const medtech: RefPage = {
         {
             id: 'cyberware',
             title: 'Installing cyberware',
-            source: 'Core Rulebook pp. 110–111, 226',
+            source: 'Core Rulebook pp. 110–111, 226; reinstalling Core FAQ v1.3 p. 6; Cyberchairs DLC pp. 2–3; Interface RED vol. 3 pp. 93–94 (Going Metal)',
             blocks: [
                 {
                     table: {
@@ -328,7 +330,7 @@ export const medtech: RefPage = {
                                     list: [
                                         '`TECH + Surgery + 1d10` vs the DV above. Medtechs only.',
                                         '**4 hours.** Failure destroys the cyberware and wastes 2 hours.',
-                                        'The patient takes Humanity Loss as normal (after character creation, roll the dice in brackets).',
+                                        'The patient takes Humanity Loss as normal (after character creation, roll the dice in brackets). Reinstalling something that was uninstalled costs it **again**, except Chipware and Quick Change Mount arms; reattaching a severed cyberlimb doesn\'t count (Core FAQ v1.3).',
                                         'Bought cyberware includes installation in its price; you do it yourself for privacy or for found cyberware.',
                                     ],
                                 },
@@ -360,6 +362,18 @@ export const medtech: RefPage = {
                             blocks: [
                                 {
                                     p: 'A lost limb first needs its Critical Injury Treated. A cloned replacement or Medical-Grade cyberware is included in a hospital visit (50eb to buy separately): full function, no option slots, no Humanity Loss. Real cyberware is then paid for on top.',
+                                },
+                            ],
+                        },
+                        {
+                            title: 'Chairs and borgs',
+                            tone: 'note',
+                            blocks: [
+                                {
+                                    list: [
+                                        '{pill|DLC} **Cyberchairs**: a Critical Injury that lowers MOVE lowers the chair\'s MOVE instead; Quick Fix or Treat it on the chair with Cybertech. Options go into a Spider chair at cyberlimb prices.',
+                                        '{pill|IR3} **Full Body Conversion**: moving a Biosystem into a new body is DV17 Surgery or Cybertech, 4 hours, retry freely; failure doesn\'t harm the occupant. In a completely new body, everything installed in it costs Humanity Loss, even what duplicates the old body. Old cyberware moved from a meat body without uninstalling and therapy first keeps its existing loss; otherwise it\'s a fresh install. You can take the average for the FBC body\'s loss.',
+                                    ],
                                 },
                             ],
                         },
@@ -460,7 +474,7 @@ export const medtech: RefPage = {
         {
             id: 'drugs',
             title: 'Street drugs',
-            source: 'Core Rulebook pp. 227–229',
+            source: 'Core Rulebook pp. 227–229; Berserker, Prime Time, Sixgun and Timewarp Interface RED vol. 4 pp. 4–5 (Hornet\'s Pharmacy)',
             blocks: [
                 {
                     p: 'Not something Pharmaceuticals can make, but a Medtech cleans up after them: Rapidetox purges them, Addiction therapy cures the habit. Dosed: Primary Effect at once. When it ends: `WILL + Resist Torture/Drugs + 1d10` vs the Secondary DV, or the Secondary Effect is permanent until therapy. More doses extend the Primary Effect by its full duration.',
@@ -474,6 +488,10 @@ export const medtech: RefPage = {
                             ['Boost', '50eb (Costly)', '24 hours: INT +2 (can exceed 8).', '17', 'INT −2.'],
                             ['Smash', '10eb (Cheap)', '4 hours: +2 Dance, Contortionist, Conversation, Human Perception, Persuasion, Acting.', '15', '−2 to those Skills; cravings.'],
                             ['Synthcoke', '20eb (Everyday)', '4 hours: REF +1 (can exceed 8); paranoia.', '15', 'REF −2 except while on it; cravings.'],
+                            ['Berserker {pill|IR4}', '100eb (Premium)', '10 minutes: no bonus damage from Critical Injuries; Wound State and lost-Facedown penalties halved; aggressive.', '17', '2 Humanity Loss; base Death Save penalty +1 while addicted.'],
+                            ['Prime Time {pill|IR4}', '50eb (Costly)', '4 hours: COOL and WILL +2 (no extra HP); 4d6 Humanity Loss, returned when it ends (not below 0); emotions repressed.', '17', '1 Humanity Loss; COOL −2 except while on it.'],
+                            ['Sixgun {pill|IR4}', '100eb (Premium)', '4 hours: MOVE and REF −2 (min 1); +2 Speed while Jacked In; Unsafe Jack Outs not caused by programs count as Safe; once per Turn, 1 Humanity Loss for an extra NET Action.', '17', '−2 Speed while Jacked In except while on it.'],
+                            ['Timewarp {pill|IR4}', '100eb (Premium)', '1 minute: +3 to Initiative (+3 to your current Initiative if already in the queue).', '17', '−2 to Initiative rolls except while on it.'],
                         ],
                         num: [3],
                     },
@@ -556,9 +574,12 @@ export const medtech: RefPage = {
                         '[Melee](/reference/general#melee): the Airhypo attack on an unwilling target.',
                         '[Skill checks](/reference/general#skills): DVs, complementary skills, trying again.',
                         '[Tech](/reference/tech#repair): repairing cyberware and medical machinery.',
+                        '{pill|IR5} [Maintenance](/reference/general#maintenance): gear from your Role Ability (cryopumps, cryotanks) never needs maintaining.',
+                        '{pill|IR5} [Investigations](/reference/general#investigation): Autopsy clues use Paramedic or Surgery (3d6; a Fumble damages the body, −4 to further checks on it).',
                     ],
                 },
             ],
+            source: 'Interface RED vol. 5 pp. 6, 65',
         },
     ],
     sources: [
@@ -567,5 +588,8 @@ export const medtech: RefPage = {
         'Core Rulebook, pp. 140–142, 149–150 (healing Skills, Medicine)',
         'Core Rulebook, pp. 219–232 (Trauma Team: wounds, Critical Injuries, stabilization, hospitals, cyberware surgery, Bodysculpting, street drugs, therapy, cyberpsychosis)',
         'Core Rulebook, pp. 351–354, 381–383 (medical gear, hustle)',
+        'Cyberpunk RED Core Rulebook FAQ v1.3, pp. 2, 6 (starting Rank, reinstalling cyberware)',
+        'Interface RED vol. 3 pp. 93–94 (Going Metal); vol. 4 pp. 4–6 (Hornet\'s Pharmacy); vol. 5 pp. 6, 65 (Breaking Your Stuff, Did Someone Say Murder?)',
+        'Cyberchairs DLC pp. 2–3',
     ],
 };

@@ -4,7 +4,7 @@ export const media: RefPage = {
     slug: "media",
     title: "Media",
     eyebrow: "Cyberpunk RED · Credibility",
-    blurb: "Credibility by rank, the passive and active rumour rolls, publishing a story and whether anyone believes it, and where the news goes out in the Time of the Red.",
+    blurb: "Credibility by rank, the passive and active rumour rolls, publishing a story and whether anyone believes it, where the news goes out in the Time of the Red, and the optional investigation rules.",
     sections: [
         {
             id: "ability",
@@ -103,7 +103,7 @@ export const media: RefPage = {
                     },
                 },
                 {
-                    p: "The book gives Believability as \"N out of 10\" and says to roll 1d10, without saying which faces count. Reading it as roll N or under, with evidence raising N, fits the wording.",
+                    p: "The book gives Believability as \"N out of 10\" and says to roll 1d10, without saying which faces count, and the Core FAQ doesn't settle it. Reading it as roll N or under, with evidence raising N, fits the wording.",
                     muted: true,
                 },
                 {
@@ -166,6 +166,34 @@ export const media: RefPage = {
             source: "Core Rulebook pp. 326–327, 329–330",
         },
         {
+            id: "investigation",
+            title: "Chasing the story {pill|IR5}",
+            blocks: [
+                {
+                    p: "With the optional investigation system, digging into a rumour becomes a **Mystery**: Evidence Checks on Clues knock down its Complexity, and failures cost **Focus** (10 + 5 × INT and WILL averaged, round up). Full rules: [Investigations](/reference/general#investigation).",
+                },
+                {
+                    table: {
+                        head: ["Clue", "Skills a Media brings", "Damage"],
+                        rows: [
+                            ["Gossip", "Conversation, Persuasion, Streetwise", "2d6"],
+                            ["Interrogation", "Human Perception, Interrogation", "2d6"],
+                            ["Observation", "Human Perception, Perception", "2d6"],
+                            ["Research", "Education, Library Search", "2d6"],
+                            ["Tailing", "Stealth", "3d6"],
+                            ["Auditing", "Accounting, Bureaucracy", "3d6"],
+                        ],
+                        num: [2],
+                    },
+                },
+                {
+                    p: "The article doesn't tie the system to Credibility: your Rank doesn't add to Evidence Checks.",
+                    muted: true,
+                },
+            ],
+            source: "Interface RED vol. 5 pp. 63–66 (Did Someone Say Murder?)",
+        },
+        {
             id: "hustle",
             title: "Money and crew",
             blocks: [
@@ -200,15 +228,17 @@ export const media: RefPage = {
                         "**Information skills** for active rumour hunting: Library Search, Conversation, Interrogation; Human Perception to tell if a source is lying. [Skills](/reference/general#skills)",
                         "**Reputation** is separate from Credibility: it's whether people have heard of you, and feeds Facedowns. [Reputation and Facedown](/reference/general#social)",
                         "Credibility is a Role Ability, Rank 1–10; it's what the GM adds on the passive rumour roll.",
+                        "{pill|IR5} With the optional [maintenance rules](/reference/general#maintenance), your Lifestyle counts one level higher for maintaining cameras, microphones and other kit for capturing and producing a story.",
                     ],
                 },
             ],
-            source: "Core Rulebook pp. 193–194",
+            source: "Core Rulebook pp. 193–194; Interface RED vol. 5 p. 6",
         },
     ],
     sources: [
         "Cyberpunk RED Core Rulebook, p. 35 (the Role), pp. 151–153 (Credibility, rumours, publishing)",
         "Core Rulebook pp. 326–327, 329–330 (screamsheets, Data Pool, PopMedia)",
         "Core Rulebook p. 383 (the Hustle), p. 392 (Media teams), pp. 193–194 (Reputation)",
+        "Interface RED vol. 5 p. 6 (Breaking Your Stuff), pp. 63–66 (Did Someone Say Murder?)",
     ],
 };
