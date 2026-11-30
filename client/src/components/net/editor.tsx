@@ -252,7 +252,7 @@ function FloorEditor({
                     {(settings.twoNodes || floor.shared) && (
                         <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
                             <input type="checkbox" checked={floor.shared} onChange={(e) => edit((f) => void (f.shared = e.target.checked))} className="size-3.5 cursor-pointer accent-[var(--color-primary)]" />
-                            Shared-floor upgrade (two nodes)
+                            Shared-floor upgrade (room for two Control Nodes or Files)
                         </label>
                     )}
                     <span className="ml-auto flex">
@@ -288,7 +288,8 @@ function ItemRow({ item, buyOnly, edit, remove }: { item: NetItem; buyOnly: bool
             <X className="size-4" />
         </Button>
     );
-    const kind = <span className={cn('font-display text-xs tracking-wider uppercase', item.kind === 'ice' ? 'text-destructive' : item.kind === 'demon' ? 'text-accent' : 'text-muted-foreground')}>{KIND_NAMES[item.kind]}</span>;
+    // One colour: red here would read as a failed check
+    const kind = <span className="font-display text-xs tracking-wider text-muted-foreground uppercase">{KIND_NAMES[item.kind]}</span>;
 
     if (item.kind === 'node' || item.kind === 'file')
         return (

@@ -382,6 +382,7 @@ export function changesBetween(before: NetReport, after: NetReport): NetChange[]
 }
 
 const ICE_PER_FLOOR = 3;
+/** Control Nodes and Files on one floor, with the shared-floor upgrade. */
 const NODES_PER_FLOOR = 2;
 
 /** Prices, checks and the crafting list for a design under these rules. */
@@ -487,11 +488,12 @@ export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicl
             demons += count.demon;
 
             // Check 3: nodes on a floor, and one thing a floor
-            if (count.node > NODES_PER_FLOOR) issues.push({ check: 3, text: `Floor ${n} has ${count.node} Control Nodes. A floor holds 2 at most.`, floorId: f.id });
-            else if (count.node === 2 && !(settings.twoNodes && f.shared))
-                issues.push({ check: 3, text: settings.twoNodes ? `Floor ${n} needs the shared-floor upgrade to hold two Control Nodes.` : `Floor ${n} has two Control Nodes. By RAW a floor holds one.`, floorId: f.id });
-            // House: a File and Control Nodes can share a floor, but it's one File a floor
-            if (count.file > 1) issues.push({ check: 3, text: `Floor ${n} has ${count.file} Files. A floor holds one.`, floorId: f.id });
+            // House: Control Nodes and Files fill a floor one apiece; the shared-floor upgrade makes room for a second
+            const held = count.node + count.file;
+            const what = (k: number) => (count.file === 0 ? `${k} Control Nodes` : count.node === 0 ? `${k} Files` : 'a Control Node and a File');
+            if (held > NODES_PER_FLOOR) issues.push({ check: 3, text: `Floor ${n} holds ${count.node} Control Node${count.node === 1 ? '' : 's'} and ${count.file} File${count.file === 1 ? '' : 's'}. Two at most, with the shared-floor upgrade.`, floorId: f.id });
+            else if (held === 2 && !(settings.twoNodes && f.shared))
+                issues.push({ check: 3, text: settings.twoNodes ? `Floor ${n} needs the shared-floor upgrade to hold ${what(2)}.` : `Floor ${n} holds ${what(2)}. By RAW a floor holds one.`, floorId: f.id });
             if (count.password && (count.file || count.node || count.password > 1)) issues.push({ check: 3, text: `Floor ${n}'s Password fills the floor (RAW).`, floorId: f.id });
             if (count.password && settings.passwordBarriers) issues.push({ check: 9, text: `Floor ${n} has a Password on it. With the house rule, Passwords go between floors.`, floorId: f.id });
 
