@@ -48,6 +48,7 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
                 {h.monthly ? `Living and lifestyle: ${signed(h.monthly)} a month, at the month start${tracked ? '' : ', once it is set'}.` : 'Living and lifestyle: no change each month.'}
             </p>
 
+            {tracked && h.pending !== null && <ApplyMonthly url={url} change={h.pending} />}
             {tracked && h.restore && <RestoreForm url={url} dice={h.restore.dice} max={h.restore.max} />}
             {h.restored !== null && <p className="text-sm">This month's crew Morale Boost roll: {h.restored}.</p>}
 
@@ -109,6 +110,21 @@ function SetHumanity({ url, h, onDone, canCancel }: { url: string; h: HumanityVi
             </div>
             {current !== '' && max !== '' && c > m && <p className="text-xs text-destructive">Humanity can't be above its maximum.</p>}
         </form>
+    );
+}
+
+/** This month's living change, when Humanity was set after the month started. */
+function ApplyMonthly({ url, change }: { url: string; change: number }) {
+    const apply = useAction(() => api(`${url}/monthly`, 'POST'), "this month's living change applied.");
+    return (
+        <div className="cut flex flex-wrap items-center gap-3 bg-muted px-4 py-3 [--cut:8px]">
+            <p className="min-w-0 flex-1 text-sm">
+                This month started before Humanity was tracked, so its living change ({signed(change)}) wasn't applied. Apply it if the Humanity you set doesn't count it yet.
+            </p>
+            <Button variant="outline" size="sm" disabled={apply.isPending} onClick={() => apply.mutate()}>
+                Apply {signed(change)}
+            </Button>
+        </div>
     );
 }
 

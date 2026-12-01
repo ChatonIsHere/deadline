@@ -85,6 +85,13 @@ export class RunnersController {
         return this.downtime.changeHumanity(user, id, body);
     }
 
+    /** This month's living change, for a runner whose Humanity wasn't tracked when the month started. */
+    @Post('runners/:id/humanity/monthly')
+    @HttpCode(204)
+    applyMonthHumanity(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
+        return this.downtime.applyMonthHumanity(user, id);
+    }
+
     /** What this month's crew Morale Boost roll came to. */
     @Post('runners/:id/humanity/restore')
     @HttpCode(204)

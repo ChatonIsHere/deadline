@@ -535,6 +535,8 @@ export interface HumanityView {
     restore: { dice: string; max: number } | null;
     /** What this month's crew roll came to, once recorded */
     restored: number | null;
+    /** This month's living change, when the month started before Humanity was tracked and it hasn't been applied */
+    pending: number | null;
     /** The latest changes, newest first */
     entries: { id: string; amount: number; kind: 'monthly' | 'crew' | 'change' | 'set'; note: string | null; at: number }[];
 }

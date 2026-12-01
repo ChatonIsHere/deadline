@@ -10,7 +10,7 @@ import { voice } from '../discord/voice';
 import type { Db, Tx } from '../prisma/prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { perksFor, perksOf, type RunnerPerks } from '../crews/hq-perks';
-import { type CrewHomeChoice, DEFAULT_TZ, hasLiving, type CustomLiving, lifestyleCost, type LivingChoice, periodAt, previousPeriod, totals } from '../shared/downtime';
+import { type CrewHomeChoice, DEFAULT_TZ, hasLiving, type CustomLiving, lifestyleCost, type LivingChoice, periodAt, previousPeriod, signed, totals } from '../shared/downtime';
 import { MORALE_SAVING, moraleRestore } from '../shared/hq';
 import { applyHumanity, restoreMax } from '../shared/humanity';
 import type { DowntimeInput, DowntimeView, HumanityChangeInput, HumanitySetInput, HumanityView, Me } from '../shared/schemas';
@@ -152,11 +152,7 @@ export class DowntimeService {
             // Tracked Humanity moves with where and how they live, never past their maximum
             let humanityNow: MonthlyLine['humanityNow'] = null;
             if (r.humanity !== null && r.humanityMax !== null) {
-                const next = applyHumanity(r.humanity, r.humanityMax, humanity);
-                if (next !== r.humanity) {
-                    await tx.runner.update({ where: { id: r.id }, data: { humanity: next } });
-                    await tx.humanityEntry.create({ data: { runnerId: r.id, amount: next - r.humanity, kind: 'monthly', month: period, note: 'Living and lifestyle' } });
-                }
+                const next = humanity ? await this.applyMonthly(tx, r.id, r.humanity, r.humanityMax, humanity, period) : r.humanity;
                 humanityNow = { current: next, max: r.humanityMax };
             }
             return { runnerId: r.id, handle: r.handle, dt: dtMonth, due, humanity, skippable, period, moraleSaved, restore, humanityNow };
@@ -275,8 +271,35 @@ export class DowntimeService {
             monthly: totals(choice).humanity,
             restore: dice && monthly?.restore === null ? { dice, max: restoreMax(dice) } : null,
             restored: monthly?.restore ?? null,
+            pending: r.humanity !== null && monthly && !monthly.note && monthly.humanity && !(await this.prisma.humanityEntry.count({ where: { runnerId: r.id, month, kind: 'monthly' } })) ? monthly.humanity : null,
             entries: entries.map((e) => ({ id: e.id, amount: e.amount, kind: e.kind, note: e.note, at: e.createdAt.getTime() })),
         };
+    }
+
+    /**
+     * A month's living and lifestyle change, applied and recorded. Recorded even when the maximum
+     * leaves nothing to add, so it's never applied twice. Their Humanity after it.
+     */
+    private async applyMonthly(tx: Tx, runnerId: string, current: number, max: number, change: number, month: string): Promise<number> {
+        const next = applyHumanity(current, max, change);
+        if (next !== current) await tx.runner.update({ where: { id: runnerId }, data: { humanity: next } });
+        await tx.humanityEntry.create({ data: { runnerId, amount: next - current, kind: 'monthly', month, note: next - current === change ? 'Living and lifestyle' : `Living and lifestyle (${signed(change)}, kept to the maximum)` } });
+        return next;
+    }
+
+    /**
+     * This month's living and lifestyle change, for a runner whose Humanity wasn't tracked when the
+     * month started. Once a month: refused if the month start applied it, or this already did.
+     */
+    async applyMonthHumanity(user: Me, runnerId: string, now = Date.now()) {
+        await this.prisma.$transaction(async (tx) => {
+            const { runner, month } = await this.open(tx, user, runnerId, now);
+            if (runner.humanity === null || runner.humanityMax === null) throw new BadRequestException('Set their Humanity first.');
+            const monthly = await tx.downtimeEntry.findFirst({ where: { runnerId, month, kind: 'monthly' } });
+            if (!monthly || monthly.note || !monthly.humanity) throw new BadRequestException('No living change to apply this month.');
+            if (await tx.humanityEntry.count({ where: { runnerId, month, kind: 'monthly' } })) throw new ConflictException("This month's living change is already applied.");
+            await this.applyMonthly(tx, runnerId, runner.humanity, runner.humanityMax, monthly.humanity, month);
+        });
     }
 
     /** Their player (or an admin) setting or correcting Humanity and its maximum. */

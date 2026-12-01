@@ -227,7 +227,7 @@ describe('DowntimeService', () => {
             const untracked = await runner('a', { living: 'high-3', lifestyle: 'upper' });
             await downtime.run(DEC);
             const v = await hview(tracked.id);
-            assert.deepEqual([v.current, v.max, v.monthly, kinds(v.entries)], [45, 45, 9, ['monthly 5 Living and lifestyle']]);
+            assert.deepEqual([v.current, v.max, v.monthly, kinds(v.entries)], [45, 45, 9, ['monthly 5 Living and lifestyle (+9, kept to the maximum)']]);
             assert.equal((await hview(untracked.id)).current, null);
             const field = sent[0].message.embeds[0].fields.find((f) => f.name === tracked.handle)!;
             assert.match(field.value, /humanity \+9 \(now 45\/45\)/);
@@ -246,6 +246,20 @@ describe('DowntimeService', () => {
             await downtime.skip(a, r.id, undefined, DEC);
             v = await hview(r.id);
             assert.deepEqual([v.current, v.entries.length], [30, 0]);
+        });
+
+        it("applies this month's living change once for a runner tracked after the month started", async () => {
+            const r = await runner('a', { living: 'middle-2', lifestyle: 'high' });
+            await downtime.run(DEC);
+            await assert.rejects(downtime.applyMonthHumanity(a, r.id, DEC), /Set their Humanity first/);
+            await downtime.setHumanity(a, r.id, { current: 40, max: 42 }, DEC);
+            // Middle class place (+3) and High class lifestyle (+1), kept to the maximum
+            assert.equal((await hview(r.id)).pending, 4);
+            await downtime.applyMonthHumanity(a, r.id, DEC);
+            await assert.rejects(downtime.applyMonthHumanity(a, r.id, DEC), /already applied/);
+            const v = await hview(r.id);
+            assert.deepEqual([v.current, v.pending], [42, null]);
+            assert.ok(kinds(v.entries).includes('monthly 2 Living and lifestyle (+4, kept to the maximum)'));
         });
 
         it('is set and changed by their player or an admin, kept within 0 and the maximum', async () => {
