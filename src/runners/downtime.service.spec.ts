@@ -216,6 +216,50 @@ describe('DowntimeService', () => {
         });
     });
 
+    describe('humanity', () => {
+        const hview = async (id: string) => downtime.humanityView(await prisma.runner.findUniqueOrThrow({ where: { id } }), DEC);
+        // Entries made in the same millisecond have no set order
+        const kinds = (entries: { kind: string; amount: number; note: string | null }[]) => entries.map((e) => [e.kind, e.amount, e.note].join(' ')).sort();
+
+        it('moves with where and how they live at the month start, never past the maximum', async () => {
+            // High class place (+7) and Upper crust lifestyle (+2)
+            const tracked = await runner('a', { living: 'high-3', lifestyle: 'upper', humanity: 40, humanityMax: 45 });
+            const untracked = await runner('a', { living: 'high-3', lifestyle: 'upper' });
+            await downtime.run(DEC);
+            const v = await hview(tracked.id);
+            assert.deepEqual([v.current, v.max, v.monthly, kinds(v.entries)], [45, 45, 9, ['monthly 5 Living and lifestyle']]);
+            assert.equal((await hview(untracked.id)).current, null);
+            const field = sent[0].message.embeds[0].fields.find((f) => f.name === tracked.handle)!;
+            assert.match(field.value, /humanity \+9 \(now 45\/45\)/);
+        });
+
+        it('records a crew Morale Boost roll once, within its dice, and a skipped month undoes it', async () => {
+            const r = await runner('a', { humanity: 30, humanityMax: 50 });
+            await downtime.run(DEC);
+            await prisma.downtimeEntry.updateMany({ where: { runnerId: r.id, kind: 'monthly' }, data: { restoreDice: '1d6/2' } });
+            assert.deepEqual((await hview(r.id)).restore, { dice: '1d6/2', max: 3 });
+            await assert.rejects(downtime.restoreHumanity(a, r.id, 4, DEC), /can't come to 4/);
+            await downtime.restoreHumanity(a, r.id, 2, DEC);
+            await assert.rejects(downtime.restoreHumanity(a, r.id, 1, DEC), /already recorded/);
+            let v = await hview(r.id);
+            assert.deepEqual([v.current, v.restore, v.restored], [32, null, 2]);
+            await downtime.skip(a, r.id, undefined, DEC);
+            v = await hview(r.id);
+            assert.deepEqual([v.current, v.entries.length], [30, 0]);
+        });
+
+        it('is set and changed by their player or an admin, kept within 0 and the maximum', async () => {
+            const r = await runner('a');
+            await assert.rejects(downtime.changeHumanity(a, r.id, { amount: -5, note: 'Cyberarm' }, DEC), /Set their Humanity first/);
+            await assert.rejects(downtime.setHumanity(person('b'), r.id, { current: 40, max: 50 }, DEC));
+            await downtime.setHumanity(a, r.id, { current: 40, max: 50 }, DEC);
+            await downtime.changeHumanity(a, r.id, { amount: -45, note: 'Full borg' }, DEC);
+            await downtime.changeHumanity(admin, r.id, { amount: 70, note: 'Therapy' }, DEC);
+            const v = await hview(r.id);
+            assert.deepEqual([v.current, kinds(v.entries)], [50, ['change -40 Full borg', 'change 50 Therapy', 'set 0 Set to 40 of 50']]);
+        });
+    });
+
     describe('month end warning', () => {
         /** Noon on 31 December in the default zone, a day before January turns over, and just before. */
         const LAST = new Date('2027-01-01T20:00:00Z').getTime() - 24 * 3_600_000;

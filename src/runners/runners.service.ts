@@ -120,6 +120,7 @@ export class RunnersService {
             rating: ratings.get(id) ?? { average: null, count: 0 },
             reviews: isFixer ? await this.reviews(id) : [],
             downtime: r.ownerId && this.canManage(user, r) ? await this.downtime.view(r) : null,
+            humanity: r.ownerId && this.canManage(user, r) ? await this.downtime.humanityView(r) : null,
         };
     }
 

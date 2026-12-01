@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import type { Runner } from '@prisma/client';
 import { Client } from 'discord.js';
@@ -12,7 +12,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { perksFor, perksOf, type RunnerPerks } from '../crews/hq-perks';
 import { type CrewHomeChoice, DEFAULT_TZ, hasLiving, type CustomLiving, lifestyleCost, type LivingChoice, periodAt, previousPeriod, totals } from '../shared/downtime';
 import { MORALE_SAVING, moraleRestore } from '../shared/hq';
-import type { DowntimeInput, DowntimeView, Me } from '../shared/schemas';
+import { applyHumanity, restoreMax } from '../shared/humanity';
+import type { DowntimeInput, DowntimeView, HumanityChangeInput, HumanitySetInput, HumanityView, Me } from '../shared/schemas';
 
 /** A runner row as the living tables read it. */
 /** How long before the month turns over players are warned about DT they haven't used. */
@@ -148,7 +149,17 @@ export class DowntimeService {
             await tx.downtimeEntry.create({
                 data: { runnerId: r.id, month: period, amount: dtMonth, kind: 'monthly', rent: due, humanity, skippable, moraleSaved: moraleSaved || null, restoreDice: restore },
             });
-            return { runnerId: r.id, handle: r.handle, dt: dtMonth, due, humanity, skippable, period, moraleSaved, restore };
+            // Tracked Humanity moves with where and how they live, never past their maximum
+            let humanityNow: MonthlyLine['humanityNow'] = null;
+            if (r.humanity !== null && r.humanityMax !== null) {
+                const next = applyHumanity(r.humanity, r.humanityMax, humanity);
+                if (next !== r.humanity) {
+                    await tx.runner.update({ where: { id: r.id }, data: { humanity: next } });
+                    await tx.humanityEntry.create({ data: { runnerId: r.id, amount: next - r.humanity, kind: 'monthly', month: period, note: 'Living and lifestyle' } });
+                }
+                humanityNow = { current: next, max: r.humanityMax };
+            }
+            return { runnerId: r.id, handle: r.handle, dt: dtMonth, due, humanity, skippable, period, moraleSaved, restore, humanityNow };
         });
     }
 
@@ -238,7 +249,70 @@ export class DowntimeService {
             if (!monthly) throw new BadRequestException(voice.dtNothingToSkip);
             if (await tx.downtimeEntry.count({ where: { runnerId, month, kind: 'spend' } })) throw new BadRequestException(voice.dtAlreadySpent);
             await tx.downtimeEntry.update({ where: { id: monthly.id }, data: { amount: 0, rent: 0, humanity: 0, restore: null, restoreDice: null, moraleSaved: null, skippable: false, note: 'Skipped: no game last month', createdBy: user.id } });
+            // The month's Humanity change, and any crew roll recorded, go with it
+            const changes = await tx.humanityEntry.findMany({ where: { runnerId, month, kind: { in: ['monthly', 'crew'] } } });
+            if (changes.length && runner.humanity !== null && runner.humanityMax !== null) {
+                const undone = applyHumanity(runner.humanity, runner.humanityMax, -changes.reduce((sum, c) => sum + c.amount, 0));
+                await tx.runner.update({ where: { id: runnerId }, data: { humanity: undone } });
+                await tx.humanityEntry.deleteMany({ where: { id: { in: changes.map((c) => c.id) } } });
+            }
             return { handle: runner.handle, month };
+        });
+    }
+
+    // Humanity: their player sets it and records changes; living moves it each month
+
+    /** Their Humanity panel. Only call for their player or an admin. */
+    async humanityView(r: Runner, now = Date.now()): Promise<HumanityView> {
+        const month = await this.period(this.prisma, r.ownerId!, now);
+        const monthly = await this.prisma.downtimeEntry.findFirst({ where: { runnerId: r.id, month, kind: 'monthly' } });
+        const entries = await this.prisma.humanityEntry.findMany({ where: { runnerId: r.id }, orderBy: { createdAt: 'desc' }, take: 15 });
+        const choice = choiceOf(r, perksFor(await perksOf(this.prisma, [r]), r.id).crewHome);
+        const dice = monthly?.restoreDice ?? null;
+        return {
+            current: r.humanity,
+            max: r.humanityMax,
+            monthly: totals(choice).humanity,
+            restore: dice && monthly?.restore === null ? { dice, max: restoreMax(dice) } : null,
+            restored: monthly?.restore ?? null,
+            entries: entries.map((e) => ({ id: e.id, amount: e.amount, kind: e.kind, note: e.note, at: e.createdAt.getTime() })),
+        };
+    }
+
+    /** Their player (or an admin) setting or correcting Humanity and its maximum. */
+    async setHumanity(user: Me, runnerId: string, { current, max }: HumanitySetInput, now = Date.now()) {
+        await this.prisma.$transaction(async (tx) => {
+            const { runner } = await this.open(tx, user, runnerId, now);
+            if (runner.humanity === current && runner.humanityMax === max) return;
+            await tx.runner.update({ where: { id: runnerId }, data: { humanity: current, humanityMax: max } });
+            await tx.humanityEntry.create({ data: { runnerId, amount: current - (runner.humanity ?? current), kind: 'set', note: `Set to ${current} of ${max}`, createdBy: user.id } });
+        });
+    }
+
+    /** A change recorded by hand, kept between 0 and the maximum. */
+    async changeHumanity(user: Me, runnerId: string, { amount, note }: HumanityChangeInput, now = Date.now()) {
+        await this.prisma.$transaction(async (tx) => {
+            const { runner } = await this.open(tx, user, runnerId, now);
+            if (runner.humanity === null || runner.humanityMax === null) throw new BadRequestException('Set their Humanity first.');
+            const next = applyHumanity(runner.humanity, runner.humanityMax, amount);
+            await tx.runner.update({ where: { id: runnerId }, data: { humanity: next } });
+            await tx.humanityEntry.create({ data: { runnerId, amount: next - runner.humanity, kind: 'change', note, createdBy: user.id } });
+        });
+    }
+
+    /** What this month's crew Morale Boost roll came to: once a month, up to their maximum. */
+    async restoreHumanity(user: Me, runnerId: string, amount: number, now = Date.now()) {
+        await this.prisma.$transaction(async (tx) => {
+            const { runner, month } = await this.open(tx, user, runnerId, now);
+            if (runner.humanity === null || runner.humanityMax === null) throw new BadRequestException('Set their Humanity first.');
+            const monthly = await tx.downtimeEntry.findFirst({ where: { runnerId, month, kind: 'monthly' } });
+            if (!monthly?.restoreDice) throw new BadRequestException('No crew Morale Boost roll this month.');
+            if (monthly.restore !== null) throw new ConflictException(`This month's crew roll is already recorded: ${monthly.restore}.`);
+            if (amount > restoreMax(monthly.restoreDice)) throw new BadRequestException(`${monthly.restoreDice} can't come to ${amount}.`);
+            const next = applyHumanity(runner.humanity, runner.humanityMax, amount);
+            await tx.downtimeEntry.update({ where: { id: monthly.id }, data: { restore: amount } });
+            await tx.runner.update({ where: { id: runnerId }, data: { humanity: next } });
+            await tx.humanityEntry.create({ data: { runnerId, amount: next - runner.humanity, kind: 'crew', month, note: `Crew Morale Boost: rolled ${amount} on ${monthly.restoreDice}`, createdBy: user.id } });
         });
     }
 }

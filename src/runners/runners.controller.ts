@@ -1,7 +1,7 @@
-import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { MembersService } from '../discord/members.service';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
-import { downtimeInput, type DowntimeInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
+import { downtimeInput, type DowntimeInput, humanityChangeInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { HqService } from '../crews/hq.service';
 import { DowntimeService } from './downtime.service';
@@ -69,6 +69,27 @@ export class RunnersController {
     @HttpCode(204)
     addDowntime(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(downtimeInput)) body: DowntimeInput) {
         return this.downtime.add(user, id, body);
+    }
+
+    /** Setting or correcting Humanity and its maximum. Their player or an admin. */
+    @Put('runners/:id/humanity')
+    @HttpCode(204)
+    setHumanity(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(humanitySetInput)) body: HumanitySetInput) {
+        return this.downtime.setHumanity(user, id, body);
+    }
+
+    /** A Humanity change recorded by hand. */
+    @Post('runners/:id/humanity/change')
+    @HttpCode(204)
+    changeHumanity(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(humanityChangeInput)) body: HumanityChangeInput) {
+        return this.downtime.changeHumanity(user, id, body);
+    }
+
+    /** What this month's crew Morale Boost roll came to. */
+    @Post('runners/:id/humanity/restore')
+    @HttpCode(204)
+    restoreHumanity(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(humanityRestoreInput)) body: { amount: number }) {
+        return this.downtime.restoreHumanity(user, id, body.amount);
     }
 
     /** Skipping this month after not playing last month. */

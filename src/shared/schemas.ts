@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
 import { HQ_PLACES, type ImprovementKey } from './hq';
 import type { ChatEmoji, ChatSticker } from './chat-text';
+import { MAX_HUMANITY } from './humanity';
 import { MAX_ART } from './images';
 import { MAX_VEHICLE_PHOTOS, VEHICLE_TYPES, type VehicleType } from './vehicles';
 import { isTimeZone, WEEK_HOURS } from './time';
@@ -185,6 +186,19 @@ export type RunnerInput = z.infer<typeof runnerInput>;
 /** Recording downtime spent, or an admin adding some. */
 export const downtimeInput = z.object({ amount: z.number().int().min(1).max(999), note: text(200) });
 export type DowntimeInput = z.infer<typeof downtimeInput>;
+
+/** Setting or correcting a runner's Humanity and its maximum. */
+export const humanitySetInput = z
+    .object({ current: z.number().int().min(0).max(MAX_HUMANITY), max: z.number().int().min(1).max(MAX_HUMANITY) })
+    .refine((h) => h.current <= h.max, { message: "Humanity can't be above its maximum.", path: ['current'] });
+export type HumanitySetInput = z.infer<typeof humanitySetInput>;
+
+/** A Humanity change recorded by hand: lost to cyberware, gained in therapy... */
+export const humanityChangeInput = z.object({ amount: z.number().int().min(-MAX_HUMANITY).max(MAX_HUMANITY).refine((n) => n !== 0, 'A change of 0 changes nothing.'), note: text(200) });
+export type HumanityChangeInput = z.infer<typeof humanityChangeInput>;
+
+/** What a crew Morale Boost's Humanity roll came to. */
+export const humanityRestoreInput = z.object({ amount: z.number().int().min(1).max(6) });
 
 /** Retiring a runner, killing them off (with an obituary), or bringing a retired one back. */
 export const retireInput = z.discriminatedUnion('status', [
@@ -492,6 +506,8 @@ export interface RunnerView extends RunnerSummary {
     reviews: Review[];
     /** Only for their player and admins. Null for anyone else, and for NPCs. */
     downtime: DowntimeView | null;
+    /** Their Humanity. Only for their player and admins, like downtime. */
+    humanity: HumanityView | null;
 }
 
 export interface DowntimeView extends LivingChoice {
@@ -507,6 +523,20 @@ export interface DowntimeView extends LivingChoice {
     canSkip: boolean;
     /** This month's, newest first. */
     entries: { id: string; amount: number; kind: 'monthly' | 'gig' | 'spend' | 'admin'; note: string | null; at: number }[];
+}
+
+export interface HumanityView {
+    /** Null until their player sets it */
+    current: number | null;
+    max: number | null;
+    /** What living and lifestyle change it by each month, applied at the month start */
+    monthly: number;
+    /** This month's crew Morale Boost roll to make and record, until it is */
+    restore: { dice: string; max: number } | null;
+    /** What this month's crew roll came to, once recorded */
+    restored: number | null;
+    /** The latest changes, newest first */
+    entries: { id: string; amount: number; kind: 'monthly' | 'crew' | 'change' | 'set'; note: string | null; at: number }[];
 }
 
 export interface Review {

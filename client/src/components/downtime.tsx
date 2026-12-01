@@ -47,7 +47,7 @@ export function DowntimePanel({ runner }: { runner: RunnerView }) {
                                     {d.thisMonth.moraleSaved > 0 && <span className="text-muted-foreground">crew Morale Boost: {d.thisMonth.moraleSaved}eb off Lifestyle</span>}
                                     {d.thisMonth.restore && (
                                         <span className="text-muted-foreground">
-                                            roll {d.thisMonth.restore} and restore that much Humanity, up to your maximum
+                                            crew Morale Boost: roll {d.thisMonth.restore} and record it under Humanity
                                         </span>
                                     )}
                                 </>

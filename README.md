@@ -118,6 +118,7 @@ Each character picks a living situation and a lifestyle on their edit form, or C
 - At noon on the 1st, on the player's own clock (Night City time if they haven't set one), DT resets and that month's comes in. A DM lists each character's DT, what's due and their humanity change. The board reports eddies and humanity; it doesn't keep those totals.
 - At noon the day before (the last of the month, same clock), a DM lists each active character with DT left, since it doesn't carry over.
 - A character with no finished gig last month can skip the month, for no DT and nothing due, until they've spent any of it.
+- **Humanity**: their player sets it and its maximum (EMP × 10, less what cyberware took) on the downtime page to start tracking it. At the month start, living and lifestyle's Humanity change is applied, never past the maximum, and the DM shows where it ended up. A crew Morale Boost's roll shows there as a reminder until the player records what they rolled (once a month, within its dice, up to the maximum). Players record other changes by hand with a note (cyberware, therapy), and can correct it. Skipping a month undoes its change and any crew roll. Only the player and admins see it; the profile's Downtime button shows it.
 - Players record spending on the runner's profile. Admins can also spend for them and add DT. Only the player and admins can see any of it.
 
 ## Sessions
