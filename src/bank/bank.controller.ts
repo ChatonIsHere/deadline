@@ -1,10 +1,16 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import {
     adjustInput,
     type AdjustInput,
+    bankHistoryQuery,
+    type BankHistoryQuery,
     bankInviteInput,
+    bankMoveInput,
+    type BankMoveInput,
+    bankSendInput,
+    type BankSendInput,
     holderInput,
     type Me,
     openAccountInput,
@@ -15,6 +21,7 @@ import {
 } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { BankService } from './bank.service';
+import { MoneyService } from './money.service';
 
 const runnerId = z.uuid();
 const renameInput = renameAccountInput.extend({ runnerId });
@@ -24,7 +31,10 @@ const adjustFor = adjustInput.extend({ runnerId });
 @Controller('api/bank')
 @UseGuards(AuthGuard)
 export class BankController {
-    constructor(private readonly bank: BankService) {}
+    constructor(
+        private readonly bank: BankService,
+        private readonly money: MoneyService,
+    ) {}
 
     /** The player's runners' open accounts, for pickers. */
     @Get('choices')
@@ -35,6 +45,24 @@ export class BankController {
     @Get('runners/:runnerId')
     forRunner(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string) {
         return this.bank.forRunner(user, id);
+    }
+
+    /** A page of the runner's money, narrowed down (see BankService.history). */
+    @Get('runners/:runnerId/history')
+    history(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Query(new ZodPipe(bankHistoryQuery)) query: BankHistoryQuery) {
+        return this.bank.history(user, id, query);
+    }
+
+    /** Between the runner's accounts, or in and out of a crew fund they're a founder of. */
+    @Post('runners/:runnerId/move')
+    move(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Body(new ZodPipe(bankMoveInput)) body: BankMoveInput) {
+        return this.money.move(user, id, body);
+    }
+
+    /** To another runner, a fixer or a crew. */
+    @Post('runners/:runnerId/send')
+    send(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Body(new ZodPipe(bankSendInput)) body: BankSendInput) {
+        return this.money.send(user, id, body);
     }
 
     /** Admins: money sent to an NPC fixer. */

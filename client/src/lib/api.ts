@@ -1,6 +1,6 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NetSummary, NetView } from '@shared/net';
-import type { BankAccountChoice, ChatExpressions, FixerTakings, RunnerBankView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
+import type { BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
 import { toast } from 'sonner';
 import { reloadKeepingDrafts, useAllowNextNavigation } from '@/lib/unsaved';
@@ -134,6 +134,9 @@ export const useChatCharacters = (side: 'as' | 'to') => useQuery({ queryKey: ['r
 /** A runner's accounts, invites and crew funds. Their player and admins. */
 export const useRunnerBank = (runnerId: string | undefined, enabled = true) =>
     useQuery({ queryKey: ['bank', runnerId], queryFn: () => api<RunnerBankView>(`/api/bank/runners/${runnerId}`), retry: false, enabled: enabled && !!runnerId });
+/** A page of a runner's bank history; `params` is the query string (see bankHistoryQuery). Keeps the last page up while the next loads. */
+export const useBankHistory = (runnerId: string, params: string) =>
+    useQuery({ queryKey: ['bank', runnerId, 'history', params], queryFn: () => api<BankHistoryView>(`/api/bank/runners/${runnerId}/history?${params}`), placeholderData: keepPreviousData });
 /** The signed in player's runners' open accounts, for picking where money comes from. */
 export const useBankChoices = (enabled = true) => useQuery({ queryKey: ['bank', 'choices'], queryFn: () => api<BankAccountChoice[]>('/api/bank/choices'), enabled });
 /** Admins: money sent to an NPC fixer. */

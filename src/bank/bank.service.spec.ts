@@ -14,9 +14,10 @@ import type { LibraryService } from '../library/library.service';
 import type { LiveService } from '../live/live.service';
 import { DowntimeService } from '../runners/downtime.service';
 import type { SettingsService } from '../settings/settings.service';
-import type { GigInput, Me } from '../shared/schemas';
+import type { BankHistoryQuery, GigInput, Me } from '../shared/schemas';
 import { toSlug } from '../shared/slug';
 import { BankService } from './bank.service';
+import { MoneyService } from './money.service';
 
 const person = (id: string, roles: Partial<Me> = {}): Me => ({ id, name: id, avatar: null, isOwner: false, isAdmin: false, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false, ...roles });
 const admin = person('admin', { isAdmin: true, isEdgerunner: false });
@@ -61,6 +62,7 @@ describe('BankService', () => {
     let crews: CrewsService;
     let hq: HqService;
     let debrief: DebriefService;
+    let money: MoneyService;
     let dms: { kind: string; users: string[] }[];
     /** Runner IDs by handle. Players a, b and c have a runner each, named after them. "npc" is an NPC fixer. */
     let ids: Record<string, string>;
@@ -73,6 +75,7 @@ describe('BankService', () => {
     };
     const balanceOf = (accountId: string) => bank.balance(accountId);
     const accounts = async (user: Me, runner: string) => (await bank.forRunner(user, ids[runner])).accounts;
+    const history = async (user: Me, runner: string, q: Partial<BankHistoryQuery> = {}) => bank.history(user, ids[runner], { page: 1, size: 15, ...q });
 
     beforeEach(async () => {
         await settle();
@@ -92,6 +95,7 @@ describe('BankService', () => {
         const downtime = new DowntimeService(prisma, notify, { get: () => '' } as never, {} as never, bank);
         hq = new HqService(prisma, crews, downtime, library, notify, bank);
         debrief = new DebriefService(prisma, gigs, posts, notify, downtime, { get: () => '' } as never, bank);
+        money = new MoneyService(bank, hq, chats);
         ids = {};
         for (const p of ['a', 'b', 'c']) await addRunner(p, p);
         await addRunner(null, 'npc', 'Fixer');
@@ -139,7 +143,7 @@ describe('BankService', () => {
             const [view] = await accounts(a, 'a');
             assert.deepEqual(view.spentOn, ['Ammo']);
             assert.deepEqual(
-                view.entries.map((e) => [e.kind, e.amount]),
+                (await history(a, 'a')).entries.map((e) => [e.kind, e.amount]),
                 [
                     ['spend', -60],
                     ['opening', 100],
@@ -190,6 +194,99 @@ describe('BankService', () => {
             await bank.adjust(admin, main, { amount: 90, note: 'Missed a payout' }, ids.a);
             await assert.rejects(bank.adjust(admin, main, { amount: -101, note: 'Oops' }, ids.a), /Main has 100eb/);
             assert.equal(await balanceOf(main), 100);
+        });
+    });
+
+    describe('history', () => {
+        it('pages through every account, newest first, and narrows by account, who, words and dates', async () => {
+            const main = await open(a, 'a', 'Main', 1000);
+            const stash = await open(a, 'a', 'Stash', 0);
+            for (let i = 1; i <= 4; i++) await bank.spend(a, main, { asRunnerId: ids.a, amount: i, note: `Ammo ${i}` });
+            await money.move(a, ids.a, { from: { kind: 'account', id: main }, to: { kind: 'account', id: stash }, amount: 100, note: 'Rainy day' });
+            const chatId = (await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b], name: null })).id;
+            await chats.send(a, chatId, { asRunnerId: ids.a, body: '', imageIds: [], stickerIds: [], transfer: { amount: 5, note: 'Drinks', fromAccountId: main } });
+
+            const all = await history(a, 'a', { size: 5 });
+            assert.equal(all.total, 9);
+            assert.deepEqual(all.entries.map((e) => [e.account, e.amount, e.note]).slice(0, 3), [
+                ['Main', -5, 'To b: Drinks'],
+                ['Stash', 100, 'From Main: Rainy day'],
+                ['Main', -100, 'To Stash: Rainy day'],
+            ]);
+            assert.equal((await history(a, 'a', { size: 5, page: 2 })).entries.length, 4);
+            assert.deepEqual((await history(a, 'a', { accountId: stash })).entries.map((e) => e.amount), [100, 0]);
+            assert.deepEqual((await history(a, 'a', { with: `runner:${ids.b}` })).entries.map((e) => e.note), ['To b: Drinks']);
+            assert.equal((await history(a, 'a', { with: 'kind:spend' })).total, 4);
+            assert.deepEqual((await history(a, 'a', { q: 'ammo 3' })).entries.map((e) => e.note), ['Ammo 3']);
+            assert.equal((await history(a, 'a', { to: Date.now() - 60_000 })).total, 0);
+            assert.equal((await history(a, 'a', { with: 'nonsense' })).total, 9);
+
+            const { parties } = await bank.forRunner(a, ids.a);
+            assert.deepEqual(parties.runners, [{ id: ids.b, handle: 'b' }]);
+            assert.deepEqual(parties.kinds, ['opening', 'transferIn', 'transferOut', 'spend']);
+            await assert.rejects(history(b, 'a'), /No such runner/);
+            await assert.rejects(history(a, 'a', { accountId: await open(b, 'b') }), /No such account/);
+        });
+    });
+
+    describe('moving and sending from the bank page', () => {
+        it("moves between the runner's own accounts only, and only what's there", async () => {
+            const main = await open(a, 'a', 'Main', 100);
+            const stash = await open(a, 'a', 'Stash', 0);
+            const theirs = await open(b, 'b');
+            const move = (from: string, to: string, amount: number) => money.move(a, ids.a, { from: { kind: 'account', id: from }, to: { kind: 'account', id: to }, amount, note: '' });
+            await assert.rejects(move(main, stash, 101), /Main has 100eb/);
+            await assert.rejects(move(main, main, 1), /two different accounts/);
+            await assert.rejects(move(main, theirs, 1), /No such account/);
+            await move(main, stash, 60);
+            assert.deepEqual([await balanceOf(main), await balanceOf(stash)], [40, 60]);
+            assert.deepEqual((await history(a, 'a', { accountId: stash })).entries[0].note, 'From Main');
+        });
+
+        it('moves in and out of a crew fund for founders only, into the account picked', async () => {
+            const crewId = (await crews.create(a, { name: 'Moxes', tagline: '', runnerId: ids.a })).id;
+            await crews.addMember(admin, crewId, ids.b);
+            const main = await open(a, 'a', 'Main', 1000);
+            const stash = await open(a, 'a', 'Stash', 0);
+            const theirs = await open(b, 'b', 'Main', 0);
+            const fund = { kind: 'crew' as const, id: crewId };
+            await money.move(a, ids.a, { from: { kind: 'account', id: main }, to: fund, amount: 700, note: 'Float' });
+            assert.equal(await balanceOf(main), 300);
+            assert.deepEqual((await bank.forRunner(a, ids.a)).crewFunds.map((f) => [f.balance, f.founder]), [[700, true]]);
+            assert.deepEqual((await bank.forRunner(b, ids.b)).crewFunds.map((f) => f.founder), [false]);
+
+            await assert.rejects(money.move(b, ids.b, { from: fund, to: { kind: 'account', id: theirs }, amount: 10, note: '' }), /Founder rank takes money out/);
+            await assert.rejects(money.move(a, ids.a, { from: fund, to: { kind: 'account', id: stash }, amount: 701, note: '' }), /crew fund has 700eb/);
+            await money.move(a, ids.a, { from: fund, to: { kind: 'account', id: stash }, amount: 200, note: 'Wages' });
+            assert.equal(await balanceOf(stash), 200);
+            assert.equal(await hq.fundBalance(crewId), 500);
+            const funds = await history(b, 'b', { crewId });
+            assert.deepEqual(funds.entries.map((e) => [e.kind, e.amount, e.note, e.account]), [
+                ['fund', -200, 'Wages (to a)', 'Moxes'],
+                ['fund', 700, 'Float', 'Moxes'],
+            ]);
+            await assert.rejects(history(c, 'c', { crewId }), /No such crew fund/);
+        });
+
+        it('sends to a runner as a money message in their direct chat, and to any crew into its fund', async () => {
+            const main = await open(a, 'a', 'Main', 1000);
+            const theirs = await open(b, 'b', 'Savings', 0);
+            await money.send(a, ids.a, { accountId: main, to: { kind: 'runner', id: ids.b }, amount: 250, note: 'INV-0042' });
+            assert.equal(await balanceOf(theirs), 250);
+            const chat = (await chats.list(b))[0];
+            assert.equal(chat.last?.body, '💸 250eb: INV-0042');
+            assert.deepEqual((await history(b, 'b')).entries[0].note, 'From a: INV-0042');
+
+            // A crew a isn't in
+            const crewId = (await crews.create(c, { name: 'Static', tagline: '', runnerId: ids.c })).id;
+            await money.send(a, ids.a, { accountId: main, to: { kind: 'crew', id: crewId }, amount: 300, note: 'For the drop' });
+            assert.equal(await balanceOf(main), 450);
+            assert.equal(await hq.fundBalance(crewId), 300);
+            assert.deepEqual((await history(a, 'a', { with: `crew:${crewId}` })).entries.map((e) => e.note), ["Into Static's crew fund: For the drop"]);
+            assert.deepEqual((await history(c, 'c', { crewId })).entries.map((e) => [e.note, e.by]), [['For the drop', 'a']]);
+
+            await assert.rejects(money.send(b, ids.a, { accountId: main, to: { kind: 'crew', id: crewId }, amount: 1, note: 'x' }), /Forbidden/);
+            await assert.rejects(money.send(a, ids.a, { accountId: main, to: { kind: 'runner', id: ids.b }, amount: 5000, note: 'x' }), /Main has 450eb/);
         });
     });
 
@@ -290,8 +387,7 @@ describe('BankService', () => {
             await gigs.join('b', gig.id);
             await debrief.complete(admin, gig.id, { summary: null, eb: 1000, ip: null, text: null, runners: [{ runnerId: ids.a, eb: 250, ip: null, text: null }], crews: [] });
             assert.equal(await balanceOf(mine), 1250);
-            const [view] = await accounts(a, 'a');
-            assert.deepEqual(view.entries.map((e) => [e.kind, e.amount, e.note]).slice(0, 1), [['gig', 1250, 'Grab the data']]);
+            assert.deepEqual((await history(a, 'a')).entries.map((e) => [e.kind, e.amount, e.note]).slice(0, 1), [['gig', 1250, 'Grab the data']]);
             // b doesn't bank: nothing on their profile
             assert.equal(await prisma.bankEntry.count({ where: { account: { holders: { some: { runnerId: ids.b } } } } }), 0);
         });

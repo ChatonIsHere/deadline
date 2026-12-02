@@ -9,6 +9,7 @@ import { PrefsService } from './auth/prefs.service';
 import { config } from './config';
 import { BankController } from './bank/bank.controller';
 import { BankService } from './bank/bank.service';
+import { MoneyService } from './bank/money.service';
 import { ChatsController } from './chats/chats.controller';
 import { ChatsService } from './chats/chats.service';
 import { CrewsController } from './crews/crews.controller';
@@ -93,6 +94,7 @@ import { NewsService } from './news/news.service';
         LinkPreviewService,
         PushService,
         BankService,
+        MoneyService,
         ChatsService,
         CardEmbeds,
         ChatRelayService,

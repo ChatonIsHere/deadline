@@ -1,7 +1,7 @@
 import { periodName } from '@shared/downtime';
-import { type BankAccountView, type BankEntryKind, MAX_ACCOUNT_NAME, MAX_BANK_AMOUNT, MAX_BANK_NOTE, type RunnerBankView, type RunnerCard } from '@shared/schemas';
+import { type BankAccountView, type BankHistoryEntry, MAX_ACCOUNT_NAME, MAX_BANK_AMOUNT, MAX_BANK_NOTE, type RunnerBankView, type RunnerCard } from '@shared/schemas';
 import { Star } from 'lucide-react';
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { ConfirmButton, Loading, Money, Say } from '@/components/common';
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
@@ -9,38 +9,47 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Input, Label } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
-import { api, useAction, useChatCharacters, useRunner, useRunnerBank, useUser } from '@/lib/api';
+import { Select, type SelectOption } from '@/components/ui/select';
+import { type Tag, TagInput } from '@/components/ui/tag-input';
+import { api, useAction, useBankHistory, useChatCharacters, useCrews, useRunner, useRunnerBank, useUser } from '@/lib/api';
 import { itemFacts, itemKey, useItemCatalog } from '@/lib/items';
 import { useTimeZone } from '@/lib/time';
 import { useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 
-const KIND_LABEL: Record<BankEntryKind, string> = {
+const KIND_LABEL: Record<BankHistoryEntry['kind'], string> = {
     opening: 'Opening balance',
     gig: 'Gig pay',
-    transferIn: 'Sent to them',
-    transferOut: 'Sent',
+    transferIn: 'Transfer in',
+    transferOut: 'Transfer out',
     spend: 'Spent',
     crewDonation: 'Into a crew fund',
     crewWithdrawal: 'From a crew fund',
     rent: 'HQ rent',
     admin: 'Admin correction',
     bills: 'Living costs',
+    fund: 'Crew fund',
 };
 
 /** Signed, with thousands: +1,200eb, −300eb */
 const money = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(n).toLocaleString('en-GB')}eb`;
+const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const whole = (s: string) => Number.isInteger(Number(s)) && Number(s) > 0;
+/** "account:<id>" or "crew:<id>", as the pickers hold them, to what the server takes */
+const end = (key: string) => ({ kind: key.slice(0, key.indexOf(':')) as 'account' | 'crew', id: key.slice(key.indexOf(':') + 1) });
 
 /**
- * A runner's bank accounts, on their own page off their profile. Optional: a runner is in once
- * they open an account. Only their player and admins get it.
+ * A runner's bank, on its own page off their profile. Optional: a runner is in once they open
+ * an account. Only their player and admins get it. Accounts (and the funds of their crews) down
+ * the left, the history in the middle, moving and sending money on the right.
  */
 export function RunnerBankPage() {
     const { id } = useParams();
+    const me = useUser();
     const { data: runner, isError } = useRunner(id);
     const { data: bank, isError: noBank } = useRunnerBank(runner?.id, !!runner?.downtime);
+    /** What the history shows: '' for every account, or "account:<id>" / "crew:<id>" */
+    const [picked, setPicked] = useState('');
 
     if (isError) return <Say>no such runner.</Say>;
     if (!runner) return <Loading>pulling records...</Loading>;
@@ -52,70 +61,494 @@ export function RunnerBankPage() {
     const closed = bank.accounts.filter((a) => a.closed);
     const total = open.reduce((sum, a) => sum + a.balance, 0);
     const active = runner.status === 'active';
+    const pick = (key: string) => setPicked((now) => (now === key ? '' : key));
+    const founderFunds = bank.crewFunds.filter((f) => f.founder);
 
     return (
         <div className="space-y-5">
-            <Link to={`/runners/${runner.slug}`} className="group flex w-fit items-center gap-3">
-                <RunnerAvatar runner={runner} large className="size-12 text-xl [--cut:6px]" />
-                <div>
-                    <p className="text-xs tracking-widest text-muted-foreground">// BANK</p>
-                    <h1 className="text-2xl text-primary group-hover:underline">{runner.handle}</h1>
-                </div>
-            </Link>
-
-            {open.length > 0 && (
-                <div className="space-y-1 text-sm text-muted-foreground">
-                    <p>
-                        <Money amount={total} className="text-lg" /> across {open.length} account{open.length === 1 ? '' : 's'}
-                    </p>
-                    <p>gig pay and money sent to {runner.handle} go into {open.length === 1 ? open[0].name : 'the starred one'}.</p>
-                </div>
-            )}
+            <div className="flex flex-wrap items-end justify-between gap-4">
+                <Link to={`/runners/${runner.slug}`} className="group flex w-fit items-center gap-3">
+                    <RunnerAvatar runner={runner} large className="size-12 text-xl [--cut:6px]" />
+                    <div>
+                        <p className="text-xs tracking-widest text-muted-foreground">// BANK</p>
+                        <h1 className="text-2xl text-primary group-hover:underline">{runner.handle}</h1>
+                    </div>
+                </Link>
+                {open.length > 0 && (
+                    <div className="text-right">
+                        <Money amount={total} className="text-2xl" />
+                        <p className="text-xs text-muted-foreground">
+                            across {open.length} account{open.length === 1 ? '' : 's'}
+                        </p>
+                    </div>
+                )}
+            </div>
 
             {bank.owed.length > 0 && <OwedBills bank={bank} accounts={open} />}
 
             {bank.invites.length > 0 && <Invites bank={bank} />}
 
-            {!open.length && !closed.length && (
-                <Card className="max-w-2xl space-y-3">
-                    <CardTitle>Banking</CardTitle>
-                    <Say>optional. open an account and {runner.handle}'s gig pay, money sent to them and what they spend gets kept here. leave it and nothing changes on their profile.</Say>
-                </Card>
-            )}
-
-            <div className="grid items-start gap-5 lg:grid-cols-2">
-                {open.map((a) => (
-                    <AccountCard key={a.id} account={a} runner={bank.runner} />
-                ))}
-                {active && <OpenAccount runnerId={runner.id} first={!open.length} />}
-                {bank.crewFunds.length > 0 && (
+            {!open.length && !closed.length ? (
+                <div className="max-w-md space-y-5">
                     <Card className="space-y-3">
-                        <CardTitle help="put money in from the HQ page. founders can pay it out into a runner's account.">Crew funds</CardTitle>
-                        <ul className="space-y-1">
-                            {bank.crewFunds.map((f) => (
-                                <li key={f.crewId} className="flex items-center justify-between gap-3 text-sm">
-                                    <Link to={`/crews/${f.slug}/hq`} className="text-accent hover:underline">
-                                        {f.name}
-                                    </Link>
-                                    <Money amount={f.balance} />
-                                </li>
-                            ))}
-                        </ul>
+                        <CardTitle>Banking</CardTitle>
+                        <Say>optional. open an account and {runner.handle}'s gig pay, money sent to them and what they spend gets kept here. leave it and nothing changes on their profile.</Say>
                     </Card>
-                )}
-            </div>
-
-            {closed.length > 0 && (
-                <details className="max-w-2xl">
-                    <summary className="cursor-pointer text-sm text-muted-foreground">closed accounts ({closed.length})</summary>
-                    <div className="mt-3 space-y-5">
-                        {closed.map((a) => (
-                            <AccountCard key={a.id} account={a} runner={bank.runner} />
+                    {active && <OpenAccount runnerId={runner.id} first />}
+                </div>
+            ) : (
+                <div className="grid items-start gap-5 lg:grid-cols-5">
+                    <div className="space-y-3">
+                        {open.map((a) => (
+                            <AccountTile key={a.id} account={a} runner={bank.runner} selected={picked === `account:${a.id}`} onSelect={() => pick(`account:${a.id}`)} />
                         ))}
+                        {open.length > 1 && (
+                            <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                                <Star className="mt-0.5 size-3 shrink-0 fill-primary text-primary" aria-hidden /> gets gig pay and money sent to {runner.handle}.
+                            </p>
+                        )}
+                        {bank.crewFunds.map((f) => (
+                            <Card key={f.crewId} className={cn('space-y-1 p-4', picked === `crew:${f.crewId}` && '[--frame:var(--color-primary)]')}>
+                                <button type="button" className="block w-full cursor-pointer text-left" aria-pressed={picked === `crew:${f.crewId}`} onClick={() => pick(`crew:${f.crewId}`)}>
+                                    <span className="flex items-baseline justify-between gap-2">
+                                        <span className="truncate text-xs text-accent">{f.name}</span>
+                                        <span className="shrink-0 text-[10px] tracking-wider text-muted-foreground uppercase">crew</span>
+                                    </span>
+                                    <Money amount={f.balance} className="text-xl" />
+                                </button>
+                                <Link to={`/crews/${f.slug}/hq`} className="text-xs text-accent hover:underline">
+                                    HQ →
+                                </Link>
+                            </Card>
+                        ))}
+                        {active && <OpenAccount runnerId={runner.id} first={false} />}
+                        {closed.length > 0 && (
+                            <details>
+                                <summary className="cursor-pointer text-sm text-muted-foreground">closed ({closed.length})</summary>
+                                <div className="mt-3 space-y-3">
+                                    {closed.map((a) => (
+                                        <AccountTile key={a.id} account={a} runner={bank.runner} selected={picked === `account:${a.id}`} onSelect={() => pick(`account:${a.id}`)} />
+                                    ))}
+                                </div>
+                            </details>
+                        )}
                     </div>
-                </details>
+
+                    <History bank={bank} picked={picked} onPick={setPicked} className="order-3 lg:order-2 lg:col-span-3" />
+
+                    <div className="order-2 space-y-3 lg:order-3">
+                        {active && open.length > 0 && (
+                            <>
+                                {open.length + founderFunds.length > 1 && <Transfer bank={bank} accounts={open} />}
+                                {runner.ownerId === me.id && <Send bank={bank} accounts={open} />}
+                                <Spend bank={bank} accounts={open} />
+                            </>
+                        )}
+                    </div>
+                </div>
             )}
         </div>
+    );
+}
+
+/** The number of history entries that fit the window: 10 to 20. */
+function usePageSize() {
+    const pick = () => (window.innerHeight >= 1150 ? 20 : window.innerHeight >= 850 ? 15 : 10);
+    const [size, setSize] = useState(pick);
+    useEffect(() => {
+        const resized = () => setSize(pick());
+        window.addEventListener('resize', resized);
+        return () => window.removeEventListener('resize', resized);
+    }, []);
+    return size;
+}
+
+/** What's typed, once typing stops for a moment */
+function useSettled(value: string, ms = 300) {
+    const [settled, setSettled] = useState(value);
+    useEffect(() => {
+        const t = setTimeout(() => setSettled(value), ms);
+        return () => clearTimeout(t);
+    }, [value, ms]);
+    return settled;
+}
+
+/** Every entry across the runner's accounts, or one account or crew fund, a page at a time, newest first. */
+function History({ bank, picked, onPick, className }: { bank: RunnerBankView; picked: string; onPick: (key: string) => void; className?: string }) {
+    const tz = useTimeZone();
+    const [words, setWords] = useState('');
+    const [whom, setWhom] = useState('');
+    const [from, setFrom] = useState('');
+    const [to, setTo] = useState('');
+    const q = useSettled(words.trim());
+    const size = usePageSize();
+    const crew = picked.startsWith('crew:');
+
+    const filters: Record<string, string> = {
+        ...(picked && { [crew ? 'crewId' : 'accountId']: end(picked).id }),
+        ...(whom && !crew && { with: whom }),
+        ...(q && { q }),
+        ...(from && { from: String(new Date(`${from}T00:00`).getTime()) }),
+        ...(to && { to: String(new Date(`${to}T23:59:59.999`).getTime()) }),
+    };
+    // A new filter starts back on the first page
+    const filterKey = new URLSearchParams({ ...filters, size: String(size) }).toString();
+    const [paging, setPaging] = useState({ key: filterKey, page: 1 });
+    const page = paging.key === filterKey ? paging.page : 1;
+    const { data, isFetching } = useBankHistory(bank.runner.id, `${filterKey}&page=${page}`);
+
+    const accountOptions: SelectOption[] = [
+        { value: '', label: 'Every account' },
+        ...bank.accounts.map((a) => ({ value: `account:${a.id}`, label: a.name, hint: a.closed ? 'closed' : undefined })),
+        ...bank.crewFunds.map((f) => ({ value: `crew:${f.crewId}`, label: f.name, hint: 'crew' })),
+    ];
+    const whomOptions: SelectOption[] = [
+        { value: '', label: 'Anyone, anything' },
+        ...bank.parties.runners.map((r) => ({ value: `runner:${r.id}`, label: r.handle, hint: 'runner' })),
+        ...bank.parties.crews.map((c) => ({ value: `crew:${c.id}`, label: c.name, hint: 'crew' })),
+        ...bank.parties.kinds.map((k) => ({ value: `kind:${k}`, label: KIND_LABEL[k], hint: 'kind' })),
+    ];
+    const narrowed = !!(picked || whom || words.trim() || from || to);
+    const clear = () => {
+        onPick('');
+        setWhom('');
+        setWords('');
+        setFrom('');
+        setTo('');
+    };
+    const first = data && data.total ? (data.page - 1) * data.size + 1 : 0;
+    const last = data ? Math.min(data.page * data.size, data.total) : 0;
+
+    return (
+        <Card className={cn('space-y-4', className)}>
+            <div className="flex items-center justify-between gap-3">
+                <CardTitle className="mb-0">History</CardTitle>
+                {narrowed && (
+                    <button type="button" className="text-xs text-accent hover:underline" onClick={clear}>
+                        clear filters
+                    </button>
+                )}
+            </div>
+            <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2 xl:grid-cols-4">
+                <Input className="sm:col-span-2 xl:col-span-4" value={words} onChange={(e) => setWords(e.target.value)} placeholder="Search what it was for, or who" aria-label="Search the history" />
+                <div>
+                    <Label htmlFor="history-account">Account</Label>
+                    <Select id="history-account" value={picked} onChange={onPick} options={accountOptions} />
+                </div>
+                <div>
+                    <Label htmlFor="history-with">With</Label>
+                    <Select id="history-with" value={crew ? '' : whom} onChange={setWhom} options={whomOptions} disabled={crew} />
+                </div>
+                <div>
+                    <Label htmlFor="history-from">From</Label>
+                    <Input id="history-from" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+                </div>
+                <div>
+                    <Label htmlFor="history-to">To</Label>
+                    <Input id="history-to" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+                </div>
+            </div>
+
+            {!data ? (
+                <Loading>pulling records...</Loading>
+            ) : data.entries.length ? (
+                <ul className={cn('space-y-2.5', isFetching && 'opacity-70')}>
+                    {data.entries.map((e) => (
+                        <li key={e.id} className="live-in flex items-start gap-3 text-sm">
+                            <span className={cn('w-24 shrink-0 text-right font-display', e.amount < 0 ? 'text-destructive' : 'text-primary')}>{money(e.amount)}</span>
+                            <span className="min-w-0 flex-1">
+                                <span className="break-words">{e.note ?? KIND_LABEL[e.kind]}</span>
+                                <span className="block text-xs text-muted-foreground">
+                                    {[e.note ? KIND_LABEL[e.kind] : null, picked ? null : e.account, e.by, new Date(e.at).toLocaleDateString('en-GB', { timeZone: tz })].filter(Boolean).join(' · ')}
+                                </span>
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <Say>{narrowed ? 'nothing matches.' : 'nothing yet.'}</Say>
+            )}
+
+            {data && data.total > data.size && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 text-xs text-muted-foreground">
+                    <span>
+                        {first}–{last} of {data.total.toLocaleString('en-GB')}
+                    </span>
+                    <div className="flex gap-2">
+                        <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPaging({ key: filterKey, page: page - 1 })}>
+                            Newer
+                        </Button>
+                        <Button size="sm" variant="outline" disabled={last >= data.total} onClick={() => setPaging({ key: filterKey, page: page + 1 })}>
+                            Older
+                        </Button>
+                    </div>
+                </div>
+            )}
+        </Card>
+    );
+}
+
+/** One account down the left. Picking it shows its history, and what can be done with it. */
+function AccountTile({ account: a, runner, selected, onSelect }: { account: BankAccountView; runner: RunnerCard; selected: boolean; onSelect: () => void }) {
+    const others = a.holders.filter((h) => h.id !== runner.id);
+    return (
+        <Card className={cn('space-y-3 p-4', selected && '[--frame:var(--color-primary)]', a.closed && 'opacity-70')}>
+            <button type="button" className="block w-full cursor-pointer text-left" aria-pressed={selected} onClick={onSelect}>
+                <span className="flex items-center gap-1.5 text-xs text-accent">
+                    {a.primary && <Star className="size-3.5 shrink-0 fill-primary text-primary" aria-label="Primary" />}
+                    <span className="truncate">{a.name}</span>
+                    {a.closed && <span className="text-muted-foreground">closed</span>}
+                </span>
+                <Money amount={a.balance} className="text-xl" />
+                {others.length > 0 && <span className="block truncate text-xs text-muted-foreground">with {others.map((h) => h.handle).join(', ')}</span>}
+            </button>
+            {selected && <AccountTools account={a} runner={runner} />}
+        </Card>
+    );
+}
+
+/** Who holds the picked account, and renaming, starring, closing, sharing and correcting it. */
+function AccountTools({ account: a, runner }: { account: BankAccountView; runner: RunnerCard }) {
+    const me = useUser();
+    const url = `/api/bank/accounts/${a.id}`;
+    const as = { runnerId: runner.id };
+    const primary = useAction(() => api(`${url}/primary`, 'POST', as), `${a.name} is ${runner.handle}'s primary account now.`);
+    const leave = useAction(() => api(`${url}/leave`, 'POST', as), `${runner.handle} is off ${a.name}.`);
+    const close = useAction(() => api(`${url}/close`, 'POST', as), `${a.name} closed.`);
+    const uninvite = useAction((runnerId: string) => api(`${url}/uninvite`, 'POST', { asRunnerId: runner.id, runnerId }), 'invite taken back.');
+    const shared = a.holders.length > 1;
+    const active = runner.status === 'active';
+
+    return (
+        <div className="space-y-3 border-t border-border pt-3">
+            <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">{shared ? 'held by' : 'held by only'}</p>
+                <div className="flex flex-wrap gap-2">
+                    {a.holders.map((h) => (
+                        <RunnerChip key={h.id} runner={h} />
+                    ))}
+                    {a.invited.map((h) => (
+                        <span key={h.id} className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                            {h.handle} (asked)
+                            {!a.closed && active && (
+                                <button type="button" className="text-accent hover:underline" onClick={() => uninvite.mutate(h.id)}>
+                                    take back
+                                </button>
+                            )}
+                        </span>
+                    ))}
+                </div>
+            </div>
+            {!a.closed && active && (
+                <>
+                    <div className="flex flex-wrap gap-2">
+                        {!a.primary && (
+                            <Button size="sm" variant="outline" onClick={() => primary.mutate()} disabled={primary.isPending}>
+                                Make primary
+                            </Button>
+                        )}
+                        <Rename account={a} runnerId={runner.id} />
+                        {shared ? (
+                            <ConfirmButton size="sm" label="Leave" title={`Take ${runner.handle} off ${a.name}?`} description="The others keep it, and what's in it." onConfirm={() => leave.mutate()} />
+                        ) : (
+                            <ConfirmButton
+                                size="sm"
+                                label="Close"
+                                title={`Close ${a.name}?`}
+                                description="Only an empty account closes. Its history stays here."
+                                onConfirm={() => close.mutate()}
+                                disabled={a.balance !== 0}
+                            />
+                        )}
+                    </div>
+                    <Invite account={a} runnerId={runner.id} />
+                </>
+            )}
+            {!a.closed && me.isAdmin && <Adjust account={a} runnerId={runner.id} />}
+        </div>
+    );
+}
+
+/**
+ * Money between the runner's own accounts, or in and out of the fund of a crew they're a
+ * founder of. The reference is optional.
+ */
+function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountView[] }) {
+    const ends = [
+        ...accounts.map((a) => ({ value: `account:${a.id}`, label: a.name, hint: eb(a.balance), balance: a.balance })),
+        ...bank.crewFunds.filter((f) => f.founder).map((f) => ({ value: `crew:${f.crewId}`, label: f.name, hint: `crew · ${eb(f.balance)}`, balance: f.balance })),
+    ];
+    const [from, setFrom] = useState(ends[0].value);
+    const [to, setTo] = useState('');
+    const [amount, setAmount] = useState('');
+    const [note, setNote] = useState('');
+    useUnsavedChanges(!!amount || !!note.trim());
+    const source = ends.find((e) => e.value === from) ?? ends[0];
+    // A crew fund only moves to or from an account
+    const targets = ends.filter((e) => e.value !== source.value && !(source.value.startsWith('crew:') && e.value.startsWith('crew:')));
+    const target = targets.find((e) => e.value === to);
+    const save = useAction(
+        () => api(`/api/bank/runners/${bank.runner.id}/move`, 'POST', { from: end(source.value), to: end(target!.value), amount: Number(amount), note: note.trim() }),
+        () => `moved to ${target?.label}.`,
+        () => {
+            setAmount('');
+            setNote('');
+        },
+    );
+    const short = whole(amount) && Number(amount) > source.balance;
+    const valid = !!target && whole(amount) && !short;
+    return (
+        <Card className="p-4">
+            <CardTitle help="between this runner's accounts, or in and out of the fund of a crew they're a founder of.">Transfer</CardTitle>
+            <form
+                className="space-y-2"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    if (valid) save.mutate();
+                }}
+            >
+                <div>
+                    <Label htmlFor="move-from">From</Label>
+                    <Select id="move-from" value={source.value} onChange={setFrom} options={ends} />
+                </div>
+                <div>
+                    <Label htmlFor="move-to">To</Label>
+                    <Select id="move-to" value={target ? target.value : ''} onChange={setTo} options={targets} placeholder="Pick one" />
+                </div>
+                <Input type="number" min={1} max={source.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Transfer: amount" />
+                <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Reference (optional)" aria-label="Transfer: reference" />
+                {short && <p className="text-xs text-destructive">{source.label} only has {eb(source.balance)}.</p>}
+                <Button type="submit" className="w-full" disabled={!valid || save.isPending}>
+                    Transfer
+                </Button>
+            </form>
+        </Card>
+    );
+}
+
+/**
+ * Money to another runner or a fixer (a money message in the chat between them, like sending it
+ * from the chat) or a crew (into its fund). The reference shows on both sides.
+ */
+function Send({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountView[] }) {
+    const me = useUser();
+    const { data: people } = useChatCharacters('to');
+    const { data: crews } = useCrews();
+    const [to, setTo] = useState<string[]>([]);
+    const [picked, setPicked] = useState('');
+    const [amount, setAmount] = useState('');
+    const [note, setNote] = useState('');
+    useUnsavedChanges(!!amount || !!note.trim() || !!to.length);
+    const options: Tag[] = [
+        ...(people ?? [])
+            .filter((r) => r.ownerId !== me.id && r.status === 'active')
+            .map((r) => ({ key: `runner:${r.id}`, label: r.handle, kind: r.isNpc ? 'fixer' : 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> })),
+        ...(crews ?? []).map((c) => ({ key: `crew:${c.id}`, label: c.name, kind: 'crew' })),
+    ];
+    const who = options.find((o) => o.key === to[0]);
+    const from = accounts.find((a) => a.id === picked) ?? accounts.find((a) => a.primary) ?? accounts[0];
+    const save = useAction(
+        () => {
+            const [kind, id] = [to[0].slice(0, to[0].indexOf(':')), to[0].slice(to[0].indexOf(':') + 1)];
+            return api(`/api/bank/runners/${bank.runner.id}/send`, 'POST', { accountId: from.id, to: { kind, id }, amount: Number(amount), note: note.trim() });
+        },
+        () => (who?.kind === 'crew' ? `sent to ${who.label}'s crew fund.` : `sent. it's in your chat with ${who?.label}.`),
+        () => {
+            setTo([]);
+            setAmount('');
+            setNote('');
+        },
+    );
+    const short = whole(amount) && Number(amount) > from.balance;
+    const valid = !!who && whole(amount) && !short && !!note.trim();
+    return (
+        <Card className="p-4">
+            <CardTitle help="to another runner or a fixer, or into a crew's fund. to a runner it goes in your chat with them, like sending it from there. the reference shows on both sides.">Send</CardTitle>
+            <form
+                className="space-y-2"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    if (valid) save.mutate();
+                }}
+            >
+                <div>
+                    <Label htmlFor="send-to">To</Label>
+                    <TagInput id="send-to" options={options} value={to} onChange={(keys) => setTo(keys.slice(-1))} placeholder="Runner, fixer or crew" />
+                </div>
+                {accounts.length > 1 && (
+                    <div>
+                        <Label htmlFor="send-from">From</Label>
+                        <Select id="send-from" value={from.id} onChange={setPicked} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
+                    </div>
+                )}
+                <Input type="number" min={1} max={from.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Send: amount" />
+                <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Payment reference" aria-label="Send: payment reference" />
+                {short && <p className="text-xs text-destructive">{from.name} only has {eb(from.balance)}.</p>}
+                <Button type="submit" className="w-full" disabled={!valid || save.isPending}>
+                    Send
+                </Button>
+            </form>
+        </Card>
+    );
+}
+
+/** What the "what for" box suggests: what this account paid for before, then the books' items. */
+function useSpendSuggestions(spentOn: string[]): Suggestion[] {
+    const catalog = useItemCatalog();
+    return useMemo(() => {
+        const have = new Set(spentOn.map(itemKey));
+        return [...spentOn.map((value) => ({ value, hint: 'before' })), ...(catalog?.items ?? []).filter((i) => !have.has(itemKey(i.name))).map((i) => ({ value: i.name, hint: itemFacts(i) }))];
+    }, [spentOn, catalog]);
+}
+
+/** Money out: how much and what for. Picking an item from the books fills in its price. */
+function Spend({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountView[] }) {
+    const [picked, setPicked] = useState('');
+    const [amount, setAmount] = useState('');
+    const [note, setNote] = useState('');
+    const account = accounts.find((a) => a.id === picked) ?? accounts.find((a) => a.primary) ?? accounts[0];
+    const catalog = useItemCatalog();
+    const suggestions = useSpendSuggestions(account.spentOn);
+    useUnsavedChanges(!!amount || !!note.trim());
+    const save = useAction(
+        () => api(`/api/bank/accounts/${account.id}/spend`, 'POST', { asRunnerId: bank.runner.id, amount: Number(amount), note: note.trim() }),
+        'spend recorded.',
+        () => {
+            setAmount('');
+            setNote('');
+        },
+    );
+    const pickNote = (value: string) => {
+        setNote(value);
+        const known = catalog?.byName.get(itemKey(value));
+        if (known?.price && !amount) setAmount(String(known.price));
+    };
+    const short = whole(amount) && Number(amount) > account.balance;
+    const valid = whole(amount) && !short && !!note.trim();
+    return (
+        <Card className="p-4">
+            <CardTitle help="gear, ammo, a night out: money out of an account, and what on.">Spend</CardTitle>
+            <form
+                className="space-y-2"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    if (valid) save.mutate();
+                }}
+            >
+                {accounts.length > 1 && (
+                    <div>
+                        <Label htmlFor="spend-from">From</Label>
+                        <Select id="spend-from" value={account.id} onChange={setPicked} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
+                    </div>
+                )}
+                <Combobox id="spend-on" value={note} onChange={pickNote} suggestions={suggestions} maxLength={MAX_BANK_NOTE} placeholder="What on? Search the books" openEmpty={false} />
+                <Input type="number" min={1} max={account.balance} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Spend: amount" placeholder="eb" />
+                {short && <p className="text-xs text-destructive">{account.name} only has {eb(account.balance)}.</p>}
+                <Button type="submit" variant="outline" className="w-full" disabled={!valid || save.isPending}>
+                    Record
+                </Button>
+            </form>
+        </Card>
     );
 }
 
@@ -144,15 +577,15 @@ function OwedBills({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcc
             {accounts.length > 1 && from && (
                 <div>
                     <Label>Pay from</Label>
-                    <Select value={from.id} onChange={setPicked} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: `${a.balance.toLocaleString('en-GB')}eb` }))} />
+                    <Select value={from.id} onChange={setPicked} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
                 </div>
             )}
             {!from ? (
-                <Say>no open account to pay from. open one below.</Say>
+                <Say>no open account to pay from. open one first.</Say>
             ) : (
                 bank.owed.some((b) => b.amount > from.balance) && (
                     <p className="text-xs text-muted-foreground">
-                        {from.name} has {from.balance.toLocaleString('en-GB')}eb.
+                        {from.name} has {eb(from.balance)}.
                     </p>
                 )
             )}
@@ -206,15 +639,15 @@ function OpenAccount({ runnerId, first }: { runnerId: string; first: boolean }) 
     };
     if (!shown) {
         return (
-            <Button variant="outline" className="w-fit" onClick={() => setShown(true)}>
+            <Button variant="outline" size="sm" className="w-full" onClick={() => setShown(true)}>
                 Open another account
             </Button>
         );
     }
     return (
-        <Card className="space-y-3">
+        <Card className={cn('space-y-3', !first && 'p-4')}>
             <CardTitle help="what's in it to start is set once, now. after that money only comes in from gigs, other runners and crew funds.">Open an account</CardTitle>
-            <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[1fr_9rem_auto] sm:items-end">
+            <form onSubmit={submit} className="space-y-2">
                 <div>
                     <Label htmlFor="open-name">Name</Label>
                     <Input id="open-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_ACCOUNT_NAME} placeholder="Main" />
@@ -223,113 +656,17 @@ function OpenAccount({ runnerId, first }: { runnerId: string; first: boolean }) 
                     <Label htmlFor="open-balance">Starts with (eb)</Label>
                     <Input id="open-balance" type="number" min={0} max={MAX_BANK_AMOUNT} value={opening} onChange={(e) => setOpening(e.target.value)} placeholder="0" />
                 </div>
-                <Button type="submit" disabled={!valid || save.isPending}>
-                    Open
-                </Button>
+                <div className="flex gap-2">
+                    <Button type="submit" className="flex-1" disabled={!valid || save.isPending}>
+                        Open
+                    </Button>
+                    {!first && (
+                        <Button type="button" variant="outline" onClick={() => setShown(false)}>
+                            Cancel
+                        </Button>
+                    )}
+                </div>
             </form>
-        </Card>
-    );
-}
-
-/** One account: what's in it, who holds it, spending, sharing, and its history. */
-function AccountCard({ account: a, runner }: { account: BankAccountView; runner: RunnerCard }) {
-    const me = useUser();
-    const tz = useTimeZone();
-    const url = `/api/bank/accounts/${a.id}`;
-    const as = { runnerId: runner.id };
-    const primary = useAction(() => api(`${url}/primary`, 'POST', as), `${a.name} is ${runner.handle}'s primary account now.`);
-    const leave = useAction(() => api(`${url}/leave`, 'POST', as), `${runner.handle} is off ${a.name}.`);
-    const close = useAction(() => api(`${url}/close`, 'POST', as), `${a.name} closed.`);
-    const uninvite = useAction((runnerId: string) => api(`${url}/uninvite`, 'POST', { asRunnerId: runner.id, runnerId }), 'invite taken back.');
-    const shared = a.holders.length > 1;
-    const active = runner.status === 'active';
-
-    return (
-        <Card className={cn('space-y-4', a.closed && 'opacity-70')}>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <CardTitle>
-                        <span className="inline-flex items-center gap-2">
-                            {a.primary && <Star className="size-4 fill-primary text-primary" aria-label="Primary" />}
-                            {a.name}
-                            {a.closed && <span className="text-xs text-muted-foreground">closed</span>}
-                        </span>
-                    </CardTitle>
-                    <p className="font-display text-3xl">
-                        <Money amount={a.balance} className="text-3xl" />
-                    </p>
-                </div>
-                {!a.closed && active && (
-                    <div className="flex flex-wrap gap-2">
-                        {!a.primary && (
-                            <Button size="sm" variant="outline" onClick={() => primary.mutate()} disabled={primary.isPending}>
-                                Make primary
-                            </Button>
-                        )}
-                        <Rename account={a} runnerId={runner.id} />
-                        {shared ? (
-                            <ConfirmButton size="sm" label="Leave" title={`Take ${runner.handle} off ${a.name}?`} description="The others keep it, and what's in it." onConfirm={() => leave.mutate()} />
-                        ) : (
-                            <ConfirmButton
-                                size="sm"
-                                label="Close"
-                                title={`Close ${a.name}?`}
-                                description="Only an empty account closes. Its history stays here."
-                                onConfirm={() => close.mutate()}
-                                disabled={a.balance !== 0}
-                            />
-                        )}
-                    </div>
-                )}
-            </div>
-
-            <div className="space-y-1">
-                <p className="text-xs text-muted-foreground">{shared ? 'held by' : 'held by only'}</p>
-                <div className="flex flex-wrap gap-2">
-                    {a.holders.map((h) => (
-                        <RunnerChip key={h.id} runner={h} />
-                    ))}
-                    {a.invited.map((h) => (
-                        <span key={h.id} className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                            {h.handle} (asked)
-                            {!a.closed && active && (
-                                <button type="button" className="text-accent hover:underline" onClick={() => uninvite.mutate(h.id)}>
-                                    take back
-                                </button>
-                            )}
-                        </span>
-                    ))}
-                </div>
-            </div>
-
-            {!a.closed && active && (
-                <>
-                    <Spend account={a} runnerId={runner.id} />
-                    <Invite account={a} runnerId={runner.id} />
-                </>
-            )}
-            {!a.closed && me.isAdmin && <Adjust account={a} runnerId={runner.id} />}
-
-            <div className="space-y-2">
-                <p className="text-xs tracking-widest text-muted-foreground">HISTORY</p>
-                {a.entries.length ? (
-                    <ul className="space-y-2">
-                        {a.entries.map((e) => (
-                            <li key={e.id} className="live-in flex items-start gap-3 text-sm">
-                                <span className={cn('w-24 shrink-0 text-right font-display', e.amount < 0 ? 'text-destructive' : 'text-primary')}>{money(e.amount)}</span>
-                                <span className="min-w-0 flex-1">
-                                    <span className="break-words">{e.note ?? KIND_LABEL[e.kind]}</span>
-                                    <span className="block text-xs text-muted-foreground">
-                                        {[e.note ? KIND_LABEL[e.kind] : null, e.by, new Date(e.at).toLocaleDateString('en-GB', { timeZone: tz })].filter(Boolean).join(' · ')}
-                                    </span>
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                ) : (
-                    <Say>nothing yet.</Say>
-                )}
-            </div>
         </Card>
     );
 }
@@ -347,68 +684,16 @@ function Rename({ account, runnerId }: { account: BankAccountView; runnerId: str
     }
     return (
         <form
-            className="flex gap-2"
+            className="flex w-full gap-2"
             onSubmit={(e) => {
                 e.preventDefault();
                 if (name.trim()) save.mutate();
             }}
         >
-            <Input className="h-8 w-36" value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_ACCOUNT_NAME} aria-label="Account name" autoFocus />
+            <Input className="h-8 min-w-0 flex-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_ACCOUNT_NAME} aria-label="Account name" autoFocus />
             <Button size="sm" type="submit" disabled={!name.trim() || save.isPending}>
                 Save
             </Button>
-        </form>
-    );
-}
-
-/** What the "what for" box suggests: what this account paid for before, then the books' items. */
-function useSpendSuggestions(spentOn: string[]): Suggestion[] {
-    const catalog = useItemCatalog();
-    return useMemo(() => {
-        const have = new Set(spentOn.map(itemKey));
-        return [...spentOn.map((value) => ({ value, hint: 'before' })), ...(catalog?.items ?? []).filter((i) => !have.has(itemKey(i.name))).map((i) => ({ value: i.name, hint: itemFacts(i) }))];
-    }, [spentOn, catalog]);
-}
-
-/** Money out: how much and what for. Picking an item from the books fills in its price. */
-function Spend({ account, runnerId }: { account: BankAccountView; runnerId: string }) {
-    const [amount, setAmount] = useState('');
-    const [note, setNote] = useState('');
-    const catalog = useItemCatalog();
-    const suggestions = useSpendSuggestions(account.spentOn);
-    useUnsavedChanges(!!amount || !!note.trim());
-    const save = useAction(
-        () => api(`/api/bank/accounts/${account.id}/spend`, 'POST', { asRunnerId: runnerId, amount: Number(amount), note: note.trim() }),
-        'spend recorded.',
-        () => {
-            setAmount('');
-            setNote('');
-        },
-    );
-    const pickNote = (value: string) => {
-        setNote(value);
-        const known = catalog?.byName.get(itemKey(value));
-        if (known?.price && !amount) setAmount(String(known.price));
-    };
-    const valid = whole(amount) && Number(amount) <= account.balance && !!note.trim();
-    return (
-        <form
-            onSubmit={(e) => {
-                e.preventDefault();
-                if (valid) save.mutate();
-            }}
-        >
-            <Label htmlFor={`spend-${account.id}`}>Spend</Label>
-            <div className="flex gap-2">
-                <div className="min-w-0 flex-1">
-                    <Combobox id={`spend-${account.id}`} value={note} onChange={pickNote} suggestions={suggestions} maxLength={MAX_BANK_NOTE} placeholder="What on? Search the books or type anything" openEmpty={false} />
-                </div>
-                <Input className="w-24 shrink-0" type="number" min={1} max={account.balance} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Spend: amount" placeholder="eb" />
-                <Button type="submit" variant="outline" className="mt-0.5 shrink-0" disabled={!valid || save.isPending}>
-                    Record
-                </Button>
-            </div>
-            {whole(amount) && Number(amount) > account.balance && <p className="mt-1 text-xs text-destructive">{account.name} only has {account.balance.toLocaleString('en-GB')}eb.</p>}
         </form>
     );
 }
@@ -430,7 +715,7 @@ function Invite({ account, runnerId }: { account: BankAccountView; runnerId: str
     );
     if (!open) {
         return (
-            <button type="button" className="text-sm text-accent hover:underline" onClick={() => setOpen(true)}>
+            <button type="button" className="text-left text-xs text-accent hover:underline" onClick={() => setOpen(true)}>
                 share this account with another runner
             </button>
         );
@@ -465,19 +750,18 @@ function Adjust({ account, runnerId }: { account: BankAccountView; runnerId: str
     const valid = Number.isInteger(n) && n !== 0 && !!note.trim();
     return (
         <form
+            className="space-y-2"
             onSubmit={(e) => {
                 e.preventDefault();
                 if (valid) save.mutate();
             }}
         >
             <Label>Correct (admin)</Label>
-            <div className="flex gap-2">
-                <Input className="w-24 shrink-0" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Correction: amount, minus to take away" placeholder="±eb" />
-                <Input className="min-w-0 flex-1" value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Why?" aria-label="Correction: why" />
-                <Button type="submit" variant="outline" className="mt-0.5 shrink-0" disabled={!valid || save.isPending}>
-                    Apply
-                </Button>
-            </div>
+            <Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Correction: amount, minus to take away" placeholder="±eb" />
+            <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Why?" aria-label="Correction: why" />
+            <Button type="submit" size="sm" variant="outline" className="w-full" disabled={!valid || save.isPending}>
+                Apply
+            </Button>
         </form>
     );
 }

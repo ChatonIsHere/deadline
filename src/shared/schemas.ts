@@ -921,14 +921,59 @@ export interface OwedBill {
 export const transferInput = z.object({ amount: bankAmount, note: text(MAX_BANK_NOTE), fromAccountId: id.nullable().default(null) });
 export type TransferInput = z.infer<typeof transferInput>;
 
-export interface BankEntryView {
+/** One end of a move on the bank page: one of the runner's accounts, or a crew's fund */
+const bankEnd = z.object({ kind: z.enum(['account', 'crew']), id });
+export type BankEnd = z.infer<typeof bankEnd>;
+/** Moving money between the runner's own accounts, or between one and the fund of a crew they're a founder of. The reference is optional. */
+export const bankMoveInput = z.object({ from: bankEnd, to: bankEnd, amount: bankAmount, note: z.string().trim().max(MAX_BANK_NOTE).default('') });
+export type BankMoveInput = z.infer<typeof bankMoveInput>;
+/** Sending money from one of the runner's accounts to another runner, a fixer or a crew, with a payment reference both sides see */
+export const bankSendInput = z.object({ accountId: id, to: z.object({ kind: z.enum(['runner', 'crew']), id }), amount: bankAmount, note: text(MAX_BANK_NOTE) });
+export type BankSendInput = z.infer<typeof bankSendInput>;
+
+/** Most history entries on one page */
+export const MAX_HISTORY_PAGE = 30;
+/** One page of a runner's bank history, newest first, narrowed down. With a crew, that crew's fund instead of the runner's accounts. */
+export const bankHistoryQuery = z.object({
+    accountId: id.optional(),
+    crewId: id.optional(),
+    /** Who or what the money was with: runner:<id>, crew:<id> or kind:<kind> (see BankParties) */
+    with: z.string().max(80).optional(),
+    q: z.string().trim().max(100).optional(),
+    /** Unix ms, both ends included */
+    from: z.coerce.number().int().optional(),
+    to: z.coerce.number().int().optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    size: z.coerce.number().int().min(5).max(MAX_HISTORY_PAGE).default(15),
+});
+export type BankHistoryQuery = z.infer<typeof bankHistoryQuery>;
+
+export interface BankHistoryEntry {
     id: string;
     amount: number;
-    kind: BankEntryKind;
+    /** 'fund' for a crew fund's own entries */
+    kind: BankEntryKind | 'fund';
     note: string | null;
     by: string | null;
+    /** The account's name, or the crew's for a fund */
+    account: string;
     /** Unix ms */
     at: number;
+}
+
+export interface BankHistoryView {
+    entries: BankHistoryEntry[];
+    /** Entries matching, across every page */
+    total: number;
+    page: number;
+    size: number;
+}
+
+/** Who and what a runner's money has been with, to narrow the history down by */
+export interface BankParties {
+    runners: { id: string; handle: string }[];
+    crews: { id: string; name: string }[];
+    kinds: BankEntryKind[];
 }
 
 export interface BankAccountView {
@@ -941,8 +986,6 @@ export interface BankAccountView {
     holders: RunnerCard[];
     /** Runners asked to share it, still to say */
     invited: RunnerCard[];
-    /** Newest first */
-    entries: BankEntryView[];
     /** What's been spent on before, newest first, for suggestions */
     spentOn: string[];
 }
@@ -953,10 +996,12 @@ export interface RunnerBankView {
     accounts: BankAccountView[];
     /** Accounts other runners have asked this one to share */
     invites: { accountId: string; name: string; by: string; holders: RunnerCard[]; at: number }[];
-    /** The crews they're in, and what's in each one's fund */
-    crewFunds: { crewId: string; slug: string; name: string; balance: number }[];
+    /** The crews they're in, and what's in each one's fund. A founder moves money in and out of it. */
+    crewFunds: { crewId: string; slug: string; name: string; balance: number; founder: boolean }[];
     /** Months of living costs still to pay, oldest first */
     owed: OwedBill[];
+    /** Who and what their money has been with, for narrowing the history down */
+    parties: BankParties;
 }
 
 /** The player's runners' accounts in short, for pickers (sending money, the crew fund). */

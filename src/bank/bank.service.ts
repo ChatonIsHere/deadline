@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { type BankEntryKind, Prisma, type Runner } from '@prisma/client';
+import { z } from 'zod';
 import { config } from '../config';
 import { linked, NotifyService } from '../discord/notify.service';
 import { voice } from '../discord/voice';
@@ -8,8 +9,12 @@ import { stringList } from '../prisma/json';
 import { type Db, PrismaService } from '../prisma/prisma.service';
 import {
     type AdjustInput,
+    BANK_ENTRY_KINDS,
     type BankAccountChoice,
     type BankAccountView,
+    type BankHistoryQuery,
+    type BankHistoryView,
+    type BankParties,
     type FixerTakings,
     MAX_ACCOUNTS,
     MAX_HOLDERS,
@@ -36,8 +41,6 @@ export interface EntryFor {
     transferId?: string | null;
 }
 
-/** Entries shown per account */
-const HISTORY = 50;
 /** Things spent on before, suggested in the spend box */
 const SPENT_ON = 30;
 
@@ -63,6 +66,18 @@ export const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 export async function owedBills(db: Db, runnerId: string): Promise<OwedBill[]> {
     const rows = await db.downtimeEntry.findMany({ where: { runnerId, kind: 'monthly', billed: true, paidAt: null, rent: { gt: 0 } }, orderBy: { month: 'asc' } });
     return rows.map((r) => ({ month: r.month, amount: r.rent ?? 0 }));
+}
+
+const uuid = z.uuid();
+
+/** The history filter for who or what money was with: runner:<id> (money in a chat with them), crew:<id>, or kind:<kind>. Anything else narrows nothing. */
+function withWhom(value: string | undefined): Prisma.BankEntryWhereInput {
+    if (!value) return {};
+    const [what, key] = [value.slice(0, value.indexOf(':')), value.slice(value.indexOf(':') + 1)];
+    if (what === 'runner' && uuid.safeParse(key).success) return { transfer: { OR: [{ fromRunnerId: key }, { toRunnerId: key }] } };
+    if (what === 'crew' && uuid.safeParse(key).success) return { crewId: key };
+    if (what === 'kind' && (BANK_ENTRY_KINDS as readonly string[]).includes(key)) return { kind: key as BankEntryKind };
+    return {};
 }
 
 const ACCOUNT_INCLUDE = {
@@ -91,24 +106,17 @@ export class BankService {
 
     /** A runner's accounts, invites and crew funds. Their player and admins. */
     async forRunner(user: Actor, runnerId: string): Promise<RunnerBankView> {
-        const runner = await this.runner(runnerId);
-        if (!user.isAdmin && runner.ownerId !== user.id) throw new NotFoundException('No such runner.');
+        const runner = await this.viewable(user, runnerId);
         const [held, invites, crews, owed] = await Promise.all([
             this.prisma.bankHolder.findMany({ where: { runnerId }, include: { account: { include: ACCOUNT_INCLUDE } }, orderBy: { addedAt: 'asc' } }),
             this.prisma.bankInvite.findMany({ where: { runnerId, account: { closedAt: null } }, include: { account: { include: ACCOUNT_INCLUDE } }, orderBy: { createdAt: 'asc' } }),
-            this.prisma.crewMember.findMany({ where: { runnerId }, include: { crew: { select: { id: true, slug: true, name: true } } } }),
+            this.prisma.crewMember.findMany({ where: { runnerId }, include: { crew: { select: { id: true, slug: true, name: true, ranks: true } } } }),
             owedBills(this.prisma, runnerId),
         ]);
         const accountIds = held.map((h) => h.accountId);
-        const [balances, entries, spent, funds] = await Promise.all([
+        const [balances, parties, spent, funds] = await Promise.all([
             this.balances(accountIds),
-            accountIds.length
-                ? this.prisma.$queryRaw<{ id: string; account_id: string; amount: number; kind: BankEntryKind; note: string | null; by_name: string | null; created_at: Date }[]>`
-                    SELECT id, account_id, amount, kind, note, by_name, created_at FROM (
-                        SELECT *, row_number() OVER (PARTITION BY account_id ORDER BY created_at DESC, id DESC) AS n
-                        FROM bank_entries WHERE account_id = ANY(${accountIds}::uuid[])
-                    ) e WHERE n <= ${HISTORY} ORDER BY created_at DESC, id DESC`
-                : [],
+            this.parties(runnerId, accountIds),
             accountIds.length
                 ? this.prisma.$queryRaw<{ account_id: string; note: string }[]>`
                     SELECT account_id, note FROM (
@@ -130,15 +138,72 @@ export class BankService {
                 primary: h.primary,
                 holders: h.account.holders.map((x) => toCard(x.runner)),
                 invited: h.account.invites.map((i) => toCard(i.runner)),
-                entries: entries.filter((e) => e.account_id === h.accountId).map((e) => ({ id: e.id, amount: e.amount, kind: e.kind, note: e.note, by: e.by_name, at: e.created_at.getTime() })),
                 spentOn: spent.filter((s) => s.account_id === h.accountId).slice(0, SPENT_ON).map((s) => s.note),
             }));
         return {
             runner: toCard(runner),
             accounts,
             invites: invites.map((i) => ({ accountId: i.accountId, name: i.account.name, by: i.invitedByName, holders: i.account.holders.map((x) => toCard(x.runner)), at: i.createdAt.getTime() })),
-            crewFunds: crews.map((c) => ({ crewId: c.crew.id, slug: c.crew.slug, name: c.crew.name, balance: fundBy.get(c.crewId) ?? 0 })).sort((a, b) => a.name.localeCompare(b.name)),
+            crewFunds: crews
+                .map((c) => ({ crewId: c.crew.id, slug: c.crew.slug, name: c.crew.name, balance: fundBy.get(c.crewId) ?? 0, founder: c.rank === stringList(c.crew.ranks)[0] }))
+                .sort((a, b) => a.name.localeCompare(b.name)),
             owed,
+            parties,
+        };
+    }
+
+    /**
+     * A page of the runner's money, newest first: every account they hold (closed ones too), or
+     * one, narrowed by who or what it was with, words in it, and dates. With a crew they're in,
+     * that crew's fund instead. Their player and admins.
+     */
+    async history(user: Actor, runnerId: string, q: BankHistoryQuery): Promise<BankHistoryView> {
+        await this.viewable(user, runnerId);
+        const page = { skip: (q.page - 1) * q.size, take: q.size };
+        const createdAt = q.from !== undefined || q.to !== undefined ? { ...(q.from !== undefined && { gte: new Date(q.from) }), ...(q.to !== undefined && { lte: new Date(q.to) }) } : undefined;
+        const words = q.q ? { OR: [{ note: { contains: q.q, mode: 'insensitive' as const } }, { byName: { contains: q.q, mode: 'insensitive' as const } }] } : {};
+        const at = (d: Date) => d.getTime();
+
+        if (q.crewId) {
+            const member = await this.prisma.crewMember.findFirst({ where: { crewId: q.crewId, runnerId }, include: { crew: { select: { name: true } } } });
+            if (!member) throw new NotFoundException('No such crew fund.');
+            const where: Prisma.CrewFundEntryWhereInput = { crewId: q.crewId, createdAt, ...words };
+            const [rows, total] = await Promise.all([this.prisma.crewFundEntry.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...page }), this.prisma.crewFundEntry.count({ where })]);
+            return { entries: rows.map((r) => ({ id: r.id, amount: r.amount, kind: 'fund', note: r.note, by: r.byName, account: member.crew.name, at: at(r.createdAt) })), total, page: q.page, size: q.size };
+        }
+
+        let accountIds = (await this.prisma.bankHolder.findMany({ where: { runnerId }, select: { accountId: true } })).map((h) => h.accountId);
+        if (q.accountId) {
+            if (!accountIds.includes(q.accountId)) throw new NotFoundException('No such account.');
+            accountIds = [q.accountId];
+        }
+        const where: Prisma.BankEntryWhereInput = { accountId: { in: accountIds }, createdAt, ...words, ...withWhom(q.with) };
+        const [rows, total] = await Promise.all([
+            this.prisma.bankEntry.findMany({ where, include: { account: { select: { name: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...page }),
+            this.prisma.bankEntry.count({ where }),
+        ]);
+        return { entries: rows.map((e) => ({ id: e.id, amount: e.amount, kind: e.kind, note: e.note, by: e.byName, account: e.account.name, at: at(e.createdAt) })), total, page: q.page, size: q.size };
+    }
+
+    /** Who and what the runner's accounts have had money with: runners and fixers through chats, crews, and the kinds of entry. */
+    private async parties(runnerId: string, accountIds: string[]): Promise<BankParties> {
+        if (!accountIds.length) return { runners: [], crews: [], kinds: [] };
+        const [kinds, transfers, crewIds] = await Promise.all([
+            this.prisma.bankEntry.groupBy({ by: ['kind'], where: { accountId: { in: accountIds } } }),
+            this.prisma.bankTransfer.findMany({
+                where: { OR: [{ fromAccountId: { in: accountIds } }, { toAccountId: { in: accountIds } }] },
+                distinct: ['fromRunnerId', 'toRunnerId'],
+                select: { from: { select: { id: true, handle: true } }, to: { select: { id: true, handle: true } } },
+            }),
+            this.prisma.bankEntry.findMany({ where: { accountId: { in: accountIds }, crewId: { not: null } }, distinct: ['crewId'], select: { crewId: true } }),
+        ]);
+        const runners = new Map<string, string>();
+        for (const t of transfers) for (const r of [t.from, t.to]) if (r.id !== runnerId) runners.set(r.id, r.handle);
+        const crews = await this.prisma.crew.findMany({ where: { id: { in: crewIds.map((c) => c.crewId!) } }, select: { id: true, name: true } });
+        return {
+            runners: [...runners].map(([id, handle]) => ({ id, handle })).sort((a, b) => a.handle.localeCompare(b.handle)),
+            crews: crews.sort((a, b) => a.name.localeCompare(b.name)),
+            kinds: BANK_ENTRY_KINDS.filter((k) => kinds.some((x) => x.kind === k)),
         };
     }
 
@@ -293,6 +358,20 @@ export class BankService {
         return this.forRunner(user, runnerId);
     }
 
+    /** Money from one of the runner's accounts into another of theirs, with an optional reference. */
+    async move(user: Actor, runnerId: string, fromId: string, toId: string, amount: number, note: string): Promise<void> {
+        if (fromId === toId) throw new BadRequestException('Pick two different accounts.');
+        const { account: from, runner } = await this.holder(user, fromId, runnerId);
+        const { account: to } = await this.holder(user, toId, runnerId);
+        const who = { runnerId: runner.id, byName: runner.handle, byUserId: user.id };
+        const ref = note ? `: ${note}` : '';
+        await this.prisma.$transaction(async (tx) => {
+            await this.debit(tx, fromId, amount, { kind: 'transferOut', note: `To ${to.name}${ref}`, ...who });
+            await tx.bankEntry.create({ data: { accountId: toId, amount, kind: 'transferIn', note: `From ${from.name}${ref}`, ...who } });
+        });
+        this.tell([...from.holders, ...to.holders].map((h) => h.runner.ownerId));
+    }
+
     /** Money out, and what for. Only what's in it. */
     async spend(user: Actor, accountId: string, input: SpendInput): Promise<RunnerBankView> {
         const { account, runner } = await this.holder(user, accountId, input.asRunnerId);
@@ -377,6 +456,13 @@ export class BankService {
     }
 
     // Inside
+
+    /** The runner, if the player can see its bank: their own, or any for admins. */
+    private async viewable(user: Actor, runnerId: string): Promise<Runner> {
+        const runner = await this.runner(runnerId);
+        if (!user.isAdmin && runner.ownerId !== user.id) throw new NotFoundException('No such runner.');
+        return runner;
+    }
 
     /** A runner whose primary account went: their oldest open one takes over. */
     private async promote(tx: Tx, runnerId: string) {
