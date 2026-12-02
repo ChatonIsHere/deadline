@@ -98,7 +98,8 @@ export function RunnerBankPage() {
                     {active && <OpenAccount runnerId={runner.id} first />}
                 </div>
             ) : (
-                <div className="grid items-start gap-5 lg:grid-cols-5">
+                // Accounts, history and the money card, about 1 : 3 : 1, with the sides never too narrow for their tabs and tiles
+                <div className="grid items-start gap-5 lg:grid-cols-[minmax(11rem,1fr)_minmax(0,3fr)_minmax(13.5rem,1fr)]">
                     <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
                         {open.map((a, n) => (
                             <AccountTile
@@ -128,7 +129,7 @@ export function RunnerBankPage() {
                         <ManageAccounts bank={bank} className="col-span-2 lg:col-span-1" />
                     </div>
 
-                    <History bank={bank} picked={picked} onPick={setPicked} className="order-3 lg:order-2 lg:col-span-3" />
+                    <History bank={bank} picked={picked} onPick={setPicked} className="order-3 lg:order-2" />
 
                     <div className="order-2 lg:order-3">{active && open.length > 0 && <MoneyCard bank={bank} accounts={open} transfer={open.length + founderFunds.length > 1} send={runner.ownerId === me.id} />}</div>
                 </div>
@@ -166,6 +167,8 @@ function History({ bank, picked, onPick, className }: { bank: RunnerBankView; pi
     const [whom, setWhom] = useState('');
     const [from, setFrom] = useState('');
     const [to, setTo] = useState('');
+    /** Phones: the account, who and date filters fold away under the search box */
+    const [filtering, setFiltering] = useState(false);
     const q = useSettled(words.trim());
     const size = usePageSize();
     const crew = picked.startsWith('crew:');
@@ -195,6 +198,7 @@ function History({ bank, picked, onPick, className }: { bank: RunnerBankView; pi
         ...bank.parties.kinds.map((k) => ({ value: `kind:${k}`, label: KIND_LABEL[k], hint: 'kind' })),
     ];
     const narrowed = !!(picked || whom || words.trim() || from || to);
+    const folded = [picked, whom, from, to].filter(Boolean).length;
     const clear = () => {
         onPick('');
         setWhom('');
@@ -215,8 +219,13 @@ function History({ bank, picked, onPick, className }: { bank: RunnerBankView; pi
                     </button>
                 )}
             </div>
-            <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2 xl:grid-cols-4">
-                <Input className="sm:col-span-2 xl:col-span-4" value={words} onChange={(e) => setWords(e.target.value)} placeholder="Search what it was for, or who" aria-label="Search the history" />
+            <div className="flex gap-2">
+                <Input className="min-w-0 flex-1" value={words} onChange={(e) => setWords(e.target.value)} placeholder="Search" aria-label="Search the history: what it was for, or who" />
+                <Button type="button" variant="outline" className="mt-0.5 shrink-0 sm:hidden" aria-expanded={filtering} onClick={() => setFiltering((f) => !f)}>
+                    Filters{folded ? ` (${folded})` : ''}
+                </Button>
+            </div>
+            <div className={cn('grid gap-x-3 gap-y-2 sm:grid-cols-2', !filtering && 'max-sm:hidden')}>
                 <div>
                     <Label htmlFor="history-account">Account</Label>
                     <Select id="history-account" value={picked} onChange={onPick} options={accountOptions} />
@@ -241,7 +250,8 @@ function History({ bank, picked, onPick, className }: { bank: RunnerBankView; pi
                 <ul className={cn('space-y-2.5', isFetching && 'opacity-70')}>
                     {data.entries.map((e) => (
                         <li key={e.id} className="live-in flex items-start gap-3 text-sm">
-                            <span className={cn('w-24 shrink-0 text-right font-display', e.amount < 0 ? 'text-destructive' : 'text-primary')}>{money(e.amount)}</span>
+                            {/* Phones: the amount on the right, so the words get the width */}
+                            <span className={cn('order-last shrink-0 text-right font-display sm:order-none sm:w-24', e.amount < 0 ? 'text-destructive' : 'text-primary')}>{money(e.amount)}</span>
                             <span className="min-w-0 flex-1">
                                 <span className="break-words">{e.note ?? KIND_LABEL[e.kind]}</span>
                                 <span className="block text-xs text-muted-foreground">
@@ -434,7 +444,7 @@ function MoneyCard({ bank, accounts, transfer, send }: { bank: RunnerBankView; a
             <Tabs defaultValue={tabs[0]}>
                 <TabsList className="mb-4">
                     {tabs.map((t) => (
-                        <TabsTrigger key={t} value={t} className="flex-1 px-1 text-xs">
+                        <TabsTrigger key={t} value={t} className="min-w-0 flex-1 px-0 text-xs tracking-normal">
                             {t}
                         </TabsTrigger>
                     ))}
@@ -487,7 +497,7 @@ function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcco
     const valid = !!target && whole(amount) && !short;
     return (
         <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">between {bank.runner.handle}'s accounts, or in and out of the fund of a crew they're a founder of.</p>
+            <p className="text-xs text-muted-foreground">between {bank.runner.handle}'s accounts, or in and out of the fund of a crew they're a founder of. the reference is optional.</p>
             <form
                 className="space-y-2"
                 onSubmit={(e) => {
@@ -504,7 +514,7 @@ function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcco
                     <Select id="move-to" value={target ? target.value : ''} onChange={setTo} options={targets} placeholder="Pick one" />
                 </div>
                 <Input type="number" min={1} max={source.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Transfer: amount" />
-                <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Reference (optional)" aria-label="Transfer: reference" />
+                <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Reference" aria-label="Transfer: reference (optional)" />
                 {short && <p className="text-xs text-destructive">{source.label} only has {eb(source.balance)}.</p>}
                 <Button type="submit" className="w-full" disabled={!valid || save.isPending}>
                     Transfer
@@ -690,16 +700,18 @@ function Invites({ bank }: { bank: RunnerBankView }) {
             <CardTitle>Shared with {bank.runner.handle}</CardTitle>
             <ul className="space-y-3">
                 {bank.invites.map((i) => (
-                    <li key={i.accountId} className="flex flex-wrap items-center gap-3">
-                        <span className="min-w-0 flex-1 text-sm">
+                    <li key={i.accountId} className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+                        <span className="min-w-0 text-sm sm:flex-1">
                             <span className="font-semibold">{i.by}</span> asked {bank.runner.handle} to share <span className="text-primary">{i.name}</span>, held by {i.holders.map((h) => h.handle).join(', ')}.
                         </span>
-                        <Button size="sm" onClick={() => accept.mutate(i.accountId)} disabled={accept.isPending}>
-                            Accept
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => decline.mutate(i.accountId)} disabled={decline.isPending}>
-                            Decline
-                        </Button>
+                        <div className="flex shrink-0 gap-2">
+                            <Button size="sm" onClick={() => accept.mutate(i.accountId)} disabled={accept.isPending}>
+                                Accept
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => decline.mutate(i.accountId)} disabled={decline.isPending}>
+                                Decline
+                            </Button>
+                        </div>
                     </li>
                 ))}
             </ul>
