@@ -1,6 +1,5 @@
 import { periodName } from '@shared/downtime';
 import { type BankAccountView, type BankHistoryEntry, MAX_ACCOUNT_NAME, MAX_BANK_AMOUNT, MAX_BANK_NOTE, type RunnerBankView, type RunnerCard } from '@shared/schemas';
-import { Star } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { ConfirmButton, Loading, Money, Say } from '@/components/common';
@@ -8,8 +7,10 @@ import { RunnerAvatar, RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Combobox, type Suggestion } from '@/components/ui/combobox';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select, type SelectOption } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { type Tag, TagInput } from '@/components/ui/tag-input';
 import { api, useAction, useBankHistory, useChatCharacters, useCrews, useRunner, useRunnerBank, useUser } from '@/lib/api';
 import { itemFacts, itemKey, useItemCatalog } from '@/lib/items';
@@ -98,17 +99,20 @@ export function RunnerBankPage() {
                 </div>
             ) : (
                 <div className="grid items-start gap-5 lg:grid-cols-5">
-                    <div className="space-y-3">
-                        {open.map((a) => (
-                            <AccountTile key={a.id} account={a} runner={bank.runner} selected={picked === `account:${a.id}`} onSelect={() => pick(`account:${a.id}`)} />
+                    <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
+                        {open.map((a, n) => (
+                            <AccountTile
+                                key={a.id}
+                                account={a}
+                                runner={bank.runner}
+                                selected={picked === `account:${a.id}`}
+                                onSelect={() => pick(`account:${a.id}`)}
+                                // An odd one out at the end fills the row on phones
+                                className={cn(n === open.length - 1 && open.length % 2 === 1 && 'col-span-2 lg:col-span-1')}
+                            />
                         ))}
-                        {open.length > 1 && (
-                            <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                                <Star className="mt-0.5 size-3 shrink-0 fill-primary text-primary" aria-hidden /> gets gig pay and money sent to {runner.handle}.
-                            </p>
-                        )}
                         {bank.crewFunds.map((f) => (
-                            <Card key={f.crewId} className={cn('space-y-1 p-4', picked === `crew:${f.crewId}` && '[--frame:var(--color-primary)]')}>
+                            <Card key={f.crewId} className={cn('col-span-2 space-y-1 p-4 lg:col-span-1', picked === `crew:${f.crewId}` && '[--frame:var(--color-primary)]')}>
                                 <button type="button" className="block w-full cursor-pointer text-left" aria-pressed={picked === `crew:${f.crewId}`} onClick={() => pick(`crew:${f.crewId}`)}>
                                     <span className="flex items-baseline justify-between gap-2">
                                         <span className="truncate text-xs text-accent">{f.name}</span>
@@ -121,30 +125,12 @@ export function RunnerBankPage() {
                                 </Link>
                             </Card>
                         ))}
-                        {active && <OpenAccount runnerId={runner.id} first={false} />}
-                        {closed.length > 0 && (
-                            <details>
-                                <summary className="cursor-pointer text-sm text-muted-foreground">closed ({closed.length})</summary>
-                                <div className="mt-3 space-y-3">
-                                    {closed.map((a) => (
-                                        <AccountTile key={a.id} account={a} runner={bank.runner} selected={picked === `account:${a.id}`} onSelect={() => pick(`account:${a.id}`)} />
-                                    ))}
-                                </div>
-                            </details>
-                        )}
+                        <ManageAccounts bank={bank} className="col-span-2 lg:col-span-1" />
                     </div>
 
                     <History bank={bank} picked={picked} onPick={setPicked} className="order-3 lg:order-2 lg:col-span-3" />
 
-                    <div className="order-2 space-y-3 lg:order-3">
-                        {active && open.length > 0 && (
-                            <>
-                                {open.length + founderFunds.length > 1 && <Transfer bank={bank} accounts={open} />}
-                                {runner.ownerId === me.id && <Send bank={bank} accounts={open} />}
-                                <Spend bank={bank} accounts={open} />
-                            </>
-                        )}
-                    </div>
+                    <div className="order-2 lg:order-3">{active && open.length > 0 && <MoneyCard bank={bank} accounts={open} transfer={open.length + founderFunds.length > 1} send={runner.ownerId === me.id} />}</div>
                 </div>
             )}
         </div>
@@ -288,49 +274,137 @@ function History({ bank, picked, onPick, className }: { bank: RunnerBankView; pi
     );
 }
 
-/** One account down the left. Picking it shows its history, and what can be done with it. */
-function AccountTile({ account: a, runner, selected, onSelect }: { account: BankAccountView; runner: RunnerCard; selected: boolean; onSelect: () => void }) {
+/** One account down the left. Picking it shows only its history; picking it again shows every account's. */
+function AccountTile({ account: a, runner, selected, onSelect, className }: { account: BankAccountView; runner: RunnerCard; selected: boolean; onSelect: () => void; className?: string }) {
     const others = a.holders.filter((h) => h.id !== runner.id);
     return (
-        <Card className={cn('space-y-3 p-4', selected && '[--frame:var(--color-primary)]', a.closed && 'opacity-70')}>
+        <Card className={cn('p-4', selected && '[--frame:var(--color-primary)]', className)}>
             <button type="button" className="block w-full cursor-pointer text-left" aria-pressed={selected} onClick={onSelect}>
-                <span className="flex items-center gap-1.5 text-xs text-accent">
-                    {a.primary && <Star className="size-3.5 shrink-0 fill-primary text-primary" aria-label="Primary" />}
-                    <span className="truncate">{a.name}</span>
-                    {a.closed && <span className="text-muted-foreground">closed</span>}
+                <span className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-xs text-accent">{a.name}</span>
+                    {a.primary && <span className="shrink-0 text-[10px] tracking-wider text-primary uppercase">primary</span>}
                 </span>
                 <Money amount={a.balance} className="text-xl" />
                 {others.length > 0 && <span className="block truncate text-xs text-muted-foreground">with {others.map((h) => h.handle).join(', ')}</span>}
             </button>
-            {selected && <AccountTools account={a} runner={runner} />}
         </Card>
     );
 }
 
-/** Who holds the picked account, and renaming, starring, closing, sharing and correcting it. */
-function AccountTools({ account: a, runner }: { account: BankAccountView; runner: RunnerCard }) {
+/** Opening, renaming, starring, closing and sharing the runner's accounts, in a window off the accounts column. */
+function ManageAccounts({ bank, className }: { bank: RunnerBankView; className?: string }) {
+    const [open, setOpen] = useState(false);
+    const accounts = bank.accounts.filter((a) => !a.closed);
+    const closed = bank.accounts.filter((a) => a.closed);
+    const active = bank.runner.status === 'active';
+    return (
+        <>
+            <Button variant="outline" size="sm" className={cn('w-full', className)} onClick={() => setOpen(true)}>
+                Manage accounts
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+                    <DialogTitle>{bank.runner.handle}'s accounts</DialogTitle>
+                    <DialogDescription className="text-sm">
+                        gig pay and money sent to {bank.runner.handle} go into the primary one. an account always has someone holding it, and {bank.runner.handle} always keeps one.
+                    </DialogDescription>
+                    <div className="mt-5 space-y-4">
+                        {accounts.map((a) => (
+                            <ManageAccount key={a.id} account={a} runner={bank.runner} onlyOne={accounts.length === 1} />
+                        ))}
+                        {active && <OpenAccount runnerId={bank.runner.id} first={false} />}
+                        {closed.length > 0 && (
+                            <div className="space-y-1">
+                                <p className="text-xs tracking-widest text-muted-foreground">CLOSED</p>
+                                <p className="text-sm text-muted-foreground">{closed.map((a) => a.name).join(', ')}. their history stays on the bank page.</p>
+                            </div>
+                        )}
+                    </div>
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}
+
+/** One account in Manage accounts: who holds it, and renaming, starring, closing or leaving, sharing and correcting it. */
+function ManageAccount({ account: a, runner, onlyOne }: { account: BankAccountView; runner: RunnerCard; onlyOne: boolean }) {
     const me = useUser();
     const url = `/api/bank/accounts/${a.id}`;
     const as = { runnerId: runner.id };
     const primary = useAction(() => api(`${url}/primary`, 'POST', as), `${a.name} is ${runner.handle}'s primary account now.`);
     const leave = useAction(() => api(`${url}/leave`, 'POST', as), `${runner.handle} is off ${a.name}.`);
     const close = useAction(() => api(`${url}/close`, 'POST', as), `${a.name} closed.`);
+    const remove = useAction((runnerId: string) => api(`${url}/remove`, 'POST', { asRunnerId: runner.id, runnerId }), 'taken off the account.');
     const uninvite = useAction((runnerId: string) => api(`${url}/uninvite`, 'POST', { asRunnerId: runner.id, runnerId }), 'invite taken back.');
     const shared = a.holders.length > 1;
     const active = runner.status === 'active';
+    // Players only close an empty account nobody else holds, and never the runner's last; admins close anything
+    const closeWhy = me.isAdmin ? null : shared ? 'others hold it: leave instead.' : a.balance ? 'only an empty account closes.' : onlyOne ? `${runner.handle}'s only account. only an admin can close it.` : null;
+    const leaveWhy = !me.isAdmin && onlyOne ? `${runner.handle}'s only account.` : null;
 
     return (
-        <div className="space-y-3 border-t border-border pt-3">
+        <Card className="space-y-3 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <p className="flex items-baseline gap-2 text-xs text-accent">
+                        <span className="truncate">{a.name}</span>
+                        {a.primary && <span className="text-[10px] tracking-wider text-primary uppercase">primary</span>}
+                    </p>
+                    <Money amount={a.balance} className="text-xl" />
+                </div>
+                {active && (
+                    <div className="flex flex-wrap gap-2">
+                        {!a.primary && (
+                            <Button size="sm" variant="outline" onClick={() => primary.mutate()} disabled={primary.isPending}>
+                                Make primary
+                            </Button>
+                        )}
+                        <Rename account={a} runnerId={runner.id} />
+                        {shared && (
+                            <ConfirmButton size="sm" label="Leave" title={`Take ${runner.handle} off ${a.name}?`} description="The others keep it, and what's in it." onConfirm={() => leave.mutate()} disabled={!!leaveWhy} />
+                        )}
+                        {(!shared || me.isAdmin) && (
+                            <ConfirmButton
+                                size="sm"
+                                label="Close"
+                                title={`Close ${a.name}?`}
+                                description={
+                                    me.isAdmin && a.balance
+                                        ? `What's in it (${eb(a.balance)}) is written off. Its history stays.${onlyOne ? ` It's ${runner.handle}'s only account, so they're out of banking.` : ''}`
+                                        : `It takes no more money. Its history stays.${me.isAdmin && onlyOne ? ` It's ${runner.handle}'s only account, so they're out of banking.` : ''}`
+                                }
+                                onConfirm={() => close.mutate()}
+                                disabled={!!closeWhy}
+                            />
+                        )}
+                    </div>
+                )}
+            </div>
+            {active && (closeWhy || leaveWhy) && <p className="text-xs text-muted-foreground">{shared ? leaveWhy && `can't leave: ${leaveWhy}` : `can't close: ${closeWhy}`}</p>}
+
             <div className="space-y-1">
                 <p className="text-xs text-muted-foreground">{shared ? 'held by' : 'held by only'}</p>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     {a.holders.map((h) => (
-                        <RunnerChip key={h.id} runner={h} />
+                        <span key={h.id} className="inline-flex items-center gap-1.5">
+                            <RunnerChip runner={h} />
+                            {active && h.id !== runner.id && (
+                                <ConfirmButton
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-6 px-1.5 text-xs"
+                                    label="remove"
+                                    title={`Take ${h.handle} off ${a.name}?`}
+                                    description={`${h.handle} loses it, and what's in it stays with the rest of you. It can't be ${h.handle}'s only account.`}
+                                    onConfirm={() => remove.mutate(h.id)}
+                                />
+                            )}
+                        </span>
                     ))}
                     {a.invited.map((h) => (
                         <span key={h.id} className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                             {h.handle} (asked)
-                            {!a.closed && active && (
+                            {active && (
                                 <button type="button" className="text-accent hover:underline" onClick={() => uninvite.mutate(h.id)}>
                                     take back
                                 </button>
@@ -339,33 +413,47 @@ function AccountTools({ account: a, runner }: { account: BankAccountView; runner
                     ))}
                 </div>
             </div>
-            {!a.closed && active && (
-                <>
-                    <div className="flex flex-wrap gap-2">
-                        {!a.primary && (
-                            <Button size="sm" variant="outline" onClick={() => primary.mutate()} disabled={primary.isPending}>
-                                Make primary
-                            </Button>
-                        )}
-                        <Rename account={a} runnerId={runner.id} />
-                        {shared ? (
-                            <ConfirmButton size="sm" label="Leave" title={`Take ${runner.handle} off ${a.name}?`} description="The others keep it, and what's in it." onConfirm={() => leave.mutate()} />
-                        ) : (
-                            <ConfirmButton
-                                size="sm"
-                                label="Close"
-                                title={`Close ${a.name}?`}
-                                description="Only an empty account closes. Its history stays here."
-                                onConfirm={() => close.mutate()}
-                                disabled={a.balance !== 0}
-                            />
-                        )}
+            {active && <Invite account={a} runnerId={runner.id} />}
+            {me.isAdmin && (
+                <details>
+                    <summary className="cursor-pointer text-xs text-muted-foreground">correct the balance (admin)</summary>
+                    <div className="mt-2 max-w-xs">
+                        <Adjust account={a} runnerId={runner.id} />
                     </div>
-                    <Invite account={a} runnerId={runner.id} />
-                </>
+                </details>
             )}
-            {!a.closed && me.isAdmin && <Adjust account={a} runnerId={runner.id} />}
-        </div>
+        </Card>
+    );
+}
+
+/** Transfer, Send and Spend, as tabs of one card. Each keeps what's typed while another is open. */
+function MoneyCard({ bank, accounts, transfer, send }: { bank: RunnerBankView; accounts: BankAccountView[]; transfer: boolean; send: boolean }) {
+    const tabs = [transfer && 'transfer', send && 'send', 'spend'].filter((t): t is string => !!t);
+    return (
+        <Card className="p-4 lg:min-h-[30rem]">
+            <Tabs defaultValue={tabs[0]}>
+                <TabsList className="mb-4">
+                    {tabs.map((t) => (
+                        <TabsTrigger key={t} value={t} className="flex-1 px-1 text-xs">
+                            {t}
+                        </TabsTrigger>
+                    ))}
+                </TabsList>
+                {transfer && (
+                    <TabsContent value="transfer" forceMount className="data-[state=inactive]:hidden">
+                        <Transfer bank={bank} accounts={accounts} />
+                    </TabsContent>
+                )}
+                {send && (
+                    <TabsContent value="send" forceMount className="data-[state=inactive]:hidden">
+                        <Send bank={bank} accounts={accounts} />
+                    </TabsContent>
+                )}
+                <TabsContent value="spend" forceMount className="data-[state=inactive]:hidden">
+                    <Spend bank={bank} accounts={accounts} />
+                </TabsContent>
+            </Tabs>
+        </Card>
     );
 }
 
@@ -398,8 +486,8 @@ function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcco
     const short = whole(amount) && Number(amount) > source.balance;
     const valid = !!target && whole(amount) && !short;
     return (
-        <Card className="p-4">
-            <CardTitle help="between this runner's accounts, or in and out of the fund of a crew they're a founder of.">Transfer</CardTitle>
+        <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">between {bank.runner.handle}'s accounts, or in and out of the fund of a crew they're a founder of.</p>
             <form
                 className="space-y-2"
                 onSubmit={(e) => {
@@ -422,7 +510,7 @@ function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcco
                     Transfer
                 </Button>
             </form>
-        </Card>
+        </div>
     );
 }
 
@@ -462,8 +550,8 @@ function Send({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountV
     const short = whole(amount) && Number(amount) > from.balance;
     const valid = !!who && whole(amount) && !short && !!note.trim();
     return (
-        <Card className="p-4">
-            <CardTitle help="to another runner or a fixer, or into a crew's fund. to a runner it goes in your chat with them, like sending it from there. the reference shows on both sides.">Send</CardTitle>
+        <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">to another runner or a fixer (it goes in your chat with them, like sending it from there), or into a crew's fund. the reference shows on both sides.</p>
             <form
                 className="space-y-2"
                 onSubmit={(e) => {
@@ -488,7 +576,7 @@ function Send({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountV
                     Send
                 </Button>
             </form>
-        </Card>
+        </div>
     );
 }
 
@@ -526,8 +614,8 @@ function Spend({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccount
     const short = whole(amount) && Number(amount) > account.balance;
     const valid = whole(amount) && !short && !!note.trim();
     return (
-        <Card className="p-4">
-            <CardTitle help="gear, ammo, a night out: money out of an account, and what on.">Spend</CardTitle>
+        <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">gear, ammo, a night out: money out of an account, and what on.</p>
             <form
                 className="space-y-2"
                 onSubmit={(e) => {
@@ -548,12 +636,12 @@ function Spend({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccount
                     Record
                 </Button>
             </form>
-        </Card>
+        </div>
     );
 }
 
 /**
- * Months of living costs the month start couldn't take from the starred account, to pay from
+ * Months of living costs the month start couldn't take from the primary account, to pay from
  * any of the runner's accounts. Earlier months stay due until they're paid.
  */
 function OwedBills({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountView[] }) {
@@ -562,7 +650,7 @@ function OwedBills({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcc
     const pay = useAction((month: string) => api(`/api/runners/${bank.runner.id}/downtime/bills`, 'POST', { month, accountId: from?.id }), 'paid.');
     return (
         <Card role="alert" className="max-w-2xl space-y-3 [--frame:var(--color-destructive)]">
-            <CardTitle help="rent and lifestyle, each month. it comes out of the starred account at the month start when that has enough. skipping a month owes nothing.">Living costs due</CardTitle>
+            <CardTitle help="rent and lifestyle, each month. it comes out of the primary account at the month start when that has enough. skipping a month owes nothing.">Living costs due</CardTitle>
             <ul className="space-y-2">
                 {bank.owed.map((b) => (
                     <li key={b.month} className="flex flex-wrap items-center gap-3">

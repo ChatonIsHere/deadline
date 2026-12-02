@@ -167,10 +167,10 @@ describe('BankService', () => {
             assert.equal(await balanceOf(main), 700);
         });
 
-        it("won't let the last holder walk off with money, and closes only when empty", async () => {
+        it('always keeps a holder, closes only when empty, and never takes a runner\'s last account', async () => {
             const main = await open(a, 'a', 'Main', 50);
+            await assert.rejects(bank.leave(a, main, ids.a), /only one holding Main. Close it instead/);
             const spare = await open(a, 'a', 'Spare', 0);
-            await assert.rejects(bank.leave(a, main, ids.a), /still has 50eb/);
             await assert.rejects(bank.close(a, main, ids.a), /Only an empty account/);
             await bank.spend(a, main, { asRunnerId: ids.a, amount: 50, note: 'Rent' });
             await bank.close(a, main, ids.a);
@@ -184,8 +184,28 @@ describe('BankService', () => {
                 ],
             );
             await assert.rejects(bank.spend(a, main, { asRunnerId: ids.a, amount: 1, note: 'x' }), /closed/);
-            await bank.leave(a, spare, ids.a);
-            assert.ok((await prisma.bankAccount.findUniqueOrThrow({ where: { id: spare } })).closedAt);
+            await assert.rejects(bank.close(a, spare, ids.a), /a's only account/);
+        });
+
+        it('lets holders take each other off a shared account, but not off their last one, and only the only holder closes it', async () => {
+            const main = await open(a, 'a');
+            await bank.invite(a, main, ids.a, ids.b);
+            await bank.answer(b, main, ids.b, true);
+            await assert.rejects(bank.close(a, main, ids.a), /Others hold Main too/);
+            await assert.rejects(bank.remove(a, main, ids.a, ids.b), /b's only account/);
+            await assert.rejects(bank.leave(a, main, ids.a), /a's only account/);
+            await open(b, 'b', 'Own', 0);
+            await bank.remove(a, main, ids.a, ids.b);
+            assert.deepEqual((await accounts(a, 'a'))[0].holders.map((h) => h.handle), ['a']);
+            assert.deepEqual((await accounts(b, 'b')).map((x) => [x.name, x.primary]), [['Own', true]]);
+        });
+
+        it('lets admins close any account, writing off what is in it, which takes a runner out of banking', async () => {
+            const main = await open(a, 'a', 'Main', 70);
+            await bank.close(admin, main, ids.a);
+            assert.equal(await balanceOf(main), 0);
+            assert.equal(await bank.banks(ids.a), false);
+            assert.equal((await history(a, 'a')).entries[0].note, 'Written off when the account closed');
         });
 
         it('lets admins correct a balance, not below nothing', async () => {

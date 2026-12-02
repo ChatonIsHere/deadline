@@ -278,33 +278,55 @@ export class BankService {
     }
 
     /**
-     * Takes one of the player's runners off a shared account. The last holder can't leave money
-     * behind: they spend or send it, then close the account (leaving an empty one closes it).
+     * Takes one of the player's runners off a shared account. An account always has a holder, so
+     * the only one closes it instead; and a runner keeps at least one account unless an admin
+     * takes them out of banking.
      */
     async leave(user: Actor, accountId: string, runnerId: string): Promise<RunnerBankView> {
-        const { account } = await this.holder(user, accountId, runnerId, { closedOk: true });
+        await this.removeHolder(user, accountId, runnerId, runnerId);
+        return this.forRunner(user, runnerId);
+    }
+
+    /** A holder takes another runner off an account they share. Same rules as leaving. */
+    async remove(user: Actor, accountId: string, asRunnerId: string, runnerId: string): Promise<RunnerBankView> {
+        await this.removeHolder(user, accountId, asRunnerId, runnerId);
+        return this.forRunner(user, asRunnerId);
+    }
+
+    private async removeHolder(user: Actor, accountId: string, asRunnerId: string, runnerId: string) {
+        const { account } = await this.holder(user, accountId, asRunnerId);
+        const gone = account.holders.find((h) => h.runnerId === runnerId);
+        if (!gone) throw new NotFoundException(`That runner doesn't hold ${account.name}.`);
         await this.prisma.$transaction(async (tx) => {
+            await this.lockRunner(tx, runnerId);
             await this.lockAccount(tx, accountId);
             const others = await tx.bankHolder.count({ where: { accountId, runnerId: { not: runnerId } } });
-            if (!others && !account.closedAt) {
-                const balance = await this.balance(accountId, tx);
-                if (balance) throw new BadRequestException(`${account.name} still has ${eb(balance)}, and nobody else holds it. Spend or send it first.`);
-                await tx.bankAccount.update({ where: { id: accountId }, data: { closedAt: new Date() } });
-            }
+            if (!others) throw new BadRequestException(`${gone.runner.handle} is the only one holding ${account.name}. Close it instead.`);
+            if (!user.isAdmin) await this.notLast(tx, gone.runner, accountId);
             await tx.bankHolder.delete({ where: { accountId_runnerId: { accountId, runnerId } } });
             await this.promote(tx, runnerId);
         });
         this.tell(account.holders.map((h) => h.runner.ownerId));
-        return this.forRunner(user, runnerId);
     }
 
-    /** Closes an empty account. Its history stays with its holders; it takes no more money. */
+    /**
+     * Closes an account. Its history stays with its holders; it takes no more money. Players close
+     * only an empty account nobody else holds, and never a runner's last one. Admins close any:
+     * what's left in it is written off, and closing a runner's last account takes them out of banking.
+     */
     async close(user: Actor, accountId: string, runnerId: string): Promise<RunnerBankView> {
         const { account } = await this.holder(user, accountId, runnerId);
         await this.prisma.$transaction(async (tx) => {
+            for (const h of account.holders) await this.lockRunner(tx, h.runnerId);
             await this.lockAccount(tx, accountId);
             const balance = await this.balance(accountId, tx);
-            if (balance) throw new BadRequestException(`${account.name} has ${eb(balance)}. Only an empty account can close.`);
+            if (!user.isAdmin) {
+                if (account.holders.length > 1) throw new BadRequestException(`Others hold ${account.name} too. Leave it instead.`);
+                if (balance) throw new BadRequestException(`${account.name} has ${eb(balance)}. Only an empty account can close.`);
+                await this.notLast(tx, account.holders[0].runner, accountId);
+            } else if (balance) {
+                await tx.bankEntry.create({ data: { accountId, amount: -balance, kind: 'admin', note: 'Written off when the account closed', byName: user.name ?? 'Admin', byUserId: user.id } });
+            }
             await tx.bankAccount.update({ where: { id: accountId }, data: { closedAt: new Date() } });
             await tx.bankInvite.deleteMany({ where: { accountId } });
             await tx.bankHolder.updateMany({ where: { accountId }, data: { primary: false } });
@@ -462,6 +484,12 @@ export class BankService {
         const runner = await this.runner(runnerId);
         if (!user.isAdmin && runner.ownerId !== user.id) throw new NotFoundException('No such runner.');
         return runner;
+    }
+
+    /** Players can't take a runner's last open account away from it: only admins take a runner out of banking. */
+    private async notLast(tx: Tx, runner: Runner, accountId: string) {
+        const others = await tx.bankHolder.count({ where: { runnerId: runner.id, accountId: { not: accountId }, account: { closedAt: null } } });
+        if (!others) throw new BadRequestException(`That's ${runner.handle}'s only account. Only an admin can take a runner out of banking.`);
     }
 
     /** A runner whose primary account went: their oldest open one takes over. */

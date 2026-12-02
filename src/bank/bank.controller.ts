@@ -91,6 +91,12 @@ export class BankController {
         return this.bank.leave(user, id, body.runnerId);
     }
 
+    /** A holder takes another runner off the account. */
+    @Post('accounts/:id/remove')
+    remove(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(bankInviteInput)) body: { asRunnerId: string; runnerId: string }) {
+        return this.bank.remove(user, id, body.asRunnerId, body.runnerId);
+    }
+
     @Post('accounts/:id/close')
     close(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(holderInput)) body: { runnerId: string }) {
         return this.bank.close(user, id, body.runnerId);
