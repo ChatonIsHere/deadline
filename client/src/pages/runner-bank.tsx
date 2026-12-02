@@ -64,12 +64,12 @@ export function RunnerBankPage() {
             </Link>
 
             {open.length > 0 && (
-                <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-                    <span>
+                <div className="space-y-1 text-sm text-muted-foreground">
+                    <p>
                         <Money amount={total} className="text-lg" /> across {open.length} account{open.length === 1 ? '' : 's'}
-                    </span>
-                    <span>gig pay and money sent to {runner.handle} goes into the starred one.</span>
-                </p>
+                    </p>
+                    <p>gig pay and money sent to {runner.handle} go into {open.length === 1 ? open[0].name : 'the starred one'}.</p>
+                </div>
             )}
 
             {bank.owed.length > 0 && <OwedBills bank={bank} accounts={open} />}
@@ -88,23 +88,22 @@ export function RunnerBankPage() {
                     <AccountCard key={a.id} account={a} runner={bank.runner} />
                 ))}
                 {active && <OpenAccount runnerId={runner.id} first={!open.length} />}
+                {bank.crewFunds.length > 0 && (
+                    <Card className="space-y-3">
+                        <CardTitle help="put money in from the HQ page. founders can pay it out into a runner's account.">Crew funds</CardTitle>
+                        <ul className="space-y-1">
+                            {bank.crewFunds.map((f) => (
+                                <li key={f.crewId} className="flex items-center justify-between gap-3 text-sm">
+                                    <Link to={`/crews/${f.slug}/hq`} className="text-accent hover:underline">
+                                        {f.name}
+                                    </Link>
+                                    <Money amount={f.balance} />
+                                </li>
+                            ))}
+                        </ul>
+                    </Card>
+                )}
             </div>
-
-            {bank.crewFunds.length > 0 && (
-                <Card className="max-w-2xl space-y-3">
-                    <CardTitle help="put money in from the HQ page. founders can pay it out into a runner's account.">Crew funds</CardTitle>
-                    <ul className="space-y-1">
-                        {bank.crewFunds.map((f) => (
-                            <li key={f.crewId} className="flex items-center justify-between gap-3 text-sm">
-                                <Link to={`/crews/${f.slug}/hq`} className="text-accent hover:underline">
-                                    {f.name}
-                                </Link>
-                                <Money amount={f.balance} />
-                            </li>
-                        ))}
-                    </ul>
-                </Card>
-            )}
 
             {closed.length > 0 && (
                 <details className="max-w-2xl">
@@ -400,14 +399,14 @@ function Spend({ account, runnerId }: { account: BankAccountView; runnerId: stri
             }}
         >
             <Label htmlFor={`spend-${account.id}`}>Spend</Label>
-            <div className="space-y-2">
-                <Combobox id={`spend-${account.id}`} value={note} onChange={pickNote} suggestions={suggestions} maxLength={MAX_BANK_NOTE} placeholder="What on? Search the books or type anything" openEmpty={false} />
-                <div className="flex gap-2">
-                    <Input className="w-32" type="number" min={1} max={account.balance} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Spend: amount" placeholder="eb" />
-                    <Button type="submit" variant="outline" className="mt-0.5 shrink-0" disabled={!valid || save.isPending}>
-                        Record
-                    </Button>
+            <div className="flex gap-2">
+                <div className="min-w-0 flex-1">
+                    <Combobox id={`spend-${account.id}`} value={note} onChange={pickNote} suggestions={suggestions} maxLength={MAX_BANK_NOTE} placeholder="What on? Search the books or type anything" openEmpty={false} />
                 </div>
+                <Input className="w-24 shrink-0" type="number" min={1} max={account.balance} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Spend: amount" placeholder="eb" />
+                <Button type="submit" variant="outline" className="mt-0.5 shrink-0" disabled={!valid || save.isPending}>
+                    Record
+                </Button>
             </div>
             {whole(amount) && Number(amount) > account.balance && <p className="mt-1 text-xs text-destructive">{account.name} only has {account.balance.toLocaleString('en-GB')}eb.</p>}
         </form>
