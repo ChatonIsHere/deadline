@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { RunnerHqCard } from '@/components/runner-hq';
-import { api, thumbUrl, useAction, useRunner, useUser } from '@/lib/api';
+import { api, thumbUrl, useAction, useRunner, useRunnerBank, useUser } from '@/lib/api';
 import { usePhone } from '@/lib/media';
 
 /**
@@ -56,6 +56,7 @@ export function RunnerPage() {
                             </Link>
                         </Button>
                     )}
+                    {runner.downtime && runner.ownerId && <BankButton runner={runner} />}
                     {runner.isFixer && (
                         <Button asChild variant="outline" size="sm">
                             <Link to={`/fixers/${runner.fixerSlug}`}>View fixer profile</Link>
@@ -266,5 +267,21 @@ export function GigList({ title, gigs, empty, fill }: { title: string; gigs: Gig
                 <Say>{empty}</Say>
             )}
         </Card>
+    );
+}
+
+/** The way to a runner's bank page, with what's in their accounts. Their player and admins. */
+function BankButton({ runner }: { runner: RunnerView }) {
+    const { data: bank } = useRunnerBank(runner.id);
+    const open = bank?.accounts.filter((a) => !a.closed) ?? [];
+    const waiting = bank?.invites.length ?? 0;
+    return (
+        <Button asChild variant="outline" size="sm">
+            <Link to={`/runners/${runner.slug}/bank`}>
+                Bank{' '}
+                {open.length ? <span className="text-primary">{open.reduce((sum, a) => sum + a.balance, 0).toLocaleString('en-GB')}eb</span> : <span className="text-muted-foreground">open an account</span>}
+                {waiting > 0 && <span className="text-accent">· {waiting} invite{waiting === 1 ? '' : 's'}</span>}
+            </Link>
+        </Button>
     );
 }

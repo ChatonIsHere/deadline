@@ -73,6 +73,7 @@ export function NotificationsCard({ prefs }: { prefs: Prefs | undefined }) {
             <Group title="Crews">
                 {kind('crewInvites', 'Crew invites', "with buttons to join or decline. they're on this page either way.")}
                 {kind('crewRent', 'Crew HQ rent', "founders: at noon on the 1st, Night City time, when your crew's HQ rent is due.")}
+                {kind('bank', 'Bank', "money landing in your runners' accounts, and invites to share one.")}
             </Group>
 
             {(me.isFixer || me.isAdmin) && (

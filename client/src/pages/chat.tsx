@@ -1,14 +1,15 @@
 import { type ChatSticker, decodeText, encodeText, stickerUrl } from '@shared/chat-text';
 import type { ChatMessageView, ChatRunner, ChatSummary, TypingEvent } from '@shared/schemas';
-import { MAX_CHAT_IMAGES, MAX_CHAT_NAME, MAX_MESSAGE } from '@shared/schemas';
+import { MAX_BANK_NOTE, MAX_CHAT_CARDS, MAX_CHAT_IMAGES, MAX_CHAT_NAME, MAX_MESSAGE } from '@shared/schemas';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Bell, BellOff, ImagePlus, Pencil, SendHorizontal, Trash2, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, BellOff, ImagePlus, Link2, Pencil, SendHorizontal, Trash2, Users, X } from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ChatIcon, KIND_LABEL } from '@/components/chat';
-import { MessageBody, profilePath, Stickers, useHandleOf } from '@/components/chat-body';
+import { AttachedCards, MessageBody, profilePath, Stickers, TransferCard, useHandleOf } from '@/components/chat-body';
 import { ExpressionPicker, type Suggestion, SuggestionList, useSuggestions } from '@/components/chat-compose';
+import { CardPicker, type PickedCard, SendMoneyDialog } from '@/components/chat-extras';
 import { ConfirmButton, DiscordIcon, Loading, Say } from '@/components/common';
 import { RunnerAvatar } from '@/components/runner';
 import { Badge } from '@/components/ui/badge';
@@ -220,9 +221,31 @@ function ChatHeader({ chat, back }: { chat: ChatSummary; back: string }) {
                 <Button variant="ghost" size="icon" title="Who's here" aria-label="Who's here" onClick={() => setPeople(true)}>
                     <Users className="size-4" />
                 </Button>
+                {(chat.kind === 'direct' || chat.kind === 'group') && !chat.overseen && <CloseToggle chat={chat} back={back} />}
             </div>
             <PeopleDialog chat={chat} open={people} onOpenChange={setPeople} />
         </div>
+    );
+}
+
+/** Closes the chat: off your list until someone says something, or you reopen it from Closed. */
+function CloseToggle({ chat, back }: { chat: ChatSummary; back: string }) {
+    const queryClient = useQueryClient();
+    const navigate = useNavigate();
+    const toggle = async () => {
+        try {
+            await api(`/api/chats/${chat.id}/closed`, 'PUT', { on: !chat.closed });
+            await queryClient.invalidateQueries({ queryKey: ['chats'] });
+            toast.success(chat.closed ? 'chat reopened.' : "chat closed. it's back when someone says something.");
+            if (!chat.closed) void navigate(back);
+        } catch (err) {
+            toast.error((err as Error).message);
+        }
+    };
+    return (
+        <Button variant="ghost" size="icon" onClick={() => void toggle()} title={chat.closed ? 'Reopen' : 'Close chat'} aria-label={chat.closed ? 'Reopen chat' : 'Close chat'}>
+            {chat.closed ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
+        </Button>
     );
 }
 
@@ -376,14 +399,24 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
     // As it would be typed: "@Handle" and ":name:"
     const typed = () => decodeText(m.body, handleOf);
     const [draft, setDraft] = useState(typed);
+    const [note, setNote] = useState(m.transfer?.note ?? '');
     const mine = m.sentBy === me.id;
     const canEdit = mine && !m.deleted && !chat.readOnly;
-    const canDelete = (mine || me.isAdmin) && !m.deleted;
+    // Money that's been sent stays on the record
+    const canDelete = (mine || me.isAdmin) && !m.deleted && !m.transfer;
+    // A message with nothing but money or cards can have no words
+    const wordsOptional = !!m.transfer || m.cards.length > 0 || m.imageIds.length > 0 || m.stickers.length > 0;
+    const canSave = (!!draft.trim() || wordsOptional) && (!m.transfer || !!note.trim());
     const who = runner ?? { ...m.runner, fixerSlug: null };
 
     const save = async () => {
         try {
-            onChange(await api<ChatMessageView>(`/api/chats/${chat.id}/messages/${m.id}`, 'PATCH', { body: encodeText(draft.trim(), chat.members, expressions?.emojis) }));
+            onChange(
+                await api<ChatMessageView>(`/api/chats/${chat.id}/messages/${m.id}`, 'PATCH', {
+                    body: encodeText(draft.trim(), chat.members, expressions?.emojis),
+                    ...(m.transfer && { note: note.trim() }),
+                }),
+            );
             setEditing(false);
         } catch (err) {
             toast.error((err as Error).message);
@@ -427,13 +460,14 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
                             onKeyDown={(e) => {
                                 if (e.key === 'Enter' && !e.shiftKey) {
                                     e.preventDefault();
-                                    if (draft.trim()) void save();
+                                    if (canSave) void save();
                                 } else if (e.key === 'Escape') setEditing(false);
                             }}
                             className="min-h-16"
                         />
+                        {m.transfer && <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} aria-label="What the money was for" placeholder="What it's for" />}
                         <div className="flex gap-2">
-                            <Button size="sm" disabled={!draft.trim()} onClick={() => void save()}>
+                            <Button size="sm" disabled={!canSave} onClick={() => void save()}>
                                 Save
                             </Button>
                             <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
@@ -442,11 +476,16 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
                         </div>
                     </div>
                 ) : m.deleted ? (
-                    <p className="text-sm text-muted-foreground italic">message deleted</p>
+                    <>
+                        <p className="text-sm text-muted-foreground italic">message deleted</p>
+                        {m.transfer && <TransferCard transfer={m.transfer} mine={mine} />}
+                    </>
                 ) : (
                     <>
+                        {m.transfer && <TransferCard transfer={m.transfer} mine={mine} />}
                         <MessageBody body={m.body} members={chat.members} after={m.editedAt && <span className="ml-1 text-[10px] tracking-wider text-muted-foreground uppercase">(edited)</span>} />
                         <Stickers stickers={m.stickers} />
+                        <AttachedCards cards={m.cards} />
                         {m.imageIds.length > 0 && (
                             <div className="mt-1 flex flex-wrap gap-2">
                                 {m.imageIds.map((id) => (
@@ -470,6 +509,7 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
                             title="Edit"
                             onClick={() => {
                                 setDraft(typed());
+                                setNote(m.transfer?.note ?? '');
                                 setEditing(true);
                             }}
                         >
@@ -509,6 +549,9 @@ function Composer({ chat }: { chat: ChatSummary }) {
     const [body, setBody] = useState('');
     const [images, setImages] = useState<{ id: string; preview: string }[]>([]);
     const [sticker, setSticker] = useState<ChatSticker | null>(null);
+    const [cards, setCards] = useState<PickedCard[]>([]);
+    const [picking, setPicking] = useState(false);
+    const [paying, setPaying] = useState(false);
     const [uploading, setUploading] = useState(0);
     const { data: expressions } = useChatExpressions();
     // "@", ":" and "#" suggestions for what's typed at the caret
@@ -568,7 +611,7 @@ function Composer({ chat }: { chat: ChatSummary }) {
 
     const send = async () => {
         const text = body.trim();
-        if ((!text && !images.length && !sticker) || sending || uploading || !speaking) return;
+        if ((!text && !images.length && !sticker && !cards.length) || sending || uploading || !speaking) return;
         setSending(true);
         try {
             const message = await api<ChatMessageView>(`/api/chats/${chat.id}/messages`, 'POST', {
@@ -576,11 +619,13 @@ function Composer({ chat }: { chat: ChatSummary }) {
                 body: encodeText(text, chat.members, expressions?.emojis),
                 imageIds: images.map((i) => i.id),
                 stickerIds: sticker ? [sticker.id] : [],
+                cards: cards.map(({ kind, id }) => ({ kind, id })),
             });
             upsertMessage(queryClient, message);
             setBody('');
             setImages([]);
             setSticker(null);
+            setCards([]);
             setDismissed(null);
             void queryClient.invalidateQueries({ queryKey: ['chats'] });
         } catch (err) {
@@ -617,6 +662,19 @@ function Composer({ chat }: { chat: ChatSummary }) {
 
     return (
         <div className="shrink-0 space-y-2 border-t-2 border-primary/40 pt-3 pb-3">
+            {cards.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                    {cards.map((c) => (
+                        <span key={`${c.kind}:${c.id}`} className="cut inline-flex items-center gap-2 bg-muted py-1 pr-1 pl-2 text-xs [--cut:4px]">
+                            <span className="tracking-widest text-muted-foreground uppercase">{c.kind}</span>
+                            <span className="text-primary">{c.label}</span>
+                            <button type="button" aria-label={`Remove ${c.label}`} onClick={() => setCards((now) => now.filter((x) => x !== c))} className="grid size-5 cursor-pointer place-items-center hover:bg-destructive hover:text-destructive-foreground">
+                                <X className="size-3" />
+                            </button>
+                        </span>
+                    ))}
+                </div>
+            )}
             {(images.length > 0 || uploading > 0 || sticker) && (
                 <div className="flex flex-wrap gap-2">
                     {sticker && (
@@ -658,6 +716,14 @@ function Composer({ chat }: { chat: ChatSummary }) {
                     <ImagePlus className="size-4" />
                 </Button>
                 <input ref={file} type="file" accept="image/*" multiple hidden onChange={(e) => void attach(e.target.files)} />
+                <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Attach a gig, runner or fixer" title="Attach a gig, runner or fixer" disabled={cards.length >= MAX_CHAT_CARDS} onClick={() => setPicking(true)}>
+                    <Link2 className="size-4" />
+                </Button>
+                {chat.kind === 'direct' && (
+                    <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Send eb" title="Send eb" disabled={!speaking} onClick={() => setPaying(true)}>
+                        <Banknote className="size-4" />
+                    </Button>
+                )}
                 <ExpressionPicker
                     onEmoji={(e) => insert(`${body && !/\s$/.test(body.slice(0, caret)) ? ' ' : ''}:${e.name}: `)}
                     onSticker={(s) => {
@@ -685,10 +751,12 @@ function Composer({ chat }: { chat: ChatSummary }) {
                     onFocus={() => setDismissed(null)}
                     className="cut max-h-50 min-h-9 w-full resize-none border-b-3 border-input bg-muted px-3 py-2 text-sm outline-none [--cut:8px] placeholder:text-muted-foreground focus:border-primary"
                 />
-                <Button size="icon" className="mb-0.5 shrink-0" aria-label="Send" title="Send (Enter)" disabled={sending || uploading > 0 || (!body.trim() && !images.length && !sticker)} onClick={() => void send()}>
+                <Button size="icon" className="mb-0.5 shrink-0" aria-label="Send" title="Send (Enter)" disabled={sending || uploading > 0 || (!body.trim() && !images.length && !sticker && !cards.length)} onClick={() => void send()}>
                     <SendHorizontal className="size-4" />
                 </Button>
             </div>
+            <CardPicker open={picking} onOpenChange={setPicking} picked={cards} onPick={(c) => setCards((now) => [...now, c])} />
+            {chat.kind === 'direct' && <SendMoneyDialog open={paying} onOpenChange={setPaying} chat={chat} as={options.find((o) => o.id === speaking)} />}
             {(options.length > 1 || body.length > MAX_MESSAGE * 0.9) && (
                 <div className="flex items-center gap-2">
                     {options.length > 1 && (

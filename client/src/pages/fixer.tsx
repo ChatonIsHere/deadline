@@ -2,12 +2,12 @@ import type { GigStatus, Review } from '@shared/schemas';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { ArtGallery } from '@/components/art';
 import { MessageButton } from '@/components/chat';
-import { ConfirmButton, Live, liveKey, Loading, Say } from '@/components/common';
+import { ConfirmButton, Live, liveKey, Loading, Money, Say } from '@/components/common';
 import { Markdown } from '@/components/markdown';
 import { RatingLine, RunnerAvatar, RunnerChip, Stars } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { api, useAction, useRunner, useUser } from '@/lib/api';
+import { api, useAction, useFixerTakings, useRunner, useUser } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { GigList, GigTiles } from '@/pages/runner';
@@ -127,7 +127,45 @@ export function FixerPage() {
                     <GigList title="Finished gigs" gigs={finished} empty="none finished yet." fill />
                 </div>
             </div>
+            {me.isAdmin && !fixer.ownerId && <Takings runnerId={fixer.id} name={fixer.fixerName} />}
         </div>
+    );
+}
+
+/** Admins: money runners sent this NPC fixer, and the chats it happened in. */
+function Takings({ runnerId, name }: { runnerId: string; name: string }) {
+    const { data } = useFixerTakings(runnerId, true);
+    const tz = useTimeZone();
+    if (!data) return null;
+    return (
+        <Card className="max-w-2xl space-y-3">
+            <CardTitle help="only admins see this. what runners have paid this NPC, from their chats.">Money received</CardTitle>
+            {data.transfers.length ? (
+                <>
+                    <p className="text-sm text-muted-foreground">
+                        <Money amount={data.total} /> paid to {name} in all
+                    </p>
+                    <ul className="space-y-2">
+                        {data.transfers.map((t) => (
+                            <li key={t.id} className="flex items-start gap-3 text-sm">
+                                <Money amount={t.amount} className="w-24 shrink-0 justify-end" />
+                                <span className="min-w-0 flex-1">
+                                    <span className="break-words">{t.note}</span>
+                                    <span className="block text-xs text-muted-foreground">
+                                        from {t.from.handle} · {new Date(t.at).toLocaleDateString('en-GB', { timeZone: tz })} ·{' '}
+                                        <Link to={`/messages/${t.chatId}`} className="text-accent hover:underline">
+                                            the chat
+                                        </Link>
+                                    </span>
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            ) : (
+                <Say>nobody's paid {name} anything yet.</Say>
+            )}
+        </Card>
     );
 }
 

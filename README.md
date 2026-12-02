@@ -170,7 +170,25 @@ Desktop has a tab on the right with the latest chats, and the chat for the page 
 - **Mentions**: typing `@` on the web suggests the chat's characters. In the thread, a mention of a character pings their player; characters who aren't in the chat are only named, so nobody is pulled into a private thread. A Discord ping of a player shows on the web as their character in that chat (the one they speak as, if they have several there), or their only active character if none of theirs is in it.
 - **Links**: links in messages can be clicked on the web. Typing `#` suggests runners, fixers, crews and gigs to link. Links to their pages get a card under the message on the web and in the thread (the same as the link's preview), up to three per message.
 
+**Cards**: the link button under the message box attaches a gig, runner or fixer (up to three). They show as cards on the web and as the `/gig`, `/runner` and `/fixer` embeds in the thread, always as they are now. Running `/gig`, `/runner` or `/fixer` inside a chat's thread posts the card into the chat as the character you speak as there, so it's on the web too.
+
+**Money**: in a direct chat, the banknote button (or `/dm pay` in the thread) sends eb with a note saying what it's for. See Banking. Money messages can't be deleted, and their amount can't change; the note can.
+
+**Closing**: a direct or group chat can be closed (the box icon in its header, or the X on its row). It's off that player's list until anyone says something there, or they reopen it from **Closed**. The thread is untouched.
+
 The bot pins a post in the DM channel explaining it. With Manage Channels and Manage Roles there, it also sets the channel's permissions itself: the edgerunner, fixer and admin roles can see it and talk in their threads but not post in the channel or make threads, and nobody else sees it. After time offline it catches up both ways: what players typed in threads meanwhile comes across, and web messages that didn't reach Discord are posted.
+
+## Banking
+
+Optional, per runner: a runner is in once it holds a bank account, opened from **Bank** on its page (its player and admins see it). Runners who don't bank have nothing about money on their profile.
+
+- An account opens with a starting balance, set once. After that money only comes in from gig pay, money sent in chats, crew fund withdrawals and admin corrections.
+- **Spending** is recorded with what it was for. The box suggests what the account paid for before, then the books' items (picking one fills in its price). Anything can be typed.
+- **Sharing**: a holder asks another runner to share an account; that runner's player accepts or declines. Every holder has the same say. The last holder can't leave money behind, and only an empty account closes (its history stays).
+- **Primary**: each runner has one primary account (starred). Gig pay goes into it when a gig is completed, and so does money sent to them.
+- **Sending money** in a direct chat takes it out of the account the sender picks, and puts it in the recipient's primary account. On a side that doesn't bank, nothing moves: the message just says it was sent. Admins speaking as an NPC fixer send money from nowhere (a way to give runners eb); money sent to an NPC fixer is kept on their fixer profile for admins (**Money received**), with a link to the chat.
+- **Crew funds**: a runner who banks puts money into the crew fund from one of their accounts. Founders can take money out to a member, into their primary account. A founder can pay the HQ's rent from their own account. The bank page lists the runner's crews' funds.
+- Admins can correct any account's balance, with a reason. Notifications: **Bank** on the Me page (money in, and share invites).
 
 ## News
 
@@ -247,7 +265,7 @@ Server, forum and roles live in the database and are set on **Settings**.
 | Command | What |
 | --- | --- |
 | `/board` | Link to the web board (private) |
-| `/gig gig` | A live gig, compact, with links to its post and the board. Suggests gigs as you type |
+| `/gig gig` | A live gig, compact, with links to its post and the board. Suggests gigs as you type. In a chat's thread it's posted into the chat |
 | `/runner [handle]` | A runner's card. Leave out the handle to see your own |
 | `/fixer handle` | A fixer's profile, rating and latest notes |
 | `/crew name` | A crew, one field per rank with its runners, then its allies |
@@ -258,6 +276,7 @@ Server, forum and roles live in the database and are set on **Settings**.
 | `/dm as as` | In a chat's thread: which of your characters speaks when you type there |
 | `/dm say as text` | In a chat's thread: one message as a different character |
 | `/dm add who`, `/dm leave [as]` | In a group chat's thread: bring someone in, or take one of your characters out |
+| `/dm pay amount for [account]` | In a direct chat's thread: send eb to the other character, from one of your character's accounts if they bank |
 
 ## Gig posts
 

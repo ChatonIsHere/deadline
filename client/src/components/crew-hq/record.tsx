@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { api, artPreviewUrl, useAction, useUser } from '@/lib/api';
+import { api, artPreviewUrl, useAction, useBankChoices, useUser } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
 
 export const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
@@ -19,6 +19,12 @@ export const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 export function RentWarning({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const me = useUser();
     const pay = useAction((fromFund: boolean) => api(`/api/crews/${crew.id}/hq/rent`, 'POST', { fromFund }), (fromFund) => (fromFund ? 'rent paid from the crew fund.' : 'rent marked paid.'));
+    const founder = canManageCrew(me, crew);
+    // Accounts the player's founder runners in the crew hold, that cover the rent
+    const founders = new Set(crew.members.filter((m) => m.ownerId === me.id && m.status === 'active' && m.rank === crew.ranks[0]).map((m) => m.id));
+    const { data: choices } = useBankChoices(founder && !hq.rentPaid);
+    const accounts = (choices ?? []).filter((a) => founders.has(a.runnerId) && a.balance >= hq.rent.due);
+    const fromAccount = useAction((accountId: string) => api(`/api/crews/${crew.id}/hq/rent`, 'POST', { accountId }), 'rent paid from your account.');
     if (hq.rentPaid) return null;
     const covered = hq.fund.balance >= hq.rent.due;
     return (
@@ -31,8 +37,19 @@ export function RentWarning({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                     {covered ? `The crew fund covers it (${eb(hq.fund.balance)}).` : `The crew fund has ${eb(hq.fund.balance)}.`}
                 </p>
             </div>
-            {canManageCrew(me, crew) && (
+            {founder && (
                 <div className="flex flex-wrap gap-2">
+                    {accounts.map((a) => (
+                        <ConfirmButton
+                            key={a.id}
+                            variant="outline"
+                            label={`Pay from ${a.name}`}
+                            title={`Pay ${periodName(hq.rentMonth)}'s rent from ${a.name}?`}
+                            description={`${eb(hq.rent.due)} comes out of ${crew.members.find((m) => m.id === a.runnerId)?.handle ?? 'your'}'s ${a.name} account, leaving ${eb(a.balance - hq.rent.due)}.`}
+                            onConfirm={() => fromAccount.mutate(a.id)}
+                            className="text-foreground"
+                        />
+                    ))}
                     {covered && (
                         <ConfirmButton
                             variant="outline"
@@ -271,9 +288,14 @@ export function FundCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const [runnerId, setRunnerId] = useState(mine[0]?.id ?? '');
     const [amount, setAmount] = useState('');
     const runner = mine.find((m) => m.id === runnerId) ?? mine[0];
+    // A runner who banks puts money in from one of their accounts
+    const { data: choices } = useBankChoices(mine.length > 0);
+    const accounts = (choices ?? []).filter((a) => a.runnerId === runner?.id);
+    const [picked, setPicked] = useState('');
+    const account = accounts.find((a) => a.id === picked) ?? accounts.find((a) => a.primary) ?? accounts[0];
     const n = Number(amount);
-    const valid = amount !== '' && Number.isInteger(n) && n >= 1 && n <= MAX_FUND_DONATION;
-    const donate = useAction(() => api(`/api/crews/${crew.id}/hq/fund`, 'POST', { runnerId: runner!.id, amount: n }), () => `${eb(n)} in the crew fund.`, () => setAmount(''));
+    const valid = amount !== '' && Number.isInteger(n) && n >= 1 && n <= MAX_FUND_DONATION && (!account || n <= account.balance);
+    const donate = useAction(() => api(`/api/crews/${crew.id}/hq/fund`, 'POST', { runnerId: runner!.id, amount: n, accountId: account?.id ?? null }), () => `${eb(n)} in the crew fund.`, () => setAmount(''));
     const { balance } = hq.fund;
     const due = hq.rent.due;
 
@@ -292,6 +314,12 @@ export function FundCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                             <Select id="fund-runner" value={runner.id} onChange={setRunnerId} options={mine.map((m) => ({ value: m.id, label: m.handle }))} />
                         </div>
                     )}
+                    {account && (
+                        <div className="min-w-40">
+                            <Label htmlFor="fund-account">From</Label>
+                            <Select id="fund-account" value={account.id} onChange={setPicked} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
+                        </div>
+                    )}
                     <div className="w-36">
                         <Label htmlFor="fund-amount">Amount (eb)</Label>
                         <Input id="fund-amount" type="number" inputMode="numeric" min={1} max={MAX_FUND_DONATION} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="e.g. 500" />
@@ -302,7 +330,7 @@ export function FundCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                         label="Put in"
                         disabled={!valid || donate.isPending}
                         title={`Put ${valid ? eb(n) : 'eb'} in the crew fund?`}
-                        description={`${valid ? eb(n) : 'It'} from ${runner.handle} goes into ${crew.name}'s fund, for the crew to use.`}
+                        description={`${valid ? eb(n) : 'It'} from ${runner.handle}${account ? `'s ${account.name} account` : ''} goes into ${crew.name}'s fund, for the crew to use.`}
                         onConfirm={() => donate.mutate()}
                         className="mb-0.5"
                     />
@@ -334,9 +362,11 @@ function Withdraw({ crew, balance }: { crew: CrewView; balance: number }) {
     const [open, setOpen] = useState(false);
     const [amount, setAmount] = useState('');
     const [note, setNote] = useState('');
+    const [to, setTo] = useState('');
+    const toRunner = crew.members.find((m) => m.id === to);
     const n = Number(amount);
     const valid = amount !== '' && Number.isInteger(n) && n >= 1 && n <= balance && note.trim() !== '';
-    const take = useAction(() => api(`/api/crews/${crew.id}/hq/fund/withdraw`, 'POST', { amount: n, note: note.trim() }), () => `${eb(n)} out of the crew fund.`, () => {
+    const take = useAction(() => api(`/api/crews/${crew.id}/hq/fund/withdraw`, 'POST', { amount: n, note: note.trim(), toRunnerId: to || null }), () => `${eb(n)} out of the crew fund.`, () => {
         setAmount('');
         setNote('');
         setOpen(false);
@@ -357,13 +387,22 @@ function Withdraw({ crew, balance }: { crew: CrewView; balance: number }) {
                 <Label htmlFor="fund-out-note">What for</Label>
                 <Input id="fund-out-note" value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Ammo for the Kabuki job" />
             </div>
+            <div className="min-w-40">
+                <Label htmlFor="fund-out-to">Pay to</Label>
+                <Select
+                    id="fund-out-to"
+                    value={to}
+                    onChange={setTo}
+                    options={[{ value: '', label: 'Nobody (spent)' }, ...crew.members.filter((m) => m.status === 'active').map((m) => ({ value: m.id, label: m.handle }))]}
+                />
+            </div>
             <ConfirmButton
                 variant="outline"
                 size="sm"
                 label="Take out"
                 disabled={!valid || take.isPending}
                 title={`Take ${valid ? eb(n) : 'eb'} out of the crew fund?`}
-                description={`For ${note.trim() || '...'}. That leaves ${eb(balance - (valid ? n : 0))} in it.`}
+                description={`For ${note.trim() || '...'}.${toRunner ? ` It goes into ${toRunner.handle}'s primary account, if they bank.` : ''} That leaves ${eb(balance - (valid ? n : 0))} in it.`}
                 onConfirm={() => take.mutate()}
                 className="mb-0.5"
             />

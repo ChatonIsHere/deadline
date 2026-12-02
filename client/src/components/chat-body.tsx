@@ -1,5 +1,6 @@
 import { type ChatSticker, emojiUrl, stickerUrl } from '@shared/chat-text';
-import type { ChatRunner } from '@shared/schemas';
+import { cardPath, type ChatCardRef, type ChatRunner, type ChatTransferView } from '@shared/schemas';
+import { Money } from '@/components/common';
 import { Fragment, type ReactNode, useMemo } from 'react';
 import { Link } from 'react-router';
 import { useChatCard, useRunners } from '@/lib/api';
@@ -158,6 +159,59 @@ export function Stickers({ stickers }: { stickers: ChatSticker[] }) {
                     </span>
                 );
             })}
+        </div>
+    );
+}
+
+const CARD_KIND: Record<ChatCardRef['kind'], string> = { gig: 'GIG', runner: 'RUNNER', fixer: 'FIXER' };
+
+/** Gigs, runners and fixers attached to a message (or shared with /gig, /runner and /fixer in Discord), as they are now. */
+export function AttachedCards({ cards }: { cards: ChatCardRef[] }) {
+    if (!cards.length) return null;
+    return (
+        <div className="mt-1 flex flex-col gap-2">
+            {cards.map((c) => (
+                <AttachedCard key={`${c.kind}:${c.id}`} card={c} />
+            ))}
+        </div>
+    );
+}
+
+function AttachedCard({ card: ref }: { card: ChatCardRef }) {
+    const { data: card, isPending } = useChatCard(cardPath(ref));
+    if (isPending) return <div className="cut-frame h-24 max-w-md animate-pulse [--cut:10px]" />;
+    if (!card) return <p className="text-xs text-muted-foreground italic">that {ref.kind} isn't on the board any more.</p>;
+    const wide = ref.kind === 'gig' && card.image;
+    return (
+        <Link
+            to={card.path}
+            className={cn('cut-frame flex max-w-md gap-3 p-3 [--cut:10px] hover:[--frame:var(--color-primary)]', ref.kind === 'fixer' ? '[--frame:var(--color-accent)]' : '', wide && 'flex-col')}
+        >
+            {card.image && <img src={card.image} alt="" loading="lazy" className={cn('cut shrink-0 object-cover [--cut:6px]', wide ? 'aspect-[1.91] w-full' : 'size-20')} />}
+            <span className="min-w-0">
+                <span className="block text-[10px] tracking-widest text-muted-foreground">// {CARD_KIND[ref.kind]}</span>
+                <span className="block truncate font-display text-lg text-primary">{card.title}</span>
+                {card.description && <span className="line-clamp-4 text-xs whitespace-pre-line text-muted-foreground">{card.description}</span>}
+            </span>
+        </Link>
+    );
+}
+
+/** Money sent in a message: how much, to whom, what for, and whether it moved. */
+export function TransferCard({ transfer: t, mine }: { transfer: ChatTransferView; mine: boolean }) {
+    const where = t.deposited ? `into ${t.to.handle}'s account` : `${t.to.handle} doesn't bank, so it's only noted`;
+    return (
+        <div className="cut-frame mt-1 max-w-md space-y-1 p-3 [--cut:10px] [--frame:var(--color-primary)]">
+            <p className="flex flex-wrap items-baseline gap-x-2">
+                <span className="text-lg">💸</span>
+                <Money amount={t.amount} className="text-xl" />
+                <span className="text-sm text-muted-foreground">to {t.to.handle}</span>
+            </p>
+            <p className="text-sm break-words">{t.note}</p>
+            <p className="text-xs text-muted-foreground">
+                {where}
+                {mine && !t.tracked ? ' · not taken from any account' : ''}
+            </p>
         </div>
     );
 }

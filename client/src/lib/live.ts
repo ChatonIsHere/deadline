@@ -46,6 +46,8 @@ export function useLiveUpdates(signedIn: boolean) {
             if (event.message) upsertMessage(queryClient, event.message);
             void queryClient.invalidateQueries({ queryKey: ['chats'] });
         });
+        // Someone's bank account changed: only its holders' players hear
+        s.on('bank', () => void queryClient.invalidateQueries({ queryKey: ['bank'] }));
         for (const event of ['chat', 'typing']) s.on(event, (payload: unknown) => listeners.get(event)?.forEach((fn) => fn(payload)));
         s.on('connect', () => {
             if (viewing) s.emit('viewing', { chatId: viewing });

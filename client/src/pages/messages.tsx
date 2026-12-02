@@ -1,15 +1,17 @@
 import type { ChatKind, ChatSummary } from '@shared/schemas';
-import { Bell, MessageSquarePlus } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { ArchiveRestore, Bell, MessageSquarePlus, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { useState } from 'react';
 import { Link, Outlet, useMatch } from 'react-router';
 import { ChatIcon, chatPath, KIND_LABEL, NewChatDialog, UnreadBadge } from '@/components/chat';
 import { Loading, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
-import { useChats, useUser } from '@/lib/api';
+import { api, useChats, useUser } from '@/lib/api';
 import { useMediaQuery } from '@/lib/media';
 import { cn } from '@/lib/utils';
 
-type Filter = 'all' | ChatKind | 'watching' | 'archived';
+type Filter = 'all' | ChatKind | 'watching' | 'archived' | 'closed';
 
 /** "14:02" today, "Mon" this week, "3 Nov" before that. */
 export function shortTime(ms: number) {
@@ -32,9 +34,10 @@ export function MessagesPage() {
     const [newChat, setNewChat] = useState(false);
     const live = useChats();
     const archived = useChats(filter === 'archived');
-    const chats = (filter === 'archived' ? archived.data?.filter((c) => c.archived) : live.data) ?? [];
+    const closed = useChats(false, filter === 'closed');
+    const chats = (filter === 'archived' ? archived.data?.filter((c) => c.archived) : filter === 'closed' ? closed.data?.filter((c) => c.closed) : live.data) ?? [];
     const shown = chats.filter((c) => {
-        if (filter === 'archived') return true;
+        if (filter === 'archived' || filter === 'closed') return true;
         if (filter === 'watching') return c.watching;
         if (c.watching) return false;
         return filter === 'all' || c.kind === filter;
@@ -47,6 +50,7 @@ export function MessagesPage() {
         { value: 'gig', label: 'Gigs' },
         ...(me.isAdmin ? [{ value: 'watching' as const, label: 'Watching' }] : []),
         { value: 'archived', label: 'Archived' },
+        { value: 'closed', label: 'Closed' },
     ];
 
     const list = (
@@ -76,12 +80,12 @@ export function MessagesPage() {
                 <ul className="-mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto px-1">
                     {shown.map((c) => (
                         <li key={c.id}>
-                            <ChatRow chat={c} active={open?.params.id === c.id} />
+                            <ChatRow chat={c} active={open?.params.id === c.id} closable />
                         </li>
                     ))}
                 </ul>
             ) : (
-                <Say>{filter === 'all' ? 'no chats yet. message someone from their page, or start one here.' : 'nothing here.'}</Say>
+                <Say>{filter === 'all' ? 'no chats yet. message someone from their page, or start one here.' : filter === 'closed' ? "nothing closed. close a direct or group chat to tidy it away until someone says something." : 'nothing here.'}</Say>
             )}
             <NewChatDialog open={newChat} onOpenChange={setNewChat} />
         </div>
@@ -96,8 +100,8 @@ export function MessagesPage() {
     );
 }
 
-export function ChatRow({ chat, active, to = chatPath(chat.id) }: { chat: ChatSummary; active: boolean; to?: string }) {
-    return (
+export function ChatRow({ chat, active, to = chatPath(chat.id), closable }: { chat: ChatSummary; active: boolean; to?: string; /** Shows close (or reopen) for direct and group chats */ closable?: boolean }) {
+    const row = (
         <Link
             to={to}
             className={cn(
@@ -120,5 +124,40 @@ export function ChatRow({ chat, active, to = chatPath(chat.id) }: { chat: ChatSu
                 </span>
             </span>
         </Link>
+    );
+    if (!closable || (chat.kind !== 'direct' && chat.kind !== 'group') || chat.overseen) return row;
+    return (
+        <div className="group relative">
+            {row}
+            <CloseButton chat={chat} />
+        </div>
+    );
+}
+
+/** Closes a chat (off the list until someone says something), or reopens a closed one. */
+function CloseButton({ chat }: { chat: ChatSummary }) {
+    const queryClient = useQueryClient();
+    const toggle = async () => {
+        try {
+            await api(`/api/chats/${chat.id}/closed`, 'PUT', { on: !chat.closed });
+            await queryClient.invalidateQueries({ queryKey: ['chats'] });
+            toast.success(chat.closed ? 'chat reopened.' : "chat closed. it's back when someone says something.");
+        } catch (err) {
+            toast.error((err as Error).message);
+        }
+    };
+    return (
+        <button
+            type="button"
+            onClick={() => void toggle()}
+            title={chat.closed ? 'Reopen' : 'Close chat'}
+            aria-label={chat.closed ? `Reopen ${chat.title}` : `Close ${chat.title}`}
+            className={cn(
+                'absolute top-1 right-1 grid size-6 cursor-pointer place-items-center bg-card text-muted-foreground hover:text-foreground focus-visible:flex',
+                chat.closed ? 'flex' : 'hidden group-focus-within:grid group-hover:grid',
+            )}
+        >
+            {chat.closed ? <ArchiveRestore className="size-3.5" /> : <X className="size-3.5" />}
+        </button>
     );
 }

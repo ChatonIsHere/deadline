@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NetSummary, NetView } from '@shared/net';
-import type { ChatExpressions, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
+import type { BankAccountChoice, ChatExpressions, FixerTakings, RunnerBankView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
 import { toast } from 'sonner';
 import { reloadKeepingDrafts, useAllowNextNavigation } from '@/lib/unsaved';
@@ -104,7 +104,8 @@ export const usePlayers = (enabled: boolean) => useQuery({ queryKey: ['players']
 
 // Chats. Under 'chats' so a chat event refreshes them all; a chat's messages are kept apart
 // (see live.ts), since new ones arrive with the event.
-export const useChats = (archived = false) => useQuery({ queryKey: ['chats', archived ? 'archived' : 'live'], queryFn: () => api<ChatSummary[]>(`/api/chats${archived ? '?archived=1' : ''}`) });
+export const useChats = (archived = false, closed = false) =>
+    useQuery({ queryKey: ['chats', archived ? 'archived' : 'live', closed ? 'closed' : 'open'], queryFn: () => api<ChatSummary[]>(`/api/chats?${archived ? 'archived=1&' : ''}${closed ? 'closed=1' : ''}`) });
 export const useChat = (id: string | undefined) => useQuery({ queryKey: ['chats', id], queryFn: () => api<ChatSummary>(`/api/chats/${id}`), enabled: !!id, retry: false });
 /** Admins: every chat, players' own included. Polled, since admins don't get live updates for chats that aren't theirs. */
 export const useAllChats = (archived = false) =>
@@ -128,6 +129,16 @@ export const useChatCard = (path: string) =>
     useQuery({ queryKey: ['chat-card', path], queryFn: () => api<ChatLinkCard | null>(`/api/chats/card?path=${encodeURIComponent(path)}`), staleTime: 5 * 60_000 });
 /** Who you can start chats as, or message. Under 'runners' so it follows changes to them. */
 export const useChatCharacters = (side: 'as' | 'to') => useQuery({ queryKey: ['runners', 'chat', side], queryFn: () => api<ChatRunner[]>(`/api/chats/characters?side=${side}`) });
+
+// Banking. Under 'bank', which the server tells the account holders' pages to refresh.
+/** A runner's accounts, invites and crew funds. Their player and admins. */
+export const useRunnerBank = (runnerId: string | undefined, enabled = true) =>
+    useQuery({ queryKey: ['bank', runnerId], queryFn: () => api<RunnerBankView>(`/api/bank/runners/${runnerId}`), retry: false, enabled: enabled && !!runnerId });
+/** The signed in player's runners' open accounts, for picking where money comes from. */
+export const useBankChoices = (enabled = true) => useQuery({ queryKey: ['bank', 'choices'], queryFn: () => api<BankAccountChoice[]>('/api/bank/choices'), enabled });
+/** Admins: money sent to an NPC fixer. */
+export const useFixerTakings = (runnerId: string | undefined, enabled: boolean) =>
+    useQuery({ queryKey: ['bank', 'takings', runnerId], queryFn: () => api<FixerTakings>(`/api/bank/fixers/${runnerId}/takings`), enabled: enabled && !!runnerId });
 
 // Night City Today. Players get published articles; admins drafts too.
 export const useNews = () => useQuery({ queryKey: ['news'], queryFn: () => api<NewsSummary[]>('/api/news') });

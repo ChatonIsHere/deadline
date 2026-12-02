@@ -3,8 +3,8 @@ import { type BankEntryKind, Prisma, type Runner } from '@prisma/client';
 import { config } from '../config';
 import { linked, NotifyService } from '../discord/notify.service';
 import { voice } from '../discord/voice';
-import { toCard } from '../gigs/gigs.service';
 import { LiveService } from '../live/live.service';
+import { stringList } from '../prisma/json';
 import { type Db, PrismaService } from '../prisma/prisma.service';
 import {
     type AdjustInput,
@@ -15,6 +15,7 @@ import {
     MAX_HOLDERS,
     type Me,
     type OpenAccountInput,
+    type RunnerCard,
     type RunnerBankView,
     type SpendInput,
 } from '../shared/schemas';
@@ -38,6 +39,19 @@ export interface EntryFor {
 const HISTORY = 50;
 /** Things spent on before, suggested in the spend box */
 const SPENT_ON = 30;
+
+/** A runner as cards show them. The same as gigs.service's toCard, kept here so this file doesn't import the gigs (which import chats, which import this). */
+const toCard = (r: Runner): RunnerCard => ({
+    id: r.id,
+    slug: r.slug,
+    handle: r.handle,
+    role: r.role,
+    extraRoles: stringList(r.extraRoles),
+    imageId: r.imageId,
+    tagline: r.tagline,
+    ownerId: r.ownerId,
+    status: r.status,
+});
 
 export const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
