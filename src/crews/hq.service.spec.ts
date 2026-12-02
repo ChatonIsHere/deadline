@@ -2,7 +2,7 @@ import { emptyDb, prisma } from '../test-db';
 import { BankService } from '../bank/bank.service';
 import type { LiveService } from '../live/live.service';
 import assert from 'node:assert/strict';
-import { after, beforeEach, describe, it } from 'node:test';
+import { after, beforeEach, describe, it, mock } from 'node:test';
 import type { Client } from 'discord.js';
 import { PrefsService } from '../auth/prefs.service';
 import type { EmojiService } from '../discord/emoji.service';
@@ -28,6 +28,16 @@ const [a, b] = [person('a'), person('b')];
 /** Mid-November in Night City, and just after noon on 1 December there (UTC-8). */
 const NOV = new Date('2026-11-15T20:00:00Z').getTime();
 const DEC = new Date('2026-12-01T20:05:00Z').getTime();
+
+/** Runs with the clock at `now`, for what reads the time itself (the crew page's rent warning). */
+async function at<T>(now: number, run: () => Promise<T>): Promise<T> {
+    mock.timers.enable({ apis: ['Date'], now });
+    try {
+        return await run();
+    } finally {
+        mock.timers.reset();
+    }
+}
 
 let dms: { kind: string; users: string[]; title?: string }[] = [];
 const members = { member: (id: string) => ({ id, name: id, avatar: null }), isEdgerunner: () => true, isFixerRunner: () => false, admins: () => [], dm: async () => [] } as unknown as MembersService;
@@ -152,7 +162,7 @@ describe('HqService', () => {
             await assert.rejects(hq.buy(a, crewId, 'rent-reduction', { level: 0 }), /needs an HQ with rent/);
             let view = await hq.details(a, crewId, { name: 'The Den', location: 'Watson', description: '', living: 'low-2', customRent: null, customBeds: null, imageId: null }, NOV);
             assert.deepEqual([view.rent, view.beds, view.rentPaid], [{ base: 1500, due: 1500 }, 2, false]);
-            assert.equal((await crews.get(crewId)).rentOverdue, true);
+            assert.equal((await at(NOV, () => crews.get(crewId))).rentOverdue, true);
 
             view = await hq.buy(a, crewId, 'rent-reduction', { level: 0 }, NOV);
             assert.deepEqual(view.rent, { base: 1500, due: 1000 });
@@ -166,7 +176,7 @@ describe('HqService', () => {
             view = await hq.payRent(a, crewId, { fromFund: false }, NOV);
             assert.deepEqual([view.rentPaid, view.payments[0].amount], [true, 1000]);
             await assert.rejects(hq.payRent(a, crewId, { fromFund: false }, NOV), /already paid/);
-            assert.equal((await crews.get(crewId)).rentOverdue, false);
+            assert.equal((await at(NOV, () => crews.get(crewId))).rentOverdue, false);
         });
 
         it('reminds founders once at the turn of the Night City month, unless it is paid', async () => {
