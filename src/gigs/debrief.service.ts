@@ -1,4 +1,5 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Optional } from '@nestjs/common';
+import { BankService } from '../bank/bank.service';
 import { debriefMessages } from '../discord/gig-embed';
 import { config } from '../config';
 import { EmojiService } from '../discord/emoji.service';
@@ -24,6 +25,8 @@ export interface Payout {
     extras: string[];
     /** Downtime from finishing the gig. */
     dt?: number;
+    /** The bank account their pay went into, when they bank */
+    banked?: string | null;
 }
 
 /** Wrapping up a gig: the GM's summary and rewards, payout DMs, and runners rating the fixer. */
@@ -36,6 +39,7 @@ export class DebriefService {
         private readonly notify: NotifyService,
         private readonly downtime: DowntimeService,
         private readonly emoji: EmojiService,
+        @Optional() private readonly bank?: BankService,
     ) {}
 
     /** Completes the gig. Everyone in a slot gets the crew rewards, plus their own if given. */
@@ -66,6 +70,7 @@ export class DebriefService {
             oldestFirst.forEach((s, i) => shares.set(s.runnerId!, cuts[i]));
         }
 
+        const banked = new Map<string, string>();
         const dt = await this.prisma.$transaction(async (tx) => {
             await tx.gig.update({
                 where: { id },
@@ -86,13 +91,23 @@ export class DebriefService {
                 if (share && !rows.has(runnerId)) rows.set(runnerId, { gigId: id, runnerId, eb: null, ip: null, text: null, share });
             }
             if (rows.size) await tx.gigReward.createMany({ data: [...rows.values()] });
+            // Runners who bank get their pay in their primary account
+            if (this.bank) {
+                for (const s of slots) {
+                    const own = input.runners.find((r) => r.runnerId === s.runnerId)?.eb ?? 0;
+                    const pay = (gig.splitPay ? (shares.get(s.runnerId!) ?? 0) : (input.eb ?? 0)) + own;
+                    const account = await this.bank.depositPrimary(tx, s.runnerId!, pay, { kind: 'gig', note: gig.name, gigId: id, byName: user.name, byUserId: user.id });
+                    if (account) banked.set(s.runnerId!, account.name);
+                }
+            }
             return this.downtime.forGig(tx, slots.map((s) => s.runner!), gig.name);
         });
+        if (banked.size) this.bank?.tell(slots.filter((s) => banked.has(s.runnerId!)).map((s) => s.runner!.ownerId));
 
         const view = await this.gigs.view(id);
         // Each runner hears what their crews got
         const hqLines = (runnerId: string) => crews.filter((c) => hq.has(c.id) && c.runners.some((r) => r.id === runnerId)).map((c) => `${c.name} +${hq.get(c.id)}`);
-        const payouts = slots.map((s) => ({ ...payoutFor(view, s.userId!, s.runnerId!), hq: hqLines(s.runnerId!), dt: dt.get(s.runnerId!) ?? 0 }));
+        const payouts = slots.map((s) => ({ ...payoutFor(view, s.userId!, s.runnerId!), hq: hqLines(s.runnerId!), dt: dt.get(s.runnerId!) ?? 0, banked: banked.get(s.runnerId!) ?? null }));
         this.gigs.post(id, {
             note: debriefMessages,
             after: (latest) => this.posts.sendPayouts(latest, payouts),

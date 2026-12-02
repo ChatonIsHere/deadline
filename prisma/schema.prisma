@@ -98,73 +98,75 @@ model Settings {
 
 /// Per-person choices. No row means the defaults.
 model UserPrefs {
-  userId       String    @id @map("user_id")
-  reminders    Boolean   @default(true)
+  userId         String    @id @map("user_id")
+  reminders      Boolean   @default(true)
   /// Which other notifications they get by DM (see NotifySettings). Missing keys use the defaults.
-  notify       Json      @default("{}")
+  notify         Json      @default("{}")
   /// The bot owner browsing as a normal player, admin powers hidden
-  playerView   Boolean   @default(false) @map("player_view")
+  playerView     Boolean   @default(false) @map("player_view")
   /// Their timezone, e.g. "Europe/London". Times on the web show in it.
-  timezone     String?
+  timezone       String?
   /// Hours of the week they can usually play (number[], 0 to 167, 0 is Monday 00:00), on their own clock
-  availability Json      @default("[]")
+  availability   Json      @default("[]")
   /// When they finished first-time setup (a runner, a timezone, reminders or not)
-  setupAt      DateTime? @map("setup_at") @db.Timestamptz
-  /** Lists keep loading as they scroll, in place of page buttons */
-  infiniteScroll Boolean @default(false) @map("infinite_scroll")
+  setupAt        DateTime? @map("setup_at") @db.Timestamptz
+  /**
+   * Lists keep loading as they scroll, in place of page buttons
+   */
+  infiniteScroll Boolean   @default(false) @map("infinite_scroll")
 
   @@map("user_prefs")
 }
 
 /// A crew of runners. Whoever holds its top rank (Founder by default) runs it.
 model Crew {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// One of a kind, compared as links compare them (see slug)
-  name      String   @unique
+  name          String   @unique
   /// The crew's link, made from the name: /crews/static-wolves
-  slug      String   @unique
-  tagline   String   @default("")
+  slug          String   @unique
+  tagline       String   @default("")
   /// A square picture
-  imageId   String?  @map("image_id") @db.Uuid
+  imageId       String?  @map("image_id") @db.Uuid
   /// The player who made it. Kept for the record; the top rank runs the crew.
-  ownerId   String   @map("owner_id")
+  ownerId       String   @map("owner_id")
   /// Rank names (string[]), highest first. The first is the founder rank.
-  ranks     Json
+  ranks         Json
   /// A rank that keeps the hideout's inventory along with the founders. None: founders only.
-  inventoryRank String? @map("inventory_rank")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  inventoryRank String?  @map("inventory_rank")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   // The crew's headquarters (shared/hq.ts)
-  hqName        String  @default("") @map("hq_name")
-  hqLocation    String  @default("") @map("hq_location")
-  hqDescription String  @default("") @map("hq_description")
+  hqName          String  @default("") @map("hq_name")
+  hqLocation      String  @default("") @map("hq_location")
+  hqDescription   String  @default("") @map("hq_description")
   /// A place on the living table (its key), "custom" for its own rent and beds, or none yet
-  hqLiving      String? @map("hq_living")
-  hqRent        Int?    @map("hq_rent")
-  hqBeds        Int?    @map("hq_beds")
-  hqImageId     String? @map("hq_image_id") @db.Uuid
+  hqLiving        String? @map("hq_living")
+  hqRent          Int?    @map("hq_rent")
+  hqBeds          Int?    @map("hq_beds")
+  hqImageId       String? @map("hq_image_id") @db.Uuid
   /// The Night City month founders were last told rent is due for ("2026-12")
   rentRemindedFor String? @map("rent_reminded_for")
 
-  image   Image?       @relation("CrewLogo", fields: [imageId], references: [id], onDelete: SetNull)
-  hqImage Image?       @relation("CrewHqImage", fields: [hqImageId], references: [id], onDelete: SetNull)
-  members CrewMember[]
-  allies  CrewAlly[]
-  invites CrewInvite[]
-  slots   GigSlot[]
+  image          Image?              @relation("CrewLogo", fields: [imageId], references: [id], onDelete: SetNull)
+  hqImage        Image?              @relation("CrewHqImage", fields: [hqImageId], references: [id], onDelete: SetNull)
+  members        CrewMember[]
+  allies         CrewAlly[]
+  invites        CrewInvite[]
+  slots          GigSlot[]
   inviteDeclines CrewInviteDecline[]
-  hqEntries CrewHqEntry[]
-  items     CrewItem[]
-  improvements CrewImprovement[]
-  homes        CrewHome[]
-  vehicles     CrewVehicle[]
-  nets         NetArchitecture[]
-  rentPayments CrewRentPayment[]
-  fundEntries CrewFundEntry[]
-  prisoners    CrewPrisoner[]
-  practices    CrewPractice[]
-  projects     CrewProject[]
-  chat      Chat?
+  hqEntries      CrewHqEntry[]
+  items          CrewItem[]
+  improvements   CrewImprovement[]
+  homes          CrewHome[]
+  vehicles       CrewVehicle[]
+  nets           NetArchitecture[]
+  rentPayments   CrewRentPayment[]
+  fundEntries    CrewFundEntry[]
+  prisoners      CrewPrisoner[]
+  practices      CrewPractice[]
+  projects       CrewProject[]
+  chat           Chat?
 
   @@index([imageId])
   @@index([hqImageId])
@@ -229,70 +231,74 @@ model CrewInviteDecline {
 /// A character. Players can have several. One with the Fixer role counts as a fixer only while
 /// its player has the Discord fixer role. NPC fixers are added by admins and have no player.
 model Runner {
-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                 String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The player. Empty for NPC fixers.
-  ownerId        String?      @map("owner_id")
+  ownerId            String?      @map("owner_id")
   /// One of a kind in Night City, compared as links compare them (see slug)
-  handle         String
+  handle             String
   /// The runner's link, made from the handle: /runners/vex
-  slug           String       @unique
-  role           String
+  slug               String       @unique
+  role               String
   /// More roles (string[])
-  extraRoles     Json         @default("[]") @map("extra_roles")
-  imageId        String?      @map("image_id") @db.Uuid
+  extraRoles         Json         @default("[]") @map("extra_roles")
+  imageId            String?      @map("image_id") @db.Uuid
   /// One line under their name
-  tagline        String?
+  tagline            String?
   /// About the character. Markdown. Shown on the runner and fixer profiles.
-  bio            String?
+  bio                String?
   /// Where they live and how (see shared/downtime.ts). Private to their player and admins.
   living             String?
   lifestyle          String?
   /// The numbers when living is "custom": a shared or owned place
-  customLiving       Json?   @map("custom_living")
+  customLiving       Json?        @map("custom_living")
   /// The last DT month ("2026-11") they were paid for
-  downtimeGrantedFor String? @map("downtime_granted_for")
+  downtimeGrantedFor String?      @map("downtime_granted_for")
   /// The last DT month ("2026-11") their player was warned was about to end with DT left
-  downtimeWarnedFor  String? @map("downtime_warned_for")
+  downtimeWarnedFor  String?      @map("downtime_warned_for")
   /// The DT month they last finished a gig in, which decides whether they can skip a month
-  lastGigMonth       String? @map("last_gig_month")
+  lastGigMonth       String?      @map("last_gig_month")
   /// Humanity now and its maximum (EMP × 10, less what cyberware took). Null until their player sets it.
   humanity           Int?
-  humanityMax        Int?    @map("humanity_max")
+  humanityMax        Int?         @map("humanity_max")
   // Fixer profile
   /// The name they go by as a fixer, if not their handle. Shown on the fixer side only.
-  fixerAlias     String?      @map("fixer_alias")
+  fixerAlias         String?      @map("fixer_alias")
   /// The fixer profile's link, made from the alias: /fixers/mr-hands. Shares the handles' namespace.
-  fixerSlug      String?      @unique @map("fixer_slug")
-  officeLocation String?      @map("office_location")
-  specialties    String?
-  contact        String?
-  status         RunnerStatus @default(active)
+  fixerSlug          String?      @unique @map("fixer_slug")
+  officeLocation     String?      @map("office_location")
+  specialties        String?
+  contact            String?
+  status             RunnerStatus @default(active)
   /// When they retired or died
-  retiredAt      DateTime?    @map("retired_at") @db.Timestamptz(3)
+  retiredAt          DateTime?    @map("retired_at") @db.Timestamptz(3)
   /// How a dead runner went out. Markdown.
-  obituary       String?
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  obituary           String?
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  image       Image?       @relation("RunnerPicture", fields: [imageId], references: [id], onDelete: SetNull)
-  photos      RunnerPhoto[]
+  image           Image?              @relation("RunnerPicture", fields: [imageId], references: [id], onDelete: SetNull)
+  photos          RunnerPhoto[]
   /// Crew accommodation they've claimed (living is "crew")
-  crewHomeId  String?      @map("crew_home_id") @db.Uuid
-  crewHome    CrewHome?    @relation(fields: [crewHomeId], references: [id], onDelete: SetNull)
-  practice    CrewPractice?
-  projects    CrewProject[]
-  memberships CrewMember[]
-  allyOf      CrewAlly[]
-  invites     CrewInvite[]
-  inviteDeclines CrewInviteDecline[]
-  fixedGigs   Gig[]
-  slots       GigSlot[]
-  reserves    GigReserve[]
-  rewards     GigReward[]
-  downtime    DowntimeEntry[]
+  crewHomeId      String?             @map("crew_home_id") @db.Uuid
+  crewHome        CrewHome?           @relation(fields: [crewHomeId], references: [id], onDelete: SetNull)
+  practice        CrewPractice?
+  projects        CrewProject[]
+  memberships     CrewMember[]
+  allyOf          CrewAlly[]
+  invites         CrewInvite[]
+  inviteDeclines  CrewInviteDecline[]
+  fixedGigs       Gig[]
+  slots           GigSlot[]
+  reserves        GigReserve[]
+  rewards         GigReward[]
+  downtime        DowntimeEntry[]
   humanityEntries HumanityEntry[]
-  chats       ChatMember[]
-  chatMessages ChatMessage[]
-  chatVoices  ChatVoice[]
+  chats           ChatMember[]
+  chatMessages    ChatMessage[]
+  chatVoices      ChatVoice[]
+  bankHolds       BankHolder[]
+  bankInvites     BankInvite[]        @relation("BankInvitee")
+  transfersOut    BankTransfer[]      @relation("TransferFrom")
+  transfersIn     BankTransfer[]      @relation("TransferTo")
 
   @@index([ownerId])
   @@index([imageId])
@@ -381,22 +387,22 @@ model GigObjective {
 
 /// One row per slot. No crew means anyone can take it. No player means it's empty.
 model GigSlot {
-  id       String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  gigId    String      @map("gig_id") @db.Uuid
-  crewId   String?     @map("crew_id") @db.Uuid
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  gigId       String      @map("gig_id") @db.Uuid
+  crewId      String?     @map("crew_id") @db.Uuid
   /// The player (one runner each per gig) and which of their runners is going
-  userId   String?     @map("user_id")
-  runnerId String?     @map("runner_id") @db.Uuid
+  userId      String?     @map("user_id")
+  runnerId    String?     @map("runner_id") @db.Uuid
   /// Only meaningful while userId is set
-  state    RunnerState @default(interested)
+  state       RunnerState @default(interested)
   /// When an awaiting runner was asked to confirm, and whether they've been nudged since
-  askedAt  DateTime?   @map("asked_at") @db.Timestamptz(3)
-  nudged   Boolean     @default(false)
+  askedAt     DateTime?   @map("asked_at") @db.Timestamptz(3)
+  nudged      Boolean     @default(false)
   /// When the runner confirmed (or was counted as coming). Recent ones skip the day reminder.
-  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(3)
-  position Int
+  confirmedAt DateTime?   @map("confirmed_at") @db.Timestamptz(3)
+  position    Int
   /// No limit on this group of slots (the gig's crew, or anyone). It always keeps one empty slot to sign up to.
-  unlimited Boolean    @default(false)
+  unlimited   Boolean     @default(false)
 
   gig    Gig     @relation(fields: [gigId], references: [id], onDelete: Cascade)
   crew   Crew?   @relation(fields: [crewId], references: [id], onDelete: SetNull)
@@ -506,30 +512,30 @@ model CrewHome {
 
 /// A vehicle the crew keeps. The Garage's groundcar is one, and can't be removed.
 model CrewVehicle {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  crewId    String   @map("crew_id") @db.Uuid
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  crewId      String   @map("crew_id") @db.Uuid
   /// The model ("Compact Groundcar")
-  name      String
-  nickname  String   @default("")
+  name        String
+  nickname    String   @default("")
   /// Vehicle Upgrades fitted (string[])
-  upgrades  Json     @default("[]")
-  note      String   @default("")
+  upgrades    Json     @default("[]")
+  note        String   @default("")
   /// land, sea or air (src/shared/vehicles.ts)
-  type      String   @default("land")
+  type        String   @default("land")
   /// Structural Damage Points
-  sdp       Int?
-  sp        Int?
+  sdp         Int?
+  sp          Int?
   /// Combat speed: MOVE in combat
-  combatSpeed Int?   @map("combat_speed")
+  combatSpeed Int?     @map("combat_speed")
   /// Narrative speed: top speed in mph
-  topSpeed  Int?     @map("top_speed")
+  topSpeed    Int?     @map("top_speed")
   /// The Garage's own: goes with the Garage
-  garage    Boolean  @default(false)
-  byName    String?  @map("by_name")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  garage      Boolean  @default(false)
+  byName      String?  @map("by_name")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  crew   Crew   @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  crew   Crew               @relation(fields: [crewId], references: [id], onDelete: Cascade)
   photos CrewVehiclePhoto[]
   net    NetArchitecture?
 
@@ -631,11 +637,11 @@ model CrewRentPayment {
 
 /// Someone held in the HQ's Lockup.
 model CrewPrisoner {
-  id    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  crewId String  @map("crew_id") @db.Uuid
-  name  String
-  note  String   @default("")
-  since DateTime @default(now()) @db.Timestamptz(3)
+  id     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  crewId String   @map("crew_id") @db.Uuid
+  name   String
+  note   String   @default("")
+  since  DateTime @default(now()) @db.Timestamptz(3)
 
   crew Crew @relation(fields: [crewId], references: [id], onDelete: Cascade)
 
@@ -729,25 +735,25 @@ model HumanityEntry {
 
 /// A change to a runner's downtime. A month's balance is that month's entries added up.
 model DowntimeEntry {
-  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  runnerId  String       @map("runner_id") @db.Uuid
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId    String       @map("runner_id") @db.Uuid
   /// The DT month it belongs to, "2026-11". Turns over at noon on the 1st, the player's time.
-  month     String
+  month       String
   /// Negative for spending
-  amount    Int
-  kind      DowntimeKind
-  note      String?
+  amount      Int
+  kind        DowntimeKind
+  note        String?
   /// Month start only: what's due and the humanity change, as they were that month
-  rent      Int?
-  humanity  Int?
+  rent        Int?
+  humanity    Int?
   /// Month start only: no game the month before, so it can be skipped
-  skippable Boolean      @default(false)
+  skippable   Boolean      @default(false)
   /// Month start only: a crew Morale Boost's Humanity roll and the dice it was, and Lifestyle it saved
   restore     Int?
-  restoreDice String?  @map("restore_dice")
-  moraleSaved Int?     @map("morale_saved")
-  createdBy String?      @map("created_by")
-  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  restoreDice String?      @map("restore_dice")
+  moraleSaved Int?         @map("morale_saved")
+  createdBy   String?      @map("created_by")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   runner Runner @relation(fields: [runnerId], references: [id], onDelete: Cascade)
 
@@ -796,17 +802,17 @@ model Image {
   /// When nothing (gig, runner, library) used it any more. Deleted 30 days after.
   unusedSince DateTime? @map("unused_since") @db.Timestamptz(3)
 
-  region  Region?  @relation(fields: [regionId], references: [id], onDelete: SetNull)
-  gigs    Gig[]
-  runners Runner[] @relation("RunnerPicture")
-  artOf   RunnerPhoto[]
-  crews   Crew[]  @relation("CrewLogo")
-  crewHqs Crew[]  @relation("CrewHqImage")
-  crewImprovements CrewImprovement[]
+  region            Region?            @relation(fields: [regionId], references: [id], onDelete: SetNull)
+  gigs              Gig[]
+  runners           Runner[]           @relation("RunnerPicture")
+  artOf             RunnerPhoto[]
+  crews             Crew[]             @relation("CrewLogo")
+  crewHqs           Crew[]             @relation("CrewHqImage")
+  crewImprovements  CrewImprovement[]
   crewVehiclePhotos CrewVehiclePhoto[]
-  chatImages ChatMessageImage[]
-  newsArticles NewsArticle[]
-  newsBoxes    NewsBox[]
+  chatImages        ChatMessageImage[]
+  newsArticles      NewsArticle[]
+  newsBoxes         NewsBox[]
 
   @@index([regionId])
   @@index([unusedSince])
@@ -856,6 +862,7 @@ model Chat {
   staff    ChatStaff[]
   voices   ChatVoice[]
   notify   ChatNotify[]
+  hidden   ChatHidden[]
 
   @@index([lastMessageAt])
   @@map("chats")
@@ -910,6 +917,8 @@ model ChatMessage {
   body             String
   /// Discord stickers sent with it: [{ id, name, format }] (shared/chat-text.ts)
   stickers         Json      @default("[]")
+  /// Gig, runner and fixer cards attached to it: [{ kind, ref }]. Shown live, from what they are now.
+  cards            Json      @default("[]")
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   editedAt         DateTime? @map("edited_at") @db.Timestamptz(3)
   /// Deleted messages keep their place, without their words or pictures
@@ -917,9 +926,10 @@ model ChatMessage {
   /// The webhook's copy in the chat's thread
   discordMessageId String?   @unique @map("discord_message_id")
 
-  chat   Chat               @relation(fields: [chatId], references: [id], onDelete: Cascade)
-  runner Runner             @relation(fields: [runnerId], references: [id], onDelete: Cascade)
-  images ChatMessageImage[]
+  chat     Chat               @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  runner   Runner             @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  images   ChatMessageImage[]
+  transfer BankTransfer?
 
   @@index([chatId, createdAt])
   @@index([runnerId])
@@ -1033,4 +1043,148 @@ model NewsBox {
   @@index([articleId])
   @@index([imageId])
   @@map("news_boxes")
+}
+
+/**
+ * Chats a player closed. Gone again when anyone says something there, or they reopen it.
+ */
+model ChatHidden {
+  chatId   String   @map("chat_id") @db.Uuid
+  userId   String   @map("user_id")
+  hiddenAt DateTime @default(now()) @map("hidden_at") @db.Timestamptz(3)
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@id([chatId, userId])
+  @@index([userId])
+  @@map("chat_hidden")
+}
+
+// Banking, for runners whose players want it: a runner is in once it holds an account.
+
+/**
+ * A runner's bank account. Can be shared: every holder has the same say. The balance is the sum of its entries.
+ */
+model BankAccount {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Closed accounts keep their history but take no money
+  closedAt  DateTime? @map("closed_at") @db.Timestamptz(3)
+
+  holders  BankHolder[]
+  invites  BankInvite[]
+  entries  BankEntry[]
+  sent     BankTransfer[] @relation("TransferFromAccount")
+  received BankTransfer[] @relation("TransferToAccount")
+
+  @@map("bank_accounts")
+}
+
+/**
+ * A runner holding an account. Each runner has one primary account (a partial unique index, by hand): gig pay and money sent to them goes there.
+ */
+model BankHolder {
+  accountId String   @map("account_id") @db.Uuid
+  runnerId  String   @map("runner_id") @db.Uuid
+  primary   Boolean  @default(false)
+  addedAt   DateTime @default(now()) @map("added_at") @db.Timestamptz(3)
+
+  account BankAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  runner  Runner      @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+
+  @@id([accountId, runnerId])
+  @@index([runnerId])
+  @@map("bank_holders")
+}
+
+/**
+ * A holder asked another runner to share an account. Their player says yes or no.
+ */
+model BankInvite {
+  accountId         String   @map("account_id") @db.Uuid
+  runnerId          String   @map("runner_id") @db.Uuid
+  /// The holder who asked, and their handle then
+  invitedByRunnerId String?  @map("invited_by_runner_id") @db.Uuid
+  invitedByName     String   @map("invited_by_name")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  account BankAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  runner  Runner      @relation("BankInvitee", fields: [runnerId], references: [id], onDelete: Cascade)
+
+  @@id([accountId, runnerId])
+  @@index([runnerId])
+  @@map("bank_invites")
+}
+
+enum BankEntryKind {
+  /// What the account opened with
+  opening
+  gig
+  transferIn
+  transferOut
+  spend
+  /// Into a crew fund, and out of one into the account
+  crewDonation
+  crewWithdrawal
+  rent
+  /// An admin's correction
+  admin
+
+  @@map("bank_entry_kind")
+}
+
+/**
+ * Money in (positive) or out (negative) of an account.
+ */
+model BankEntry {
+  id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId  String        @map("account_id") @db.Uuid
+  amount     Int
+  kind       BankEntryKind
+  note       String?
+  /// The holder who did it, and their handle then (or the admin's name)
+  runnerId   String?       @map("runner_id") @db.Uuid
+  byName     String?       @map("by_name")
+  byUserId   String?       @map("by_user_id")
+  gigId      String?       @map("gig_id") @db.Uuid
+  crewId     String?       @map("crew_id") @db.Uuid
+  transferId String?       @map("transfer_id") @db.Uuid
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  account  BankAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  transfer BankTransfer? @relation(fields: [transferId], references: [id], onDelete: SetNull)
+
+  @@index([accountId, createdAt])
+  @@index([transferId])
+  @@map("bank_entries")
+}
+
+/**
+ * Money sent in a direct chat, with what it's for. Always kept with its message. An account is
+ * empty on a side with no bank: the sender's money isn't tracked, or it reached the recipient
+ * only as a message (no accounts, or an NPC fixer, whose takings admins see on their profile).
+ */
+model BankTransfer {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fromRunnerId  String   @map("from_runner_id") @db.Uuid
+  toRunnerId    String   @map("to_runner_id") @db.Uuid
+  amount        Int
+  note          String
+  fromAccountId String?  @map("from_account_id") @db.Uuid
+  toAccountId   String?  @map("to_account_id") @db.Uuid
+  chatMessageId String   @unique @map("chat_message_id") @db.Uuid
+  byUserId      String   @map("by_user_id")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  from        Runner       @relation("TransferFrom", fields: [fromRunnerId], references: [id], onDelete: Cascade)
+  to          Runner       @relation("TransferTo", fields: [toRunnerId], references: [id], onDelete: Cascade)
+  fromAccount BankAccount? @relation("TransferFromAccount", fields: [fromAccountId], references: [id], onDelete: SetNull)
+  toAccount   BankAccount? @relation("TransferToAccount", fields: [toAccountId], references: [id], onDelete: SetNull)
+  message     ChatMessage  @relation(fields: [chatMessageId], references: [id], onDelete: Cascade)
+  entries     BankEntry[]
+
+  @@index([fromRunnerId])
+  @@index([toRunnerId])
+  @@map("bank_transfers")
 }

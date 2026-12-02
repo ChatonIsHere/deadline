@@ -2,6 +2,7 @@ import { HttpException, Injectable, UseInterceptors } from '@nestjs/common';
 import { type AutocompleteInteraction, MessageFlags } from 'discord.js';
 import { AutocompleteInterceptor, Context, Options, SlashCommand, type SlashCommandContext, StringOption } from 'necord';
 import { PrefsService } from '../auth/prefs.service';
+import { ChatsService, speakable } from '../chats/chats.service';
 import { config } from '../config';
 import { CrewsService } from '../crews/crews.service';
 import { GigsService } from '../gigs/gigs.service';
@@ -10,11 +11,12 @@ import { RunnersService } from '../runners/runners.service';
 import { SettingsService } from '../settings/settings.service';
 import { framedFile } from '../shared/images';
 import { canLogIn } from '../shared/permissions';
-import type { Me } from '../shared/schemas';
+import type { ChatCardRef, Me } from '../shared/schemas';
 import { isUuid } from '../shared/slug';
 import { gigCard, myGigsCard, runnerCard } from './cards';
 import { crewCard } from './crew-messages';
 import { EmojiService } from './emoji.service';
+import { ChatRelayService } from './chat-relay.service';
 import { MembersService } from './members.service';
 import { lineMessage } from './colours';
 import { voice } from './voice';
@@ -113,6 +115,8 @@ export class Commands {
         private readonly library: LibraryService,
         private readonly emoji: EmojiService,
         private readonly crews: CrewsService,
+        private readonly chats: ChatsService,
+        private readonly relay: ChatRelayService,
     ) {}
 
     @SlashCommand({ name: 'board', description: 'Link to the gig board' })
@@ -128,6 +132,7 @@ export class Commands {
         const id = live.find((g) => g.id === gig)?.id ?? live.find((g) => g.name.toLowerCase() === gig.trim().toLowerCase())?.id;
         const view = id ? await this.gigs.view(id) : undefined;
         if (!view) return this.oops(interaction, 'no live gig by that name.');
+        if (await this.share(interaction, [{ kind: 'gig', id: view.id }])) return;
         const image = view.imageId ? await this.library.attachment(framedFile(view.imageId)) : null;
         await interaction.reply({ ...gigCard(view, this.emoji.get, config.PUBLIC_URL, image && `attachment://${image.name}`), files: image ? [image] : [] });
     }
@@ -140,11 +145,14 @@ export class Commands {
             if (handle) {
                 const id = await this.resolve(handle, false);
                 if (!id) return this.oops(interaction, 'no runner by that handle.');
-                return await interaction.reply(await this.card(viewer, id));
+                const card = await this.card(viewer, id);
+                if (await this.share(interaction, [{ kind: 'runner', id }])) return;
+                return await interaction.reply(card);
             }
             // No handle: the player's own runners
             const mine = await this.runners.mine(interaction.user.id);
             if (!mine.length) return this.oops(interaction, "you don't have a runner yet. make one with /newrunner.");
+            if (await this.share(interaction, mine.slice(0, 3).map((r) => ({ kind: 'runner' as const, id: r.id })))) return;
             const cards = await Promise.all(mine.slice(0, 10).map((r) => this.card(viewer, r.id)));
             await interaction.reply(cards.length === 1 ? cards[0] : { embeds: cards.flatMap((c) => c.embeds), files: [...new Map(cards.flatMap((c) => c.files).map((f) => [f.name, f])).values()] });
         } catch {
@@ -158,7 +166,9 @@ export class Commands {
         const id = await this.resolve(handle, true);
         if (!id) return this.oops(interaction, 'no fixer by that handle.');
         try {
-            await interaction.reply(await this.card(await this.viewer(interaction.user.id), id, 'fixer'));
+            const card = await this.card(await this.viewer(interaction.user.id), id, 'fixer');
+            if (await this.share(interaction, [{ kind: 'fixer', id }])) return;
+            await interaction.reply(card);
         } catch {
             await this.oops(interaction, 'no fixer by that handle.');
         }
@@ -218,6 +228,33 @@ export class Commands {
         const userId = interaction.user.id;
         await this.prefs.set(userId, { reminders: set === 'on' });
         await interaction.reply({ ...lineMessage(voice.remindersSet(set === 'on')), flags: MessageFlags.Ephemeral });
+    }
+
+    /**
+     * In a chat's thread, a lookup is posted as a message from the character the player speaks as
+     * there, so it's in the chat on the web too. True if it was handled here (posted, or the
+     * player was asked who they are); false outside chats, or when they can't speak in this one.
+     */
+    private async share(interaction: SlashCommandContext[0], cards: ChatCardRef[]): Promise<boolean> {
+        if (!interaction.channel?.isThread()) return false;
+        const chat = await this.chats.byThread(interaction.channelId);
+        if (!chat) return false;
+        const user = await this.relay.actor(interaction.user.id);
+        const options = speakable(user, chat);
+        if (!options.length) return false;
+        const voiced = await this.chats.voice(chat.id, user.id);
+        const as = options.length === 1 ? options[0] : options.find((r) => r.id === voiced);
+        if (!as) {
+            await this.oops(interaction, 'you have more than one character here. pick who you are with `/dm as`, then try again.');
+            return true;
+        }
+        try {
+            await this.chats.send(user, chat.id, { asRunnerId: as.id, body: '', imageIds: [], stickerIds: [], cards });
+            await interaction.reply({ ...lineMessage(voice.chat(`shared in the chat as **${as.handle}**.`)), flags: MessageFlags.Ephemeral });
+        } catch (err) {
+            await this.oops(interaction, err instanceof HttpException ? err.message : voice.broken);
+        }
+        return true;
     }
 
     /** A suggested ID, or a typed handle. */

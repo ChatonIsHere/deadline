@@ -1,0 +1,101 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { z } from 'zod';
+import { AuthGuard, CurrentUser } from '../auth/auth.guard';
+import {
+    adjustInput,
+    type AdjustInput,
+    bankInviteInput,
+    holderInput,
+    type Me,
+    openAccountInput,
+    type OpenAccountInput,
+    renameAccountInput,
+    spendInput,
+    type SpendInput,
+} from '../shared/schemas';
+import { ZodPipe } from '../zod.pipe';
+import { BankService } from './bank.service';
+
+const runnerId = z.uuid();
+const renameInput = renameAccountInput.extend({ runnerId });
+const adjustFor = adjustInput.extend({ runnerId });
+
+/** Runners' bank accounts (see BankService). Each change answers with the runner's bank page as it is now. */
+@Controller('api/bank')
+@UseGuards(AuthGuard)
+export class BankController {
+    constructor(private readonly bank: BankService) {}
+
+    /** The player's runners' open accounts, for pickers. */
+    @Get('choices')
+    choices(@CurrentUser() user: Me) {
+        return this.bank.choices(user);
+    }
+
+    @Get('runners/:runnerId')
+    forRunner(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string) {
+        return this.bank.forRunner(user, id);
+    }
+
+    /** Admins: money sent to an NPC fixer. */
+    @Get('fixers/:runnerId/takings')
+    takings(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string) {
+        return this.bank.takings(user, id);
+    }
+
+    @Post('accounts')
+    open(@CurrentUser() user: Me, @Body(new ZodPipe(openAccountInput)) body: OpenAccountInput) {
+        return this.bank.open(user, body);
+    }
+
+    @Patch('accounts/:id')
+    rename(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(renameInput)) body: { name: string; runnerId: string }) {
+        return this.bank.rename(user, id, body.name, body.runnerId);
+    }
+
+    @Post('accounts/:id/primary')
+    primary(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(holderInput)) body: { runnerId: string }) {
+        return this.bank.setPrimary(user, id, body.runnerId);
+    }
+
+    @Post('accounts/:id/leave')
+    leave(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(holderInput)) body: { runnerId: string }) {
+        return this.bank.leave(user, id, body.runnerId);
+    }
+
+    @Post('accounts/:id/close')
+    close(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(holderInput)) body: { runnerId: string }) {
+        return this.bank.close(user, id, body.runnerId);
+    }
+
+    @Post('accounts/:id/invite')
+    invite(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(bankInviteInput)) body: { asRunnerId: string; runnerId: string }) {
+        return this.bank.invite(user, id, body.asRunnerId, body.runnerId);
+    }
+
+    @Post('accounts/:id/uninvite')
+    uninvite(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(bankInviteInput)) body: { asRunnerId: string; runnerId: string }) {
+        return this.bank.uninvite(user, id, body.asRunnerId, body.runnerId);
+    }
+
+    @Post('accounts/:id/accept')
+    accept(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(holderInput)) body: { runnerId: string }) {
+        return this.bank.answer(user, id, body.runnerId, true);
+    }
+
+    @Post('accounts/:id/decline')
+    decline(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(holderInput)) body: { runnerId: string }) {
+        return this.bank.answer(user, id, body.runnerId, false);
+    }
+
+    @Post('accounts/:id/spend')
+    spend(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(spendInput)) body: SpendInput) {
+        return this.bank.spend(user, id, body);
+    }
+
+    /** Admins: corrections. */
+    @Post('accounts/:id/adjust')
+    adjust(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(adjustFor)) body: AdjustInput & { runnerId: string }) {
+        return this.bank.adjust(user, id, body, body.runnerId);
+    }
+}

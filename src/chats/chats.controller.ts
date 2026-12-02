@@ -5,6 +5,7 @@ import {
     type ChatMessageInput,
     chatNotifyInput,
     editMessageInput,
+    type EditMessageInput,
     type Me,
     newChatInput,
     type NewChatInput,
@@ -37,10 +38,10 @@ export class ChatsController {
         return card ? { path: card.path, title: card.title, description: card.description, image: card.image } : null;
     }
 
-    /** Newest first. Archived ones (finished gigs, gone crews) with ?archived=1. */
+    /** Newest first. Archived ones (finished gigs, gone crews) with ?archived=1, closed ones with ?closed=1. */
     @Get()
-    list(@CurrentUser() user: Me, @Query('archived') archived?: string) {
-        return this.chats.list(user, { archived: archived === '1' });
+    list(@CurrentUser() user: Me, @Query('archived') archived?: string, @Query('closed') closed?: string) {
+        return this.chats.list(user, { archived: archived === '1', closed: closed === '1' });
     }
 
     /** Admins: every chat, players' own included (All chats). Archived ones too with ?archived=1. */
@@ -87,8 +88,8 @@ export class ChatsController {
     }
 
     @Patch(':id/messages/:messageId')
-    edit(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('messageId', ParseUUIDPipe) messageId: string, @Body(new ZodPipe(editMessageInput)) body: { body: string }) {
-        return this.chats.edit(user, id, messageId, body.body);
+    edit(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('messageId', ParseUUIDPipe) messageId: string, @Body(new ZodPipe(editMessageInput)) body: EditMessageInput) {
+        return this.chats.edit(user, id, messageId, body.body, body.note);
     }
 
     @Delete(':id/messages/:messageId')
@@ -111,6 +112,13 @@ export class ChatsController {
     @HttpCode(204)
     async read(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
         await this.chats.read(user, id);
+    }
+
+    /** Closes the chat for the signed in player ({ on: true }), or reopens it. */
+    @Put(':id/closed')
+    @HttpCode(204)
+    async closed(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(chatNotifyInput)) body: { on: boolean }) {
+        await this.chats.setClosed(user, id, body.on);
     }
 
     @Put(':id/notify')

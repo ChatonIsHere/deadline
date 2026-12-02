@@ -266,11 +266,12 @@ const timezone = z.string().max(64).refine(isTimeZone, 'Unknown timezone');
  * gigUpdates: your place on a gig (moved up from the reserves, put on or taken off by an
  * admin, dropped for not confirming, the gig cancelled or its time cleared). payouts: your cut
  * after a gig. downtime: DT and what's due each month. crewInvites: invites to a crew. crewRent:
- * founders, when their crew's HQ rent is due.
+ * founders, when their crew's HQ rent is due. bank: money into your runners' accounts, and
+ * invites to share one.
  * fixerApprovals, fixerRatings: gigs you put out. approvals: admins, gigs waiting for sign-off.
  * Nobody is told about things they did themselves.
  */
-export const NOTIFY_KINDS = ['gigUpdates', 'payouts', 'downtime', 'crewInvites', 'crewRent', 'fixerApprovals', 'fixerRatings', 'approvals'] as const;
+export const NOTIFY_KINDS = ['gigUpdates', 'payouts', 'downtime', 'crewInvites', 'crewRent', 'bank', 'fixerApprovals', 'fixerRatings', 'approvals'] as const;
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 
 /** New gig heads-ups: none, every gig, gigs with slots for your crews, or gigs from fixers you pick. */
@@ -289,6 +290,7 @@ export const NOTIFY_DEFAULTS: NotifySettings = {
     downtime: true,
     crewInvites: true,
     crewRent: true,
+    bank: true,
     fixerApprovals: true,
     fixerRatings: true,
     approvals: true,
@@ -854,16 +856,105 @@ export type VehicleInput = z.infer<typeof vehicleInput>;
 /** Most a member can put in the crew fund at once. */
 export const MAX_FUND_DONATION = 10_000_000;
 
-/** Putting money in the crew fund, as one of the player's runners in the crew. */
-export const fundInput = z.object({ runnerId: id, amount: z.number().int().min(1).max(MAX_FUND_DONATION) });
-export type FundInput = z.infer<typeof fundInput>;
+/** Putting money in the crew fund, as one of the player's runners in the crew. A runner with bank accounts pays from one of them. */
+export const fundInput = z.object({ runnerId: id, amount: z.number().int().min(1).max(MAX_FUND_DONATION), accountId: id.nullable().default(null) });
+export type FundInput = z.input<typeof fundInput>;
 
-/** A founder taking money out of the crew fund, and what for. */
-export const fundWithdrawInput = z.object({ amount: z.number().int().min(1).max(MAX_FUND_DONATION), note: text(120) });
-export type FundWithdrawInput = z.infer<typeof fundWithdrawInput>;
+/** A founder taking money out of the crew fund, and what for. With a runner, it goes into their primary bank account. */
+export const fundWithdrawInput = z.object({ amount: z.number().int().min(1).max(MAX_FUND_DONATION), note: text(120), toRunnerId: id.nullable().default(null) });
+export type FundWithdrawInput = z.input<typeof fundWithdrawInput>;
 
-/** Paying this month's rent: marked paid, or out of the crew fund. */
-export const rentInput = z.object({ fromFund: z.boolean().default(false) });
+/** Paying this month's rent: marked paid, out of the crew fund, or out of a founder's bank account. */
+export const rentInput = z.object({ fromFund: z.boolean().default(false), accountId: id.nullable().default(null) });
+export type RentInput = z.input<typeof rentInput>;
+
+// Banking: optional, per runner. A runner is in once it holds an account.
+
+/** Most an account opens with, one spend, or one transfer */
+export const MAX_BANK_AMOUNT = 100_000_000;
+export const MAX_BANK_NOTE = 200;
+export const MAX_ACCOUNT_NAME = 40;
+/** Accounts one runner can hold */
+export const MAX_ACCOUNTS = 10;
+/** Runners sharing one account */
+export const MAX_HOLDERS = 10;
+
+export const BANK_ENTRY_KINDS = ['opening', 'gig', 'transferIn', 'transferOut', 'spend', 'crewDonation', 'crewWithdrawal', 'rent', 'admin'] as const;
+export type BankEntryKind = (typeof BANK_ENTRY_KINDS)[number];
+
+const bankAmount = z.number().int().min(1).max(MAX_BANK_AMOUNT);
+
+export const openAccountInput = z.object({ runnerId: id, name: text(MAX_ACCOUNT_NAME), opening: z.number().int().min(0).max(MAX_BANK_AMOUNT) });
+export type OpenAccountInput = z.infer<typeof openAccountInput>;
+export const renameAccountInput = z.object({ name: text(MAX_ACCOUNT_NAME) });
+/** One of the player's runners holding the account (admins: any holder) */
+export const holderInput = z.object({ runnerId: id });
+/** A holder asking another runner to share the account */
+export const bankInviteInput = z.object({ asRunnerId: id, runnerId: id });
+/** Money out, and what for */
+export const spendInput = z.object({ asRunnerId: id, amount: bankAmount, note: text(MAX_BANK_NOTE) });
+export type SpendInput = z.infer<typeof spendInput>;
+/** Admins: money in (positive) or out (negative), and why */
+export const adjustInput = z.object({
+    amount: z.number().int().min(-MAX_BANK_AMOUNT).max(MAX_BANK_AMOUNT).refine((n) => n !== 0, 'More than nothing.'),
+    note: text(MAX_BANK_NOTE),
+});
+export type AdjustInput = z.infer<typeof adjustInput>;
+
+/** Money sent with a chat message: how much, what for, and from which account when the sender banks. */
+export const transferInput = z.object({ amount: bankAmount, note: text(MAX_BANK_NOTE), fromAccountId: id.nullable().default(null) });
+export type TransferInput = z.infer<typeof transferInput>;
+
+export interface BankEntryView {
+    id: string;
+    amount: number;
+    kind: BankEntryKind;
+    note: string | null;
+    by: string | null;
+    /** Unix ms */
+    at: number;
+}
+
+export interface BankAccountView {
+    id: string;
+    name: string;
+    balance: number;
+    closed: boolean;
+    /** Whether it's this runner's primary account */
+    primary: boolean;
+    holders: RunnerCard[];
+    /** Runners asked to share it, still to say */
+    invited: RunnerCard[];
+    /** Newest first */
+    entries: BankEntryView[];
+    /** What's been spent on before, newest first, for suggestions */
+    spentOn: string[];
+}
+
+/** A runner's banking, for their player and admins. No accounts: they're not in. */
+export interface RunnerBankView {
+    runner: RunnerCard;
+    accounts: BankAccountView[];
+    /** Accounts other runners have asked this one to share */
+    invites: { accountId: string; name: string; by: string; holders: RunnerCard[]; at: number }[];
+    /** The crews they're in, and what's in each one's fund */
+    crewFunds: { crewId: string; slug: string; name: string; balance: number }[];
+}
+
+/** The player's runners' accounts in short, for pickers (sending money, the crew fund). */
+export interface BankAccountChoice {
+    id: string;
+    name: string;
+    balance: number;
+    primary: boolean;
+    runnerId: string;
+}
+
+/** Money sent to an NPC fixer, for admins on their profile. */
+export interface FixerTakings {
+    total: number;
+    transfers: { id: string; amount: number; note: string; from: RunnerCard; chatId: string; at: number }[];
+}
 
 export const prisonerInput = z.object({ name: text(80), note: z.string().trim().max(300).default('') });
 export const practiceInput = z.object({ runnerId: id, skills: z.array(z.string()).min(1).max(2) });
@@ -934,6 +1025,16 @@ export const newChatInput = z.object({
 });
 export type NewChatInput = z.infer<typeof newChatInput>;
 
+/** What a card in a message can show: a gig, a runner, or a fixer's profile */
+export const CHAT_CARD_KINDS = ['gig', 'runner', 'fixer'] as const;
+export type ChatCardKind = (typeof CHAT_CARD_KINDS)[number];
+export const MAX_CHAT_CARDS = 3;
+/** A card attached to a message, by the gig's or runner's ID. Shown as it is now, not as it was. */
+export const chatCardRef = z.object({ kind: z.enum(CHAT_CARD_KINDS), id });
+export type ChatCardRef = z.infer<typeof chatCardRef>;
+/** The page a card shows */
+export const cardPath = (c: ChatCardRef) => `/${c.kind}s/${c.id}`;
+
 export const chatMessageInput = z
     .object({
         asRunnerId: id,
@@ -941,11 +1042,16 @@ export const chatMessageInput = z
         imageIds: z.array(id).max(MAX_CHAT_IMAGES).default([]),
         /** One of the server's stickers (ChatExpressions) */
         stickerIds: z.array(z.string().regex(/^\d{15,25}$/)).max(1).default([]),
+        cards: z.array(chatCardRef).max(MAX_CHAT_CARDS).default([]),
+        /** Money sent with it. Direct chats only. */
+        transfer: transferInput.nullable().default(null),
     })
-    .refine((m) => m.body || m.imageIds.length || m.stickerIds.length, 'Say something.');
+    .refine((m) => m.body || m.imageIds.length || m.stickerIds.length || m.cards.length || m.transfer, 'Say something.');
 export type ChatMessageInput = z.infer<typeof chatMessageInput>;
 
-export const editMessageInput = z.object({ body: text(MAX_MESSAGE) });
+/** A message's words, and on a money message what the money was for. */
+export const editMessageInput = z.object({ body: z.string().trim().max(MAX_MESSAGE).default(''), note: text(MAX_BANK_NOTE).optional() });
+export type EditMessageInput = z.infer<typeof editMessageInput>;
 export const renameChatInput = z.object({ name: optionalText(MAX_CHAT_NAME) });
 export const chatNotifyInput = z.object({ on: z.boolean() });
 
@@ -999,6 +1105,8 @@ export interface ChatSummary {
     discordUrl: string | null;
     /** An admin reading players' own chat from All chats: they can read it and delete messages, nothing else */
     overseen: boolean;
+    /** The viewer closed it. It comes back when someone says something. */
+    closed: boolean;
 }
 
 export interface ChatMessageView {
@@ -1011,10 +1119,24 @@ export interface ChatMessageView {
     body: string;
     imageIds: string[];
     stickers: ChatSticker[];
+    cards: ChatCardRef[];
+    /** Money sent with it */
+    transfer: ChatTransferView | null;
     /** Unix ms */
     createdAt: number;
     editedAt: number | null;
     deleted: boolean;
+}
+
+/** Money sent in a chat. Which accounts isn't said, only whether the money moved on each side. */
+export interface ChatTransferView {
+    amount: number;
+    note: string;
+    to: { id: string; handle: string };
+    /** It came out of one of the sender's accounts (or an NPC fixer sent it) */
+    tracked: boolean;
+    /** It went into the recipient's primary account */
+    deposited: boolean;
 }
 
 /** The Discord server's own emoji and stickers, for the web's pickers. */

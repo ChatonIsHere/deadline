@@ -1,4 +1,6 @@
 import { emptyDb, prisma } from '../test-db';
+import { BankService } from '../bank/bank.service';
+import type { LiveService } from '../live/live.service';
 import assert from 'node:assert/strict';
 import { after, beforeEach, describe, it } from 'node:test';
 import type { Client } from 'discord.js';
@@ -58,7 +60,7 @@ describe('HqService', () => {
         const gigs = new GigsService(prisma, members, posts, settings, library, prefs, notify);
         crews = new CrewsService(prisma, members, gigs, notify, library);
         downtime = new DowntimeService(prisma, notify, emoji, { isReady: () => true } as unknown as Client);
-        hq = new HqService(prisma, crews, downtime, library, notify);
+        hq = new HqService(prisma, crews, downtime, library, notify, new BankService(prisma, { toUsers: () => {} } as unknown as LiveService, notify));
         dms = [];
         ids = {};
         await addRunner('a', 'Ace', { living: 'low-1', lifestyle: 'low', downtimeGrantedFor: '2026-11' });
@@ -160,10 +162,10 @@ describe('HqService', () => {
             assert.equal(view.beds, 4);
             await assert.rejects(hq.buy(a, crewId, 'rent-reduction', { level: 3 }, NOV), /already doubled/);
 
-            await assert.rejects(hq.payRent(b, crewId, false, NOV));
-            view = await hq.payRent(a, crewId, false, NOV);
+            await assert.rejects(hq.payRent(b, crewId, { fromFund: false }, NOV));
+            view = await hq.payRent(a, crewId, { fromFund: false }, NOV);
             assert.deepEqual([view.rentPaid, view.payments[0].amount], [true, 1000]);
-            await assert.rejects(hq.payRent(a, crewId, false, NOV), /already paid/);
+            await assert.rejects(hq.payRent(a, crewId, { fromFund: false }, NOV), /already paid/);
             assert.equal((await crews.get(crewId)).rentOverdue, false);
         });
 
@@ -188,12 +190,12 @@ describe('HqService', () => {
             await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 400 }, NOV);
             let view = await hq.donate(a, crewId, { runnerId: ids.Ace, amount: 100 }, NOV);
             assert.deepEqual([view.fund.balance, view.fund.entries.map((e) => [e.amount, e.by])], [500, [[100, 'Ace'], [400, 'Bix']]]);
-            await assert.rejects(hq.payRent(a, crewId, true, NOV), /crew fund has 500eb. The rent is 600eb/);
+            await assert.rejects(hq.payRent(a, crewId, { fromFund: true }, NOV), /crew fund has 500eb. The rent is 600eb/);
             await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 200 }, NOV);
-            await assert.rejects(hq.payRent(b, crewId, true, NOV));
-            view = await hq.payRent(a, crewId, true, NOV);
+            await assert.rejects(hq.payRent(b, crewId, { fromFund: true }, NOV));
+            view = await hq.payRent(a, crewId, { fromFund: true }, NOV);
             assert.deepEqual([view.rentPaid, view.fund.balance, view.fund.entries[0].amount, view.fund.entries[0].note], [true, 100, -600, 'Rent, November']);
-            await assert.rejects(hq.payRent(a, crewId, true, NOV), /already paid/);
+            await assert.rejects(hq.payRent(a, crewId, { fromFund: true }, NOV), /already paid/);
             assert.equal((await hq.view(a, crewId, NOV)).fund.balance, 100);
             // Only founders take money out, and only what's there
             await assert.rejects(hq.withdraw(b, crewId, { amount: 50, note: 'Ammo' }), /Only the/);

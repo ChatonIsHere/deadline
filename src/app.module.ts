@@ -7,6 +7,8 @@ import { AuthGuard } from './auth/auth.guard';
 import { AuthService } from './auth/auth.service';
 import { PrefsService } from './auth/prefs.service';
 import { config } from './config';
+import { BankController } from './bank/bank.controller';
+import { BankService } from './bank/bank.service';
 import { ChatsController } from './chats/chats.controller';
 import { ChatsService } from './chats/chats.service';
 import { CrewsController } from './crews/crews.controller';
@@ -25,6 +27,7 @@ import { PrismaService } from './prisma/prisma.service';
 import { StorageService } from './storage/storage.service';
 import { EmojiService } from './discord/emoji.service';
 import { BotProfileService } from './discord/bot-profile.service';
+import { CardEmbeds } from './discord/card-embeds.service';
 import { ChatInteractions } from './discord/chat.interactions';
 import { ChatRelayService } from './discord/chat-relay.service';
 import { Commands } from './discord/commands';
@@ -57,7 +60,7 @@ import { NewsService } from './news/news.service';
         // Messages, their text and typing are for chats' threads (see botIntents)
         NecordModule.forRootAsync({ useFactory: async () => ({ token: config.DISCORD_TOKEN, intents: await botIntents() }) }),
     ],
-    controllers: [AuthController, AvailabilityController, GigsController, CrewsController, HqController, NetController, OwnNetController, SettingsController, LibraryController, RunnersController, ImagesController, ConfigController, ChatsController, PushController, NewsPicturesController, NewsController],
+    controllers: [AuthController, AvailabilityController, GigsController, CrewsController, HqController, NetController, OwnNetController, SettingsController, LibraryController, RunnersController, ImagesController, ConfigController, ChatsController, BankController, PushController, NewsPicturesController, NewsController],
     providers: [
         LiveService,
         LiveGateway,
@@ -89,7 +92,9 @@ import { NewsService } from './news/news.service';
         NetService,
         LinkPreviewService,
         PushService,
+        BankService,
         ChatsService,
+        CardEmbeds,
         ChatRelayService,
         ChatInteractions,
         NewsService,

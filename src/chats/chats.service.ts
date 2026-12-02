@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, type Runner } from '@prisma/client';
+import { BankService, eb } from '../bank/bank.service';
 import { MembersService } from '../discord/members.service';
 import { LibraryService } from '../library/library.service';
 import { LiveService } from '../live/live.service';
@@ -8,6 +9,7 @@ import { PushService } from '../push/push.service';
 import { SettingsService } from '../settings/settings.service';
 import { type ChatSticker, decodeText, mentionedIds } from '../shared/chat-text';
 import {
+    type ChatCardRef,
     type ChatEvent,
     type ChatMessageInput,
     type ChatMessagePage,
@@ -18,7 +20,10 @@ import {
     MAX_CHAT_RECIPIENTS,
     type Me,
     type NewChatInput,
+    type TransferInput,
 } from '../shared/schemas';
+import { stringList } from '../prisma/json';
+import { isUnposted } from '../shared/permissions';
 
 export const CHAT_INCLUDE = {
     members: { include: { runner: true }, orderBy: [{ joinedAt: 'asc' }, { runner: { handle: 'asc' } }] },
@@ -28,7 +33,11 @@ export const CHAT_INCLUDE = {
 } as const satisfies Prisma.ChatInclude;
 export type ChatRow = Prisma.ChatGetPayload<{ include: typeof CHAT_INCLUDE }>;
 
-const MESSAGE_INCLUDE = { runner: true, images: { orderBy: { position: 'asc' } } } as const satisfies Prisma.ChatMessageInclude;
+const MESSAGE_INCLUDE = {
+    runner: true,
+    images: { orderBy: { position: 'asc' } },
+    transfer: { include: { to: { select: { id: true, handle: true } } } },
+} as const satisfies Prisma.ChatMessageInclude;
 export type MessageRow = Prisma.ChatMessageGetPayload<{ include: typeof MESSAGE_INCLUDE }>;
 
 /** Messages per page of history */
@@ -37,7 +46,13 @@ const PAGE = 50;
 const MAX_GROUP = 25;
 
 /** Who's acting: enough of Me to check what they can do. Discord messages come with the player's Me too. */
-export type Actor = Pick<Me, 'id' | 'isAdmin'>;
+export type Actor = Pick<Me, 'id' | 'isAdmin'> & { name?: string };
+
+/** A message to send. Cards and money are optional extras. */
+export type SendInput = Omit<ChatMessageInput, 'cards' | 'transfer'> & { cards?: ChatCardRef[]; transfer?: TransferInput | null };
+
+/** Chats a player can close (hide from their list) */
+const CLOSABLE = ['direct', 'group'];
 
 /**
  * What the Discord side does when a chat changes. ChatRelayService registers itself here, so
@@ -95,6 +110,9 @@ function visibleWhere(user: Actor): Prisma.ChatWhereInput {
     return { OR: [own, { kind: 'gig' }, { members: { some: { runner: { ownerId: null } } } }] };
 }
 
+/** The same card twice is once. */
+const dedupeCards = (cards: ChatCardRef[]) => cards.filter((c, i) => cards.findIndex((d) => d.kind === c.kind && d.id === c.id) === i);
+
 export const toChatRunner = (r: Runner): ChatRunner => ({
     id: r.id,
     slug: r.slug,
@@ -114,6 +132,11 @@ export const toMessageView = (m: MessageRow): ChatMessageView => ({
     body: m.deletedAt ? '' : m.body,
     imageIds: m.deletedAt ? [] : m.images.map((i) => i.imageId),
     stickers: m.deletedAt ? [] : stickersOf(m.stickers),
+    cards: m.deletedAt ? [] : cardsOf(m.cards),
+    // Money that moved stays on the record, even if the words go
+    transfer: m.transfer
+        ? { amount: m.transfer.amount, note: m.transfer.note, to: m.transfer.to, tracked: !!m.transfer.fromAccountId || isNpc(m.runner), deposited: !!m.transfer.toAccountId }
+        : null,
     createdAt: m.createdAt.getTime(),
     editedAt: m.editedAt?.getTime() ?? null,
     deleted: !!m.deletedAt,
@@ -121,15 +144,22 @@ export const toMessageView = (m: MessageRow): ChatMessageView => ({
 
 /** A message row's stickers. */
 export const stickersOf = (json: Prisma.JsonValue): ChatSticker[] => (Array.isArray(json) ? (json as unknown as ChatSticker[]) : []);
+/** A message row's cards. */
+export const cardsOf = (json: Prisma.JsonValue): ChatCardRef[] => (Array.isArray(json) ? (json as unknown as ChatCardRef[]) : []);
 
 /**
  * One line of a message for previews: its words (mentions as "@Handle", emoji as ":name:"), or
  * that it's a sticker or a picture.
  */
-export function previewOf(m: { body: string; deletedAt: Date | null; images?: unknown[]; stickers?: ChatSticker[] }, handleOf: (runnerId: string) => string | undefined = () => undefined) {
+export function previewOf(
+    m: { body: string; deletedAt: Date | null; images?: unknown[]; stickers?: ChatSticker[]; cards?: ChatCardRef[]; transfer?: { amount: number; note: string } | null },
+    handleOf: (runnerId: string) => string | undefined = () => undefined,
+) {
+    if (m.transfer) return `💸 ${eb(m.transfer.amount)}: ${m.transfer.note}`.slice(0, 140);
     if (m.deletedAt) return 'message deleted';
     const words = decodeText(m.body, handleOf).replace(/\s+/g, ' ').trim().slice(0, 140);
     if (words) return words;
+    if (m.cards?.length) return `🔗 ${m.cards.map((c) => c.kind).join(', ')}`;
     if (m.stickers?.length) return `🏷️ ${m.stickers[0].name}`;
     return m.images?.length ? '📷 picture' : '';
 }
@@ -152,6 +182,7 @@ export class ChatsService {
         private readonly settings: SettingsService,
         private readonly library: LibraryService,
         @Optional() private readonly push?: PushService,
+        @Optional() private readonly bank?: BankService,
     ) {}
 
     attachRelay(relay: ChatRelay) {
@@ -160,9 +191,10 @@ export class ChatsService {
 
     // Reading
 
-    async list(user: Actor, { archived = false } = {}): Promise<ChatSummary[]> {
+    /** The chats someone is in, newest first. Ones they closed only with `closed`. */
+    async list(user: Actor, { archived = false, closed = false } = {}): Promise<ChatSummary[]> {
         const rows = await this.prisma.chat.findMany({
-            where: { AND: [visibleWhere(user), archived ? {} : { archivedAt: null }] },
+            where: { AND: [visibleWhere(user), archived ? {} : { archivedAt: null }, closed ? {} : { hidden: { none: { userId: user.id } } }] },
             include: CHAT_INCLUDE,
             orderBy: { lastMessageAt: 'desc' },
         });
@@ -218,6 +250,15 @@ export class ChatsService {
         await this.visible(user, id);
         if (on) await this.prisma.chatNotify.createMany({ data: [{ chatId: id, userId: user.id }], skipDuplicates: true });
         else await this.prisma.chatNotify.deleteMany({ where: { chatId: id, userId: user.id } });
+        this.live.toUsers([user.id], 'chat', { chatId: id } satisfies ChatEvent);
+    }
+
+    /** Closes a direct or group chat for this person: off their list until someone says something, or they reopen it. */
+    async setClosed(user: Actor, id: string, closed: boolean) {
+        const chat = await this.visible(user, id);
+        if (!CLOSABLE.includes(chat.kind)) throw new BadRequestException(`A ${chat.kind} chat can't be closed.`);
+        if (closed) await this.prisma.chatHidden.createMany({ data: [{ chatId: id, userId: user.id }], skipDuplicates: true });
+        else await this.prisma.chatHidden.deleteMany({ where: { chatId: id, userId: user.id } });
         this.live.toUsers([user.id], 'chat', { chatId: id } satisfies ChatEvent);
     }
 
@@ -297,11 +338,13 @@ export class ChatsService {
     async send(
         user: Actor,
         chatId: string,
-        input: ChatMessageInput,
+        input: SendInput,
         { discordMessageId, sentAt, stickers = [], quiet = false }: { discordMessageId?: string; sentAt?: Date; stickers?: ChatSticker[]; quiet?: boolean } = {},
     ): Promise<ChatMessageView> {
         const chat = await this.visible(user, chatId);
-        if (!input.body && !input.imageIds.length && !stickers.length) throw new BadRequestException('Say something.');
+        const cards = dedupeCards(input.cards ?? []);
+        const transfer = input.transfer ?? null;
+        if (!input.body && !input.imageIds.length && !stickers.length && !cards.length && !transfer) throw new BadRequestException('Say something.');
         const as = speakable(user, chat).find((r) => r.id === input.asRunnerId);
         if (!as) throw new ForbiddenException(isReadOnly(chat) ? 'This chat is read-only.' : "You can't speak as that character here.");
         const imageIds = [...new Set(input.imageIds)];
@@ -310,8 +353,22 @@ export class ChatsService {
             if (images.length !== imageIds.length) throw new BadRequestException('That picture is gone. Upload it again.');
             if (!user.isAdmin && images.some((i) => i.createdBy !== user.id)) throw new ForbiddenException();
         }
+        await this.checkCards(cards);
+
+        // Money: direct chats only, to the other character. An NPC fixer's money comes from nowhere (the GMs');
+        // a runner who banks pays from one of their accounts; one who doesn't just says they sent it.
+        let to: Runner | undefined;
+        let from: { id: string; name: string } | null = null;
+        if (transfer) {
+            if (!this.bank) throw new BadRequestException("Money can't be sent right now.");
+            if (chat.kind !== 'direct') throw new BadRequestException('Money can only be sent in a direct chat.');
+            to = chat.members.find((m) => m.runnerId !== as.id)?.runner;
+            if (!to || to.status !== 'active') throw new BadRequestException('There is nobody here to send it to.');
+            if (!isNpc(as)) from = await this.bank.payingFrom(user, as.id, transfer.fromAccountId);
+        }
 
         const now = new Date();
+        let banked: { id: string; name: string } | null = null;
         const message = await this.prisma.$transaction(async (tx) => {
             const m = await tx.chatMessage.create({
                 data: {
@@ -320,20 +377,40 @@ export class ChatsService {
                     sentBy: user.id,
                     body: input.body,
                     stickers: stickers.slice(0, 3) as unknown as Prisma.InputJsonValue,
+                    cards: cards as unknown as Prisma.InputJsonValue,
                     discordMessageId,
                     createdAt: sentAt,
                     images: { create: imageIds.map((imageId, position) => ({ imageId, position })) },
                 },
-                include: MESSAGE_INCLUDE,
             });
+            if (transfer && to && this.bank) {
+                const t = await tx.bankTransfer.create({ data: { fromRunnerId: as.id, toRunnerId: to.id, amount: transfer.amount, note: transfer.note, fromAccountId: from?.id, chatMessageId: m.id, byUserId: user.id } });
+                const who = { runnerId: as.id, byName: as.handle, byUserId: user.id, transferId: t.id };
+                if (from) await this.bank.debit(tx, from.id, transfer.amount, { kind: 'transferOut', note: `To ${to.handle}: ${transfer.note}`, ...who });
+                // NPC fixers' takings are only kept as the transfer, for admins to see on their profile
+                if (!isNpc(to)) banked = await this.bank.depositPrimary(tx, to.id, transfer.amount, { kind: 'transferIn', note: `From ${as.handle}: ${transfer.note}`, ...who });
+                if (banked) await tx.bankTransfer.update({ where: { id: t.id }, data: { toAccountId: banked.id } });
+            }
             // Caught-up messages can be older than what's there
             if (m.createdAt > chat.lastMessageAt) await tx.chat.update({ where: { id: chatId }, data: { lastMessageAt: m.createdAt } });
             // What you said, you've read
             await tx.chatRead.upsert({ where: { chatId_userId: { chatId, userId: user.id } }, create: { chatId, userId: user.id, lastReadAt: now }, update: { lastReadAt: now } });
+            // Anyone who closed the chat sees it again
+            await tx.chatHidden.deleteMany({ where: { chatId } });
             if (as.ownerId !== user.id) await this.addStaff(chatId, user.id, tx);
-            return m;
+            return tx.chatMessage.findUniqueOrThrow({ where: { id: m.id }, include: MESSAGE_INCLUDE });
         });
         if (imageIds.length) await this.library.refreshUsage(imageIds);
+        if (transfer && to && this.bank) {
+            const bank = this.bank;
+            this.background('tell bank pages', async () => {
+                const accounts = [from?.id, (banked as { id: string } | null)?.id].filter((a): a is string => !!a);
+                const holders = await this.prisma.bankHolder.findMany({ where: { accountId: { in: accounts } }, include: { runner: { select: { ownerId: true } } } });
+                bank.tell(holders.map((h) => h.runner.ownerId));
+            });
+            const got = banked as { id: string; name: string } | null;
+            if (got) bank.told(to, transfer.amount, got.name, as.handle, transfer.note, user.id);
+        }
 
         const view = toMessageView(message);
         const latest = as.ownerId !== user.id && !chat.staff.some((s) => s.userId === user.id) ? await this.row(chatId) : chat;
@@ -344,14 +421,38 @@ export class ChatsService {
         return view;
     }
 
-    /** Your own message, while the chat is open. */
-    async edit(user: Actor, chatId: string, messageId: string, body: string): Promise<ChatMessageView> {
+    /** Checks cards point at things anyone can see: a posted gig, a runner, a fixer. */
+    private async checkCards(cards: ChatCardRef[]) {
+        for (const card of cards) {
+            if (card.kind === 'gig') {
+                const gig = await this.prisma.gig.findUnique({ where: { id: card.id }, select: { status: true } });
+                if (!gig || isUnposted(gig.status)) throw new BadRequestException("That gig isn't on the board.");
+                continue;
+            }
+            const r = await this.prisma.runner.findUnique({ where: { id: card.id } });
+            if (!r) throw new BadRequestException('No such runner.');
+            if (card.kind === 'fixer' && !this.members.isFixerRunner({ role: r.role, extraRoles: stringList(r.extraRoles), ownerId: r.ownerId })) throw new BadRequestException(`${r.handle} isn't a fixer.`);
+        }
+    }
+
+    /** Your own message, while the chat is open. On a money message, what it was for can change too; how much can't. */
+    async edit(user: Actor, chatId: string, messageId: string, body: string, note?: string): Promise<ChatMessageView> {
         const chat = await this.visible(user, chatId);
         const message = await this.message(chatId, messageId);
         if (message.sentBy !== user.id) throw new ForbiddenException('Only your own messages.');
         if (message.deletedAt) throw new BadRequestException('That message was deleted.');
         if (isReadOnly(chat)) throw new ForbiddenException('This chat is read-only.');
-        const updated = await this.prisma.chatMessage.update({ where: { id: messageId }, data: { body, editedAt: new Date() }, include: MESSAGE_INCLUDE });
+        if (!body && !message.images.length && !stickersOf(message.stickers).length && !cardsOf(message.cards).length && !message.transfer) throw new BadRequestException('Say something.');
+        const updated = await this.prisma.$transaction(async (tx) => {
+            if (note && message.transfer && note !== message.transfer.note) {
+                await tx.bankTransfer.update({ where: { id: message.transfer.id }, data: { note } });
+                const from = message.runner.handle;
+                const to = message.transfer.to.handle;
+                await tx.bankEntry.updateMany({ where: { transferId: message.transfer.id, kind: 'transferOut' }, data: { note: `To ${to}: ${note}` } });
+                await tx.bankEntry.updateMany({ where: { transferId: message.transfer.id, kind: 'transferIn' }, data: { note: `From ${from}: ${note}` } });
+            }
+            return tx.chatMessage.update({ where: { id: messageId }, data: { body, editedAt: new Date() }, include: MESSAGE_INCLUDE });
+        });
         const view = toMessageView(updated);
         this.live.toUsers(await this.audience(chat), 'chat', { chatId, message: view } satisfies ChatEvent);
         this.background(`edit message ${messageId}`, () => this.relay?.edited(chat, updated));
@@ -363,6 +464,7 @@ export class ChatsService {
         const chat = await this.readable(user, chatId);
         const message = await this.message(chatId, messageId);
         if (message.sentBy !== user.id && !user.isAdmin) throw new ForbiddenException('Only your own messages.');
+        if (message.transfer) throw new BadRequestException("Money that's been sent stays on the record. Ask for it back.");
         if (message.deletedAt) return toMessageView(message);
         return this.erase(chat, message);
     }
@@ -370,7 +472,8 @@ export class ChatsService {
     /** Someone deleted a message's copy on Discord (a mod, say): it goes on the web too. Our own deletes land here after the fact and change nothing. */
     async deletedOnDiscord(discordMessageId: string) {
         const message = await this.byDiscordMessage(discordMessageId);
-        if (!message || message.deletedAt) return;
+        // Money messages stay: the relay posts them again
+        if (!message || message.deletedAt || message.transfer) return;
         await this.erase(await this.row(message.chatId), { ...message, discordMessageId: null });
     }
 
@@ -380,7 +483,7 @@ export class ChatsService {
         const imageIds = message.images.map((i) => i.imageId);
         const updated = await this.prisma.$transaction(async (tx) => {
             await tx.chatMessageImage.deleteMany({ where: { messageId } });
-            return tx.chatMessage.update({ where: { id: messageId }, data: { body: '', stickers: [], deletedAt: new Date() }, include: MESSAGE_INCLUDE });
+            return tx.chatMessage.update({ where: { id: messageId }, data: { body: '', stickers: [], cards: [], deletedAt: new Date() }, include: MESSAGE_INCLUDE });
         });
         if (imageIds.length) await this.library.refreshUsage(imageIds);
         const view = toMessageView(updated);
@@ -656,7 +759,7 @@ export class ChatsService {
             const me = await this.members.me(userId);
             if (me && canSee(me, chat)) userIds.push(userId);
         }
-        const body = previewOf({ ...message, stickers: stickersOf(message.stickers) }, await this.handles(message.body, chat));
+        const body = previewOf({ ...message, stickers: stickersOf(message.stickers), cards: cardsOf(message.cards) }, await this.handles(message.body, chat));
         await this.push.notify(userIds, { title, body: `${message.runner.handle}: ${body}`, url: `/messages/${chat.id}`, tag: `chat-${chat.id}` });
     }
 
@@ -677,11 +780,13 @@ export class ChatsService {
     private async summaries(user: Actor, rows: ChatRow[]): Promise<ChatSummary[]> {
         if (!rows.length) return [];
         const ids = rows.map((c) => c.id);
-        const [lasts, unread, notify] = await Promise.all([
-            this.prisma.$queryRaw<{ chat_id: string; handle: string; body: string; stickers: Prisma.JsonValue; deleted_at: Date | null; created_at: Date; images: number }[]>`
-                SELECT DISTINCT ON (m.chat_id) m.chat_id, r.handle, m.body, m.stickers, m.deleted_at, m.created_at,
+        const [lasts, unread, notify, hidden] = await Promise.all([
+            this.prisma.$queryRaw<
+                { chat_id: string; handle: string; body: string; stickers: Prisma.JsonValue; cards: Prisma.JsonValue; deleted_at: Date | null; created_at: Date; images: number; amount: number | null; note: string | null }[]
+            >`
+                SELECT DISTINCT ON (m.chat_id) m.chat_id, r.handle, m.body, m.stickers, m.cards, m.deleted_at, m.created_at, t.amount, t.note,
                     (SELECT count(*)::int FROM chat_message_images i WHERE i.message_id = m.id) AS images
-                FROM chat_messages m JOIN runners r ON r.id = m.runner_id
+                FROM chat_messages m JOIN runners r ON r.id = m.runner_id LEFT JOIN bank_transfers t ON t.chat_message_id = m.id
                 WHERE m.chat_id = ANY(${ids}::uuid[])
                 ORDER BY m.chat_id, m.created_at DESC, m.id DESC`,
             this.prisma.$queryRaw<{ chat_id: string; count: number }[]>`
@@ -691,7 +796,9 @@ export class ChatsService {
                     AND (r.last_read_at IS NULL OR m.created_at > r.last_read_at)
                 GROUP BY m.chat_id`,
             this.prisma.chatNotify.findMany({ where: { chatId: { in: ids }, userId: user.id }, select: { chatId: true } }),
+            this.prisma.chatHidden.findMany({ where: { chatId: { in: ids }, userId: user.id }, select: { chatId: true } }),
         ]);
+        const closed = new Set(hidden.map((h) => h.chatId));
         const lastBy = new Map(lasts.map((l) => [l.chat_id, l]));
         const handleOf = await this.handles(lasts.map((l) => l.body).join(' '));
         const unreadBy = new Map(unread.map((u) => [u.chat_id, u.count]));
@@ -714,7 +821,7 @@ export class ChatsService {
                 gigId: chat.gigId,
                 directWith: other?.runnerId ?? null,
                 members: chat.members.map((m) => toChatRunner(m.runner)),
-                last: last ? { handle: last.handle, body: previewOf({ body: last.body, deletedAt: last.deleted_at, images: new Array(last.images), stickers: stickersOf(last.stickers) }, handleOf), at: last.created_at.getTime() } : null,
+                last: last ? { handle: last.handle, body: previewOf({ body: last.body, deletedAt: last.deleted_at, images: new Array(last.images), stickers: stickersOf(last.stickers), cards: cardsOf(last.cards), transfer: last.amount === null ? null : { amount: last.amount, note: last.note ?? '' } }, handleOf), at: last.created_at.getTime() } : null,
                 lastMessageAt: chat.lastMessageAt.getTime(),
                 // Gig chats an admin only watches don't count as unread for them until they've spoken there
                 unread: counts ? (unreadBy.get(chat.id) ?? 0) : 0,
@@ -725,6 +832,7 @@ export class ChatsService {
                 notify: notifying.has(chat.id),
                 discordUrl: chat.threadId && guildId ? `https://discord.com/channels/${guildId}/${chat.threadId}` : null,
                 overseen: !canSee(user, chat),
+                closed: closed.has(chat.id),
             };
         });
     }

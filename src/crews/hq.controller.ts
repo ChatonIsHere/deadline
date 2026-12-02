@@ -19,6 +19,7 @@ import {
     fundWithdrawInput,
     type FundWithdrawInput,
     rentInput,
+    type RentInput,
     type VehicleInput,
 } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
@@ -59,8 +60,8 @@ export class HqController {
     }
 
     @Post('rent')
-    payRent(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(rentInput)) body: { fromFund: boolean }) {
-        return this.hq.payRent(user, id, body.fromFund);
+    payRent(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(rentInput)) body: RentInput) {
+        return this.hq.payRent(user, id, body);
     }
 
     @Post('fund/withdraw')

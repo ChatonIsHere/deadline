@@ -18,7 +18,8 @@ import {
 import { Context, type ContextOf, On, Once } from 'necord';
 import { CacheService } from '../cache/cache.service';
 import { config } from '../config';
-import { type Actor, type ChatRelay, type ChatRow, ChatsService, type MessageRow, speakable, stickersOf } from '../chats/chats.service';
+import { eb } from '../bank/bank.service';
+import { type Actor, cardsOf, type ChatRelay, type ChatRow, ChatsService, type MessageRow, speakable, stickersOf } from '../chats/chats.service';
 import { LibraryService } from '../library/library.service';
 import { LinkPreviewService } from '../link-preview/link-preview.service';
 import { LiveService } from '../live/live.service';
@@ -28,6 +29,7 @@ import { MAX_UPLOAD, plainFile, thumbFile } from '../shared/images';
 import { type ChatExpressions, type ChatLinkCard, MAX_MESSAGE, type Me, type TypingEvent } from '../shared/schemas';
 import { SITE } from './colours';
 import { StorageService } from '../storage/storage.service';
+import { CardEmbeds } from './card-embeds.service';
 import { chatIntroMessage, INTRO_FOOTER } from './chat-messages';
 import { MembersService } from './members.service';
 
@@ -53,6 +55,12 @@ export const pendingKey = (token: string) => `chat-pending:${token}`;
 
 const isGone = (err: unknown) =>
     err instanceof DiscordAPIError && (err.code === RESTJSONErrorCodes.UnknownChannel || err.code === RESTJSONErrorCodes.UnknownMessage || err.code === RESTJSONErrorCodes.UnknownWebhook);
+
+/** Money sent in a chat, as the thread shows it. */
+export function transferEmbed(t: NonNullable<MessageRow['transfer']>) {
+    const banked = t.toAccountId ? `into ${t.to.handle}'s account` : `${t.to.handle} doesn't bank: noted, nothing moved`;
+    return { color: SITE.yellow, title: `💸 ${eb(t.amount)} to ${t.to.handle}`, description: t.note, footer: { text: banked } };
+}
 
 /** Webhook names can't say "discord" or "clyde". */
 export const hookName = (handle: string) => handle.replace(/discord/gi, 'D!scord').replace(/clyde/gi, 'Clyd3').slice(0, MAX_HOOK_NAME) || 'Runner';
@@ -132,6 +140,8 @@ export class ChatRelayService implements ChatRelay {
         private readonly live: LiveService,
         /** Cards for links in messages. Left out in tests that don't need it. */
         @Optional() private readonly previews?: LinkPreviewService,
+        /** Attached gig, runner and fixer cards. Left out in tests that don't need it. */
+        @Optional() private readonly cardEmbeds?: CardEmbeds,
     ) {
         chats.attachRelay(this);
         settings.onSave((next, before) => {
@@ -290,7 +300,7 @@ export class ChatRelayService implements ChatRelay {
                 const file = await this.library.attachment(plainFile(image.imageId));
                 if (file) files.push(file);
             }
-            const { content, users, embeds } = await this.toDiscord(chat, message.body);
+            const { content, users, embeds } = await this.toDiscord(chat, message);
             const stickers = await this.stickerFiles(stickersOf(message.stickers));
             const words = [content, ...stickers.names.map((n) => `*${n}*`)].filter(Boolean).join('\n');
             const sent = await webhook.send({
@@ -320,7 +330,7 @@ export class ChatRelayService implements ChatRelay {
         return this.queue(chat.id, async () => {
             const webhook = await this.webhook();
             if (!webhook || !chat.threadId || !message.discordMessageId) return;
-            const { content, embeds } = await this.toDiscord(chat, message.body);
+            const { content, embeds } = await this.toDiscord(chat, message);
             await webhook.editMessage(message.discordMessageId, { threadId: chat.threadId, content, embeds, allowedMentions: { parse: [] } }).catch((err) => {
                 if (!isGone(err)) throw err;
             });
@@ -503,7 +513,8 @@ export class ChatRelayService implements ChatRelay {
      * else is just named, so nobody gets pulled into a private thread. Links to runners, fixers,
      * crews and gigs get cards in place of Discord's own previews.
      */
-    private async toDiscord(chat: ChatRow, body: string) {
+    private async toDiscord(chat: ChatRow, message: Pick<MessageRow, 'body' | 'cards' | 'transfer'>) {
+        const body = message.body;
         const handleOf = await this.chats.handles(body, chat);
         const owners = new Map(chat.members.map((m) => [m.runnerId, m.runner.ownerId]));
         const users = new Set<string>();
@@ -529,7 +540,11 @@ export class ChatRelayService implements ChatRelay {
                 ...(card.image ? (card.large ? { image: { url: card.image } } : { thumbnail: { url: card.image } }) : {}),
             });
         }
-        return { content, users: [...users], embeds };
+        // Attached cards, as /gig, /runner and /fixer show them, and money sent
+        embeds.push(...((await this.cardEmbeds?.embeds(cardsOf(message.cards))) ?? []));
+        if (message.transfer) embeds.unshift(transferEmbed(message.transfer));
+        // Discord takes 10 embeds a message
+        return { content, users: [...users], embeds: embeds.slice(0, 10) };
     }
 
     /** Cards for the first few links in a message to runners, fixers, crews and gigs. */
@@ -558,11 +573,22 @@ export class ChatRelayService implements ChatRelay {
         return { files, names };
     }
 
-    /** A chat message deleted on Discord (by a mod, say) is deleted on the web too. */
+    /** A chat message deleted on Discord (by a mod, say) is deleted on the web too. Money sent stays on the record: it's posted again. */
     @On('messageDelete')
     async onDelete(@Context() [message]: ContextOf<'messageDelete'>) {
         if (!message.channel.isThread()) return;
-        await this.chats.deletedOnDiscord(message.id).catch((err) => this.logger.warn(`Couldn't follow a deleted message: ${err}`));
+        try {
+            const stored = await this.chats.byDiscordMessage(message.id);
+            if (stored?.transfer && !stored.deletedAt) {
+                await this.chats.setDiscordMessage(stored.id, null);
+                const chat = await this.chats.find(stored.chatId);
+                if (chat) await this.posted(chat, { ...stored, discordMessageId: null }, true);
+                return;
+            }
+            await this.chats.deletedOnDiscord(message.id);
+        } catch (err) {
+            this.logger.warn(`Couldn't follow a deleted message: ${err}`);
+        }
     }
 
     /** Typing in a thread shows on the web, as the character they speak as. */

@@ -191,7 +191,7 @@ export function payoutMessage(gig: GigView, payout: Payout, emoji: EmojiLookup, 
         .setDescription(gig.summary ? cut(gig.summary, 2000) : null)
         .addFields(
             { name: 'Runner', value: payout.handle, inline: true },
-            { name: 'Pay', value: payout.eb ? money(payout.eb, emoji) : '-', inline: true },
+            { name: 'Pay', value: payout.eb ? `${money(payout.eb, emoji)}${payout.banked ? `\ninto ${cut(payout.banked, 60)}` : ''}` : '-', inline: true },
             { name: 'IP', value: String(payout.ip || '-'), inline: true },
             ...(payout.dt ? [{ name: 'DT', value: `+${payout.dt}`, inline: true }] : []),
             ...(payout.hq.length ? [{ name: 'HQ IP', value: cut(payout.hq.join('\n')), inline: true }] : []),

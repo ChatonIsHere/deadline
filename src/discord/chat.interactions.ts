@@ -2,6 +2,7 @@ import { HttpException, Injectable, Logger, UseInterceptors } from '@nestjs/comm
 import { type AutocompleteInteraction, type ChatInputCommandInteraction, LabelBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
 import {
     AutocompleteInterceptor,
+    IntegerOption,
     Button,
     type ButtonContext,
     ComponentParam,
@@ -17,11 +18,12 @@ import {
     StringOption,
     Subcommand,
 } from 'necord';
+import { BankService, eb } from '../bank/bank.service';
 import { CacheService } from '../cache/cache.service';
 import { type Actor, ChatsService, speakable } from '../chats/chats.service';
 import { config } from '../config';
 import { decodeText } from '../shared/chat-text';
-import { MAX_CHAT_NAME, MAX_MESSAGE } from '../shared/schemas';
+import { MAX_BANK_AMOUNT, MAX_BANK_NOTE, MAX_CHAT_NAME, MAX_MESSAGE } from '../shared/schemas';
 import { isUuid } from '../shared/slug';
 import { ChatRelayService, type Pending, pendingKey } from './chat-relay.service';
 import { lineMessage } from './colours';
@@ -55,6 +57,44 @@ class CharacterSuggestions extends AutocompleteInterceptor {
         }
         return interaction.respond(choices.slice(0, 25));
     }
+}
+
+/** Suggestions for /dm pay: the accounts the character you speak as here holds. */
+@Injectable()
+class AccountSuggestions extends AutocompleteInterceptor {
+    constructor(
+        private readonly chats: ChatsService,
+        private readonly relay: ChatRelayService,
+        private readonly bank: BankService,
+    ) {
+        super();
+    }
+
+    async transformOptions(interaction: AutocompleteInteraction) {
+        const typed = String(interaction.options.getFocused(true).value).toLowerCase();
+        const user = await this.relay.actor(interaction.user.id);
+        const chat = interaction.channel?.isThread() ? await this.chats.byThread(interaction.channelId) : null;
+        const as = chat ? await speaker(this.chats, user, chat) : undefined;
+        const accounts = as ? (await this.bank.choices(user)).filter((a) => a.runnerId === as.id && a.name.toLowerCase().includes(typed)) : [];
+        return interaction.respond(accounts.slice(0, 25).map((a) => ({ name: short(`${a.name} (${eb(a.balance)})${a.primary ? ' ★' : ''}`), value: a.id })));
+    }
+}
+
+/** Who someone speaks as in a chat: their only character there, or the one they picked. */
+async function speaker(chats: ChatsService, user: Actor, chat: NonNullable<Awaited<ReturnType<ChatsService['byThread']>>>) {
+    const options = speakable(user, chat);
+    if (options.length === 1) return options[0];
+    const voiced = await chats.voice(chat.id, user.id);
+    return options.find((r) => r.id === voiced);
+}
+
+class PayOptions {
+    @IntegerOption({ name: 'amount', description: 'How much, in eb', required: true, min_value: 1, max_value: MAX_BANK_AMOUNT })
+    amount: number;
+    @StringOption({ name: 'for', description: "What it's for", required: true, max_length: MAX_BANK_NOTE })
+    note: string;
+    @StringOption({ name: 'account', description: 'Which account it comes out of, if your character banks', required: false, autocomplete: true })
+    account?: string;
 }
 
 class NewOptions {
@@ -109,6 +149,7 @@ export class ChatInteractions {
         private readonly chats: ChatsService,
         private readonly relay: ChatRelayService,
         private readonly cache: CacheService,
+        private readonly bank: BankService,
     ) {}
 
     /** Opens your direct chat with someone (or starts a group with several) and links its thread. */
@@ -188,6 +229,26 @@ export class ChatInteractions {
         });
     }
 
+    /** Sends money in a direct chat, as the character you speak as here. */
+    @UseInterceptors(AccountSuggestions)
+    @Subcommand({ name: 'pay', description: 'Send money to the other character in this direct chat' })
+    async pay(@Context() [interaction]: SlashCommandContext, @Options() { amount, note, account }: PayOptions) {
+        await this.run(interaction, async () => {
+            const { user, chat } = await this.here(interaction);
+            if (chat.kind !== 'direct') return 'money can only be sent in a direct chat.';
+            const as = await speaker(this.chats, user, chat);
+            if (!as) return speakable(user, chat).length ? 'pick who you are here first, with `/dm as`.' : "you can't speak in this chat.";
+            let fromAccountId: string | null = null;
+            if (account) {
+                const mine = (await this.bank.choices(user)).filter((a) => a.runnerId === as.id);
+                fromAccountId = (isUuid(account) ? mine.find((a) => a.id === account) : mine.find((a) => a.name.toLowerCase() === account.trim().toLowerCase()))?.id ?? null;
+                if (!fromAccountId) return `**${as.handle}** has no account called "${account}".`;
+            }
+            const message = await this.chats.send(user, chat.id, { asRunnerId: as.id, body: '', imageIds: [], stickerIds: [], transfer: { amount, note: note.trim(), fromAccountId } });
+            return `sent ${eb(amount)} to **${message.transfer?.to.handle}** as **${as.handle}**.`;
+        });
+    }
+
     /** The answer to "speak as which character?": sends the held message, and remembers the pick for this chat. */
     @Button('chat/as/:token/:runner')
     async speakAs(@Context() [interaction]: ButtonContext, @ComponentParam('token') token: string, @ComponentParam('runner') runnerId: string) {
@@ -214,7 +275,7 @@ export class ChatInteractions {
         if (message.sentBy !== interaction.user.id) return interaction.reply({ ...lineMessage(voice.error('you can only edit your own messages.')), flags: MessageFlags.Ephemeral });
         // As it would be typed: "@Handle" and ":name:", turned back when it's saved
         const typed = decodeText(message.body, await this.chats.handles(message.body));
-        const body = new TextInputBuilder().setCustomId('body').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(MAX_MESSAGE).setValue(typed.slice(0, MAX_MESSAGE));
+        const body = new TextInputBuilder().setCustomId('body').setStyle(TextInputStyle.Paragraph).setRequired(!message.transfer).setMaxLength(MAX_MESSAGE).setValue(typed.slice(0, MAX_MESSAGE));
         const modal = new ModalBuilder()
             .setCustomId(`chat/edit/${message.id}`)
             .setTitle(`Edit ${message.runner.handle}'s message`.slice(0, 45))
