@@ -324,6 +324,6 @@ Types get an emoji when one is named `type_<type>`, e.g. `type_heist`. Runner ro
 | `npm test` | Tests. Needs `docker compose up -d`: they use the `deadline_test` database, emptied before each test |
 | `npm run typecheck` | Server and client |
 | `npm run emoji` | Redraws `assets/emoji` from `scripts/draw-emoji.js` |
-| `scripts/test-data.js` | Demo runners, crews and gigs: `check`, `seed` or `remove`. How to run it is at the top of the file |
+| `scripts/test-data.js` | Demo runners, crews, gigs, news, pictures, banking and chats: `check`, `seed`, `extras` (pictures, banking and chats for a site already seeded) or `remove`. How to run it is at the top of the file |
 | `scripts/cpr-items.mjs` | Remakes `client/src/lib/cpr-items.json`, the Cyberpunk RED items the hideout inventory suggests, from the Foundry VTT system's item lists (names, kinds, prices and books only). How to run it is at the top of the file |
 | `npx prisma migrate dev --name <what>` | New migration after changing `prisma/schema.prisma`. The container applies migrations on start (`prisma migrate deploy`). |
