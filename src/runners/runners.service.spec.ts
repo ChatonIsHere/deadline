@@ -1,4 +1,5 @@
 import { emptyDb, prisma, withLimits } from '../test-db';
+import { BankService } from '../bank/bank.service';
 import assert from 'node:assert/strict';
 import { after, beforeEach, describe, it } from 'node:test';
 import { PrefsService } from '../auth/prefs.service';
@@ -58,7 +59,7 @@ describe('RunnersService', () => {
         const prefs = new PrefsService(prisma);
         const notify = new NotifyService(prefs, members, prisma);
         gigs = new GigsService(prisma, members, posts, settings, library, prefs, notify);
-        runners = new RunnersService(prisma, members, settings, library, gigs, new CrewsService(prisma, members, gigs, notify, library), new DowntimeService(prisma, notify, { get: () => '' } as never, {} as never));
+        runners = new RunnersService(prisma, members, settings, library, gigs, new CrewsService(prisma, members, gigs, notify, library), new DowntimeService(prisma, notify, { get: () => '' } as never, {} as never, new BankService(prisma, { toUsers: () => {} } as never, notify)));
     });
 
     after(() => prisma.$disconnect());

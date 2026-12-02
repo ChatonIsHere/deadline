@@ -1,4 +1,5 @@
 import { emptyDb, prisma } from '../test-db';
+import { BankService } from '../bank/bank.service';
 import assert from 'node:assert/strict';
 import { after, beforeEach, describe, it } from 'node:test';
 import { PrefsService } from '../auth/prefs.service';
@@ -94,7 +95,7 @@ describe('ChatsService', () => {
         chats.attachRelay(relay);
         gigs = new GigsService(prisma, members, posts, settings, library, prefs, notify, chats);
         crews = new CrewsService(prisma, members, gigs, notify, library, chats);
-        debrief = new DebriefService(prisma, gigs, posts, notify, new DowntimeService(prisma, notify, { get: () => '' } as never, {} as never), { get: () => '' } as never);
+        debrief = new DebriefService(prisma, gigs, posts, notify, new DowntimeService(prisma, notify, { get: () => '' } as never, {} as never, new BankService(prisma, { toUsers: () => {} } as unknown as LiveService, notify)), { get: () => '' } as never);
         ids = {};
         for (const p of ['a', 'b', 'c']) await addRunner(p, p);
         await addRunner(null, 'npc', 'Fixer');

@@ -2,6 +2,8 @@ import { emptyDb, prisma } from '../test-db';
 import assert from 'node:assert/strict';
 import { after, beforeEach, describe, it } from 'node:test';
 import type { Client } from 'discord.js';
+import { BankService } from '../bank/bank.service';
+import type { LiveService } from '../live/live.service';
 import type { EmojiService } from '../discord/emoji.service';
 import type { NotifyService } from '../discord/notify.service';
 import { previousPeriod } from '../shared/downtime';
@@ -27,6 +29,7 @@ const emoji = { get: () => '' } as unknown as EmojiService;
 
 describe('DowntimeService', () => {
     let downtime: DowntimeService;
+    let bank: BankService;
     let n = 0;
 
     const runner = (ownerId: string | null, data: object = {}) => {
@@ -38,7 +41,8 @@ describe('DowntimeService', () => {
     beforeEach(async () => {
         await emptyDb();
         sent = [];
-        downtime = new DowntimeService(prisma, notify, emoji, { isReady: () => true } as unknown as Client);
+        bank = new BankService(prisma, { toUsers: () => {} } as unknown as LiveService, notify);
+        downtime = new DowntimeService(prisma, notify, emoji, { isReady: () => true } as unknown as Client, bank);
     });
 
     after(() => prisma.$disconnect());
@@ -170,7 +174,7 @@ describe('DowntimeService', () => {
             assert.equal((await view(r.id)).canSkip, true);
             await downtime.skip(a, r.id, undefined, DEC);
             const after = await view(r.id);
-            assert.deepEqual([after.balance, after.canSkip, after.thisMonth], [0, false, { dt: 0, due: 0, humanity: 0, skipped: true, restore: null, moraleSaved: 0 }]);
+            assert.deepEqual([after.balance, after.canSkip, after.thisMonth], [0, false, { dt: 0, due: 0, humanity: 0, skipped: true, restore: null, moraleSaved: 0, bill: null }]);
         });
 
         it('is not offered after a month with a game', async () => {
@@ -271,6 +275,80 @@ describe('DowntimeService', () => {
             await downtime.changeHumanity(admin, r.id, { amount: 70, note: 'Therapy' }, DEC);
             const v = await hview(r.id);
             assert.deepEqual([v.current, kinds(v.entries)], [50, ['change -40 Full borg', 'change 50 Therapy', 'set 0 Set to 40 of 50']]);
+        });
+    });
+
+    describe('living costs from the bank', () => {
+        // The usual runner: Low class for one (1,000eb) and a Low class lifestyle (300eb)
+        const account = async (runnerId: string, opening: number, name = 'Main') => (await bank.open(a, { runnerId, name, opening })).accounts.find((x) => x.name === name)!.id;
+        const owed = async (runnerId: string) => (await bank.forRunner(a, runnerId)).owed;
+        const view = async (runnerId: string) => downtime.view(await prisma.runner.findUniqueOrThrow({ where: { id: runnerId } }), DEC);
+        const field = (handle: string) => sent[0].message.embeds[0].fields.find((f) => f.name === handle)!.value;
+
+        it('come out of the primary account at the month start, once, and the ping says so', async () => {
+            const r = await runner('a');
+            const main = await account(r.id, 2000);
+            await downtime.run(DEC);
+            await downtime.run(DEC);
+            assert.equal(await bank.balance(main), 700);
+            assert.deepEqual(await owed(r.id), []);
+            assert.match(field(r.handle), /1,300eb due \(paid from Main\)/);
+            assert.deepEqual((await view(r.id)).thisMonth?.bill, { paidFrom: 'Main' });
+        });
+
+        it('are owed when the primary account is short, until paid from any of their accounts, once', async () => {
+            const r = await runner('a');
+            const main = await account(r.id, 100);
+            const stash = await account(r.id, 5000, 'Stash');
+            await downtime.run(DEC);
+            assert.equal(await bank.balance(main), 100);
+            assert.deepEqual(await owed(r.id), [{ month: '2026-12', amount: 1300 }]);
+            assert.match(field(r.handle), /Not enough in Main/);
+            assert.deepEqual((await view(r.id)).owed, [{ month: '2026-12', amount: 1300 }]);
+
+            await assert.rejects(downtime.payBill(a, r.id, { month: '2026-12', accountId: main }, DEC), /Main has 100eb/);
+            await assert.rejects(downtime.payBill(person('b'), r.id, { month: '2026-12', accountId: stash }, DEC), /Forbidden/);
+            await assert.rejects(downtime.payBill(a, r.id, { month: '2026-11', accountId: stash }, DEC), /Nothing to pay/);
+            await downtime.payBill(a, r.id, { month: '2026-12', accountId: stash }, DEC);
+            assert.equal(await bank.balance(stash), 3700);
+            assert.deepEqual(await owed(r.id), []);
+            assert.deepEqual((await view(r.id)).thisMonth?.bill, { paidFrom: 'Stash' });
+            await assert.rejects(downtime.payBill(a, r.id, { month: '2026-12', accountId: stash }, DEC), /paid already/);
+        });
+
+        it('come back when the month is skipped, and a skipped month owes nothing', async () => {
+            const paid = await runner('a');
+            const short = await runner('a');
+            const main = await account(paid.id, 2000);
+            await account(short.id, 0);
+            await downtime.run(DEC);
+            assert.match(field(paid.handle), /skip this one and get the money back/);
+            await downtime.skip(a, paid.id, undefined, DEC);
+            await downtime.skip(a, short.id, undefined, DEC);
+            assert.equal(await bank.balance(main), 2000);
+            assert.deepEqual(await owed(short.id), []);
+            assert.equal((await view(paid.id)).thisMonth?.bill, null);
+        });
+
+        it('leave runners who do not bank, or opened an account after their month started, as they were', async () => {
+            const none = await runner('a');
+            const late = await runner('a');
+            await downtime.run(DEC);
+            const main = await account(late.id, 5000);
+            assert.equal(await bank.balance(main), 5000);
+            assert.deepEqual(await owed(late.id), []);
+            assert.doesNotMatch(sent[0].message.embeds[0].fields.map((f) => f.value).join('\n'), /paid from|Not enough/);
+            const v = await view(none.id);
+            assert.equal(v.thisMonth?.bill, null);
+            assert.deepEqual(v.owed, []);
+        });
+
+        it('are nothing when nothing is due', async () => {
+            const r = await runner('a', { living: 'homeless-streets', lifestyle: null });
+            const main = await account(r.id, 50);
+            await downtime.run(DEC);
+            assert.equal(await bank.balance(main), 50);
+            assert.equal((await view(r.id)).thisMonth?.bill, null);
         });
     });
 

@@ -69,8 +69,9 @@ describe('HqService', () => {
         };
         const gigs = new GigsService(prisma, members, posts, settings, library, prefs, notify);
         crews = new CrewsService(prisma, members, gigs, notify, library);
-        downtime = new DowntimeService(prisma, notify, emoji, { isReady: () => true } as unknown as Client);
-        hq = new HqService(prisma, crews, downtime, library, notify, new BankService(prisma, { toUsers: () => {} } as unknown as LiveService, notify));
+        const bank = new BankService(prisma, { toUsers: () => {} } as unknown as LiveService, notify);
+        downtime = new DowntimeService(prisma, notify, emoji, { isReady: () => true } as unknown as Client, bank);
+        hq = new HqService(prisma, crews, downtime, library, notify, bank);
         dms = [];
         ids = {};
         await addRunner('a', 'Ace', { living: 'low-1', lifestyle: 'low', downtimeGrantedFor: '2026-11' });

@@ -225,7 +225,14 @@ export interface MonthlyLine {
     restore?: string | null;
     /** Their Humanity after the month's change, when it's tracked */
     humanityNow?: { current: number; max: number } | null;
+    /** When they bank: their primary account, and whether what's due came out of it */
+    bill?: { accountId: string; account: string; paid: boolean } | null;
 }
+
+/** For a runner who banks: the account what's due came out of, or ''. */
+const paidFrom = (l: MonthlyLine) => (l.bill?.paid ? ` (paid from ${l.bill.account})` : '');
+/** For a runner who banks: a line when their primary account didn't cover what's due, or ''. */
+const unpaidLine = (l: MonthlyLine) => (l.bill && !l.bill.paid ? `\n**Not enough in ${l.bill.account} for that.** Pay it from their bank page.` : '');
 
 /** What a crew Morale Boost did for a character's month, as a line, or ''. */
 const moraleLine = (l: MonthlyLine) => {
@@ -236,7 +243,7 @@ const moraleLine = (l: MonthlyLine) => {
 /** A player's DT and what's due for the new month, a part per character. */
 export function monthlyMessage(period: string, lines: MonthlyLine[], emoji: EmojiLookup, boardUrl: string) {
     const said = voice.monthStart();
-    const fields = lines.slice(0, 25).map((l) => ({ name: l.handle, value: `+${l.dt} DT · ${money(l.due, emoji)} due · humanity ${signed(l.humanity)}${l.humanityNow ? ` (now ${l.humanityNow.current}/${l.humanityNow.max})` : ''}${moraleLine(l)}${l.skippable ? '\n*No game last month, so you can skip this one.*' : ''}` }));
+    const fields = lines.slice(0, 25).map((l) => ({ name: l.handle, value: `+${l.dt} DT · ${money(l.due, emoji)} due${paidFrom(l)} · humanity ${signed(l.humanity)}${l.humanityNow ? ` (now ${l.humanityNow.current}/${l.humanityNow.max})` : ''}${unpaidLine(l)}${moraleLine(l)}${l.skippable ? `\n*No game last month, so you can skip this one${l.bill?.paid ? ' and get the money back' : ''}.*` : ''}` }));
     const embed: APIEmbed = { color: SITE.yellow, title: `Month start // ${periodName(period)}`, description: said.text.replace(/^./, (c) => c.toUpperCase()), fields };
 
     const skips = lines.filter((l) => l.skippable).slice(0, 19);

@@ -752,6 +752,11 @@ model DowntimeEntry {
   restore     Int?
   restoreDice String?      @map("restore_dice")
   moraleSaved Int?         @map("morale_saved")
+  /// Month start only: the runner banked then, so what's due (rent) is paid through the bank
+  billed        Boolean   @default(false)
+  /// The account it was paid from, and when. Unpaid while billed and null.
+  paidAccountId String?   @map("paid_account_id") @db.Uuid
+  paidAt        DateTime? @map("paid_at") @db.Timestamptz(3)
   createdBy   String?      @map("created_by")
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -1130,6 +1135,8 @@ enum BankEntryKind {
   rent
   /// An admin's correction
   admin
+  /// A month's living costs (rent and lifestyle), and money back when the month is skipped
+  bills
 
   @@map("bank_entry_kind")
 }

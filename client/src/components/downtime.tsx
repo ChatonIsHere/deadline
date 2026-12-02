@@ -43,6 +43,7 @@ export function DowntimePanel({ runner }: { runner: RunnerView }) {
                                     <span className="inline-flex items-center gap-1">
                                         <Money amount={d.thisMonth.due} /> due
                                     </span>
+                                    {d.thisMonth.bill?.paidFrom && <span className="text-muted-foreground">paid from {d.thisMonth.bill.paidFrom}</span>}
                                     <span>humanity {signed(d.thisMonth.humanity)}</span>
                                     {d.thisMonth.moraleSaved > 0 && <span className="text-muted-foreground">crew Morale Boost: {d.thisMonth.moraleSaved}eb off Lifestyle</span>}
                                     {d.thisMonth.restore && (
@@ -55,6 +56,12 @@ export function DowntimePanel({ runner }: { runner: RunnerView }) {
                         </p>
                     )}
                 </div>
+
+                {d.owed.length > 0 && (
+                    <Link to={`/runners/${runner.slug}/bank`} role="alert" className="cut block bg-destructive px-4 py-2 font-display text-sm tracking-wider text-destructive-foreground uppercase [--cut:10px] hover:bg-destructive/85">
+                        Living costs due for {d.owed.map((b) => periodName(b.month)).join(', ')}. Pay from the bank →
+                    </Link>
+                )}
 
                 {!d.living && !d.lifestyle ? (
                     <Say>
@@ -76,7 +83,7 @@ export function DowntimePanel({ runner }: { runner: RunnerView }) {
                             variant="default"
                             label="Skip this month"
                             title="Skip this month?"
-                            description="No game last month, so you can. You lose this month's DT and humanity change, and owe nothing."
+                            description={`No game last month, so you can. You lose this month's DT and humanity change, and owe nothing.${d.thisMonth?.bill?.paidFrom ? ` What came out of ${d.thisMonth.bill.paidFrom} for it goes back.` : ''}`}
                             onConfirm={() => skip.mutate()}
                         />
                         <p className="text-xs text-muted-foreground">no game last month, so this one's optional.</p>

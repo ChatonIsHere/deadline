@@ -281,6 +281,7 @@ function BankButton({ runner }: { runner: RunnerView }) {
                 Bank{' '}
                 {open.length ? <span className="text-primary">{open.reduce((sum, a) => sum + a.balance, 0).toLocaleString('en-GB')}eb</span> : <span className="text-muted-foreground">open an account</span>}
                 {waiting > 0 && <span className="text-accent">· {waiting} invite{waiting === 1 ? '' : 's'}</span>}
+                {!!bank?.owed.length && <span className="text-destructive">· bills due</span>}
             </Link>
         </Button>
     );

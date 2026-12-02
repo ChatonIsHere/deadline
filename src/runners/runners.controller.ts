@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { MembersService } from '../discord/members.service';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
-import { downtimeInput, type DowntimeInput, humanityChangeInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
+import { downtimeInput, type DowntimeInput, humanityChangeInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { HqService } from '../crews/hq.service';
 import { DowntimeService } from './downtime.service';
@@ -97,6 +97,13 @@ export class RunnersController {
     @HttpCode(204)
     restoreHumanity(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(humanityRestoreInput)) body: { amount: number }) {
         return this.downtime.restoreHumanity(user, id, body.amount);
+    }
+
+    /** Paying a month's living costs from one of the runner's accounts, when the month start couldn't. */
+    @Post('runners/:id/downtime/bills')
+    @HttpCode(204)
+    payBill(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(payBillInput)) body: PayBillInput) {
+        return this.downtime.payBill(user, id, body);
     }
 
     /** Skipping this month after not playing last month. */

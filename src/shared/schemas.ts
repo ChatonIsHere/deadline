@@ -520,8 +520,14 @@ export interface DowntimeView extends LivingChoice {
     /** What their current living situation and lifestyle add up to. */
     totals: Totals;
     balance: number;
-    /** What this month's start paid and asked for, once it has. `restore`: the Humanity roll a crew Morale Boost gives them to make. */
-    thisMonth: { dt: number; due: number; humanity: number; skipped: boolean; restore: string | null; moraleSaved: number } | null;
+    /**
+     * What this month's start paid and asked for, once it has. `restore`: the Humanity roll a crew
+     * Morale Boost gives them to make. `bill`: when they banked then, what's due goes through the
+     * bank, and `paidFrom` is the account it came out of (null until it's paid).
+     */
+    thisMonth: { dt: number; due: number; humanity: number; skipped: boolean; restore: string | null; moraleSaved: number; bill: { paidFrom: string | null } | null } | null;
+    /** Months of living costs still to pay from the bank, oldest first */
+    owed: OwedBill[];
     canSkip: boolean;
     /** This month's, newest first. */
     entries: { id: string; amount: number; kind: 'monthly' | 'gig' | 'spend' | 'admin'; note: string | null; at: number }[];
@@ -879,7 +885,7 @@ export const MAX_ACCOUNTS = 10;
 /** Runners sharing one account */
 export const MAX_HOLDERS = 10;
 
-export const BANK_ENTRY_KINDS = ['opening', 'gig', 'transferIn', 'transferOut', 'spend', 'crewDonation', 'crewWithdrawal', 'rent', 'admin'] as const;
+export const BANK_ENTRY_KINDS = ['opening', 'gig', 'transferIn', 'transferOut', 'spend', 'crewDonation', 'crewWithdrawal', 'rent', 'admin', 'bills'] as const;
 export type BankEntryKind = (typeof BANK_ENTRY_KINDS)[number];
 
 const bankAmount = z.number().int().min(1).max(MAX_BANK_AMOUNT);
@@ -900,6 +906,16 @@ export const adjustInput = z.object({
     note: text(MAX_BANK_NOTE),
 });
 export type AdjustInput = z.infer<typeof adjustInput>;
+
+/** Paying a month's living costs, which the month start couldn't take, from one of the runner's accounts */
+export const payBillInput = z.object({ month: z.string().regex(/^\d{4}-\d{2}$/), accountId: id });
+export type PayBillInput = z.infer<typeof payBillInput>;
+
+/** A month of living costs a runner who banks hasn't paid: the month start's primary account didn't cover it. */
+export interface OwedBill {
+    month: string;
+    amount: number;
+}
 
 /** Money sent with a chat message: how much, what for, and from which account when the sender banks. */
 export const transferInput = z.object({ amount: bankAmount, note: text(MAX_BANK_NOTE), fromAccountId: id.nullable().default(null) });
@@ -939,6 +955,8 @@ export interface RunnerBankView {
     invites: { accountId: string; name: string; by: string; holders: RunnerCard[]; at: number }[];
     /** The crews they're in, and what's in each one's fund */
     crewFunds: { crewId: string; slug: string; name: string; balance: number }[];
+    /** Months of living costs still to pay, oldest first */
+    owed: OwedBill[];
 }
 
 /** The player's runners' accounts in short, for pickers (sending money, the crew fund). */

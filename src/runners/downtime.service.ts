@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import { Cron } from '@nestjs/schedule';
 import type { Runner } from '@prisma/client';
 import { Client } from 'discord.js';
+import { BankService, owedBills } from '../bank/bank.service';
 import { config } from '../config';
 import { EmojiService } from '../discord/emoji.service';
 import { type LeftoverLine, monthEndMessage, type MonthlyLine, monthlyMessage } from '../discord/gig-embed';
@@ -10,14 +11,17 @@ import { voice } from '../discord/voice';
 import type { Db, Tx } from '../prisma/prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { perksFor, perksOf, type RunnerPerks } from '../crews/hq-perks';
-import { type CrewHomeChoice, DEFAULT_TZ, hasLiving, type CustomLiving, lifestyleCost, type LivingChoice, periodAt, previousPeriod, signed, totals } from '../shared/downtime';
+import { type CrewHomeChoice, DEFAULT_TZ, hasLiving, type CustomLiving, lifestyleCost, type LivingChoice, periodAt, periodName, previousPeriod, signed, totals } from '../shared/downtime';
 import { MORALE_SAVING, moraleRestore } from '../shared/hq';
 import { applyHumanity, restoreMax } from '../shared/humanity';
-import type { DowntimeInput, DowntimeView, HumanityChangeInput, HumanitySetInput, HumanityView, Me } from '../shared/schemas';
+import type { DowntimeInput, DowntimeView, HumanityChangeInput, HumanitySetInput, HumanityView, Me, PayBillInput } from '../shared/schemas';
 
 /** A runner row as the living tables read it. */
 /** How long before the month turns over players are warned about DT they haven't used. */
 const WARN_AHEAD = 24 * 3_600_000;
+
+/** A month's living costs, as the bank shows them. */
+const billNote = (month: string) => `Living costs, ${periodName(month)}`;
 
 const choiceOf = (r: Pick<Runner, 'living' | 'lifestyle' | 'customLiving'>, crewHome: CrewHomeChoice | null = null): LivingChoice => ({
     living: r.living,
@@ -40,6 +44,7 @@ export class DowntimeService {
         private readonly notify: NotifyService,
         private readonly emoji: EmojiService,
         @Inject(Client) private readonly client: Client,
+        private readonly bank: BankService,
     ) {}
 
     /** Months turn over at noon local, so it's checked often. Waits for Discord, or the pings would be lost. */
@@ -99,6 +104,12 @@ export class DowntimeService {
         for (const [userId, group] of lines) {
             await this.notify.send('downtime', [userId], monthlyMessage(group.period, group.lines, this.emoji.get, config.PUBLIC_URL)).catch((err) => this.logger.error(`Couldn't ping ${userId}: ${err}`));
         }
+        // Bank pages that changed: money out, or a bill to pay
+        const billed = [...lines.entries()].filter(([, g]) => g.lines.some((l) => l.bill));
+        if (billed.length) {
+            const accounts = billed.flatMap(([, g]) => g.lines.flatMap((l) => (l.bill?.paid ? [l.bill.accountId] : [])));
+            await this.bank.tellHolders([...new Set(accounts)], billed.map(([userId]) => userId));
+        }
     }
 
     /**
@@ -146,8 +157,23 @@ export class DowntimeService {
             // The board doesn't roll dice: it says what to roll, and the player rolls it
             const restore = perks.morale === null ? null : moraleRestore(perks.morale);
             const skippable = r.lastGigMonth !== previousPeriod(period);
+            // A runner who banks pays it from their primary account, when that covers it
+            const bill = due > 0 ? await this.billFor(tx, r, period, due) : null;
             await tx.downtimeEntry.create({
-                data: { runnerId: r.id, month: period, amount: dtMonth, kind: 'monthly', rent: due, humanity, skippable, moraleSaved: moraleSaved || null, restoreDice: restore },
+                data: {
+                    runnerId: r.id,
+                    month: period,
+                    amount: dtMonth,
+                    kind: 'monthly',
+                    rent: due,
+                    humanity,
+                    skippable,
+                    moraleSaved: moraleSaved || null,
+                    restoreDice: restore,
+                    billed: !!bill,
+                    paidAccountId: bill?.paid ? bill.accountId : null,
+                    paidAt: bill?.paid ? new Date() : null,
+                },
             });
             // Tracked Humanity moves with where and how they live, never past their maximum
             let humanityNow: MonthlyLine['humanityNow'] = null;
@@ -155,8 +181,41 @@ export class DowntimeService {
                 const next = humanity ? await this.applyMonthly(tx, r.id, r.humanity, r.humanityMax, humanity, period) : r.humanity;
                 humanityNow = { current: next, max: r.humanityMax };
             }
-            return { runnerId: r.id, handle: r.handle, dt: dtMonth, due, humanity, skippable, period, moraleSaved, restore, humanityNow };
+            return { runnerId: r.id, handle: r.handle, dt: dtMonth, due, humanity, skippable, period, moraleSaved, restore, humanityNow, bill };
         });
+    }
+
+    /**
+     * A month's living costs, for a runner who banks: out of their primary account if it covers
+     * them. If it doesn't, they're owed until paid from the bank page. Null when they don't bank,
+     * and nothing changes for them.
+     */
+    private async billFor(tx: Tx, r: Runner, period: string, due: number): Promise<NonNullable<MonthlyLine['bill']> | null> {
+        const primary = await tx.bankHolder.findFirst({ where: { runnerId: r.id, primary: true, account: { closedAt: null } }, include: { account: true } });
+        if (!primary) return null;
+        await this.bank.lockAccount(tx, primary.accountId);
+        const paid = (await this.bank.balance(primary.accountId, tx)) >= due;
+        if (paid) await this.bank.debit(tx, primary.accountId, due, { kind: 'bills', note: billNote(period), runnerId: r.id, byName: r.handle });
+        return { accountId: primary.accountId, account: primary.account.name, paid };
+    }
+
+    /**
+     * Pays a month's living costs that the month start couldn't, from one of the runner's
+     * accounts. Their player or an admin. Earlier months stay owed until they're paid.
+     */
+    async payBill(user: Me, runnerId: string, { month, accountId }: PayBillInput, now = Date.now()) {
+        const paidFrom = await this.prisma.$transaction(async (tx) => {
+            const { runner } = await this.open(tx, user, runnerId, now);
+            const monthly = await tx.downtimeEntry.findFirst({ where: { runnerId, month, kind: 'monthly', billed: true } });
+            if (!monthly?.rent) throw new BadRequestException(`Nothing to pay for ${periodName(month)}.`);
+            if (monthly.paidAt) throw new ConflictException(`${periodName(month)} is paid already.`);
+            const account = await this.bank.payingFrom(user, runnerId, accountId, tx);
+            if (!account) throw new BadRequestException('Pick which account it comes out of.');
+            await this.bank.debit(tx, account.id, monthly.rent, { kind: 'bills', note: billNote(month), runnerId, byName: runner.handle, byUserId: user.id });
+            await tx.downtimeEntry.update({ where: { id: monthly.id }, data: { paidAccountId: account.id, paidAt: new Date(now) } });
+            return account.id;
+        });
+        await this.bank.tellHolders([paidFrom], [user.id]);
     }
 
     /** DT for finishing a gig, in the transaction that completes it. Counts as having played that month. */
@@ -182,6 +241,7 @@ export class DowntimeService {
         const entries = await this.prisma.downtimeEntry.findMany({ where: { runnerId: r.id, month }, orderBy: { createdAt: 'desc' } });
         const monthly = entries.find((e) => e.kind === 'monthly');
         const choice = choiceOf(r, perksFor(await perksOf(this.prisma, [r]), r.id).crewHome);
+        const paidFrom = monthly?.paidAccountId ? ((await this.prisma.bankAccount.findUnique({ where: { id: monthly.paidAccountId }, select: { name: true } }))?.name ?? 'an account') : null;
         return {
             month,
             ...choice,
@@ -196,8 +256,10 @@ export class DowntimeService {
                       skipped: !!monthly.note,
                       restore: monthly.restoreDice,
                       moraleSaved: monthly.moraleSaved ?? 0,
+                      bill: monthly.billed && monthly.rent ? { paidFrom } : null,
                   }
                 : null,
+            owed: await owedBills(this.prisma, r.id),
             canSkip: !!monthly?.skippable && !entries.some((e) => e.kind === 'spend'),
             entries: entries.map((e) => ({ id: e.id, amount: e.amount, kind: e.kind, note: e.note, at: e.createdAt.getTime() })),
         };
@@ -238,13 +300,28 @@ export class DowntimeService {
      * is the month a DM's button was for, so an old button can't skip a new month.
      */
     async skip(user: Pick<Me, 'id' | 'isAdmin'>, runnerId: string, forMonth?: string, now = Date.now()): Promise<{ handle: string; month: string }> {
-        return this.prisma.$transaction(async (tx) => {
+        const done = await this.prisma.$transaction(async (tx) => {
             const { runner, month } = await this.open(tx, user, runnerId, now);
             if (forMonth && forMonth !== month) throw new BadRequestException(voice.dtMonthOver);
             const monthly = await tx.downtimeEntry.findFirst({ where: { runnerId, month, kind: 'monthly', skippable: true } });
             if (!monthly) throw new BadRequestException(voice.dtNothingToSkip);
             if (await tx.downtimeEntry.count({ where: { runnerId, month, kind: 'spend' } })) throw new BadRequestException(voice.dtAlreadySpent);
-            await tx.downtimeEntry.update({ where: { id: monthly.id }, data: { amount: 0, rent: 0, humanity: 0, restore: null, restoreDice: null, moraleSaved: null, skippable: false, note: 'Skipped: no game last month', createdBy: user.id } });
+            await tx.downtimeEntry.update({
+                where: { id: monthly.id },
+                data: { amount: 0, rent: 0, humanity: 0, restore: null, restoreDice: null, moraleSaved: null, skippable: false, paidAccountId: null, paidAt: null, note: 'Skipped: no game last month', createdBy: user.id },
+            });
+            // Living costs already paid for it come back: to the account they came from while it's open, or the primary one
+            let refunded: string | null = null;
+            if (monthly.paidAccountId && monthly.rent) {
+                const entry = { kind: 'bills' as const, note: `${billNote(month)}, back for skipping`, runnerId, byName: runner.handle, byUserId: user.id };
+                const from = await tx.bankAccount.findUnique({ where: { id: monthly.paidAccountId } });
+                if (from && !from.closedAt) {
+                    await tx.bankEntry.create({ data: { accountId: from.id, amount: monthly.rent, ...entry } });
+                    refunded = from.id;
+                } else {
+                    refunded = (await this.bank.depositPrimary(tx, runnerId, monthly.rent, entry))?.id ?? null;
+                }
+            }
             // The month's Humanity change, and any crew roll recorded, go with it
             const changes = await tx.humanityEntry.findMany({ where: { runnerId, month, kind: { in: ['monthly', 'crew'] } } });
             if (changes.length && runner.humanity !== null && runner.humanityMax !== null) {
@@ -252,8 +329,11 @@ export class DowntimeService {
                 await tx.runner.update({ where: { id: runnerId }, data: { humanity: undone } });
                 await tx.humanityEntry.deleteMany({ where: { id: { in: changes.map((c) => c.id) } } });
             }
-            return { handle: runner.handle, month };
+            return { handle: runner.handle, month, ownerId: runner.ownerId, refunded };
         });
+        // A bill to pay is gone, or money came back
+        await this.bank.tellHolders(done.refunded ? [done.refunded] : [], [done.ownerId]);
+        return { handle: done.handle, month: done.month };
     }
 
     // Humanity: their player sets it and records changes; living moves it each month

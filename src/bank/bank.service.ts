@@ -15,6 +15,7 @@ import {
     MAX_HOLDERS,
     type Me,
     type OpenAccountInput,
+    type OwedBill,
     type RunnerCard,
     type RunnerBankView,
     type SpendInput,
@@ -55,6 +56,15 @@ const toCard = (r: Runner): RunnerCard => ({
 
 export const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
+/**
+ * Months of living costs a runner who banks hasn't paid, oldest first: the month start's primary
+ * account didn't cover them. A skipped month owes nothing.
+ */
+export async function owedBills(db: Db, runnerId: string): Promise<OwedBill[]> {
+    const rows = await db.downtimeEntry.findMany({ where: { runnerId, kind: 'monthly', billed: true, paidAt: null, rent: { gt: 0 } }, orderBy: { month: 'asc' } });
+    return rows.map((r) => ({ month: r.month, amount: r.rent ?? 0 }));
+}
+
 const ACCOUNT_INCLUDE = {
     holders: { include: { runner: true }, orderBy: { addedAt: 'asc' } },
     invites: { include: { runner: true }, orderBy: { createdAt: 'asc' } },
@@ -83,10 +93,11 @@ export class BankService {
     async forRunner(user: Actor, runnerId: string): Promise<RunnerBankView> {
         const runner = await this.runner(runnerId);
         if (!user.isAdmin && runner.ownerId !== user.id) throw new NotFoundException('No such runner.');
-        const [held, invites, crews] = await Promise.all([
+        const [held, invites, crews, owed] = await Promise.all([
             this.prisma.bankHolder.findMany({ where: { runnerId }, include: { account: { include: ACCOUNT_INCLUDE } }, orderBy: { addedAt: 'asc' } }),
             this.prisma.bankInvite.findMany({ where: { runnerId, account: { closedAt: null } }, include: { account: { include: ACCOUNT_INCLUDE } }, orderBy: { createdAt: 'asc' } }),
             this.prisma.crewMember.findMany({ where: { runnerId }, include: { crew: { select: { id: true, slug: true, name: true } } } }),
+            owedBills(this.prisma, runnerId),
         ]);
         const accountIds = held.map((h) => h.accountId);
         const [balances, entries, spent, funds] = await Promise.all([
@@ -127,6 +138,7 @@ export class BankService {
             accounts,
             invites: invites.map((i) => ({ accountId: i.accountId, name: i.account.name, by: i.invitedByName, holders: i.account.holders.map((x) => toCard(x.runner)), at: i.createdAt.getTime() })),
             crewFunds: crews.map((c) => ({ crewId: c.crew.id, slug: c.crew.slug, name: c.crew.name, balance: fundBy.get(c.crewId) ?? 0 })).sort((a, b) => a.name.localeCompare(b.name)),
+            owed,
         };
     }
 
@@ -350,6 +362,12 @@ export class BankService {
     tell(userIds: (string | null | undefined)[]) {
         const ids = [...new Set(userIds.filter((id): id is string => !!id))];
         if (ids.length) this.live.toUsers(ids, 'bank', {});
+    }
+
+    /** Tells the players of everyone holding these accounts that their bank pages changed. */
+    async tellHolders(accountIds: string[], alsoUserIds: (string | null | undefined)[] = []) {
+        const holders = accountIds.length ? await this.prisma.bankHolder.findMany({ where: { accountId: { in: accountIds } }, select: { runner: { select: { ownerId: true } } } }) : [];
+        this.tell([...alsoUserIds, ...holders.map((h) => h.runner.ownerId)]);
     }
 
     /** Money landed in someone's account from somewhere else: they hear, if they want to. */

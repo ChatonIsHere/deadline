@@ -1,3 +1,4 @@
+import { periodName } from '@shared/downtime';
 import { type BankAccountView, type BankEntryKind, MAX_ACCOUNT_NAME, MAX_BANK_AMOUNT, MAX_BANK_NOTE, type RunnerBankView, type RunnerCard } from '@shared/schemas';
 import { Star } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
@@ -25,6 +26,7 @@ const KIND_LABEL: Record<BankEntryKind, string> = {
     crewWithdrawal: 'From a crew fund',
     rent: 'HQ rent',
     admin: 'Admin correction',
+    bills: 'Living costs',
 };
 
 /** Signed, with thousands: +1,200eb, −300eb */
@@ -70,6 +72,8 @@ export function RunnerBankPage() {
                 </p>
             )}
 
+            {bank.owed.length > 0 && <OwedBills bank={bank} accounts={open} />}
+
             {bank.invites.length > 0 && <Invites bank={bank} />}
 
             {!open.length && !closed.length && (
@@ -113,6 +117,47 @@ export function RunnerBankPage() {
                 </details>
             )}
         </div>
+    );
+}
+
+/**
+ * Months of living costs the month start couldn't take from the starred account, to pay from
+ * any of the runner's accounts. Earlier months stay due until they're paid.
+ */
+function OwedBills({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountView[] }) {
+    const [picked, setPicked] = useState('');
+    const from = accounts.find((a) => a.id === picked) ?? accounts.find((a) => a.primary) ?? accounts[0];
+    const pay = useAction((month: string) => api(`/api/runners/${bank.runner.id}/downtime/bills`, 'POST', { month, accountId: from?.id }), 'paid.');
+    return (
+        <Card role="alert" className="max-w-2xl space-y-3 [--frame:var(--color-destructive)]">
+            <CardTitle help="rent and lifestyle, each month. it comes out of the starred account at the month start when that has enough. skipping a month owes nothing.">Living costs due</CardTitle>
+            <ul className="space-y-2">
+                {bank.owed.map((b) => (
+                    <li key={b.month} className="flex flex-wrap items-center gap-3">
+                        <span className="min-w-0 flex-1 text-sm">{periodName(b.month)}</span>
+                        <Money amount={b.amount} />
+                        <Button size="sm" onClick={() => pay.mutate(b.month)} disabled={!from || from.balance < b.amount || pay.isPending}>
+                            Pay
+                        </Button>
+                    </li>
+                ))}
+            </ul>
+            {accounts.length > 1 && from && (
+                <div>
+                    <Label>Pay from</Label>
+                    <Select value={from.id} onChange={setPicked} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: `${a.balance.toLocaleString('en-GB')}eb` }))} />
+                </div>
+            )}
+            {!from ? (
+                <Say>no open account to pay from. open one below.</Say>
+            ) : (
+                bank.owed.some((b) => b.amount > from.balance) && (
+                    <p className="text-xs text-muted-foreground">
+                        {from.name} has {from.balance.toLocaleString('en-GB')}eb.
+                    </p>
+                )
+            )}
+        </Card>
     );
 }
 

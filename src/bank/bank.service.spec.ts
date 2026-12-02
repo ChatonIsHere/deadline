@@ -89,7 +89,7 @@ describe('BankService', () => {
         chats.attachRelay(relay);
         gigs = new GigsService(prisma, members, posts, settings, library, prefs, notify, chats);
         crews = new CrewsService(prisma, members, gigs, notify, library, chats);
-        const downtime = new DowntimeService(prisma, notify, { get: () => '' } as never, {} as never);
+        const downtime = new DowntimeService(prisma, notify, { get: () => '' } as never, {} as never, bank);
         hq = new HqService(prisma, crews, downtime, library, notify, bank);
         debrief = new DebriefService(prisma, gigs, posts, notify, downtime, { get: () => '' } as never, bank);
         ids = {};

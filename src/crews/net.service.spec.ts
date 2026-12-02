@@ -47,8 +47,9 @@ describe('NetService', () => {
         const notify = new NotifyService(prefs, members, prisma);
         const gigs = new GigsService(prisma, members, posts, settings, library, prefs, notify);
         crews = new CrewsService(prisma, members, gigs, notify, library);
-        const downtime = new DowntimeService(prisma, notify, emoji, { isReady: () => true } as unknown as Client);
-        net = new NetService(prisma, crews, new HqService(prisma, crews, downtime, library, notify, new BankService(prisma, { toUsers: () => {} } as unknown as LiveService, notify)));
+        const bank = new BankService(prisma, { toUsers: () => {} } as unknown as LiveService, notify);
+        const downtime = new DowntimeService(prisma, notify, emoji, { isReady: () => true } as unknown as Client, bank);
+        net = new NetService(prisma, crews, new HqService(prisma, crews, downtime, library, notify, bank));
         ids = {};
         await addRunner('a', 'Ace');
         await addRunner('b', 'Bix', 'Netrunner');
