@@ -14,7 +14,7 @@ import { type LinkPreview, plainText } from './tags';
 /** The site's own preview, for any page that isn't a record's: who DEADLINE is, in Night City. Discord shows about four lines. */
 const TITLE = 'DEADLINE // Decentralised Edgerunner Utility';
 const DESCRIPTION =
-    "No corp servers. No backdoors. DEADLINE runs on a mesh of street nodes across Night City: find jobs, keep your fixers a ping away, run your crew, and move eddies between accounts before anyone asks questions. Jack in. Get paid. Don't miss the deadline.";
+    "No names. No logs. No corp servers. DEADLINE routes through a mesh of anonymous street nodes across Night City, encrypted end to end and wiped when you jack out. Find jobs, ping your fixers, run your crew and move eddies untraced. Nobody knows who you are. Just don't miss the deadline.";
 const STATUS_LABEL = { open: 'Open', closed: 'Closed', completed: 'Completed', cancelled: 'Cancelled' } as Record<string, string>;
 /** Discord shows a few lines of a description, so the brief only needs to set the scene. */
 const BRIEF_LENGTH = 200;
