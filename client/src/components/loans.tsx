@@ -1,4 +1,4 @@
-import { type BankAccountView, LOAN_REPAYMENTS, type LoanPoolInput, type LoanPoolView, type LoanRepayment, type LoanView, MAX_BANK_AMOUNT, MAX_BANK_NOTE, type RunnerBankView, type RunnerCard } from '@shared/schemas';
+import { type BankAccountView, LOAN_INTEREST_STYLES, LOAN_REPAYMENTS, type LoanInterestStyle, type LoanPoolInput, type LoanPoolView, type LoanRepayment, type LoanView, MAX_BANK_AMOUNT, MAX_BANK_NOTE, type RunnerBankView, type RunnerCard } from '@shared/schemas';
 import { useState } from 'react';
 import { ConfirmButton, Money } from '@/components/common';
 import { RunnerChip } from '@/components/runner';
@@ -16,8 +16,15 @@ const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const whole = (s: string, min = 1) => s !== '' && Number.isInteger(Number(s)) && Number(s) >= min;
 const REPAYMENT_LABEL: Record<LoanRepayment, string> = { monthly: 'Monthly instalments', end: 'All at the end' };
 const REPAYMENT_OPTIONS = LOAN_REPAYMENTS.map((r) => ({ value: r, label: REPAYMENT_LABEL[r] }));
-const terms = (t: { interest: number; termMonths: number; repayment: LoanRepayment }) =>
-    `${t.interest}% a month · ${t.termMonths} month${t.termMonths === 1 ? '' : 's'} · ${t.repayment === 'monthly' ? 'monthly instalments' : 'all at the end'}`;
+const STYLE_LABEL: Record<LoanInterestStyle, string> = { compound: 'Compounding', simple: 'Simple' };
+const STYLE_OPTIONS = LOAN_INTEREST_STYLES.map((v) => ({ value: v, label: STYLE_LABEL[v], hint: v === 'compound' ? 'on everything owed' : 'on what is left of the loan' }));
+const STYLE_HELP =
+    "added at noon on the 1st, on the borrower's clock. compounding: a percent of everything owed, fee and interest too. simple: a percent of what's left of the loan itself (payments clear the fee and interest first).";
+const terms = (t: { fee: number; interest: number; interestStyle: LoanInterestStyle; termMonths: number; repayment: LoanRepayment }) =>
+    `${t.fee ? `${t.fee}% up front · ` : ''}${t.interest}% a month${t.interest ? ` ${t.interestStyle === 'simple' ? 'simple' : 'compounding'}` : ''} · ${t.termMonths} month${t.termMonths === 1 ? '' : 's'} · ${t.repayment === 'monthly' ? 'monthly instalments' : 'all at the end'}`;
+/** What the fee comes to on a loan of `amount` */
+const feeOn = (amount: number, fee: number) => Math.round((amount * fee) / 100);
+const pct = (s: string) => whole(s, 0) && Number(s) <= 100;
 const day = (ms: number, tz: string) => new Date(ms).toLocaleDateString('en-GB', { timeZone: tz, day: 'numeric', month: 'short', year: 'numeric' });
 const STATUS_LABEL: Record<LoanView['status'], string> = { requested: 'asked', countered: 'new terms', declined: 'declined', cancelled: 'taken back', active: 'active', repaid: 'paid off', forgiven: 'forgiven' };
 
@@ -54,7 +61,7 @@ export function LendSettings({ account, runner }: { account: BankAccountView; ru
 }
 
 function PoolForm({ account, runner, pool, onDone }: { account: BankAccountView; runner: RunnerCard; pool: LoanPoolInput | null; onDone: () => void }) {
-    const was = { interest: String(pool?.interest ?? 5), termMonths: String(pool?.termMonths ?? 3), repayment: pool?.repayment ?? ('monthly' as LoanRepayment), max: pool ? String(pool.max) : '', autoMax: pool?.autoMax ? String(pool.autoMax) : '', note: pool?.note ?? '' };
+    const was = { fee: String(pool?.fee ?? 0), interest: String(pool?.interest ?? 5), interestStyle: pool?.interestStyle ?? ('compound' as LoanInterestStyle), termMonths: String(pool?.termMonths ?? 3), repayment: pool?.repayment ?? ('monthly' as LoanRepayment), max: pool ? String(pool.max) : '', autoMax: pool?.autoMax ? String(pool.autoMax) : '', note: pool?.note ?? '' };
     const [form, setForm] = useState(was);
     const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
     const changed = JSON.stringify(form) !== JSON.stringify(was);
@@ -63,13 +70,13 @@ function PoolForm({ account, runner, pool, onDone }: { account: BankAccountView;
         () =>
             api(`/api/bank/accounts/${account.id}/pool`, 'PUT', {
                 runnerId: runner.id,
-                pool: { interest: Number(form.interest), termMonths: Number(form.termMonths), repayment: form.repayment, max: Number(form.max), autoMax: form.autoMax ? Number(form.autoMax) : null, note: form.note },
+                pool: { fee: Number(form.fee), interest: Number(form.interest), interestStyle: form.interestStyle, termMonths: Number(form.termMonths), repayment: form.repayment, max: Number(form.max), autoMax: form.autoMax ? Number(form.autoMax) : null, note: form.note },
             }),
         `${account.name} lends on these terms.`,
         onDone,
     );
     const valid =
-        whole(form.interest, 0) && Number(form.interest) <= 100 && whole(form.termMonths) && Number(form.termMonths) <= 60 && whole(form.max) && Number(form.max) <= MAX_BANK_AMOUNT && (!form.autoMax || (whole(form.autoMax) && Number(form.autoMax) <= Number(form.max)));
+        pct(form.fee) && pct(form.interest) && whole(form.termMonths) && Number(form.termMonths) <= 60 && whole(form.max) && Number(form.max) <= MAX_BANK_AMOUNT && (!form.autoMax || (whole(form.autoMax) && Number(form.autoMax) <= Number(form.max)));
     const f = account.id;
     return (
         <form
@@ -81,10 +88,22 @@ function PoolForm({ account, runner, pool, onDone }: { account: BankAccountView;
         >
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <div>
-                    <Label htmlFor={`interest-${f}`} help="added at noon on the 1st, on the borrower's clock, to what's still owed. it compounds.">
+                    <Label htmlFor={`fee-${f}`} help="a percent of the loan owed on top as soon as it starts, even if it's paid back the next day. due with the first payment.">
+                        Fee % up front
+                    </Label>
+                    <Input id={`fee-${f}`} type="number" min={0} max={100} value={form.fee} onChange={(e) => set({ fee: e.target.value })} />
+                </div>
+                <div>
+                    <Label htmlFor={`interest-${f}`} help={STYLE_HELP}>
                         Interest % a month
                     </Label>
                     <Input id={`interest-${f}`} type="number" min={0} max={100} value={form.interest} onChange={(e) => set({ interest: e.target.value })} />
+                </div>
+                <div>
+                    <Label htmlFor={`style-${f}`} help={STYLE_HELP}>
+                        Interest
+                    </Label>
+                    <Select id={`style-${f}`} value={form.interestStyle} onChange={(v) => set({ interestStyle: v as LoanInterestStyle })} options={STYLE_OPTIONS} />
                 </div>
                 <div>
                     <Label htmlFor={`term-${f}`}>Months to pay back</Label>
@@ -252,7 +271,7 @@ function LoanItem({ loan: l, bank }: { loan: LoanView; bank: RunnerBankView }) {
                     {!lender && l.status === 'countered' && (
                         <>
                             <ConfirmButton size="sm" variant="outline" label="Say no" title="Say no to these terms?" description="The request is off. You can ask again." onConfirm={() => decline.mutate()} />
-                            <ConfirmButton size="sm" variant="default" label="Accept" title={`Borrow ${eb(l.amount)} on these terms?`} description={`${terms(l)}. It goes into ${bank.runner.handle}'s primary account now.`} onConfirm={() => accept.mutate()} />
+                            <ConfirmButton size="sm" variant="default" label="Accept" title={`Borrow ${eb(l.amount)} on these terms?`} description={`${terms(l)}. It goes into ${bank.runner.handle}'s primary account now${l.fee ? `, and ${eb(l.amount + feeOn(l.amount, l.fee))} is owed straight away` : ''}.`} onConfirm={() => accept.mutate()} />
                         </>
                     )}
                     {!lender && l.status === 'active' && (
@@ -272,14 +291,14 @@ function LoanItem({ loan: l, bank }: { loan: LoanView; bank: RunnerBankView }) {
 }
 
 function CounterForm({ loan, runnerId, onDone }: { loan: LoanView; runnerId: string; onDone: () => void }) {
-    const [form, setForm] = useState({ amount: String(loan.amount), interest: String(loan.interest), termMonths: String(loan.termMonths), repayment: loan.repayment, note: loan.counterNote ?? '' });
+    const [form, setForm] = useState({ amount: String(loan.amount), fee: String(loan.fee), interest: String(loan.interest), interestStyle: loan.interestStyle, termMonths: String(loan.termMonths), repayment: loan.repayment, note: loan.counterNote ?? '' });
     const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
     const send = useAction(
-        () => api(`/api/loans/${loan.id}/counter`, 'POST', { runnerId, amount: Number(form.amount), interest: Number(form.interest), termMonths: Number(form.termMonths), repayment: form.repayment, note: form.note }),
+        () => api(`/api/loans/${loan.id}/counter`, 'POST', { runnerId, amount: Number(form.amount), fee: Number(form.fee), interest: Number(form.interest), interestStyle: form.interestStyle, termMonths: Number(form.termMonths), repayment: form.repayment, note: form.note }),
         'new terms sent.',
         onDone,
     );
-    const valid = whole(form.amount) && Number(form.amount) <= MAX_BANK_AMOUNT && whole(form.interest, 0) && Number(form.interest) <= 100 && whole(form.termMonths) && Number(form.termMonths) <= 60;
+    const valid = whole(form.amount) && Number(form.amount) <= MAX_BANK_AMOUNT && pct(form.fee) && pct(form.interest) && whole(form.termMonths) && Number(form.termMonths) <= 60;
     const f = loan.id;
     return (
         <form
@@ -295,8 +314,18 @@ function CounterForm({ loan, runnerId, onDone }: { loan: LoanView; runnerId: str
                     <Input id={`camount-${f}`} type="number" min={1} max={MAX_BANK_AMOUNT} value={form.amount} onChange={(e) => set({ amount: e.target.value })} />
                 </div>
                 <div>
+                    <Label htmlFor={`cfee-${f}`}>Fee % up front</Label>
+                    <Input id={`cfee-${f}`} type="number" min={0} max={100} value={form.fee} onChange={(e) => set({ fee: e.target.value })} />
+                </div>
+                <div>
                     <Label htmlFor={`cinterest-${f}`}>Interest % a month</Label>
                     <Input id={`cinterest-${f}`} type="number" min={0} max={100} value={form.interest} onChange={(e) => set({ interest: e.target.value })} />
+                </div>
+                <div className="col-span-2">
+                    <Label htmlFor={`cstyle-${f}`} help={STYLE_HELP}>
+                        Interest
+                    </Label>
+                    <Select id={`cstyle-${f}`} value={form.interestStyle} onChange={(v) => set({ interestStyle: v as LoanInterestStyle })} options={STYLE_OPTIONS} />
                 </div>
                 <div>
                     <Label htmlFor={`cterm-${f}`}>Months</Label>
@@ -451,6 +480,7 @@ function RequestForm({ bank, pools, onDone }: { bank: RunnerBankView; pools: Loa
                 </div>
             </div>
             {pool && whole(amount) && Number(amount) > pool.max && <p className="text-xs text-destructive">{pool.name} lends {eb(pool.max)} at most.</p>}
+            {pool && pool.fee > 0 && whole(amount) && <p className="text-xs text-muted-foreground">with their {pool.fee}% fee, {eb(Number(amount) + feeOn(Number(amount), pool.fee))} is owed straight away, even if it's paid back the next day.</p>}
             {auto && <p className="text-xs text-success">under their no-asking limit: it goes through now.</p>}
             <div className="flex justify-end gap-2">
                 <Button type="button" variant="ghost" size="sm" onClick={onDone}>

@@ -37,8 +37,11 @@ const card = (r: Runner): RunnerCard => ({
 });
 const n = (name: string) => `**${name.replace(/\*/g, '')}**`;
 const owedOf = (loan: Pick<LoanRow, 'entries'>) => loan.entries.reduce((sum, e) => sum + e.amount, 0);
-const termsText = (t: { interest: number; termMonths: number; repayment: string }) =>
-    `${t.interest}% a month, ${t.termMonths} month${t.termMonths === 1 ? '' : 's'}, ${t.repayment === 'monthly' ? 'paid back monthly' : 'all due at the end'}`;
+const termsText = (t: { fee: number; interest: number; interestStyle: string; termMonths: number; repayment: string }) =>
+    `${t.fee ? `${t.fee}% up front, ` : ''}${t.interest}% a month${t.interest ? (t.interestStyle === 'simple' ? ' (simple)' : ' (compounding)') : ''}, ${t.termMonths} month${t.termMonths === 1 ? '' : 's'}, ${t.repayment === 'monthly' ? 'paid back monthly' : 'all due at the end'}`;
+/** The interest a month adds: on everything owed when it compounds, on what's left of the loan itself when it's simple (payments clear fees and interest first). */
+export const monthlyInterest = (loan: { amount: number; interest: number; interestStyle: string }, owed: number) =>
+    Math.round(((loan.interestStyle === 'simple' ? Math.min(loan.amount, owed) : owed) * loan.interest) / 100);
 
 /**
  * Loans between runners. An account lends (its pool, with its holders' terms); a runner asks it
@@ -83,7 +86,9 @@ export class LoansService {
                 accountId: p.accountId,
                 name: p.account.name,
                 holders: p.account.holders.map((h) => card(h.runner)),
+                fee: p.fee,
                 interest: p.interest,
+                interestStyle: p.interestStyle,
                 termMonths: p.termMonths,
                 repayment: p.repayment,
                 max: p.max,
@@ -132,7 +137,7 @@ export class LoansService {
         let loan: LoanRow;
         try {
             loan = await this.prisma.loan.create({
-                data: { accountId: pool.accountId, borrowerId: borrower.id, amount: input.amount, interest: pool.interest, termMonths: pool.termMonths, repayment: pool.repayment, note: input.note },
+                data: { accountId: pool.accountId, borrowerId: borrower.id, amount: input.amount, fee: pool.fee, interest: pool.interest, interestStyle: pool.interestStyle, termMonths: pool.termMonths, repayment: pool.repayment, note: input.note },
                 include: LOAN_INCLUDE,
             });
         } catch (err) {
@@ -175,7 +180,7 @@ export class LoansService {
         if (loan.status !== 'requested' && loan.status !== 'countered') throw new BadRequestException(this.gone(loan));
         const { count } = await this.prisma.loan.updateMany({
             where: { id: loan.id, status: loan.status },
-            data: { status: 'countered', amount: input.amount, interest: input.interest, termMonths: input.termMonths, repayment: input.repayment, counterNote: input.note || null, lenderRunnerId: lender.id },
+            data: { status: 'countered', amount: input.amount, fee: input.fee, interest: input.interest, interestStyle: input.interestStyle, termMonths: input.termMonths, repayment: input.repayment, counterNote: input.note || null, lenderRunnerId: lender.id },
         });
         if (!count) throw new BadRequestException('Someone else answered it first.');
         this.tell(loan, 'borrower', `${n(loan.account.name)} sent back new terms for ${n(loan.borrower.handle)}'s loan: ${eb(input.amount)}, ${termsText(input)}.${input.note ? ` "${input.note}"` : ''} Say yes or no on the board.`, 'act', user.id);
@@ -299,7 +304,7 @@ export class LoansService {
                     const { count } = await tx.loan.updateMany({ where: { id: loan.id, status: 'active', interestFor: loan.interestFor }, data: { interestFor: period } });
                     if (!count || !loan.interest || loan.borrower.status !== 'active') return;
                     const { _sum } = await tx.loanEntry.aggregate({ where: { loanId: loan.id }, _sum: { amount: true } });
-                    const add = Math.round(((_sum.amount ?? 0) * loan.interest) / 100);
+                    const add = monthlyInterest(loan, _sum.amount ?? 0);
                     if (add > 0) await tx.loanEntry.create({ data: { loanId: loan.id, kind: 'interest', amount: add, period } });
                 });
             }
@@ -335,6 +340,9 @@ export class LoansService {
         const banked = await this.bank.depositPrimary(tx, loan.borrowerId, loan.amount, { kind: 'loan', note: `Loan from ${loan.account.name}`, runnerId: loan.borrowerId, byName: lender?.handle ?? null, byUserId: user.id });
         if (!banked) throw new BadRequestException(`${loan.borrower.handle} needs a bank account to borrow.`);
         await tx.loanEntry.create({ data: { loanId, kind: 'principal', amount: loan.amount, byUserId: user.id } });
+        // The fee is owed on top from the start
+        const fee = Math.round((loan.amount * loan.fee) / 100);
+        if (fee > 0) await tx.loanEntry.create({ data: { loanId, kind: 'fee', amount: fee, byUserId: user.id } });
         const tz = (await zonesOf(tx, [loan.borrower.ownerId])).get(loan.borrower.ownerId ?? '') ?? DEFAULT_TZ;
         const now = Date.now();
         await tx.loan.update({ where: { id: loanId }, data: { status: 'active', startedAt: new Date(now), decidedAt: new Date(now), lenderRunnerId, interestFor: periodAt(now, tz) } });
@@ -347,7 +355,8 @@ export class LoansService {
             repayment: loan.repayment,
             startedAt: loan.startedAt?.getTime() ?? 0,
             tz,
-            interest: loan.entries.filter((e) => e.kind === 'interest').map((e) => ({ amount: e.amount, at: e.createdAt.getTime() })),
+            // The fee falls due like interest added the moment it started: with the first payment, or at the end
+            interest: loan.entries.filter((e) => e.kind === 'interest' || e.kind === 'fee').map((e) => ({ amount: e.amount, at: e.createdAt.getTime() })),
             repaid: -loan.entries.filter((e) => e.kind === 'repayment').reduce((sum, e) => sum + e.amount, 0),
             owed: owedOf(loan),
         };
@@ -363,7 +372,9 @@ export class LoansService {
             account: { id: loan.accountId, name: loan.account.name, holders: loan.account.holders.map((h) => card(h.runner)) },
             borrower: card(loan.borrower),
             amount: loan.amount,
+            fee: loan.fee,
             interest: loan.interest,
+            interestStyle: loan.interestStyle,
             termMonths: loan.termMonths,
             repayment: loan.repayment,
             note: loan.note,

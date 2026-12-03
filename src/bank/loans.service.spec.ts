@@ -13,7 +13,7 @@ const admin = person('admin', { isAdmin: true, isEdgerunner: false });
 const [a, b, c] = [person('a'), person('b'), person('c')];
 const live = { toUsers: () => {}, isViewing: () => false, changed: () => {} } as unknown as LiveService;
 const utc = (s: string) => Date.parse(`${s}Z`);
-const terms = (patch: Partial<LoanPoolInput> = {}): LoanPoolInput => ({ interest: 10, termMonths: 2, repayment: 'monthly', max: 1000, autoMax: null, note: '', ...patch });
+const terms = (patch: Partial<LoanPoolInput> = {}): LoanPoolInput => ({ fee: 0, interest: 10, interestStyle: 'compound', termMonths: 2, repayment: 'monthly', max: 1000, autoMax: null, note: '', ...patch });
 
 describe('LoansService', () => {
     let bank: BankService;
@@ -104,14 +104,15 @@ describe('LoansService', () => {
         const { id } = await only('b');
         await assert.rejects(loans.approve(b, id, ids.b), /Only Lend's holders/);
         await assert.rejects(loans.accept(b, id, ids.b), /requested now/);
-        await loans.counter(a, id, { runnerId: ids.a, amount: 500, interest: 20, termMonths: 3, repayment: 'end', note: 'Half' });
+        await loans.counter(a, id, { runnerId: ids.a, amount: 500, fee: 5, interest: 20, interestStyle: 'simple', termMonths: 3, repayment: 'end', note: 'Half' });
         let loan = await only('b');
         assert.deepEqual([loan.status, loan.turn, loan.amount, loan.interest, loan.termMonths, loan.repayment, loan.counterNote], ['countered', 'borrower', 500, 20, 3, 'end', 'Half']);
         await assert.rejects(loans.approve(a, id, ids.a), /countered now/);
         await assert.rejects(loans.accept(a, id, ids.a), /Only b's player/);
         await loans.accept(b, id, ids.b);
         loan = await only('b');
-        assert.deepEqual([loan.status, loan.owed, loan.dueDates.length], ['active', 500, 3]);
+        // Its new fee is owed on top from the start
+        assert.deepEqual([loan.status, loan.fee, loan.interestStyle, loan.owed, loan.dueDates.length], ['active', 5, 'simple', 525, 3]);
         assert.equal(await balance(acct.lend), 500);
         // The borrower saying no to terms declines; taking back their own request cancels
         await loans.request(c, { runnerId: ids.c, accountId: acct.lend, amount: 100, note: '' });
@@ -195,6 +196,37 @@ describe('LoansService', () => {
             await loans.run(utc('2027-03-01T12:00:00'));
             assert.equal((await only('b')).owed, 1100);
             assert.deepEqual((await only('b')).entries.map((e) => [e.kind, e.amount]), [['principal', 1000], ['interest', 100], ['repayment', -100], ['interest', 100]]);
+        });
+
+        it("charges the fee up front, so paying it back the next day still costs it, and it's due with the first payment", async () => {
+            const id = await borrow({ fee: 10, interest: 10 });
+            let loan = await only('b');
+            assert.deepEqual([loan.owed, loan.next?.amount], [1100, 600]);
+            assert.deepEqual(loan.entries.map((e) => [e.kind, e.amount]), [['principal', 1000], ['fee', 100]]);
+            // Paying back the 1,000 the next day leaves the fee owed
+            await loans.repay(b, id, { runnerId: ids.b, accountId: acct.b, amount: 1000 });
+            loan = await only('b');
+            assert.deepEqual([loan.status, loan.owed], ['active', 100]);
+            await loans.repay(b, id, { runnerId: ids.b, accountId: acct.b, amount: 100 });
+            loan = await only('b');
+            assert.deepEqual([loan.status, loan.owed], ['repaid', 0]);
+        });
+
+        it('compounds on everything owed, or (simple) adds a percent of what is left of the loan itself', async () => {
+            await borrow({ fee: 10, interest: 10 });
+            await loans.run(utc('2027-02-01T12:00:00'));
+            await loans.run(utc('2027-03-01T12:00:00'));
+            assert.equal((await only('b')).owed, 1331);
+            await prisma.loan.updateMany({ data: { status: 'repaid' } });
+            await prisma.loanPool.update({ where: { accountId: acct.lend }, data: { interestStyle: 'simple' } });
+            const id = await borrow({ fee: 10, interest: 10, interestStyle: 'simple' });
+            await loans.run(utc('2027-02-01T12:00:00'));
+            await loans.run(utc('2027-03-01T12:00:00'));
+            assert.equal((await only('b')).owed, 1300);
+            // Payments clear the fee and interest first: with 700 paid, 600 is left, all of it the loan, so 60 a month
+            await loans.repay(b, id, { runnerId: ids.b, accountId: acct.b, amount: 700 });
+            await loans.run(utc('2027-04-01T12:00:00'));
+            assert.equal((await only('b')).owed, 660);
         });
 
         it("adds none while the borrower isn't active, and runs on the borrower's clock", async () => {

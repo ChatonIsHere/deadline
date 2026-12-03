@@ -1131,9 +1131,14 @@ export interface PaySplitView {
 
 export const LOAN_REPAYMENTS = ['monthly', 'end'] as const;
 export type LoanRepayment = (typeof LOAN_REPAYMENTS)[number];
-/** A loan's terms: whole percent a month, months, and how it's paid back */
+/** compound: interest a month on everything owed. simple: on what's left of the loan itself. */
+export const LOAN_INTEREST_STYLES = ['compound', 'simple'] as const;
+export type LoanInterestStyle = (typeof LOAN_INTEREST_STYLES)[number];
+/** A loan's terms: a fee when it starts and interest a month (whole percents, the interest compounding or simple), months, and how it's paid back */
 const loanTerms = {
+    fee: z.number().int().min(0).max(100).default(0),
     interest: z.number().int().min(0).max(100),
+    interestStyle: z.enum(LOAN_INTEREST_STYLES).default('compound'),
     termMonths: z.number().int().min(1).max(60),
     repayment: z.enum(LOAN_REPAYMENTS),
 };
@@ -1167,7 +1172,9 @@ export interface LoanPoolView {
     accountId: string;
     name: string;
     holders: RunnerCard[];
+    fee: number;
     interest: number;
+    interestStyle: LoanInterestStyle;
     termMonths: number;
     repayment: LoanRepayment;
     max: number;
@@ -1184,7 +1191,9 @@ export interface LoanView {
     account: { id: string; name: string; holders: RunnerCard[] };
     borrower: RunnerCard;
     amount: number;
+    fee: number;
     interest: number;
+    interestStyle: LoanInterestStyle;
     termMonths: number;
     repayment: LoanRepayment;
     note: string;
@@ -1199,7 +1208,7 @@ export interface LoanView {
     overdue: boolean;
     /** Whose move it is while it's being asked for */
     turn: 'lender' | 'borrower' | null;
-    entries: { kind: 'principal' | 'interest' | 'repayment' | 'forgiven'; amount: number; at: number }[];
+    entries: { kind: 'principal' | 'fee' | 'interest' | 'repayment' | 'forgiven'; amount: number; at: number }[];
 }
 /** A runner's loans, either side, and the accounts they could borrow from */
 export interface RunnerLoansView {

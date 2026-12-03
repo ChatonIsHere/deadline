@@ -1434,15 +1434,27 @@ enum LoanEntryKind {
   interest
   repayment
   forgiven
+  fee
 
   @@map("loan_entry_kind")
+}
+
+/// compound: the interest a month is on everything owed. simple: on what's left of the loan itself (payments clear fees and interest first).
+enum LoanInterest {
+  compound
+  simple
+
+  @@map("loan_interest")
 }
 
 /// An account that lends, and the lender's terms. Closing the pool (open false) keeps it for loans already out.
 model LoanPool {
   accountId  String        @id @map("account_id") @db.Uuid
-  /// Whole percent a month, added on the 1st at noon on the borrower's clock, compounding
-  interest   Int           @default(0)
+  /// Whole percent a month, added on the 1st at noon on the borrower's clock
+  interest      Int           @default(0)
+  interestStyle LoanInterest  @default(compound) @map("interest_style")
+  /// Whole percent of the loan, owed on top as soon as it starts
+  fee           Int           @default(0)
   termMonths Int           @default(3) @map("term_months")
   repayment  LoanRepayment @default(monthly)
   /// The most one loan can be
@@ -1471,6 +1483,8 @@ model Loan {
   status         LoanStatus    @default(requested)
   amount         Int
   interest       Int
+  interestStyle  LoanInterest  @default(compound) @map("interest_style")
+  fee            Int           @default(0)
   termMonths     Int           @map("term_months")
   repayment      LoanRepayment
   /// What the borrower wants it for

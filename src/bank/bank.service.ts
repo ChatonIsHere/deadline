@@ -184,7 +184,7 @@ export class BankService {
                 invited: h.account.invites.map((i) => toCard(i.runner)),
                 spentOn: spent.filter((s) => s.account_id === h.accountId).slice(0, SPENT_ON).map((s) => s.note),
                 pool: h.account.pool && !h.account.closedAt
-                    ? { interest: h.account.pool.interest, termMonths: h.account.pool.termMonths, repayment: h.account.pool.repayment, max: h.account.pool.max, autoMax: h.account.pool.autoMax, note: h.account.pool.note, open: h.account.pool.open }
+                    ? { fee: h.account.pool.fee, interest: h.account.pool.interest, interestStyle: h.account.pool.interestStyle, termMonths: h.account.pool.termMonths, repayment: h.account.pool.repayment, max: h.account.pool.max, autoMax: h.account.pool.autoMax, note: h.account.pool.note, open: h.account.pool.open }
                     : null,
             }));
         return {
