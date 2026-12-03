@@ -156,6 +156,11 @@ function RetireDialog({ runner, only, label, onSave, busy }: { runner: RunnerVie
                     <div className="mt-4 space-y-1">
                         <Label>Obituary</Label>
                         <MarkdownEditor value={obituary} onChange={setObituary} max={4000} />
+                        {runner.status !== 'dead' && (
+                            <p className="pt-2 text-xs text-muted-foreground">
+                                flatlining reads their will, if they bank: the money in the accounts they hold alone goes out as it says, they come off shared ones, and it's read out on their profile. money that goes out stays out, even if an admin brings them back.
+                            </p>
+                        )}
                     </div>
                 )}
 

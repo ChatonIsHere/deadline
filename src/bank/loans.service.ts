@@ -7,12 +7,11 @@ import { ChatsService } from '../chats/chats.service';
 import { config } from '../config';
 import { linked, NotifyService } from '../discord/notify.service';
 import { type Tone, voice } from '../discord/voice';
-import { rankMap, stringList } from '../prisma/json';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { DEFAULT_TZ, periodAt } from '../shared/downtime';
 import { reminderKey, reminderStage, standing } from '../shared/loans';
-import type { LoanCounterInput, LoanPoolInput, LoanPoolView, LoanRepayInput, LoanRequestInput, LoanView, Me, RunnerCard, RunnerLoansView } from '../shared/schemas';
-import { BankService, eb } from './bank.service';
+import type { LoanCounterInput, LoanPoolInput, LoanPoolView, LoanRepayInput, LoanRequestInput, LoanView, Me, RunnerLoansView } from '../shared/schemas';
+import { BankService, eb, toCard } from './bank.service';
 
 type Actor = Pick<Me, 'id' | 'isAdmin'> & { name?: string };
 
@@ -23,18 +22,6 @@ const LOAN_INCLUDE = {
 } as const satisfies Prisma.LoanInclude;
 type LoanRow = Prisma.LoanGetPayload<{ include: typeof LOAN_INCLUDE }>;
 
-const card = (r: Runner): RunnerCard => ({
-    id: r.id,
-    slug: r.slug,
-    handle: r.handle,
-    role: r.role,
-    extraRoles: stringList(r.extraRoles),
-    ranks: rankMap(r.roleRanks),
-    imageId: r.imageId,
-    tagline: r.tagline,
-    ownerId: r.ownerId,
-    status: r.status,
-});
 const n = (name: string) => `**${name.replace(/\*/g, '')}**`;
 const owedOf = (loan: Pick<LoanRow, 'entries'>) => loan.entries.reduce((sum, e) => sum + e.amount, 0);
 const termsText = (t: { fee: number; interest: number; interestStyle: string; termMonths: number; repayment: string }) =>
@@ -85,7 +72,7 @@ export class LoansService {
             pools: runner.status !== 'active' ? [] : pools.map((p, i): LoanPoolView => ({
                 accountId: p.accountId,
                 name: p.account.name,
-                holders: p.account.holders.map((h) => card(h.runner)),
+                holders: p.account.holders.map((h) => toCard(h.runner)),
                 fee: p.fee,
                 interest: p.interest,
                 interestStyle: p.interestStyle,
@@ -369,8 +356,8 @@ export class LoansService {
             id: loan.id,
             status: loan.status,
             side,
-            account: { id: loan.accountId, name: loan.account.name, holders: loan.account.holders.map((h) => card(h.runner)) },
-            borrower: card(loan.borrower),
+            account: { id: loan.accountId, name: loan.account.name, holders: loan.account.holders.map((h) => toCard(h.runner)) },
+            borrower: toCard(loan.borrower),
             amount: loan.amount,
             fee: loan.fee,
             interest: loan.interest,

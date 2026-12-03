@@ -5,6 +5,7 @@ import { Link, Navigate, useParams } from 'react-router';
 import { ConfirmButton, Loading, Money, Say } from '@/components/common';
 import { Goal } from '@/components/goal';
 import { LendSettings, LoansCard } from '@/components/loans';
+import { WillButton } from '@/components/will';
 import { crewEnds, PaySplitButton, SplitBar, Swatch } from '@/components/pay-split';
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,7 @@ const KIND_LABEL: Record<BankHistoryEntry['kind'], string> = {
     fund: 'Crew account',
     loan: 'Loan',
     repayment: 'Loan repayment',
+    inheritance: 'Inheritance',
 };
 
 /** Signed, with thousands: +1,200eb, −300eb */
@@ -139,6 +141,7 @@ export function RunnerBankPage() {
                                 {active && open.some((a) => a.primary) && <PaySplitButton bank={bank} />}
                             </div>
                             {bank.splits.length > 0 && <SplitBar bank={bank} />}
+                            {open.length > 0 && <WillButton bank={bank} />}
                         </div>
                     </div>
 

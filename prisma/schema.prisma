@@ -156,6 +156,7 @@ model Crew {
   slots          GigSlot[]
   inviteDeclines CrewInviteDecline[]
   hqEntries      CrewHqEntry[]
+  inheritances   WillBequest[]
   items          CrewItem[]
   improvements   CrewImprovement[]
   homes          CrewHome[]
@@ -269,6 +270,9 @@ model Runner {
   /// Improvement Points to spend, and all earned since tracking started. Null until their player sets them.
   ip                 Int?
   ipEarned           Int?         @map("ip_earned")
+  /// Their will: what they write about everything but money (money is in bequests), and when it was read (they died)
+  willNote           String       @default("") @map("will_note")
+  willReadAt         DateTime?    @map("will_read_at") @db.Timestamptz(3)
   // Fixer profile
   /// The name they go by as a fixer, if not their handle. Shown on the fixer side only.
   fixerAlias         String?      @map("fixer_alias")
@@ -304,6 +308,8 @@ model Runner {
   downtime        DowntimeEntry[]
   humanityEntries HumanityEntry[]
   ipEntries       IpEntry[]
+  bequests        WillBequest[] @relation("WillOf")
+  inheritances    WillBequest[] @relation("WillHeir")
   chats           ChatMember[]
   chatMessages    ChatMessage[]
   chatVoices      ChatVoice[]
@@ -790,6 +796,33 @@ enum IpKind {
   @@map("ip_kind")
 }
 
+enum WillKind {
+  fixed
+  percent
+
+  @@map("will_kind")
+}
+
+/// Money a runner leaves in their will: a fixed sum (paid first, in order) or a percent of what's left, to a runner or a crew
+model WillBequest {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId     String   @map("runner_id") @db.Uuid
+  position     Int
+  kind         WillKind
+  amount       Int
+  heirRunnerId String?  @map("heir_runner_id") @db.Uuid
+  heirCrewId   String?  @map("heir_crew_id") @db.Uuid
+  /// What it came to when the will was read
+  paid         Int?
+
+  runner     Runner  @relation("WillOf", fields: [runnerId], references: [id], onDelete: Cascade)
+  heirRunner Runner? @relation("WillHeir", fields: [heirRunnerId], references: [id], onDelete: Cascade)
+  heirCrew   Crew?   @relation(fields: [heirCrewId], references: [id], onDelete: Cascade)
+
+  @@index([runnerId, position])
+  @@map("will_bequests")
+}
+
 /// A change to a runner's Improvement Points
 model IpEntry {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1237,6 +1270,8 @@ enum BankEntryKind {
   loan
   /// Paying a loan back
   repayment
+  /// Left in a will: out of the dead runner's accounts, into an heir's
+  inheritance
 
   @@map("bank_entry_kind")
 }

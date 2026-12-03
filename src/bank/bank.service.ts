@@ -52,8 +52,8 @@ export interface EntryFor {
 /** Things spent on before, suggested in the spend box */
 const SPENT_ON = 30;
 
-/** A runner as cards show them. The same as gigs.service's toCard, kept here so this file doesn't import the gigs (which import chats, which import this). */
-const toCard = (r: Runner): RunnerCard => ({
+/** A runner as cards show them. The same as gigs.service's toCard, kept here so this file doesn't import the gigs (which import chats, which import this). Loans and wills use it too. */
+export const toCard = (r: Runner): RunnerCard => ({
     id: r.id,
     slug: r.slug,
     handle: r.handle,

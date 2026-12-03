@@ -22,10 +22,13 @@ import {
     renameAccountInput,
     spendInput,
     type SpendInput,
+    willInput,
+    type WillInput,
 } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { BankService } from './bank.service';
 import { MoneyService } from './money.service';
+import { WillService } from './will.service';
 
 const runnerId = z.uuid();
 const renameInput = renameAccountInput.extend({ runnerId });
@@ -38,6 +41,7 @@ export class BankController {
     constructor(
         private readonly bank: BankService,
         private readonly money: MoneyService,
+        private readonly will: WillService,
     ) {}
 
     /** The player's runners' open accounts, for pickers. */
@@ -49,6 +53,18 @@ export class BankController {
     @Get('runners/:runnerId')
     forRunner(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string) {
         return this.bank.forRunner(user, id);
+    }
+
+    /** The runner's will, with what it would share out now. */
+    @Get('runners/:runnerId/will')
+    getWill(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string) {
+        return this.will.view(user, id);
+    }
+
+    /** Writes the runner's will, in place of what it said. */
+    @Put('runners/:runnerId/will')
+    setWill(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Body(new ZodPipe(willInput)) body: WillInput) {
+        return this.will.set(user, id, body);
     }
 
     /** A page of the runner's money, narrowed down (see BankService.history). */

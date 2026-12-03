@@ -1,4 +1,5 @@
 import type { GigLink, RunnerView } from '@shared/schemas';
+import { LastWill } from '@/components/will';
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { ArtGallery } from '@/components/art';
@@ -114,6 +115,8 @@ export function RunnerPage() {
                             </Card>
                         </Live>
                     )}
+
+                    {runner.will && <LastWill will={runner.will} />}
 
                     {runner.bio && (
                         <Live value={runner.bio}>

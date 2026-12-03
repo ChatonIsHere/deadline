@@ -4,6 +4,7 @@ import { HQ_PLACES, type ImprovementKey } from './hq';
 import type { ChatEmoji, ChatSticker } from './chat-text';
 import { MAX_HUMANITY } from './humanity';
 import { MAX_IP } from './ip';
+import { MAX_BEQUESTS, MAX_WILL_NOTE } from './will';
 import { MAX_ART } from './images';
 import { MAX_VEHICLE_PHOTOS, VEHICLE_TYPES, type VehicleType } from './vehicles';
 import { isTimeZone, WEEK_HOURS } from './time';
@@ -549,6 +550,8 @@ export interface RunnerView extends RunnerSummary {
     humanity: HumanityView | null;
     /** Their Improvement Points. Only for their player and admins, like downtime. */
     ip: IpView | null;
+    /** Their will, read out for everyone once they're dead (and it has anything in it). */
+    will: WillView | null;
     /** Player fixers, for admins only: their usual cut of a completed gig, in percent. */
     fixerCut: number | null;
 }
@@ -1081,7 +1084,7 @@ export const MAX_ACCOUNTS = 7;
 /** Runners sharing one account */
 export const MAX_HOLDERS = 10;
 
-export const BANK_ENTRY_KINDS = ['opening', 'gig', 'transferIn', 'transferOut', 'spend', 'crewDonation', 'crewWithdrawal', 'rent', 'admin', 'bills', 'loan', 'repayment'] as const;
+export const BANK_ENTRY_KINDS = ['opening', 'gig', 'transferIn', 'transferOut', 'spend', 'crewDonation', 'crewWithdrawal', 'rent', 'admin', 'bills', 'loan', 'repayment', 'inheritance'] as const;
 export type BankEntryKind = (typeof BANK_ENTRY_KINDS)[number];
 
 const bankAmount = z.number().int().min(1).max(MAX_BANK_AMOUNT);
@@ -1214,6 +1217,35 @@ export interface LoanView {
 export interface RunnerLoansView {
     loans: LoanView[];
     pools: LoanPoolView[];
+}
+
+// Wills
+
+/** A runner's will: money to runners or crews (fixed sums first, in order, then percentages of what's left), and notes on everything else */
+export const willInput = z.object({
+    note: z.string().trim().max(MAX_WILL_NOTE).default(''),
+    bequests: z
+        .array(
+            z
+                .object({
+                    kind: z.enum(['fixed', 'percent']),
+                    amount: z.number().int().min(1).max(MAX_BANK_AMOUNT),
+                    heir: z.object({ kind: z.enum(['runner', 'crew']), id }),
+                })
+                .refine((b) => b.kind !== 'percent' || b.amount <= 100, { message: 'A share is 100% at most.', path: ['amount'] }),
+        )
+        .max(MAX_BEQUESTS)
+        .refine((bs) => bs.filter((b) => b.kind === 'percent').reduce((sum, b) => sum + b.amount, 0) <= 100, 'The shares come to more than 100%.'),
+});
+export type WillInput = z.infer<typeof willInput>;
+export type WillHeir = { kind: 'runner'; runner: RunnerCard } | { kind: 'crew'; crew: { id: string; slug: string; name: string; imageId: string | null } };
+export interface WillView {
+    note: string;
+    bequests: { kind: 'fixed' | 'percent'; amount: number; heir: WillHeir; paid: number | null }[];
+    /** What their accounts held alone have in them now: what the will would share out. Only for their player and admins, while they live. */
+    estate: number | null;
+    /** Unix ms: when it was read (they died) */
+    readAt: number | null;
 }
 
 /** A holder asking another runner to share the account */

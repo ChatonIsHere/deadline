@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { publicWill, WillService } from '../bank/will.service';
 import { ipView } from './ip.service';
 import { type Gig, Prisma, type Runner } from '@prisma/client';
 import { CrewsService } from '../crews/crews.service';
@@ -30,6 +31,7 @@ export class RunnersService {
         private readonly gigs: GigsService,
         private readonly crews: CrewsService,
         private readonly downtime: DowntimeService,
+        @Optional() private readonly will?: WillService,
     ) {}
 
     /** A runner's ID from a URL part: its link (the handle, or a fixer's alias) or its UUID. */
@@ -123,6 +125,7 @@ export class RunnersService {
             downtime: r.ownerId && this.canManage(user, r) ? await this.downtime.view(r) : null,
             humanity: r.ownerId && this.canManage(user, r) ? await this.downtime.humanityView(r) : null,
             ip: r.ownerId && this.canManage(user, r) ? await ipView(this.prisma, r) : null,
+            will: r.status === 'dead' ? await publicWill(this.prisma, id) : null,
             fixerCut: user.isAdmin && r.ownerId && isFixer ? (r.fixerCut ?? DEFAULT_FIXER_CUT) : null,
         };
     }
@@ -281,6 +284,9 @@ export class RunnersService {
                     ? { status: 'active', retiredAt: null, obituary: null }
                     : { status: input.status, retiredAt: r.status === 'active' ? new Date() : r.retiredAt, obituary: input.status === 'dead' ? input.obituary : null },
         });
+        // Dying reads their will; an admin bringing them back lets them change it again
+        if (input.status === 'dead' && r.status !== 'dead') await this.will?.read(id, user);
+        if (input.status === 'active' && r.status === 'dead') await this.will?.reopen(id);
         if (input.status !== 'active') {
             await this.gigs.dropRunner(id);
             await this.prisma.crewInvite.deleteMany({ where: { runnerId: id } });

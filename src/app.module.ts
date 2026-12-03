@@ -11,6 +11,7 @@ import { BankController } from './bank/bank.controller';
 import { BankService } from './bank/bank.service';
 import { LoansController } from './bank/loans.controller';
 import { LoansService } from './bank/loans.service';
+import { WillService } from './bank/will.service';
 import { MoneyService } from './bank/money.service';
 import { ChatsController } from './chats/chats.controller';
 import { ChatsService } from './chats/chats.service';
@@ -104,6 +105,7 @@ import { NewsService } from './news/news.service';
         PushService,
         BankService,
         LoansService,
+        WillService,
         MoneyService,
         ChatsService,
         CardEmbeds,
