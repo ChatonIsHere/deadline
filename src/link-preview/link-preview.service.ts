@@ -11,7 +11,10 @@ import { isUnposted } from '../shared/permissions';
 import { StorageService } from '../storage/storage.service';
 import { type LinkPreview, plainText } from './tags';
 
-const DESCRIPTION = 'The gig board for our Cyberpunk RED campaign. Find work, bring your crew, get paid.';
+/** The site's own preview, for any page that isn't a record's: who DEADLINE is, in Night City. Discord shows about four lines. */
+const TITLE = 'DEADLINE // Decentralised Edgerunner Utility';
+const DESCRIPTION =
+    "No corp servers. No backdoors. DEADLINE runs on a mesh of street nodes across Night City: find jobs, keep your fixers a ping away, run your crew, and move eddies between accounts before anyone asks questions. Jack in. Get paid. Don't miss the deadline.";
 const STATUS_LABEL = { open: 'Open', closed: 'Closed', completed: 'Completed', cancelled: 'Cancelled' } as Record<string, string>;
 /** Discord shows a few lines of a description, so the brief only needs to set the scene. */
 const BRIEF_LENGTH = 200;
@@ -39,7 +42,7 @@ export class LinkPreviewService {
     /** The preview for a page. Anything that isn't a record's page gets the site's own. */
     async forPath(path: string): Promise<LinkPreview> {
         const url = `${config.PUBLIC_URL}${path}`;
-        const site = { title: 'Deadline', description: DESCRIPTION, image: `${config.PUBLIC_URL}/logo.png`, url };
+        const site = { title: TITLE, description: DESCRIPTION, image: `${config.PUBLIC_URL}/logo.png`, url };
         const [, kind, ref] = /^\/(gigs|runners|fixers|crews)\/([^/]+)\/?$/.exec(path) ?? [];
         if (!kind) return site;
         try {

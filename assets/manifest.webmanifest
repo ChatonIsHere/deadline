@@ -1,7 +1,7 @@
 {
     "name": "Deadline",
     "short_name": "Deadline",
-    "description": "The gig board. Works offline.",
+    "description": "Decentralised edgerunner utility: jobs, fixers, crews and quick transfers. Works offline.",
     "start_url": "/gigs",
     "scope": "/",
     "display": "standalone",
