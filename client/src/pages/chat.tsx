@@ -4,7 +4,7 @@ import { MAX_BANK_NOTE, MAX_CHAT_CARDS, MAX_CHAT_IMAGES, MAX_CHAT_NAME, MAX_MESS
 import { useQueryClient } from '@tanstack/react-query';
 import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, BellOff, ImagePlus, Link2, type LucideIcon, Pencil, Plus, RotateCw, SendHorizontal, Smile, Trash2, Users, X } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
-import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, type KeyboardEvent, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ChatIcon, DeadlineMark, KIND_LABEL } from '@/components/chat';
@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { CharCount, Input, Label, Textarea } from '@/components/ui/input';
 import { optionClass, panelClass, Select } from '@/components/ui/select';
 import { api, artPreviewUrl, artUrl, uploadImage, useChat, useChatCharacters, useChatExpressions, useChatMessages, useUser } from '@/lib/api';
-import { sendTyping, setViewing, upsertMessage, useLiveEvent } from '@/lib/live';
+import { sendTyping, upsertMessage, useLiveEvent, useViewing } from '@/lib/live';
 import { useMediaQuery, usePhone, useVisualViewport } from '@/lib/media';
 import { useOffline } from '@/lib/offline';
 import { discard, type QueuedMessage, retry, sendMessage, useQueued } from '@/lib/outbox';
@@ -73,7 +73,20 @@ export function ChatPage({ back = '/messages' }: { back?: string }) {
     return frame(<ChatView key={chat.id} chat={chat} back={back} />);
 }
 
+/** A chat in a mini window: no header of its own (the window has one), and the composer's extras in its + menu, as on phones. */
+const Compact = createContext(false);
+
+/** One chat in a mini window (see MiniChats): the same as on the Messages page, made to fit. */
+export function MiniChatView({ chat }: { chat: ChatSummary }) {
+    return (
+        <Compact.Provider value>
+            <ChatView chat={chat} back="/messages" />
+        </Compact.Provider>
+    );
+}
+
 function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
+    const compact = useContext(Compact);
     const me = useUser();
     const visible = useVisible();
     const queryClient = useQueryClient();
@@ -83,10 +96,7 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
     const [typing, setTyping] = useState<Record<string, { handle: string; until: number }>>({});
 
     // This chat's open: no notifications for it, and it's read
-    useEffect(() => {
-        setViewing(visible ? chat.id : null);
-        return () => setViewing(null);
-    }, [chat.id, visible]);
+    useViewing(chat.id, visible);
     useEffect(() => {
         if (visible && chat.unread > 0) void api(`/api/chats/${chat.id}/read`, 'POST').catch(() => undefined);
     }, [chat.id, chat.unread, visible]);
@@ -141,7 +151,7 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
 
     return (
         <>
-            <ChatHeader chat={chat} back={back} />
+            {!compact && <ChatHeader chat={chat} back={back} />}
             <div
                 ref={scroller}
                 onScroll={(e) => {
@@ -766,7 +776,8 @@ function Composer({ chat }: { chat: ChatSummary }) {
         box.current?.focus();
     };
 
-    const phone = usePhone();
+    const compact = useContext(Compact);
+    const phone = usePhone() || compact;
     const [expressing, setExpressing] = useState(false);
     const hasExpressions = !!(expressions?.emojis.length || expressions?.stickers.length);
     const canAttach = images.length + uploading < MAX_CHAT_IMAGES;

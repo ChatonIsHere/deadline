@@ -49,8 +49,8 @@ export class LiveService {
     private rooms: Rooms | null = null;
     private readonly pending = new Set<LiveTopic>();
     private timer: NodeJS.Timeout | null = null;
-    /** The chat each open socket is showing, so nobody is notified about a chat in front of them. */
-    private readonly viewing = new Map<string, { userId: string; chatId: string }>();
+    /** The chats each open socket is showing, so nobody is notified about a chat in front of them. */
+    private readonly viewing = new Map<string, { userId: string; chatIds: Set<string> }>();
 
     attach(rooms: Rooms) {
         this.rooms = rooms;
@@ -73,15 +73,15 @@ export class LiveService {
         if (rooms.length) this.rooms?.to(rooms).emit(event, payload);
     }
 
-    /** A socket is showing a chat now (or nothing, with null). */
-    setViewing(socketId: string, userId: string, chatId: string | null) {
-        if (chatId) this.viewing.set(socketId, { userId, chatId });
+    /** The chats a socket is showing now: the Messages page's and any mini windows (none, empty). */
+    setViewing(socketId: string, userId: string, chatIds: string[]) {
+        if (chatIds.length) this.viewing.set(socketId, { userId, chatIds: new Set(chatIds) });
         else this.viewing.delete(socketId);
     }
 
     /** Whether one of this person's open pages is showing the chat. */
     isViewing(userId: string, chatId: string): boolean {
-        for (const v of this.viewing.values()) if (v.userId === userId && v.chatId === chatId) return true;
+        for (const v of this.viewing.values()) if (v.userId === userId && v.chatIds.has(chatId)) return true;
         return false;
     }
 

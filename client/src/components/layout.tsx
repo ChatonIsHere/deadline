@@ -6,6 +6,7 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'rea
 import { toast } from 'sonner';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { ChatTab, UnreadBadge, useChatToasts, useUnreadCount } from '@/components/chat';
+import { MiniChats } from '@/components/mini-chats';
 import { CommandPalette } from '@/components/command-palette';
 import { Avatar, Loading, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
@@ -175,6 +176,7 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
         <div className="fixed inset-0 flex flex-col xl:static xl:block xl:min-h-screen">
             <Rail channels={channels} />
             <ChatTab />
+            <MiniChats />
             {/* A new page: a refresh line rolls down the screen (motion.css) */}
             <div key={pathname} className="route-sweep" aria-hidden />
 

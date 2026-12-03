@@ -87,11 +87,14 @@ export function registerServiceWorker() {
  */
 export async function forgetSavedData({ keepQueued = false } = {}) {
     if (!keepQueued) localStorage.removeItem(OUTBOX_KEY);
+    localStorage.removeItem(MINI_CHATS_KEY);
     if ('caches' in window) await caches.delete('deadline-data').catch(() => false);
 }
 
 /** Where queued chat messages wait (see outbox.ts). Here so wiping doesn't pull the chat code in. */
 export const OUTBOX_KEY = 'deadline-outbox';
+/** Which chats are open in mini windows on this device (see mini-chats.ts). */
+export const MINI_CHATS_KEY = 'deadline-mini-chats';
 
 /** The next load skips the boot screen: for reloads the app does itself, which are navigation, not a fresh start. */
 export function quickBootNext() {

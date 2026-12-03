@@ -5,7 +5,7 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useUser } from '@/lib/api';
-import { useLiveEvent, viewingChat } from '@/lib/live';
+import { isViewingChat, useLiveEvent } from '@/lib/live';
 import { play, setSound, soundSetting } from '@/lib/sound';
 
 // The signed-in board's smaller habits, kept out of layout.tsx: keys for the channels, Back
@@ -150,7 +150,7 @@ export function useMessageBlip() {
     useLiveEvent<ChatEvent>('chat', (event) => {
         const m = event.message;
         if (!m || !event.title || m.editedAt || m.deleted || m.sentBy === me.id) return;
-        if (viewingChat() === event.chatId) return;
+        if (isViewingChat(event.chatId)) return;
         play('blip');
     });
 }

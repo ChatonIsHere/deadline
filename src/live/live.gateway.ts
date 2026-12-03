@@ -27,11 +27,14 @@ interface SocketData {
     lastTyping?: number;
 }
 
+/** The most chats one page can have in view at once: the Messages page's and its mini windows */
+const MAX_VIEWING = 8;
+
 /**
  * Socket.IO at /live, the same way the Dox Box API does it for Portal and Quinn. Browsers
  * sign in with their session cookie and hear `changed` with the topics to refetch, and `chat`
  * events for their own chats (each person has a room). The only things browsers send are
- * which chat they're looking at, and that they're typing in one.
+ * which chats they're looking at, and that they're typing in one.
  */
 @WebSocketGateway({ namespace: '/live' })
 export class LiveGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
@@ -63,7 +66,7 @@ export class LiveGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
 
     handleDisconnect(client: Socket) {
         const data = client.data as SocketData | undefined;
-        if (data?.user) this.live.setViewing(client.id, data.user.id, null);
+        if (data?.user) this.live.setViewing(client.id, data.user.id, []);
     }
 
     /** Who's on this socket now (cached for a minute, like every request), or null once they're signed out. */
@@ -76,17 +79,22 @@ export class LiveGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
         return data;
     }
 
-    /** The chat this page has open and in view, or null. Nobody gets a notification for a chat in front of them. */
+    /**
+     * The chats this page has open and in view: the Messages page's and any mini windows (an
+     * older page sends one, chatId). Nobody gets a notification for a chat in front of them.
+     */
     @SubscribeMessage('viewing')
-    async viewing(@ConnectedSocket() client: Socket, @MessageBody() body: { chatId?: unknown }) {
+    async viewing(@ConnectedSocket() client: Socket, @MessageBody() body: { chatId?: unknown; chatIds?: unknown }) {
         const data = await this.current(client);
         if (!data) return;
-        const chatId = typeof body?.chatId === 'string' && isUuid(body.chatId) ? body.chatId : null;
-        if (chatId) {
-            const chat = await this.chats.find(chatId);
-            if (!chat || !canSee(data.user, chat)) return;
+        const asked = Array.isArray(body?.chatIds) ? body.chatIds : [body?.chatId];
+        const ids = [...new Set(asked.filter((id): id is string => typeof id === 'string' && isUuid(id)))].slice(0, MAX_VIEWING);
+        const seen: string[] = [];
+        for (const id of ids) {
+            const chat = await this.chats.find(id);
+            if (chat && canSee(data.user, chat)) seen.push(id);
         }
-        this.live.setViewing(client.id, data.user.id, chatId);
+        this.live.setViewing(client.id, data.user.id, seen);
     }
 
     /** Someone's typing as one of their characters. The chat's other people hear, briefly. */

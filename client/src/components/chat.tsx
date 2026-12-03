@@ -15,6 +15,7 @@ import { TagInput } from '@/components/ui/tag-input';
 import { api, useChatCharacters, useChats, useCrew, useGig, useRunner, useUser } from '@/lib/api';
 import { useLiveEvent } from '@/lib/live';
 import { useMediaQuery } from '@/lib/media';
+import { openMiniChat, useMiniChats } from '@/lib/mini-chats';
 import { cn } from '@/lib/utils';
 
 export const chatPath = (id: string) => `/messages/${id}`;
@@ -86,17 +87,22 @@ export function usePinnedChats(chats: ChatSummary[] | undefined): { pinned: Chat
 }
 
 /** One chat in the tab: its picture, name and whether there's anything new. */
-function TabRow({ chat }: { chat: ChatSummary }) {
+function TabRow({ chat, open }: { chat: ChatSummary; open: boolean }) {
     return (
         <NavLink
             to={chatPath(chat.id)}
-            className={({ isActive }) =>
-                cn(
-                    'flex items-center gap-2 border-r-3 px-3 py-1.5 text-sm',
-                    isActive ? 'border-primary bg-primary/20 text-primary' : 'border-transparent text-muted-foreground hover:border-primary/60 hover:bg-muted hover:text-foreground',
-                    chat.unread > 0 && 'text-foreground',
-                )
-            }
+            // A plain click opens it in a mini window; a middle or modified click still goes to the Messages page
+            onClick={(e) => {
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                openMiniChat(chat.id);
+            }}
+            aria-current={open ? 'true' : undefined}
+            className={cn(
+                'flex items-center gap-2 border-r-3 px-3 py-1.5 text-sm',
+                open ? 'border-primary bg-primary/20 text-primary' : 'border-transparent text-muted-foreground hover:border-primary/60 hover:bg-muted hover:text-foreground',
+                chat.unread > 0 && 'text-foreground',
+            )}
         >
             <ChatIcon chat={chat} className={cn(chat.archived && 'opacity-60 grayscale')} />
             <span className="min-w-0 flex-1 truncate">{chat.title}</span>
@@ -108,7 +114,8 @@ function TabRow({ chat }: { chat: ChatSummary }) {
 /**
  * Desktop: your latest chats, in a tab on the right edge that mirrors the channel tab on the
  * left. As many as the window's height has room for (5 to 10), with the one for the page
- * you're on pinned at the top. The Messages page has them all.
+ * you're on pinned at the top. Clicking one opens it in a mini window (MiniChats), so the page
+ * stays up; the Messages page has them all.
  */
 export function ChatTab() {
     const { pathname } = useLocation();
@@ -117,6 +124,7 @@ export function ChatTab() {
     const tall = useMediaQuery('(min-height: 1000px)');
     const medium = useMediaQuery('(min-height: 800px)');
     const [newChat, setNewChat] = useState<{ open: boolean; recipient?: string }>({ open: false });
+    const minis = new Set(useMiniChats().map((c) => c.id));
     // The Messages page and All chats list them already
     if (pathname.startsWith('/messages') || pathname.startsWith('/admin/chats')) return null;
 
@@ -140,7 +148,7 @@ export function ChatTab() {
                     <p className="px-4 pt-4 pb-1 text-xs tracking-widest text-muted-foreground">// PINNED</p>
                     <nav className="flex flex-col">
                         {pinned.map((c) => (
-                            <TabRow key={c.id} chat={c} />
+                            <TabRow key={c.id} chat={c} open={minis.has(c.id)} />
                         ))}
                         {start && (
                             <button
@@ -159,20 +167,20 @@ export function ChatTab() {
             <p className="px-4 pt-4 pb-1 text-xs tracking-widest text-muted-foreground">// RECENT</p>
             <nav className="flex flex-col">
                 {recent.map((c) => (
-                    <TabRow key={c.id} chat={c} />
+                    <TabRow key={c.id} chat={c} open={minis.has(c.id)} />
                 ))}
             </nav>
             {chats && !chats.length && <p className="px-4 py-1 text-xs text-muted-foreground">no chats yet.</p>}
             <Link to="/messages" className="mt-2 px-4 text-xs tracking-widest text-accent hover:underline">
                 ALL →
             </Link>
-            <NewChatDialog open={newChat.open} recipient={newChat.recipient} onOpenChange={(open) => setNewChat({ open })} />
+            <NewChatDialog open={newChat.open} recipient={newChat.recipient} onOpenChange={(open) => setNewChat({ open })} onStarted={(chat) => openMiniChat(chat.id)} />
         </aside>
     );
 }
 
 /** Opens (or starts) a chat and goes to it. */
-function useStartChat(onDone?: () => void) {
+function useStartChat(onDone?: () => void, onStarted?: (chat: ChatSummary) => void) {
     const navigate = useNavigate();
     const [busy, setBusy] = useState(false);
     const start = async (asRunnerId: string, recipientIds: string[], name: string | null = null) => {
@@ -180,7 +188,8 @@ function useStartChat(onDone?: () => void) {
         try {
             const chat = await api<ChatSummary>('/api/chats', 'POST', { asRunnerId, recipientIds, name });
             onDone?.();
-            navigate(chatPath(chat.id));
+            if (onStarted) onStarted(chat);
+            else navigate(chatPath(chat.id));
         } catch (err) {
             toast.error((err as Error).message);
         } finally {
@@ -194,13 +203,13 @@ function useStartChat(onDone?: () => void) {
  * Starting a chat: who you're speaking as (picked for you when there's one), who to, and for a
  * group, a name. One person opens your direct chat with them; more makes a new group.
  */
-export function NewChatDialog({ open, onOpenChange, recipient }: { open: boolean; onOpenChange: (open: boolean) => void; recipient?: string }) {
+export function NewChatDialog({ open, onOpenChange, recipient, onStarted }: { open: boolean; onOpenChange: (open: boolean) => void; recipient?: string; onStarted?: (chat: ChatSummary) => void }) {
     const { data: mine } = useChatCharacters('as');
     const { data: others } = useChatCharacters('to');
     const [as, setAs] = useState('');
     const [to, setTo] = useState<string[]>([]);
     const [name, setName] = useState('');
-    const { start, busy } = useStartChat(() => onOpenChange(false));
+    const { start, busy } = useStartChat(() => onOpenChange(false), onStarted);
 
     useEffect(() => {
         if (!open) return;

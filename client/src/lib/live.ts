@@ -6,8 +6,9 @@ import { markOnline, probe } from '@/lib/offline';
 
 /** The one connection, shared by everything on the page. */
 let socket: Socket | null = null;
-/** The chat this page has open and in view, told to the server again on reconnect. */
-let viewing: string | null = null;
+/** The chats this page has open and in view (the Messages page's, mini windows), counted, told to the server again on reconnect. */
+const viewing = new Map<string, number>();
+const tellViewing = () => socket?.emit('viewing', { chatIds: [...viewing.keys()] });
 const listeners = new Map<string, Set<(payload: unknown) => void>>();
 
 /**
@@ -52,7 +53,7 @@ export function useLiveUpdates(signedIn: boolean) {
         for (const event of ['chat', 'typing']) s.on(event, (payload: unknown) => listeners.get(event)?.forEach((fn) => fn(payload)));
         s.on('connect', () => {
             markOnline();
-            if (viewing) s.emit('viewing', { chatId: viewing });
+            if (viewing.size) tellViewing();
         });
         // Dropped: ask whether the board is really gone (a phone waking up just reconnects)
         s.on('disconnect', (reason) => {
@@ -82,13 +83,26 @@ export function useLiveEvent<T>(event: 'chat' | 'typing', handler: (payload: T) 
     }, [event]);
 }
 
-/** Tells the server which chat is open and in view (null for none), so it isn't notified about. */
-export function setViewing(chatId: string | null) {
-    viewing = chatId;
-    socket?.emit('viewing', { chatId });
+/**
+ * Marks a chat open and in view while `active`, so it isn't notified about. Several can be at
+ * once (mini windows), and the same one twice (its window and the Messages page).
+ */
+export function useViewing(chatId: string, active: boolean) {
+    useEffect(() => {
+        if (!active) return;
+        viewing.set(chatId, (viewing.get(chatId) ?? 0) + 1);
+        tellViewing();
+        return () => {
+            const left = (viewing.get(chatId) ?? 1) - 1;
+            if (left) viewing.set(chatId, left);
+            else viewing.delete(chatId);
+            tellViewing();
+        };
+    }, [chatId, active]);
 }
 
-export const viewingChat = () => viewing;
+/** Whether this page has the chat open and in view. */
+export const isViewingChat = (chatId: string) => viewing.has(chatId);
 
 /** Someone's typing in a chat as one of their characters. */
 export function sendTyping(chatId: string, runnerId: string) {
