@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { zonesOf } from '../auth/zones';
 import { Cron } from '@nestjs/schedule';
 import { Prisma, type Runner } from '@prisma/client';
 import { Client } from 'discord.js';
@@ -7,7 +8,7 @@ import { config } from '../config';
 import { linked, NotifyService } from '../discord/notify.service';
 import { type Tone, voice } from '../discord/voice';
 import { rankMap, stringList } from '../prisma/json';
-import { type Db, PrismaService, type Tx } from '../prisma/prisma.service';
+import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { DEFAULT_TZ, periodAt } from '../shared/downtime';
 import { reminderKey, reminderStage, standing } from '../shared/loans';
 import type { LoanCounterInput, LoanPoolInput, LoanPoolView, LoanRepayInput, LoanRequestInput, LoanView, Me, RunnerCard, RunnerLoansView } from '../shared/schemas';
@@ -70,7 +71,7 @@ export class LoansService {
             include: LOAN_INCLUDE,
             orderBy: { createdAt: 'desc' },
         });
-        const zones = await this.zones(this.prisma, rows.map((l) => l.borrower.ownerId));
+        const zones = await zonesOf(this.prisma, rows.map((l) => l.borrower.ownerId));
         const pools = await this.prisma.loanPool.findMany({
             where: { open: true, account: { closedAt: null, holders: { none: { runnerId } } } },
             include: { account: { include: { holders: { include: { runner: true }, orderBy: { addedAt: 'asc' } } } } },
@@ -231,8 +232,10 @@ export class LoansService {
             if (!now.account.closedAt) {
                 await tx.bankEntry.create({ data: { accountId: now.accountId, amount: input.amount, kind: 'repayment', note: `${loan.borrower.handle} paying back their loan`, ...who } });
                 to = now.account.name;
-            } else if (now.lenderRunnerId) {
-                to = (await this.bank.depositPrimary(tx, now.lenderRunnerId, input.amount, { kind: 'repayment', note: `${loan.borrower.handle} paying back ${now.account.name}'s loan`, ...who }))?.name ?? null;
+            } else {
+                // Closed since: to the primary of the holder who agreed it, as long as they still bank
+                to = now.lenderRunnerId ? ((await this.bank.depositPrimary(tx, now.lenderRunnerId, input.amount, { kind: 'repayment', note: `${loan.borrower.handle} paying back ${now.account.name}'s loan`, ...who }))?.name ?? null) : null;
+                if (!to) throw new BadRequestException(`${now.account.name} is closed and whoever lent from it doesn't bank any more, so there's nowhere to pay it back to. The lender can forgive it, or ask an admin.`);
             }
             await tx.loanEntry.create({ data: { loanId: loan.id, kind: 'repayment', amount: -input.amount, accountId: from.id, byUserId: user.id } });
             if (input.amount === owed) await tx.loan.update({ where: { id: loan.id }, data: { status: 'repaid' } });
@@ -287,7 +290,7 @@ export class LoansService {
      */
     async run(now = Date.now()) {
         const loans = await this.prisma.loan.findMany({ where: { status: 'active' }, include: LOAN_INCLUDE });
-        const zones = await this.zones(this.prisma, loans.map((l) => l.borrower.ownerId));
+        const zones = await zonesOf(this.prisma, loans.map((l) => l.borrower.ownerId));
         for (const loan of loans) {
             const tz = zones.get(loan.borrower.ownerId ?? '') ?? DEFAULT_TZ;
             const period = periodAt(now, tz);
@@ -332,7 +335,7 @@ export class LoansService {
         const banked = await this.bank.depositPrimary(tx, loan.borrowerId, loan.amount, { kind: 'loan', note: `Loan from ${loan.account.name}`, runnerId: loan.borrowerId, byName: lender?.handle ?? null, byUserId: user.id });
         if (!banked) throw new BadRequestException(`${loan.borrower.handle} needs a bank account to borrow.`);
         await tx.loanEntry.create({ data: { loanId, kind: 'principal', amount: loan.amount, byUserId: user.id } });
-        const tz = (await this.zones(tx, [loan.borrower.ownerId])).get(loan.borrower.ownerId ?? '') ?? DEFAULT_TZ;
+        const tz = (await zonesOf(tx, [loan.borrower.ownerId])).get(loan.borrower.ownerId ?? '') ?? DEFAULT_TZ;
         const now = Date.now();
         await tx.loan.update({ where: { id: loanId }, data: { status: 'active', startedAt: new Date(now), decidedAt: new Date(now), lenderRunnerId, interestFor: periodAt(now, tz) } });
     }
@@ -430,12 +433,5 @@ export class LoansService {
 
     private gone(loan: { status: string }) {
         return `That loan is ${loan.status} now.`;
-    }
-
-    private async zones(db: Db, userIds: (string | null)[]): Promise<Map<string, string>> {
-        const ids = [...new Set(userIds.filter((id): id is string => !!id))];
-        const rows = ids.length ? await db.userPrefs.findMany({ where: { userId: { in: ids } }, select: { userId: true, timezone: true } }) : [];
-        const set = new Map(rows.map((r) => [r.userId, r.timezone]));
-        return new Map(ids.map((id) => [id, set.get(id) ?? DEFAULT_TZ]));
     }
 }

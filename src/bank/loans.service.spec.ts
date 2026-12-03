@@ -137,7 +137,23 @@ describe('LoansService', () => {
         assert.equal(await balance(acct.b), 100);
     });
 
-    it('can be forgiven by the lender', async () => {
+    it("won't take a payment with nowhere to go: the account closed and the lender doesn't bank", async () => {
+        await loans.setPool(a, acct.lend, ids.a, terms());
+        await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 400, note: '' });
+        const { id } = await only('b');
+        await loans.approve(a, id, ids.a);
+        await bank.close(admin, acct.lend, ids.a);
+        await bank.close(admin, acct.a, ids.a);
+        await assert.rejects(loans.repay(b, id, { runnerId: ids.b, accountId: acct.b, amount: 100 }), /nowhere to pay it back to/);
+        // Nothing moved
+        assert.equal(await balance(acct.b), 500);
+        assert.deepEqual([(await only('b')).owed, (await only('b')).status], [400, 'active']);
+        // The lender can still let them off it
+        await loans.forgive(a, id, ids.a);
+        assert.equal((await only('b')).status, 'forgiven');
+    });
+
+        it('can be forgiven by the lender', async () => {
         await loans.setPool(a, acct.lend, ids.a, terms());
         await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 400, note: '' });
         const { id } = await only('b');

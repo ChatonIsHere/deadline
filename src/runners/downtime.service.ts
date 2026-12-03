@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { zonesOf } from '../auth/zones';
 import { Cron } from '@nestjs/schedule';
 import type { DowntimeEntry, Runner } from '@prisma/client';
 import { Client } from 'discord.js';
@@ -11,7 +12,7 @@ import { voice } from '../discord/voice';
 import type { Db, Tx } from '../prisma/prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { perksFor, perksOf, type RunnerPerks } from '../crews/hq-perks';
-import { DEFAULT_TZ, type Discount, FREE_START, hasLiving, LIFESTYLES, NO_DISCOUNT, periodAt, periodName, previousPeriod, signed, totals } from '../shared/downtime';
+import { type Discount, FREE_START, hasLiving, LIFESTYLES, NO_DISCOUNT, periodAt, periodName, previousPeriod, signed, totals } from '../shared/downtime';
 import { DiscountsService } from '../settings/discounts.service';
 import { moraleRestore } from '../shared/hq';
 import { applyHumanity, restoreMax } from '../shared/humanity';
@@ -71,14 +72,8 @@ export class DowntimeService {
     }
 
     /** Each player's timezone, or the default for anyone who hasn't set one. */
-    private async zones(db: Db, userIds: string[]): Promise<Map<string, string>> {
-        const rows = await db.userPrefs.findMany({ where: { userId: { in: userIds } }, select: { userId: true, timezone: true } });
-        const set = new Map(rows.map((r) => [r.userId, r.timezone]));
-        return new Map(userIds.map((id) => [id, set.get(id) ?? DEFAULT_TZ]));
-    }
-
     private async period(db: Db, userId: string, now: number): Promise<string> {
-        return periodAt(now, (await this.zones(db, [userId])).get(userId)!);
+        return periodAt(now, (await zonesOf(db, [userId])).get(userId)!);
     }
 
     /** Which DT month a new character's payments start from: their first comes the month after. */
@@ -115,7 +110,7 @@ export class DowntimeService {
      */
     async run(now = Date.now()) {
         const runners = await this.prisma.runner.findMany({ where: { ownerId: { not: null }, downtimeGrantedFor: { not: null } }, orderBy: { handle: 'asc' } });
-        const zones = await this.zones(this.prisma, [...new Set(runners.map((r) => r.ownerId!))]);
+        const zones = await zonesOf(this.prisma, [...new Set(runners.map((r) => r.ownerId!))]);
         const lines = new Map<string, { period: string; lines: MonthlyLine[] }>();
         const due = runners.filter((r) => periodAt(now, zones.get(r.ownerId!)!) > r.downtimeGrantedFor!);
         const perks = await perksOf(this.prisma, due);
@@ -149,7 +144,7 @@ export class DowntimeService {
      */
     async warn(now = Date.now()) {
         const runners = await this.prisma.runner.findMany({ where: { ownerId: { not: null }, status: 'active', downtimeGrantedFor: { not: null } }, orderBy: { handle: 'asc' } });
-        const zones = await this.zones(this.prisma, [...new Set(runners.map((r) => r.ownerId!))]);
+        const zones = await zonesOf(this.prisma, [...new Set(runners.map((r) => r.ownerId!))]);
         const lines = new Map<string, { period: string; lines: LeftoverLine[] }>();
 
         for (const r of runners) {
@@ -259,7 +254,7 @@ export class DowntimeService {
 
     /** DT for finishing a gig, in the transaction that completes it. Counts as having played that month. */
     async forGig(tx: Tx, runners: Runner[], gigName: string, now = Date.now()): Promise<Map<string, number>> {
-        const zones = await this.zones(tx, [...new Set(runners.flatMap((r) => (r.ownerId ? [r.ownerId] : [])))]);
+        const zones = await zonesOf(tx, [...new Set(runners.flatMap((r) => (r.ownerId ? [r.ownerId] : [])))]);
         const earned = new Map<string, number>();
         const perks = await perksOf(tx, runners);
         for (const r of runners) {
