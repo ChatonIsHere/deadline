@@ -15,7 +15,7 @@ import { TagInput } from '@/components/ui/tag-input';
 import { api, useChatCharacters, useChats, useCrew, useGig, useRunner, useUser } from '@/lib/api';
 import { useLiveEvent } from '@/lib/live';
 import { useMediaQuery } from '@/lib/media';
-import { openMiniChat, useMiniChats } from '@/lib/mini-chats';
+import { openChatFlyout, toggleChatFlyout, useChatFlyout } from '@/lib/chat-flyout';
 import { cn } from '@/lib/utils';
 
 export const chatPath = (id: string) => `/messages/${id}`;
@@ -91,11 +91,11 @@ function TabRow({ chat, open }: { chat: ChatSummary; open: boolean }) {
     return (
         <NavLink
             to={chatPath(chat.id)}
-            // A plain click opens it in a mini window; a middle or modified click still goes to the Messages page
+            // A plain click opens it in the panel beside the tab (or closes it again); a middle or modified click still goes to the Messages page
             onClick={(e) => {
                 if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                 e.preventDefault();
-                openMiniChat(chat.id);
+                toggleChatFlyout(chat.id);
             }}
             aria-current={open ? 'true' : undefined}
             className={cn(
@@ -114,8 +114,8 @@ function TabRow({ chat, open }: { chat: ChatSummary; open: boolean }) {
 /**
  * Desktop: your latest chats, in a tab on the right edge that mirrors the channel tab on the
  * left. As many as the window's height has room for (5 to 10), with the one for the page
- * you're on pinned at the top. Clicking one opens it in a mini window (MiniChats), so the page
- * stays up; the Messages page has them all.
+ * you're on pinned at the top. Clicking one opens it in a panel sliding out beside the tab
+ * (ChatFlyout), so the page stays up; the Messages page has them all.
  */
 export function ChatTab() {
     const { pathname } = useLocation();
@@ -124,7 +124,7 @@ export function ChatTab() {
     const tall = useMediaQuery('(min-height: 1000px)');
     const medium = useMediaQuery('(min-height: 800px)');
     const [newChat, setNewChat] = useState<{ open: boolean; recipient?: string }>({ open: false });
-    const minis = new Set(useMiniChats().map((c) => c.id));
+    const flyout = useChatFlyout();
     // The Messages page and All chats list them already
     if (pathname.startsWith('/messages') || pathname.startsWith('/admin/chats')) return null;
 
@@ -133,7 +133,7 @@ export function ChatTab() {
     const recent = (chats ?? []).filter((c) => !pinnedIds.has(c.id) && !c.watching).slice(0, Math.max(room, 0));
 
     return (
-        <aside className="tab-frame-right fixed top-[calc(50%-1.5rem)] right-0 z-30 hidden w-52 -translate-y-1/2 flex-col pb-3 [--cut:16px] [--frame:color-mix(in_oklab,var(--color-primary)_40%,transparent)] xl:flex">
+        <aside data-chat-tab className="tab-frame-right fixed top-[calc(50%-1.5rem)] right-0 z-30 hidden w-52 -translate-y-1/2 flex-col pb-3 [--cut:16px] [--frame:color-mix(in_oklab,var(--color-primary)_40%,transparent)] xl:flex">
             <div className="flex h-12 items-center justify-between border-b-2 border-primary/40 pr-2 pl-4">
                 <Link to="/messages" className="font-display text-sm font-bold tracking-[0.2em] text-primary hover:underline">
                     MESSAGES
@@ -148,7 +148,7 @@ export function ChatTab() {
                     <p className="px-4 pt-4 pb-1 text-xs tracking-widest text-muted-foreground">// PINNED</p>
                     <nav className="flex flex-col">
                         {pinned.map((c) => (
-                            <TabRow key={c.id} chat={c} open={minis.has(c.id)} />
+                            <TabRow key={c.id} chat={c} open={flyout === c.id} />
                         ))}
                         {start && (
                             <button
@@ -167,14 +167,14 @@ export function ChatTab() {
             <p className="px-4 pt-4 pb-1 text-xs tracking-widest text-muted-foreground">// RECENT</p>
             <nav className="flex flex-col">
                 {recent.map((c) => (
-                    <TabRow key={c.id} chat={c} open={minis.has(c.id)} />
+                    <TabRow key={c.id} chat={c} open={flyout === c.id} />
                 ))}
             </nav>
             {chats && !chats.length && <p className="px-4 py-1 text-xs text-muted-foreground">no chats yet.</p>}
             <Link to="/messages" className="mt-2 px-4 text-xs tracking-widest text-accent hover:underline">
                 ALL →
             </Link>
-            <NewChatDialog open={newChat.open} recipient={newChat.recipient} onOpenChange={(open) => setNewChat({ open })} onStarted={(chat) => openMiniChat(chat.id)} />
+            <NewChatDialog open={newChat.open} recipient={newChat.recipient} onOpenChange={(open) => setNewChat({ open })} onStarted={(chat) => openChatFlyout(chat.id)} />
         </aside>
     );
 }

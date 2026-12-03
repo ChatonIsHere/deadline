@@ -73,10 +73,10 @@ export function ChatPage({ back = '/messages' }: { back?: string }) {
     return frame(<ChatView key={chat.id} chat={chat} back={back} />);
 }
 
-/** A chat in a mini window: no header of its own (the window has one), and the composer's extras in its + menu, as on phones. */
+/** A chat in the panel beside the side tab: no header of its own (the panel has one), and the composer's extras in its + menu, as on phones. */
 const Compact = createContext(false);
 
-/** One chat in a mini window (see MiniChats): the same as on the Messages page, made to fit. */
+/** One chat in the panel beside the side tab (see ChatFlyout): the same as on the Messages page, made to fit. */
 export function MiniChatView({ chat }: { chat: ChatSummary }) {
     return (
         <Compact.Provider value>
