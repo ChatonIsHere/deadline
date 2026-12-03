@@ -1,4 +1,4 @@
-import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, type CustomLiving, LIFESTYLES, LIVING, livingFor, type LivingChoice, signed, totals } from '@shared/downtime';
+import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, type CustomLiving, type Discount, discountText, LIFESTYLES, LIVING, livingFor, type LivingChoice, NO_DISCOUNT, signed, totals } from '@shared/downtime';
 import type { RunnerHqPerks } from '@shared/schemas';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
@@ -12,7 +12,7 @@ type Choice = Omit<LivingChoice, 'crewHome'> & { crewHomeId: string | null };
  * Where a character lives and how, on their edit form. What they earn and owe follows from it.
  * `homes` is crew accommodation in their crews' HQs: claiming a bed counts as owning that place.
  */
-export function LivingCard({ value, onChange, homes = [] }: { value: Choice; onChange: (patch: Partial<Choice>) => void; homes?: RunnerHqPerks['homes'] }) {
+export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT }: { value: Choice; onChange: (patch: Partial<Choice>) => void; homes?: RunnerHqPerks['homes']; discount?: Discount }) {
     const custom = value.living === CUSTOM_LIVING ? value.customLiving : null;
     const setCustom = (patch: Partial<CustomLiving>) => custom && onChange({ customLiving: { ...custom, ...patch } });
     const home = value.living === CREW_LIVING ? homes.find((h) => h.id === value.crewHomeId) : undefined;
@@ -28,7 +28,8 @@ export function LivingCard({ value, onChange, homes = [] }: { value: Choice; onC
     // A bed that's free, or theirs already
     const claimable = homes.filter((h) => h.taken < h.occupants || h.id === value.crewHomeId);
 
-    const t = totals({ ...value, crewHome });
+    const t = totals({ ...value, crewHome }, discount);
+    const off = discountText(discount);
     const anything = !!value.living || !!value.lifestyle;
 
     return (
@@ -75,7 +76,7 @@ export function LivingCard({ value, onChange, homes = [] }: { value: Choice; onC
 
             {anything && (
                 <p className="text-sm">
-                    {t.dtMonth} DT a month, {t.dtGig} per gig, {eb(t.due)} due, humanity {signed(t.humanity)}
+                    {t.dtMonth} DT a month, {t.dtGig} per gig, {eb(t.due)} due{off && ` (${off})`}, humanity {signed(t.humanity)}
                 </p>
             )}
         </Card>

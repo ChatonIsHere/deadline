@@ -38,6 +38,7 @@ const TABLES = [
     'chat_notify',
     'push_subscriptions',
     'bank_accounts',
+    'cost_discounts',
 ];
 
 export async function emptyDb() {

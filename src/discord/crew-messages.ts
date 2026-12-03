@@ -25,7 +25,7 @@ export function inviteMessage(crew: { id: string; slug: string; name: string; ta
 }
 
 /** Founders' DM at the turn of the Night City month: the HQ's rent is due. */
-export function rentDueMessage(crew: { slug: string; name: string }, hqName: string, due: number, period: string, boardUrl: string, fund = 0) {
+export function rentDueMessage(crew: { slug: string; name: string }, hqName: string, due: number, period: string, boardUrl: string, fund = 0, account = 'Crew fund') {
     const line = lineEmbed(voice.rentDue(crew.name));
     const embed = {
         ...line,
@@ -35,7 +35,7 @@ export function rentDueMessage(crew: { slug: string; name: string }, hqName: str
         description: [
             line.description,
             `**${hqName || `${crew.name} HQ`}**: ${eb(due)} for ${periodName(period)}. A founder marks it paid on the HQ page.`,
-            `The crew fund has ${eb(fund)}, ${eb(due - fund)} short. Once it covers the rent, a founder can pay from it on the HQ page.`,
+            `${account}, which pays the rent, has ${eb(fund)}: ${eb(due - fund)} short. A founder can pay from any of the crew's accounts once one covers it, on the HQ page.`,
         ].join('\n\n'),
     };
     const open = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setLabel('Open the HQ').setStyle(ButtonStyle.Link).setURL(`${boardUrl}/crews/${crew.slug}/hq`));
@@ -43,13 +43,13 @@ export function rentDueMessage(crew: { slug: string; name: string }, hqName: str
 }
 
 /** Founders' DM at the turn of the Night City month when the crew fund covered the rent. */
-export function rentFromFundMessage(crew: { slug: string; name: string }, hqName: string, due: number, period: string, left: number, boardUrl: string) {
+export function rentFromFundMessage(crew: { slug: string; name: string }, hqName: string, due: number, period: string, left: number, boardUrl: string, account = 'Crew fund') {
     const line = lineEmbed(voice.rentFromFund(crew.name));
     const embed = {
         ...line,
         title: `Rent paid // ${periodName(period)}`,
         url: `${boardUrl}/crews/${crew.slug}/hq`,
-        description: [line.description, `**${hqName || `${crew.name} HQ`}**: ${eb(due)} for ${periodName(period)}, from the crew fund. ${eb(left)} left in it.`].join('\n\n'),
+        description: [line.description, `**${hqName || `${crew.name} HQ`}**: ${eb(due)} for ${periodName(period)}, from ${account}. ${eb(left)} left in it.`].join('\n\n'),
     };
     const open = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setLabel('Open the HQ').setStyle(ButtonStyle.Link).setURL(`${boardUrl}/crews/${crew.slug}/hq`));
     return { embeds: [embed], components: [open] };

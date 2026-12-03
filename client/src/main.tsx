@@ -26,6 +26,7 @@ import { MessagesPage } from '@/pages/messages';
 import { NewsArticlePage, NewsFront, NewsSite } from '@/pages/news';
 import { NewsEdit } from '@/pages/news-edit';
 import { AvailabilityPage } from '@/pages/availability';
+import { DiscountsPage } from '@/pages/discounts';
 import { SetupPage } from '@/pages/setup';
 import { RunnerPage } from '@/pages/runner';
 import { RunnerBankPage } from '@/pages/runner-bank';
@@ -95,6 +96,7 @@ const router = createBrowserRouter(
                 <Route path="admin/settings" element={<SettingsPage />} />
                 <Route path="admin/library" element={<LibraryPage />} />
                 <Route path="admin/availability" element={<AvailabilityPage />} />
+                <Route path="admin/costs" element={<DiscountsPage />} />
                 <Route path="admin/chats" element={<AllChatsPage />}>
                     <Route path=":id" element={<ChatPage back="/admin/chats" />} />
                 </Route>

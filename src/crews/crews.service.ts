@@ -14,14 +14,17 @@ import { PrismaService } from '../prisma/prisma.service';
 import { canCreateCrew, canManageCrew, isFounderRank } from '../shared/permissions';
 import { type CrewInput, type CrewInvite, type CrewMember, type CrewView, DEFAULT_RANKS, type HqInput, type Me, type NewCrewInput } from '../shared/schemas';
 import { gigRef, isFreeSlugWord, isUuid, toSlug } from '../shared/slug';
-import { periodAt } from '../shared/downtime';
+import { lessPercent, periodAt } from '../shared/downtime';
+import { DiscountsService } from '../settings/discounts.service';
 import { baseRent, reducedRent } from '../shared/hq';
 import { NIGHT_CITY_TZ } from '../shared/time';
 
 /** The HQ's monthly rent, after Rent Reduction. (HqService has the same; kept here so crews don't depend on it.) */
-export const hqRent = (crew: { hqLiving: string | null; hqRent: number | null; hqBeds: number | null }, improvements: { key: string }[]) => {
+export const hqRent = (crew: { hqLiving: string | null; hqRent: number | null; hqBeds: number | null }, improvements: { key: string }[], discount = 0) => {
     const base = baseRent({ living: crew.hqLiving, customRent: crew.hqRent, customBeds: crew.hqBeds });
-    return { base, due: improvements.some((i) => i.key === 'rent-reduction') ? reducedRent(base, crew.hqLiving) : base };
+    const reduced = improvements.some((i) => i.key === 'rent-reduction') ? reducedRent(base, crew.hqLiving) : base;
+    // The admins' discount comes off after Rent Reduction
+    return { base, due: lessPercent(reduced, discount), discount };
 };
 
 const CREW_INCLUDE = {
@@ -59,6 +62,7 @@ export class CrewsService {
         private readonly library: LibraryService,
         /** The crew's chat follows its roster. Left out in tests that don't need it. */
         @Optional() private readonly chats?: ChatsService,
+        @Optional() private readonly discounts?: DiscountsService,
     ) {}
 
     /** A crew's ID from a URL part: its link (the name) or its UUID. */
@@ -70,13 +74,13 @@ export class CrewsService {
 
     async list(): Promise<CrewView[]> {
         const rows = await this.prisma.crew.findMany({ include: CREW_INCLUDE, orderBy: { name: 'asc' } });
-        return rows.map((c) => toView(c));
+        return rows.map((c) => toView(c, this.discounts?.crewRent(c.id)));
     }
 
     async get(id: string): Promise<CrewView> {
         const crew = await this.prisma.crew.findUnique({ where: { id }, include: CREW_INCLUDE });
         if (!crew) throw new NotFoundException('No such crew.');
-        return toView(crew);
+        return toView(crew, this.discounts?.crewRent(crew.id));
     }
 
     /** The founding runner gets the founder rank. Players found crews with their own runners. */
@@ -100,6 +104,7 @@ export class CrewsService {
                 ownerId: runner.ownerId,
                 ranks: DEFAULT_RANKS,
                 members: { create: { runnerId: runner.id, rank: DEFAULT_RANKS[0] } },
+                accounts: { create: { name: 'Crew fund', primary: true, bills: true } },
             },
         });
         await this.chats?.syncCrew(crew.id);
@@ -380,7 +385,7 @@ function checkFounderLeaving(user: Me, crew: CrewView, member: CrewMember) {
     if (crew.members.filter((m) => isFounderRank(crew, m.rank)).length <= 1) throw new BadRequestException(`A crew needs at least one ${founder}.`);
 }
 
-function toView(crew: CrewRow): CrewView {
+function toView(crew: CrewRow, rentDiscount = 0): CrewView {
     const ranks = stringList(crew.ranks);
     const byHandle = (a: { handle: string }, b: { handle: string }) => a.handle.localeCompare(b.handle);
     // Ranks that no longer exist sort last
@@ -401,7 +406,7 @@ function toView(crew: CrewRow): CrewView {
             .map((g) => ({ id: g.id, ref: gigRef(g), name: g.name, status: g.status, sessionAt: g.sessionAt?.getTime() ?? null, imageId: g.imageId })),
         hqIp: crew.hqEntries.reduce((sum, e) => sum + e.amount, 0),
         inventoryRank: crew.inventoryRank,
-        rentOverdue: hqRent(crew, crew.improvements).due > 0 && crew.rentPayments[0]?.period !== periodAt(Date.now(), NIGHT_CITY_TZ),
+        rentOverdue: hqRent(crew, crew.improvements, rentDiscount).due > 0 && crew.rentPayments[0]?.period !== periodAt(Date.now(), NIGHT_CITY_TZ),
         hqLog: crew.hqEntries.slice(0, HQ_LOG).map((e) => ({ id: e.id, amount: e.amount, gig: e.gig && { ref: gigRef(e.gig), name: e.gig.name }, note: e.note, by: e.byName, at: e.createdAt.getTime() })),
     };
 }

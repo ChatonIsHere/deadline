@@ -11,10 +11,14 @@ import {
     type BankMoveInput,
     bankSendInput,
     type BankSendInput,
+    billsInput,
+    goalInput,
     holderInput,
     type Me,
     openAccountInput,
     type OpenAccountInput,
+    paySplitsInput,
+    type PaySplitsInput,
     renameAccountInput,
     spendInput,
     type SpendInput,
@@ -65,6 +69,12 @@ export class BankController {
         return this.money.send(user, id, body);
     }
 
+    /** Where the runner's gig pay goes besides their primary account. */
+    @Post('runners/:runnerId/splits')
+    splits(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Body(new ZodPipe(paySplitsInput.omit({ runnerId: true }))) body: Omit<PaySplitsInput, 'runnerId'>) {
+        return this.bank.setSplits(user, { runnerId: id, splits: body.splits });
+    }
+
     /** Admins: money sent to an NPC fixer. */
     @Get('fixers/:runnerId/takings')
     takings(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string) {
@@ -84,6 +94,17 @@ export class BankController {
     @Post('accounts/:id/primary')
     primary(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(holderInput)) body: { runnerId: string }) {
         return this.bank.setPrimary(user, id, body.runnerId);
+    }
+
+    /** The runner's living costs come out of it (or, off, out of their primary). */
+    @Post('accounts/:id/bills')
+    bills(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(billsInput)) body: { runnerId: string; on: boolean }) {
+        return this.bank.setBills(user, id, body.runnerId, body.on);
+    }
+
+    @Post('accounts/:id/goal')
+    goal(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(goalInput)) body: { runnerId: string; goal: number | null }) {
+        return this.bank.setGoal(user, id, body.runnerId, body.goal);
     }
 
     @Post('accounts/:id/leave')

@@ -102,14 +102,38 @@ export function livingFor(living: string | null, custom: CustomLiving | null, cr
     return LIVING.find((l) => l.key === living) ?? null;
 }
 
-/** What a character's living situation and lifestyle add up to. Either one unset counts as nothing. */
-export function totals({ living, lifestyle, customLiving, crewHome }: LivingChoice) {
+/** Percent off rent and off lifestyle, set by admins (see DiscountsService). */
+export interface Discount {
+    rent: number;
+    lifestyle: number;
+}
+export const NO_DISCOUNT: Discount = { rent: 0, lifestyle: 0 };
+
+/** "20% off rent and lifestyle", "50% off rent", or null for no discount. */
+export function discountText({ rent, lifestyle }: Discount): string | null {
+    if (!rent && !lifestyle) return null;
+    if (rent === lifestyle) return `${rent}% off rent and lifestyle`;
+    return [rent && `${rent}% off rent`, lifestyle && `${lifestyle}% off lifestyle`].filter(Boolean).join(', ');
+}
+
+/** A cost with a percent off, in whole eb. The odd fraction stays on the cost, so a discount never comes to more than its percent. */
+export const lessPercent = (cost: number, percent: number) => cost - Math.floor((cost * percent) / 100);
+
+/**
+ * What a character's living situation and lifestyle add up to, with any discount taken off.
+ * Either one unset counts as nothing. `rent` and `lifestyle` are the two parts of `due`.
+ */
+export function totals({ living, lifestyle, customLiving, crewHome }: LivingChoice, discount: Discount = NO_DISCOUNT) {
     const home = livingFor(living, customLiving, crewHome);
     const style = LIFESTYLES.find((l) => l.key === lifestyle);
+    const rent = lessPercent(home?.rent ?? 0, discount.rent);
+    const lifestyleCost = lessPercent(style?.cost ?? 0, discount.lifestyle);
     return {
         dtMonth: (home?.dtMonth ?? 0) + (style?.dtMonth ?? 0),
         dtGig: (home?.dtGig ?? 0) + (style?.dtGig ?? 0),
-        due: (home?.rent ?? 0) + (style?.cost ?? 0),
+        due: rent + lifestyleCost,
+        rent,
+        lifestyle: lifestyleCost,
         humanity: (home?.humanity ?? 0) + (style?.humanity ?? 0),
     };
 }

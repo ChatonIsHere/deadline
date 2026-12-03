@@ -4,7 +4,7 @@
 //   ssh <server> "docker exec -i -e TEST_DATA=check -e TEST_DATA_OWNER=<discord id> deadline node -" < scripts/test-data.js
 //
 // TEST_DATA: check (the default, writes nothing), seed, news (only the news stories, for a site
-// already seeded), extras (pictures, banking and chats, for a site already seeded) or remove.
+// already seeded), extras (pictures, banking, crew accounts and chats, for a site already seeded) or remove.
 // TEST_DATA_OWNER is the admin who plays the three player fixers: they need the Discord fixer
 // role to count as fixers.
 //
@@ -12,7 +12,7 @@
 // emblem), real ones included, so nothing shows a placeholder.
 //
 // Every record's ID starts d0d0 (gigs), d0d1 (runners), d0d2 (crews), d0d3 (news), d0d4 (bank
-// accounts) or d0d5 (chats), which is how remove finds them. Other runners get made-up player IDs, so no real person is tied to one or gets DMed.
+// accounts), d0d5 (chats) or d0d8 (crews' extra accounts, which go with their crews), which is how remove finds them. Other runners get made-up player IDs, so no real person is tied to one or gets DMed.
 // Goes straight to the database, so seeding sends no notifications. Restart the app to post the
 // live gigs to the forum straight away; otherwise the six-hourly refresh does it.
 
@@ -275,6 +275,8 @@ async function seed() {
             await tx.downtimeEntry.create({ data: { runnerId: runner('hexa').id, month, amount: 3, kind: 'gig', note: 'An earlier job' } });
             await tx.downtimeEntry.create({ data: { runnerId: runner('hexa').id, month, amount: -2, kind: 'spend', note: 'Patched the deck', createdBy: runner('hexa').owner } });
             await tx.crew.createMany({ data: CREWS.map((c) => ({ id: c.id, name: c.name, slug: c.slug, tagline: c.tagline, ownerId: runner(Object.keys(c.members)[0]).owner, ranks: c.ranks })) });
+            // Every crew starts with one account, as the app makes them
+            await tx.crewAccount.createMany({ data: CREWS.map((c) => ({ crewId: c.id, name: 'Crew fund', primary: true, bills: true })) });
             await tx.crewMember.createMany({ data: CREWS.flatMap((c) => Object.entries(c.members).map(([r, rank]) => ({ crewId: c.id, runnerId: runner(r).id, rank }))) });
             await tx.crewAlly.createMany({ data: CREWS.flatMap((c) => c.allies.map((r) => ({ crewId: c.id, runnerId: runner(r).id }))) });
 
@@ -593,6 +595,24 @@ const FUNDS = [
     [6, 'riders', 'dusty', 400, 'Fuel kitty', 'dustyMain'],
 ];
 
+// Crews' accounts besides the one each starts with (ids d0d8), and money moved into them from it: [days ago, amount, note]
+const CREW_ACCOUNTS = [
+    { crew: 'jackals', name: 'Safehouse rent', goal: 3000, bills: true, moves: [[10, 150, 'Rent pot']] },
+    { crew: 'jackals', name: 'War chest', goal: 20000, moves: [[9, 50, 'Seed money']] },
+    { crew: 'saints', name: 'Payroll', goal: 8000, moves: [[7, 2500, 'This month']] },
+].map((a, i) => ({ ...a, id: uid('d0d8', i + 1) }));
+
+// What some accounts are saving up to
+const GOALS = { cassPetty: 5000, float: 10000, hexaStash: 2600, margauxOff: 100000, riotMain: 6000 };
+// Accounts some runners pay their living costs from instead of their primary
+const BILLS = ['hexaStash'];
+// Shares of gig pay: [runner, account key or crew account index (CREW_ACCOUNTS), percent]
+const SPLITS = [
+    ['brick', 'float', 20],
+    ['kestrel', 1, 10],
+    ['hexa', 'hexaStash', 40],
+];
+
 // Direct and group chats. Messages: [hours ago, from, body, { money: [amount, note, sender's account key or null], cards: [[kind, key]] }]
 const CHATS = [
     {
@@ -659,6 +679,50 @@ const CHATS = [
 ].map((c, i) => ({ ...c, id: uid('d0d5', i + 1) }));
 
 /** The accounts, what they did, money moved, crew fund entries, chats with money in them, and one month someone owes. */
+/** A crew's primary account, made if it has none (crews seeded before crews had accounts). */
+async function crewFund(tx, crewId) {
+    return (
+        (await tx.crewAccount.findFirst({ where: { crewId, primary: true, closedAt: null } })) ??
+        (await tx.crewAccount.create({ data: { crewId, name: 'Crew fund', primary: true, bills: !(await tx.crewAccount.count({ where: { crewId, bills: true } })) } }))
+    );
+}
+
+/** Crews' other accounts, goals, bills accounts and gig pay shares. Safe to run again: what's there stays. */
+async function seedPlans() {
+    const now = Date.now();
+    const at = (days) => new Date(now - days * DAY);
+    await prisma.$transaction(async (tx) => {
+        for (const a of CREW_ACCOUNTS) {
+            const c = crew(a.crew);
+            if (!(await tx.crew.findUnique({ where: { id: c.id } })) || (await tx.crewAccount.findUnique({ where: { id: a.id } }))) continue;
+            const fund = await crewFund(tx, c.id);
+            if (a.bills) await tx.crewAccount.updateMany({ where: { crewId: c.id, bills: true }, data: { bills: false } });
+            await tx.crewAccount.create({ data: { id: a.id, crewId: c.id, name: a.name, goal: a.goal ?? null, bills: !!a.bills, createdAt: at(12) } });
+            for (const [days, amount, note] of a.moves) {
+                const by = { byName: 'Test data', byUserId: ME, createdAt: at(days) };
+                await tx.crewFundEntry.create({ data: { crewId: c.id, accountId: fund.id, amount: -amount, note: `To ${a.name}: ${note}`, ...by } });
+                await tx.crewFundEntry.create({ data: { crewId: c.id, accountId: a.id, amount, note: `From ${fund.name}: ${note}`, ...by } });
+            }
+        }
+        const live = async (key) => (await tx.bankAccount.findUnique({ where: { id: account(key).id } }))?.closedAt === null;
+        for (const [key, goal] of Object.entries(GOALS)) if (await live(key)) await tx.bankAccount.update({ where: { id: account(key).id }, data: { goal } });
+        for (const key of BILLS) {
+            if (!(await live(key))) continue;
+            const runnerId = runner(account(key).holders[0]).id;
+            await tx.bankHolder.updateMany({ where: { runnerId, bills: true }, data: { bills: false } });
+            await tx.bankHolder.update({ where: { accountId_runnerId: { accountId: account(key).id, runnerId } }, data: { bills: true } });
+        }
+        for (const [key, to, percent] of SPLITS) {
+            const runnerId = runner(key).id;
+            if (!(await tx.runner.findUnique({ where: { id: runnerId } }))) continue;
+            const where = typeof to === 'number' ? { crewAccountId: CREW_ACCOUNTS[to].id } : { accountId: account(to).id };
+            if (typeof to === 'number' ? !(await tx.crewAccount.findUnique({ where: { id: CREW_ACCOUNTS[to].id } })) : !(await live(to))) continue;
+            if (!(await tx.paySplit.findFirst({ where: { runnerId, ...where } }))) await tx.paySplit.create({ data: { runnerId, percent, ...where } });
+        }
+    });
+    console.log(`Crew accounts, goals, bills accounts and gig pay shares are in.`);
+}
+
 async function seedBanking() {
     if (await prisma.bankAccount.findUnique({ where: { id: ACCOUNTS[0].id } })) {
         console.log('The banking is there already.');
@@ -695,11 +759,12 @@ async function seedBanking() {
             for (const [days, key, r, amount, note, acct] of FUNDS) {
                 const c = crew(key);
                 const tail = note ? `: ${note}` : '';
-                await tx.crewFundEntry.create({ data: { crewId: c.id, amount, note: amount < 0 ? `${note} (to ${runner(r).handle})` : note, ...who(r), createdAt: at(days) } });
+                const fund = await crewFund(tx, c.id);
+                await tx.crewFundEntry.create({ data: { crewId: c.id, accountId: fund.id, amount, note: amount < 0 ? `${note} (to ${runner(r).handle})` : note, ...who(r), createdAt: at(days) } });
                 await tx.bankEntry.create({
                     data: {
                         accountId: account(acct).id, amount: -amount, kind: amount > 0 ? 'crewDonation' : 'crewWithdrawal',
-                        note: amount > 0 ? `Into ${c.name}'s crew fund${tail}` : `From ${c.name}'s crew fund${tail}`, ...who(r), crewId: c.id, createdAt: at(days),
+                        note: amount > 0 ? `Into ${c.name}'s ${fund.name}${tail}` : `From ${c.name}'s ${fund.name}${tail}`, ...who(r), crewId: c.id, createdAt: at(days),
                     },
                 });
             }
@@ -822,6 +887,7 @@ async function summary() {
         if (!/^\d+$/.test(ME ?? '')) fail('Set TEST_DATA_OWNER to the Discord ID of an admin.');
         await seedPictures();
         await seedBanking();
+        await seedPlans();
     } else {
         if (!/^\d+$/.test(ME ?? '')) fail('Set TEST_DATA_OWNER to the Discord ID of an admin with the fixer role.');
         const taken = await clashes();
@@ -831,6 +897,7 @@ async function summary() {
             await seedNews();
             await seedPictures();
             await seedBanking();
+            await seedPlans();
             console.log('Seeded.');
         }
     }

@@ -15,12 +15,15 @@ import {
     type BankHistoryQuery,
     type BankHistoryView,
     type BankParties,
+    type CrewAccountView,
     type FixerTakings,
     MAX_ACCOUNTS,
     MAX_HOLDERS,
     type Me,
     type OpenAccountInput,
     type OwedBill,
+    type PaySplitsInput,
+    type PaySplitView,
     type RunnerCard,
     type RunnerBankView,
     type SpendInput,
@@ -59,9 +62,31 @@ const toCard = (r: Runner): RunnerCard => ({
 
 export const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
+/** Who put money in a crew account or took it out, and what for. */
+export interface CrewEntryFor {
+    note?: string | null;
+    runnerId?: string | null;
+    byName?: string | null;
+    byUserId?: string | null;
+}
+
+/** A crew account as other services use it. */
+export interface CrewAccountRef {
+    id: string;
+    crewId: string;
+    name: string;
+}
+
+/** What gig pay was split into: a line for the debrief, and who to tell. */
+export interface GigDeposit {
+    label: string;
+    accountIds: string[];
+    crewIds: string[];
+}
+
 /**
- * Months of living costs a runner who banks hasn't paid, oldest first: the month start's primary
- * account didn't cover them. A skipped month owes nothing.
+ * Months of living costs a runner who banks hasn't paid, oldest first: the account they pay
+ * bills from didn't cover them at the month start. A skipped month owes nothing.
  */
 export async function owedBills(db: Db, runnerId: string): Promise<OwedBill[]> {
     const rows = await db.downtimeEntry.findMany({ where: { runnerId, kind: 'monthly', billed: true, paidAt: null, rent: { gt: 0 } }, orderBy: { month: 'asc' } });
@@ -89,7 +114,8 @@ type AccountRow = Prisma.BankAccountGetPayload<{ include: typeof ACCOUNT_INCLUDE
 /**
  * Runners' bank accounts. Optional: a runner is in once it holds an account, and nothing about
  * money changes on its profile otherwise. An account can be shared, and every holder has the
- * same say. Each runner has one primary account, where gig pay and money sent to them goes.
+ * same say. Each runner has one primary account, where gig pay (less any shares they split off)
+ * and money sent to them goes, and may pick another to pay their living costs from.
  * Money only comes in as the opening balance, gig pay, money sent in a chat, out of a crew
  * fund, or an admin's correction. Balances are the sum of the entries, and every change that
  * takes money out locks the account first, so two can't both see enough in it.
@@ -107,14 +133,15 @@ export class BankService {
     /** A runner's accounts, invites and crew funds. Their player and admins. */
     async forRunner(user: Actor, runnerId: string): Promise<RunnerBankView> {
         const runner = await this.viewable(user, runnerId);
-        const [held, invites, crews, owed] = await Promise.all([
+        const [held, invites, crews, owed, splits] = await Promise.all([
             this.prisma.bankHolder.findMany({ where: { runnerId }, include: { account: { include: ACCOUNT_INCLUDE } }, orderBy: { addedAt: 'asc' } }),
             this.prisma.bankInvite.findMany({ where: { runnerId, account: { closedAt: null } }, include: { account: { include: ACCOUNT_INCLUDE } }, orderBy: { createdAt: 'asc' } }),
             this.prisma.crewMember.findMany({ where: { runnerId }, include: { crew: { select: { id: true, slug: true, name: true, ranks: true } } } }),
             owedBills(this.prisma, runnerId),
+            this.prisma.paySplit.findMany({ where: { runnerId }, orderBy: { percent: 'desc' } }),
         ]);
         const accountIds = held.map((h) => h.accountId);
-        const [balances, parties, spent, funds] = await Promise.all([
+        const [balances, parties, spent, crewAccounts] = await Promise.all([
             this.balances(accountIds),
             this.parties(runnerId, accountIds),
             accountIds.length
@@ -125,9 +152,10 @@ export class BankService {
                         GROUP BY account_id, note
                     ) s ORDER BY at DESC`
                 : [],
-            crews.length ? this.prisma.crewFundEntry.groupBy({ by: ['crewId'], where: { crewId: { in: crews.map((c) => c.crewId) } }, _sum: { amount: true } }) : [],
+            this.crewAccountViews(crews.map((c) => c.crewId)),
         ]);
-        const fundBy = new Map(funds.map((f) => [f.crewId, f._sum.amount ?? 0]));
+        const openHeld = new Set(held.filter((h) => !h.account.closedAt && !h.primary).map((h) => h.accountId));
+        const openCrew = new Set([...crewAccounts.values()].flat().map((a) => a.id));
         const accounts: BankAccountView[] = held
             .sort((a, b) => Number(!!a.account.closedAt) - Number(!!b.account.closedAt) || Number(b.primary) - Number(a.primary) || a.addedAt.getTime() - b.addedAt.getTime())
             .map((h) => ({
@@ -136,6 +164,8 @@ export class BankService {
                 balance: balances.get(h.accountId) ?? 0,
                 closed: !!h.account.closedAt,
                 primary: h.primary,
+                bills: h.bills && !h.account.closedAt,
+                goal: h.account.goal,
                 holders: h.account.holders.map((x) => toCard(x.runner)),
                 invited: h.account.invites.map((i) => toCard(i.runner)),
                 spentOn: spent.filter((s) => s.account_id === h.accountId).slice(0, SPENT_ON).map((s) => s.note),
@@ -144,9 +174,13 @@ export class BankService {
             runner: toCard(runner),
             accounts,
             invites: invites.map((i) => ({ accountId: i.accountId, name: i.account.name, by: i.invitedByName, holders: i.account.holders.map((x) => toCard(x.runner)), at: i.createdAt.getTime() })),
-            crewFunds: crews
-                .map((c) => ({ crewId: c.crew.id, slug: c.crew.slug, name: c.crew.name, balance: fundBy.get(c.crewId) ?? 0, founder: c.rank === stringList(c.crew.ranks)[0] }))
+            crews: crews
+                .map((c) => ({ crewId: c.crew.id, slug: c.crew.slug, name: c.crew.name, founder: c.rank === stringList(c.crew.ranks)[0], accounts: crewAccounts.get(c.crewId) ?? [] }))
                 .sort((a, b) => a.name.localeCompare(b.name)),
+            // Shares for accounts that went (closed, left, or a crew they're not in now) come to the primary anyway
+            splits: splits.flatMap((s): PaySplitView[] =>
+                s.accountId && openHeld.has(s.accountId) ? [{ to: { kind: 'account', id: s.accountId }, percent: s.percent }] : s.crewAccountId && openCrew.has(s.crewAccountId) ? [{ to: { kind: 'crew', id: s.crewAccountId }, percent: s.percent }] : [],
+            ),
             owed,
             parties,
         };
@@ -154,8 +188,8 @@ export class BankService {
 
     /**
      * A page of the runner's money, newest first: every account they hold (closed ones too), or
-     * one, narrowed by who or what it was with, words in it, and dates. With a crew they're in,
-     * that crew's fund instead. Their player and admins.
+     * one, narrowed by who or what it was with, words in it, and dates. With an account of a crew
+     * they're in, that account's instead. Their player and admins.
      */
     async history(user: Actor, runnerId: string, q: BankHistoryQuery): Promise<BankHistoryView> {
         await this.viewable(user, runnerId);
@@ -164,12 +198,14 @@ export class BankService {
         const words = q.q ? { OR: [{ note: { contains: q.q, mode: 'insensitive' as const } }, { byName: { contains: q.q, mode: 'insensitive' as const } }] } : {};
         const at = (d: Date) => d.getTime();
 
-        if (q.crewId) {
-            const member = await this.prisma.crewMember.findFirst({ where: { crewId: q.crewId, runnerId }, include: { crew: { select: { name: true } } } });
-            if (!member) throw new NotFoundException('No such crew fund.');
-            const where: Prisma.CrewFundEntryWhereInput = { crewId: q.crewId, createdAt, ...words };
+        if (q.crewAccountId) {
+            const account = await this.prisma.crewAccount.findUnique({ where: { id: q.crewAccountId }, include: { crew: { select: { name: true } } } });
+            const member = account && (await this.prisma.crewMember.findFirst({ where: { crewId: account.crewId, runnerId } }));
+            if (!account || !member) throw new NotFoundException('No such crew account.');
+            const where: Prisma.CrewFundEntryWhereInput = { accountId: account.id, createdAt, ...words };
             const [rows, total] = await Promise.all([this.prisma.crewFundEntry.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...page }), this.prisma.crewFundEntry.count({ where })]);
-            return { entries: rows.map((r) => ({ id: r.id, amount: r.amount, kind: 'fund', note: r.note, by: r.byName, account: member.crew.name, at: at(r.createdAt) })), total, page: q.page, size: q.size };
+            const name = `${account.crew.name}: ${account.name}`;
+            return { entries: rows.map((r) => ({ id: r.id, amount: r.amount, kind: 'fund', note: r.note, by: r.byName, account: name, at: at(r.createdAt) })), total, page: q.page, size: q.size };
         }
 
         let accountIds = (await this.prisma.bankHolder.findMany({ where: { runnerId }, select: { accountId: true } })).map((h) => h.accountId);
@@ -243,7 +279,11 @@ export class BankService {
 
     // Accounts
 
-    /** Opens an account for one of the player's active runners, with what's in it to start. The runner's first is their primary. */
+    /**
+     * Opens an account for one of the player's active runners. Their first is their primary, and
+     * opens with what they have to start (joining banking); later ones open empty, and money
+     * moves in from their other accounts.
+     */
     async open(user: Actor, input: OpenAccountInput): Promise<RunnerBankView> {
         const runner = await this.runner(input.runnerId);
         this.ownRunner(user, runner);
@@ -251,8 +291,9 @@ export class BankService {
             await this.lockRunner(tx, runner.id);
             const open = await tx.bankHolder.count({ where: { runnerId: runner.id, account: { closedAt: null } } });
             if (open >= MAX_ACCOUNTS) throw new BadRequestException(`A runner can hold ${MAX_ACCOUNTS} accounts at most.`);
+            if (open && input.opening) throw new BadRequestException(`Only ${runner.handle}'s first account opens with money in it. Move some in from another account.`);
             const account = await tx.bankAccount.create({ data: { name: input.name, holders: { create: { runnerId: runner.id, primary: open === 0 } } } });
-            await tx.bankEntry.create({ data: { accountId: account.id, amount: input.opening, kind: 'opening', runnerId: runner.id, byName: runner.handle, byUserId: user.id } });
+            if (!open) await tx.bankEntry.create({ data: { accountId: account.id, amount: input.opening, kind: 'opening', runnerId: runner.id, byName: runner.handle, byUserId: user.id } });
         });
         this.tell([runner.ownerId]);
         return this.forRunner(user, runner.id);
@@ -272,6 +313,58 @@ export class BankService {
             await this.lockRunner(tx, runnerId);
             await tx.bankHolder.updateMany({ where: { runnerId, primary: true }, data: { primary: false } });
             await tx.bankHolder.update({ where: { accountId_runnerId: { accountId, runnerId } }, data: { primary: true } });
+            // The primary gets what's left of gig pay, so a share of its own means nothing
+            await tx.paySplit.deleteMany({ where: { runnerId, accountId } });
+        });
+        this.tell([runner.ownerId]);
+        return this.forRunner(user, runnerId);
+    }
+
+    /** Whether the runner's living costs come out of this account at the month start. Off: their primary pays them. */
+    async setBills(user: Actor, accountId: string, runnerId: string, on: boolean): Promise<RunnerBankView> {
+        const { runner } = await this.holder(user, accountId, runnerId);
+        await this.prisma.$transaction(async (tx) => {
+            await this.lockRunner(tx, runnerId);
+            if (on) await tx.bankHolder.updateMany({ where: { runnerId, bills: true }, data: { bills: false } });
+            await tx.bankHolder.update({ where: { accountId_runnerId: { accountId, runnerId } }, data: { bills: on } });
+        });
+        this.tell([runner.ownerId]);
+        return this.forRunner(user, runnerId);
+    }
+
+    /** What the account is saving up to, shown on its card, for every holder. Null takes it off. */
+    async setGoal(user: Actor, accountId: string, runnerId: string, goal: number | null): Promise<RunnerBankView> {
+        const { account } = await this.holder(user, accountId, runnerId);
+        await this.prisma.bankAccount.update({ where: { id: accountId }, data: { goal } });
+        this.tell(account.holders.map((h) => h.runner.ownerId));
+        return this.forRunner(user, runnerId);
+    }
+
+    /**
+     * Where the runner's gig pay goes besides their primary account: whole percents for other
+     * accounts of theirs and accounts of crews they're in. The primary gets the rest.
+     */
+    async setSplits(user: Actor, { runnerId, splits }: PaySplitsInput): Promise<RunnerBankView> {
+        const runner = await this.runner(runnerId);
+        this.ownRunner(user, runner);
+        const held = await this.prisma.bankHolder.findMany({ where: { runnerId, account: { closedAt: null } } });
+        const crewIds = (await this.prisma.crewMember.findMany({ where: { runnerId }, select: { crewId: true } })).map((c) => c.crewId);
+        const crewAccounts = await this.prisma.crewAccount.findMany({ where: { crewId: { in: crewIds }, closedAt: null }, select: { id: true } });
+        for (const s of splits) {
+            if (s.to.kind === 'account') {
+                const h = held.find((x) => x.accountId === s.to.id);
+                if (!h) throw new BadRequestException(`${runner.handle} doesn't hold that account.`);
+                if (h.primary) throw new BadRequestException('The primary account gets what the shares leave. Pick other accounts.');
+            } else if (!crewAccounts.some((a) => a.id === s.to.id)) throw new BadRequestException(`That isn't an account of a crew ${runner.handle} is in.`);
+        }
+        await this.prisma.$transaction(async (tx) => {
+            await this.lockRunner(tx, runnerId);
+            await tx.paySplit.deleteMany({ where: { runnerId } });
+            if (splits.length) {
+                await tx.paySplit.createMany({
+                    data: splits.map((s) => ({ runnerId, percent: s.percent, ...(s.to.kind === 'account' ? { accountId: s.to.id } : { crewAccountId: s.to.id }) })),
+                });
+            }
         });
         this.tell([runner.ownerId]);
         return this.forRunner(user, runnerId);
@@ -304,6 +397,7 @@ export class BankService {
             if (!others) throw new BadRequestException(`${gone.runner.handle} is the only one holding ${account.name}. Close it instead.`);
             if (!user.isAdmin) await this.notLast(tx, gone.runner, accountId);
             await tx.bankHolder.delete({ where: { accountId_runnerId: { accountId, runnerId } } });
+            await tx.paySplit.deleteMany({ where: { runnerId, accountId } });
             await this.promote(tx, runnerId);
         });
         this.tell(account.holders.map((h) => h.runner.ownerId));
@@ -329,7 +423,8 @@ export class BankService {
             }
             await tx.bankAccount.update({ where: { id: accountId }, data: { closedAt: new Date() } });
             await tx.bankInvite.deleteMany({ where: { accountId } });
-            await tx.bankHolder.updateMany({ where: { accountId }, data: { primary: false } });
+            await tx.bankHolder.updateMany({ where: { accountId }, data: { primary: false, bills: false } });
+            await tx.paySplit.deleteMany({ where: { accountId } });
             for (const h of account.holders) await this.promote(tx, h.runnerId);
         });
         this.tell(account.holders.map((h) => h.runner.ownerId));
@@ -441,6 +536,126 @@ export class BankService {
         if (!primary) return null;
         await tx.bankEntry.create({ data: { accountId: primary.accountId, amount, ...entry } });
         return { id: primary.accountId, name: primary.account.name };
+    }
+
+    /**
+     * A runner's gig pay, in the transaction that finishes the gig: their shares (PaySplit) into
+     * the accounts they picked, and what's left into their primary. Each share is rounded down
+     * and the primary takes the odd eddies, so it always adds up to exactly the pay. Shares for
+     * accounts that went (closed, left, or a crew they're not in now) stay in the primary. Null
+     * when they don't bank (nothing changes).
+     */
+    async depositGig(tx: Tx, runner: Pick<Runner, 'id' | 'handle'>, pay: number, entry: EntryFor): Promise<GigDeposit | null> {
+        if (pay <= 0) return null;
+        const primary = await tx.bankHolder.findFirst({ where: { runnerId: runner.id, primary: true, account: { closedAt: null } }, include: { account: true } });
+        if (!primary) return null;
+        const crewIds = (await tx.crewMember.findMany({ where: { runnerId: runner.id }, select: { crewId: true } })).map((c) => c.crewId);
+        const splits = await tx.paySplit.findMany({
+            where: {
+                runnerId: runner.id,
+                OR: [
+                    { account: { closedAt: null, holders: { some: { runnerId: runner.id } } }, accountId: { not: primary.accountId } },
+                    { crewAccount: { closedAt: null, crewId: { in: crewIds } } },
+                ],
+            },
+            include: { account: true, crewAccount: { include: { crew: { select: { name: true } } } } },
+            orderBy: [{ percent: 'desc' }, { id: 'asc' }],
+        });
+        let left = pay;
+        const parts: string[] = [];
+        const accountIds = [primary.accountId];
+        const crews = new Set<string>();
+        for (const s of splits) {
+            const share = Math.min(left, Math.floor((pay * s.percent) / 100));
+            if (share <= 0) continue;
+            left -= share;
+            const note = `${entry.note ?? 'Gig pay'} (${s.percent}% of ${eb(pay)})`;
+            if (s.account) {
+                await tx.bankEntry.create({ data: { ...entry, accountId: s.account.id, amount: share, note } });
+                accountIds.push(s.account.id);
+                parts.push(`${s.account.name} (${eb(share)})`);
+            } else if (s.crewAccount) {
+                await this.creditCrew(tx, s.crewAccount, share, { note: `${runner.handle}'s ${s.percent}% of ${entry.note ?? 'gig pay'}`, runnerId: runner.id, byName: runner.handle });
+                crews.add(s.crewAccount.crewId);
+                parts.push(`${s.crewAccount.crew.name}: ${s.crewAccount.name} (${eb(share)})`);
+            }
+        }
+        if (left > 0) await tx.bankEntry.create({ data: { ...entry, accountId: primary.accountId, amount: left } });
+        const label = parts.length ? [`${primary.account.name} (${eb(left)})`, ...parts].join(', ') : primary.account.name;
+        return { label, accountIds, crewIds: [...crews] };
+    }
+
+    // Crews' accounts. Founders run them (HqService); the money itself is here.
+
+    /** One change to a crew account at a time, so two can't both see enough in it. */
+    async lockCrewAccount(tx: Tx, accountId: string) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`crew-account:${accountId}`}))`;
+    }
+
+    async crewBalance(accountId: string, db: Db = this.prisma): Promise<number> {
+        return (await db.crewFundEntry.aggregate({ where: { accountId }, _sum: { amount: true } }))._sum.amount ?? 0;
+    }
+
+    /** Everything in a crew's accounts. */
+    async crewTotal(crewId: string, db: Db = this.prisma): Promise<number> {
+        return (await db.crewFundEntry.aggregate({ where: { crewId }, _sum: { amount: true } }))._sum.amount ?? 0;
+    }
+
+    /** Each crew's open accounts, primary first then oldest. A crew with none gets its first (crews from before accounts). */
+    async crewAccountViews(crewIds: string[], db: Db = this.prisma): Promise<Map<string, CrewAccountView[]>> {
+        if (!crewIds.length) return new Map();
+        let rows = await db.crewAccount.findMany({ where: { crewId: { in: crewIds }, closedAt: null }, orderBy: [{ primary: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }] });
+        const missing = crewIds.filter((id) => !rows.some((r) => r.crewId === id));
+        if (missing.length) {
+            for (const crewId of missing) await this.firstCrewAccount(db, crewId);
+            rows = await db.crewAccount.findMany({ where: { crewId: { in: crewIds }, closedAt: null }, orderBy: [{ primary: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }] });
+        }
+        const sums = await db.crewFundEntry.groupBy({ by: ['accountId'], where: { accountId: { in: rows.map((r) => r.id) } }, _sum: { amount: true } });
+        const balance = new Map(sums.map((s) => [s.accountId, s._sum.amount ?? 0]));
+        const views = new Map<string, CrewAccountView[]>();
+        for (const r of rows) views.set(r.crewId, [...(views.get(r.crewId) ?? []), { id: r.id, name: r.name, balance: balance.get(r.id) ?? 0, goal: r.goal, primary: r.primary, bills: r.bills }]);
+        return views;
+    }
+
+    /**
+     * One of a crew's open accounts: the one picked (it has to be the crew's), or else its
+     * primary or bills one. Falls back to its oldest, and makes its first if it has none.
+     */
+    async crewAccount(db: Db, crewId: string, picked: string | null | undefined, role: 'primary' | 'bills' = 'primary'): Promise<CrewAccountRef> {
+        if (picked) {
+            const account = await db.crewAccount.findFirst({ where: { id: picked, crewId, closedAt: null } });
+            if (!account) throw new BadRequestException("That isn't one of the crew's open accounts.");
+            return account;
+        }
+        return (
+            (await db.crewAccount.findFirst({ where: { crewId, closedAt: null, ...(role === 'bills' ? { bills: true } : { primary: true }) } })) ??
+            (await db.crewAccount.findFirst({ where: { crewId, closedAt: null }, orderBy: { createdAt: 'asc' } })) ??
+            (await this.firstCrewAccount(db, crewId))
+        );
+    }
+
+    private firstCrewAccount(db: Db, crewId: string) {
+        return db.crewAccount.create({ data: { crewId, name: 'Crew fund', primary: true, bills: true } });
+    }
+
+    /** Money into a crew account. */
+    async creditCrew(tx: Tx, account: CrewAccountRef, amount: number, entry: CrewEntryFor) {
+        await tx.crewFundEntry.create({ data: { crewId: account.crewId, accountId: account.id, amount, ...entry } });
+    }
+
+    /** Money out of a crew account, if it's there. What's left. */
+    async debitCrew(tx: Tx, account: CrewAccountRef, amount: number, entry: CrewEntryFor): Promise<number> {
+        await this.lockCrewAccount(tx, account.id);
+        const balance = await this.crewBalance(account.id, tx);
+        if (balance < amount) throw new BadRequestException(`${account.name} has ${eb(balance)}.`);
+        await tx.crewFundEntry.create({ data: { crewId: account.crewId, accountId: account.id, amount: -amount, ...entry } });
+        return balance - amount;
+    }
+
+    /** Tells every member's player that their crew's accounts changed on their bank pages. */
+    async tellCrews(crewIds: string[], alsoUserIds: (string | null | undefined)[] = []) {
+        const members = crewIds.length ? await this.prisma.crewMember.findMany({ where: { crewId: { in: crewIds } }, select: { runner: { select: { ownerId: true } } } }) : [];
+        this.tell([...alsoUserIds, ...members.map((m) => m.runner.ownerId)]);
     }
 
     /**

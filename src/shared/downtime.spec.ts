@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { hasLiving, LIFESTYLES, LIVING, periodAt, previousPeriod, totals } from './downtime';
+import { hasLiving, lessPercent, LIFESTYLES, LIVING, periodAt, previousPeriod, totals } from './downtime';
 import { runnerInput } from './schemas';
 
 describe('periodAt', () => {
@@ -39,18 +39,26 @@ describe('periodAt', () => {
 
 describe('totals', () => {
     it('adds the two tables together', () => {
-        assert.deepEqual(totals({ living: 'low-1', lifestyle: 'low', customLiving: null }), { dtMonth: 17, dtGig: 7, due: 1300, humanity: 0 });
-        assert.deepEqual(totals({ living: 'high-5', lifestyle: 'upper', customLiving: null }), { dtMonth: 40, dtGig: 16, due: 16500, humanity: 9 });
+        assert.deepEqual(totals({ living: 'low-1', lifestyle: 'low', customLiving: null }), { dtMonth: 17, dtGig: 7, due: 1300, rent: 1000, lifestyle: 300, humanity: 0 });
+        assert.deepEqual(totals({ living: 'high-5', lifestyle: 'upper', customLiving: null }), { dtMonth: 40, dtGig: 16, due: 16500, rent: 14000, lifestyle: 2500, humanity: 9 });
     });
 
     it('counts an unset side as nothing', () => {
-        assert.deepEqual(totals({ living: null, lifestyle: 'squalid', customLiving: null }), { dtMonth: 1, dtGig: 1, due: 100, humanity: -1 });
-        assert.deepEqual(totals({ living: null, lifestyle: null, customLiving: null }), { dtMonth: 0, dtGig: 0, due: 0, humanity: 0 });
+        assert.deepEqual(totals({ living: null, lifestyle: 'squalid', customLiving: null }), { dtMonth: 1, dtGig: 1, due: 100, rent: 0, lifestyle: 100, humanity: -1 });
+        assert.deepEqual(totals({ living: null, lifestyle: null, customLiving: null }), { dtMonth: 0, dtGig: 0, due: 0, rent: 0, lifestyle: 0, humanity: 0 });
     });
 
     it('uses custom numbers', () => {
         const customLiving = { name: 'Flat share', dtMonth: 21, dtGig: 8, rent: 1333, humanity: 3 };
-        assert.deepEqual(totals({ living: 'custom', lifestyle: 'middle', customLiving }), { dtMonth: 27, dtGig: 11, due: 1933, humanity: 3 });
+        assert.deepEqual(totals({ living: 'custom', lifestyle: 'middle', customLiving }), { dtMonth: 27, dtGig: 11, due: 1933, rent: 1333, lifestyle: 600, humanity: 3 });
+    });
+
+    it("takes the admins' discounts off rent and lifestyle, keeping the odd fraction on the cost", () => {
+        const customLiving = { name: 'Flat share', dtMonth: 21, dtGig: 8, rent: 1333, humanity: 3 };
+        // 15% of 1,333 is 199.95: 199 off. 100% of 600 is all of it.
+        const t = totals({ living: 'custom', lifestyle: 'middle', customLiving }, { rent: 15, lifestyle: 100 });
+        assert.deepEqual([t.rent, t.lifestyle, t.due], [1134, 0, 1134]);
+        assert.equal(lessPercent(999, 50), 500);
     });
 
     it('knows when nothing is set', () => {

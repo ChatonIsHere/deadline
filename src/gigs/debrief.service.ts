@@ -71,6 +71,7 @@ export class DebriefService {
         }
 
         const banked = new Map<string, string>();
+        const touched = { accounts: [] as string[], crews: [] as string[] };
         const dt = await this.prisma.$transaction(async (tx) => {
             await tx.gig.update({
                 where: { id },
@@ -91,18 +92,24 @@ export class DebriefService {
                 if (share && !rows.has(runnerId)) rows.set(runnerId, { gigId: id, runnerId, eb: null, ip: null, text: null, share });
             }
             if (rows.size) await tx.gigReward.createMany({ data: [...rows.values()] });
-            // Runners who bank get their pay in their primary account
+            // Runners who bank get their pay in their primary account, less shares they split off
             if (this.bank) {
                 for (const s of slots) {
                     const own = input.runners.find((r) => r.runnerId === s.runnerId)?.eb ?? 0;
                     const pay = (gig.splitPay ? (shares.get(s.runnerId!) ?? 0) : (input.eb ?? 0)) + own;
-                    const account = await this.bank.depositPrimary(tx, s.runnerId!, pay, { kind: 'gig', note: gig.name, gigId: id, byName: user.name, byUserId: user.id });
-                    if (account) banked.set(s.runnerId!, account.name);
+                    const paid = await this.bank.depositGig(tx, s.runner!, pay, { kind: 'gig', note: gig.name, gigId: id, byName: user.name, byUserId: user.id });
+                    if (!paid) continue;
+                    banked.set(s.runnerId!, paid.label);
+                    touched.accounts.push(...paid.accountIds);
+                    touched.crews.push(...paid.crewIds);
                 }
             }
             return this.downtime.forGig(tx, slots.map((s) => s.runner!), gig.name);
         });
-        if (banked.size) this.bank?.tell(slots.filter((s) => banked.has(s.runnerId!)).map((s) => s.runner!.ownerId));
+        if (banked.size && this.bank) {
+            await this.bank.tellHolders(touched.accounts, slots.filter((s) => banked.has(s.runnerId!)).map((s) => s.runner!.ownerId));
+            if (touched.crews.length) await this.bank.tellCrews([...new Set(touched.crews)]);
+        }
 
         const view = await this.gigs.view(id);
         // Each runner hears what their crews got

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
+import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, type Discount, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
 import { HQ_PLACES, type ImprovementKey } from './hq';
 import type { ChatEmoji, ChatSticker } from './chat-text';
 import { MAX_HUMANITY } from './humanity';
@@ -517,8 +517,10 @@ export interface DowntimeView extends LivingChoice {
     month: string;
     /** The crew accommodation they've claimed, when living is "crew" */
     crewHomeId: string | null;
-    /** What their current living situation and lifestyle add up to. */
+    /** What their current living situation and lifestyle add up to, less their discount. */
     totals: Totals;
+    /** Percent off their rent and lifestyle, from an admin */
+    discount: Discount;
     balance: number;
     /**
      * What this month's start paid and asked for, once it has. `restore`: the Humanity roll a crew
@@ -806,8 +808,8 @@ export interface CrewHqView {
     customRent: number | null;
     customBeds: number | null;
     imageId: string | null;
-    /** Monthly rent before and after Rent Reduction */
-    rent: { base: number; due: number };
+    /** Monthly rent before and after Rent Reduction and the admins' discount (a percent) */
+    rent: { base: number; due: number; discount: number };
     /** Beds, with Rent Reduction's Upgrades. Null when the place has none to count. */
     beds: number | null;
     parking: number | null;
@@ -815,8 +817,10 @@ export interface CrewHqView {
     rentMonth: string;
     rentPaid: boolean;
     payments: { period: string; amount: number; by: string | null; at: number }[];
-    /** The crew fund: what's in it, and the latest money in and out, newest first */
-    fund: { balance: number; entries: { id: string; amount: number; note: string | null; by: string | null; at: number }[] };
+    /** The crew's money: everything in its accounts, and the latest in and out of any, newest first */
+    fund: { balance: number; entries: { id: string; amount: number; note: string | null; by: string | null; account: string; at: number }[] };
+    /** The crew's open accounts, primary first */
+    accounts: CrewAccountView[];
     improvements: CrewImprovementView[];
     homes: CrewHomeView[];
     vehicles: CrewVehicleView[];
@@ -862,17 +866,60 @@ export type VehicleInput = z.infer<typeof vehicleInput>;
 /** Most a member can put in the crew fund at once. */
 export const MAX_FUND_DONATION = 10_000_000;
 
-/** Putting money in the crew fund, as one of the player's runners in the crew. A runner with bank accounts pays from one of them. */
-export const fundInput = z.object({ runnerId: id, amount: z.number().int().min(1).max(MAX_FUND_DONATION), accountId: id.nullable().default(null) });
+/** Putting money in one of the crew's accounts (none: its primary), as one of the player's runners in the crew. A runner with bank accounts pays from one of them. */
+export const fundInput = z.object({ runnerId: id, amount: z.number().int().min(1).max(MAX_FUND_DONATION), accountId: id.nullable().default(null), crewAccountId: id.nullable().default(null) });
 export type FundInput = z.input<typeof fundInput>;
 
-/** A founder taking money out of the crew fund, and what for. With a runner, it goes into their primary bank account. */
-export const fundWithdrawInput = z.object({ amount: z.number().int().min(1).max(MAX_FUND_DONATION), note: text(120), toRunnerId: id.nullable().default(null) });
+/** A founder taking money out of one of the crew's accounts (none: its primary), and what for. With a runner, it goes into their primary bank account. */
+export const fundWithdrawInput = z.object({ amount: z.number().int().min(1).max(MAX_FUND_DONATION), note: text(120), toRunnerId: id.nullable().default(null), crewAccountId: id.nullable().default(null) });
 export type FundWithdrawInput = z.input<typeof fundWithdrawInput>;
 
-/** Paying this month's rent: marked paid, out of the crew fund, or out of a founder's bank account. */
-export const rentInput = z.object({ fromFund: z.boolean().default(false), accountId: id.nullable().default(null) });
+/** Paying this month's rent: out of one of the crew's accounts (fromFund: its bills one), out of a founder's bank account, or (none) marked paid. */
+export const rentInput = z.object({ fromFund: z.boolean().default(false), crewAccountId: id.nullable().default(null), accountId: id.nullable().default(null) });
 export type RentInput = z.input<typeof rentInput>;
+
+/** Accounts one crew can have open */
+export const MAX_CREW_ACCOUNTS = 10;
+/** What an account is saving up to */
+const goal = z.number().int().min(1).max(100_000_000);
+/** A founder opening another account for the crew */
+export const crewAccountInput = z.object({ name: text(40), goal: goal.nullable().default(null) });
+/** A founder changing one of the crew's accounts: its name, its goal (null takes it off), or making it the primary or bills one */
+export const crewAccountPatch = z.object({ name: text(40).optional(), goal: goal.nullable().optional(), primary: z.literal(true).optional(), bills: z.literal(true).optional() });
+export type CrewAccountPatch = z.infer<typeof crewAccountPatch>;
+/** A founder moving money between two of the crew's accounts */
+export const crewMoveInput = z.object({ from: id, to: id, amount: z.number().int().min(1).max(MAX_FUND_DONATION), note: z.string().trim().max(200).default('') });
+export type CrewMoveInput = z.infer<typeof crewMoveInput>;
+
+export interface CrewAccountView {
+    id: string;
+    name: string;
+    balance: number;
+    /** Eb it's saving up to */
+    goal: number | null;
+    /** Money sent to the crew goes here */
+    primary: boolean;
+    /** HQ rent comes out of it */
+    bills: boolean;
+}
+
+// Admins' discounts on living costs: a percent off rent and off lifestyle
+
+const percent = z.number().int().min(0).max(100);
+export const discountValue = z.object({ rent: percent, lifestyle: percent });
+/** Everyone's discount, or one player's or crew's (null takes theirs off, so everyone's applies again) */
+export const discountInput = z.object({
+    target: z.discriminatedUnion('kind', [z.object({ kind: z.literal('everyone') }), z.object({ kind: z.literal('player'), id: z.string().regex(/^\d+$/) }), z.object({ kind: z.literal('crew'), id })]),
+    discount: discountValue.nullable(),
+});
+export type DiscountInput = z.infer<typeof discountInput>;
+
+/** Every discount, for the admins' page. Players and crews with none of their own have null. */
+export interface DiscountsView {
+    everyone: Discount;
+    players: { member: Member; discount: Discount | null }[];
+    crews: { id: string; slug: string; name: string; discount: Discount | null }[];
+}
 
 // Banking: optional, per runner. A runner is in once it holds an account.
 
@@ -890,11 +937,33 @@ export type BankEntryKind = (typeof BANK_ENTRY_KINDS)[number];
 
 const bankAmount = z.number().int().min(1).max(MAX_BANK_AMOUNT);
 
+/** Opening an account. Only a runner's first opens with money in it. */
 export const openAccountInput = z.object({ runnerId: id, name: text(MAX_ACCOUNT_NAME), opening: z.number().int().min(0).max(MAX_BANK_AMOUNT) });
 export type OpenAccountInput = z.infer<typeof openAccountInput>;
 export const renameAccountInput = z.object({ name: text(MAX_ACCOUNT_NAME) });
 /** One of the player's runners holding the account (admins: any holder) */
 export const holderInput = z.object({ runnerId: id });
+/** A holder setting what the account is saving up to, or (null) taking it off */
+export const goalInput = z.object({ runnerId: id, goal: goal.nullable() });
+/** Whether the runner's living costs come out of this account at the month start (off: their primary pays) */
+export const billsInput = z.object({ runnerId: id, on: z.boolean() });
+/** Places one runner's gig pay can be split between, besides their primary account */
+export const MAX_SPLITS = 10;
+/** Shares of a runner's gig pay for accounts other than their primary, in whole percent. The primary gets the rest. */
+export const paySplitsInput = z.object({
+    runnerId: id,
+    splits: z
+        .array(z.object({ to: z.object({ kind: z.enum(['account', 'crew']), id }), percent: z.number().int().min(1).max(100) }))
+        .max(MAX_SPLITS)
+        .refine((s) => s.reduce((sum, x) => sum + x.percent, 0) <= 100, 'The shares come to more than 100%.')
+        .refine((s) => new Set(s.map((x) => x.to.id)).size === s.length, 'Each account once.'),
+});
+export type PaySplitsInput = z.infer<typeof paySplitsInput>;
+/** A share of gig pay: one of the runner's accounts, or a crew account (kind 'crew') */
+export interface PaySplitView {
+    to: { kind: 'account' | 'crew'; id: string };
+    percent: number;
+}
 /** A holder asking another runner to share the account */
 export const bankInviteInput = z.object({ asRunnerId: id, runnerId: id });
 /** Money out, and what for */
@@ -911,7 +980,7 @@ export type AdjustInput = z.infer<typeof adjustInput>;
 export const payBillInput = z.object({ month: z.string().regex(/^\d{4}-\d{2}$/), accountId: id });
 export type PayBillInput = z.infer<typeof payBillInput>;
 
-/** A month of living costs a runner who banks hasn't paid: the month start's primary account didn't cover it. */
+/** A month of living costs a runner who banks hasn't paid: the account they come out of didn't cover them at the month start. */
 export interface OwedBill {
     month: string;
     amount: number;
@@ -921,10 +990,10 @@ export interface OwedBill {
 export const transferInput = z.object({ amount: bankAmount, note: text(MAX_BANK_NOTE), fromAccountId: id.nullable().default(null) });
 export type TransferInput = z.infer<typeof transferInput>;
 
-/** One end of a move on the bank page: one of the runner's accounts, or a crew's fund */
+/** One end of a move on the bank page: one of the runner's accounts, or a crew account (by its id) */
 const bankEnd = z.object({ kind: z.enum(['account', 'crew']), id });
 export type BankEnd = z.infer<typeof bankEnd>;
-/** Moving money between the runner's own accounts, or between one and the fund of a crew they're a founder of. The reference is optional. */
+/** Moving money between the runner's own accounts, into an account of a crew they're in, or (founders) out of one. The reference is optional. */
 export const bankMoveInput = z.object({ from: bankEnd, to: bankEnd, amount: bankAmount, note: z.string().trim().max(MAX_BANK_NOTE).default('') });
 export type BankMoveInput = z.infer<typeof bankMoveInput>;
 /** Sending money from one of the runner's accounts to another runner, a fixer or a crew, with a payment reference both sides see */
@@ -933,10 +1002,10 @@ export type BankSendInput = z.infer<typeof bankSendInput>;
 
 /** Most history entries on one page */
 export const MAX_HISTORY_PAGE = 30;
-/** One page of a runner's bank history, newest first, narrowed down. With a crew, that crew's fund instead of the runner's accounts. */
+/** One page of a runner's bank history, newest first, narrowed down. With a crew account, that account's instead of the runner's. */
 export const bankHistoryQuery = z.object({
     accountId: id.optional(),
-    crewId: id.optional(),
+    crewAccountId: id.optional(),
     /** Who or what the money was with: runner:<id>, crew:<id> or kind:<kind> (see BankParties) */
     with: z.string().max(80).optional(),
     q: z.string().trim().max(100).optional(),
@@ -955,7 +1024,7 @@ export interface BankHistoryEntry {
     kind: BankEntryKind | 'fund';
     note: string | null;
     by: string | null;
-    /** The account's name, or the crew's for a fund */
+    /** The account's name ("Crew: account" for a crew's) */
     account: string;
     /** Unix ms */
     at: number;
@@ -983,6 +1052,10 @@ export interface BankAccountView {
     closed: boolean;
     /** Whether it's this runner's primary account */
     primary: boolean;
+    /** Whether this runner's living costs come out of it (none marked: the primary's) */
+    bills: boolean;
+    /** Eb it's saving up to */
+    goal: number | null;
     holders: RunnerCard[];
     /** Runners asked to share it, still to say */
     invited: RunnerCard[];
@@ -996,8 +1069,10 @@ export interface RunnerBankView {
     accounts: BankAccountView[];
     /** Accounts other runners have asked this one to share */
     invites: { accountId: string; name: string; by: string; holders: RunnerCard[]; at: number }[];
-    /** The crews they're in, and what's in each one's fund. A founder moves money in and out of it. */
-    crewFunds: { crewId: string; slug: string; name: string; balance: number; founder: boolean }[];
+    /** The crews they're in, and their accounts. Any member puts money in; founders take it out. */
+    crews: { crewId: string; slug: string; name: string; founder: boolean; accounts: CrewAccountView[] }[];
+    /** Shares of their gig pay going somewhere other than their primary account */
+    splits: PaySplitView[];
     /** Months of living costs still to pay, oldest first */
     owed: OwedBill[];
     /** Who and what their money has been with, for narrowing the history down */

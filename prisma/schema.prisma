@@ -163,6 +163,7 @@ model Crew {
   nets           NetArchitecture[]
   rentPayments   CrewRentPayment[]
   fundEntries    CrewFundEntry[]
+  accounts       CrewAccount[]
   prisoners      CrewPrisoner[]
   practices      CrewPractice[]
   projects       CrewProject[]
@@ -299,6 +300,7 @@ model Runner {
   bankInvites     BankInvite[]        @relation("BankInvitee")
   transfersOut    BankTransfer[]      @relation("TransferFrom")
   transfersIn     BankTransfer[]      @relation("TransferTo")
+  paySplits       PaySplit[]
 
   @@index([ownerId])
   @@index([imageId])
@@ -600,9 +602,33 @@ model NetArchitecture {
 
 /// A month's HQ rent, marked paid by a founder.
 /// Money in and out of a crew's fund: members' donations, and rent paid from it. The balance is the sum.
+/**
+ * One of a crew's accounts. Every crew keeps at least one open. Members put money in, founders
+ * take it out. The primary one takes money sent to the crew; HQ rent comes out of the bills one.
+ */
+model CrewAccount {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  crewId    String    @map("crew_id") @db.Uuid
+  name      String
+  /// Eb it's saving up to, shown on its card
+  goal      Int?
+  primary   Boolean   @default(false)
+  bills     Boolean   @default(false)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  closedAt  DateTime? @map("closed_at") @db.Timestamptz(3)
+
+  crew    Crew            @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  entries CrewFundEntry[]
+  splits  PaySplit[]
+
+  @@index([crewId])
+  @@map("crew_accounts")
+}
+
 model CrewFundEntry {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   crewId    String   @map("crew_id") @db.Uuid
+  accountId String   @map("account_id") @db.Uuid
   /// Eb: in is positive, out negative
   amount    Int
   /// What it was for, on money going out ("Rent, December")
@@ -613,9 +639,11 @@ model CrewFundEntry {
   byUserId  String?  @map("by_user_id")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  crew Crew @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  crew    Crew        @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  account CrewAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@index([crewId, createdAt])
+  @@index([accountId, createdAt])
   @@map("crew_fund_entries")
 }
 
@@ -735,30 +763,30 @@ model HumanityEntry {
 
 /// A change to a runner's downtime. A month's balance is that month's entries added up.
 model DowntimeEntry {
-  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  runnerId    String       @map("runner_id") @db.Uuid
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId      String       @map("runner_id") @db.Uuid
   /// The DT month it belongs to, "2026-11". Turns over at noon on the 1st, the player's time.
-  month       String
+  month         String
   /// Negative for spending
-  amount      Int
-  kind        DowntimeKind
-  note        String?
+  amount        Int
+  kind          DowntimeKind
+  note          String?
   /// Month start only: what's due and the humanity change, as they were that month
-  rent        Int?
-  humanity    Int?
+  rent          Int?
+  humanity      Int?
   /// Month start only: no game the month before, so it can be skipped
-  skippable   Boolean      @default(false)
+  skippable     Boolean      @default(false)
   /// Month start only: a crew Morale Boost's Humanity roll and the dice it was, and Lifestyle it saved
-  restore     Int?
-  restoreDice String?      @map("restore_dice")
-  moraleSaved Int?         @map("morale_saved")
+  restore       Int?
+  restoreDice   String?      @map("restore_dice")
+  moraleSaved   Int?         @map("morale_saved")
   /// Month start only: the runner banked then, so what's due (rent) is paid through the bank
-  billed        Boolean   @default(false)
+  billed        Boolean      @default(false)
   /// The account it was paid from, and when. Unpaid while billed and null.
-  paidAccountId String?   @map("paid_account_id") @db.Uuid
-  paidAt        DateTime? @map("paid_at") @db.Timestamptz(3)
-  createdBy   String?      @map("created_by")
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  paidAccountId String?      @map("paid_account_id") @db.Uuid
+  paidAt        DateTime?    @map("paid_at") @db.Timestamptz(3)
+  createdBy     String?      @map("created_by")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
   runner Runner @relation(fields: [runnerId], references: [id], onDelete: Cascade)
 
@@ -1076,12 +1104,15 @@ model BankAccount {
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   /// Closed accounts keep their history but take no money
   closedAt  DateTime? @map("closed_at") @db.Timestamptz(3)
+  /// Eb it's saving up to, shown on its card
+  goal      Int?
 
   holders  BankHolder[]
   invites  BankInvite[]
   entries  BankEntry[]
   sent     BankTransfer[] @relation("TransferFromAccount")
   received BankTransfer[] @relation("TransferToAccount")
+  splits   PaySplit[]
 
   @@map("bank_accounts")
 }
@@ -1093,6 +1124,8 @@ model BankHolder {
   accountId String   @map("account_id") @db.Uuid
   runnerId  String   @map("runner_id") @db.Uuid
   primary   Boolean  @default(false)
+  /// The runner's living costs come out of it at the month start (one at most, by hand). None: the primary pays.
+  bills     Boolean  @default(false)
   addedAt   DateTime @default(now()) @map("added_at") @db.Timestamptz(3)
 
   account BankAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
@@ -1194,4 +1227,39 @@ model BankTransfer {
   @@index([fromRunnerId])
   @@index([toRunnerId])
   @@map("bank_transfers")
+}
+
+/**
+ * A share of a runner's gig pay going somewhere other than their primary account: another of
+ * theirs, or an account of a crew they're in. The primary gets what's left.
+ */
+model PaySplit {
+  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId      String  @map("runner_id") @db.Uuid
+  accountId     String? @map("account_id") @db.Uuid
+  crewAccountId String? @map("crew_account_id") @db.Uuid
+  /// Whole percent, 1 to 100
+  percent       Int
+
+  runner      Runner       @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  account     BankAccount? @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  crewAccount CrewAccount? @relation(fields: [crewAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([runnerId, accountId])
+  @@unique([runnerId, crewAccountId])
+  @@index([accountId])
+  @@index([crewAccountId])
+  @@map("pay_splits")
+}
+
+/**
+ * Percent off living costs, set by admins. key: "everyone", "player:<user id>" or "crew:<crew id>".
+ * A player's own beats their crews', which beats everyone's. A crew's also takes its HQ rent down.
+ */
+model CostDiscount {
+  key       String @id
+  rent      Int
+  lifestyle Int
+
+  @@map("cost_discounts")
 }

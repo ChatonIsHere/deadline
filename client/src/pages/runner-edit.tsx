@@ -153,7 +153,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                 </div>
             </div>
 
-            <LivingCard value={form} onChange={set} homes={homes} />
+            <LivingCard value={form} onChange={set} homes={homes} discount={runner?.downtime?.discount} />
 
             {isFixer && (
                 <Card className='space-y-4'>

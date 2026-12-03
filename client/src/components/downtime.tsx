@@ -1,4 +1,4 @@
-import { periodName, signed } from '@shared/downtime';
+import { discountText, periodName, signed } from '@shared/downtime';
 import type { DowntimeView, RunnerView } from '@shared/schemas';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router';
@@ -72,7 +72,7 @@ export function DowntimePanel({ runner }: { runner: RunnerView }) {
                     </Say>
                 ) : (
                     <p className="text-xs text-muted-foreground">
-                        Gets {d.totals.dtMonth} DT a month and {d.totals.dtGig} per gig.
+                        Gets {d.totals.dtMonth} DT a month and {d.totals.dtGig} per gig.{discountText(d.discount) && ` Admins give them ${discountText(d.discount)}.`}
                     </p>
                 )}
 

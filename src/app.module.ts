@@ -39,6 +39,7 @@ import { GigPostService } from './discord/gig-post.service';
 import { MembersService } from './discord/members.service';
 import { NotifyService } from './discord/notify.service';
 import { SettingsController } from './settings/settings.controller';
+import { DiscountsService } from './settings/discounts.service';
 import { SettingsService } from './settings/settings.service';
 import { GigsController } from './gigs/gigs.controller';
 import { GigsService } from './gigs/gigs.service';
@@ -74,6 +75,7 @@ import { NewsService } from './news/news.service';
         AuthGuard,
         PrefsService,
         SettingsService,
+        DiscountsService,
         LibraryService,
         MembersService,
         EmojiService,

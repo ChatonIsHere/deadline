@@ -4,8 +4,9 @@ import { BotProfileService } from '../discord/bot-profile.service';
 import { GigPostService } from '../discord/gig-post.service';
 import { MembersService } from '../discord/members.service';
 import { config } from '../config';
-import { botProfileInput, type BotProfileInput, type Me, type Settings, settingsInput, type SettingsView } from '../shared/schemas';
+import { botProfileInput, type BotProfileInput, discountInput, type DiscountInput, type DiscountsView, type Me, type Settings, settingsInput, type SettingsView } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
+import { DiscountsService } from './discounts.service';
 import { SettingsService } from './settings.service';
 
 @Controller('api/settings')
@@ -16,7 +17,19 @@ export class SettingsController {
         private readonly members: MembersService,
         private readonly posts: GigPostService,
         private readonly botProfiles: BotProfileService,
+        private readonly discounts: DiscountsService,
     ) {}
+
+    /** Discounts on living costs: everyone's, and players' and crews' own. */
+    @Get('discounts')
+    discountsView(@CurrentUser() user: Me): Promise<DiscountsView> {
+        return this.discounts.view(user);
+    }
+
+    @Put('discounts')
+    setDiscount(@CurrentUser() user: Me, @Body(new ZodPipe(discountInput)) input: DiscountInput): Promise<DiscountsView> {
+        return this.discounts.set(user, input);
+    }
 
     @Get()
     async get(@CurrentUser() user: Me): Promise<SettingsView> {

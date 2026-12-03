@@ -162,11 +162,11 @@ describe('HqService', () => {
             await giveIp(200);
             await assert.rejects(hq.buy(a, crewId, 'rent-reduction', { level: 0 }), /needs an HQ with rent/);
             let view = await hq.details(a, crewId, { name: 'The Den', location: 'Watson', description: '', living: 'low-2', customRent: null, customBeds: null, imageId: null }, NOV);
-            assert.deepEqual([view.rent, view.beds, view.rentPaid], [{ base: 1500, due: 1500 }, 2, false]);
+            assert.deepEqual([view.rent, view.beds, view.rentPaid], [{ base: 1500, due: 1500, discount: 0 }, 2, false]);
             assert.equal((await at(NOV, () => crews.get(crewId))).rentOverdue, true);
 
             view = await hq.buy(a, crewId, 'rent-reduction', { level: 0 }, NOV);
-            assert.deepEqual(view.rent, { base: 1500, due: 1000 });
+            assert.deepEqual(view.rent, { base: 1500, due: 1000, discount: 0 });
             // Each Upgrade is a bed, up to double what the place had
             await hq.buy(a, crewId, 'rent-reduction', { level: 1 }, NOV);
             view = await hq.buy(a, crewId, 'rent-reduction', { level: 2 }, NOV);
@@ -196,12 +196,12 @@ describe('HqService', () => {
 
         it('takes money from any member, as their runner, and pays rent from it when a founder asks', async () => {
             await hq.details(a, crewId, rent600, NOV);
-            await assert.rejects(hq.donate(b, crewId, { runnerId: ids.Ace, amount: 100 }), /members put money in its fund/);
-            await assert.rejects(hq.donate(person('c'), crewId, { runnerId: ids.Bix, amount: 100 }), /members put money in its fund/);
+            await assert.rejects(hq.donate(b, crewId, { runnerId: ids.Ace, amount: 100 }), /members put money in its accounts/);
+            await assert.rejects(hq.donate(person('c'), crewId, { runnerId: ids.Bix, amount: 100 }), /members put money in its accounts/);
             await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 400 }, NOV);
             let view = await hq.donate(a, crewId, { runnerId: ids.Ace, amount: 100 }, NOV);
             assert.deepEqual([view.fund.balance, view.fund.entries.map((e) => [e.amount, e.by])], [500, [[100, 'Ace'], [400, 'Bix']]]);
-            await assert.rejects(hq.payRent(a, crewId, { fromFund: true }, NOV), /crew fund has 500eb. The rent is 600eb/);
+            await assert.rejects(hq.payRent(a, crewId, { fromFund: true }, NOV), /crew fund has 500eb. The rent is 600eb/i);
             await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 200 }, NOV);
             await assert.rejects(hq.payRent(b, crewId, { fromFund: true }, NOV));
             view = await hq.payRent(a, crewId, { fromFund: true }, NOV);
@@ -210,7 +210,7 @@ describe('HqService', () => {
             assert.equal((await hq.view(a, crewId, NOV)).fund.balance, 100);
             // Only founders take money out, and only what's there
             await assert.rejects(hq.withdraw(b, crewId, { amount: 50, note: 'Ammo' }), /Only the/);
-            await assert.rejects(hq.withdraw(a, crewId, { amount: 150, note: 'Ammo' }), /crew fund has 100eb/);
+            await assert.rejects(hq.withdraw(a, crewId, { amount: 150, note: 'Ammo' }), /crew fund has 100eb/i);
             view = await hq.withdraw(a, crewId, { amount: 60, note: 'Ammo' }, NOV);
             assert.deepEqual([view.fund.balance, view.fund.entries[0].amount, view.fund.entries[0].note], [40, -60, 'Ammo']);
         });
@@ -251,7 +251,7 @@ describe('HqService', () => {
             );
             const view = await downtime.view(await prisma.runner.findUniqueOrThrow({ where: { id: ids.Bix } }), NOV);
             // Middle class place (21 DT, 0eb, +3) and Middle class lifestyle (6 DT, 600eb)
-            assert.deepEqual(view.totals, { dtMonth: 27, dtGig: 11, due: 600, humanity: 3 });
+            assert.deepEqual(view.totals, { dtMonth: 27, dtGig: 11, due: 600, rent: 0, lifestyle: 600, humanity: 3 });
             // Leaving the crew gives the bed back
             await crews.removeMember(admin, crewId, ids.Bix);
             const after = await prisma.runner.findUniqueOrThrow({ where: { id: ids.Bix } });

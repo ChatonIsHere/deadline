@@ -3,6 +3,11 @@ import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import {
     buyInput,
     type BuyInput,
+    crewAccountInput,
+    crewAccountPatch,
+    type CrewAccountPatch,
+    crewMoveInput,
+    type CrewMoveInput,
     hqDetailsInput,
     type HqDetailsInput,
     homeInput,
@@ -67,6 +72,27 @@ export class HqController {
     @Post('fund/withdraw')
     withdraw(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(fundWithdrawInput)) body: FundWithdrawInput) {
         return this.hq.withdraw(user, id, body);
+    }
+
+    /** Founders: the crew's accounts. */
+    @Post('accounts')
+    openAccount(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(crewAccountInput)) body: { name: string; goal: number | null }) {
+        return this.hq.openAccount(user, id, body);
+    }
+
+    @Post('accounts/move')
+    moveBetween(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(crewMoveInput)) body: CrewMoveInput) {
+        return this.hq.moveBetween(user, id, body);
+    }
+
+    @Patch('accounts/:accountId')
+    patchAccount(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('accountId', ParseUUIDPipe) accountId: string, @Body(new ZodPipe(crewAccountPatch)) body: CrewAccountPatch) {
+        return this.hq.patchAccount(user, id, accountId, body);
+    }
+
+    @Post('accounts/:accountId/close')
+    closeAccount(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('accountId', ParseUUIDPipe) accountId: string) {
+        return this.hq.closeAccount(user, id, accountId);
     }
 
     @Post('fund')

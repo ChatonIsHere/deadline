@@ -8,6 +8,7 @@ import type { EmojiService } from '../discord/emoji.service';
 import type { NotifyService } from '../discord/notify.service';
 import { previousPeriod } from '../shared/downtime';
 import type { Me } from '../shared/schemas';
+import { DiscountsService } from '../settings/discounts.service';
 import { DowntimeService } from './downtime.service';
 
 const person = (id: string, isAdmin = false) => ({ id, name: id, avatar: null, isOwner: false, isAdmin, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false }) as Me;
@@ -280,7 +281,13 @@ describe('DowntimeService', () => {
 
     describe('living costs from the bank', () => {
         // The usual runner: Low class for one (1,000eb) and a Low class lifestyle (300eb)
-        const account = async (runnerId: string, opening: number, name = 'Main') => (await bank.open(a, { runnerId, name, opening })).accounts.find((x) => x.name === name)!.id;
+        // Only a runner's first account opens with money: later ones get theirs from an admin
+        const account = async (runnerId: string, opening: number, name = 'Main') => {
+            const first = !(await bank.banks(runnerId));
+            const id = (await bank.open(a, { runnerId, name, opening: first ? opening : 0 })).accounts.find((x) => x.name === name)!.id;
+            if (!first && opening) await bank.adjust(admin, id, { amount: opening, note: 'Test money' }, runnerId);
+            return id;
+        };
         const owed = async (runnerId: string) => (await bank.forRunner(a, runnerId)).owed;
         const view = async (runnerId: string) => downtime.view(await prisma.runner.findUniqueOrThrow({ where: { id: runnerId } }), DEC);
         const field = (handle: string) => sent[0].message.embeds[0].fields.find((f) => f.name === handle)!.value;
@@ -314,6 +321,48 @@ describe('DowntimeService', () => {
             assert.deepEqual(await owed(r.id), []);
             assert.deepEqual((await view(r.id)).thisMonth?.bill, { paidFrom: 'Stash' });
             await assert.rejects(downtime.payBill(a, r.id, { month: '2026-12', accountId: stash }, DEC), /paid already/);
+        });
+
+        it('come out of the account picked for bills instead, and only that one', async () => {
+            const r = await runner('a');
+            const main = await account(r.id, 5000);
+            const rent = await account(r.id, 1000, 'Rent');
+            await bank.setBills(a, rent, r.id, true);
+            assert.deepEqual((await bank.forRunner(a, r.id)).accounts.map((x) => [x.name, x.bills]), [['Main', false], ['Rent', true]]);
+            await downtime.run(DEC);
+            // Short by 300: owed, and nothing comes out of the primary
+            assert.deepEqual([await bank.balance(main), await bank.balance(rent)], [5000, 1000]);
+            assert.match(field(r.handle), /Not enough in Rent/);
+            assert.deepEqual(await owed(r.id), [{ month: '2026-12', amount: 1300 }]);
+            await downtime.payBill(a, r.id, { month: '2026-12', accountId: main }, DEC);
+
+            // Picking another moves it; turning it off leaves the primary paying
+            const other = await account(r.id, 0, 'Other');
+            await bank.setBills(a, other, r.id, true);
+            assert.deepEqual((await bank.forRunner(a, r.id)).accounts.filter((x) => x.bills).map((x) => x.name), ['Other']);
+            await bank.setBills(a, other, r.id, false);
+            assert.deepEqual((await bank.forRunner(a, r.id)).accounts.filter((x) => x.bills), []);
+        });
+
+        it("take the admins' discounts off: a player's own over their crews', over everyone's", async () => {
+            const discounts = new DiscountsService(prisma);
+            await discounts.onModuleInit();
+            downtime = new DowntimeService(prisma, notify, emoji, { isReady: () => true } as unknown as Client, bank, discounts);
+            const [mine, crewed, plain] = [await runner('a'), await runner('b'), await runner('c')];
+            const crew = await prisma.crew.create({ data: { name: 'Moxes', slug: 'moxes', ownerId: 'b', ranks: ['Boss'], members: { create: { runnerId: crewed.id, rank: 'Boss' } } } });
+            await discounts.set(admin, { target: { kind: 'everyone' }, discount: { rent: 10, lifestyle: 10 } });
+            await discounts.set(admin, { target: { kind: 'crew', id: crew.id }, discount: { rent: 50, lifestyle: 0 } });
+            await discounts.set(admin, { target: { kind: 'player', id: 'a' }, discount: { rent: 0, lifestyle: 100 } });
+            await assert.rejects(discounts.set(a, { target: { kind: 'everyone' }, discount: null }), /Forbidden/);
+            await downtime.run(DEC);
+            const due = async (id: string) => (await downtime.view(await prisma.runner.findUniqueOrThrow({ where: { id } }), DEC)).thisMonth?.due;
+            // Rent 1,000 and lifestyle 300 each
+            assert.deepEqual([await due(mine.id), await due(crewed.id), await due(plain.id)], [1000, 800, 1170]);
+            const v = await downtime.view(await prisma.runner.findUniqueOrThrow({ where: { id: crewed.id } }), DEC);
+            assert.deepEqual([v.discount, v.totals.due], [{ rent: 50, lifestyle: 0 }, 800]);
+            // Taking the player's off: everyone's applies again
+            await discounts.set(admin, { target: { kind: 'player', id: 'a' }, discount: null });
+            assert.deepEqual(discounts.forRunner('a', []), { rent: 10, lifestyle: 10 });
         });
 
         it('come back when the month is skipped, and a skipped month owes nothing', async () => {

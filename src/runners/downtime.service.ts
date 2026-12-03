@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import type { Runner } from '@prisma/client';
 import { Client } from 'discord.js';
@@ -11,7 +11,8 @@ import { voice } from '../discord/voice';
 import type { Db, Tx } from '../prisma/prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { perksFor, perksOf, type RunnerPerks } from '../crews/hq-perks';
-import { type CrewHomeChoice, DEFAULT_TZ, hasLiving, type CustomLiving, lifestyleCost, type LivingChoice, periodAt, periodName, previousPeriod, signed, totals } from '../shared/downtime';
+import { type CrewHomeChoice, DEFAULT_TZ, type Discount, hasLiving, type CustomLiving, type LivingChoice, NO_DISCOUNT, periodAt, periodName, previousPeriod, signed, totals } from '../shared/downtime';
+import { DiscountsService } from '../settings/discounts.service';
 import { MORALE_SAVING, moraleRestore } from '../shared/hq';
 import { applyHumanity, restoreMax } from '../shared/humanity';
 import type { DowntimeInput, DowntimeView, HumanityChangeInput, HumanitySetInput, HumanityView, Me, PayBillInput } from '../shared/schemas';
@@ -45,7 +46,15 @@ export class DowntimeService {
         private readonly emoji: EmojiService,
         @Inject(Client) private readonly client: Client,
         private readonly bank: BankService,
+        @Optional() private readonly discounts?: DiscountsService,
     ) {}
+
+    /** Each runner's discount on its living costs, from its player's and its crews' (see DiscountsService). */
+    private async discountsOf(db: Db, runners: Pick<Runner, 'id' | 'ownerId'>[]): Promise<Map<string, Discount>> {
+        if (!this.discounts || !runners.length) return new Map();
+        const crews = await db.crewMember.findMany({ where: { runnerId: { in: runners.map((r) => r.id) } }, select: { runnerId: true, crewId: true } });
+        return new Map(runners.map((r) => [r.id, this.discounts!.forRunner(r.ownerId, crews.filter((c) => c.runnerId === r.id).map((c) => c.crewId))]));
+    }
 
     /** Months turn over at noon local, so it's checked often. Waits for Discord, or the pings would be lost. */
     @Cron('*/5 * * * *')
@@ -89,12 +98,13 @@ export class DowntimeService {
         const lines = new Map<string, { period: string; lines: MonthlyLine[] }>();
         const due = runners.filter((r) => periodAt(now, zones.get(r.ownerId!)!) > r.downtimeGrantedFor!);
         const perks = await perksOf(this.prisma, due);
+        const discounts = await this.discountsOf(this.prisma, due);
 
         for (const r of due) {
             const period = periodAt(now, zones.get(r.ownerId!)!);
             // Only ever forward, so changing timezone can't pay a month twice
             if (period <= r.downtimeGrantedFor!) continue;
-            const line = await this.grant(r, period, perksFor(perks, r.id));
+            const line = await this.grant(r, period, perksFor(perks, r.id), discounts.get(r.id) ?? NO_DISCOUNT);
             if (!line) continue;
             const group = lines.get(r.ownerId!) ?? { period, lines: [] };
             group.lines.push(line);
@@ -143,21 +153,21 @@ export class DowntimeService {
 
     /**
      * One character's month. Retired and flatlined characters just move on, so coming back pays
-     * nothing extra. A crew's Morale Boost takes 50eb off their Lifestyle and, once Upgraded,
-     * rolls the Humanity they restore.
+     * nothing extra. Admins' discounts come off first; then a crew's Morale Boost takes 50eb off
+     * their Lifestyle and, once Upgraded, rolls the Humanity they restore.
      */
-    private grant(r: Runner, period: string, perks: RunnerPerks): Promise<MonthlyLine | null> {
+    private grant(r: Runner, period: string, perks: RunnerPerks, discount: Discount): Promise<MonthlyLine | null> {
         return this.prisma.$transaction(async (tx) => {
             const { count } = await tx.runner.updateMany({ where: { id: r.id, downtimeGrantedFor: r.downtimeGrantedFor }, data: { downtimeGrantedFor: period } });
             const choice = choiceOf(r, perks.crewHome);
             if (!count || r.status !== 'active' || !hasLiving(choice)) return null;
-            const { dtMonth, due: full, humanity } = totals(choice);
-            const moraleSaved = perks.morale === null ? 0 : Math.min(MORALE_SAVING, lifestyleCost(r.lifestyle));
+            const { dtMonth, due: full, lifestyle, humanity } = totals(choice, discount);
+            const moraleSaved = perks.morale === null ? 0 : Math.min(MORALE_SAVING, lifestyle);
             const due = full - moraleSaved;
             // The board doesn't roll dice: it says what to roll, and the player rolls it
             const restore = perks.morale === null ? null : moraleRestore(perks.morale);
             const skippable = r.lastGigMonth !== previousPeriod(period);
-            // A runner who banks pays it from their primary account, when that covers it
+            // A runner who banks pays it from their bills account (or primary), when that covers it
             const bill = due > 0 ? await this.billFor(tx, r, period, due) : null;
             await tx.downtimeEntry.create({
                 data: {
@@ -186,12 +196,14 @@ export class DowntimeService {
     }
 
     /**
-     * A month's living costs, for a runner who banks: out of their primary account if it covers
-     * them. If it doesn't, they're owed until paid from the bank page. Null when they don't bank,
-     * and nothing changes for them.
+     * A month's living costs, for a runner who banks: out of the account they pay bills from (their
+     * primary, unless they picked another) if it covers them. Nothing comes out of anywhere else:
+     * if it's short, they're owed until paid from the bank page. Null when they don't bank, and
+     * nothing changes for them.
      */
     private async billFor(tx: Tx, r: Runner, period: string, due: number): Promise<NonNullable<MonthlyLine['bill']> | null> {
-        const primary = await tx.bankHolder.findFirst({ where: { runnerId: r.id, primary: true, account: { closedAt: null } }, include: { account: true } });
+        const open = { runnerId: r.id, account: { closedAt: null } };
+        const primary = (await tx.bankHolder.findFirst({ where: { ...open, bills: true }, include: { account: true } })) ?? (await tx.bankHolder.findFirst({ where: { ...open, primary: true }, include: { account: true } }));
         if (!primary) return null;
         await this.bank.lockAccount(tx, primary.accountId);
         const paid = (await this.bank.balance(primary.accountId, tx)) >= due;
@@ -241,12 +253,14 @@ export class DowntimeService {
         const entries = await this.prisma.downtimeEntry.findMany({ where: { runnerId: r.id, month }, orderBy: { createdAt: 'desc' } });
         const monthly = entries.find((e) => e.kind === 'monthly');
         const choice = choiceOf(r, perksFor(await perksOf(this.prisma, [r]), r.id).crewHome);
+        const discount = (await this.discountsOf(this.prisma, [r])).get(r.id) ?? NO_DISCOUNT;
         const paidFrom = monthly?.paidAccountId ? ((await this.prisma.bankAccount.findUnique({ where: { id: monthly.paidAccountId }, select: { name: true } }))?.name ?? 'an account') : null;
         return {
             month,
             ...choice,
             crewHomeId: r.crewHomeId,
-            totals: totals(choice),
+            totals: totals(choice, discount),
+            discount,
             balance: entries.reduce((sum, e) => sum + e.amount, 0),
             thisMonth: monthly
                 ? {
