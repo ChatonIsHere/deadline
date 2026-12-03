@@ -103,6 +103,10 @@
 .boot-warn .boot-text {
     color: var(--color-destructive) !important;
 }
+.boot-info,
+.boot-info .boot-text {
+    color: var(--color-accent) !important;
+}
 .boot-done {
     margin-top: 0.4rem;
     font-family: var(--font-display);

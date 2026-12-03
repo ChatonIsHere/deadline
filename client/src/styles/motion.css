@@ -170,3 +170,72 @@
         animation: step-in-y 160ms steps(4, end) backwards;
     }
 }
+
+/* A rubber stamp on a finished gig (GigStamp in common.tsx) */
+.stamp {
+    background: color-mix(in oklab, var(--color-background) 55%, transparent);
+    opacity: 0.85;
+    mask-image: repeating-linear-gradient(115deg, #000 0 6px, rgb(0 0 0 / 0.75) 6px 8px);
+}
+
+/* The heart monitor when a runner is flatlined (retire.tsx) */
+.flatline-trace path {
+    fill: none;
+    stroke: var(--color-destructive);
+    stroke-width: 3;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 0 6px var(--color-destructive));
+}
+
+@keyframes slam {
+    from {
+        scale: 2.4;
+        opacity: 0;
+    }
+    60% {
+        scale: 0.94;
+        opacity: 1;
+    }
+}
+@keyframes trace {
+    from {
+        stroke-dashoffset: 1;
+    }
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+/* Green while there's a beat, red once it's flat */
+@keyframes trace-colour {
+    0%,
+    59% {
+        stroke: var(--color-success);
+        filter: drop-shadow(0 0 6px var(--color-success));
+    }
+    60%,
+    100% {
+        stroke: var(--color-destructive);
+        filter: drop-shadow(0 0 6px var(--color-destructive));
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .stamp {
+        animation: slam 180ms cubic-bezier(0.5, 0, 0.75, 0) 120ms backwards;
+    }
+    .new-tag {
+        animation: glitch-in 180ms steps(1, end) 150ms backwards;
+    }
+    .flatline {
+        animation: fade-in 150ms ease-out;
+    }
+    .flatline-trace path {
+        stroke-dasharray: 1;
+        animation:
+            trace 1400ms linear forwards,
+            trace-colour 1400ms steps(1, end) forwards;
+    }
+    .flatline-words {
+        animation: type-in 200ms steps(9, end) 840ms backwards;
+    }
+}

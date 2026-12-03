@@ -205,6 +205,8 @@ self.addEventListener('push', (event) => {
     } catch {
         data = { title: 'Deadline', body: event.data ? event.data.text() : '' };
     }
+    // A dot on the installed app's icon; the app puts the real count there when it opens
+    self.navigator.setAppBadge?.().catch(() => undefined);
     event.waitUntil(
         self.registration.showNotification(data.title || 'Deadline', {
             body: data.body || '',

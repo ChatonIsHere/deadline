@@ -25,6 +25,30 @@
     var GIVE_UP = 12000;
     html.classList.add('booting');
 
+    // Key clicks as lines print, if sound is on for this device (client/src/lib/sound.ts).
+    // Browsers often hold sound back until the page is tapped, so this may stay quiet.
+    var audio = null;
+    try {
+        if (localStorage.getItem('deadline-sound') === 'on') audio = new (window.AudioContext || window.webkitAudioContext)();
+    } catch (e) {}
+    function tone(freq, dur, gain, type, at) {
+        if (!audio || audio.state !== 'running') return;
+        var start = audio.currentTime + (at || 0);
+        var osc = audio.createOscillator();
+        var amp = audio.createGain();
+        osc.type = type || 'square';
+        osc.frequency.value = freq;
+        amp.gain.setValueAtTime(gain, start);
+        amp.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+        osc.connect(amp).connect(audio.destination);
+        osc.start(start);
+        osc.stop(start + dur + 0.02);
+    }
+    function click() {
+        tone(1800 + Math.random() * 1400, 0.012, 0.025);
+        tone(1800 + Math.random() * 1400, 0.012, 0.02, 'square', 0.035);
+    }
+
     var log = root.querySelector('.boot-log');
     var bar = root.querySelector('.boot-bar > i');
     var hint = root.querySelector('.boot-skip');
@@ -43,6 +67,7 @@
         li.appendChild(status);
         if (tone) li.className = 'boot-' + tone;
         log.appendChild(li);
+        click();
         return {
             wait: function () {
                 li.classList.add('boot-wait');
@@ -133,12 +158,15 @@
         }
     }
 
-    function finish(tone) {
+    function finish(how) {
         if (finished) return;
         finished = true;
-        if (tone === 'warn') line('LINK TIMEOUT // ENTERING ANYWAY', 'warn');
+        if (how === 'warn') line('LINK TIMEOUT // ENTERING ANYWAY', 'warn');
         else line('CONNECTED', 'done');
         fill(1);
+        tone(660, 0.07, 0.05, 'sine');
+        tone(990, 0.07, 0.05, 'sine', 0.07);
+        tone(1320, 0.12, 0.05, 'sine', 0.14);
         window.removeEventListener('pointerdown', onSkip, true);
         window.removeEventListener('keydown', onSkip, true);
         setTimeout(
@@ -148,6 +176,7 @@
                 root.classList.add('boot-out');
                 setTimeout(function () {
                     root.remove();
+                    window.dispatchEvent(new Event('deadline:booted'));
                 }, 260);
             },
             skip ? 60 : 240,
@@ -155,6 +184,7 @@
     }
 
     function onSkip() {
+        if (audio && audio.state === 'suspended') audio.resume();
         if (skip) return;
         skip = true;
         if (hint) hint.textContent = stage === 'ready' ? 'SKIPPING' : 'SKIPPING WHEN READY';
@@ -180,9 +210,9 @@
             app.total = total;
             pump();
         },
-        /** A line of its own, like the link being down. */
-        note: function (text) {
-            if (!finished) line(text, 'warn');
+        /** A line of its own: 'warn' (the link being down, in red) or 'info' (what's waiting, in cyan). */
+        note: function (text, tone) {
+            if (!finished) line(text, tone === 'info' ? 'info' : 'warn');
         },
         ready: function () {
             app.ready = true;

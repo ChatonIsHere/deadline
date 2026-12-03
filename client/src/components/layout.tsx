@@ -1,4 +1,5 @@
 import { canCreateCrew, canCreateGig } from '@shared/permissions';
+import { isLive } from '@shared/schemas';
 import { Plus } from 'lucide-react';
 import { useIsFetching, useIsMutating } from '@tanstack/react-query';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
@@ -8,7 +9,9 @@ import { ChatTab, UnreadBadge, useChatToasts, useUnreadCount } from '@/component
 import { CommandPalette } from '@/components/command-palette';
 import { Avatar, Loading, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
-import { api, isOutdated, useCrew, useGig, useMe, useRunner, useSettings } from '@/lib/api';
+import { NightCityClock, ShortcutsDialog, useAppBadge, useChannelKeys, useMessageBlip, useScrollMemory, useSoundPrompt } from '@/components/board-extras';
+import { api, isOutdated, useCrew, useGig, useGigs, useMe, useNews, useRunner, useSettings } from '@/lib/api';
+import { useNewCount } from '@/lib/seen';
 import { useLiveUpdates } from '@/lib/live';
 import { forgetSavedData, quickBootNext, useOffline } from '@/lib/offline';
 import { useOutbox } from '@/lib/outbox';
@@ -55,6 +58,8 @@ interface Channel {
     short: string;
     /** Unread messages and the like */
     badge?: number;
+    /** New since you were last here, in cyan */
+    fresh?: number;
     /** Lit for everything under this, when `to` is one page of it (Admin opens on its settings tab) */
     section?: string;
 }
@@ -88,20 +93,11 @@ function useReloadWhenOutdated(pathname: string) {
 export function Layout() {
     const { data: me, isPending, isError } = useMe();
     useLiveUpdates(!!me);
-    const { pathname, hash } = useLocation();
+    const { pathname } = useLocation();
     useReloadWhenOutdated(pathname);
     const [palette, setPalette] = useState(false);
-    // On phones the page scrolls inside this, so a new page starts at its top, or at the part of it
-    // a link's #hash names (the quick reference's sections)
+    // On phones the page scrolls inside this (see useScrollMemory)
     const scroller = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        const target = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
-        if (target) target.scrollIntoView({ block: 'start' });
-        // Braces: newer browsers return a promise from scrollTo, which React would take as a cleanup
-        else {
-            scroller.current?.scrollTo(0, 0);
-        }
-    }, [pathname, hash]);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -130,21 +126,33 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
     useChatToasts();
     useOutbox(me.id);
     useLinkToasts();
+    useScrollMemory(scroller);
+    useAppBadge(unread);
+    useMessageBlip();
+    useSoundPrompt();
+    const [keys, setKeys] = useState(false);
+    // What's new since you were last here, counted on the channels (lib/seen.ts)
+    const { data: gigs } = useGigs();
+    const { data: news } = useNews();
+    const freshGigs = useNewCount(me.id, 'gigs', gigs?.filter((g) => isLive(g.status)).map((g) => g.id));
+    const freshNews = useNewCount(me.id, 'news', news?.filter((a) => a.published).map((a) => a.id));
     useEffect(() => {
         void startPush(navigate);
     }, [navigate]);
 
     const channels: Channel[] = [
-        { to: '/gigs', label: 'Gigs', short: 'GIG' },
+        { to: '/gigs', label: 'Gigs', short: 'GIG', fresh: freshGigs },
         { to: '/runners', label: 'Runners', short: 'RNS' },
         { to: '/fixers', label: 'Fixers', short: 'FIX' },
         { to: '/crews', label: 'Crews', short: 'CRW' },
-        { to: '/news', label: 'News', short: 'NWS' },
+        { to: '/news', label: 'News', short: 'NWS', fresh: freshNews },
         { to: '/messages', label: 'Messages', short: 'MSG', badge: unread },
         // Settings, the picture library and player availability, as tabs
         // Straight to its first tab: /admin redirects there, and the prompt showed both
         ...(me.isAdmin ? [{ to: '/admin/settings', section: '/admin', label: 'Admin', short: 'ADM' }] : []),
     ];
+
+    useChannelKeys(channels, () => setKeys(true));
 
     // The corner + makes whatever the list page shows. Nowhere else.
     const fab =
@@ -213,6 +221,7 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
                             <span className="relative font-display text-sm tracking-widest">
                                 {c.short}
                                 <UnreadBadge count={c.badge ?? 0} className="absolute -top-2.5 -right-4" />
+                                {!c.badge && <UnreadBadge count={c.fresh ?? 0} className="absolute -top-2.5 -right-4 bg-accent text-accent-foreground" />}
                             </span>
                         </BarLink>
                     ))}
@@ -220,6 +229,7 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
             </nav>
 
             <CommandPalette open={palette} onOpenChange={setPalette} />
+            <ShortcutsDialog open={keys} onOpenChange={setKeys} channels={channels} />
         </div>
     );
 }
@@ -260,6 +270,7 @@ function Rail({ channels }: { channels: Channel[] }) {
                         <span className="w-6 shrink-0 text-xs tabular-nums opacity-60">{channelNo(i + 1)}</span>
                         {c.label}
                         <UnreadBadge count={c.badge ?? 0} className="ml-auto" />
+                        {!c.badge && <UnreadBadge count={c.fresh ?? 0} className="ml-auto bg-accent text-accent-foreground" />}
                     </NavLink>
                 ))}
             </nav>
@@ -326,6 +337,7 @@ function PromptBar({ onOpen }: { onOpen: () => void }) {
                     NO CARRIER
                 </span>
             )}
+            <NightCityClock />
             {/* Desktop only: on phones the prompt itself is the button */}
             <button type="button" onClick={onOpen} aria-label="Jump to... (Ctrl+K)" className="hidden shrink-0 cursor-pointer items-center text-muted-foreground outline-none xl:flex">
                 <kbd className="cut bg-muted px-2 py-0.5 text-xs tracking-widest [--cut:4px]">CTRL K</kbd>

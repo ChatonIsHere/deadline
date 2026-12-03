@@ -4,6 +4,7 @@ import { CardPages } from '@/components/card-pages';
 import { GigCard } from '@/components/gig-card';
 import { PageTabs } from '@/components/ui/tabs';
 import { useGigs, useUser } from '@/lib/api';
+import { useNewMarkers } from '@/lib/seen';
 
 /**
  * Drafts and pending gigs only reach people who can see them: admins (not in player view), and
@@ -22,6 +23,7 @@ const TABS: { key: string; label: string; filter: (gig: GigView, me: string) => 
 export function Board() {
     const me = useUser();
     const { data: gigs, isPending } = useGigs();
+    const fresh = useNewMarkers(me.id, 'gigs', gigs?.filter((g) => isLive(g.status)).map((g) => g.id));
     if (isPending) return <Loading>pulling contracts...</Loading>;
 
     return (
@@ -33,7 +35,7 @@ export function Board() {
                     key: t.key,
                     label: t.label,
                     count: list.length,
-                    content: <CardPages id={`gigs-${t.key}`} items={list} className="card-rows sm:[--cols:2] lg:[--cols:3] 3xl:[--cols:4]" card={(g) => <GigCard key={liveKey(g.id, g)} gig={g} />} />,
+                    content: <CardPages id={`gigs-${t.key}`} items={list} className="card-rows sm:[--cols:2] lg:[--cols:3] 3xl:[--cols:4]" card={(g) => <GigCard key={liveKey(g.id, g)} gig={g} isNew={fresh.has(g.id)} />} />,
                 };
             })}
         />

@@ -5,7 +5,8 @@ import { ExternalLink } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ChatLink } from '@/components/chat';
-import { ConfirmButton, DiscordIcon, Icon, Live, Loading, Money, Pay, Say, StatusBadge } from '@/components/common';
+import { ConfirmButton, DiscordIcon, GigStamp, Icon, Live, Loading, Money, Pay, Say, StatusBadge } from '@/components/common';
+import { ShareButton } from '@/components/share';
 import { DebriefCard, RateFixer } from '@/components/debrief';
 import { DraftBar } from '@/components/draft-bar';
 import { Markdown } from '@/components/markdown';
@@ -52,7 +53,8 @@ export function Gig() {
         <div className="space-y-6">
             <div className="flex flex-wrap items-start gap-4">
                 <Live value={[gig.status, gig.type, gig.name]}>
-                    <div className="min-w-0 flex-[1_1_16rem]">
+                    <div className="relative min-w-0 flex-[1_1_16rem]">
+                        <GigStamp status={gig.status} thud className="top-0 right-2 -rotate-6" />
                         <div className="mb-2 flex items-center gap-2">
                             <StatusBadge status={gig.status} />
                             {gig.type && <span className="text-xs text-muted-foreground uppercase">{gig.type}</span>}
@@ -72,6 +74,7 @@ export function Gig() {
                         </Button>
                     )}
                     <ChatLink gigId={gig.id} label="Gig chat" size="default" />
+                    <ShareButton card={{ kind: 'gig', id: gig.id }} name={gig.name} path={`/gigs/${gig.ref}`} />
                     {canEditGig(me, owner) && (
                         <Button asChild variant="outline">
                             <Link to={`/gigs/${gig.ref}/edit`}>Edit</Link>

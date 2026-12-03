@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Loading } from '@/components/common';
 import { exportTabloid, kicker, newsDate, SECTION_LABELS, SITE_SECTIONS, SiteArticle, timeAgo, Wordmark } from '@/components/news';
 import { artPreviewUrl, artThumbUrl, plainImageUrl, useMe, useNews, useNewsArticle, useUser } from '@/lib/api';
+import { useNewMarkers } from '@/lib/seen';
 import { cn } from '@/lib/utils';
 
 // Night City Today: the campaign's news site, in a window of its own inside the board. Most of
@@ -217,6 +218,8 @@ function Thumb({ id, size, className }: { id: string | null; size: 'thumb' | 'pr
 }
 
 const DraftTag = () => <span className="mr-2 inline-block bg-primary px-1.5 align-middle font-mono text-[10px] font-bold text-primary-foreground">DRAFT</span>;
+/** A story this device hasn't shown you yet (lib/seen.ts), in the paper's red. */
+const NewStoryTag = () => <span className="new-tag mr-2 inline-block bg-news px-1.5 align-middle font-label text-[11px] font-bold tracking-widest text-white">NEW</span>;
 
 /** When it went out, or that it hasn't. */
 const when = (a: NewsSummary) => (a.publishedAt ? timeAgo(a.publishedAt) : 'not published');
@@ -273,6 +276,7 @@ export function NewsFront() {
     const { data, isPending } = useNews();
     const [params] = useSearchParams();
     const section = params.get('section');
+    const fresh = useNewMarkers(me.id, 'news', data?.filter((a) => a.published).map((a) => a.id));
     if (isPending) return <Loading>loading the news...</Loading>;
     const all = data ?? [];
     const list = section ? all.filter((a) => a.section === section) : all;
@@ -303,6 +307,7 @@ export function NewsFront() {
                         <p className="font-label text-sm font-semibold tracking-widest text-news uppercase">{kicker(lead)}</p>
                         <h2 className="mt-2 font-headline text-3xl leading-[1.05] font-normal tracking-normal text-white normal-case group-hover:underline md:text-5xl">
                             {!lead.published && <DraftTag />}
+                            {fresh.has(lead.id) && <NewStoryTag />}
                             {lead.headline}
                         </h2>
                         {lead.subheadline && <p className="mt-3 font-paper text-lg leading-snug text-neutral-300">{lead.subheadline}</p>}
@@ -323,6 +328,7 @@ export function NewsFront() {
                                     <p className="font-label text-xs font-semibold tracking-widest text-news uppercase">{kicker(a)}</p>
                                     <h3 className="mt-1 font-paper text-xl leading-snug font-bold tracking-normal text-white normal-case group-hover:underline">
                                         {!a.published && <DraftTag />}
+                                        {fresh.has(a.id) && <NewStoryTag />}
                                         {a.headline}
                                     </h3>
                                     {a.subheadline && <p className="mt-1.5 line-clamp-2 text-sm text-neutral-400">{a.subheadline}</p>}

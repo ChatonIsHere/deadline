@@ -87,7 +87,7 @@ export function RunnerBankPage() {
                 </Link>
                 {open.length > 0 && (
                     <div className="text-right">
-                        <Money amount={total} className="text-2xl" />
+                        <Money roll amount={total} className="text-2xl" />
                         <p className="text-xs text-muted-foreground">
                             across {open.length} account{open.length === 1 ? '' : 's'}
                         </p>
@@ -127,7 +127,7 @@ export function RunnerBankPage() {
                                         <span className="shrink-0 text-[10px] tracking-wider text-muted-foreground uppercase">crew</span>
                                     </span>
                                     <span className="block truncate text-xs text-muted-foreground">{f.name}</span>
-                                    <Money amount={f.balance} className="text-xl" />
+                                    <Money roll amount={f.balance} className="text-xl" />
                                     {f.goal && <Goal balance={f.balance} goal={f.goal} className="mt-1" />}
                                 </button>
                                 <Link to={`/crews/${f.slug}/hq`} className="text-xs text-accent hover:underline">
@@ -303,7 +303,7 @@ function AccountTile({ account: a, runner, selected, onSelect, className }: { ac
                     <span className="truncate text-xs text-accent">{a.name}</span>
                     <Tags account={a} />
                 </span>
-                <Money amount={a.balance} className="text-xl" />
+                <Money roll amount={a.balance} className="text-xl" />
                 {a.goal && <Goal balance={a.balance} goal={a.goal} className="mt-1" />}
                 {others.length > 0 && <span className="mt-1 block truncate text-xs text-muted-foreground">with {others.map((h) => h.handle).join(', ')}</span>}
             </button>
@@ -384,7 +384,7 @@ function ManageAccount({ account: a, runner, onlyOne, billsElsewhere }: { accoun
                         <span className="truncate">{a.name}</span>
                         <Tags account={a} />
                     </p>
-                    <Money amount={a.balance} className="text-xl" />
+                    <Money roll amount={a.balance} className="text-xl" />
                     {a.goal && <Goal balance={a.balance} goal={a.goal} className="mt-1 w-40" />}
                 </div>
                 {active && (

@@ -1,12 +1,13 @@
 import type { GigView } from '@shared/schemas';
 import { slotCount } from '@shared/slots';
-import { Icon, LinkCard, Pay, StatusBadge } from '@/components/common';
+import { GigStamp, Icon, LinkCard, NewTag, Pay, StatusBadge } from '@/components/common';
 import { StaggeredImage } from '@/components/staggered-image';
 import { useFormatSession } from '@/lib/time';
 import { mediumUrl } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
-export function GigCard({ gig }: { gig: GigView }) {
+/** `isNew`: this device hasn't shown it yet (lib/seen.ts). */
+export function GigCard({ gig, isNew }: { gig: GigView; isNew?: boolean }) {
     const formatSession = useFormatSession();
     // A pip per slot, unless there's no telling how many that will be
     const pips = !gig.slots.some((s) => s.unlimited);
@@ -14,10 +15,12 @@ export function GigCard({ gig }: { gig: GigView }) {
     // frame: 72 + 2 x 4 margin at 1280 wide, so 6.25% of the card's width (cqw of the wrapper)
     return (
         <div className="@container">
-            <LinkCard to={`/gigs/${gig.ref}`} className={gig.imageId ? '[--cut:6.25cqw]' : undefined}>
+            <LinkCard to={`/gigs/${gig.ref}`} className={cn('relative', gig.imageId && '[--cut:6.25cqw]')}>
+                <GigStamp status={gig.status} className="top-1/3 right-4 -rotate-12 text-xl" />
                 {gig.imageId && <StaggeredImage src={mediumUrl(gig.imageId)} className="-mx-4 -mt-4 mb-3 aspect-video w-[calc(100%+2rem)] max-w-none object-cover" />}
                 <div className="mb-2 flex items-center gap-2">
                     <StatusBadge status={gig.status} />
+                    {isNew && <NewTag />}
                     {gig.type && <span className="text-xs text-muted-foreground uppercase">{gig.type}</span>}
                 </div>
                 <h3 className="mb-2 text-lg leading-tight">{gig.name}</h3>

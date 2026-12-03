@@ -11,6 +11,7 @@ import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { api, useAction, useCrewInvites, useMyAvailability, usePrefs, useUser } from '@/lib/api';
 import { install, useInstallState } from '@/lib/install';
+import { setSound, useSoundSetting } from '@/lib/sound';
 import { usePhone } from '@/lib/media';
 import { forgetSavedData } from '@/lib/offline';
 import { toast } from 'sonner';
@@ -90,13 +91,14 @@ export function MePage() {
  */
 function AppCard() {
     const state = useInstallState();
+    const sound = useSoundSetting();
     const [saved, setSaved] = useState<number | null>(null);
     const measure = () => void navigator.storage?.estimate?.().then((e) => setSaved(e.usage ?? null));
     useEffect(measure, []);
     const mb = saved === null ? null : saved / 1024 / 1024;
     return (
         <Card className="space-y-3">
-            <CardTitle help="installed, deadline opens in its own window from your home screen or taskbar. installed or not, pages you've opened stay readable offline, and chat messages you send offline go out when you're back.">
+            <CardTitle help="installed, deadline opens in its own window from your home screen or taskbar. installed or not, pages you've opened stay readable offline, and chat messages you send offline go out when you're back. press ? anywhere for the keyboard shortcuts.">
                 App
             </CardTitle>
             {state === 'installed' && <p>Running as the installed app.</p>}
@@ -111,6 +113,7 @@ function AppCard() {
                 </p>
             )}
             {state === 'unavailable' && <p className="text-muted-foreground">This browser doesn't offer installing. Chrome and Edge do, and Safari on iPhone.</p>}
+            <Toggle title="Sound" hint="on this device: key clicks on the boot screen, a blip for new messages, stamps and the odd heart monitor." on={sound === 'on'} onChange={setSound} />
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t-2 border-border pt-3">
                 <span className="flex-1 text-xs text-muted-foreground">{mb === null ? 'Saved for offline on this device.' : `Saved for offline on this device: ${mb < 1 ? '<1' : Math.round(mb)} MB.`}</span>
                 <Button

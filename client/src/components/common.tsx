@@ -1,11 +1,12 @@
 import { type GigStatus, type Member, payRange } from '@shared/schemas';
 import { Popover } from 'radix-ui';
-import { Fragment, type ReactNode, useEffect, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useOffline } from '@/lib/offline';
+import { play } from '@/lib/sound';
 import { cn } from '@/lib/utils';
 
 /** One of the bot's emoji from assets/emoji. */
@@ -13,11 +14,73 @@ export function Icon({ name, className }: { name: string; className?: string }) 
     return <img src={`/emoji/${name}.svg`} alt="" className={cn('inline-block size-4 shrink-0 align-[-3px]', className)} />;
 }
 
-export function Money({ amount, className }: { amount: number; className?: string }) {
+/** An amount in eddies. `roll`: a change counts up (or down) to the new amount, flashing green or red. */
+export function Money({ amount, className, roll }: { amount: number; className?: string; roll?: boolean }) {
+    const { shown, moved } = useRolling(amount, !!roll);
     return (
-        <span className={cn('inline-flex items-center gap-1 font-semibold text-primary', className)}>
+        <span className={cn('inline-flex items-center gap-1 font-semibold text-primary tabular-nums transition-colors duration-300', moved === 'up' && 'text-success', moved === 'down' && 'text-destructive', className)}>
             <Icon name="eb" />
-            {amount.toLocaleString('en-GB')}
+            {shown.toLocaleString('en-GB')}
+        </span>
+    );
+}
+
+/** Rolls a number from its last value to the new one in 200ms, and says which way it went (for a moment after). */
+function useRolling(value: number, enabled: boolean): { shown: number; moved: 'up' | 'down' | null } {
+    const [shown, setShown] = useState(value);
+    const [moved, setMoved] = useState<'up' | 'down' | null>(null);
+    const last = useRef(value);
+    useEffect(() => {
+        const from = last.current;
+        last.current = value;
+        if (!enabled || from === value || prefersStill()) return setShown(value);
+        setMoved(value > from ? 'up' : 'down');
+        const start = performance.now();
+        let frame = requestAnimationFrame(function step(now) {
+            const t = Math.min(1, (now - start) / 200);
+            // Ease out: fast at first, settling on the number
+            setShown(Math.round(from + (value - from) * (1 - (1 - t) ** 3)));
+            if (t < 1) frame = requestAnimationFrame(step);
+        });
+        const settle = setTimeout(() => setMoved(null), 700);
+        return () => {
+            cancelAnimationFrame(frame);
+            clearTimeout(settle);
+            setShown(value);
+        };
+    }, [value, enabled]);
+    return { shown, moved };
+}
+
+/** Marks something you haven't seen on this device yet (lib/seen.ts). */
+export function NewTag({ className }: { className?: string }) {
+    return <span className={cn('new-tag cut inline-block bg-accent px-1.5 py-px font-display text-[10px] leading-tight font-bold tracking-widest text-accent-foreground [--cut:4px]', className)}>NEW</span>;
+}
+
+/**
+ * A rubber stamp across a finished gig: PAID once completed, VOID if cancelled. It slams down
+ * when it first shows; with `thud` (the gig's own page, not a list of them) it makes a sound
+ * too, if sound is on. Sits over its parent, which needs `relative`.
+ */
+export function GigStamp({ status, className, thud }: { status: GigStatus; className?: string; thud?: boolean }) {
+    const label = status === 'completed' ? 'PAID' : status === 'cancelled' ? 'VOID' : null;
+    useEffect(() => {
+        if (label && thud && !prefersStill()) {
+            const timer = setTimeout(() => play('stamp'), 120);
+            return () => clearTimeout(timer);
+        }
+    }, [label, thud]);
+    if (!label) return null;
+    return (
+        <span
+            aria-hidden
+            className={cn(
+                'stamp pointer-events-none absolute z-10 border-4 px-3 py-0.5 font-display text-2xl font-bold tracking-[0.3em] uppercase',
+                status === 'completed' ? 'border-success text-success' : 'border-destructive text-destructive',
+                className,
+            )}
+        >
+            {label}
         </span>
     );
 }

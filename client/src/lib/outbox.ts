@@ -6,11 +6,14 @@ import { toast } from 'sonner';
 import { api, OfflineError } from '@/lib/api';
 import { upsertMessage } from '@/lib/live';
 import { linkUp, onLinkChange, OUTBOX_KEY } from '@/lib/offline';
+import { play } from '@/lib/sound';
 
 /**
- * Chat messages written while offline. They wait here (in this browser's storage, so a
- * reload keeps them) and go out in order when the link is back. One that the server turns
- * down stays, marked with why, to try again or throw away. Logging out wipes them.
+ * Chat messages on their way out. Every message goes through here, so it shows in the chat
+ * the moment it's sent (dimmed until the server has it) instead of after the round trip.
+ * Offline they wait (in this browser's storage, so a reload keeps them) and go out in order
+ * when the link is back. One the server turns down stays, marked with why, to try again or
+ * throw away. Logging out wipes them.
  */
 export interface QueuedMessage {
     /** This browser's own ID for it */
@@ -26,6 +29,8 @@ export interface QueuedMessage {
     queuedAt: number;
     /** Why the server turned it down last time. Not set while it's only waiting. */
     error?: string;
+    /** It had to wait for the link, so its sending is worth a word */
+    waited?: boolean;
 }
 
 const read = (): QueuedMessage[] => {
@@ -64,8 +69,11 @@ export function useQueued(chatId: string): QueuedMessage[] {
     return all.filter((m) => m.chatId === chatId);
 }
 
-export function enqueue(message: Omit<QueuedMessage, 'id' | 'queuedAt'>) {
-    write([...read(), { ...message, id: crypto.randomUUID(), queuedAt: Date.now() }]);
+/** Sends a chat message: it shows at once, and goes now or when the link is back. */
+export function sendMessage(queryClient: QueryClient, message: Omit<QueuedMessage, 'id' | 'queuedAt' | 'waited'>) {
+    write([...read(), { ...message, id: crypto.randomUUID(), queuedAt: Date.now(), waited: !linkUp() }]);
+    play('send');
+    void flush(queryClient, message.userId);
 }
 
 export const discard = (id: string) => write(read().filter((m) => m.id !== id));
@@ -83,30 +91,35 @@ let flushing = false;
  * list once it has the lock), so nothing goes twice.
  */
 async function flush(queryClient: QueryClient, userId: string) {
-    if (flushing || !linkUp()) return;
-    if (!read().some((m) => m.userId === userId && !m.error)) return;
+    const waiting = () => read().find((m) => m.userId === userId && !m.error);
+    if (flushing || !linkUp() || !waiting()) return;
     flushing = true;
+    let offline = false;
     const run = async () => {
-        let sent = 0;
+        let caughtUp = 0;
         for (;;) {
-            const next = read().find((m) => m.userId === userId && !m.error);
+            const next = waiting();
             if (!next) break;
             try {
                 const message = await api<ChatMessageView>(`/api/chats/${next.chatId}/messages`, 'POST', next.payload);
-                discard(next.id);
+                // Into the chat first, then out of the queue, so it never blinks out
                 upsertMessage(queryClient, message);
-                sent += 1;
+                discard(next.id);
+                if (next.waited) caughtUp += 1;
             } catch (err) {
-                if (err instanceof OfflineError) break;
+                if (err instanceof OfflineError) {
+                    // These waited: say so when they finally go
+                    offline = true;
+                    write(read().map((m) => (m.userId === userId ? { ...m, waited: true } : m)));
+                    break;
+                }
                 const why = (err as Error).message;
                 write(read().map((m) => (m.id === next.id ? { ...m, error: why } : m)));
-                toast.error(`a queued message didn't send: ${why}`);
+                toast.error(`a message didn't send: ${why}`);
             }
         }
-        if (sent) {
-            void queryClient.invalidateQueries({ queryKey: ['chats'] });
-            toast.success(sent === 1 ? 'link restored. queued message sent.' : `link restored. ${sent} queued messages sent.`);
-        }
+        void queryClient.invalidateQueries({ queryKey: ['chats'] });
+        if (caughtUp) toast.success(caughtUp === 1 ? 'link restored. queued message sent.' : `link restored. ${caughtUp} queued messages sent.`);
     };
     try {
         if (navigator.locks) await navigator.locks.request('deadline-outbox', run);
@@ -114,6 +127,8 @@ async function flush(queryClient: QueryClient, userId: string) {
     } finally {
         flushing = false;
     }
+    // One sent while the last was going out, just as the loop finished
+    if (!offline && waiting()) void flush(queryClient, userId);
 }
 
 /** Sends what's waiting now, and whenever the link comes back. For the signed in layout. */

@@ -17,10 +17,11 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { CharCount, Input, Label, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { api, artPreviewUrl, artUrl, OfflineError, uploadImage, useChat, useChatCharacters, useChatExpressions, useChatMessages, useUser } from '@/lib/api';
+import { api, artPreviewUrl, artUrl, uploadImage, useChat, useChatCharacters, useChatExpressions, useChatMessages, useUser } from '@/lib/api';
 import { sendTyping, setViewing, upsertMessage, useLiveEvent } from '@/lib/live';
 import { useMediaQuery, useVisualViewport } from '@/lib/media';
-import { discard, enqueue, type QueuedMessage, retry, useQueued } from '@/lib/outbox';
+import { useOffline } from '@/lib/offline';
+import { discard, type QueuedMessage, retry, sendMessage, useQueued } from '@/lib/outbox';
 import { enablePush, needsHomeScreen, pushState } from '@/lib/push';
 import { cn } from '@/lib/utils';
 import { shortTime } from '@/pages/messages';
@@ -189,26 +190,31 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
     );
 }
 
-/** Messages written offline, waiting for the link (lib/outbox.ts). Dimmed, with what's holding them up. */
+/** Messages on their way out (lib/outbox.ts): dimmed, saying whether they're sending, waiting for the link, or turned down. */
 function Queued({ messages, chat }: { messages: QueuedMessage[]; chat: ChatSummary }) {
     const me = useUser();
     const queryClient = useQueryClient();
+    const offline = useOffline();
     if (!messages.length) return null;
     return (
         <ol className="mt-2 space-y-1" aria-label="Queued messages">
             {messages.map((m) => {
                 const runner = chat.members.find((r) => r.id === m.payload.asRunnerId);
                 return (
-                    <li key={m.id} className={cn('enter flex gap-3 border-l-2 px-1 py-1 pl-2', m.error ? 'border-destructive' : 'border-accent/60 opacity-70')}>
+                    <li key={m.id} className={cn('flex gap-3 border-l-2 px-1 py-1 pl-2', m.error ? 'border-destructive' : offline ? 'enter border-accent/60 opacity-70' : 'border-transparent opacity-60')}>
                         <div className="w-9 shrink-0">{runner && <RunnerAvatar runner={runner} className="size-9 [--cut:6px]" />}</div>
                         <div className="min-w-0 flex-1">
                             <p className="flex flex-wrap items-baseline gap-x-2">
                                 <span className="font-display font-semibold text-primary">{runner?.handle ?? 'You'}</span>
                                 {m.error ? (
                                     <span className="text-xs tracking-wider text-destructive uppercase">not sent: {m.error}</span>
-                                ) : (
+                                ) : offline ? (
                                     <span className="text-xs tracking-wider text-accent uppercase">
                                         queued<span className="blink">_</span> sends when the link is back
+                                    </span>
+                                ) : (
+                                    <span className="text-xs tracking-wider text-muted-foreground uppercase">
+                                        sending<span className="blink">_</span>
                                     </span>
                                 )}
                             </p>
@@ -631,7 +637,6 @@ function Composer({ chat }: { chat: ChatSummary }) {
     const pickSuggestion = (s: Suggestion) => {
         if (at) insert(s.insert, at.start);
     };
-    const [sending, setSending] = useState(false);
     const lastTyping = useRef(0);
     const file = useRef<HTMLInputElement>(null);
     const box = useRef<HTMLTextAreaElement>(null);
@@ -665,53 +670,29 @@ function Composer({ chat }: { chat: ChatSummary }) {
         if (file.current) file.current.value = '';
     };
 
-    const send = async () => {
+    /** Shows at once and goes in the background, or when the link is back (lib/outbox.ts). */
+    const send = () => {
         const text = body.trim();
-        if ((!text && !images.length && !sticker && !cards.length) || sending || uploading || !speaking) return;
-        setSending(true);
-        try {
-            const message = await api<ChatMessageView>(`/api/chats/${chat.id}/messages`, 'POST', {
+        if ((!text && !images.length && !sticker && !cards.length) || uploading || !speaking) return;
+        sendMessage(queryClient, {
+            userId: me.id,
+            chatId: chat.id,
+            payload: {
                 asRunnerId: speaking,
                 body: encodeText(text, chat.members, expressions?.emojis),
                 imageIds: images.map((i) => i.id),
                 stickerIds: sticker ? [sticker.id] : [],
                 cards: cards.map(({ kind, id }) => ({ kind, id })),
-            });
-            upsertMessage(queryClient, message);
-            setBody('');
-            setImages([]);
-            setSticker(null);
-            setCards([]);
-            setDismissed(null);
-            void queryClient.invalidateQueries({ queryKey: ['chats'] });
-        } catch (err) {
-            if (!(err instanceof OfflineError)) toast.error((err as Error).message);
-            else {
-                // Offline: it waits and goes when the link is back (lib/outbox.ts)
-                enqueue({
-                    userId: me.id,
-                    chatId: chat.id,
-                    payload: {
-                        asRunnerId: speaking,
-                        body: encodeText(text, chat.members, expressions?.emojis),
-                        imageIds: images.map((i) => i.id),
-                        stickerIds: sticker ? [sticker.id] : [],
-                        cards: cards.map(({ kind, id }) => ({ kind, id })),
-                    },
-                    stickers: sticker ? [sticker] : [],
-                    cardLabels: cards.map((c) => `${c.kind}: ${c.label}`),
-                });
-                setBody('');
-                setImages([]);
-                setSticker(null);
-                setCards([]);
-                setDismissed(null);
-                toast('no carrier. message queued: it sends when the link is back.');
-            }
-        } finally {
-            setSending(false);
-            box.current?.focus();
-        }
+            },
+            stickers: sticker ? [sticker] : [],
+            cardLabels: cards.map((c) => `${c.kind}: ${c.label}`),
+        });
+        setBody('');
+        setImages([]);
+        setSticker(null);
+        setCards([]);
+        setDismissed(null);
+        box.current?.focus();
     };
 
     const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -734,7 +715,7 @@ function Composer({ chat }: { chat: ChatSummary }) {
         }
         if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
-            void send();
+            send();
         }
     };
 
@@ -829,7 +810,7 @@ function Composer({ chat }: { chat: ChatSummary }) {
                     onFocus={() => setDismissed(null)}
                     className="cut max-h-50 min-h-9 w-full resize-none border-b-3 border-input bg-muted px-3 py-2 text-sm outline-none [--cut:8px] placeholder:text-muted-foreground focus:border-primary"
                 />
-                <Button size="icon" className="mb-0.5 shrink-0" aria-label="Send" title="Send (Enter)" disabled={sending || uploading > 0 || (!body.trim() && !images.length && !sticker && !cards.length)} onClick={() => void send()}>
+                <Button size="icon" className="mb-0.5 shrink-0" aria-label="Send" title="Send (Enter)" disabled={uploading > 0 || (!body.trim() && !images.length && !sticker && !cards.length)} onClick={send}>
                     <SendHorizontal className="size-4" />
                 </Button>
             </div>

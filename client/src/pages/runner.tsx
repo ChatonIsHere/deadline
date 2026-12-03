@@ -4,6 +4,7 @@ import { Link, Navigate, useParams } from 'react-router';
 import { ArtGallery } from '@/components/art';
 import { MessageButton } from '@/components/chat';
 import { LinkCard, Live, liveKey, Loading, Person, Say, StatusBadge } from '@/components/common';
+import { ShareButton } from '@/components/share';
 import { Markdown } from '@/components/markdown';
 import { Roles, RunnerAvatar } from '@/components/runner';
 import { StaggeredImage } from '@/components/staggered-image';
@@ -55,6 +56,7 @@ export function RunnerPage() {
                     )}
                     <MessageButton runner={runner} />
                     {runner.downtime && runner.ownerId && <BankButton runner={runner} />}
+                    <ShareButton card={{ kind: 'runner', id: runner.id }} name={runner.handle} path={`/runners/${runner.slug}`} size="action" />
                     {canManage && (
                         <Button asChild variant="outline" size="action">
                             <Link to={`/runners/${runner.slug}/edit`}>Edit</Link>

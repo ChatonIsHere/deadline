@@ -1,11 +1,13 @@
 import type { RetireInput, RunnerView } from '@shared/schemas';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Choice, ConfirmButton } from '@/components/common';
 import { MarkdownEditor } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/input';
 import { api, useAction } from '@/lib/api';
+import { play } from '@/lib/sound';
 
 const MESSAGES: Record<RetireInput['status'], string> = { active: 'back on the board.', retired: 'retired.', dead: 'flatlined.' };
 
@@ -14,10 +16,14 @@ const MESSAGES: Record<RetireInput['status'], string> = { active: 'back on the b
  * can come back; only admins can bring back the dead. Either way out takes them off live gigs.
  */
 export function RetireControls({ runner, isAdmin }: { runner: RunnerView; isAdmin: boolean }) {
+    // The moment someone's flatlined, a heart monitor says so
+    const [flatlined, setFlatlined] = useState<string | null>(null);
     const save = useAction(
         (body: RetireInput) => api(`/api/runners/${runner.id}/status`, 'POST', body).then(() => body.status),
         (status) => MESSAGES[status],
+        (status) => status === 'dead' && runner.status !== 'dead' && setFlatlined(runner.handle),
     );
+    const monitor = flatlined && <Flatline handle={flatlined} onDone={() => setFlatlined(null)} />;
 
     if (runner.status === 'dead') {
         return (
@@ -33,6 +39,7 @@ export function RetireControls({ runner, isAdmin }: { runner: RunnerView; isAdmi
                         onConfirm={() => save.mutate({ status: 'active' })}
                     />
                 )}
+                {monitor}
             </>
         );
     }
@@ -48,10 +55,57 @@ export function RetireControls({ runner, isAdmin }: { runner: RunnerView; isAdmi
                     onConfirm={() => save.mutate({ status: 'active' })}
                 />
                 <RetireDialog runner={runner} only="dead" label="Flatline" onSave={save.mutate} busy={save.isPending} />
+                {monitor}
             </>
         );
     }
-    return <RetireDialog runner={runner} label="Retire" onSave={save.mutate} busy={save.isPending} />;
+    return (
+        <>
+            <RetireDialog runner={runner} label="Retire" onSave={save.mutate} busy={save.isPending} />
+            {monitor}
+        </>
+    );
+}
+
+/** Heart monitor timings, in ms: the trace takes TRACE to cross, the beats land at these points, and it all goes after HOLD. */
+const TRACE = 1400;
+// Where the spikes sit along the trace (x 150 and 305 of 600), and where it's flat for good (after 351)
+const BEATS = [0.25, 0.51];
+const FLAT_AT = 0.6;
+const HOLD = 2600;
+
+/**
+ * Over the whole screen: a heart monitor's trace crossing it, two beats (beeping, if sound is
+ * on), then the long flat tone, and FLATLINED with their name. A tap ends it early. Holding
+ * still for people who turn motion off: just the flat line and the words.
+ */
+function Flatline({ handle, onDone }: { handle: string; onDone: () => void }) {
+    // Once, however often the page redraws underneath (it does, as the save lands)
+    const done = useRef(onDone);
+    done.current = onDone;
+    useEffect(() => {
+        const onDone = () => done.current();
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const timers = still
+            ? [setTimeout(onDone, 1500)]
+            : [...BEATS.map((at) => setTimeout(() => play('beep'), at * TRACE)), setTimeout(() => play('flatline'), FLAT_AT * TRACE), setTimeout(onDone, HOLD)];
+        return () => timers.forEach(clearTimeout);
+    }, []);
+    return createPortal(
+        <div className="flatline fixed inset-0 z-[60] grid cursor-pointer place-items-center bg-background/90" onClick={onDone} role="status" aria-label={`${handle} flatlined`}>
+            <div className="w-[min(40rem,90vw)]">
+                <svg viewBox="0 0 600 120" className="flatline-trace w-full overflow-visible" aria-hidden>
+                    <path
+                        pathLength={1}
+                        d="M0 60 H120 L128 52 L136 60 L142 60 L150 10 L160 110 L168 60 L176 60 L186 48 L196 60 H275 L283 52 L291 60 L297 60 L305 10 L315 110 L323 60 L331 60 L341 48 L351 60 H600"
+                    />
+                </svg>
+                <p className="flatline-words mt-6 text-center font-display text-3xl font-bold tracking-[0.3em] text-destructive">FLATLINED</p>
+                <p className="flatline-words mt-1 text-center text-sm tracking-widest text-muted-foreground uppercase">{handle}</p>
+            </div>
+        </div>,
+        document.body,
+    );
 }
 
 /** Picks retired or flatlined (or just flatlined, with `only`), with an obituary for the dead. */

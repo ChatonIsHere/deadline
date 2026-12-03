@@ -231,6 +231,10 @@ A full load opens on a boot screen, a fake terminal jacking in, for at least 2 s
 
 Offline, the board opens from what this device saved: the app itself, and every page opened before. The prompt bar goes red with NO CARRIER. A page never opened before waits for the link and says so. Chat messages sent offline queue under the chat and go out in order when the link is back (one the server turns down stays, marked, to try again or drop). Every other change is refused with a message, and forms keep what was typed. Logging out wipes the saved pages and any queued messages.
 
+Chat messages show the moment they're sent, dimmed until the server has them; one it turns down stays in the chat with why, to retry or drop.
+
+Small things: keys 1 to 9 jump to the channels and ? lists the keys (not while typing). Back returns to where a page was scrolled. Gigs and news stories this device hasn't shown you yet are marked NEW, and the Gigs and News channels count them; the boot screen sums it up with unread messages. The installed app's icon shows the unread count. Gigs and runners have a Share button that drops them into one of your recent chats as a card (copying the link and the phone's own share sheet are there too). Bank balances count up or down to a new amount. Finished gigs carry a PAID or VOID stamp. Flatlining a runner plays a heart monitor. Desktop shows Night City's date and time in the prompt bar. Sound is off until turned on, per device: the first visit asks, and the Me page has the switch (boot clicks, a blip for new messages, stamps, the heart monitor).
+
 How it works: the service worker (`client/sw.js`) is built by `client/sw-plugin.ts` with the list of files to save. Pages and `/api` reads go to the network first and fall back to the saved copy if it's down or slow (4s for pages, 6s for data); saved answers are marked `X-Deadline-Offline: saved`, and the page treats them as the link being down (`client/src/lib/offline.ts`). While it's down the page asks `/api/config` every few seconds, past the saved copies. In local dev the worker only handles push, and caches nothing.
 
 ## Discord setup
