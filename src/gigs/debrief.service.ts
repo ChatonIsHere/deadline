@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, Optional } from '@nestjs/common';
+import { creditGigIp } from '../runners/ip.service';
 import { BankService, eb } from '../bank/bank.service';
 import { ChatsService } from '../chats/chats.service';
 import { debriefMessages, fixerCutMessage } from '../discord/gig-embed';
@@ -126,6 +127,8 @@ export class DebriefService {
                 if (share && !rows.has(runnerId)) rows.set(runnerId, { gigId: id, runnerId, eb: null, ip: null, text: null, share });
             }
             if (rows.size) await tx.gigReward.createMany({ data: [...rows.values()] });
+            // Runners tracking their IP get the crew's and their own
+            await creditGigIp(tx, { id, name: gig.name }, new Map(slots.map((s) => [s.runnerId!, (input.ip ?? 0) + (input.runners.find((r) => r.runnerId === s.runnerId)?.ip ?? 0)])), user.id);
             // Runners who bank get their pay in their primary account, less shares they split off
             if (this.bank) {
                 for (const s of slots) {

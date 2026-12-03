@@ -49,6 +49,7 @@ import { LibraryController } from './library/library.controller';
 import { LibraryService } from './library/library.service';
 import { ActivitiesController } from './runners/activities.controller';
 import { ActivitiesService } from './runners/activities.service';
+import { ImprovementService } from './runners/ip.service';
 import { RunnersController } from './runners/runners.controller';
 import { DowntimeService } from './runners/downtime.service';
 import { RunnersService } from './runners/runners.service';
@@ -93,6 +94,7 @@ import { NewsService } from './news/news.service';
         DebriefService,
         DowntimeService,
         ActivitiesService,
+        ImprovementService,
         RunnersService,
         CrewsService,
         InventoryService,

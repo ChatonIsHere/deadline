@@ -465,6 +465,17 @@ describe('BankService', () => {
             assert.equal(await prisma.bankEntry.count({ where: { account: { holders: { some: { runnerId: ids.b } } } } }), 0);
         });
 
+        it("adds the gig's IP, the crew's and their own, to runners tracking theirs, and nothing to the rest", async () => {
+            await prisma.runner.update({ where: { id: ids.a }, data: { ip: 10, ipEarned: 40 } });
+            const gig = await gigs.create(admin, gigInput());
+            await gigs.join('a', gig.id);
+            await gigs.join('b', gig.id);
+            await debrief.complete(admin, gig.id, { summary: null, eb: null, ip: 5, text: null, runners: [{ runnerId: ids.a, eb: null, ip: 3, text: null }], crews: [] });
+            const [ra, rb] = await Promise.all([ids.a, ids.b].map((id) => prisma.runner.findUniqueOrThrow({ where: { id } })));
+            assert.deepEqual([ra.ip, ra.ipEarned, rb.ip, rb.ipEarned], [18, 48, null, null]);
+            assert.deepEqual((await prisma.ipEntry.findMany()).map((e) => [e.runnerId, e.amount, e.kind, e.gigId, e.note]), [[ids.a, 8, 'gig', gig.id, 'Grab the data']]);
+        });
+
         it("pays a player fixer their cut of everything the crew got, on top, and DEADLINE tells them", async () => {
             await addRunner('c', 'Mr Hands', 'Fixer');
             const theirs = await open(c, 'Mr Hands', 'Main', 0);

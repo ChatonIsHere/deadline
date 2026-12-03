@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ipView } from './ip.service';
 import { type Gig, Prisma, type Runner } from '@prisma/client';
 import { CrewsService } from '../crews/crews.service';
 import { MembersService } from '../discord/members.service';
@@ -121,6 +122,7 @@ export class RunnersService {
             reviews: isFixer ? await this.reviews(id) : [],
             downtime: r.ownerId && this.canManage(user, r) ? await this.downtime.view(r) : null,
             humanity: r.ownerId && this.canManage(user, r) ? await this.downtime.humanityView(r) : null,
+            ip: r.ownerId && this.canManage(user, r) ? await ipView(this.prisma, r) : null,
             fixerCut: user.isAdmin && r.ownerId && isFixer ? (r.fixerCut ?? DEFAULT_FIXER_CUT) : null,
         };
     }

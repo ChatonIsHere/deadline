@@ -266,6 +266,9 @@ model Runner {
   /// Humanity now and its maximum (EMP × 10, less what cyberware took). Null until their player sets it.
   humanity           Int?
   humanityMax        Int?         @map("humanity_max")
+  /// Improvement Points to spend, and all earned since tracking started. Null until their player sets them.
+  ip                 Int?
+  ipEarned           Int?         @map("ip_earned")
   // Fixer profile
   /// The name they go by as a fixer, if not their handle. Shown on the fixer side only.
   fixerAlias         String?      @map("fixer_alias")
@@ -300,6 +303,7 @@ model Runner {
   rewards         GigReward[]
   downtime        DowntimeEntry[]
   humanityEntries HumanityEntry[]
+  ipEntries       IpEntry[]
   chats           ChatMember[]
   chatMessages    ChatMessage[]
   chatVoices      ChatVoice[]
@@ -372,6 +376,7 @@ model Gig {
   slots       GigSlot[]
   reserves    GigReserve[]
   rewards     GigReward[]
+  ipEntries   IpEntry[]
   ratings     FixerRating[]
   crewHq      CrewHqEntry[]
   chat        Chat?
@@ -772,6 +777,35 @@ model HumanityEntry {
 
   @@index([runnerId, createdAt])
   @@map("humanity_entries")
+}
+
+/// set: their player starting to track it. gig: a completed gig's IP. spend: spent by hand. role: a role's rank raised. correct: an admin correcting it.
+enum IpKind {
+  set
+  gig
+  spend
+  role
+  correct
+
+  @@map("ip_kind")
+}
+
+/// A change to a runner's Improvement Points
+model IpEntry {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId  String   @map("runner_id") @db.Uuid
+  amount    Int
+  kind      IpKind
+  gigId     String?  @map("gig_id") @db.Uuid
+  note      String?
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  runner Runner @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  gig    Gig?   @relation(fields: [gigId], references: [id], onDelete: SetNull)
+
+  @@index([runnerId, createdAt])
+  @@map("ip_entries")
 }
 
 /// A change to a runner's downtime. A month's balance is that month's entries added up.

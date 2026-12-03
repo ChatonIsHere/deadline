@@ -1,10 +1,11 @@
 import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { MembersService } from '../discord/members.service';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
-import { DOWNTIME_MONTH, downtimeInput, type DowntimeInput, humanityChangeInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, fixerCutInput, type FixerCutInput, foundInput, type FoundInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
+import { DOWNTIME_MONTH, downtimeInput, type DowntimeInput, humanityChangeInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, fixerCutInput, type FixerCutInput, foundInput, ipSetInput, type IpSetInput, ipSpendInput, type IpSpendInput, type FoundInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { HqService } from '../crews/hq.service';
 import { DowntimeService } from './downtime.service';
+import { ImprovementService } from './ip.service';
 import { RunnersService } from './runners.service';
 
 @Controller('api')
@@ -15,6 +16,7 @@ export class RunnersController {
         private readonly members: MembersService,
         private readonly downtime: DowntimeService,
         private readonly hq: HqService,
+        private readonly ip: ImprovementService,
     ) {}
 
     @Get('runners')
@@ -90,6 +92,20 @@ export class RunnersController {
     @HttpCode(204)
     setHumanity(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(humanitySetInput)) body: HumanitySetInput) {
         return this.downtime.setHumanity(user, id, body);
+    }
+
+    /** Starting to track Improvement Points (their player, once), or correcting them (admins). */
+    @Put('runners/:id/ip')
+    @HttpCode(204)
+    setIp(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(ipSetInput)) body: IpSetInput) {
+        return this.ip.set(user, id, body);
+    }
+
+    /** Spending Improvement Points: on anything with a note, or on a role's next rank. */
+    @Post('runners/:id/ip/spend')
+    @HttpCode(204)
+    spendIp(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(ipSpendInput)) body: IpSpendInput) {
+        return this.ip.spend(user, id, body);
     }
 
     /** Admins: a player fixer's usual cut of their completed gigs. */

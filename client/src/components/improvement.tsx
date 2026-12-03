@@ -1,0 +1,279 @@
+import { signed } from '@shared/downtime';
+import { MAX_IP, roleCost, skillCost } from '@shared/ip';
+import type { IpKind, IpView, RunnerView } from '@shared/schemas';
+import { type FormEvent, useState } from 'react';
+import { Link } from 'react-router';
+import { Say } from '@/components/common';
+import { Button } from '@/components/ui/button';
+import { Card, CardTitle } from '@/components/ui/card';
+import { Input, Label } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { api, useAction, useUser } from '@/lib/api';
+import { useTimeZone } from '@/lib/time';
+import { cn } from '@/lib/utils';
+
+const KIND_LABEL: Record<IpKind, string> = { set: 'Started', gig: 'Gig', spend: 'Spent', role: 'Role rank', correct: 'Corrected' };
+const whole = (s: string, min = 0) => s !== '' && Number.isInteger(Number(s)) && Number(s) >= min && Number(s) <= MAX_IP;
+
+/**
+ * A runner's Improvement Points: what they have to spend and all they've earned, spending them,
+ * and the latest changes. Completed gigs add theirs once it's tracked. Their player and admins.
+ */
+export function ImprovementCard({ runner }: { runner: RunnerView }) {
+    const me = useUser();
+    const tz = useTimeZone();
+    const ip = runner.ip;
+    const [correcting, setCorrecting] = useState(false);
+    if (!ip) return null;
+    const url = `/api/runners/${runner.id}/ip`;
+    const tracked = ip.current !== null && ip.earned !== null;
+
+    return (
+        <Card className="space-y-4">
+            <CardTitle help="only you and the admins can see this. completed gigs add their IP here once it's tracked. the board never decides what you raise: spend it here as you do on your sheet.">
+                Improvement Points
+            </CardTitle>
+
+            {!tracked ? (
+                <StartIp url={url} />
+            ) : correcting ? (
+                <CorrectIp url={url} ip={ip} onDone={() => setCorrecting(false)} />
+            ) : (
+                <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+                    <p>
+                        <span className="font-display text-4xl text-primary">{ip.current}</span> <span className="text-muted-foreground">IP to spend</span>
+                    </p>
+                    <p className="text-sm text-muted-foreground">{ip.earned} earned in all</p>
+                    {me.isAdmin && (
+                        <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setCorrecting(true)}>
+                            Correct
+                        </Button>
+                    )}
+                </div>
+            )}
+
+            {tracked && runner.status === 'active' && <SpendIp url={url} runner={runner} current={ip.current!} />}
+
+            {ip.entries.length > 0 && (
+                <ul className="space-y-2 border-t border-border pt-3">
+                    {ip.entries.map((e) => (
+                        <li key={e.id} className="flex items-start gap-3 text-sm">
+                            <span className={cn('w-12 shrink-0 text-right font-display', e.amount < 0 ? 'text-destructive' : 'text-primary')}>{e.kind === 'set' ? e.amount : signed(e.amount)}</span>
+                            <span className="min-w-0 flex-1">
+                                {e.gig ? (
+                                    <Link to={`/gigs/${e.gig.id}`} className="break-words text-accent hover:underline">
+                                        {e.gig.name}
+                                    </Link>
+                                ) : (
+                                    <span className="break-words">{e.note ?? KIND_LABEL[e.kind]}</span>
+                                )}
+                                <span className="block text-xs text-muted-foreground">
+                                    {KIND_LABEL[e.kind]} · {new Date(e.at).toLocaleDateString('en-GB', { timeZone: tz })}
+                                </span>
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Card>
+    );
+}
+
+/** The player saying what the runner has now, to start tracking. Once: after that, admins correct it. */
+function StartIp({ url }: { url: string }) {
+    const [current, setCurrent] = useState('');
+    const save = useAction(() => api(url, 'PUT', { current: Number(current) }), 'IP tracking started.');
+    const submit = (e: FormEvent) => {
+        e.preventDefault();
+        if (whole(current)) save.mutate();
+    };
+    return (
+        <form onSubmit={submit} className="space-y-2">
+            <Say>set what they have to spend now to start tracking it.</Say>
+            <div className="flex flex-wrap items-end gap-2">
+                <div className="w-28">
+                    <Label htmlFor="ip-now" help="unspent IP on their sheet. you set this once; after that gigs add to it and you spend it here. an admin can correct it.">
+                        IP now
+                    </Label>
+                    <Input id="ip-now" type="number" inputMode="numeric" min={0} max={MAX_IP} value={current} onChange={(e) => setCurrent(e.target.value)} />
+                </div>
+                <Button type="submit" variant="outline" className="mb-0.5" disabled={!whole(current) || save.isPending}>
+                    Start tracking
+                </Button>
+            </div>
+        </form>
+    );
+}
+
+/** Admins correcting what they have and what they've earned. */
+function CorrectIp({ url, ip, onDone }: { url: string; ip: IpView; onDone: () => void }) {
+    const [current, setCurrent] = useState(String(ip.current ?? ''));
+    const [earned, setEarned] = useState(String(ip.earned ?? ''));
+    const valid = whole(current) && whole(earned) && Number(current) <= Number(earned);
+    const save = useAction(() => api(url, 'PUT', { current: Number(current), earned: Number(earned) }), 'IP corrected.', onDone);
+    const submit = (e: FormEvent) => {
+        e.preventDefault();
+        if (valid) save.mutate();
+    };
+    return (
+        <form onSubmit={submit} className="space-y-2">
+            <div className="flex flex-wrap items-end gap-2">
+                <div className="w-28">
+                    <Label htmlFor="ip-current">To spend</Label>
+                    <Input id="ip-current" type="number" inputMode="numeric" min={0} max={MAX_IP} value={current} onChange={(e) => setCurrent(e.target.value)} />
+                </div>
+                <div className="w-28">
+                    <Label htmlFor="ip-earned">Earned in all</Label>
+                    <Input id="ip-earned" type="number" inputMode="numeric" min={0} max={MAX_IP} value={earned} onChange={(e) => setEarned(e.target.value)} />
+                </div>
+                <Button type="submit" variant="outline" className="mb-0.5" disabled={!valid || save.isPending}>
+                    Save
+                </Button>
+                <Button type="button" variant="ghost" className="mb-0.5" onClick={onDone}>
+                    Cancel
+                </Button>
+            </div>
+            {whole(current) && whole(earned) && Number(current) > Number(earned) && <p className="text-xs text-destructive">they can't have more than they've earned.</p>}
+        </form>
+    );
+}
+
+/** Spending: a skill's next level (cost filled in), a role's next rank (the rank goes up too), or anything else. */
+function SpendIp({ url, runner, current }: { url: string; runner: RunnerView; current: number }) {
+    const [tab, setTab] = useState('skill');
+    return (
+        <Tabs value={tab} onValueChange={setTab} className="space-y-3">
+            <TabsList>
+                <TabsTrigger value="skill">Skill</TabsTrigger>
+                <TabsTrigger value="role">Role rank</TabsTrigger>
+                <TabsTrigger value="other">Other</TabsTrigger>
+            </TabsList>
+            <TabsContent value="skill">
+                <SkillSpend url={url} current={current} />
+            </TabsContent>
+            <TabsContent value="role">
+                <RoleSpend url={url} runner={runner} current={current} />
+            </TabsContent>
+            <TabsContent value="other">
+                <OtherSpend url={url} current={current} />
+            </TabsContent>
+        </Tabs>
+    );
+}
+
+function SkillSpend({ url, current }: { url: string; current: number }) {
+    const [skill, setSkill] = useState('');
+    const [level, setLevel] = useState('');
+    const [double, setDouble] = useState(false);
+    const cost = whole(level, 1) && Number(level) <= 10 ? skillCost(Number(level), double) : null;
+    const spend = useAction(
+        () => api(`${url}/spend`, 'POST', { kind: 'spend', amount: cost, note: `${skill.trim()} to ${level}` }),
+        () => `${skill.trim()} to ${level}: ${cost} IP spent.`,
+        () => {
+            setSkill('');
+            setLevel('');
+            setDouble(false);
+        },
+    );
+    const valid = !!skill.trim() && cost !== null && cost <= current;
+    return (
+        <form
+            className="space-y-2"
+            onSubmit={(e) => {
+                e.preventDefault();
+                if (valid) spend.mutate();
+            }}
+        >
+            <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-32 flex-1">
+                    <Label htmlFor="ip-skill">Skill</Label>
+                    <Input id="ip-skill" value={skill} maxLength={60} placeholder="Handgun" onChange={(e) => setSkill(e.target.value)} />
+                </div>
+                <div className="w-24">
+                    <Label htmlFor="ip-level" help="the level it goes up to. it costs 20 × that, double for a ×2 skill.">
+                        To level
+                    </Label>
+                    <Input id="ip-level" type="number" inputMode="numeric" min={1} max={10} value={level} onChange={(e) => setLevel(e.target.value)} />
+                </div>
+                <label className="mb-2 flex items-center gap-1.5 text-sm">
+                    <input type="checkbox" checked={double} onChange={(e) => setDouble(e.target.checked)} className="accent-primary" />
+                    ×2 skill
+                </label>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className={cn('text-sm', cost !== null && cost > current ? 'text-destructive' : 'text-muted-foreground')}>{cost === null ? 'pick the level it goes up to.' : `costs ${cost} IP${cost > current ? `: they have ${current}.` : '.'}`}</p>
+                <Button type="submit" size="sm" disabled={!valid || spend.isPending}>
+                    Spend {cost ?? ''}
+                </Button>
+            </div>
+        </form>
+    );
+}
+
+function RoleSpend({ url, runner, current }: { url: string; runner: RunnerView; current: number }) {
+    const roles = [runner.role, ...runner.extraRoles];
+    const [role, setRole] = useState(roles[0]);
+    const rank = runner.ranks[role];
+    const cost = rank && rank < 10 ? roleCost(rank + 1) : null;
+    const spend = useAction(() => api(`${url}/spend`, 'POST', { kind: 'role', role }), () => `${role} ${rank + 1}: ${cost} IP spent.`);
+    return (
+        <div className="space-y-2">
+            {roles.length > 1 && <Select value={role} onChange={setRole} options={roles.map((r) => ({ value: r, label: r, hint: runner.ranks[r] ? `rank ${runner.ranks[r]}` : 'no rank' }))} aria-label="Role" />}
+            {!rank ? (
+                <p className="text-sm text-muted-foreground">
+                    set {runner.handle}'s {role} rank on{' '}
+                    <Link to={`/runners/${runner.slug}/edit`} className="text-accent hover:underline">
+                        their edit page
+                    </Link>{' '}
+                    first.
+                </p>
+            ) : rank >= 10 ? (
+                <p className="text-sm text-muted-foreground">
+                    {role} 10: as high as it goes.
+                </p>
+            ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className={cn('text-sm', cost! > current ? 'text-destructive' : 'text-muted-foreground')}>
+                        {role} {rank} → {rank + 1} costs {cost} IP (60 × the new rank){cost! > current ? `: they have ${current}.` : '.'} the rank goes up with it.
+                    </p>
+                    <Button size="sm" disabled={cost! > current || spend.isPending} onClick={() => spend.mutate()}>
+                        Spend {cost}
+                    </Button>
+                </div>
+            )}
+        </div>
+    );
+}
+
+function OtherSpend({ url, current }: { url: string; current: number }) {
+    const [amount, setAmount] = useState('');
+    const [note, setNote] = useState('');
+    const spend = useAction(
+        () => api(`${url}/spend`, 'POST', { kind: 'spend', amount: Number(amount), note: note.trim() }),
+        () => `${amount} IP spent.`,
+        () => {
+            setAmount('');
+            setNote('');
+        },
+    );
+    const valid = whole(amount, 1) && Number(amount) <= current && !!note.trim();
+    return (
+        <form
+            className="space-y-2"
+            onSubmit={(e) => {
+                e.preventDefault();
+                if (valid) spend.mutate();
+            }}
+        >
+            <div className="flex gap-2">
+                <Input className="w-24 shrink-0" type="number" inputMode="numeric" min={1} max={current} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="IP" aria-label="IP spent" />
+                <Input className="min-w-0 flex-1" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="What on?" aria-label="What it was spent on" />
+                <Button type="submit" size="sm" className="mt-0.5 shrink-0" disabled={!valid || spend.isPending}>
+                    Spend
+                </Button>
+            </div>
+            {whole(amount, 1) && Number(amount) > current && <p className="text-xs text-destructive">they have {current} IP.</p>}
+        </form>
+    );
+}

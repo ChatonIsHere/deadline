@@ -51,6 +51,7 @@ export function RunnerPage() {
                             <Link to={`/runners/${runner.slug}/downtime`}>
                                 Downtime <span className="text-primary">{runner.downtime.balance} DT</span>
                                 {runner.humanity?.current != null && <span className="text-muted-foreground">· Humanity {runner.humanity.current}/{runner.humanity.max}</span>}
+                                {runner.ip?.current != null && <span className="text-muted-foreground">· {runner.ip.current} IP</span>}
                             </Link>
                         </Button>
                     )}

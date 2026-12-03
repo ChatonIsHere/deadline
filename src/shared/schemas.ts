@@ -3,6 +3,7 @@ import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, type Discount, LIFESTYLES, L
 import { HQ_PLACES, type ImprovementKey } from './hq';
 import type { ChatEmoji, ChatSticker } from './chat-text';
 import { MAX_HUMANITY } from './humanity';
+import { MAX_IP } from './ip';
 import { MAX_ART } from './images';
 import { MAX_VEHICLE_PHOTOS, VEHICLE_TYPES, type VehicleType } from './vehicles';
 import { isTimeZone, WEEK_HOURS } from './time';
@@ -212,6 +213,23 @@ export type HumanitySetInput = z.infer<typeof humanitySetInput>;
 /** A Humanity change recorded by hand: lost to cyberware, gained in therapy... */
 export const humanityChangeInput = z.object({ amount: z.number().int().min(-MAX_HUMANITY).max(MAX_HUMANITY).refine((n) => n !== 0, 'A change of 0 changes nothing.'), note: text(200) });
 export type HumanityChangeInput = z.infer<typeof humanityChangeInput>;
+
+/**
+ * Setting a runner's Improvement Points. Their player does it once, to start tracking: what they
+ * have now, which is all they've earned so far as far as the board knows. After that only admins
+ * correct it, and can set what they've earned too.
+ */
+export const ipSetInput = z
+    .object({ current: z.number().int().min(0).max(MAX_IP), earned: z.number().int().min(0).max(MAX_IP).optional() })
+    .refine((v) => v.earned === undefined || v.current <= v.earned, { message: "They can't have more than they've earned.", path: ['current'] });
+export type IpSetInput = z.infer<typeof ipSetInput>;
+
+/** Spending IP: on anything, with what it was for, or on raising a role's rank by one (its cost worked out). */
+export const ipSpendInput = z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('spend'), amount: z.number().int().min(1).max(MAX_IP), note: text(200) }),
+    z.object({ kind: z.literal('role'), role: z.string().trim().min(1).max(40) }),
+]);
+export type IpSpendInput = z.infer<typeof ipSpendInput>;
 
 /** What a crew Morale Boost's Humanity roll came to. */
 export const humanityRestoreInput = z.object({ amount: z.number().int().min(1).max(6) });
@@ -529,6 +547,8 @@ export interface RunnerView extends RunnerSummary {
     downtime: DowntimeView | null;
     /** Their Humanity. Only for their player and admins, like downtime. */
     humanity: HumanityView | null;
+    /** Their Improvement Points. Only for their player and admins, like downtime. */
+    ip: IpView | null;
     /** Player fixers, for admins only: their usual cut of a completed gig, in percent. */
     fixerCut: number | null;
 }
@@ -648,6 +668,16 @@ export interface DowntimeView extends LivingChoice {
     pastMonths: string[];
     /** What they can pick to spend DT on, in the admins' order */
     activities: RunnerActivity[];
+}
+
+export type IpKind = 'set' | 'gig' | 'spend' | 'role' | 'correct';
+export interface IpView {
+    /** To spend. Null until their player sets it. */
+    current: number | null;
+    /** All earned since tracking started, as set then plus gigs since */
+    earned: number | null;
+    /** The latest changes, newest first */
+    entries: { id: string; amount: number; kind: IpKind; note: string | null; gig: { id: string; name: string } | null; at: number }[];
 }
 
 export interface HumanityView {
