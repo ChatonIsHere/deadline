@@ -2,7 +2,7 @@ import { type ChatEmoji, type ChatSticker, emojiUrl, stickerUrl } from '@shared/
 import type { ChatRunner } from '@shared/schemas';
 import { Smile } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { RunnerAvatar } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -126,26 +126,51 @@ export function SuggestionList({ items, active, onPick, onHover }: { items: Sugg
     );
 }
 
-/** The server's emoji and stickers. Hidden when it has neither. */
-export function ExpressionPicker({ onEmoji, onSticker }: { onEmoji: (e: ChatEmoji) => void; onSticker: (s: ChatSticker) => void }) {
+/**
+ * The server's emoji and stickers. Hidden when it has neither. With `anchor` (phones, where
+ * it opens from the composer's + menu) it has no button of its own: it opens over the anchor
+ * when `open` says so.
+ */
+export function ExpressionPicker({
+    onEmoji,
+    onSticker,
+    anchor,
+    open: openProp,
+    onOpenChange,
+}: {
+    onEmoji: (e: ChatEmoji) => void;
+    onSticker: (s: ChatSticker) => void;
+    anchor?: ReactNode;
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+}) {
     const { data } = useChatExpressions();
-    const [open, setOpen] = useState(false);
+    const [openState, setOpenState] = useState(false);
+    const open = openProp ?? openState;
+    const setOpen = (next: boolean) => {
+        setOpenState(next);
+        onOpenChange?.(next);
+    };
     const [tab, setTab] = useState<'emoji' | 'stickers'>('emoji');
     const [search, setSearch] = useState('');
     const emojis = data?.emojis ?? [];
     const stickers = data?.stickers ?? [];
-    if (!emojis.length && !stickers.length) return null;
+    if (!emojis.length && !stickers.length) return <>{anchor}</>;
     const showing = tab === 'emoji' && emojis.length ? 'emoji' : stickers.length ? tab : 'emoji';
     const term = search.trim().toLowerCase();
     const matches = <T extends { name: string }>(list: T[]) => (term ? list.filter((x) => x.name.toLowerCase().includes(term)) : list);
 
     return (
         <Popover.Root open={open} onOpenChange={setOpen}>
-            <Popover.Trigger asChild>
-                <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Emoji and stickers" title="Emoji and stickers">
-                    <Smile className="size-4" />
-                </Button>
-            </Popover.Trigger>
+            {anchor ? (
+                <Popover.Anchor asChild>{anchor}</Popover.Anchor>
+            ) : (
+                <Popover.Trigger asChild>
+                    <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Emoji and stickers" title="Emoji and stickers">
+                        <Smile className="size-4" />
+                    </Button>
+                </Popover.Trigger>
+            )}
             <Popover.Portal>
                 <Popover.Content side="top" align="start" sideOffset={6} className={cn(panelClass, 'z-50 w-[min(22rem,calc(100vw-1.5rem))] bg-card px-2')}>
                     <div className="mb-2 flex items-center gap-1">

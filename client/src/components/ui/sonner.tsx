@@ -15,6 +15,8 @@ export function Toaster() {
             // stacked one peeked out above the newest as a dark sliver with odd bits of frame
             expand
             visibleToasts={3}
+            // Flick one away in any direction but up (it's in the corner, so only right and down by default)
+            swipeDirections={['left', 'right', 'bottom']}
             gap={8}
             // Clear the prompt bar on desktop, and the channel bar on phones
             offset={{ bottom: '4rem' }}

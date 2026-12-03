@@ -1,8 +1,9 @@
-import { type ChatSticker, decodeText, encodeText, stickerUrl } from '@shared/chat-text';
+import { type ChatEmoji, type ChatSticker, decodeText, encodeText, stickerUrl } from '@shared/chat-text';
 import type { ChatMessageView, ChatRunner, ChatSummary, TypingEvent } from '@shared/schemas';
 import { MAX_BANK_NOTE, MAX_CHAT_CARDS, MAX_CHAT_IMAGES, MAX_CHAT_NAME, MAX_MESSAGE } from '@shared/schemas';
 import { useQueryClient } from '@tanstack/react-query';
-import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, BellOff, ImagePlus, Link2, Pencil, RotateCw, SendHorizontal, Trash2, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, BellOff, ImagePlus, Link2, type LucideIcon, Pencil, Plus, RotateCw, SendHorizontal, Smile, Trash2, Users, X } from 'lucide-react';
+import { DropdownMenu } from 'radix-ui';
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -16,10 +17,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { CharCount, Input, Label, Textarea } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
+import { optionClass, panelClass, Select } from '@/components/ui/select';
 import { api, artPreviewUrl, artUrl, uploadImage, useChat, useChatCharacters, useChatExpressions, useChatMessages, useUser } from '@/lib/api';
 import { sendTyping, setViewing, upsertMessage, useLiveEvent } from '@/lib/live';
-import { useMediaQuery, useVisualViewport } from '@/lib/media';
+import { useMediaQuery, usePhone, useVisualViewport } from '@/lib/media';
 import { useOffline } from '@/lib/offline';
 import { discard, type QueuedMessage, retry, sendMessage, useQueued } from '@/lib/outbox';
 import { enablePush, needsHomeScreen, pushState } from '@/lib/push';
@@ -594,6 +595,55 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
     );
 }
 
+interface ComposerAction {
+    label: string;
+    icon: LucideIcon;
+    run: () => void;
+    disabled?: boolean;
+    /** It opens something over the composer: focus mustn't jump back to the + and close it */
+    keepFocus?: boolean;
+}
+
+/** The composer's extras on phones: a + that opens them as a menu, upwards. */
+function ComposerMenu({ actions }: { actions: ComposerAction[] }) {
+    const next = useRef<ComposerAction | null>(null);
+    return (
+        <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+                <Button variant="ghost" size="icon" aria-label="Attach and more" title="Attach and more" className="data-[state=open]:bg-muted data-[state=open]:text-primary">
+                    <Plus className="size-4 transition-transform duration-150 in-data-[state=open]:rotate-45" />
+                </Button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                    side="top"
+                    align="start"
+                    sideOffset={6}
+                    collisionPadding={8}
+                    className="z-50 min-w-52"
+                    onCloseAutoFocus={(e) => {
+                        const picked = next.current;
+                        next.current = null;
+                        if (!picked) return;
+                        if (picked.keepFocus) e.preventDefault();
+                        // After the menu has gone, so it doesn't take what opens with it
+                        setTimeout(picked.run);
+                    }}
+                >
+                    <div className={panelClass}>
+                        {actions.map((a) => (
+                            <DropdownMenu.Item key={a.label} disabled={a.disabled} onSelect={() => (next.current = a)} className={cn(optionClass, 'gap-3 py-2.5 data-disabled:cursor-default data-disabled:opacity-40')}>
+                                <a.icon className="size-4" />
+                                {a.label}
+                            </DropdownMenu.Item>
+                        ))}
+                    </div>
+                </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+    );
+}
+
 /**
  * Where you type. Enter sends, Shift+Enter is a new line. With more than one character you
  * can speak as here, the one speaking is picked under the box (and remembered for this chat).
@@ -695,6 +745,17 @@ function Composer({ chat }: { chat: ChatSummary }) {
         box.current?.focus();
     };
 
+    const phone = usePhone();
+    const [expressing, setExpressing] = useState(false);
+    const hasExpressions = !!(expressions?.emojis.length || expressions?.stickers.length);
+    const canAttach = images.length + uploading < MAX_CHAT_IMAGES;
+    const canCard = cards.length < MAX_CHAT_CARDS;
+    const onEmoji = (e: ChatEmoji) => insert(`${body && !/\s$/.test(body.slice(0, caret)) ? ' ' : ''}:${e.name}: `);
+    const onSticker = (s: ChatSticker) => {
+        setSticker(s);
+        box.current?.focus();
+    };
+
     const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
         if (items.length && !e.nativeEvent.isComposing) {
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -771,25 +832,43 @@ function Composer({ chat }: { chat: ChatSummary }) {
             )}
             <div className="relative flex items-end gap-2">
                 <SuggestionList items={items} active={active} onPick={pickSuggestion} onHover={setActive} />
-                <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Attach pictures" title="Attach pictures" disabled={images.length + uploading >= MAX_CHAT_IMAGES} onClick={() => file.current?.click()}>
-                    <ImagePlus className="size-4" />
-                </Button>
                 <input ref={file} type="file" accept="image/*" multiple hidden onChange={(e) => void attach(e.target.files)} />
-                <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Attach a gig, runner or fixer" title="Attach a gig, runner or fixer" disabled={cards.length >= MAX_CHAT_CARDS} onClick={() => setPicking(true)}>
-                    <Link2 className="size-4" />
-                </Button>
-                {chat.kind === 'direct' && (
-                    <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Send eb" title="Send eb" disabled={!speaking} onClick={() => setPaying(true)}>
-                        <Banknote className="size-4" />
-                    </Button>
+                {phone ? (
+                    // Phones: one + opening a menu upwards, so the box keeps its width
+                    <ExpressionPicker
+                        open={expressing}
+                        onOpenChange={setExpressing}
+                        onEmoji={onEmoji}
+                        onSticker={onSticker}
+                        anchor={
+                            <span className="mb-0.5 shrink-0">
+                                <ComposerMenu
+                                    actions={[
+                                        { label: 'Pictures', icon: ImagePlus, disabled: !canAttach, run: () => file.current?.click() },
+                                        { label: 'Gig, runner or fixer', icon: Link2, disabled: !canCard, run: () => setPicking(true) },
+                                        ...(chat.kind === 'direct' ? [{ label: 'Send eb', icon: Banknote, disabled: !speaking, run: () => setPaying(true) }] : []),
+                                        ...(hasExpressions ? [{ label: 'Emoji and stickers', icon: Smile, run: () => setExpressing(true), keepFocus: true }] : []),
+                                    ]}
+                                />
+                            </span>
+                        }
+                    />
+                ) : (
+                    <>
+                        <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Attach pictures" title="Attach pictures" disabled={!canAttach} onClick={() => file.current?.click()}>
+                            <ImagePlus className="size-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Attach a gig, runner or fixer" title="Attach a gig, runner or fixer" disabled={!canCard} onClick={() => setPicking(true)}>
+                            <Link2 className="size-4" />
+                        </Button>
+                        {chat.kind === 'direct' && (
+                            <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Send eb" title="Send eb" disabled={!speaking} onClick={() => setPaying(true)}>
+                                <Banknote className="size-4" />
+                            </Button>
+                        )}
+                        <ExpressionPicker onEmoji={onEmoji} onSticker={onSticker} />
+                    </>
                 )}
-                <ExpressionPicker
-                    onEmoji={(e) => insert(`${body && !/\s$/.test(body.slice(0, caret)) ? ' ' : ''}:${e.name}: `)}
-                    onSticker={(s) => {
-                        setSticker(s);
-                        box.current?.focus();
-                    }}
-                />
                 <textarea
                     ref={box}
                     rows={1}
