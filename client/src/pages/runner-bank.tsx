@@ -1,9 +1,10 @@
 import { periodName } from '@shared/downtime';
-import { type BankAccountView, type BankHistoryEntry, type CrewAccountView, MAX_ACCOUNT_NAME, MAX_ACCOUNTS, MAX_BANK_AMOUNT, MAX_BANK_NOTE, MAX_SPLITS, type RunnerBankView, type RunnerCard } from '@shared/schemas';
+import { type BankAccountView, type BankHistoryEntry, MAX_ACCOUNT_NAME, MAX_ACCOUNTS, MAX_BANK_AMOUNT, MAX_BANK_NOTE, type RunnerBankView, type RunnerCard } from '@shared/schemas';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { ConfirmButton, Loading, Money, Say } from '@/components/common';
 import { Goal } from '@/components/goal';
+import { crewEnds, PaySplitButton, SplitBar, Swatch } from '@/components/pay-split';
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -39,15 +40,6 @@ const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const whole = (s: string) => Number.isInteger(Number(s)) && Number(s) > 0;
 /** "account:<id>" or "crew:<id>", as the pickers hold them, to what the server takes */
 const end = (key: string) => ({ kind: key.slice(0, key.indexOf(':')) as 'account' | 'crew', id: key.slice(key.indexOf(':') + 1) });
-
-/** A crew account with its crew, as the pickers and tiles show it */
-interface CrewEnd extends CrewAccountView {
-    crewId: string;
-    crew: string;
-    slug: string;
-    founder: boolean;
-}
-const crewEnds = (bank: RunnerBankView): CrewEnd[] => bank.crews.flatMap((c) => c.accounts.map((a) => ({ ...a, crewId: c.crewId, crew: c.name, slug: c.slug, founder: c.founder })));
 
 /**
  * A runner's bank, on its own page off their profile. Optional: a runner is in once they open
@@ -123,7 +115,10 @@ export function RunnerBankPage() {
                             <Card key={f.id} className={cn('col-span-2 space-y-1 p-4 lg:col-span-1', picked === `crew:${f.id}` && '[--frame:var(--color-primary)]')}>
                                 <button type="button" className="block w-full cursor-pointer text-left" aria-pressed={picked === `crew:${f.id}`} onClick={() => pick(`crew:${f.id}`)}>
                                     <span className="flex items-baseline justify-between gap-2">
-                                        <span className="truncate text-xs text-accent">{f.crew}</span>
+                                        <span className="flex min-w-0 items-center gap-1.5">
+                                            <Swatch colour={f.colour} crew />
+                                            <span className="truncate text-xs text-accent">{f.crew}</span>
+                                        </span>
                                         <span className="shrink-0 text-[10px] tracking-wider text-muted-foreground uppercase">crew</span>
                                     </span>
                                     <span className="block truncate text-xs text-muted-foreground">{f.name}</span>
@@ -135,7 +130,13 @@ export function RunnerBankPage() {
                                 </Link>
                             </Card>
                         ))}
-                        <ManageAccounts bank={bank} className="col-span-2 lg:col-span-1" />
+                        <div className="col-span-2 space-y-2 lg:col-span-1">
+                            <div className="flex gap-2">
+                                <ManageAccounts bank={bank} className="flex-1" />
+                                {active && open.some((a) => a.primary) && <PaySplitButton bank={bank} />}
+                            </div>
+                            {bank.splits.length > 0 && <SplitBar bank={bank} />}
+                        </div>
                     </div>
 
                     <History bank={bank} picked={picked} onPick={setPicked} className="order-3 lg:order-2" />
@@ -300,7 +301,10 @@ function AccountTile({ account: a, runner, selected, onSelect, className }: { ac
         <Card className={cn('p-4', selected && '[--frame:var(--color-primary)]', className)}>
             <button type="button" className="block w-full cursor-pointer text-left" aria-pressed={selected} onClick={onSelect}>
                 <span className="flex items-baseline justify-between gap-2">
-                    <span className="truncate text-xs text-accent">{a.name}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                        <Swatch colour={a.colour} />
+                        <span className="truncate text-xs text-accent">{a.name}</span>
+                    </span>
                     <Tags account={a} />
                 </span>
                 <Money roll amount={a.balance} className="text-xl" />
@@ -322,7 +326,7 @@ function Tags({ account: a }: { account: BankAccountView }) {
     );
 }
 
-/** Opening, renaming, starring, closing and sharing the runner's accounts, and splitting gig pay, in a window off the accounts column. */
+/** Opening, renaming, setting goals, closing and sharing the runner's accounts, in a window off the accounts column. */
 function ManageAccounts({ bank, className }: { bank: RunnerBankView; className?: string }) {
     const [open, setOpen] = useState(false);
     const accounts = bank.accounts.filter((a) => !a.closed);
@@ -350,7 +354,6 @@ function ManageAccounts({ bank, className }: { bank: RunnerBankView; className?:
                                 <OpenAccount runnerId={bank.runner.id} first={false} count={accounts.length} />
                             ))}
                         {active && accounts.length > 1 && <MoneyRoles key={accounts.map((a) => `${a.id}:${a.primary}:${a.bills}`).join()} runner={bank.runner} accounts={accounts} />}
-                        {active && <PaySplits key={JSON.stringify(bank.splits)} bank={bank} />}
                         {closed.length > 0 && (
                             <div className="space-y-1">
                                 <p className="text-xs tracking-widest text-muted-foreground">CLOSED</p>
@@ -887,76 +890,6 @@ function SetGoal({ account, runnerId }: { account: BankAccountView; runnerId: st
                 Save
             </Button>
         </form>
-    );
-}
-
-/**
- * Where gig pay goes besides the primary account: whole percents for other accounts of the
- * runner's and their crews' accounts. Each share rounds down to the eddy and the primary gets
- * the rest, so it always adds up to the pay.
- */
-function PaySplits({ bank }: { bank: RunnerBankView }) {
-    const primary = bank.accounts.find((a) => a.primary && !a.closed);
-    const options: SelectOption[] = [
-        ...bank.accounts.filter((a) => !a.closed && !a.primary).map((a) => ({ value: `account:${a.id}`, label: a.name })),
-        ...crewEnds(bank).map((f) => ({ value: `crew:${f.id}`, label: `${f.crew}: ${f.name}`, hint: 'crew' })),
-    ];
-    const saved = bank.splits.map((s) => ({ key: `${s.to.kind}:${s.to.id}`, percent: String(s.percent) }));
-    const [rows, setRows] = useState(saved);
-    const changed = JSON.stringify(rows) !== JSON.stringify(saved);
-    useUnsavedChanges(changed);
-    const sum = rows.reduce((total, r) => total + (Number(r.percent) || 0), 0);
-    const keys = rows.map((r) => r.key);
-    const valid = rows.every((r) => r.key && whole(r.percent) && Number(r.percent) <= 100) && sum <= 100 && new Set(keys).size === keys.length;
-    const save = useAction(
-        () => api(`/api/bank/runners/${bank.runner.id}/splits`, 'POST', { splits: rows.map((r) => ({ to: end(r.key), percent: Number(r.percent) })) }),
-        'gig pay split saved.',
-    );
-    const set = (i: number, patch: Partial<(typeof rows)[number]>) => setRows((now) => now.map((r, n) => (n === i ? { ...r, ...patch } : r)));
-    if (!primary) return null;
-
-    return (
-        <Card className="space-y-3 p-4">
-            <CardTitle help="each share is rounded down to the eddy, and the primary account gets whatever's left, so it always adds up to exactly the pay. a share for an account that closes, or a crew they leave, stays in the primary.">Gig pay</CardTitle>
-            {!options.length ? (
-                <Say>all of it goes into {primary.name}. open another account, or join a crew, to split some off.</Say>
-            ) : (
-                <>
-                    <ul className="space-y-2">
-                        {rows.map((r, i) => (
-                            <li key={i} className="flex items-center gap-2">
-                                <Select
-                                    value={r.key}
-                                    onChange={(key) => set(i, { key })}
-                                    options={options.filter((o) => o.value === r.key || !keys.includes(o.value))}
-                                    placeholder="Pick an account"
-                                    className="min-w-0 flex-1"
-                                    aria-label={`Share ${i + 1}: account`}
-                                />
-                                <Input className="w-20 shrink-0" type="number" min={1} max={100} value={r.percent} onChange={(e) => set(i, { percent: e.target.value })} aria-label={`Share ${i + 1}: percent`} placeholder="%" />
-                                <span className="text-sm text-muted-foreground">%</span>
-                                <button type="button" className="shrink-0 text-xs text-accent hover:underline" onClick={() => setRows((now) => now.filter((_, n) => n !== i))}>
-                                    remove
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                    <p className={cn('text-sm', sum > 100 && 'text-destructive')}>
-                        {sum > 100 ? `the shares come to ${sum}%: more than all of it.` : `${primary.name} (primary) gets the other ${100 - sum}%.`}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                        {rows.length < Math.min(MAX_SPLITS, options.length) && (
-                            <Button type="button" size="sm" variant="outline" onClick={() => setRows((now) => [...now, { key: '', percent: '' }])}>
-                                Add a share
-                            </Button>
-                        )}
-                        <Button type="button" size="sm" disabled={!changed || !valid || save.isPending} onClick={() => save.mutate()}>
-                            Save
-                        </Button>
-                    </div>
-                </>
-            )}
-        </Card>
     );
 }
 

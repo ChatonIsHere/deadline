@@ -19,7 +19,6 @@ import {
     openAccountInput,
     type OpenAccountInput,
     paySplitsInput,
-    type PaySplitsInput,
     renameAccountInput,
     spendInput,
     type SpendInput,
@@ -78,8 +77,8 @@ export class BankController {
 
     /** Where the runner's gig pay goes besides their primary account. */
     @Post('runners/:runnerId/splits')
-    splits(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Body(new ZodPipe(paySplitsInput.omit({ runnerId: true }))) body: Omit<PaySplitsInput, 'runnerId'>) {
-        return this.bank.setSplits(user, { runnerId: id, splits: body.splits });
+    splits(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Body(new ZodPipe(paySplitsInput)) body: z.output<typeof paySplitsInput>) {
+        return this.bank.setSplits(user, { runnerId: id, ...body });
     }
 
     /** Admins: money sent to an NPC fixer. */

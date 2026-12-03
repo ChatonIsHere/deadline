@@ -192,6 +192,16 @@ describe('BankService', () => {
             await assert.rejects(bank.setRoles(b, ids.a, { primary: main, bills: null }));
         });
 
+        it('gives each account the lowest colour free, and frees it again when one closes', async () => {
+            await open(a, 'a', 'Main');
+            const stash = await open(a, 'a', 'Stash', 0);
+            await open(a, 'a', 'Car', 0);
+            assert.deepEqual((await accounts(a, 'a')).map((x) => [x.name, x.colour]), [['Main', 0], ['Stash', 1], ['Car', 2]]);
+            await bank.close(a, stash, ids.a);
+            await open(a, 'a', 'Rent', 0);
+            assert.deepEqual((await accounts(a, 'a')).filter((x) => !x.closed).map((x) => [x.name, x.colour]), [['Main', 0], ['Car', 2], ['Rent', 1]]);
+        });
+
         it('holds 7 accounts at most, opened or shared', async () => {
             for (let i = 0; i < 7; i++) await open(a, 'a', `Account ${i}`, 0);
             await assert.rejects(open(a, 'a', 'One more', 0), /7 accounts at most/);
@@ -560,6 +570,48 @@ describe('BankService', () => {
             await bank.setGoal(a, main, ids.a, null);
             assert.deepEqual((await accounts(b, 'b')).find((x) => x.id === main)?.goal, null);
             await assert.rejects(bank.setGoal(c, main, ids.a, 1), /No such account/);
+        });
+
+        it('fills goals first in order, then splits what is left, never past a goal', async () => {
+            const crewId = (await crews.create(a, { name: 'Moxes', tagline: '', runnerId: ids.a })).id;
+            const main = await open(a, 'a', 'Main', 0);
+            const car = await open(a, 'a', 'Car', 0);
+            const savings = await open(a, 'a', 'Savings', 0);
+            const crewAccount = (await bank.forRunner(a, ids.a)).crews[0].accounts[0].id;
+            await assert.rejects(bank.setSplits(a, { runnerId: ids.a, priority: [{ kind: 'account', id: car }], splits: [] }), /Car needs a goal to be filled first/);
+            await assert.rejects(bank.setSplits(a, { runnerId: ids.a, priority: [{ kind: 'crew', id: crewAccount }], splits: [] }), /Crew fund needs a goal/);
+            await bank.setGoal(a, car, ids.a, 1500);
+            const view = await bank.setSplits(a, {
+                runnerId: ids.a,
+                priority: [{ kind: 'account', id: car }],
+                splits: [
+                    { to: { kind: 'crew', id: crewAccount }, percent: 20 },
+                    { to: { kind: 'account', id: savings }, percent: 10 },
+                ],
+            });
+            assert.deepEqual(view.priority, [{ kind: 'account', id: car }]);
+            assert.deepEqual(view.splits.map((s) => [s.to.id, s.percent]), [[crewAccount, 20], [savings, 10]]);
+
+            const gig = (amount: number, note: string) => prisma.$transaction((tx) => bank.depositGig(tx, { id: ids.a, handle: 'a' }, amount, { kind: 'gig', note }));
+            const balances = async () => [await balanceOf(car), await bank.crewBalance(crewAccount), await balanceOf(savings), await balanceOf(main)];
+            // 4,000: the car's 1,500 goal, then 20% and 10% of the 2,500 left
+            const paid = await gig(4000, 'Kabuki job');
+            assert.deepEqual(await balances(), [1500, 500, 250, 1750]);
+            assert.equal(paid?.label, 'Main (1,750eb), Car (1,500eb), Moxes: Crew fund (500eb), Savings (250eb)');
+            assert.deepEqual((await history(a, 'a', { accountId: car })).entries.map((e) => e.note), ['Kabuki job (towards its 1,500eb goal)']);
+
+            // The car is full, so the next job skips it; savings only needs 100 more, and the 150 it can't take is shared out
+            await bank.setGoal(a, savings, ids.a, 350);
+            await gig(2500, 'Night job');
+            assert.deepEqual(await balances(), [1500, 500 + 533, 350, 1750 + 1867]);
+            assert.deepEqual((await history(a, 'a', { accountId: savings })).entries.map((e) => e.note)[0], 'Night job (10% of 2,500eb, up to its goal)');
+            assert.deepEqual((await history(a, 'a', { crewAccountId: crewAccount })).entries.map((e) => e.note)[0], "a's 20% of Night job, with what full accounts left");
+
+            // A goal only stops gig pay: money moved in by hand goes past it
+            await bank.move(a, ids.a, main, car, 100, 'Rims');
+            assert.equal(await balanceOf(car), 1600);
+            // Each account once across both lists
+            await assert.rejects(bank.setSplits(a, { runnerId: ids.a, priority: [{ kind: 'account', id: car }], splits: [{ to: { kind: 'account', id: car }, percent: 5 }] }));
         });
 
         it('splits gig pay by whole percents, rounding each share down and leaving the odd eddies in the primary', async () => {

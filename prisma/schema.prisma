@@ -1139,6 +1139,8 @@ model BankHolder {
   primary   Boolean  @default(false)
   /// The runner's living costs come out of it at the month start (one at most, by hand). None: the primary pays.
   bills     Boolean  @default(false)
+  /// Its colour for this runner, 0 to 6 (ACCOUNT_COLOURS): the lowest one free among their open accounts when they got it
+  colour    Int      @default(0)
   addedAt   DateTime @default(now()) @map("added_at") @db.Timestamptz(3)
 
   account BankAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
@@ -1242,17 +1244,30 @@ model BankTransfer {
   @@map("bank_transfers")
 }
 
+/// How a pay split takes its part of gig pay
+enum PaySplitKind {
+  priority
+  percent
+
+  @@map("pay_split_kind")
+}
+
 /**
- * A share of a runner's gig pay going somewhere other than their primary account: another of
- * theirs, or an account of a crew they're in. The primary gets what's left.
+ * Part of a runner's gig pay going somewhere other than their primary account: another of theirs,
+ * or an account of a crew they're in. Priority accounts fill to their goals in order first, then
+ * percentage shares split what's left. The primary gets the rest.
  */
 model PaySplit {
-  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  runnerId      String  @map("runner_id") @db.Uuid
-  accountId     String? @map("account_id") @db.Uuid
-  crewAccountId String? @map("crew_account_id") @db.Uuid
-  /// Whole percent, 1 to 100
-  percent       Int
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId      String       @map("runner_id") @db.Uuid
+  accountId     String?      @map("account_id") @db.Uuid
+  crewAccountId String?      @map("crew_account_id") @db.Uuid
+  /// priority: fills up to the account's goal, in order, before the shares; percent: a share of what's left
+  kind          PaySplitKind @default(percent)
+  /// Order within its kind, from 0
+  position      Int          @default(0)
+  /// Whole percent, 1 to 100. Shares only.
+  percent       Int?
 
   runner      Runner       @relation(fields: [runnerId], references: [id], onDelete: Cascade)
   account     BankAccount? @relation(fields: [accountId], references: [id], onDelete: Cascade)

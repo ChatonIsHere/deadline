@@ -1003,19 +1003,31 @@ export const bankRolesInput = z.object({ primary: id, bills: id.nullable() });
 export type BankRolesInput = z.infer<typeof bankRolesInput>;
 /** Places one runner's gig pay can be split between, besides their primary account */
 export const MAX_SPLITS = 10;
-/** Shares of a runner's gig pay for accounts other than their primary, in whole percent. The primary gets the rest. */
-export const paySplitsInput = z.object({
-    runnerId: id,
-    splits: z
-        .array(z.object({ to: z.object({ kind: z.enum(['account', 'crew']), id }), percent: z.number().int().min(1).max(100) }))
-        .max(MAX_SPLITS)
-        .refine((s) => s.reduce((sum, x) => sum + x.percent, 0) <= 100, 'The shares come to more than 100%.')
-        .refine((s) => new Set(s.map((x) => x.to.id)).size === s.length, 'Each account once.'),
-});
-export type PaySplitsInput = z.infer<typeof paySplitsInput>;
-/** A share of gig pay: one of the runner's accounts, or a crew account (kind 'crew') */
+const splitTarget = z.object({ kind: z.enum(['account', 'crew']), id });
+/** One of the runner's accounts, or a crew account (kind 'crew') */
+export type SplitTarget = z.infer<typeof splitTarget>;
+/**
+ * Where a runner's gig pay goes besides their primary: `priority` accounts fill to their goals in
+ * order first, then `splits` take whole percents of what's left. The primary gets the rest.
+ */
+export const paySplitsInput = z
+    .object({
+        priority: z.array(splitTarget).max(MAX_SPLITS).default([]),
+        splits: z
+            .array(z.object({ to: splitTarget, percent: z.number().int().min(1).max(100) }))
+            .max(MAX_SPLITS)
+            .refine((s) => s.reduce((sum, x) => sum + x.percent, 0) <= 100, 'The shares come to more than 100%.'),
+    })
+    .refine((x) => x.priority.length + x.splits.length <= MAX_SPLITS, `${MAX_SPLITS} accounts at most.`)
+    .refine((x) => {
+        const ids = [...x.priority.map((t) => t.id), ...x.splits.map((s) => s.to.id)];
+        return new Set(ids).size === ids.length;
+    }, 'Each account once.');
+/** A runner's pay split as the service takes it: `priority` can be left out (none) */
+export type PaySplitsInput = { runnerId: string } & z.input<typeof paySplitsInput>;
+/** A share of gig pay */
 export interface PaySplitView {
-    to: { kind: 'account' | 'crew'; id: string };
+    to: SplitTarget;
     percent: number;
 }
 /** A holder asking another runner to share the account */
@@ -1104,6 +1116,8 @@ export interface BankAccountView {
     name: string;
     balance: number;
     closed: boolean;
+    /** 0 to 6: its colour for this runner (ACCOUNT_COLOURS on the web) */
+    colour: number;
     /** Whether it's this runner's primary account */
     primary: boolean;
     /** Whether this runner's living costs come out of it (none marked: the primary's) */
@@ -1125,7 +1139,9 @@ export interface RunnerBankView {
     invites: { accountId: string; name: string; by: string; holders: RunnerCard[]; at: number }[];
     /** The crews they're in, and their accounts. Any member puts money in; founders take it out. */
     crews: { crewId: string; slug: string; name: string; founder: boolean; accounts: CrewAccountView[] }[];
-    /** Shares of their gig pay going somewhere other than their primary account */
+    /** Accounts their gig pay fills to its goals, in this order, before the shares */
+    priority: SplitTarget[];
+    /** Shares of what's left of their gig pay, going somewhere other than their primary account */
     splits: PaySplitView[];
     /** Months of living costs still to pay, oldest first */
     owed: OwedBill[];
