@@ -51,36 +51,39 @@ export function Gig() {
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-wrap items-start gap-4">
-                <Live value={[gig.status, gig.type, gig.name]}>
-                    <div className="relative min-w-0 flex-[1_1_16rem]">
+            {/* The status on the left, the gig's buttons pulled right on the same row, the name under both */}
+            <div>
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                    <Live value={[gig.status, gig.type]}>
+                        <StatusBadge status={gig.status} />
+                        {gig.type && <span className="text-xs text-muted-foreground uppercase">{gig.type}</span>}
+                    </Live>
+                    <div className="ml-auto flex flex-wrap justify-end gap-2">
+                        {gig.threadUrl && (
+                            // Just the logo on phones, so the row fits
+                            <Button asChild variant="accent" className="max-sm:px-3">
+                                <a href={gig.threadUrl} target="_blank" rel="noreferrer" title="Open in Discord" aria-label="Open in Discord">
+                                    <DiscordIcon className="size-5" />
+                                    <span className="max-sm:hidden">Open in Discord</span>
+                                    <ExternalLink className="size-4 max-sm:hidden" />
+                                </a>
+                            </Button>
+                        )}
+                        <ChatLink gigId={gig.id} label="Gig chat" size="default" />
+                        <ShareButton card={{ kind: 'gig', id: gig.id }} name={gig.name} path={`/gigs/${gig.ref}`} />
+                        {canEditGig(me, owner) && (
+                            <Button asChild variant="outline">
+                                <Link to={`/gigs/${gig.ref}/edit`}>Edit</Link>
+                            </Button>
+                        )}
+                    </div>
+                </div>
+                <Live value={[gig.status, gig.name]}>
+                    <div className="relative min-w-0">
                         <GigStamp status={gig.status} thud className="top-0 right-2 -rotate-6" />
-                        <div className="mb-2 flex items-center gap-2">
-                            <StatusBadge status={gig.status} />
-                            {gig.type && <span className="text-xs text-muted-foreground uppercase">{gig.type}</span>}
-                        </div>
                         <h1 className="text-3xl break-words text-primary">{gig.name}</h1>
                     </div>
                 </Live>
-                <div className="flex flex-wrap gap-2">
-                    {gig.threadUrl && (
-                        // Just the logo on phones, so it doesn't crowd the title
-                        <Button asChild variant="accent" className="max-sm:px-3">
-                            <a href={gig.threadUrl} target="_blank" rel="noreferrer" title="Open in Discord" aria-label="Open in Discord">
-                                <DiscordIcon className="size-5" />
-                                <span className="max-sm:hidden">Open in Discord</span>
-                                <ExternalLink className="size-4 max-sm:hidden" />
-                            </a>
-                        </Button>
-                    )}
-                    <ChatLink gigId={gig.id} label="Gig chat" size="default" />
-                    <ShareButton card={{ kind: 'gig', id: gig.id }} name={gig.name} path={`/gigs/${gig.ref}`} />
-                    {canEditGig(me, owner) && (
-                        <Button asChild variant="outline">
-                            <Link to={`/gigs/${gig.ref}/edit`}>Edit</Link>
-                        </Button>
-                    )}
-                </div>
             </div>
 
             {gig.status === 'draft' && <DraftBar gig={gig} />}

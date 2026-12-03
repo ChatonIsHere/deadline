@@ -74,7 +74,8 @@ export function ShareButton({ card, name, path, size }: { card: ChatCardRef; nam
                     <span className={size ? undefined : 'max-sm:hidden'}>Share</span>
                 </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-lg">
+            {/* Nothing focused on opening: the keyboard would come up over the chats on a phone */}
+            <DialogContent className="max-w-lg" onOpenAutoFocus={(e) => e.preventDefault()}>
                 <DialogTitle>Share {name}</DialogTitle>
                 <DialogDescription>Drop it into a chat as a card.</DialogDescription>
                 <div className="mt-4 space-y-3">
