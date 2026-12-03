@@ -45,6 +45,8 @@ import { GigsController } from './gigs/gigs.controller';
 import { GigsService } from './gigs/gigs.service';
 import { LibraryController } from './library/library.controller';
 import { LibraryService } from './library/library.service';
+import { ActivitiesController } from './runners/activities.controller';
+import { ActivitiesService } from './runners/activities.service';
 import { RunnersController } from './runners/runners.controller';
 import { DowntimeService } from './runners/downtime.service';
 import { RunnersService } from './runners/runners.service';
@@ -62,7 +64,7 @@ import { NewsService } from './news/news.service';
         // Messages, their text and typing are for chats' threads (see botIntents)
         NecordModule.forRootAsync({ useFactory: async () => ({ token: config.DISCORD_TOKEN, intents: await botIntents() }) }),
     ],
-    controllers: [AuthController, AvailabilityController, GigsController, CrewsController, HqController, NetController, OwnNetController, SettingsController, LibraryController, RunnersController, ImagesController, ConfigController, ChatsController, BankController, PushController, NewsPicturesController, NewsController],
+    controllers: [AuthController, AvailabilityController, GigsController, CrewsController, HqController, NetController, OwnNetController, SettingsController, LibraryController, RunnersController, ActivitiesController, ImagesController, ConfigController, ChatsController, BankController, PushController, NewsPicturesController, NewsController],
     providers: [
         LiveService,
         LiveGateway,
@@ -88,6 +90,7 @@ import { NewsService } from './news/news.service';
         GigsService,
         DebriefService,
         DowntimeService,
+        ActivitiesService,
         RunnersService,
         CrewsService,
         InventoryService,

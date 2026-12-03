@@ -538,6 +538,58 @@ export interface RunnerView extends RunnerSummary {
  * banked then, what was due went through the bank, and `paidFrom` is the account it came out
  * of (null until it's paid).
  */
+/** Who sees a downtime activity: everyone, the players in some crews, or some players */
+export const ACTIVITY_AUDIENCES = ['everyone', 'crews', 'players'] as const;
+export type ActivityAudience = (typeof ACTIVITY_AUDIENCES)[number];
+/** A downtime activity, as admins make and edit them */
+export const activityInput = z
+    .object({
+        name: text(60),
+        description: z.string().trim().max(500).default(''),
+        dt: z.number().int().min(1).max(999),
+        /** What the downtime log says, filled in for the player to change */
+        note: text(200),
+        /** Only runners with this role see it */
+        role: z.string().trim().max(30).nullable().default(null),
+        /** What it gives by rank in the role: 1-4, 5-7, 8-10 */
+        bands: z.object({ low: optionalText(200).default(null), mid: optionalText(200).default(null), high: optionalText(200).default(null) }).default({ low: null, mid: null, high: null }),
+        audience: z.enum(ACTIVITY_AUDIENCES).default('everyone'),
+        crewIds: z.array(id).max(50).default([]),
+        playerIds: z.array(z.string().min(1).max(30)).max(100).default([]),
+    })
+    .refine((a) => a.audience !== 'crews' || a.crewIds.length > 0, 'Pick at least one crew.')
+    .refine((a) => a.audience !== 'players' || a.playerIds.length > 0, 'Pick at least one player.');
+export type ActivityInput = z.infer<typeof activityInput>;
+export const activityOrderInput = z.object({ ids: z.array(id).max(500) });
+export interface DowntimeActivityView {
+    id: string;
+    name: string;
+    description: string;
+    dt: number;
+    note: string;
+    role: string | null;
+    bands: { low: string | null; mid: string | null; high: string | null };
+    audience: ActivityAudience;
+    crewIds: string[];
+    playerIds: string[];
+    builtIn: boolean;
+}
+/** An activity a runner can pick, with what their rank in its role gives */
+export interface RunnerActivity {
+    id: string;
+    name: string;
+    description: string;
+    dt: number;
+    note: string;
+    role: string | null;
+    /** Their rank in the role; null when it's set for no role or they have no rank in it */
+    rank: number | null;
+    /** What that rank gives (its band), when the activity has one */
+    band: string | null;
+    /** What it gives goes by rank in its role, and they have none set */
+    needsRank: boolean;
+}
+
 /** Found resources: the lifestyle (key) a runner came by for next month, or null to take it back */
 export const foundInput = z.object({ lifestyle: z.string().max(40).nullable() });
 export type FoundInput = z.infer<typeof foundInput>;
@@ -593,6 +645,8 @@ export interface DowntimeView extends LivingChoice {
     entries: DowntimeEntryView[];
     /** Earlier months in their log, newest first, for looking back (see DowntimeMonthView) */
     pastMonths: string[];
+    /** What they can pick to spend DT on, in the admins' order */
+    activities: RunnerActivity[];
 }
 
 export interface HumanityView {

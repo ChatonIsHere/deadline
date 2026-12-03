@@ -6,6 +6,7 @@ const TABS = [
     { to: '/admin/library', label: 'Image library' },
     { to: '/admin/availability', label: 'Player availability' },
     { to: '/admin/costs', label: 'Living costs' },
+    { to: '/admin/downtime', label: 'Downtime activities' },
     { to: '/admin/chats', label: 'All chats' },
 ];
 

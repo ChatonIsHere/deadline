@@ -15,6 +15,7 @@ import { DEFAULT_TZ, type Discount, FREE_START, hasLiving, LIFESTYLES, NO_DISCOU
 import { DiscountsService } from '../settings/discounts.service';
 import { moraleRestore } from '../shared/hq';
 import { applyHumanity, restoreMax } from '../shared/humanity';
+import { activitiesFor } from './activities.service';
 import { choiceOf, discountsOf, monthlyDue } from './living';
 import type { DowntimeEntryView, DowntimeInput, DowntimeMonthView, DowntimeStart, DowntimeView, HumanityChangeInput, HumanitySetInput, HumanityView, Me, PayBillInput } from '../shared/schemas';
 
@@ -297,6 +298,7 @@ export class DowntimeService {
             canSkip: !!monthly?.skippable && !entries.some((e) => e.kind === 'spend'),
             entries: entries.map(entryView),
             pastMonths: past.map((p) => p.month),
+            activities: await activitiesFor(this.prisma, r),
         };
     }
 

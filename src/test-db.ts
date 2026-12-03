@@ -19,6 +19,7 @@ const TABLES = [
     'runners',
     'runner_photos',
     'downtime_entries',
+    'downtime_activities',
     'gigs',
     'gig_objectives',
     'gig_slots',

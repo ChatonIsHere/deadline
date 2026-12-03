@@ -148,8 +148,8 @@ model Crew {
   /// The Night City month founders were last told rent is due for ("2026-12")
   rentRemindedFor String? @map("rent_reminded_for")
 
-  image          Image?              @relation("CrewLogo", fields: [imageId], references: [id], onDelete: SetNull)
-  hqImage        Image?              @relation("CrewHqImage", fields: [hqImageId], references: [id], onDelete: SetNull)
+  image          Image?                 @relation("CrewLogo", fields: [imageId], references: [id], onDelete: SetNull)
+  hqImage        Image?                 @relation("CrewHqImage", fields: [hqImageId], references: [id], onDelete: SetNull)
   members        CrewMember[]
   allies         CrewAlly[]
   invites        CrewInvite[]
@@ -168,6 +168,7 @@ model Crew {
   practices      CrewPractice[]
   projects       CrewProject[]
   chat           Chat?
+  activities     DowntimeActivityCrew[]
 
   @@index([imageId])
   @@index([hqImageId])
@@ -1296,4 +1297,66 @@ model CostDiscount {
   lifestyle Int
 
   @@map("cost_discounts")
+}
+
+/// Who sees a downtime activity
+enum ActivityAudience {
+  everyone
+  crews
+  players
+
+  @@map("activity_audience")
+}
+
+/**
+ * Something to spend downtime on, picked from a list on the downtime panel: spending it records
+ * its DT with the note filled in. With a role, only runners with that role see it, with what their
+ * rank in it gives (the band for ranks 1-4, 5-7 or 8-10). Built-in ones are seeded; admins edit
+ * them and make their own, for everyone, for the players in some crews, or for some players.
+ */
+model DowntimeActivity {
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  description String           @default("")
+  dt          Int
+  /// What the downtime log says, filled in for them to change
+  note        String
+  role        String?
+  /// What it gives by rank in the role: 1-4, 5-7, 8-10
+  bandLow     String?          @map("band_low")
+  bandMid     String?          @map("band_mid")
+  bandHigh    String?          @map("band_high")
+  audience    ActivityAudience @default(everyone)
+  builtIn     Boolean          @default(false) @map("built_in")
+  position    Int              @default(0)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  crews   DowntimeActivityCrew[]
+  players DowntimeActivityPlayer[]
+
+  @@map("downtime_activities")
+}
+
+/// The crews whose players see an activity (audience crews)
+model DowntimeActivityCrew {
+  activityId String @map("activity_id") @db.Uuid
+  crewId     String @map("crew_id") @db.Uuid
+
+  activity DowntimeActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  crew     Crew             @relation(fields: [crewId], references: [id], onDelete: Cascade)
+
+  @@id([activityId, crewId])
+  @@index([crewId])
+  @@map("downtime_activity_crews")
+}
+
+/// The players who see an activity (audience players)
+model DowntimeActivityPlayer {
+  activityId String @map("activity_id") @db.Uuid
+  userId     String @map("user_id")
+
+  activity DowntimeActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@id([activityId, userId])
+  @@map("downtime_activity_players")
 }

@@ -1,16 +1,18 @@
 import { discountText, LIFESTYLES, periodName, signed } from '@shared/downtime';
-import type { DowntimeEntryView, DowntimeStart, DowntimeView, RunnerView } from '@shared/schemas';
+import type { DowntimeEntryView, DowntimeStart, DowntimeView, RunnerActivity, RunnerView } from '@shared/schemas';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
 import { ConfirmButton, Money, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useDowntimeMonth, useUser } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
 import { useDraft, useUnsavedChanges } from '@/lib/unsaved';
+import { cn } from '@/lib/utils';
 
 const LOG_LABEL: Record<DowntimeEntryView['kind'], string> = { monthly: 'Month start', gig: 'Gig', spend: 'Spent', admin: 'Added by an admin' };
 
@@ -72,12 +74,91 @@ export function DowntimePanel({ runner }: { runner: RunnerView }) {
                     </div>
                 )}
 
+                {d.activities.length > 0 && <Activities url={url} activities={d.activities} balance={d.balance} editUrl={`/runners/${runner.slug}/edit`} />}
+
                 <AmountForm url={`${url}/spend`} label="Spend DT" button="Record" notePlaceholder="What on?" done="spend recorded." max={d.balance} />
                 {me.isAdmin && <AmountForm url={`${url}/add`} label="Add DT (admin)" button="Add" notePlaceholder="Why?" done="DT added." />}
             </Card>
 
             <DowntimeLog runnerId={runner.id} current={d} />
         </div>
+    );
+}
+
+/**
+ * Things to spend DT on, picked from the admins' list: anyone's first, then each role's (a
+ * hustle), with what the runner's rank gives. Picking one asks to confirm, with the note to change.
+ */
+function Activities({ url, activities, balance, editUrl }: { url: string; activities: RunnerActivity[]; balance: number; editUrl: string }) {
+    const [picked, setPicked] = useState<RunnerActivity | null>(null);
+    const groups = [
+        { key: '', title: 'Anyone', items: activities.filter((a) => !a.role) },
+        ...[...new Set(activities.flatMap((a) => (a.role ? [a.role] : [])))].map((role) => ({ key: role, title: role, items: activities.filter((a) => a.role === role) })),
+    ].filter((g) => g.items.length);
+    return (
+        <div className="space-y-2">
+            <Label help="pick one to spend its DT with the note filled in. roll anything it says to roll yourself.">Activities</Label>
+            {groups.map((g) => (
+                <div key={g.key} className="space-y-1">
+                    <p className="text-[10px] tracking-widest text-muted-foreground uppercase">{g.title}</p>
+                    <ul className="grid gap-1.5 sm:grid-cols-2">
+                        {g.items.map((a) => (
+                            <li key={a.id}>
+                                <button type="button" onClick={() => setPicked(a)} className="cut-frame block w-full cursor-pointer px-3 py-2 text-left [--cut:6px] hover:[--frame:var(--color-primary)]">
+                                    <span className="flex items-baseline justify-between gap-2">
+                                        <span className="truncate text-sm">{a.name}</span>
+                                        <span className={cn('shrink-0 font-display text-xs', a.dt > balance ? 'text-muted-foreground' : 'text-primary')}>{a.dt} DT</span>
+                                    </span>
+                                    {a.role && (a.rank || a.needsRank) && <span className="block text-xs text-muted-foreground">{a.rank ? `rank ${a.rank}` : 'no rank set'}</span>}
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            ))}
+            <Dialog open={!!picked} onOpenChange={(open) => !open && setPicked(null)}>
+                <DialogContent className="max-w-lg">{picked && <SpendActivity key={picked.id} url={url} activity={picked} balance={balance} editUrl={editUrl} onDone={() => setPicked(null)} />}</DialogContent>
+            </Dialog>
+        </div>
+    );
+}
+
+function SpendActivity({ url, activity: a, balance, editUrl, onDone }: { url: string; activity: RunnerActivity; balance: number; editUrl: string; onDone: () => void }) {
+    const [note, setNote] = useState(a.note);
+    const spend = useAction(() => api(`${url}/spend`, 'POST', { amount: a.dt, note: note.trim() }), `${a.dt} DT spent.`, onDone);
+    const noRank = a.needsRank;
+    const short = a.dt > balance;
+    return (
+        <>
+            <DialogTitle>{a.role ? `${a.name}: ${a.role}` : a.name}</DialogTitle>
+            <DialogDescription className="text-sm whitespace-pre-line">{a.description || `${a.dt} DT.`}</DialogDescription>
+            <div className="mt-4 space-y-3">
+                {a.band && (
+                    <p className="cut-frame px-3 py-2 text-sm [--cut:6px] [--frame:var(--color-accent)]">
+                        {a.rank ? <span className="text-muted-foreground">rank {a.rank}: </span> : null}
+                        {a.band}
+                    </p>
+                )}
+                {noRank && (
+                    <Say>
+                        set {a.role} rank first: what it gives depends on it.{' '}
+                        <Link to={editUrl} className="text-accent hover:underline">
+                            edit the runner
+                        </Link>
+                    </Say>
+                )}
+                <div>
+                    <Label htmlFor="activity-note">Note for the log</Label>
+                    <Input id="activity-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-3">
+                    {short && <span className="text-sm text-destructive">{balance} DT left: not enough.</span>}
+                    <Button disabled={short || noRank || !note.trim() || spend.isPending} onClick={() => spend.mutate()}>
+                        Spend {a.dt} DT
+                    </Button>
+                </div>
+            </div>
+        </>
     );
 }
 
