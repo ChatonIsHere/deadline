@@ -102,6 +102,26 @@ describe('DowntimeService', () => {
             assert.equal(await balance(r.id, DEC), 17);
         });
 
+        it('keeps earlier months to look back at, for their player and admins', async () => {
+            const r = await runner('a');
+            await prisma.downtimeEntry.create({ data: { runnerId: r.id, month: '2026-10', amount: 4, kind: 'admin', note: 'Bounty' } });
+            await prisma.downtimeEntry.create({ data: { runnerId: r.id, month: '2026-11', amount: 9, kind: 'admin' } });
+            await downtime.spend(a, r.id, { amount: 6, note: 'Cyberware repair' }, NOV);
+            await downtime.run(DEC);
+            const now = await downtime.view(await prisma.runner.findUniqueOrThrow({ where: { id: r.id } }), DEC);
+            assert.deepEqual(now.pastMonths, ['2026-11', '2026-10']);
+
+            const nov = await downtime.month(a, r.id, '2026-11');
+            // What was left when it ended, which didn't carry over
+            assert.equal(nov.balance, 3);
+            assert.deepEqual(nov.entries.map((e) => [e.kind, e.amount, e.note]), [['spend', -6, 'Cyberware repair'], ['admin', 9, null]]);
+            assert.equal(nov.start, null);
+            const dec = await downtime.month(admin, r.id, '2026-12');
+            assert.equal(dec.start?.dt, 17);
+            assert.equal((await downtime.month(a, r.id, '2026-01')).entries.length, 0);
+            await assert.rejects(downtime.month(person('b'), r.id, '2026-11'), /Forbidden/);
+        });
+
         it("doesn't pay a month twice if the clock goes back", async () => {
             const r = await runner('a', { downtimeGrantedFor: '2026-12' });
             await downtime.run(DEC);

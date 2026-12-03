@@ -1,7 +1,7 @@
-import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { MembersService } from '../discord/members.service';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
-import { downtimeInput, type DowntimeInput, humanityChangeInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, fixerCutInput, type FixerCutInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
+import { DOWNTIME_MONTH, downtimeInput, type DowntimeInput, humanityChangeInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, fixerCutInput, type FixerCutInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { HqService } from '../crews/hq.service';
 import { DowntimeService } from './downtime.service';
@@ -56,6 +56,13 @@ export class RunnersController {
     @Get('runners/:id/hq')
     hqPerks(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
         return this.hq.perks(user, id);
+    }
+
+    /** An earlier month of a runner's downtime, "2026-10". Their player or an admin. */
+    @Get('runners/:id/downtime/months/:month')
+    downtimeMonth(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('month') month: string) {
+        if (!DOWNTIME_MONTH.test(month)) throw new BadRequestException('A month looks like 2026-10.');
+        return this.downtime.month(user, id, month);
     }
 
     @Post('runners/:id/downtime/spend')

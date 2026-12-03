@@ -528,6 +528,38 @@ export interface RunnerView extends RunnerSummary {
     fixerCut: number | null;
 }
 
+/**
+ * What a month's start paid and asked for. `restore`: the Humanity roll a crew Morale Boost
+ * gave them to make. `first`: a new runner's first month, only its rent. `bill`: when they
+ * banked then, what was due went through the bank, and `paidFrom` is the account it came out
+ * of (null until it's paid).
+ */
+export interface DowntimeStart {
+    dt: number;
+    due: number;
+    humanity: number;
+    skipped: boolean;
+    restore: string | null;
+    moraleSaved: number;
+    first: boolean;
+    bill: { paidFrom: string | null } | null;
+}
+
+export type DowntimeEntryView = { id: string; amount: number; kind: 'monthly' | 'gig' | 'spend' | 'admin'; note: string | null; at: number };
+
+/** One past month's downtime, from the runner's log: how it started, what came and went, what was left when it ended. */
+export interface DowntimeMonthView {
+    month: string;
+    start: DowntimeStart | null;
+    /** DT left when the month ended (it doesn't carry over) */
+    balance: number;
+    /** Newest first */
+    entries: DowntimeEntryView[];
+}
+
+/** "2026-11", as a month and year */
+export const DOWNTIME_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
 export interface DowntimeView extends LivingChoice {
     /** The DT month it is for their player, "2026-11". */
     month: string;
@@ -540,17 +572,15 @@ export interface DowntimeView extends LivingChoice {
     /** Percent off their rent and lifestyle, from an admin */
     discount: Discount;
     balance: number;
-    /**
-     * What this month's start paid and asked for, once it has. `restore`: the Humanity roll a crew
-     * Morale Boost gives them to make. `first`: a new runner's first month, only its rent. `bill`: when they banked then, what's due goes through the
-     * bank, and `paidFrom` is the account it came out of (null until it's paid).
-     */
-    thisMonth: { dt: number; due: number; humanity: number; skipped: boolean; restore: string | null; moraleSaved: number; first: boolean; bill: { paidFrom: string | null } | null } | null;
+    /** What this month's start paid and asked for, once it has. */
+    thisMonth: DowntimeStart | null;
     /** Months of living costs still to pay from the bank, oldest first */
     owed: OwedBill[];
     canSkip: boolean;
     /** This month's, newest first. */
-    entries: { id: string; amount: number; kind: 'monthly' | 'gig' | 'spend' | 'admin'; note: string | null; at: number }[];
+    entries: DowntimeEntryView[];
+    /** Earlier months in their log, newest first, for looking back (see DowntimeMonthView) */
+    pastMonths: string[];
 }
 
 export interface HumanityView {

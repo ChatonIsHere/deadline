@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import type { Runner } from '@prisma/client';
+import type { DowntimeEntry, Runner } from '@prisma/client';
 import { Client } from 'discord.js';
 import { BankService, owedBills } from '../bank/bank.service';
 import { config } from '../config';
@@ -15,7 +15,7 @@ import { type CrewHomeChoice, DEFAULT_TZ, type Discount, FREE_START, hasLiving, 
 import { DiscountsService } from '../settings/discounts.service';
 import { MORALE_SAVING, moraleRestore } from '../shared/hq';
 import { applyHumanity, restoreMax } from '../shared/humanity';
-import type { DowntimeInput, DowntimeView, HumanityChangeInput, HumanitySetInput, HumanityView, Me, PayBillInput } from '../shared/schemas';
+import type { DowntimeEntryView, DowntimeInput, DowntimeMonthView, DowntimeStart, DowntimeView, HumanityChangeInput, HumanitySetInput, HumanityView, Me, PayBillInput } from '../shared/schemas';
 
 /** A runner row as the living tables read it. */
 /** How long before the month turns over players are warned about DT they haven't used. */
@@ -30,6 +30,9 @@ const choiceOf = (r: Pick<Runner, 'living' | 'lifestyle' | 'customLiving'>, crew
     customLiving: r.customLiving as unknown as CustomLiving | null,
     crewHome,
 });
+
+/** A log line as the web shows it. */
+const entryView = (e: DowntimeEntry): DowntimeEntryView => ({ id: e.id, amount: e.amount, kind: e.kind, note: e.first ? "First month's rent" : e.note, at: e.createdAt.getTime() });
 
 /**
  * Downtime: what characters earn from where and how they live, on completing a gig and at the
@@ -277,7 +280,7 @@ export class DowntimeService {
         const monthly = entries.find((e) => e.kind === 'monthly');
         const choice = choiceOf(r, perksFor(await perksOf(this.prisma, [r]), r.id).crewHome);
         const discount = (await this.discountsOf(this.prisma, [r])).get(r.id) ?? NO_DISCOUNT;
-        const paidFrom = monthly?.paidAccountId ? ((await this.prisma.bankAccount.findUnique({ where: { id: monthly.paidAccountId }, select: { name: true } }))?.name ?? 'an account') : null;
+        const past = await this.prisma.downtimeEntry.groupBy({ by: ['month'], where: { runnerId: r.id, month: { lt: month } }, orderBy: { month: 'desc' } });
         return {
             month,
             ...choice,
@@ -286,21 +289,42 @@ export class DowntimeService {
             totals: totals(choice, discount),
             discount,
             balance: entries.reduce((sum, e) => sum + e.amount, 0),
-            thisMonth: monthly
-                ? {
-                      dt: monthly.amount,
-                      due: monthly.rent ?? 0,
-                      humanity: monthly.humanity ?? 0,
-                      skipped: !!monthly.note,
-                      restore: monthly.restoreDice,
-                      moraleSaved: monthly.moraleSaved ?? 0,
-                      first: monthly.first,
-                      bill: monthly.billed && monthly.rent ? { paidFrom } : null,
-                  }
-                : null,
+            thisMonth: await this.start(monthly),
             owed: await owedBills(this.prisma, r.id),
             canSkip: !!monthly?.skippable && !entries.some((e) => e.kind === 'spend'),
-            entries: entries.map((e) => ({ id: e.id, amount: e.amount, kind: e.kind, note: e.first ? "First month's rent" : e.note, at: e.createdAt.getTime() })),
+            entries: entries.map(entryView),
+            pastMonths: past.map((p) => p.month),
+        };
+    }
+
+    /** An earlier month from the runner's log, for looking back. Their player or an admin. */
+    async month(user: Pick<Me, 'id' | 'isAdmin'>, runnerId: string, month: string): Promise<DowntimeMonthView> {
+        const runner = await this.prisma.runner.findUnique({ where: { id: runnerId } });
+        if (!runner) throw new NotFoundException('No such runner.');
+        if (!runner.ownerId) throw new BadRequestException('NPCs have no downtime.');
+        if (!user.isAdmin && runner.ownerId !== user.id) throw new ForbiddenException();
+        const entries = await this.prisma.downtimeEntry.findMany({ where: { runnerId, month }, orderBy: { createdAt: 'desc' } });
+        return {
+            month,
+            start: await this.start(entries.find((e) => e.kind === 'monthly')),
+            balance: entries.reduce((sum, e) => sum + e.amount, 0),
+            entries: entries.map(entryView),
+        };
+    }
+
+    /** What a month's start paid and asked for, from its entry. */
+    private async start(monthly: DowntimeEntry | undefined): Promise<DowntimeStart | null> {
+        if (!monthly) return null;
+        const paidFrom = monthly.paidAccountId ? ((await this.prisma.bankAccount.findUnique({ where: { id: monthly.paidAccountId }, select: { name: true } }))?.name ?? 'an account') : null;
+        return {
+            dt: monthly.amount,
+            due: monthly.rent ?? 0,
+            humanity: monthly.humanity ?? 0,
+            skipped: !!monthly.note,
+            restore: monthly.restoreDice,
+            moraleSaved: monthly.moraleSaved ?? 0,
+            first: monthly.first,
+            bill: monthly.billed && monthly.rent ? { paidFrom } : null,
         };
     }
 

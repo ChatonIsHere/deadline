@@ -1,16 +1,17 @@
 import { discountText, periodName, signed } from '@shared/downtime';
-import type { DowntimeView, RunnerView } from '@shared/schemas';
-import type { FormEvent } from 'react';
+import type { DowntimeEntryView, DowntimeStart, DowntimeView, RunnerView } from '@shared/schemas';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
 import { ConfirmButton, Money, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
-import { api, useAction, useUser } from '@/lib/api';
+import { api, useAction, useDowntimeMonth, useUser } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
 import { useDraft, useUnsavedChanges } from '@/lib/unsaved';
 
-const LOG_LABEL: Record<DowntimeView['entries'][number]['kind'], string> = { monthly: 'Month start', gig: 'Gig', spend: 'Spent', admin: 'Added by an admin' };
+const LOG_LABEL: Record<DowntimeEntryView['kind'], string> = { monthly: 'Month start', gig: 'Gig', spend: 'Spent', admin: 'Added by an admin' };
 
 /**
  * A runner's downtime: what they have and the controls on the left, this month's comings and
@@ -18,7 +19,6 @@ const LOG_LABEL: Record<DowntimeView['entries'][number]['kind'], string> = { mon
  */
 export function DowntimePanel({ runner }: { runner: RunnerView }) {
     const me = useUser();
-    const tz = useTimeZone();
     const d = runner.downtime;
     const url = `/api/runners/${runner.id}/downtime`;
     const skip = useAction(() => api(`${url}/skip`, 'POST'), 'month skipped. nothing due.');
@@ -33,36 +33,7 @@ export function DowntimePanel({ runner }: { runner: RunnerView }) {
                     <p>
                         <span className="font-display text-4xl text-primary">{d.balance}</span> <span className="text-muted-foreground">DT left for {periodName(d.month)}</span>
                     </p>
-                    {d.thisMonth && (
-                        <p className="inline-flex flex-wrap items-center gap-x-3 text-sm">
-                            {d.thisMonth.skipped ? (
-                                <span className="text-muted-foreground">month skipped</span>
-                            ) : d.thisMonth.first ? (
-                                <>
-                                    <span className="inline-flex items-center gap-1">
-                                        first month's rent: <Money amount={d.thisMonth.due} /> due
-                                    </span>
-                                    {d.thisMonth.bill?.paidFrom && <span className="text-muted-foreground">paid from {d.thisMonth.bill.paidFrom}</span>}
-                                    <span className="text-muted-foreground">DT and lifestyle start next month</span>
-                                </>
-                            ) : (
-                                <>
-                                    <span>+{d.thisMonth.dt} DT</span>
-                                    <span className="inline-flex items-center gap-1">
-                                        <Money amount={d.thisMonth.due} /> due
-                                    </span>
-                                    {d.thisMonth.bill?.paidFrom && <span className="text-muted-foreground">paid from {d.thisMonth.bill.paidFrom}</span>}
-                                    <span>humanity {signed(d.thisMonth.humanity)}</span>
-                                    {d.thisMonth.moraleSaved > 0 && <span className="text-muted-foreground">crew Morale Boost: {d.thisMonth.moraleSaved}eb off Lifestyle</span>}
-                                    {d.thisMonth.restore && (
-                                        <span className="text-muted-foreground">
-                                            crew Morale Boost: roll {d.thisMonth.restore} and record it under Humanity
-                                        </span>
-                                    )}
-                                </>
-                            )}
-                        </p>
-                    )}
+                    {d.thisMonth && <StartLine start={d.thisMonth} />}
                 </div>
 
                 {d.owed.length > 0 && (
@@ -102,28 +73,114 @@ export function DowntimePanel({ runner }: { runner: RunnerView }) {
                 {me.isAdmin && <AmountForm url={`${url}/add`} label="Add DT (admin)" button="Add" notePlaceholder="Why?" done="DT added." />}
             </Card>
 
-            <Card className="space-y-3">
-                <CardTitle help="what's come in and gone out this month, newest first. it starts over each month.">{periodName(d.month)}</CardTitle>
-                {d.entries.length ? (
-                    <ul className="space-y-2">
-                        {d.entries.map((e) => (
-                            <li key={e.id} className="live-in flex items-start gap-3 text-sm">
-                                <span className={e.amount < 0 ? 'w-10 shrink-0 text-right font-display text-destructive' : 'w-10 shrink-0 text-right font-display text-primary'}>{signed(e.amount)}</span>
-                                <span className="min-w-0 flex-1">
-                                    <span className="break-words">{e.note ?? LOG_LABEL[e.kind]}</span>
-                                    <span className="block text-xs text-muted-foreground">
-                                        {e.note ? `${LOG_LABEL[e.kind]} · ` : ''}
-                                        {new Date(e.at).toLocaleDateString('en-GB', { timeZone: tz })}
-                                    </span>
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                ) : (
-                    <Say>nothing yet this month.</Say>
-                )}
-            </Card>
+            <DowntimeLog runnerId={runner.id} current={d} />
         </div>
+    );
+}
+
+/** "2026-10" as "October 2026". */
+const monthLabel = (period: string) => `${periodName(period)} ${period.slice(0, 4)}`;
+
+/**
+ * What a month's start paid and asked for. `past`: a month that's over, so nothing's still to
+ * do (no Morale Boost roll to make, no lifestyle still to start).
+ */
+function StartLine({ start, past }: { start: DowntimeStart; past?: boolean }) {
+    return (
+        <p className="inline-flex flex-wrap items-center gap-x-3 text-sm">
+            {start.skipped ? (
+                <span className="text-muted-foreground">month skipped</span>
+            ) : start.first ? (
+                <>
+                    <span className="inline-flex items-center gap-1">
+                        first month's rent: <Money amount={start.due} /> due
+                    </span>
+                    {start.bill?.paidFrom && <span className="text-muted-foreground">paid from {start.bill.paidFrom}</span>}
+                    {!past && <span className="text-muted-foreground">DT and lifestyle start next month</span>}
+                </>
+            ) : (
+                <>
+                    <span>+{start.dt} DT</span>
+                    <span className="inline-flex items-center gap-1">
+                        <Money amount={start.due} /> due
+                    </span>
+                    {start.bill?.paidFrom && <span className="text-muted-foreground">paid from {start.bill.paidFrom}</span>}
+                    <span>humanity {signed(start.humanity)}</span>
+                    {start.moraleSaved > 0 && <span className="text-muted-foreground">crew Morale Boost: {start.moraleSaved}eb off Lifestyle</span>}
+                    {start.restore && !past && <span className="text-muted-foreground">crew Morale Boost: roll {start.restore} and record it under Humanity</span>}
+                </>
+            )}
+        </p>
+    );
+}
+
+/**
+ * The month's comings and goings, newest first. The arrows step back through earlier months
+ * in the runner's log (and forward again), each with how it started and what was left at the end.
+ */
+function DowntimeLog({ runnerId, current }: { runnerId: string; current: DowntimeView }) {
+    const tz = useTimeZone();
+    // Newest first: this month, then the ones before it that have anything in them
+    const months = [current.month, ...current.pastMonths];
+    const [picked, setPicked] = useState(0);
+    const at = Math.min(picked, months.length - 1);
+    const month = months[at];
+    const past = at > 0;
+    const { data, isError } = useDowntimeMonth(runnerId, past ? month : null);
+    const shown = past ? data : { start: null, entries: current.entries, balance: current.balance };
+
+    return (
+        <Card className="space-y-3">
+            <div className="flex items-start gap-2">
+                <CardTitle className="mr-auto" help="what's come in and gone out, newest first. DT starts over each month. the arrows go back through earlier months.">
+                    {past ? monthLabel(month) : periodName(month)}
+                </CardTitle>
+                {months.length > 1 && (
+                    <div className="-mt-1 flex shrink-0 items-center">
+                        <Button variant="ghost" size="icon" className="size-8" aria-label="Earlier month" title={at < months.length - 1 ? monthLabel(months[at + 1]) : undefined} disabled={at >= months.length - 1} onClick={() => setPicked(at + 1)}>
+                            <ChevronLeft className="size-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="size-8" aria-label="Later month" title={past ? monthLabel(months[at - 1]) : undefined} disabled={!past} onClick={() => setPicked(at - 1)}>
+                            <ChevronRight className="size-4" />
+                        </Button>
+                    </div>
+                )}
+            </div>
+            {past && isError ? (
+                <Say>couldn't pull that month.</Say>
+            ) : !shown ? (
+                <Say>pulling {monthLabel(month)}...</Say>
+            ) : (
+                <>
+                    {past && (
+                        <div className="space-y-1 border-b-2 border-border pb-3">
+                            {shown.start && <StartLine start={shown.start} past />}
+                            <p className="text-sm text-muted-foreground">
+                                {shown.balance > 0 ? `${shown.balance} DT went unused.` : 'all its DT used.'}
+                            </p>
+                        </div>
+                    )}
+                    {shown.entries.length ? (
+                        <ul className="space-y-2">
+                            {shown.entries.map((e) => (
+                                <li key={e.id} className="live-in flex items-start gap-3 text-sm">
+                                    <span className={e.amount < 0 ? 'w-10 shrink-0 text-right font-display text-destructive' : 'w-10 shrink-0 text-right font-display text-primary'}>{signed(e.amount)}</span>
+                                    <span className="min-w-0 flex-1">
+                                        <span className="break-words">{e.note ?? LOG_LABEL[e.kind]}</span>
+                                        <span className="block text-xs text-muted-foreground">
+                                            {e.note ? `${LOG_LABEL[e.kind]} · ` : ''}
+                                            {new Date(e.at).toLocaleDateString('en-GB', { timeZone: tz })}
+                                        </span>
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <Say>{past ? 'nothing came in or went out.' : 'nothing yet this month.'}</Say>
+                    )}
+                </>
+            )}
+        </Card>
     );
 }
 

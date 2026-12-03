@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NetSummary, NetView } from '@shared/net';
-import type { BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
+import type { DowntimeMonthView, BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
 import { toast } from 'sonner';
 import { forgetSavedData, markOffline, markOnline, waitForLink } from '@/lib/offline';
@@ -199,6 +199,10 @@ export const useBankHistory = (runnerId: string, params: string) =>
 /** The signed in player's runners' open accounts, for picking where money comes from. */
 export const useBankChoices = (enabled = true) => useQuery({ queryKey: ['bank', 'choices'], queryFn: () => api<BankAccountChoice[]>('/api/bank/choices'), enabled });
 /** Admins: money sent to an NPC fixer. */
+/** An earlier month of a runner's downtime, when one is picked. Their player and admins. */
+export const useDowntimeMonth = (runnerId: string, month: string | null) =>
+    useQuery({ queryKey: ['runners', runnerId, 'downtime', month], queryFn: () => api<DowntimeMonthView>(`/api/runners/${runnerId}/downtime/months/${month}`), enabled: !!month });
+
 export const useFixerTakings = (runnerId: string | undefined, enabled: boolean) =>
     useQuery({ queryKey: ['bank', 'takings', runnerId], queryFn: () => api<FixerTakings>(`/api/bank/fixers/${runnerId}/takings`), enabled: enabled && !!runnerId });
 
