@@ -7,7 +7,7 @@ import { DropdownMenu } from 'radix-ui';
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
-import { ChatIcon, KIND_LABEL } from '@/components/chat';
+import { ChatIcon, DeadlineMark, KIND_LABEL } from '@/components/chat';
 import { AttachedCards, MessageBody, profilePath, Stickers, TransferCard, useHandleOf } from '@/components/chat-body';
 import { ExpressionPicker, type Suggestion, SuggestionList, useSuggestions } from '@/components/chat-compose';
 import { CardPicker, type PickedCard, SendMoneyDialog } from '@/components/chat-extras';
@@ -181,7 +181,15 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
             {chat.overseen ? (
                 <Say className="border-t-2 border-primary/40 py-3">admin view: the players' own chat. you can read it and delete messages; they can't see you here.</Say>
             ) : chat.readOnly ? (
-                <Say className="border-t-2 border-primary/40 py-3">{chat.archived ? 'this chat is archived. it stays here to read.' : chat.speakable.length ? 'nobody else here can answer.' : "read-only: none of your characters can speak here."}</Say>
+                <Say className="border-t-2 border-primary/40 py-3">
+                    {chat.kind === 'system'
+                        ? "DEADLINE doesn't take replies."
+                        : chat.archived
+                          ? 'this chat is archived. it stays here to read.'
+                          : chat.speakable.length
+                            ? 'nobody else here can answer.'
+                            : 'read-only: none of your characters can speak here.'}
+                </Say>
             ) : chat.speakable.length ? (
                 <Composer chat={chat} />
             ) : (
@@ -284,7 +292,7 @@ function ChatHeader({ chat, back }: { chat: ChatSummary; back: string }) {
                 <Button variant="ghost" size="icon" title="Who's here" aria-label="Who's here" onClick={() => setPeople(true)}>
                     <Users className="size-4" />
                 </Button>
-                {(chat.kind === 'direct' || chat.kind === 'group') && !chat.overseen && <CloseToggle chat={chat} back={back} />}
+                {(chat.kind === 'direct' || chat.kind === 'group' || chat.kind === 'system') && !chat.overseen && <CloseToggle chat={chat} back={back} />}
             </div>
             <PeopleDialog chat={chat} open={people} onOpenChange={setPeople} />
         </div>
@@ -379,7 +387,9 @@ function PeopleDialog({ chat, open, onOpenChange }: { chat: ChatSummary; open: b
             <DialogContent className="max-w-lg">
                 <DialogTitle>{chat.title}</DialogTitle>
                 <DialogDescription>
-                    {chat.kind === 'crew'
+                    {chat.kind === 'system'
+                        ? "notices from DEADLINE itself, like a fixer's cut. it doesn't take replies."
+                        : chat.kind === 'crew'
                         ? "the crew's chat. it follows the roster."
                         : chat.kind === 'gig'
                           ? "the gig's chat: its runners and fixer, from when the gig starts. it's archived when the gig is done."
@@ -496,18 +506,25 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
     return (
         <div className={cn('group relative flex gap-3 px-1 hover:bg-muted/40', grouped ? 'py-0.5' : 'mt-2 pt-1.5 pb-0.5')}>
             <div className="w-9 shrink-0">
-                {!grouped && (
-                    <Link to={profilePath(who)}>
-                        <RunnerAvatar runner={m.runner} className="size-9 [--cut:6px]" />
-                    </Link>
-                )}
+                {!grouped &&
+                    (m.system ? (
+                        <DeadlineMark className="size-9 [--cut:6px]" />
+                    ) : (
+                        <Link to={profilePath(who)}>
+                            <RunnerAvatar runner={m.runner} className="size-9 [--cut:6px]" />
+                        </Link>
+                    ))}
             </div>
             <div className="min-w-0 flex-1">
                 {!grouped && (
                     <p className="flex items-baseline gap-2">
-                        <Link to={profilePath(who)} className={cn('font-display font-semibold hover:underline', mine ? 'text-primary' : 'text-accent')}>
-                            {m.runner.handle}
-                        </Link>
+                        {m.system ? (
+                            <span className="font-display font-semibold text-primary">{m.runner.handle}</span>
+                        ) : (
+                            <Link to={profilePath(who)} className={cn('font-display font-semibold hover:underline', mine ? 'text-primary' : 'text-accent')}>
+                                {m.runner.handle}
+                            </Link>
+                        )}
                         <span className="text-xs text-muted-foreground" title={new Date(m.createdAt).toLocaleString()}>
                             {shortTime(m.createdAt)}
                         </span>

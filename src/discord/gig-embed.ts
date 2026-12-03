@@ -1,5 +1,5 @@
 import { type APIEmbed, type APIEmbedField, ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, StringSelectMenuBuilder } from 'discord.js';
-import type { Payout } from '../gigs/debrief.service';
+import type { FixerCut, Payout } from '../gigs/debrief.service';
 import { periodName, signed } from '../shared/downtime';
 import { groupSlots, slotCount } from '../shared/slots';
 import { type GigView, payRange, type RunnerCard } from '../shared/schemas';
@@ -208,6 +208,21 @@ export function payoutMessage(gig: GigView, payout: Payout, emoji: EmojiLookup, 
     }
     rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(gigLinks(gig, threadUrl, boardUrl)));
     return { embeds: [embed], components: rows };
+}
+
+/** A player fixer's cut of a completed gig: that it's done and what they got, nothing of anyone else's. */
+export function fixerCutMessage(gig: GigView, fixerCut: FixerCut, emoji: EmojiLookup, boardUrl: string) {
+    const embed = new EmbedBuilder()
+        .setColor(SITE.yellow)
+        .setTitle(`Fixer's cut // ${gig.name}`)
+        .setURL(`${boardUrl}/gigs/${gig.ref}`)
+        .setDescription('Contract closed. The crew got paid, and so do you.')
+        .addFields(
+            { name: 'Fixer', value: fixerCut.handle, inline: true },
+            { name: 'Cut', value: `${fixerCut.percent}%`, inline: true },
+            { name: 'Pay', value: `${money(fixerCut.eb, emoji)}${fixerCut.banked ? `\ninto ${cut(fixerCut.banked, 200)}` : ''}`, inline: true },
+        );
+    return { embeds: [embed], components: [new ActionRowBuilder<ButtonBuilder>().addComponents(boardButton(gig, boardUrl))] };
 }
 
 /** One character's start of the month. */

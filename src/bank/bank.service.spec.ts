@@ -100,7 +100,7 @@ describe('BankService', () => {
         crews = new CrewsService(prisma, members, gigs, notify, library, chats);
         const downtime = new DowntimeService(prisma, notify, { get: () => '' } as never, {} as never, bank);
         hq = new HqService(prisma, crews, downtime, library, notify, bank);
-        debrief = new DebriefService(prisma, gigs, posts, notify, downtime, { get: () => '' } as never, bank);
+        debrief = new DebriefService(prisma, gigs, posts, notify, downtime, { get: () => '' } as never, bank, chats);
         money = new MoneyService(bank, hq, chats, prisma);
         ids = {};
         for (const p of ['a', 'b', 'c']) await addRunner(p, p);
@@ -424,6 +424,65 @@ describe('BankService', () => {
             assert.deepEqual((await history(a, 'a')).entries.map((e) => [e.kind, e.amount, e.note]).slice(0, 1), [['gig', 1250, 'Grab the data']]);
             // b doesn't bank: nothing on their profile
             assert.equal(await prisma.bankEntry.count({ where: { account: { holders: { some: { runnerId: ids.b } } } } }), 0);
+        });
+
+        it("pays a player fixer their cut of everything the crew got, on top, and DEADLINE tells them", async () => {
+            await addRunner('c', 'Mr Hands', 'Fixer');
+            const theirs = await open(c, 'Mr Hands', 'Main', 0);
+            const mine = await open(a, 'a', 'Main', 0);
+            const gig = await gigs.create(admin, gigInput({ fixerRunnerId: ids['Mr Hands'] }));
+            assert.equal((await gigs.view(gig.id, admin)).fixerCutDefault, 10);
+            // Only admins get the usual cut, for the debrief
+            assert.equal((await gigs.view(gig.id, a)).fixerCutDefault, null);
+            await gigs.join('a', gig.id);
+            await gigs.join('b', gig.id);
+            // Per-runner extras don't count toward it
+            await debrief.complete(admin, gig.id, { summary: null, eb: 1000, ip: null, text: null, runners: [{ runnerId: ids.a, eb: 500, ip: null, text: null }], crews: [], fixerCut: 15 });
+            await settle();
+            // 15% of 1,000 each for 2 runners. Nobody's pay came down
+            assert.equal(await balanceOf(theirs), 300);
+            assert.equal(await balanceOf(mine), 1500);
+            assert.deepEqual((await gigs.view(gig.id, c)).fixerCut, { percent: 15, eb: 300 });
+            assert.deepEqual((await gigs.view(gig.id, admin)).fixerCut, { percent: 15, eb: 300 });
+            // The runners don't see what the fixer got
+            assert.equal((await gigs.view(gig.id, a)).fixerCut, null);
+            assert.ok(dms.some((d) => d.kind === 'payouts' && d.users.includes('c')));
+
+            const [notice] = await chats.list(c);
+            assert.equal(notice.kind, 'system');
+            assert.equal(notice.title, 'DEADLINE');
+            assert.equal(notice.readOnly, true);
+            assert.deepEqual(notice.speakable, []);
+            assert.equal(notice.unread, 1);
+            assert.equal(notice.last?.handle, 'DEADLINE');
+            const [message] = (await chats.messages(c, notice.id)).messages;
+            assert.equal(message.system, true);
+            assert.match(message.body, /15% fixer's cut came to 300eb\. Deposited to Main\./);
+            assert.deepEqual(message.cards, [{ kind: 'gig', id: gig.id }]);
+            await assert.rejects(chats.send(c, notice.id, { asRunnerId: ids['Mr Hands'], body: 'thanks', imageIds: [], stickerIds: [] }), /read-only/);
+            // Nobody else's: the other players don't see it
+            assert.deepEqual((await chats.list(a)).map((x) => x.kind), []);
+            // The next notice lands in the same chat
+            await chats.system(ids['Mr Hands'], 'Another one.');
+            assert.equal((await chats.list(c)).length, 1);
+        });
+
+        it("gives no cut to NPC fixers, or when the admin leaves it at nothing", async () => {
+            const npcGig = await gigs.create(admin, gigInput({ fixerRunnerId: ids.npc }));
+            assert.equal((await gigs.view(npcGig.id, admin)).fixerCutDefault, null);
+            await gigs.join('a', npcGig.id);
+            await debrief.complete(admin, npcGig.id, { summary: null, eb: 1000, ip: null, text: null, runners: [], crews: [], fixerCut: 10 });
+            assert.equal((await gigs.view(npcGig.id, admin)).fixerCut, null);
+
+            await addRunner('c', 'Mr Hands', 'Fixer');
+            await prisma.runner.update({ where: { id: ids['Mr Hands'] }, data: { fixerCut: 20 } });
+            const gig = await gigs.create(admin, gigInput({ fixerRunnerId: ids['Mr Hands'] }));
+            assert.equal((await gigs.view(gig.id, admin)).fixerCutDefault, 20);
+            await gigs.join('a', gig.id);
+            await debrief.complete(admin, gig.id, { summary: null, eb: 1000, ip: null, text: null, runners: [], crews: [], fixerCut: null });
+            await settle();
+            assert.equal((await gigs.view(gig.id, admin)).fixerCut, null);
+            assert.deepEqual(await chats.list(c), []);
         });
 
         it('takes donations out of an account, pays withdrawals into one, and rent from one', async () => {

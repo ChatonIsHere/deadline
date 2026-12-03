@@ -50,6 +50,18 @@ export function DebriefCard({ gig }: { gig: GigView }) {
                     </ul>
                 </div>
             )}
+            {gig.fixerCut && (
+                <div>
+                    <p className="mb-1 font-display text-xs tracking-widest text-muted-foreground uppercase">Fixer's cut</p>
+                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span>{gig.fixerName}</span>
+                        <span className="inline-flex items-center gap-1">
+                            +<Money amount={gig.fixerCut.eb} />
+                        </span>
+                        <span className="text-muted-foreground">{gig.fixerCut.percent}% of the crew's pay</span>
+                    </p>
+                </div>
+            )}
         </Card>
     );
 }

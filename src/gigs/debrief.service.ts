@@ -1,6 +1,7 @@
-import { BadRequestException, ForbiddenException, Injectable, Optional } from '@nestjs/common';
-import { BankService } from '../bank/bank.service';
-import { debriefMessages } from '../discord/gig-embed';
+import { BadRequestException, ForbiddenException, Injectable, Logger, Optional } from '@nestjs/common';
+import { BankService, eb } from '../bank/bank.service';
+import { ChatsService } from '../chats/chats.service';
+import { debriefMessages, fixerCutMessage } from '../discord/gig-embed';
 import { config } from '../config';
 import { EmojiService } from '../discord/emoji.service';
 import { GigPostService } from '../discord/gig-post.service';
@@ -11,7 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { DowntimeService } from '../runners/downtime.service';
 import { checkEb, checkIp } from '../limits';
 import { splitPot } from '../shared/pay';
-import type { CompleteInput, GigCrew, GigView, Me } from '../shared/schemas';
+import { type CompleteInput, fixerCutOf, type GigCrew, type GigView, type Me } from '../shared/schemas';
 import { ACTIVE, GigsService, toCard } from './gigs.service';
 
 /** What one runner earned from a gig: the crew's rewards plus any of their own. */
@@ -29,9 +30,25 @@ export interface Payout {
     banked?: string | null;
 }
 
+/** What the player fixer got on top, for their DM and their DEADLINE message. */
+export interface FixerCut {
+    userId: string;
+    runnerId: string;
+    handle: string;
+    percent: number;
+    eb: number;
+    /** The bank account it went into, when they bank */
+    banked: string | null;
+}
+
+/** The debrief as the form sends it. Tests leave the fixer's cut out. */
+export type Debrief = Omit<CompleteInput, 'fixerCut'> & { fixerCut?: CompleteInput['fixerCut'] };
+
 /** Wrapping up a gig: the GM's summary and rewards, payout DMs, and runners rating the fixer. */
 @Injectable()
 export class DebriefService {
+    private readonly logger = new Logger(DebriefService.name);
+
     constructor(
         private readonly prisma: PrismaService,
         private readonly gigs: GigsService,
@@ -40,10 +57,11 @@ export class DebriefService {
         private readonly downtime: DowntimeService,
         private readonly emoji: EmojiService,
         @Optional() private readonly bank?: BankService,
+        @Optional() private readonly chats?: ChatsService,
     ) {}
 
     /** Completes the gig. Everyone in a slot gets the crew rewards, plus their own if given. */
-    async complete(user: Me, id: string, input: CompleteInput): Promise<GigView> {
+    async complete(user: Me, id: string, input: Debrief): Promise<GigView> {
         if (!user.isAdmin) throw new ForbiddenException();
         const gig = await this.gigs.row(id);
         if (!ACTIVE.includes(gig.status)) throw new BadRequestException('Only live gigs can be completed.');
@@ -70,12 +88,28 @@ export class DebriefService {
             oldestFirst.forEach((s, i) => shares.set(s.runnerId!, cuts[i]));
         }
 
+        // A player fixer's cut: a percent of everything the crew is paid, on top of it. NPC fixers' takings aren't kept.
+        const fixer = gig.fixerRunnerId ? await this.prisma.runner.findUnique({ where: { id: gig.fixerRunnerId } }) : null;
+        const crewPay = gig.splitPay ? (input.eb ?? 0) : (input.eb ?? 0) * slots.length;
+        const percent = fixer?.ownerId && input.fixerCut ? input.fixerCut : null;
+        const cut: FixerCut | null =
+            fixer?.ownerId && percent ? { userId: fixer.ownerId, runnerId: fixer.id, handle: fixer.fixerAlias ?? fixer.handle, percent, eb: fixerCutOf(percent, crewPay), banked: null } : null;
+
         const banked = new Map<string, string>();
         const touched = { accounts: [] as string[], crews: [] as string[] };
         const dt = await this.prisma.$transaction(async (tx) => {
             await tx.gig.update({
                 where: { id },
-                data: { status: 'completed', summary: input.summary, rewardEb: gig.splitPay && !slots.length ? null : input.eb, rewardIp: input.ip, rewardHqIp: null, rewardText: input.text },
+                data: {
+                    status: 'completed',
+                    summary: input.summary,
+                    rewardEb: gig.splitPay && !slots.length ? null : input.eb,
+                    rewardIp: input.ip,
+                    rewardHqIp: null,
+                    rewardText: input.text,
+                    fixerCutPercent: cut?.percent ?? null,
+                    fixerCutEb: cut?.eb ?? null,
+                },
             });
             await tx.gigReward.deleteMany({ where: { gigId: id } });
             // Nobody is waiting for a slot on a finished gig
@@ -104,10 +138,19 @@ export class DebriefService {
                     touched.crews.push(...paid.crewIds);
                 }
             }
+            // The fixer's cut goes where their gig pay would, if they bank
+            if (this.bank && cut && cut.eb > 0 && fixer) {
+                const paid = await this.bank.depositGig(tx, fixer, cut.eb, { kind: 'gig', note: `Fixer's cut: ${gig.name}`, gigId: id, byName: user.name, byUserId: user.id });
+                if (paid) {
+                    cut.banked = paid.label;
+                    touched.accounts.push(...paid.accountIds);
+                    touched.crews.push(...paid.crewIds);
+                }
+            }
             return this.downtime.forGig(tx, slots.map((s) => s.runner!), gig.name);
         });
-        if (banked.size && this.bank) {
-            await this.bank.tellHolders(touched.accounts, slots.filter((s) => banked.has(s.runnerId!)).map((s) => s.runner!.ownerId));
+        if ((banked.size || cut?.banked) && this.bank) {
+            await this.bank.tellHolders(touched.accounts, [...slots.filter((s) => banked.has(s.runnerId!)).map((s) => s.runner!.ownerId), cut?.banked ? cut.userId : null]);
             if (touched.crews.length) await this.bank.tellCrews([...new Set(touched.crews)]);
         }
 
@@ -119,7 +162,16 @@ export class DebriefService {
             note: debriefMessages,
             after: (latest) => this.posts.sendPayouts(latest, payouts),
         });
+        if (cut && cut.eb > 0) this.tellFixer(view, cut);
         return this.gigs.view(id, user);
+    }
+
+    /** The player fixer hears what they got: a DM (if they take payout DMs) and a message from DEADLINE. Only their money and that the job's done. */
+    private tellFixer(gig: GigView, cut: FixerCut) {
+        this.notify.fire('payouts', [cut.userId], () => Promise.resolve(fixerCutMessage(gig, cut, this.emoji.get, config.PUBLIC_URL)));
+        const where = cut.banked ? ` Deposited to ${cut.banked}.` : '';
+        const body = `Contract closed: **${gig.name}**. Your ${cut.percent}% fixer's cut came to ${eb(cut.eb)}.${where}`;
+        void this.chats?.system(cut.runnerId, body, [{ kind: 'gig', id: gig.id }]).catch((err) => this.logger.error(`Couldn't tell ${cut.handle} about their cut: ${err}`));
     }
 
     /** The crews that were on a gig, for the debrief to give HQ IP to. Admins only. */

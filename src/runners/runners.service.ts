@@ -11,7 +11,7 @@ import { canLogIn, canSeeGig } from '../shared/permissions';
 import { CREW_LIVING, type CrewHomeChoice, CUSTOM_LIVING, hasLiving, LIVING } from '../shared/downtime';
 import { config } from '../config';
 import { checkCount } from '../limits';
-import { FIXER_ROLE, type FixerSummary, type GigLink, type Me, type Rating, type RetireInput, type RunnerCard, type Review, type RunnerInput, type RunnerSummary, type RunnerView } from '../shared/schemas';
+import { DEFAULT_FIXER_CUT, FIXER_ROLE, type FixerSummary, type GigLink, type Me, type Rating, type RetireInput, type RunnerCard, type Review, type RunnerInput, type RunnerSummary, type RunnerView } from '../shared/schemas';
 import { gigRef, isFreeSlugWord, isUuid, toSlug } from '../shared/slug';
 import { DowntimeService } from './downtime.service';
 
@@ -121,7 +121,16 @@ export class RunnersService {
             reviews: isFixer ? await this.reviews(id) : [],
             downtime: r.ownerId && this.canManage(user, r) ? await this.downtime.view(r) : null,
             humanity: r.ownerId && this.canManage(user, r) ? await this.downtime.humanityView(r) : null,
+            fixerCut: user.isAdmin && r.ownerId && isFixer ? (r.fixerCut ?? DEFAULT_FIXER_CUT) : null,
         };
+    }
+
+    /** Admins: a player fixer's usual cut of their completed gigs, which the debrief starts from. */
+    async setFixerCut(user: Me, id: string, percent: number) {
+        if (!user.isAdmin) throw new ForbiddenException();
+        const r = await this.row(id);
+        if (!r.ownerId || !this.isFixer(r)) throw new BadRequestException(`${r.handle} isn't a player fixer.`);
+        await this.prisma.runner.update({ where: { id }, data: { fixerCut: percent } });
     }
 
     /**

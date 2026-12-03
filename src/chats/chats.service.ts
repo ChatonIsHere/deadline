@@ -52,7 +52,15 @@ export type Actor = Pick<Me, 'id' | 'isAdmin'> & { name?: string };
 export type SendInput = Omit<ChatMessageInput, 'cards' | 'transfer'> & { cards?: ChatCardRef[]; transfer?: TransferInput | null };
 
 /** Chats a player can close (hide from their list) */
-const CLOSABLE = ['direct', 'group'];
+const CLOSABLE = ['direct', 'group', 'system'];
+
+/** Who messages from DEADLINE itself are from: no character, so none of a character's links. */
+export const DEADLINE_SENDER = { id: 'deadline', slug: '', handle: 'DEADLINE', imageId: null, isNpc: false } as const;
+/** sentBy on DEADLINE's own messages: nobody's Discord ID, so they're unread for everyone. */
+export const DEADLINE_USER = 'deadline';
+
+/** Who sent a message, by name: their character, or DEADLINE. */
+export const senderHandle = (m: { runner: Pick<Runner, 'handle'> | null }) => m.runner?.handle ?? DEADLINE_SENDER.handle;
 
 /**
  * What the Discord side does when a chat changes. ChatRelayService registers itself here, so
@@ -73,7 +81,8 @@ const isNpc = (r: Pick<Runner, 'ownerId'>) => !r.ownerId;
 
 /** A chat nobody can send to: archived (gig over, crew gone), or fewer than two characters still active. */
 export function isReadOnly(chat: ChatRow): boolean {
-    if (chat.archivedAt) return true;
+    // DEADLINE's notices take no replies, like texts from a short code
+    if (chat.kind === 'system' || chat.archivedAt) return true;
     // The crew or gig it followed is gone
     if ((chat.kind === 'crew' && !chat.crewId) || (chat.kind === 'gig' && !chat.gigId)) return true;
     return chat.members.filter((m) => m.runner.status === 'active').length < 2;
@@ -127,7 +136,8 @@ export const toChatRunner = (r: Runner): ChatRunner => ({
 export const toMessageView = (m: MessageRow): ChatMessageView => ({
     id: m.id,
     chatId: m.chatId,
-    runner: { id: m.runner.id, slug: m.runner.slug, handle: m.runner.handle, imageId: m.runner.imageId, isNpc: isNpc(m.runner) },
+    runner: m.runner ? { id: m.runner.id, slug: m.runner.slug, handle: m.runner.handle, imageId: m.runner.imageId, isNpc: isNpc(m.runner) } : DEADLINE_SENDER,
+    system: !m.runner,
     sentBy: m.sentBy,
     body: m.deletedAt ? '' : m.body,
     imageIds: m.deletedAt ? [] : m.images.map((i) => i.imageId),
@@ -135,7 +145,7 @@ export const toMessageView = (m: MessageRow): ChatMessageView => ({
     cards: m.deletedAt ? [] : cardsOf(m.cards),
     // Money that moved stays on the record, even if the words go
     transfer: m.transfer
-        ? { amount: m.transfer.amount, note: m.transfer.note, to: m.transfer.to, tracked: !!m.transfer.fromAccountId || isNpc(m.runner), deposited: !!m.transfer.toAccountId }
+        ? { amount: m.transfer.amount, note: m.transfer.note, to: m.transfer.to, tracked: !!m.transfer.fromAccountId || !m.runner || isNpc(m.runner), deposited: !!m.transfer.toAccountId }
         : null,
     createdAt: m.createdAt.getTime(),
     editedAt: m.editedAt?.getTime() ?? null,
@@ -416,7 +426,38 @@ export class ChatsService {
         const latest = as.ownerId !== user.id && !chat.staff.some((s) => s.userId === user.id) ? await this.row(chatId) : chat;
         const title = this.title(latest, user);
         this.live.toUsers(await this.audience(latest), 'chat', { chatId, message: view, title } satisfies ChatEvent);
-        this.background(`post message ${message.id}`, () => this.relay?.posted(latest, message, quiet));
+        this.background(`post message ${message.id}`, () => this.relayed(latest)?.posted(latest, message, quiet));
+        this.background('push', () => this.notify(latest, message, title));
+        return view;
+    }
+
+    /**
+     * A notice from DEADLINE itself to one character, in their DEADLINE chat (made the first
+     * time). Nobody can reply. It shows on the web and as a push; Discord gets its own DM.
+     */
+    async system(runnerId: string, body: string, cards: ChatCardRef[] = []): Promise<ChatMessageView> {
+        const directKey = `deadline:${runnerId}`;
+        let chat = await this.prisma.chat.findUnique({ where: { directKey }, include: CHAT_INCLUDE });
+        if (!chat) {
+            try {
+                chat = await this.prisma.chat.create({ data: { kind: 'system', directKey, members: { create: [{ runnerId }] } }, include: CHAT_INCLUDE });
+            } catch (err) {
+                // Two notices at once
+                if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err;
+                chat = await this.prisma.chat.findUniqueOrThrow({ where: { directKey }, include: CHAT_INCLUDE });
+            }
+        }
+        const chatId = chat.id;
+        const message = await this.prisma.$transaction(async (tx) => {
+            const m = await tx.chatMessage.create({ data: { chatId, runnerId: null, sentBy: DEADLINE_USER, body, cards: dedupeCards(cards) as unknown as Prisma.InputJsonValue } });
+            await tx.chat.update({ where: { id: chatId }, data: { lastMessageAt: m.createdAt } });
+            await tx.chatHidden.deleteMany({ where: { chatId } });
+            return tx.chatMessage.findUniqueOrThrow({ where: { id: m.id }, include: MESSAGE_INCLUDE });
+        });
+        const view = toMessageView(message);
+        const latest = await this.row(chatId);
+        const title = this.title(latest, { id: DEADLINE_USER, isAdmin: false });
+        this.live.toUsers(await this.audience(latest), 'chat', { chatId, message: view, title } satisfies ChatEvent);
         this.background('push', () => this.notify(latest, message, title));
         return view;
     }
@@ -446,7 +487,7 @@ export class ChatsService {
         const updated = await this.prisma.$transaction(async (tx) => {
             if (note && message.transfer && note !== message.transfer.note) {
                 await tx.bankTransfer.update({ where: { id: message.transfer.id }, data: { note } });
-                const from = message.runner.handle;
+                const from = senderHandle(message);
                 const to = message.transfer.to.handle;
                 await tx.bankEntry.updateMany({ where: { transferId: message.transfer.id, kind: 'transferOut' }, data: { note: `To ${to}: ${note}` } });
                 await tx.bankEntry.updateMany({ where: { transferId: message.transfer.id, kind: 'transferIn' }, data: { note: `From ${from}: ${note}` } });
@@ -455,7 +496,7 @@ export class ChatsService {
         });
         const view = toMessageView(updated);
         this.live.toUsers(await this.audience(chat), 'chat', { chatId, message: view } satisfies ChatEvent);
-        this.background(`edit message ${messageId}`, () => this.relay?.edited(chat, updated));
+        this.background(`edit message ${messageId}`, () => this.relayed(chat)?.edited(chat, updated));
         return view;
     }
 
@@ -488,7 +529,7 @@ export class ChatsService {
         if (imageIds.length) await this.library.refreshUsage(imageIds);
         const view = toMessageView(updated);
         this.live.toUsers(await this.audience(chat), 'chat', { chatId, message: view } satisfies ChatEvent);
-        this.background(`delete message ${messageId}`, () => this.relay?.removed(chat, message));
+        this.background(`delete message ${messageId}`, () => this.relayed(chat)?.removed(chat, message));
         return view;
     }
 
@@ -662,6 +703,7 @@ export class ChatsService {
 
     /** What the chat is called, from someone's side: its name, the crew or gig, or the other characters. */
     title(chat: ChatRow, user: Actor): string {
+        if (chat.kind === 'system') return DEADLINE_SENDER.handle;
         if (chat.kind === 'crew') return chat.crew?.name ?? chat.name ?? 'Crew';
         if (chat.kind === 'gig') return chat.gig?.name ?? chat.name ?? 'Gig';
         if (chat.name) return chat.name;
@@ -746,7 +788,7 @@ export class ChatsService {
             const people = new Set([...(await this.audience(chat)), ...(before ? await this.audience(before) : [])]);
             this.live.toUsers(people, 'chat', { chatId: chat.id } satisfies ChatEvent);
         });
-        this.background(`update chat ${chat.id}`, () => this.relay?.changed(chat));
+        this.background(`update chat ${chat.id}`, () => this.relayed(chat)?.changed(chat));
     }
 
     /** Push to those who turned it on for this chat, can still see it, didn't send it and aren't looking at it. */
@@ -760,7 +802,7 @@ export class ChatsService {
             if (me && canSee(me, chat)) userIds.push(userId);
         }
         const body = previewOf({ ...message, stickers: stickersOf(message.stickers), cards: cardsOf(message.cards) }, await this.handles(message.body, chat));
-        await this.push.notify(userIds, { title, body: `${message.runner.handle}: ${body}`, url: `/messages/${chat.id}`, tag: `chat-${chat.id}` });
+        await this.push.notify(userIds, { title, body: `${senderHandle(message)}: ${body}`, url: `/messages/${chat.id}`, tag: `chat-${chat.id}` });
     }
 
     /** Handles for the characters a message mentions: the chat's from what's loaded, anyone else's looked up. */
@@ -769,6 +811,11 @@ export class ChatsService {
         const missing = mentionedIds(body).filter((id) => !map.has(id));
         if (missing.length) for (const r of await this.prisma.runner.findMany({ where: { id: { in: missing } }, select: { id: true, handle: true } })) map.set(r.id, r.handle);
         return (id) => map.get(id);
+    }
+
+    /** The Discord side, for chats that have a thread. DEADLINE's notices stay on the web (their Discord copy is a DM). */
+    private relayed(chat: ChatRow): ChatRelay | null {
+        return chat.kind === 'system' ? null : this.relay;
     }
 
     private background(what: string, fn: () => Promise<unknown> | undefined) {
@@ -784,9 +831,9 @@ export class ChatsService {
             this.prisma.$queryRaw<
                 { chat_id: string; handle: string; body: string; stickers: Prisma.JsonValue; cards: Prisma.JsonValue; deleted_at: Date | null; created_at: Date; images: number; amount: number | null; note: string | null }[]
             >`
-                SELECT DISTINCT ON (m.chat_id) m.chat_id, r.handle, m.body, m.stickers, m.cards, m.deleted_at, m.created_at, t.amount, t.note,
+                SELECT DISTINCT ON (m.chat_id) m.chat_id, COALESCE(r.handle, ${DEADLINE_SENDER.handle}) AS handle, m.body, m.stickers, m.cards, m.deleted_at, m.created_at, t.amount, t.note,
                     (SELECT count(*)::int FROM chat_message_images i WHERE i.message_id = m.id) AS images
-                FROM chat_messages m JOIN runners r ON r.id = m.runner_id LEFT JOIN bank_transfers t ON t.chat_message_id = m.id
+                FROM chat_messages m LEFT JOIN runners r ON r.id = m.runner_id LEFT JOIN bank_transfers t ON t.chat_message_id = m.id
                 WHERE m.chat_id = ANY(${ids}::uuid[])
                 ORDER BY m.chat_id, m.created_at DESC, m.id DESC`,
             this.prisma.$queryRaw<{ chat_id: string; count: number }[]>`

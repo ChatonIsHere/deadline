@@ -119,6 +119,18 @@ export type StatusInput = z.infer<typeof statusInput>;
  * An admin wrapping up a gig. Crew rewards go to everyone on it, runner rewards on top. HQ IP
  * goes to the crews that were there (see GigCrew), into each crew's pool.
  */
+/** A player fixer's cut of their completed gigs when an admin hasn't set one: percent of the crew's pay. */
+export const DEFAULT_FIXER_CUT = 10;
+
+/**
+ * A player fixer's cut, in whole percent of everything the crew is paid (pay each × runners, or
+ * the pot). Per-runner extras don't count. It's on top: nobody's pay comes down for it.
+ */
+export const fixerCutOf = (percent: number, crewPay: number) => Math.round((crewPay * percent) / 100);
+
+export const fixerCutInput = z.object({ percent: z.number().int().min(0).max(100) });
+export type FixerCutInput = z.infer<typeof fixerCutInput>;
+
 export const completeInput = z.object({
     summary: optionalText(2000),
     eb: optionalAmount,
@@ -126,6 +138,8 @@ export const completeInput = z.object({
     text: optionalText(200),
     runners: z.array(z.object({ runnerId: id, eb: optionalAmount, ip: optionalAmount, text: optionalText(200) })),
     crews: z.array(z.object({ crewId: id, hqIp: z.number().int().min(1).max(MAX_AMOUNT) })).default([]),
+    /** A player fixer's cut, in percent (see fixerCutOf). Left out: nothing. Ignored for NPC fixers. */
+    fixerCut: z.number().int().min(0).max(100).nullable().default(null),
 });
 export type CompleteInput = z.infer<typeof completeInput>;
 
@@ -510,6 +524,8 @@ export interface RunnerView extends RunnerSummary {
     downtime: DowntimeView | null;
     /** Their Humanity. Only for their player and admins, like downtime. */
     humanity: HumanityView | null;
+    /** Player fixers, for admins only: their usual cut of a completed gig, in percent. */
+    fixerCut: number | null;
 }
 
 export interface DowntimeView extends LivingChoice {
@@ -632,6 +648,10 @@ export interface GigView {
     canRate: boolean;
     /** The signed in player's rating of the fixer for this gig. */
     myRating: { stars: number; comment: string | null } | null;
+    /** Admins, on a live gig with a player fixer: the fixer's usual cut in percent, for the debrief. Null otherwise. */
+    fixerCutDefault: number | null;
+    /** Once completed, what the player fixer got on top. Only for admins and the fixer's player. */
+    fixerCut: { percent: number; eb: number } | null;
 }
 
 export interface Option {
@@ -1149,7 +1169,8 @@ export const objectivesRevealed = (status: GigStatus) => status === 'closed' || 
 
 // Chats
 
-export const CHAT_KINDS = ['direct', 'group', 'crew', 'gig'] as const;
+/** system: notices from DEADLINE itself to one character, which nobody can reply to */
+export const CHAT_KINDS = ['direct', 'group', 'crew', 'gig', 'system'] as const;
 export type ChatKind = (typeof CHAT_KINDS)[number];
 /** Discord's limit on a message */
 export const MAX_MESSAGE = 2000;
@@ -1253,6 +1274,8 @@ export interface ChatMessageView {
     id: string;
     chatId: string;
     runner: { id: string; slug: string; handle: string; imageId: string | null; isNpc: boolean };
+    /** From DEADLINE itself, not a character: `runner` is only a name to show */
+    system: boolean;
     /** Who wrote it: the player, or the admin speaking as an NPC or fixer */
     sentBy: string;
     /** Text, with custom emoji, character mentions and links in it (shared/chat-text.ts) */

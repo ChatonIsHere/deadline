@@ -20,7 +20,7 @@ import {
 } from 'necord';
 import { BankService, eb } from '../bank/bank.service';
 import { CacheService } from '../cache/cache.service';
-import { type Actor, ChatsService, speakable } from '../chats/chats.service';
+import { type Actor, ChatsService, senderHandle, speakable } from '../chats/chats.service';
 import { config } from '../config';
 import { decodeText } from '../shared/chat-text';
 import { MAX_BANK_AMOUNT, MAX_BANK_NOTE, MAX_CHAT_NAME, MAX_MESSAGE } from '../shared/schemas';
@@ -278,7 +278,7 @@ export class ChatInteractions {
         const body = new TextInputBuilder().setCustomId('body').setStyle(TextInputStyle.Paragraph).setRequired(!message.transfer).setMaxLength(MAX_MESSAGE).setValue(typed.slice(0, MAX_MESSAGE));
         const modal = new ModalBuilder()
             .setCustomId(`chat/edit/${message.id}`)
-            .setTitle(`Edit ${message.runner.handle}'s message`.slice(0, 45))
+            .setTitle(`Edit ${senderHandle(message)}'s message`.slice(0, 45))
             .addLabelComponents(new LabelBuilder().setLabel('Message').setTextInputComponent(body));
         await interaction.showModal(modal);
     }

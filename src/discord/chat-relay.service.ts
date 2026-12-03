@@ -19,7 +19,7 @@ import { Context, type ContextOf, On, Once } from 'necord';
 import { CacheService } from '../cache/cache.service';
 import { config } from '../config';
 import { eb } from '../bank/bank.service';
-import { type Actor, cardsOf, type ChatRelay, type ChatRow, ChatsService, type MessageRow, speakable, stickersOf } from '../chats/chats.service';
+import { type Actor, cardsOf, type ChatRelay, type ChatRow, ChatsService, type MessageRow, senderHandle, speakable, stickersOf } from '../chats/chats.service';
 import { LibraryService } from '../library/library.service';
 import { LinkPreviewService } from '../link-preview/link-preview.service';
 import { LiveService } from '../live/live.service';
@@ -305,8 +305,8 @@ export class ChatRelayService implements ChatRelay {
             const words = [content, ...stickers.names.map((n) => `*${n}*`)].filter(Boolean).join('\n');
             const sent = await webhook.send({
                 threadId: thread.id,
-                username: hookName(message.runner.handle),
-                avatarURL: message.runner.imageId ? this.storage.url(thumbFile(message.runner.imageId)) : undefined,
+                username: hookName(senderHandle(message)),
+                avatarURL: message.runner?.imageId ? this.storage.url(thumbFile(message.runner.imageId)) : undefined,
                 content: words || undefined,
                 embeds,
                 files: [...files, ...stickers.files],

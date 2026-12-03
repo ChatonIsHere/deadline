@@ -1,4 +1,5 @@
 import type { GigStatus, Review } from '@shared/schemas';
+import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { ArtGallery } from '@/components/art';
 import { MessageButton } from '@/components/chat';
@@ -7,6 +8,7 @@ import { Markdown } from '@/components/markdown';
 import { RatingLine, RunnerAvatar, RunnerChip, Stars } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
+import { Input, Label } from '@/components/ui/input';
 import { api, useAction, useFixerTakings, useRunner, useUser } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
@@ -128,7 +130,39 @@ export function FixerPage() {
                 </div>
             </div>
             {me.isAdmin && !fixer.ownerId && <Takings runnerId={fixer.id} name={fixer.fixerName} />}
+            {fixer.fixerCut !== null && <FixerCutSetting runnerId={fixer.id} name={fixer.fixerName} percent={fixer.fixerCut} />}
         </div>
+    );
+}
+
+/** Admins: a player fixer's usual cut of their completed gigs, which the debrief starts from. */
+function FixerCutSetting({ runnerId, name, percent }: { runnerId: string; name: string; percent: number }) {
+    const [value, setValue] = useState(String(percent));
+    const save = useAction((p: number) => api(`/api/runners/${runnerId}/fixer-cut`, 'PUT', { percent: p }), "fixer's cut saved.");
+    const n = Number(value);
+    const valid = value.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= 100;
+    return (
+        <Card className="max-w-2xl space-y-3">
+            <CardTitle help="only admins see this. when one of their gigs is completed, they get this percent of everything the crew is paid, on top. you can change it for one gig when you complete it.">Fixer's cut</CardTitle>
+            <form
+                className="flex flex-wrap items-end gap-3"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    if (valid) save.mutate(n);
+                }}
+            >
+                <div className="w-28">
+                    <Label htmlFor="fixer-cut">{name}'s usual cut</Label>
+                    <div className="relative">
+                        <Input id="fixer-cut" type="number" min={0} max={100} className="pr-7" value={value} onChange={(e) => setValue(e.target.value)} />
+                        <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground">%</span>
+                    </div>
+                </div>
+                <Button type="submit" variant="outline" disabled={!valid || n === percent || save.isPending}>
+                    Save
+                </Button>
+            </form>
+        </Card>
     );
 }
 

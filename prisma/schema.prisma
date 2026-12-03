@@ -269,6 +269,8 @@ model Runner {
   officeLocation     String?      @map("office_location")
   specialties        String?
   contact            String?
+  /// A player fixer's usual cut of their completed gigs, in percent of the crew's pay. Null is the default (DEFAULT_FIXER_CUT). Admins set it.
+  fixerCut           Int?         @map("fixer_cut")
   status             RunnerStatus @default(active)
   /// When they retired or died
   retiredAt          DateTime?    @map("retired_at") @db.Timestamptz(3)
@@ -351,6 +353,9 @@ model Gig {
   rewardIp           Int?      @map("reward_ip")
   rewardHqIp         Int?      @map("reward_hq_ip")
   rewardText         String?   @map("reward_text")
+  /// A player fixer's cut, on top of the crew's pay: the percent the admin gave and what it came to
+  fixerCutPercent    Int?      @map("fixer_cut_percent")
+  fixerCutEb         Int?      @map("fixer_cut_eb")
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   fixerRunner Runner?        @relation(fields: [fixerRunnerId], references: [id], onDelete: SetNull)
@@ -868,6 +873,8 @@ enum ChatKind {
   group
   crew
   gig
+  /// From DEADLINE itself to one character: notices like a fixer's cut. Nobody can reply.
+  system
 
   @@map("chat_kind")
 }
@@ -880,7 +887,7 @@ model Chat {
   name          String?
   crewId        String?   @unique @map("crew_id") @db.Uuid
   gigId         String?   @unique @map("gig_id") @db.Uuid
-  /// Direct chats: the two runner IDs, sorted, joined with a colon. One chat per pair.
+  /// Direct chats: the two runner IDs, sorted, joined with a colon. One chat per pair. DEADLINE chats: "deadline:" and the runner ID.
   directKey     String?   @unique @map("direct_key")
   /// The private thread in the DM channel
   threadId      String?   @unique @map("thread_id")
@@ -945,8 +952,8 @@ model ChatStaff {
 model ChatMessage {
   id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   chatId           String    @map("chat_id") @db.Uuid
-  /// The character it's from
-  runnerId         String    @map("runner_id") @db.Uuid
+  /// The character it's from. Empty for messages from DEADLINE itself (system chats).
+  runnerId         String?   @map("runner_id") @db.Uuid
   /// Who wrote it: the runner's player, or an admin speaking as an NPC or fixer
   sentBy           String    @map("sent_by")
   body             String
@@ -962,7 +969,7 @@ model ChatMessage {
   discordMessageId String?   @unique @map("discord_message_id")
 
   chat     Chat               @relation(fields: [chatId], references: [id], onDelete: Cascade)
-  runner   Runner             @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  runner   Runner?            @relation(fields: [runnerId], references: [id], onDelete: Cascade)
   images   ChatMessageImage[]
   transfer BankTransfer?
 

@@ -12,7 +12,7 @@ import { LibraryService } from '../library/library.service';
 import { stringList } from '../prisma/json';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { canCreateGig, canDeleteGig, canEditGig, canSeeGig, NEXT_STATUSES } from '../shared/permissions';
-import { type GigDraftInput, gigInput, type GigInput, type GigStatus, type GigView, LIVE_STATUSES, type Me, type MySignups, objectivesRevealed, type RunnerCard, type RunnerState } from '../shared/schemas';
+import { DEFAULT_FIXER_CUT, type GigDraftInput, isLive, gigInput, type GigInput, type GigStatus, type GigView, LIVE_STATUSES, type Me, type MySignups, objectivesRevealed, type RunnerCard, type RunnerState } from '../shared/schemas';
 import { gigRef, gigRefPrefix, isUuid } from '../shared/slug';
 import { SettingsService } from '../settings/settings.service';
 import { checkCount, checkEb, until } from '../limits';
@@ -985,6 +985,11 @@ export class GigsService {
             crewHqIp: done ? gig.crewHq.map((e) => ({ crew: { id: e.crew.id, slug: e.crew.slug, name: e.crew.name, imageId: e.crew.imageId }, hqIp: e.amount })) : [],
             canRate: done && !!gig.fixerRunnerId && !!userId && gig.slots.some((s) => s.userId === userId),
             myRating: rating ? { stars: rating.stars, comment: rating.comment } : null,
+            fixerCutDefault: typeof viewer === 'object' && viewer.isAdmin && isLive(gig.status) && fixer?.ownerId ? (fixer.fixerCut ?? DEFAULT_FIXER_CUT) : null,
+            fixerCut:
+                done && gig.fixerCutPercent !== null && gig.fixerCutEb !== null && typeof viewer === 'object' && (viewer.isAdmin || viewer.id === gig.fixerId)
+                    ? { percent: gig.fixerCutPercent, eb: gig.fixerCutEb }
+                    : null,
         };
     }
 

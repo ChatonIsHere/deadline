@@ -19,8 +19,18 @@ import { cn } from '@/lib/utils';
 
 export const chatPath = (id: string) => `/messages/${id}`;
 
-/** A chat's picture: the crew's logo, the gig's picture, the other character's in a direct chat, or a mark for groups. */
+/** DEADLINE's own mark, for its messages and its chat. */
+export function DeadlineMark({ className }: { className?: string }) {
+    return (
+        <span className={cn('cut grid size-6 shrink-0 place-items-center bg-muted [--cut:4px]', className)}>
+            <img src="/logo.svg" alt="" className="size-[65%]" />
+        </span>
+    );
+}
+
+/** A chat's picture: the crew's logo, the gig's picture, the other character's in a direct chat, a mark for groups, DEADLINE's for its own. */
 export function ChatIcon({ chat, className }: { chat: Pick<ChatSummary, 'kind' | 'title' | 'imageId'>; className?: string }) {
+    if (chat.kind === 'system') return <DeadlineMark className={className} />;
     if (!chat.imageId && (chat.kind === 'crew' || chat.kind === 'gig')) {
         return (
             <span className={cn('cut grid size-6 shrink-0 place-items-center bg-muted [--cut:4px]', className)}>
@@ -35,7 +45,7 @@ export function ChatIcon({ chat, className }: { chat: Pick<ChatSummary, 'kind' |
 }
 
 /** What kind of chat it is, in a word. */
-export const KIND_LABEL: Record<ChatSummary['kind'], string> = { direct: 'direct', group: 'group', crew: 'crew', gig: 'gig' };
+export const KIND_LABEL: Record<ChatSummary['kind'], string> = { direct: 'direct', group: 'group', crew: 'crew', gig: 'gig', system: 'system' };
 
 /** Unread messages across your chats, for the Messages channel's badge. */
 export function useUnreadCount(): number {

@@ -223,6 +223,8 @@ Optional, per runner: a runner opts in by opening its first bank account, from *
 
 Admins complete a gig with a debrief: a summary, rewards for the whole crew (eb, IP, HQ IP, other) and extras for single runners (eb, IP, HQ IP, other). Each runner's player gets a DM with their payout and, if the fixer is a character, a menu to rate them from one to five stars. Picking stars saves them and opens a box for an optional note (300 characters). They can also rate, and change it, on the gig page. Anyone who had a runner on the gig can rate, including the fixer's own player if they went as a runner. The fixer's profile shows the average and the latest five ratings with their notes. Finished gigs can't be edited.
 
+A player fixer gets a cut of their completed gigs: a percent of everything the crew was paid (pay each times the runners, or the whole pot), on top, so nobody's pay comes down. Per-runner extras don't count. The debrief starts the box at the fixer's usual cut, 10% unless an admin set another on their fixer profile. It goes into their bank like gig pay. They get a DM with only their cut and that the job's done, and a message from DEADLINE: notices from DEADLINE itself come in a chat of their own that nobody can reply to, on the web only. The gig page shows the cut to admins and the fixer's player.
+
 ## The app: install, boot screen and offline
 
 The board installs as an app (Chrome, Edge and Android offer it; on iPhone it's Share, then Add to Home Screen). The **Me** page has the button, or the iPhone steps, and shows how much this device has saved, with a button to clear it. Long-pressing the installed icon offers Gigs, Messages and Runners.

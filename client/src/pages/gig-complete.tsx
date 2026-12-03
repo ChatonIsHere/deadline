@@ -1,6 +1,6 @@
 import { splitPot } from '@shared/pay';
 import { slotCount } from '@shared/slots';
-import { completeInput, type CompleteInput, type GigCrew, type GigView, isLive } from '@shared/schemas';
+import { completeInput, type CompleteInput, fixerCutOf, type GigCrew, type GigView, isLive } from '@shared/schemas';
 import { CalendarClock, Minus, Plus } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -64,12 +64,16 @@ function DebriefForm({ gig }: { gig: GigView }) {
     const [extra, setExtra] = useDraft<Record<string, Amounts>>('extra', {});
     // HQ IP by crew
     const [hq, setHq] = useDraft<Record<string, string>>('hq', {});
+    // A player fixer's cut, in percent: their usual one to start with
+    const [cut, setCut] = useDraft('fixer-cut', gig.fixerCutDefault === null ? '' : String(gig.fixerCutDefault));
     const [error, setError] = useState('');
-    useUnsavedForm({ summary, done, crew, extra, hq });
+    useUnsavedForm({ summary, done, crew, extra, hq, cut });
 
     const fromObjectives = objectivesPay(gig, done);
     const bonus = num(crew.bonus);
     const pay = fromObjectives + (bonus && bonus > 0 ? bonus : 0);
+    // Everything the crew is paid, which the fixer's cut is a percent of
+    const crewPay = gig.splitPay ? pay : pay * runners.length;
 
     const complete = useAction((input: CompleteInput) => api(`/api/gigs/${gig.id}/complete`, 'POST', input), 'job done. payouts sent.', () => navigate(`/gigs/${gig.ref}`));
 
@@ -79,6 +83,11 @@ function DebriefForm({ gig }: { gig: GigView }) {
             setError('The bonus needs to be a whole number of eddies.');
             return;
         }
+        const percent = gig.fixerCutDefault === null ? null : num(cut);
+        if (percent !== null && (!Number.isInteger(percent) || percent < 0 || percent > 100)) {
+            setError("The fixer's cut needs to be a whole percent, 0 to 100.");
+            return;
+        }
         const result = completeInput.safeParse({
             summary: summary.trim() || null,
             eb: pay || null,
@@ -86,6 +95,7 @@ function DebriefForm({ gig }: { gig: GigView }) {
             text: crew.text,
             runners: Object.entries(extra).map(([runnerId, a]) => ({ runnerId, eb: num(a.eb), ip: num(a.ip), text: a.text })),
             crews: Object.entries(hq).flatMap(([crewId, v]) => (num(v) ? [{ crewId, hqIp: num(v)! }] : [])),
+            fixerCut: percent || null,
         });
         if (!result.success) {
             setError(firstIssue(result.error));
@@ -164,6 +174,8 @@ function DebriefForm({ gig }: { gig: GigView }) {
 
                     <CrewHq gigId={gig.id} value={hq} onChange={setHq} />
 
+                    {gig.fixerCutDefault !== null && <FixerCut name={gig.fixerName} value={cut} onChange={setCut} crewPay={crewPay} />}
+
                     {error && <p className="text-destructive">{error}</p>}
                     <Button type="submit" className="w-full" disabled={complete.isPending}>
                         Complete the gig
@@ -171,6 +183,33 @@ function DebriefForm({ gig }: { gig: GigView }) {
                 </div>
             </div>
         </form>
+    );
+}
+
+/**
+ * A player fixer's cut: a percent of everything the crew is paid, on top (nobody's pay comes
+ * down). Starts at their usual cut, set on their fixer profile.
+ */
+function FixerCut({ name, value, onChange, crewPay }: { name: string; value: string; onChange: (value: string) => void; crewPay: number }) {
+    const percent = num(value);
+    const valid = percent !== null && Number.isInteger(percent) && percent >= 0 && percent <= 100;
+    return (
+        <Card className="space-y-3">
+            <CardTitle help="a player fixer gets a cut of the job: a percent of everything the crew is paid, on top. nobody's pay comes down for it. they get a DM and a message from DEADLINE with their cut.">Fixer's cut</CardTitle>
+            <div className="flex items-end gap-3">
+                <div className="w-24 shrink-0">
+                    <Label htmlFor="fixer-cut">{name}</Label>
+                    <div className="relative">
+                        <Input id="fixer-cut" type="number" min={0} max={100} className="pr-7" value={value} onChange={(e) => onChange(e.target.value)} />
+                        <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground">%</span>
+                    </div>
+                </div>
+                <p className="flex h-9 flex-1 items-center justify-end gap-2 text-sm text-muted-foreground">
+                    of <Money amount={crewPay} /> =
+                    <Money amount={valid ? fixerCutOf(percent, crewPay) : 0} className="text-lg text-foreground" />
+                </p>
+            </div>
+        </Card>
     );
 }
 
