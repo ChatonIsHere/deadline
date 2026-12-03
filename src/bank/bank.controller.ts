@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import {
@@ -8,10 +8,11 @@ import {
     type BankHistoryQuery,
     bankInviteInput,
     bankMoveInput,
+    bankRolesInput,
+    type BankRolesInput,
     type BankMoveInput,
     bankSendInput,
     type BankSendInput,
-    billsInput,
     goalInput,
     holderInput,
     type Me,
@@ -69,6 +70,12 @@ export class BankController {
         return this.money.send(user, id, body);
     }
 
+    /** Which account is primary and which pays the bills, from the bottom of Manage accounts. */
+    @Put('runners/:runnerId/roles')
+    roles(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Body(new ZodPipe(bankRolesInput)) body: BankRolesInput) {
+        return this.bank.setRoles(user, id, body);
+    }
+
     /** Where the runner's gig pay goes besides their primary account. */
     @Post('runners/:runnerId/splits')
     splits(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Body(new ZodPipe(paySplitsInput.omit({ runnerId: true }))) body: Omit<PaySplitsInput, 'runnerId'>) {
@@ -89,17 +96,6 @@ export class BankController {
     @Patch('accounts/:id')
     rename(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(renameInput)) body: { name: string; runnerId: string }) {
         return this.bank.rename(user, id, body.name, body.runnerId);
-    }
-
-    @Post('accounts/:id/primary')
-    primary(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(holderInput)) body: { runnerId: string }) {
-        return this.bank.setPrimary(user, id, body.runnerId);
-    }
-
-    /** The runner's living costs come out of it (or, off, out of their primary). */
-    @Post('accounts/:id/bills')
-    bills(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(billsInput)) body: { runnerId: string; on: boolean }) {
-        return this.bank.setBills(user, id, body.runnerId, body.on);
     }
 
     @Post('accounts/:id/goal')

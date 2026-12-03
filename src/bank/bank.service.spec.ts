@@ -14,7 +14,7 @@ import type { LibraryService } from '../library/library.service';
 import type { LiveService } from '../live/live.service';
 import { DowntimeService } from '../runners/downtime.service';
 import type { SettingsService } from '../settings/settings.service';
-import type { BankHistoryQuery, GigInput, Me } from '../shared/schemas';
+import type { BankHistoryQuery, GigInput, Me, RunnerBankView } from '../shared/schemas';
 import { toSlug } from '../shared/slug';
 import { BankService } from './bank.service';
 import { DiscountsService } from '../settings/discounts.service';
@@ -171,6 +171,35 @@ describe('BankService', () => {
             await bank.answer(c, main, ids.c, false);
             assert.equal((await bank.forRunner(c, ids.c)).invites.length, 0);
             assert.equal(await balanceOf(main), 700);
+        });
+
+        it('picks the primary and the bills account together, and drops a split to the new primary', async () => {
+            const main = await open(a, 'a');
+            const stash = await open(a, 'a', 'Stash', 0);
+            const rent = await open(a, 'a', 'Rent', 0);
+            await bank.setSplits(a, { runnerId: ids.a, splits: [{ to: { kind: 'account', id: stash }, percent: 20 }] });
+            // Listed primary first
+            const roles = (v: RunnerBankView) => v.accounts.map((x) => [x.name, x.primary, x.bills]);
+            let view = await bank.setRoles(a, ids.a, { primary: stash, bills: rent });
+            assert.deepEqual(roles(view), [['Stash', true, false], ['Main', false, false], ['Rent', false, true]]);
+            // The primary gets what the shares leave, so its own share goes
+            assert.deepEqual(view.splits, []);
+            // Picking the primary for bills means no bills account
+            view = await bank.setRoles(a, ids.a, { primary: main, bills: main });
+            assert.deepEqual(roles(view), [['Main', true, false], ['Stash', false, false], ['Rent', false, false]]);
+            const theirs = await open(b, 'b');
+            await assert.rejects(bank.setRoles(a, ids.a, { primary: main, bills: theirs }), /No such account/);
+            await assert.rejects(bank.setRoles(b, ids.a, { primary: main, bills: null }));
+        });
+
+        it('holds 7 accounts at most, opened or shared', async () => {
+            for (let i = 0; i < 7; i++) await open(a, 'a', `Account ${i}`, 0);
+            await assert.rejects(open(a, 'a', 'One more', 0), /7 accounts at most/);
+            const theirs = await open(b, 'b');
+            await bank.invite(b, theirs, ids.b, ids.a);
+            await assert.rejects(bank.answer(a, theirs, ids.a, true), /7 accounts at most/);
+            // The refusal leaves the invite there, to accept once there's room
+            assert.equal((await bank.forRunner(a, ids.a)).invites.length, 1);
         });
 
         it('always keeps a holder, closes only when empty, and never takes a runner\'s last account', async () => {

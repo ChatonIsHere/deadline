@@ -979,8 +979,8 @@ export interface DiscountsView {
 export const MAX_BANK_AMOUNT = 100_000_000;
 export const MAX_BANK_NOTE = 200;
 export const MAX_ACCOUNT_NAME = 40;
-/** Accounts one runner can hold */
-export const MAX_ACCOUNTS = 10;
+/** Accounts one runner can hold, one colour each in the pay split bar. Runners who had more before keep them, but can't open or accept another. */
+export const MAX_ACCOUNTS = 7;
 /** Runners sharing one account */
 export const MAX_HOLDERS = 10;
 
@@ -998,7 +998,9 @@ export const holderInput = z.object({ runnerId: id });
 /** A holder setting what the account is saving up to, or (null) taking it off */
 export const goalInput = z.object({ runnerId: id, goal: goal.nullable() });
 /** Whether the runner's living costs come out of this account at the month start (off: their primary pays) */
-export const billsInput = z.object({ runnerId: id, on: z.boolean() });
+/** Which account is primary and which pays the bills (null: the primary does), set together */
+export const bankRolesInput = z.object({ primary: id, bills: id.nullable() });
+export type BankRolesInput = z.infer<typeof bankRolesInput>;
 /** Places one runner's gig pay can be split between, besides their primary account */
 export const MAX_SPLITS = 10;
 /** Shares of a runner's gig pay for accounts other than their primary, in whole percent. The primary gets the rest. */

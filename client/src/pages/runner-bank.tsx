@@ -1,5 +1,5 @@
 import { periodName } from '@shared/downtime';
-import { type BankAccountView, type BankHistoryEntry, type CrewAccountView, MAX_ACCOUNT_NAME, MAX_BANK_AMOUNT, MAX_BANK_NOTE, MAX_SPLITS, type RunnerBankView, type RunnerCard } from '@shared/schemas';
+import { type BankAccountView, type BankHistoryEntry, type CrewAccountView, MAX_ACCOUNT_NAME, MAX_ACCOUNTS, MAX_BANK_AMOUNT, MAX_BANK_NOTE, MAX_SPLITS, type RunnerBankView, type RunnerCard } from '@shared/schemas';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { ConfirmButton, Loading, Money, Say } from '@/components/common';
@@ -341,9 +341,15 @@ function ManageAccounts({ bank, className }: { bank: RunnerBankView; className?:
                     </DialogDescription>
                     <div className="mt-5 space-y-4">
                         {accounts.map((a) => (
-                            <ManageAccount key={a.id} account={a} runner={bank.runner} onlyOne={accounts.length === 1} billsElsewhere={accounts.some((x) => x.bills && x.id !== a.id)} />
+                            <ManageAccount key={a.id} account={a} runner={bank.runner} onlyOne={accounts.length === 1} />
                         ))}
-                        {active && <OpenAccount runnerId={bank.runner.id} first={false} />}
+                        {active &&
+                            (accounts.length >= MAX_ACCOUNTS ? (
+                                <Say>{MAX_ACCOUNTS} accounts is the most a runner holds. close one to open another.</Say>
+                            ) : (
+                                <OpenAccount runnerId={bank.runner.id} first={false} count={accounts.length} />
+                            ))}
+                        {active && accounts.length > 1 && <MoneyRoles key={accounts.map((a) => `${a.id}:${a.primary}:${a.bills}`).join()} runner={bank.runner} accounts={accounts} />}
                         {active && <PaySplits key={JSON.stringify(bank.splits)} bank={bank} />}
                         {closed.length > 0 && (
                             <div className="space-y-1">
@@ -358,15 +364,46 @@ function ManageAccounts({ bank, className }: { bank: RunnerBankView; className?:
     );
 }
 
-/** One account in Manage accounts: who holds it, and renaming, starring, closing or leaving, sharing and correcting it. */
-function ManageAccount({ account: a, runner, onlyOne, billsElsewhere }: { account: BankAccountView; runner: RunnerCard; onlyOne: boolean; billsElsewhere: boolean }) {
+/**
+ * Which account gig pay and money sent go into, and which one living costs come out of: picked
+ * together at the bottom of Manage accounts rather than with buttons on every account.
+ */
+function MoneyRoles({ runner, accounts }: { runner: RunnerCard; accounts: BankAccountView[] }) {
+    const was = { primary: accounts.find((a) => a.primary)?.id ?? '', bills: accounts.find((a) => a.bills && !a.primary)?.id ?? '' };
+    const [primary, setPrimary] = useState(was.primary);
+    const [bills, setBills] = useState(was.bills);
+    // The primary paying them is the same as none picked
+    const billsNow = bills === primary ? '' : bills;
+    const dirty = primary !== was.primary || billsNow !== was.bills;
+    useUnsavedChanges(dirty);
+    const save = useAction(() => api(`/api/bank/runners/${runner.id}/roles`, 'PUT', { primary, bills: billsNow || null }), 'money settings saved.');
+    const options = accounts.map((a) => ({ value: a.id, label: a.name }));
+    return (
+        <Card className="space-y-3 p-4">
+            <CardTitle help="the primary gets gig pay (after any pay split) and money sent to them. living costs come out of the bills account at the month start, or the primary if none is picked.">Where money goes</CardTitle>
+            <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                    <Label htmlFor="roles-primary">Primary: gig pay and money sent</Label>
+                    <Select id="roles-primary" value={primary} onChange={setPrimary} options={options} />
+                </div>
+                <div>
+                    <Label htmlFor="roles-bills">Bills: rent and lifestyle</Label>
+                    <Select id="roles-bills" value={billsNow} onChange={setBills} options={[{ value: '', label: 'The primary' }, ...options.filter((o) => o.value !== primary)]} />
+                </div>
+            </div>
+            <Button size="sm" onClick={() => save.mutate()} disabled={!dirty || !primary || save.isPending}>
+                Save
+            </Button>
+        </Card>
+    );
+}
+
+/** One account in Manage accounts: who holds it, and renaming, setting a goal, closing or leaving, sharing and correcting it. */
+function ManageAccount({ account: a, runner, onlyOne }: { account: BankAccountView; runner: RunnerCard; onlyOne: boolean }) {
     const me = useUser();
     const url = `/api/bank/accounts/${a.id}`;
     const as = { runnerId: runner.id };
-    const primary = useAction(() => api(`${url}/primary`, 'POST', as), `${a.name} is ${runner.handle}'s primary account now.`);
     const leave = useAction(() => api(`${url}/leave`, 'POST', as), `${runner.handle} is off ${a.name}.`);
-    // a.bills is still what it was when clicked
-    const bills = useAction((on: boolean) => api(`${url}/bills`, 'POST', { ...as, on }), () => (a.bills ? 'living costs come out of the primary account again.' : `living costs come out of ${a.name} now.`));
     const close = useAction(() => api(`${url}/close`, 'POST', as), `${a.name} closed.`);
     const remove = useAction((runnerId: string) => api(`${url}/remove`, 'POST', { asRunnerId: runner.id, runnerId }), 'taken off the account.');
     const uninvite = useAction((runnerId: string) => api(`${url}/uninvite`, 'POST', { asRunnerId: runner.id, runnerId }), 'invite taken back.');
@@ -389,17 +426,6 @@ function ManageAccount({ account: a, runner, onlyOne, billsElsewhere }: { accoun
                 </div>
                 {active && (
                     <div className="flex flex-wrap gap-2">
-                        {!a.primary && (
-                            <Button size="sm" variant="outline" onClick={() => primary.mutate()} disabled={primary.isPending}>
-                                Make primary
-                            </Button>
-                        )}
-                        {/* The primary pays them anyway, unless another account does */}
-                        {(!a.primary || a.bills || billsElsewhere) && (
-                            <Button size="sm" variant="outline" onClick={() => bills.mutate(!a.bills)} disabled={bills.isPending} title={a.bills ? 'the primary pays them again' : undefined}>
-                                {a.bills ? 'Stop paying bills' : 'Pay bills from it'}
-                            </Button>
-                        )}
                         <Rename account={a} runnerId={runner.id} />
                         <SetGoal account={a} runnerId={runner.id} />
                         {shared && (
@@ -725,6 +751,7 @@ function OwedBills({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcc
 
 /** Accounts other runners asked this one to share. */
 function Invites({ bank }: { bank: RunnerBankView }) {
+    const full = bank.accounts.filter((a) => !a.closed).length >= MAX_ACCOUNTS;
     const accept = useAction((accountId: string) => api(`/api/bank/accounts/${accountId}/accept`, 'POST', { runnerId: bank.runner.id }), 'account shared. it shows here now.');
     const decline = useAction((accountId: string) => api(`/api/bank/accounts/${accountId}/decline`, 'POST', { runnerId: bank.runner.id }), 'invite turned down.');
     return (
@@ -737,7 +764,7 @@ function Invites({ bank }: { bank: RunnerBankView }) {
                             <span className="font-semibold">{i.by}</span> asked {bank.runner.handle} to share <span className="text-primary">{i.name}</span>, held by {i.holders.map((h) => h.handle).join(', ')}.
                         </span>
                         <div className="flex shrink-0 gap-2">
-                            <Button size="sm" onClick={() => accept.mutate(i.accountId)} disabled={accept.isPending}>
+                            <Button size="sm" onClick={() => accept.mutate(i.accountId)} disabled={accept.isPending || full} title={full ? `${bank.runner.handle} holds ${MAX_ACCOUNTS} accounts already. close one first.` : undefined}>
                                 Accept
                             </Button>
                             <Button size="sm" variant="outline" onClick={() => decline.mutate(i.accountId)} disabled={decline.isPending}>
@@ -771,7 +798,7 @@ function OptIn({ handle }: { handle: string }) {
 }
 
 /** The runner's first account (opting in, with what they have now) or another, which opens empty. */
-function OpenAccount({ runnerId, first }: { runnerId: string; first: boolean }) {
+function OpenAccount({ runnerId, first, count = 0 }: { runnerId: string; first: boolean; count?: number }) {
     const [shown, setShown] = useState(first);
     const [name, setName] = useState(first ? 'Main' : '');
     const [opening, setOpening] = useState('');
@@ -793,6 +820,9 @@ function OpenAccount({ runnerId, first }: { runnerId: string; first: boolean }) 
         return (
             <Button variant="outline" size="sm" className="w-full" onClick={() => setShown(true)}>
                 Open another account
+                <span className="text-muted-foreground">
+                    ({count} of {MAX_ACCOUNTS})
+                </span>
             </Button>
         );
     }

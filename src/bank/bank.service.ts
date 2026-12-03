@@ -15,6 +15,7 @@ import {
     type BankHistoryQuery,
     type BankHistoryView,
     type BankParties,
+    type BankRolesInput,
     type CrewAccountView,
     type FixerTakings,
     MAX_ACCOUNTS,
@@ -311,10 +312,7 @@ export class BankService {
         const { runner } = await this.holder(user, accountId, runnerId);
         await this.prisma.$transaction(async (tx) => {
             await this.lockRunner(tx, runnerId);
-            await tx.bankHolder.updateMany({ where: { runnerId, primary: true }, data: { primary: false } });
-            await tx.bankHolder.update({ where: { accountId_runnerId: { accountId, runnerId } }, data: { primary: true } });
-            // The primary gets what's left of gig pay, so a share of its own means nothing
-            await tx.paySplit.deleteMany({ where: { runnerId, accountId } });
+            await this.makePrimary(tx, runnerId, accountId);
         });
         this.tell([runner.ownerId]);
         return this.forRunner(user, runnerId);
@@ -325,11 +323,41 @@ export class BankService {
         const { runner } = await this.holder(user, accountId, runnerId);
         await this.prisma.$transaction(async (tx) => {
             await this.lockRunner(tx, runnerId);
-            if (on) await tx.bankHolder.updateMany({ where: { runnerId, bills: true }, data: { bills: false } });
-            await tx.bankHolder.update({ where: { accountId_runnerId: { accountId, runnerId } }, data: { bills: on } });
+            await this.billsFrom(tx, runnerId, on ? accountId : null);
         });
         this.tell([runner.ownerId]);
         return this.forRunner(user, runnerId);
+    }
+
+    /**
+     * Both at once, from the bottom of Manage accounts: which account is primary, and which pays
+     * the bills (null, or the primary itself: the primary pays them).
+     */
+    async setRoles(user: Actor, runnerId: string, { primary, bills }: BankRolesInput): Promise<RunnerBankView> {
+        const { runner } = await this.holder(user, primary, runnerId);
+        if (bills && bills !== primary) await this.holder(user, bills, runnerId);
+        await this.prisma.$transaction(async (tx) => {
+            await this.lockRunner(tx, runnerId);
+            await this.makePrimary(tx, runnerId, primary);
+            await this.billsFrom(tx, runnerId, bills === primary ? null : bills);
+        });
+        this.tell([runner.ownerId]);
+        return this.forRunner(user, runnerId);
+    }
+
+    private async makePrimary(tx: Tx, runnerId: string, accountId: string) {
+        const now = await tx.bankHolder.findUnique({ where: { accountId_runnerId: { accountId, runnerId } } });
+        if (now?.primary) return;
+        await tx.bankHolder.updateMany({ where: { runnerId, primary: true }, data: { primary: false } });
+        await tx.bankHolder.update({ where: { accountId_runnerId: { accountId, runnerId } }, data: { primary: true } });
+        // The primary gets what's left of gig pay, so a share of its own means nothing
+        await tx.paySplit.deleteMany({ where: { runnerId, accountId } });
+    }
+
+    /** The account the runner's living costs come out of, or none (the primary pays). */
+    private async billsFrom(tx: Tx, runnerId: string, accountId: string | null) {
+        await tx.bankHolder.updateMany({ where: { runnerId, bills: true, ...(accountId && { accountId: { not: accountId } }) }, data: { bills: false } });
+        if (accountId) await tx.bankHolder.update({ where: { accountId_runnerId: { accountId, runnerId } }, data: { bills: true } });
     }
 
     /** What the account is saving up to, shown on its card, for every holder. Null takes it off. */
