@@ -1,0 +1,461 @@
+import { type BankAccountView, LOAN_REPAYMENTS, type LoanPoolInput, type LoanPoolView, type LoanRepayment, type LoanView, MAX_BANK_AMOUNT, MAX_BANK_NOTE, type RunnerBankView, type RunnerCard } from '@shared/schemas';
+import { useState } from 'react';
+import { ConfirmButton, Money } from '@/components/common';
+import { RunnerChip } from '@/components/runner';
+import { Button } from '@/components/ui/button';
+import { Card, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Input, Label } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { api, useAction, useRunnerLoans } from '@/lib/api';
+import { daysAway, useTimeZone } from '@/lib/time';
+import { useUnsavedChanges } from '@/lib/unsaved';
+import { cn } from '@/lib/utils';
+
+const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
+const whole = (s: string, min = 1) => s !== '' && Number.isInteger(Number(s)) && Number(s) >= min;
+const REPAYMENT_LABEL: Record<LoanRepayment, string> = { monthly: 'Monthly instalments', end: 'All at the end' };
+const REPAYMENT_OPTIONS = LOAN_REPAYMENTS.map((r) => ({ value: r, label: REPAYMENT_LABEL[r] }));
+const terms = (t: { interest: number; termMonths: number; repayment: LoanRepayment }) =>
+    `${t.interest}% a month · ${t.termMonths} month${t.termMonths === 1 ? '' : 's'} · ${t.repayment === 'monthly' ? 'monthly instalments' : 'all at the end'}`;
+const day = (ms: number, tz: string) => new Date(ms).toLocaleDateString('en-GB', { timeZone: tz, day: 'numeric', month: 'short', year: 'numeric' });
+const STATUS_LABEL: Record<LoanView['status'], string> = { requested: 'asked', countered: 'new terms', declined: 'declined', cancelled: 'taken back', active: 'active', repaid: 'paid off', forgiven: 'forgiven' };
+
+// Lending from an account
+
+/** In Manage accounts: whether the account lends, and on what terms. Any holder sets it. */
+export function LendSettings({ account, runner }: { account: BankAccountView; runner: RunnerCard }) {
+    const pool = account.pool?.open ? account.pool : null;
+    const [open, setOpen] = useState(false);
+    const stop = useAction(() => api(`/api/bank/accounts/${account.id}/pool`, 'PUT', { runnerId: runner.id, pool: null }), `${account.name} stopped lending.`);
+    return (
+        <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">
+                    {pool ? (
+                        <>
+                            lends up to {eb(pool.max)}
+                            {pool.autoMax ? `, ${eb(pool.autoMax)} without asking` : ''} · {terms(pool)}
+                        </>
+                    ) : (
+                        "doesn't lend"
+                    )}
+                </p>
+                <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+                        {pool ? 'Lending terms' : 'Lend from it'}
+                    </Button>
+                    {pool && <ConfirmButton size="sm" label="Stop lending" title={`Stop lending from ${account.name}?`} description="Requests still waiting are declined. Loans out are still paid back to it." onConfirm={() => stop.mutate()} />}
+                </div>
+            </div>
+            {open && <PoolForm account={account} runner={runner} pool={pool} onDone={() => setOpen(false)} />}
+        </div>
+    );
+}
+
+function PoolForm({ account, runner, pool, onDone }: { account: BankAccountView; runner: RunnerCard; pool: LoanPoolInput | null; onDone: () => void }) {
+    const was = { interest: String(pool?.interest ?? 5), termMonths: String(pool?.termMonths ?? 3), repayment: pool?.repayment ?? ('monthly' as LoanRepayment), max: pool ? String(pool.max) : '', autoMax: pool?.autoMax ? String(pool.autoMax) : '', note: pool?.note ?? '' };
+    const [form, setForm] = useState(was);
+    const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+    const changed = JSON.stringify(form) !== JSON.stringify(was);
+    useUnsavedChanges(changed);
+    const save = useAction(
+        () =>
+            api(`/api/bank/accounts/${account.id}/pool`, 'PUT', {
+                runnerId: runner.id,
+                pool: { interest: Number(form.interest), termMonths: Number(form.termMonths), repayment: form.repayment, max: Number(form.max), autoMax: form.autoMax ? Number(form.autoMax) : null, note: form.note },
+            }),
+        `${account.name} lends on these terms.`,
+        onDone,
+    );
+    const valid =
+        whole(form.interest, 0) && Number(form.interest) <= 100 && whole(form.termMonths) && Number(form.termMonths) <= 60 && whole(form.max) && Number(form.max) <= MAX_BANK_AMOUNT && (!form.autoMax || (whole(form.autoMax) && Number(form.autoMax) <= Number(form.max)));
+    const f = account.id;
+    return (
+        <form
+            className="cut-frame space-y-3 p-3 [--cut:6px]"
+            onSubmit={(e) => {
+                e.preventDefault();
+                if (valid) save.mutate();
+            }}
+        >
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div>
+                    <Label htmlFor={`interest-${f}`} help="added at noon on the 1st, on the borrower's clock, to what's still owed. it compounds.">
+                        Interest % a month
+                    </Label>
+                    <Input id={`interest-${f}`} type="number" min={0} max={100} value={form.interest} onChange={(e) => set({ interest: e.target.value })} />
+                </div>
+                <div>
+                    <Label htmlFor={`term-${f}`}>Months to pay back</Label>
+                    <Input id={`term-${f}`} type="number" min={1} max={60} value={form.termMonths} onChange={(e) => set({ termMonths: e.target.value })} />
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                    <Label htmlFor={`repay-${f}`}>Paid back</Label>
+                    <Select id={`repay-${f}`} value={form.repayment} onChange={(v) => set({ repayment: v as LoanRepayment })} options={REPAYMENT_OPTIONS} />
+                </div>
+                <div>
+                    <Label htmlFor={`max-${f}`} help="the most one loan can be. borrowers never see more than what's in the account.">
+                        Most a loan can be
+                    </Label>
+                    <Input id={`max-${f}`} type="number" min={1} max={MAX_BANK_AMOUNT} value={form.max} onChange={(e) => set({ max: e.target.value })} />
+                </div>
+                <div>
+                    <Label htmlFor={`auto-${f}`} help="loans up to this go through on their own when the money's there. leave empty to answer every one.">
+                        Without asking, up to
+                    </Label>
+                    <Input id={`auto-${f}`} type="number" min={1} max={MAX_BANK_AMOUNT} value={form.autoMax} placeholder="Ask every time" onChange={(e) => set({ autoMax: e.target.value })} />
+                </div>
+            </div>
+            <div>
+                <Label htmlFor={`pnote-${f}`}>Note for borrowers</Label>
+                <Input id={`pnote-${f}`} value={form.note} maxLength={200} placeholder="Optional" onChange={(e) => set({ note: e.target.value })} />
+            </div>
+            {form.autoMax && Number(form.autoMax) > Number(form.max || 0) && <p className="text-xs text-destructive">without asking can't be more than the most a loan can be.</p>}
+            <div className="flex justify-end gap-2">
+                <Button type="button" size="sm" variant="ghost" onClick={onDone}>
+                    Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={!valid || (!changed && !!pool) || save.isPending}>
+                    {pool ? 'Save' : 'Start lending'}
+                </Button>
+            </div>
+        </form>
+    );
+}
+
+// Borrowing
+
+/** The runner's loans, either side, with a button to ask for one. Shown when there are any, or an account to borrow from. */
+export function LoansCard({ bank, className }: { bank: RunnerBankView; className?: string }) {
+    const { data } = useRunnerLoans(bank.runner.id);
+    const [showPast, setShowPast] = useState(false);
+    if (!data) return null;
+    const active = bank.runner.status === 'active';
+    const canBorrow = active && data.pools.length > 0 && bank.accounts.some((a) => a.primary && !a.closed);
+    const live = data.loans.filter((l) => l.status === 'requested' || l.status === 'countered' || l.status === 'active');
+    const past = data.loans.filter((l) => !live.includes(l));
+    if (!live.length && !past.length && !canBorrow) return null;
+    // Their move first, then late ones, then the rest
+    const order = (l: LoanView) => (l.turn === l.side ? 0 : l.overdue ? 1 : 2);
+    live.sort((a, b) => order(a) - order(b));
+    return (
+        <Card className={cn('space-y-3 p-4', live.some((l) => l.overdue) && '[--frame:var(--color-destructive)]', className)}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="mb-0" help="borrowing from other runners' accounts, and lending from yours. turn lending on for an account in Manage accounts.">
+                    Loans
+                </CardTitle>
+                {canBorrow && <RequestLoanButton bank={bank} pools={data.pools} />}
+            </div>
+            {!live.length && <p className="text-sm text-muted-foreground">nothing borrowed or lent right now.</p>}
+            <ul className="space-y-3">
+                {live.map((l) => (
+                    <LoanItem key={l.id} loan={l} bank={bank} />
+                ))}
+            </ul>
+            {past.length > 0 && (
+                <div className="space-y-2">
+                    <button type="button" className="cursor-pointer text-xs text-accent hover:underline" onClick={() => setShowPast((s) => !s)} aria-expanded={showPast}>
+                        {showPast ? 'hide' : 'show'} past loans ({past.length})
+                    </button>
+                    {showPast && (
+                        <ul className="space-y-1">
+                            {past.map((l) => (
+                                <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs text-muted-foreground">
+                                    <span>
+                                        {l.side === 'borrower' ? `from ${l.account.name}` : `${l.borrower.handle}, from ${l.account.name}`} · {eb(l.amount)}
+                                    </span>
+                                    <span>{STATUS_LABEL[l.status]}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            )}
+        </Card>
+    );
+}
+
+function LoanItem({ loan: l, bank }: { loan: LoanView; bank: RunnerBankView }) {
+    const tz = useTimeZone();
+    const as = { runnerId: bank.runner.id };
+    const url = `/api/loans/${l.id}`;
+    const approve = useAction(() => api(`${url}/approve`, 'POST', as), 'loan approved: the money has moved.');
+    const accept = useAction(() => api(`${url}/accept`, 'POST', as), 'terms taken: the money is in.');
+    const decline = useAction(() => api(`${url}/decline`, 'POST', as), l.side === 'borrower' && l.status === 'requested' ? 'request taken back.' : 'declined.');
+    const forgive = useAction(() => api(`${url}/forgive`, 'POST', as), 'loan forgiven.');
+    const [mode, setMode] = useState<'counter' | 'repay' | null>(null);
+    const active = bank.runner.status === 'active';
+    const yours = l.turn === l.side;
+    const lender = l.side === 'lender';
+
+    return (
+        <li className={cn('cut-frame space-y-2 p-3 [--cut:6px]', yours && '[--frame:var(--color-accent)]', l.overdue && '[--frame:var(--color-destructive)]')}>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0 space-y-1">
+                    <p className="text-xs text-accent">
+                        {lender ? (
+                            <>
+                                <RunnerChip runner={l.borrower} /> <span className="text-muted-foreground">borrowing from</span> {l.account.name}
+                            </>
+                        ) : (
+                            <>from {l.account.name}</>
+                        )}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                        {eb(l.amount)} · {terms(l)}
+                    </p>
+                </div>
+                <span className={cn('cut shrink-0 px-2 py-0.5 font-display text-[10px] tracking-wider uppercase [--cut:4px]', l.overdue ? 'bg-destructive text-destructive-foreground' : yours ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground')}>
+                    {l.overdue ? 'late' : yours ? 'your move' : STATUS_LABEL[l.status]}
+                </span>
+            </div>
+            {l.note && <p className="text-sm">"{l.note}"</p>}
+            {l.status === 'countered' && l.counterNote && <p className="text-sm text-muted-foreground">lender: "{l.counterNote}"</p>}
+
+            {l.status === 'active' && (
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                    <div>
+                        <p className="text-xs text-muted-foreground">owed</p>
+                        <Money roll amount={l.owed} className="text-lg" />
+                    </div>
+                    {l.next && (
+                        <p className={cn('text-right text-xs', l.overdue ? 'text-destructive' : 'text-muted-foreground')}>
+                            {l.overdue ? 'was due' : 'next'}: {eb(l.next.amount)} by {day(l.next.at, tz)}
+                            <br />
+                            {l.overdue ? 'payment late' : l.next.at <= Date.now() ? 'due today' : daysAway(l.next.at, tz)} · payment {l.next.n} of {l.termMonths}
+                        </p>
+                    )}
+                </div>
+            )}
+
+            {active && (
+                <div className="flex flex-wrap justify-end gap-2">
+                    {lender && l.status === 'requested' && (
+                        <>
+                            <Button size="sm" variant="outline" onClick={() => setMode(mode === 'counter' ? null : 'counter')}>
+                                New terms
+                            </Button>
+                            <ConfirmButton size="sm" variant="outline" label="Decline" title={`Decline ${l.borrower.handle}'s request?`} description="They hear it was declined." onConfirm={() => decline.mutate()} />
+                            <ConfirmButton size="sm" variant="default" label="Approve" title={`Lend ${eb(l.amount)} to ${l.borrower.handle}?`} description={`It comes out of ${l.account.name} now. ${terms(l)}.`} onConfirm={() => approve.mutate()} />
+                        </>
+                    )}
+                    {lender && l.status === 'countered' && (
+                        <>
+                            <Button size="sm" variant="outline" onClick={() => setMode(mode === 'counter' ? null : 'counter')}>
+                                Change terms
+                            </Button>
+                            <ConfirmButton size="sm" variant="outline" label="Withdraw" title="Withdraw your terms?" description="The request is declined." onConfirm={() => decline.mutate()} />
+                        </>
+                    )}
+                    {!lender && l.status === 'requested' && <ConfirmButton size="sm" variant="outline" label="Take back" title="Take back the request?" description="The lender hears you took it back." onConfirm={() => decline.mutate()} />}
+                    {!lender && l.status === 'countered' && (
+                        <>
+                            <ConfirmButton size="sm" variant="outline" label="Say no" title="Say no to these terms?" description="The request is off. You can ask again." onConfirm={() => decline.mutate()} />
+                            <ConfirmButton size="sm" variant="default" label="Accept" title={`Borrow ${eb(l.amount)} on these terms?`} description={`${terms(l)}. It goes into ${bank.runner.handle}'s primary account now.`} onConfirm={() => accept.mutate()} />
+                        </>
+                    )}
+                    {!lender && l.status === 'active' && (
+                        <Button size="sm" onClick={() => setMode(mode === 'repay' ? null : 'repay')}>
+                            Pay back
+                        </Button>
+                    )}
+                    {lender && l.status === 'active' && (
+                        <ConfirmButton size="sm" variant="outline" label="Forgive" title={`Let ${l.borrower.handle} off ${eb(l.owed)}?`} description="The loan closes with nothing more owed. The money doesn't come back." onConfirm={() => forgive.mutate()} />
+                    )}
+                </div>
+            )}
+            {mode === 'counter' && <CounterForm loan={l} runnerId={bank.runner.id} onDone={() => setMode(null)} />}
+            {mode === 'repay' && <RepayForm loan={l} bank={bank} onDone={() => setMode(null)} />}
+        </li>
+    );
+}
+
+function CounterForm({ loan, runnerId, onDone }: { loan: LoanView; runnerId: string; onDone: () => void }) {
+    const [form, setForm] = useState({ amount: String(loan.amount), interest: String(loan.interest), termMonths: String(loan.termMonths), repayment: loan.repayment, note: loan.counterNote ?? '' });
+    const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+    const send = useAction(
+        () => api(`/api/loans/${loan.id}/counter`, 'POST', { runnerId, amount: Number(form.amount), interest: Number(form.interest), termMonths: Number(form.termMonths), repayment: form.repayment, note: form.note }),
+        'new terms sent.',
+        onDone,
+    );
+    const valid = whole(form.amount) && Number(form.amount) <= MAX_BANK_AMOUNT && whole(form.interest, 0) && Number(form.interest) <= 100 && whole(form.termMonths) && Number(form.termMonths) <= 60;
+    const f = loan.id;
+    return (
+        <form
+            className="space-y-3 border-t border-border pt-3"
+            onSubmit={(e) => {
+                e.preventDefault();
+                if (valid) send.mutate();
+            }}
+        >
+            <div className="grid grid-cols-2 gap-3">
+                <div>
+                    <Label htmlFor={`camount-${f}`}>Amount (eb)</Label>
+                    <Input id={`camount-${f}`} type="number" min={1} max={MAX_BANK_AMOUNT} value={form.amount} onChange={(e) => set({ amount: e.target.value })} />
+                </div>
+                <div>
+                    <Label htmlFor={`cinterest-${f}`}>Interest % a month</Label>
+                    <Input id={`cinterest-${f}`} type="number" min={0} max={100} value={form.interest} onChange={(e) => set({ interest: e.target.value })} />
+                </div>
+                <div>
+                    <Label htmlFor={`cterm-${f}`}>Months</Label>
+                    <Input id={`cterm-${f}`} type="number" min={1} max={60} value={form.termMonths} onChange={(e) => set({ termMonths: e.target.value })} />
+                </div>
+                <div>
+                    <Label htmlFor={`crepay-${f}`}>Paid back</Label>
+                    <Select id={`crepay-${f}`} value={form.repayment} onChange={(v) => set({ repayment: v as LoanRepayment })} options={REPAYMENT_OPTIONS} />
+                </div>
+            </div>
+            <Input value={form.note} maxLength={200} placeholder="Why (optional)" aria-label="Note" onChange={(e) => set({ note: e.target.value })} />
+            <div className="flex justify-end gap-2">
+                <Button type="button" size="sm" variant="ghost" onClick={onDone}>
+                    Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={!valid || send.isPending}>
+                    Send terms
+                </Button>
+            </div>
+        </form>
+    );
+}
+
+function RepayForm({ loan, bank, onDone }: { loan: LoanView; bank: RunnerBankView; onDone: () => void }) {
+    const accounts = bank.accounts.filter((a) => !a.closed);
+    const [from, setFrom] = useState(accounts.find((a) => a.primary)?.id ?? accounts[0]?.id ?? '');
+    const [amount, setAmount] = useState(String(loan.next?.amount ?? loan.owed));
+    const balance = accounts.find((a) => a.id === from)?.balance ?? 0;
+    const pay = useAction(() => api(`/api/loans/${loan.id}/repay`, 'POST', { runnerId: bank.runner.id, accountId: from, amount: Number(amount) }), () => (Number(amount) === loan.owed ? 'loan paid off.' : `${eb(Number(amount))} paid back.`), onDone);
+    const valid = whole(amount) && Number(amount) <= loan.owed && Number(amount) <= balance && !!from;
+    return (
+        <form
+            className="space-y-3 border-t border-border pt-3"
+            onSubmit={(e) => {
+                e.preventDefault();
+                if (valid) pay.mutate();
+            }}
+        >
+            <div className="grid grid-cols-2 gap-3">
+                <div>
+                    <Label htmlFor={`rfrom-${loan.id}`}>From</Label>
+                    <Select id={`rfrom-${loan.id}`} value={from} onChange={setFrom} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
+                </div>
+                <div>
+                    <Label htmlFor={`ramount-${loan.id}`}>Amount (eb)</Label>
+                    <Input id={`ramount-${loan.id}`} type="number" min={1} max={loan.owed} value={amount} onChange={(e) => setAmount(e.target.value)} />
+                </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex gap-2">
+                    {loan.next && loan.next.amount !== loan.owed && (
+                        <button type="button" className="cursor-pointer text-xs text-accent hover:underline" onClick={() => setAmount(String(loan.next!.amount))}>
+                            this payment ({eb(loan.next.amount)})
+                        </button>
+                    )}
+                    <button type="button" className="cursor-pointer text-xs text-accent hover:underline" onClick={() => setAmount(String(loan.owed))}>
+                        all of it ({eb(loan.owed)})
+                    </button>
+                </div>
+                <div className="flex gap-2">
+                    <Button type="button" size="sm" variant="ghost" onClick={onDone}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" size="sm" disabled={!valid || pay.isPending}>
+                        Pay
+                    </Button>
+                </div>
+            </div>
+            {whole(amount) && Number(amount) > balance && <p className="text-xs text-destructive">not that much in it.</p>}
+        </form>
+    );
+}
+
+/** Picking an account that lends, and asking it for a loan on its terms. */
+function RequestLoanButton({ bank, pools }: { bank: RunnerBankView; pools: LoanPoolView[] }) {
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+                Request a loan
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent className="max-w-xl">
+                    <DialogTitle>Borrow for {bank.runner.handle}</DialogTitle>
+                    <DialogDescription className="text-sm">
+                        accounts other runners lend from, and their terms. the money goes into {bank.runner.handle}'s primary account once the lender says yes, or straight away under their no-asking limit. pay it back from the bank page.
+                    </DialogDescription>
+                    {open && <RequestForm bank={bank} pools={pools} onDone={() => setOpen(false)} />}
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}
+
+function RequestForm({ bank, pools, onDone }: { bank: RunnerBankView; pools: LoanPoolView[]; onDone: () => void }) {
+    const [accountId, setAccountId] = useState(pools[0]?.accountId ?? '');
+    const [amount, setAmount] = useState('');
+    const [note, setNote] = useState('');
+    useUnsavedChanges(!!amount || !!note);
+    const pool = pools.find((p) => p.accountId === accountId);
+    const ask = useAction(() => api('/api/loans', 'POST', { runnerId: bank.runner.id, accountId, amount: Number(amount), note }), 'loan asked for. you hear when they answer.', onDone);
+    const valid = !!pool && whole(amount) && Number(amount) <= pool.max;
+    const auto = pool && pool.autoMax !== null && whole(amount) && Number(amount) <= pool.autoMax && Number(amount) <= pool.available;
+    return (
+        <form
+            className="mt-4 space-y-4"
+            onSubmit={(e) => {
+                e.preventDefault();
+                if (valid) ask.mutate();
+            }}
+        >
+            <ul className="space-y-2" role="radiogroup" aria-label="Lender">
+                {pools.map((p) => (
+                    <li key={p.accountId}>
+                        <button
+                            type="button"
+                            role="radio"
+                            aria-checked={p.accountId === accountId}
+                            onClick={() => setAccountId(p.accountId)}
+                            className={cn('cut-frame w-full cursor-pointer space-y-1 p-3 text-left [--cut:6px]', p.accountId === accountId && '[--frame:var(--color-primary)]')}
+                        >
+                            <span className="flex flex-wrap items-baseline justify-between gap-2">
+                                <span className="text-sm text-accent">{p.name}</span>
+                                <span className="text-xs text-muted-foreground">up to {eb(p.available)}</span>
+                            </span>
+                            <span className="flex flex-wrap gap-2">
+                                {p.holders.map((h) => (
+                                    <RunnerChip key={h.id} runner={h} />
+                                ))}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                                {terms(p)}
+                                {p.autoMax ? ` · up to ${eb(p.autoMax)} without asking` : ''}
+                            </span>
+                            {p.note && <span className="block text-xs">"{p.note}"</span>}
+                        </button>
+                    </li>
+                ))}
+            </ul>
+            <div className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
+                <div>
+                    <Label htmlFor="loan-amount">Amount (eb)</Label>
+                    <Input id="loan-amount" type="number" min={1} max={pool?.max} value={amount} onChange={(e) => setAmount(e.target.value)} />
+                </div>
+                <div>
+                    <Label htmlFor="loan-note">What for</Label>
+                    <Input id="loan-note" value={note} maxLength={MAX_BANK_NOTE} placeholder="Optional" onChange={(e) => setNote(e.target.value)} />
+                </div>
+            </div>
+            {pool && whole(amount) && Number(amount) > pool.max && <p className="text-xs text-destructive">{pool.name} lends {eb(pool.max)} at most.</p>}
+            {auto && <p className="text-xs text-success">under their no-asking limit: it goes through now.</p>}
+            <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+                    Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={!valid || ask.isPending}>
+                    {auto ? 'Borrow' : 'Ask'}
+                </Button>
+            </div>
+        </form>
+    );
+}

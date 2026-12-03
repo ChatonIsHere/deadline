@@ -81,6 +81,8 @@ export const voice = {
     rentFromFund: (crew: string) => say('good', `${crew}'s HQ rent is paid, straight out of the crew fund. landlord's happy. for now.`),
     bankInvite: (by: string, account: string, handle: string) => say('act', `${n(by)} wants ${n(handle)} on the ${n(account)} account. say yes or no on the board.`),
     bankIn: (handle: string, amount: string, account: string, from: string, note: string) => say('good', `${amount} just landed in ${n(handle)}'s ${n(account)} account, from ${n(from)}: ${note}`),
+    /** Loan news, already worded by the loans service */
+    loan: (text: string, tone: Tone) => say(tone, text),
     rated: (stars: number, emoji: EmojiLookup) => say('good', `review logged: ${starRow(stars, emoji)}. change it any time.`),
     error: (message: string) => say('bad', message),
     /** Answers to /dm and the chat message menus */

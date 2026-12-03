@@ -1,0 +1,230 @@
+import { emptyDb, prisma } from '../test-db';
+import assert from 'node:assert/strict';
+import { after, beforeEach, describe, it } from 'node:test';
+import type { LiveService } from '../live/live.service';
+import type { NotifyService } from '../discord/notify.service';
+import type { LoanPoolInput, Me } from '../shared/schemas';
+import { toSlug } from '../shared/slug';
+import { BankService } from './bank.service';
+import { LoansService } from './loans.service';
+
+const person = (id: string, roles: Partial<Me> = {}): Me => ({ id, name: id, avatar: null, isOwner: false, isAdmin: false, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false, ...roles });
+const admin = person('admin', { isAdmin: true, isEdgerunner: false });
+const [a, b, c] = [person('a'), person('b'), person('c')];
+const live = { toUsers: () => {}, isViewing: () => false, changed: () => {} } as unknown as LiveService;
+const utc = (s: string) => Date.parse(`${s}Z`);
+const terms = (patch: Partial<LoanPoolInput> = {}): LoanPoolInput => ({ interest: 10, termMonths: 2, repayment: 'monthly', max: 1000, autoMax: null, note: '', ...patch });
+
+describe('LoansService', () => {
+    let bank: BankService;
+    let loans: LoansService;
+    let told: { kind: string; users: string[] }[];
+    let ids: Record<string, string>;
+    /** Account IDs: each runner's "Main", and a's "Lend" with 1,000eb */
+    let acct: Record<string, string>;
+
+    const addRunner = async (ownerId: string, handle: string) => (ids[handle] = (await prisma.runner.create({ data: { ownerId, handle, role: 'Solo', slug: toSlug(handle) } })).id);
+    const balance = (id: string) => bank.balance(id);
+    const only = async (runner: string) => (await loans.forRunner(admin, ids[runner])).loans[0];
+
+    beforeEach(async () => {
+        await emptyDb();
+        told = [];
+        const notify = { fire: (kind: string, users: string[]) => void told.push({ kind, users }) } as unknown as NotifyService;
+        bank = new BankService(prisma, live, notify);
+        loans = new LoansService(prisma, bank, notify);
+        ids = {};
+        acct = {};
+        for (const [p, user] of [['a', a], ['b', b], ['c', c]] as const) {
+            await addRunner(p, p);
+            acct[p] = (await bank.open(user, { runnerId: ids[p], name: 'Main', opening: 100 })).accounts[0].id;
+            await prisma.userPrefs.create({ data: { userId: p, timezone: 'UTC' } });
+        }
+        acct.lend = (await bank.open(a, { runnerId: ids.a, name: 'Lend', opening: 0 })).accounts.find((x) => x.name === 'Lend')!.id;
+        await bank.adjust(admin, acct.lend, { amount: 1000, note: 'Test money' }, ids.a);
+    });
+
+    after(() => prisma.$disconnect());
+
+    it("shows borrowers the accounts that lend, but not their own, and no more than what's in it", async () => {
+        await loans.setPool(a, acct.lend, ids.a, terms({ max: 5000 }));
+        const pools = (await loans.forRunner(b, ids.b)).pools;
+        assert.deepEqual(pools.map((p) => [p.name, p.max, p.available]), [['Lend', 5000, 1000]]);
+        assert.deepEqual((await loans.forRunner(a, ids.a)).pools, []);
+        await assert.rejects(loans.request(a, { runnerId: ids.a, accountId: acct.lend, amount: 100, note: '' }), /holds Lend/);
+        await assert.rejects(loans.forRunner(b, ids.a), /No such runner/);
+        await assert.rejects(loans.setPool(b, acct.lend, ids.a, terms()), /Forbidden/);
+        await assert.rejects(loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 6000, note: '' }), /5,000eb at most/);
+        // Stopping takes it off the list
+        await loans.setPool(a, acct.lend, ids.a, null);
+        assert.deepEqual((await loans.forRunner(b, ids.b)).pools, []);
+    });
+
+    it('goes through without asking under the limit when the money is there, and waits when it is not', async () => {
+        await loans.setPool(a, acct.lend, ids.a, terms({ autoMax: 300 }));
+        await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 200, note: 'Ammo' });
+        let loan = await only('b');
+        assert.deepEqual([loan.status, loan.owed, loan.side], ['active', 200, 'borrower']);
+        assert.equal(await balance(acct.lend), 800);
+        assert.equal(await balance(acct.b), 300);
+        assert.deepEqual(told.map((t) => t.users), [['b'], ['a']]);
+        // Over the limit: the lender is asked, and only one request at a time
+        told = [];
+        await loans.request(c, { runnerId: ids.c, accountId: acct.lend, amount: 500, note: '' });
+        await assert.rejects(loans.request(c, { runnerId: ids.c, accountId: acct.lend, amount: 400, note: '' }), /already asked/);
+        loan = await only('c');
+        assert.deepEqual([loan.status, loan.turn], ['requested', 'lender']);
+        assert.deepEqual(told.map((t) => [t.kind, t.users]), [['loans', ['a']]]);
+        // Under the limit but not enough in it: it waits too
+        await loans.setPool(a, acct.lend, ids.a, terms({ autoMax: 1000 }));
+        await bank.adjust(admin, acct.lend, { amount: -700, note: 'Gone' }, ids.a);
+        await prisma.loan.updateMany({ where: { borrowerId: ids.c }, data: { status: 'cancelled' } });
+        await loans.request(c, { runnerId: ids.c, accountId: acct.lend, amount: 200, note: '' });
+        assert.equal((await only('c')).status, 'requested');
+        await assert.rejects(loans.approve(a, (await only('c')).id, ids.a), /Lend has 100eb/);
+    });
+
+    it("doesn't lend more than is in it when two approvals race", async () => {
+        await loans.setPool(a, acct.lend, ids.a, terms());
+        await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 700, note: '' });
+        await loans.request(c, { runnerId: ids.c, accountId: acct.lend, amount: 700, note: '' });
+        const [lb, lc] = [await only('b'), await only('c')];
+        const results = await Promise.allSettled([loans.approve(a, lb.id, ids.a), loans.approve(a, lc.id, ids.a)]);
+        assert.deepEqual(results.map((r) => r.status).sort(), ['fulfilled', 'rejected']);
+        assert.equal(await balance(acct.lend), 300);
+        // Approving twice doesn't pay twice
+        const done = results[0].status === 'fulfilled' ? lb : lc;
+        await assert.rejects(loans.approve(a, done.id, ids.a), /active now/);
+    });
+
+    it('sends new terms for the borrower to take, each side only on its turn', async () => {
+        await loans.setPool(a, acct.lend, ids.a, terms());
+        await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 800, note: '' });
+        const { id } = await only('b');
+        await assert.rejects(loans.approve(b, id, ids.b), /Only Lend's holders/);
+        await assert.rejects(loans.accept(b, id, ids.b), /requested now/);
+        await loans.counter(a, id, { runnerId: ids.a, amount: 500, interest: 20, termMonths: 3, repayment: 'end', note: 'Half' });
+        let loan = await only('b');
+        assert.deepEqual([loan.status, loan.turn, loan.amount, loan.interest, loan.termMonths, loan.repayment, loan.counterNote], ['countered', 'borrower', 500, 20, 3, 'end', 'Half']);
+        await assert.rejects(loans.approve(a, id, ids.a), /countered now/);
+        await assert.rejects(loans.accept(a, id, ids.a), /Only b's player/);
+        await loans.accept(b, id, ids.b);
+        loan = await only('b');
+        assert.deepEqual([loan.status, loan.owed, loan.dueDates.length], ['active', 500, 3]);
+        assert.equal(await balance(acct.lend), 500);
+        // The borrower saying no to terms declines; taking back their own request cancels
+        await loans.request(c, { runnerId: ids.c, accountId: acct.lend, amount: 100, note: '' });
+        await loans.decline(c, (await only('c')).id, ids.c);
+        assert.equal((await only('c')).status, 'cancelled');
+    });
+
+    it('is paid back by hand, in parts, and closes when it is all paid; a closed account is paid to the lender', async () => {
+        await loans.setPool(a, acct.lend, ids.a, terms());
+        await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 400, note: '' });
+        const { id } = await only('b');
+        await loans.approve(a, id, ids.a);
+        await assert.rejects(loans.repay(b, id, { runnerId: ids.b, accountId: acct.b, amount: 401 }), /owes 400eb/);
+        await assert.rejects(loans.repay(a, id, { runnerId: ids.a, accountId: acct.a, amount: 10 }), /Only b's player/);
+        await loans.repay(b, id, { runnerId: ids.b, accountId: acct.b, amount: 150 });
+        assert.deepEqual([(await only('b')).owed, (await only('b')).repaid], [250, 150]);
+        assert.equal(await balance(acct.lend), 750);
+        // Closed since: it goes to the primary of the holder who approved it
+        await bank.close(admin, acct.lend, ids.a);
+        await loans.repay(b, id, { runnerId: ids.b, accountId: acct.b, amount: 250 });
+        assert.equal((await only('b')).status, 'repaid');
+        assert.equal(await balance(acct.a), 350);
+        assert.equal(await balance(acct.b), 100);
+    });
+
+    it('can be forgiven by the lender', async () => {
+        await loans.setPool(a, acct.lend, ids.a, terms());
+        await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 400, note: '' });
+        const { id } = await only('b');
+        await loans.approve(a, id, ids.a);
+        await assert.rejects(loans.forgive(b, id, ids.b), /Only Lend's holders/);
+        await loans.forgive(a, id, ids.a);
+        assert.deepEqual([(await only('b')).status, (await only('b')).owed], ['forgiven', 0]);
+    });
+
+    it('closing the account declines what is still being asked for', async () => {
+        await loans.setPool(a, acct.lend, ids.a, terms());
+        await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 400, note: '' });
+        await bank.close(admin, acct.lend, ids.a);
+        assert.equal((await only('b')).status, 'declined');
+        assert.deepEqual((await loans.forRunner(b, ids.b)).pools, []);
+    });
+
+    describe('each month', () => {
+        /** b borrows 1,000eb from Lend, started 10 January 2027 at 15:00 UTC */
+        const borrow = async (patch: Partial<LoanPoolInput> = {}) => {
+            await bank.adjust(admin, acct.lend, { amount: 1000, note: 'More' }, ids.a);
+            await loans.setPool(a, acct.lend, ids.a, terms({ max: 2000, ...patch }));
+            await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 1000, note: '' });
+            const { id } = await only('b');
+            await loans.approve(a, id, ids.a);
+            await prisma.loan.update({ where: { id }, data: { startedAt: new Date(utc('2027-01-10T15:00:00')), interestFor: '2027-01' } });
+            told = [];
+            return id;
+        };
+
+        it('adds interest at noon on the 1st, once, on what is owed, so it compounds', async () => {
+            const id = await borrow();
+            await loans.run(utc('2027-02-01T11:59:00'));
+            assert.equal((await only('b')).owed, 1000);
+            await loans.run(utc('2027-02-01T12:00:00'));
+            await loans.run(utc('2027-02-01T12:05:00'));
+            assert.equal((await only('b')).owed, 1100);
+            await loans.repay(b, id, { runnerId: ids.b, accountId: acct.b, amount: 100 });
+            await loans.run(utc('2027-03-01T12:00:00'));
+            assert.equal((await only('b')).owed, 1100);
+            assert.deepEqual((await only('b')).entries.map((e) => [e.kind, e.amount]), [['principal', 1000], ['interest', 100], ['repayment', -100], ['interest', 100]]);
+        });
+
+        it("adds none while the borrower isn't active, and runs on the borrower's clock", async () => {
+            await borrow();
+            await prisma.userPrefs.update({ where: { userId: 'b' }, data: { timezone: 'Asia/Tokyo' } });
+            // Noon in Tokyo is 03:00 UTC
+            await loans.run(utc('2027-02-01T03:00:00'));
+            assert.equal((await only('b')).owed, 1100);
+            await prisma.runner.update({ where: { id: ids.b }, data: { status: 'retired' } });
+            await loans.run(utc('2027-03-01T03:00:00'));
+            assert.equal((await only('b')).owed, 1100);
+        });
+
+        it('reminds a week before and on the day, once each, and both sides hear when it is late', async () => {
+            await borrow({ interest: 0 });
+            const notes = () => told.map((t) => t.users.join());
+            await loans.run(utc('2027-02-02T12:00:00'));
+            assert.deepEqual(notes(), []);
+            await loans.run(utc('2027-02-03T12:00:00'));
+            await loans.run(utc('2027-02-04T12:00:00'));
+            assert.deepEqual(notes(), ['b']);
+            await loans.run(utc('2027-02-10T12:00:00'));
+            assert.deepEqual(notes(), ['b', 'b']);
+            assert.equal((await loans.forRunner(a, ids.a, utc('2027-02-11T12:00:00'))).loans[0].overdue, false);
+            await loans.run(utc('2027-02-11T12:01:00'));
+            await loans.run(utc('2027-02-12T12:00:00'));
+            assert.deepEqual(notes(), ['b', 'b', 'b', 'a']);
+            // Late in both views
+            const now = utc('2027-02-12T12:00:00');
+            assert.equal((await loans.forRunner(a, ids.a, now)).loans[0].overdue, true);
+            assert.equal((await loans.forRunner(b, ids.b, now)).loans[0].overdue, true);
+            // Paying it moves on to the next payment, and nothing more is said until its week
+            await loans.repay(b, (await only('b')).id, { runnerId: ids.b, accountId: acct.b, amount: 500 });
+            told = [];
+            await loans.run(utc('2027-02-13T12:00:00'));
+            assert.deepEqual(notes(), []);
+            assert.equal((await loans.forRunner(b, ids.b, now)).loans[0].overdue, false);
+            await loans.run(utc('2027-03-03T12:00:00'));
+            assert.deepEqual(notes(), ['b']);
+        });
+
+        it('says nothing ahead when it is paid ahead', async () => {
+            const id = await borrow({ interest: 0 });
+            await loans.repay(b, id, { runnerId: ids.b, accountId: acct.b, amount: 1000 });
+            told = [];
+            await loans.run(utc('2027-02-10T12:00:00'));
+            assert.deepEqual(told, []);
+        });
+    });
+});

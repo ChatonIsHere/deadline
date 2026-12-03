@@ -9,6 +9,8 @@ import { PrefsService } from './auth/prefs.service';
 import { config } from './config';
 import { BankController } from './bank/bank.controller';
 import { BankService } from './bank/bank.service';
+import { LoansController } from './bank/loans.controller';
+import { LoansService } from './bank/loans.service';
 import { MoneyService } from './bank/money.service';
 import { ChatsController } from './chats/chats.controller';
 import { ChatsService } from './chats/chats.service';
@@ -64,7 +66,7 @@ import { NewsService } from './news/news.service';
         // Messages, their text and typing are for chats' threads (see botIntents)
         NecordModule.forRootAsync({ useFactory: async () => ({ token: config.DISCORD_TOKEN, intents: await botIntents() }) }),
     ],
-    controllers: [AuthController, AvailabilityController, GigsController, CrewsController, HqController, NetController, OwnNetController, SettingsController, LibraryController, RunnersController, ActivitiesController, ImagesController, ConfigController, ChatsController, BankController, PushController, NewsPicturesController, NewsController],
+    controllers: [AuthController, AvailabilityController, GigsController, CrewsController, HqController, NetController, OwnNetController, SettingsController, LibraryController, RunnersController, ActivitiesController, ImagesController, ConfigController, ChatsController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
     providers: [
         LiveService,
         LiveGateway,
@@ -99,6 +101,7 @@ import { NewsService } from './news/news.service';
         LinkPreviewService,
         PushService,
         BankService,
+        LoansService,
         MoneyService,
         ChatsService,
         CardEmbeds,

@@ -114,6 +114,7 @@ function withWhom(value: string | undefined): Prisma.BankEntryWhereInput {
 const ACCOUNT_INCLUDE = {
     holders: { include: { runner: true }, orderBy: { addedAt: 'asc' } },
     invites: { include: { runner: true }, orderBy: { createdAt: 'asc' } },
+    pool: true,
 } as const satisfies Prisma.BankAccountInclude;
 type AccountRow = Prisma.BankAccountGetPayload<{ include: typeof ACCOUNT_INCLUDE }>;
 
@@ -182,6 +183,9 @@ export class BankService {
                 holders: h.account.holders.map((x) => toCard(x.runner)),
                 invited: h.account.invites.map((i) => toCard(i.runner)),
                 spentOn: spent.filter((s) => s.account_id === h.accountId).slice(0, SPENT_ON).map((s) => s.note),
+                pool: h.account.pool && !h.account.closedAt
+                    ? { interest: h.account.pool.interest, termMonths: h.account.pool.termMonths, repayment: h.account.pool.repayment, max: h.account.pool.max, autoMax: h.account.pool.autoMax, note: h.account.pool.note, open: h.account.pool.open }
+                    : null,
             }));
         return {
             runner: toCard(runner),
@@ -483,7 +487,7 @@ export class BankService {
      */
     async close(user: Actor, accountId: string, runnerId: string): Promise<RunnerBankView> {
         const { account } = await this.holder(user, accountId, runnerId);
-        await this.prisma.$transaction(async (tx) => {
+        const borrowers = await this.prisma.$transaction(async (tx) => {
             for (const h of account.holders) await this.lockRunner(tx, h.runnerId);
             await this.lockAccount(tx, accountId);
             const balance = await this.balance(accountId, tx);
@@ -498,9 +502,14 @@ export class BankService {
             await tx.bankInvite.deleteMany({ where: { accountId } });
             await tx.bankHolder.updateMany({ where: { accountId }, data: { primary: false, bills: false } });
             await tx.paySplit.deleteMany({ where: { accountId } });
+            // It stops lending; what was still being asked for is off. Loans out are still paid back, to the lender's primary
+            await tx.loanPool.updateMany({ where: { accountId }, data: { open: false } });
+            const pending = await tx.loan.findMany({ where: { accountId, status: { in: ['requested', 'countered'] } }, select: { id: true, borrower: { select: { ownerId: true } } } });
+            await tx.loan.updateMany({ where: { id: { in: pending.map((l) => l.id) } }, data: { status: 'declined', decidedAt: new Date() } });
             for (const h of account.holders) await this.promote(tx, h.runnerId);
+            return pending.map((l) => l.borrower.ownerId);
         });
-        this.tell(account.holders.map((h) => h.runner.ownerId));
+        this.tell([...account.holders.map((h) => h.runner.ownerId), ...borrowers]);
         return this.forRunner(user, runnerId);
     }
 

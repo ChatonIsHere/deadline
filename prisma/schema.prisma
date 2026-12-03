@@ -309,6 +309,9 @@ model Runner {
   transfersIn     BankTransfer[]      @relation("TransferTo")
   paySplits       PaySplit[]
 
+  loansBorrowed Loan[] @relation("LoanBorrower")
+  loansLent     Loan[] @relation("LoanLender")
+
   @@index([ownerId])
   @@index([imageId])
   @@index([crewHomeId])
@@ -1134,6 +1137,10 @@ model BankAccount {
   received BankTransfer[] @relation("TransferToAccount")
   splits   PaySplit[]
 
+  pool        LoanPool?
+  loans       Loan[]
+  loanEntries LoanEntry[]
+
   @@map("bank_accounts")
 }
 
@@ -1192,6 +1199,10 @@ enum BankEntryKind {
   admin
   /// A month's living costs (rent and lifestyle), and money back when the month is skipped
   bills
+  /// A loan paid out (out of the lending account, into the borrower's primary)
+  loan
+  /// Paying a loan back
+  repayment
 
   @@map("bank_entry_kind")
 }
@@ -1359,4 +1370,114 @@ model DowntimeActivityPlayer {
 
   @@id([activityId, userId])
   @@map("downtime_activity_players")
+}
+
+/// How a loan is paid back: a part each month, or all at the end of the term
+enum LoanRepayment {
+  monthly
+  end
+
+  @@map("loan_repayment")
+}
+
+enum LoanStatus {
+  /// Asked for; the lender's to answer
+  requested
+  /// The lender sent back new terms; the borrower's to answer
+  countered
+  declined
+  /// The borrower took the request back
+  cancelled
+  active
+  repaid
+  forgiven
+
+  @@map("loan_status")
+}
+
+enum LoanEntryKind {
+  principal
+  interest
+  repayment
+  forgiven
+
+  @@map("loan_entry_kind")
+}
+
+/// An account that lends, and the lender's terms. Closing the pool (open false) keeps it for loans already out.
+model LoanPool {
+  accountId  String        @id @map("account_id") @db.Uuid
+  /// Whole percent a month, added on the 1st at noon on the borrower's clock, compounding
+  interest   Int           @default(0)
+  termMonths Int           @default(3) @map("term_months")
+  repayment  LoanRepayment @default(monthly)
+  /// The most one loan can be
+  max        Int
+  /// Loans up to this go through without asking, if the account has the money
+  autoMax    Int?          @map("auto_max")
+  note       String        @default("")
+  open       Boolean       @default(true)
+  updatedAt  DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  account BankAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@map("loan_pools")
+}
+
+/**
+ * A loan from an account (its pool) to a runner, from asking to paid back. What's owed is its
+ * entries added up. Due dates fall monthly from when it started, at noon on the borrower's clock.
+ */
+model Loan {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId      String        @map("account_id") @db.Uuid
+  borrowerId     String        @map("borrower_id") @db.Uuid
+  /// The lender's runner who approved or countered it, whose primary gets repayments if the account closes
+  lenderRunnerId String?       @map("lender_runner_id") @db.Uuid
+  status         LoanStatus    @default(requested)
+  amount         Int
+  interest       Int
+  termMonths     Int           @map("term_months")
+  repayment      LoanRepayment
+  /// What the borrower wants it for
+  note           String        @default("")
+  /// The lender's word with new terms
+  counterNote    String?       @map("counter_note")
+  startedAt      DateTime?     @map("started_at") @db.Timestamptz(3)
+  /// The last month ("2026-12") interest was added for
+  interestFor    String?       @map("interest_for")
+  /// The last reminder sent: "<due number>:<stage>" (see loans.service)
+  reminded       String?
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt      DateTime?     @map("decided_at") @db.Timestamptz(3)
+
+  account  BankAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  borrower Runner      @relation("LoanBorrower", fields: [borrowerId], references: [id], onDelete: Cascade)
+  lender   Runner?     @relation("LoanLender", fields: [lenderRunnerId], references: [id], onDelete: SetNull)
+  entries  LoanEntry[]
+
+  @@index([accountId])
+  @@index([borrowerId])
+  @@map("loans")
+}
+
+/// What a loan owes: principal and interest in, repayments and what was forgiven out
+model LoanEntry {
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  loanId    String        @map("loan_id") @db.Uuid
+  kind      LoanEntryKind
+  /// Positive for principal and interest, negative for repayments and forgiving
+  amount    Int
+  /// Interest: the month it was for
+  period    String?
+  /// Repayments: the account it came from
+  accountId String?       @map("account_id") @db.Uuid
+  byUserId  String?       @map("by_user_id")
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  loan    Loan         @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  account BankAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([loanId])
+  @@map("loan_entries")
 }

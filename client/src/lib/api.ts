@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NetSummary, NetView } from '@shared/net';
-import type { DowntimeMonthView, BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
+import type { DowntimeMonthView, BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, RunnerLoansView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
 import { toast } from 'sonner';
 import { forgetSavedData, markOffline, markOnline, waitForLink } from '@/lib/offline';
@@ -198,6 +198,8 @@ export const useBankHistory = (runnerId: string, params: string) =>
     useQuery({ queryKey: ['bank', runnerId, 'history', params], queryFn: () => api<BankHistoryView>(`/api/bank/runners/${runnerId}/history?${params}`), placeholderData: keepPreviousData });
 /** The signed in player's runners' open accounts, for picking where money comes from. */
 export const useBankChoices = (enabled = true) => useQuery({ queryKey: ['bank', 'choices'], queryFn: () => api<BankAccountChoice[]>('/api/bank/choices'), enabled });
+/** A runner's loans, either side, and the accounts they could borrow from. Their player and admins. */
+export const useRunnerLoans = (runnerId: string | undefined) => useQuery({ queryKey: ['bank', runnerId, 'loans'], queryFn: () => api<RunnerLoansView>(`/api/bank/runners/${runnerId}/loans`), enabled: !!runnerId });
 /** Admins: money sent to an NPC fixer. */
 /** An earlier month of a runner's downtime, when one is picked. Their player and admins. */
 export const useDowntimeMonth = (runnerId: string, month: string | null) =>

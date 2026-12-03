@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { ConfirmButton, Loading, Money, Say } from '@/components/common';
 import { Goal } from '@/components/goal';
+import { LendSettings, LoansCard } from '@/components/loans';
 import { crewEnds, PaySplitButton, SplitBar, Swatch } from '@/components/pay-split';
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,8 @@ const KIND_LABEL: Record<BankHistoryEntry['kind'], string> = {
     admin: 'Admin correction',
     bills: 'Living costs',
     fund: 'Crew account',
+    loan: 'Loan',
+    repayment: 'Loan repayment',
 };
 
 /** Signed, with thousands: +1,200eb, −300eb */
@@ -141,7 +144,10 @@ export function RunnerBankPage() {
 
                     <History bank={bank} picked={picked} onPick={setPicked} className="order-3 lg:order-2" />
 
-                    <div className="order-2 lg:order-3">{active && open.length > 0 && <MoneyCard bank={bank} accounts={open} transfer={open.length + crewAccounts.length > 1} send={runner.ownerId === me.id} />}</div>
+                    <div className="order-2 space-y-5 lg:order-3">
+                        {active && open.length > 0 && <MoneyCard bank={bank} accounts={open} transfer={open.length + crewAccounts.length > 1} send={runner.ownerId === me.id} />}
+                        <LoansCard bank={bank} />
+                    </div>
                 </div>
             )}
         </div>
@@ -486,6 +492,7 @@ function ManageAccount({ account: a, runner, onlyOne }: { account: BankAccountVi
                 </div>
             </div>
             {active && <Invite account={a} runnerId={runner.id} />}
+            {active && <LendSettings account={a} runner={runner} />}
             {me.isAdmin && (
                 <details>
                     <summary className="cursor-pointer text-xs text-muted-foreground">correct the balance (admin)</summary>

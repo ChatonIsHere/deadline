@@ -283,11 +283,11 @@ const timezone = z.string().max(64).refine(isTimeZone, 'Unknown timezone');
  * admin, dropped for not confirming, the gig cancelled or its time cleared). payouts: your cut
  * after a gig. downtime: DT and what's due each month. crewInvites: invites to a crew. crewRent:
  * founders, when their crew's HQ rent is due. bank: money into your runners' accounts, and
- * invites to share one.
+ * invites to share one. loans: every step of a loan, either side, and reminders when payments are due.
  * fixerApprovals, fixerRatings: gigs you put out. approvals: admins, gigs waiting for sign-off.
  * Nobody is told about things they did themselves.
  */
-export const NOTIFY_KINDS = ['gigUpdates', 'payouts', 'downtime', 'crewInvites', 'crewRent', 'bank', 'fixerApprovals', 'fixerRatings', 'approvals'] as const;
+export const NOTIFY_KINDS = ['gigUpdates', 'payouts', 'downtime', 'crewInvites', 'crewRent', 'bank', 'loans', 'fixerApprovals', 'fixerRatings', 'approvals'] as const;
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 
 /** New gig heads-ups: none, every gig, gigs with slots for your crews, or gigs from fixers you pick. */
@@ -307,6 +307,7 @@ export const NOTIFY_DEFAULTS: NotifySettings = {
     crewInvites: true,
     crewRent: true,
     bank: true,
+    loans: true,
     fixerApprovals: true,
     fixerRatings: true,
     approvals: true,
@@ -1050,7 +1051,7 @@ export const MAX_ACCOUNTS = 7;
 /** Runners sharing one account */
 export const MAX_HOLDERS = 10;
 
-export const BANK_ENTRY_KINDS = ['opening', 'gig', 'transferIn', 'transferOut', 'spend', 'crewDonation', 'crewWithdrawal', 'rent', 'admin', 'bills'] as const;
+export const BANK_ENTRY_KINDS = ['opening', 'gig', 'transferIn', 'transferOut', 'spend', 'crewDonation', 'crewWithdrawal', 'rent', 'admin', 'bills', 'loan', 'repayment'] as const;
 export type BankEntryKind = (typeof BANK_ENTRY_KINDS)[number];
 
 const bankAmount = z.number().int().min(1).max(MAX_BANK_AMOUNT);
@@ -1096,6 +1097,86 @@ export interface PaySplitView {
     to: SplitTarget;
     percent: number;
 }
+// Loans between runners
+
+export const LOAN_REPAYMENTS = ['monthly', 'end'] as const;
+export type LoanRepayment = (typeof LOAN_REPAYMENTS)[number];
+/** A loan's terms: whole percent a month, months, and how it's paid back */
+const loanTerms = {
+    interest: z.number().int().min(0).max(100),
+    termMonths: z.number().int().min(1).max(60),
+    repayment: z.enum(LOAN_REPAYMENTS),
+};
+/** An account lending: the lender's terms, the most one loan can be, and up to what loans go through without asking */
+export const loanPoolInput = z
+    .object({
+        ...loanTerms,
+        max: z.number().int().min(1).max(MAX_BANK_AMOUNT),
+        autoMax: z.number().int().min(1).max(MAX_BANK_AMOUNT).nullable().default(null),
+        note: z.string().trim().max(200).default(''),
+    })
+    .refine((p) => p.autoMax === null || p.autoMax <= p.max, 'Without asking can be at most the most a loan can be.');
+export type LoanPoolInput = z.infer<typeof loanPoolInput>;
+export const loanPoolSave = z.object({ runnerId: id, pool: loanPoolInput.nullable() });
+export type LoanPoolSave = z.infer<typeof loanPoolSave>;
+/** Asking an account for a loan, as one of the player's runners */
+export const loanRequestInput = z.object({ runnerId: id, accountId: id, amount: z.number().int().min(1).max(MAX_BANK_AMOUNT), note: z.string().trim().max(MAX_BANK_NOTE).default('') });
+export type LoanRequestInput = z.infer<typeof loanRequestInput>;
+/** The lender's new terms, sent back for the borrower to say yes to */
+export const loanCounterInput = z.object({ runnerId: id, amount: z.number().int().min(1).max(MAX_BANK_AMOUNT), ...loanTerms, note: z.string().trim().max(200).default('') });
+export type LoanCounterInput = z.infer<typeof loanCounterInput>;
+/** Which of the player's runners is acting: the borrower, or a holder of the lending account */
+export const loanActInput = z.object({ runnerId: id });
+export type LoanActInput = z.infer<typeof loanActInput>;
+export const loanRepayInput = z.object({ runnerId: id, accountId: id, amount: z.number().int().min(1).max(MAX_BANK_AMOUNT) });
+export type LoanRepayInput = z.infer<typeof loanRepayInput>;
+
+export type LoanStatus = 'requested' | 'countered' | 'declined' | 'cancelled' | 'active' | 'repaid' | 'forgiven';
+/** An account that lends, as borrowers see it */
+export interface LoanPoolView {
+    accountId: string;
+    name: string;
+    holders: RunnerCard[];
+    interest: number;
+    termMonths: number;
+    repayment: LoanRepayment;
+    max: number;
+    autoMax: number | null;
+    note: string;
+    /** What it could lend now: its most, or what's in it if that's less */
+    available: number;
+}
+export interface LoanView {
+    id: string;
+    status: LoanStatus;
+    /** The runner looking at it is borrowing, or holds the lending account */
+    side: 'borrower' | 'lender';
+    account: { id: string; name: string; holders: RunnerCard[] };
+    borrower: RunnerCard;
+    amount: number;
+    interest: number;
+    termMonths: number;
+    repayment: LoanRepayment;
+    note: string;
+    counterNote: string | null;
+    owed: number;
+    repaid: number;
+    /** Unix ms */
+    startedAt: number | null;
+    createdAt: number;
+    dueDates: number[];
+    next: { n: number; at: number; amount: number } | null;
+    overdue: boolean;
+    /** Whose move it is while it's being asked for */
+    turn: 'lender' | 'borrower' | null;
+    entries: { kind: 'principal' | 'interest' | 'repayment' | 'forgiven'; amount: number; at: number }[];
+}
+/** A runner's loans, either side, and the accounts they could borrow from */
+export interface RunnerLoansView {
+    loans: LoanView[];
+    pools: LoanPoolView[];
+}
+
 /** A holder asking another runner to share the account */
 export const bankInviteInput = z.object({ asRunnerId: id, runnerId: id });
 /** Money out, and what for */
@@ -1192,6 +1273,8 @@ export interface BankAccountView {
     goal: number | null;
     /** 'bills': the goal follows the living costs of whoever pays them from it, so it isn't set by hand */
     goalFrom: 'own' | 'bills';
+    /** It lends: the terms its holders set. Kept when closed (open false) for loans already out. */
+    pool: (LoanPoolInput & { open: boolean }) | null;
     holders: RunnerCard[];
     /** Runners asked to share it, still to say */
     invited: RunnerCard[];
