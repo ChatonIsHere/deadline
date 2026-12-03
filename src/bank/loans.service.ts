@@ -110,7 +110,7 @@ export class LoansService {
             await tx.loan.updateMany({ where: { id: { in: pending.map((l) => l.id) } }, data: { status: 'declined', decidedAt: new Date() } });
             return pending;
         });
-        for (const l of declined) this.tell(l, 'borrower', `${n(holder.account.name)} stopped lending, so ${n(l.borrower.handle)}'s request for ${eb(l.amount)} is off.`, 'quiet');
+        for (const l of declined) this.tell(l, 'borrower', `${n(holder.account.name)} stopped lending, so ${n(l.borrower.handle)}'s request for ${eb(l.amount)} is off.`, 'quiet', user.id);
         await this.refresh(accountId);
     }
 
@@ -120,7 +120,7 @@ export class LoansService {
      * One of the player's runners asks an account for a loan, on its terms. Up to the pool's
      * no-asking limit it goes through now, if the account has the money; otherwise its holders answer.
      */
-    async request(user: Actor, input: LoanRequestInput): Promise<void> {
+    async request(user: Actor, input: LoanRequestInput): Promise<{ status: 'active' | 'requested' }> {
         const borrower = await this.mine(user, input.runnerId);
         if (borrower.status !== 'active') throw new BadRequestException(`${borrower.handle} is ${borrower.status}.`);
         if (!(await this.prisma.bankHolder.count({ where: { runnerId: borrower.id, primary: true, account: { closedAt: null } } }))) throw new BadRequestException(`${borrower.handle} needs a bank account to borrow.`);
@@ -143,17 +143,18 @@ export class LoansService {
             try {
                 await this.prisma.$transaction((tx) => this.fund(tx, loan.id, ['requested'], lender, user));
                 const done = await this.loan(loan.id);
-                this.tell(done, 'borrower', `${eb(done.amount)} loan for ${n(borrower.handle)} from ${n(done.account.name)}: through without asking. ${termsText(done)}.`, 'good');
-                this.tell(done, 'lender', `${n(borrower.handle)} borrowed ${eb(done.amount)} from ${n(done.account.name)}, under the no-asking limit.${done.note ? ` For: ${done.note}` : ''}`, 'info');
+                this.tell(done, 'borrower', `${eb(done.amount)} loan for ${n(borrower.handle)} from ${n(done.account.name)}: through without asking. ${termsText(done)}.`, 'good', user.id);
+                this.tell(done, 'lender', `${n(borrower.handle)} borrowed ${eb(done.amount)} from ${n(done.account.name)}, under the no-asking limit.${done.note ? ` For: ${done.note}` : ''}`, 'info', user.id);
                 await this.refresh(done.accountId, [user.id]);
-                return;
+                return { status: 'active' };
             } catch (err) {
                 // Not enough in it: it waits for an answer like any other
                 if (!(err instanceof BadRequestException)) throw err;
             }
         }
-        this.tell(loan, 'lender', `${n(borrower.handle)} asks ${n(loan.account.name)} for a ${eb(loan.amount)} loan${loan.note ? `: ${loan.note}` : ''}. ${termsText(loan)}. Approve it, send new terms or decline on the board.`, 'act');
+        this.tell(loan, 'lender', `${n(borrower.handle)} asks ${n(loan.account.name)} for a ${eb(loan.amount)} loan${loan.note ? `: ${loan.note}` : ''}. ${termsText(loan)}. Approve it, send new terms or decline on the board.`, 'act', user.id);
         await this.refresh(loan.accountId, [user.id]);
+        return { status: 'requested' };
     }
 
     /** A holder of the lending account says yes: the money moves now. */
@@ -162,7 +163,7 @@ export class LoansService {
         const lender = await this.lenderOf(user, loan, runnerId);
         if (loan.status !== 'requested') throw new BadRequestException(this.gone(loan));
         await this.prisma.$transaction((tx) => this.fund(tx, loan.id, ['requested'], lender.id, user));
-        this.tell(loan, 'borrower', `Loan approved for ${n(loan.borrower.handle)}: ${eb(loan.amount)} from ${n(loan.account.name)}, in their primary account. ${termsText(loan)}.`, 'good');
+        this.tell(loan, 'borrower', `Loan approved for ${n(loan.borrower.handle)}: ${eb(loan.amount)} from ${n(loan.account.name)}, in their primary account. ${termsText(loan)}.`, 'good', user.id);
         await this.refresh(loan.accountId, [user.id]);
     }
 
@@ -176,7 +177,7 @@ export class LoansService {
             data: { status: 'countered', amount: input.amount, interest: input.interest, termMonths: input.termMonths, repayment: input.repayment, counterNote: input.note || null, lenderRunnerId: lender.id },
         });
         if (!count) throw new BadRequestException('Someone else answered it first.');
-        this.tell(loan, 'borrower', `${n(loan.account.name)} sent back new terms for ${n(loan.borrower.handle)}'s loan: ${eb(input.amount)}, ${termsText(input)}.${input.note ? ` "${input.note}"` : ''} Say yes or no on the board.`, 'act');
+        this.tell(loan, 'borrower', `${n(loan.account.name)} sent back new terms for ${n(loan.borrower.handle)}'s loan: ${eb(input.amount)}, ${termsText(input)}.${input.note ? ` "${input.note}"` : ''} Say yes or no on the board.`, 'act', user.id);
         await this.refresh(loan.accountId, [user.id]);
     }
 
@@ -186,7 +187,7 @@ export class LoansService {
         this.borrowerOf(user, loan, runnerId);
         if (loan.status !== 'countered') throw new BadRequestException(this.gone(loan));
         await this.prisma.$transaction((tx) => this.fund(tx, loan.id, ['countered'], loan.lenderRunnerId, user));
-        this.tell(loan, 'lender', `${n(loan.borrower.handle)} took ${n(loan.account.name)}'s terms: ${eb(loan.amount)} lent, ${termsText(loan)}.`, 'good');
+        this.tell(loan, 'lender', `${n(loan.borrower.handle)} took ${n(loan.account.name)}'s terms: ${eb(loan.amount)} lent, ${termsText(loan)}.`, 'good', user.id);
         await this.refresh(loan.accountId, [user.id]);
     }
 
@@ -201,9 +202,9 @@ export class LoansService {
         const { count } = await this.prisma.loan.updateMany({ where: { id: loan.id, status: loan.status }, data: { status, decidedAt: new Date() } });
         if (!count) throw new BadRequestException('Someone else answered it first.');
         if (borrowing) {
-            this.tell(loan, 'lender', status === 'cancelled' ? `${n(loan.borrower.handle)} took back their request to ${n(loan.account.name)}.` : `${n(loan.borrower.handle)} said no to ${n(loan.account.name)}'s terms.`, 'quiet');
+            this.tell(loan, 'lender', status === 'cancelled' ? `${n(loan.borrower.handle)} took back their request to ${n(loan.account.name)}.` : `${n(loan.borrower.handle)} said no to ${n(loan.account.name)}'s terms.`, 'quiet', user.id);
         } else {
-            this.tell(loan, 'borrower', `${n(loan.account.name)} declined ${n(loan.borrower.handle)}'s request for ${eb(loan.amount)}.`, 'bad');
+            this.tell(loan, 'borrower', `${n(loan.account.name)} declined ${n(loan.borrower.handle)}'s request for ${eb(loan.amount)}.`, 'bad', user.id);
         }
         await this.refresh(loan.accountId, [user.id]);
     }
@@ -242,6 +243,7 @@ export class LoansService {
             'lender',
             owed ? `${n(loan.borrower.handle)} paid ${eb(input.amount)} back to ${n(to ?? loan.account.name)}. ${eb(owed)} still owed.` : `${n(loan.borrower.handle)} paid off ${n(loan.account.name)}'s loan: ${eb(input.amount)}, nothing left owed.`,
             'good',
+            user.id,
         );
         await this.refresh(loan.accountId, [user.id], [from.id]);
     }
@@ -260,7 +262,7 @@ export class LoansService {
             await tx.loan.update({ where: { id: loan.id }, data: { status: 'forgiven' } });
             return owed;
         });
-        this.tell(loan, 'borrower', `${n(loan.account.name)} let ${n(loan.borrower.handle)} off the rest of their loan: ${eb(left)} forgiven.`, 'good');
+        this.tell(loan, 'borrower', `${n(loan.account.name)} let ${n(loan.borrower.handle)} off the rest of their loan: ${eb(left)} forgiven.`, 'good', user.id);
         await this.refresh(loan.accountId, [user.id]);
     }
 
@@ -379,10 +381,12 @@ export class LoansService {
      * A DM and a DEADLINE message to one side or both: the borrower's player, and the players of
      * the lending account's active holders. Each links to their own runner's bank page.
      */
-    private tell(loan: LoanRow, to: 'borrower' | 'lender' | 'both', text: string, tone: Tone) {
+    private tell(loan: LoanRow, to: 'borrower' | 'lender' | 'both', text: string, tone: Tone, by?: string) {
         const targets = new Map<string, string>();
         if (to !== 'lender' && loan.borrower.ownerId) targets.set(loan.borrower.ownerId, loan.borrower.slug);
         if (to !== 'borrower') for (const h of loan.account.holders) if (h.runner.ownerId && h.runner.status === 'active' && !targets.has(h.runner.ownerId)) targets.set(h.runner.ownerId, h.runner.slug);
+        // Nobody hears about what they did themselves
+        if (by) targets.delete(by);
         for (const [userId, slug] of targets) {
             this.notify.fire('loans', [userId], linked(voice.loan(text, tone), 'Open on board', `${config.PUBLIC_URL}/runners/${slug}/bank`));
             void this.chats?.system(userId, text).catch((err) => this.logger.warn(`Couldn't send a loan notice: ${err}`));

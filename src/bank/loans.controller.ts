@@ -35,8 +35,8 @@ export class LoansController {
         return this.loans.setPool(user, id, body.runnerId, body.pool);
     }
 
+    /** Says whether it went through without asking ('active') or waits for an answer ('requested'). */
     @Post('loans')
-    @HttpCode(204)
     request(@CurrentUser() user: Me, @Body(new ZodPipe(loanRequestInput)) body: LoanRequestInput) {
         return this.loans.request(user, body);
     }

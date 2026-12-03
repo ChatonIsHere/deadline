@@ -62,12 +62,13 @@ describe('LoansService', () => {
 
     it('goes through without asking under the limit when the money is there, and waits when it is not', async () => {
         await loans.setPool(a, acct.lend, ids.a, terms({ autoMax: 300 }));
-        await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 200, note: 'Ammo' });
+        assert.deepEqual(await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 200, note: 'Ammo' }), { status: 'active' });
         let loan = await only('b');
         assert.deepEqual([loan.status, loan.owed, loan.side], ['active', 200, 'borrower']);
         assert.equal(await balance(acct.lend), 800);
         assert.equal(await balance(acct.b), 300);
-        assert.deepEqual(told.map((t) => t.users), [['b'], ['a']]);
+        // Nobody hears about what they did themselves
+        assert.deepEqual(told.map((t) => t.users), [['a']]);
         // Over the limit: the lender is asked, and only one request at a time
         told = [];
         await loans.request(c, { runnerId: ids.c, accountId: acct.lend, amount: 500, note: '' });

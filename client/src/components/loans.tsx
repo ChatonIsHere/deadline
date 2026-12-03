@@ -397,7 +397,11 @@ function RequestForm({ bank, pools, onDone }: { bank: RunnerBankView; pools: Loa
     const [note, setNote] = useState('');
     useUnsavedChanges(!!amount || !!note);
     const pool = pools.find((p) => p.accountId === accountId);
-    const ask = useAction(() => api('/api/loans', 'POST', { runnerId: bank.runner.id, accountId, amount: Number(amount), note }), 'loan asked for. you hear when they answer.', onDone);
+    const ask = useAction(
+        () => api<{ status: 'active' | 'requested' }>('/api/loans', 'POST', { runnerId: bank.runner.id, accountId, amount: Number(amount), note }),
+        (r) => (r.status === 'active' ? `${eb(Number(amount))} borrowed: it's in ${bank.runner.handle}'s primary account.` : 'loan asked for. you hear when they answer.'),
+        onDone,
+    );
     const valid = !!pool && whole(amount) && Number(amount) <= pool.max;
     const auto = pool && pool.autoMax !== null && whole(amount) && Number(amount) <= pool.autoMax && Number(amount) <= pool.available;
     return (
