@@ -13,6 +13,7 @@ import {
     type ChatEvent,
     type ChatMessageInput,
     type ChatMessagePage,
+    type ChatMoneyView,
     type ChatMessageView,
     type ChatRunner,
     type ChatSummary,
@@ -49,7 +50,8 @@ const MAX_GROUP = 25;
 export type Actor = Pick<Me, 'id' | 'isAdmin'> & { name?: string };
 
 /** A message to send. Cards and money are optional extras. */
-export type SendInput = Omit<ChatMessageInput, 'cards' | 'transfer'> & { cards?: ChatCardRef[]; transfer?: TransferInput | null };
+/** `money` is a money card the server posts (crew accounts), never a player's input */
+export type SendInput = Omit<ChatMessageInput, 'cards' | 'transfer'> & { cards?: ChatCardRef[]; transfer?: TransferInput | null; money?: ChatMoneyView | null };
 
 /** Chats a player can close (hide from their list) */
 const CLOSABLE = ['direct', 'group', 'system'];
@@ -150,6 +152,7 @@ export const toMessageView = (m: MessageRow): ChatMessageView => ({
     transfer: m.transfer
         ? { amount: m.transfer.amount, note: m.transfer.note, to: m.transfer.to, tracked: !!m.transfer.fromAccountId || !m.runner || isNpc(m.runner), deposited: !!m.transfer.toAccountId }
         : null,
+    money: moneyOf(m.money),
     createdAt: m.createdAt.getTime(),
     editedAt: m.editedAt?.getTime() ?? null,
     deleted: !!m.deletedAt,
@@ -157,6 +160,10 @@ export const toMessageView = (m: MessageRow): ChatMessageView => ({
 
 /** A message row's stickers. */
 export const stickersOf = (json: Prisma.JsonValue): ChatSticker[] => (Array.isArray(json) ? (json as unknown as ChatSticker[]) : []);
+/** A message row's crew money card. */
+export const moneyOf = (json: Prisma.JsonValue | null): ChatMoneyView | null => (json && typeof json === 'object' && !Array.isArray(json) ? (json as unknown as ChatMoneyView) : null);
+/** What a crew money card says in a line: "10eb to Crew fund: Charity" */
+export const moneyLine = (m: ChatMoneyView) => `${eb(m.amount)}${m.from ? ` from ${m.from}` : ''}${m.to ? ` to ${m.to}` : ''}${m.note ? `: ${m.note}` : ''}`;
 /** A message row's cards. */
 export const cardsOf = (json: Prisma.JsonValue): ChatCardRef[] => (Array.isArray(json) ? (json as unknown as ChatCardRef[]) : []);
 
@@ -165,11 +172,13 @@ export const cardsOf = (json: Prisma.JsonValue): ChatCardRef[] => (Array.isArray
  * that it's a sticker or a picture.
  */
 export function previewOf(
-    m: { body: string; deletedAt: Date | null; images?: unknown[]; stickers?: ChatSticker[]; cards?: ChatCardRef[]; transfer?: { amount: number; note: string } | null },
+    m: { body: string; deletedAt: Date | null; images?: unknown[]; stickers?: ChatSticker[]; cards?: ChatCardRef[]; transfer?: { amount: number; note: string } | null; money?: Prisma.JsonValue | null },
     handleOf: (runnerId: string) => string | undefined = () => undefined,
 ) {
     if (m.transfer) return `💸 ${eb(m.transfer.amount)}: ${m.transfer.note}`.slice(0, 140);
     if (m.deletedAt) return 'message deleted';
+    const money = moneyOf(m.money ?? null);
+    if (money && !m.body.trim()) return `💸 ${moneyLine(money)}`.slice(0, 140);
     const words = decodeText(m.body, handleOf).replace(/\s+/g, ' ').trim().slice(0, 140);
     if (words) return words;
     if (m.cards?.length) return `🔗 ${m.cards.map((c) => c.kind).join(', ')}`;
@@ -357,7 +366,8 @@ export class ChatsService {
         const chat = await this.visible(user, chatId);
         const cards = dedupeCards(input.cards ?? []);
         const transfer = input.transfer ?? null;
-        if (!input.body && !input.imageIds.length && !stickers.length && !cards.length && !transfer) throw new BadRequestException('Say something.');
+        const money = input.money ?? null;
+        if (!input.body && !input.imageIds.length && !stickers.length && !cards.length && !transfer && !money) throw new BadRequestException('Say something.');
         const as = speakable(user, chat).find((r) => r.id === input.asRunnerId);
         if (!as) throw new ForbiddenException(isReadOnly(chat) ? 'This chat is read-only.' : "You can't speak as that character here.");
         const imageIds = [...new Set(input.imageIds)];
@@ -391,6 +401,7 @@ export class ChatsService {
                     body: input.body,
                     stickers: stickers.slice(0, 3) as unknown as Prisma.InputJsonValue,
                     cards: cards as unknown as Prisma.InputJsonValue,
+                    money: (money ?? undefined) as unknown as Prisma.InputJsonValue | undefined,
                     discordMessageId,
                     createdAt: sentAt,
                     images: { create: imageIds.map((imageId, position) => ({ imageId, position })) },
@@ -486,7 +497,7 @@ export class ChatsService {
         if (message.sentBy !== user.id) throw new ForbiddenException('Only your own messages.');
         if (message.deletedAt) throw new BadRequestException('That message was deleted.');
         if (isReadOnly(chat)) throw new ForbiddenException('This chat is read-only.');
-        if (!body && !message.images.length && !stickersOf(message.stickers).length && !cardsOf(message.cards).length && !message.transfer) throw new BadRequestException('Say something.');
+        if (!body && !message.images.length && !stickersOf(message.stickers).length && !cardsOf(message.cards).length && !message.transfer && !message.money) throw new BadRequestException('Say something.');
         const updated = await this.prisma.$transaction(async (tx) => {
             if (note && message.transfer && note !== message.transfer.note) {
                 await tx.bankTransfer.update({ where: { id: message.transfer.id }, data: { note } });
@@ -832,9 +843,9 @@ export class ChatsService {
         const ids = rows.map((c) => c.id);
         const [lasts, unread, notify, hidden] = await Promise.all([
             this.prisma.$queryRaw<
-                { chat_id: string; handle: string; body: string; stickers: Prisma.JsonValue; cards: Prisma.JsonValue; deleted_at: Date | null; created_at: Date; images: number; amount: number | null; note: string | null }[]
+                { chat_id: string; handle: string; body: string; stickers: Prisma.JsonValue; cards: Prisma.JsonValue; money: Prisma.JsonValue | null; deleted_at: Date | null; created_at: Date; images: number; amount: number | null; note: string | null }[]
             >`
-                SELECT DISTINCT ON (m.chat_id) m.chat_id, COALESCE(r.handle, ${DEADLINE_SENDER.handle}) AS handle, m.body, m.stickers, m.cards, m.deleted_at, m.created_at, t.amount, t.note,
+                SELECT DISTINCT ON (m.chat_id) m.chat_id, COALESCE(r.handle, ${DEADLINE_SENDER.handle}) AS handle, m.body, m.stickers, m.cards, m.money, m.deleted_at, m.created_at, t.amount, t.note,
                     (SELECT count(*)::int FROM chat_message_images i WHERE i.message_id = m.id) AS images
                 FROM chat_messages m LEFT JOIN runners r ON r.id = m.runner_id LEFT JOIN bank_transfers t ON t.chat_message_id = m.id
                 WHERE m.chat_id = ANY(${ids}::uuid[])
@@ -871,7 +882,7 @@ export class ChatsService {
                 gigId: chat.gigId,
                 directWith: other?.runnerId ?? null,
                 members: chat.members.map((m) => toChatRunner(m.runner)),
-                last: last ? { handle: last.handle, body: previewOf({ body: last.body, deletedAt: last.deleted_at, images: new Array(last.images), stickers: stickersOf(last.stickers), cards: cardsOf(last.cards), transfer: last.amount === null ? null : { amount: last.amount, note: last.note ?? '' } }, handleOf), at: last.created_at.getTime() } : null,
+                last: last ? { handle: last.handle, body: previewOf({ body: last.body, deletedAt: last.deleted_at, images: new Array(last.images), stickers: stickersOf(last.stickers), cards: cardsOf(last.cards), money: last.money, transfer: last.amount === null ? null : { amount: last.amount, note: last.note ?? '' } }, handleOf), at: last.created_at.getTime() } : null,
                 lastMessageAt: chat.lastMessageAt.getTime(),
                 // Gig chats an admin only watches don't count as unread for them until they've spoken there
                 unread: counts ? (unreadBy.get(chat.id) ?? 0) : 0,

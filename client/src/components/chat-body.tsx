@@ -1,5 +1,5 @@
 import { type ChatSticker, emojiUrl, stickerUrl } from '@shared/chat-text';
-import { cardPath, type ChatCardRef, type ChatRunner, type ChatTransferView } from '@shared/schemas';
+import { cardPath, type ChatCardRef, type ChatMoneyView, type ChatRunner, type ChatTransferView } from '@shared/schemas';
 import { Money } from '@/components/common';
 import { Fragment, type ReactNode, useMemo } from 'react';
 import { Link } from 'react-router';
@@ -207,6 +207,28 @@ export function TransferCard({ transfer: t }: { transfer: ChatTransferView }) {
                 <span className="text-sm text-muted-foreground">to {t.to.handle}</span>
             </p>
             {t.note && <p className="text-sm break-words">{t.note}</p>}
+        </div>
+    );
+}
+
+/** Money put in or taken out of a crew's account, in the crew chat: how much, from and to where, what for, and what's in the account now. */
+export function MoneyCard({ money: m }: { money: ChatMoneyView }) {
+    return (
+        <div className="cut-frame my-2 max-w-md space-y-2 px-4 py-3 [--cut:10px] [--frame:var(--color-primary)]">
+            <p className="flex flex-wrap items-baseline gap-x-2">
+                <span className="text-lg">💸</span>
+                <Money amount={m.amount} className="text-xl" />
+                <span className="text-sm text-muted-foreground">
+                    {m.from && `from ${m.from} `}
+                    {m.to && `to ${m.to}`}
+                </span>
+            </p>
+            {m.note && <p className="text-sm break-words">{m.note}</p>}
+            {m.balance && (
+                <p className="text-xs text-muted-foreground">
+                    {m.balance.account}: {m.balance.amount.toLocaleString('en-GB')}eb now
+                </p>
+            )}
         </div>
     );
 }

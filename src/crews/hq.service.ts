@@ -40,7 +40,7 @@ import {
     whoFor,
 } from '../shared/hq';
 import { canKeepInventory, canManageCrew, canSeeInventory, isFounderRank } from '../shared/permissions';
-import { type BuyInput, type CrewAccountPatch, type CrewAccountView, type CrewHqView, type CrewMoveInput, type CrewView, type FundInput, type FundWithdrawInput, type HqDetailsInput, type ImprovementInput, MAX_CREW_ACCOUNTS, type Me, type RentInput, type RunnerHqPerks, type VehicleInput } from '../shared/schemas';
+import { type BuyInput, type ChatMoneyView, type CrewAccountPatch, type CrewAccountView, type CrewHqView, type CrewMoveInput, type CrewView, type FundInput, type FundWithdrawInput, type HqDetailsInput, type ImprovementInput, MAX_CREW_ACCOUNTS, type Me, type RentInput, type RunnerHqPerks, type VehicleInput } from '../shared/schemas';
 import { DiscountsService } from '../settings/discounts.service';
 import { NIGHT_CITY_TZ } from '../shared/time';
 import { VEHICLE_TYPES, type VehicleType, vehicleStats } from '../shared/vehicles';
@@ -247,7 +247,7 @@ export class HqService {
         });
         await this.bank.tellCrews([crewId], account ? await this.holdersOf(account.id) : []);
         const balance = await this.bank.crewBalance(into.id);
-        this.post(user, crewId, `💰 Put ${eb(input.amount)} in ${into.name}. ${eb(balance)} in it now.`, runner.id);
+        this.post(user, crewId, '', runner.id, { amount: input.amount, from: null, to: into.name, note: '', balance: { account: into.name, amount: balance } });
         return this.toView(await this.row(crewId), now);
     }
 
@@ -269,8 +269,7 @@ export class HqService {
         });
         await this.bank.tellCrews([crewId], banked ? await this.holdersOf(banked.id) : []);
         if (to && banked) this.bank.told(to, input.amount, banked.name, `${crew.name}'s ${from.name}`, input.note, user.id);
-        const whom = to ? ` to ${to.handle}${banked ? ` (into their ${banked.name} account)` : ''}` : '';
-        this.post(user, crewId, `💰 Took ${eb(input.amount)} out of ${from.name}${whom}: ${input.note}. ${eb(left)} left in it.`);
+        this.post(user, crewId, '', undefined, { amount: input.amount, from: from.name, to: to?.handle ?? null, note: input.note, balance: { account: from.name, amount: left } });
         return this.toView(await this.row(crewId), now);
     }
 
@@ -295,7 +294,7 @@ export class HqService {
         });
         await this.bank.tellCrews([crewId], await this.holdersOf(account.id));
         const balance = await this.bank.crewBalance(into.id);
-        this.post(user, crewId, `💰 ${member ? 'Put' : `${runner.handle} sent`} ${eb(input.amount)} ${member ? 'in' : 'to'} ${into.name}${ref}. ${eb(balance)} in it now.`, member ? runner.id : undefined);
+        this.post(user, crewId, '', member ? runner.id : undefined, { amount: input.amount, from: member ? null : runner.handle, to: into.name, note: input.note, balance: { account: into.name, amount: balance } });
     }
 
     /**
@@ -316,7 +315,7 @@ export class HqService {
             return left;
         });
         await this.bank.tellCrews([crew.id], await this.holdersOf(account.id));
-        this.post(user, crew.id, `💰 Took ${eb(input.amount)} out of ${from.name} to ${runner.handle}${ref}. ${eb(left)} left in it.`, runner.id);
+        this.post(user, crew.id, '', runner.id, { amount: input.amount, from: from.name, to: runner.handle, note: input.note, balance: { account: from.name, amount: left } });
     }
 
     /** A founder moves money between two of the crew's accounts. */
@@ -658,7 +657,7 @@ export class HqService {
 
     /** Says what happened in the crew's chat, as the user's runner in the crew. Admins outside it say nothing. */
     /** A quiet message in the crew's chat, as the player's founder runner (or any of theirs in the crew). */
-    post(user: Me, crewId: string, body: string, asRunnerId?: string) {
+    post(user: Me, crewId: string, body: string, asRunnerId?: string, money?: ChatMoneyView) {
         void (async () => {
             const chat = await this.prisma.chat.findUnique({ where: { crewId } });
             if (!chat || !this.chats) return;
@@ -666,7 +665,7 @@ export class HqService {
             const mine = crew.members.filter((m) => m.ownerId === user.id && m.status === 'active');
             const as = mine.find((m) => m.id === asRunnerId) ?? mine.find((m) => isFounderRank(crew, m.rank)) ?? mine[0];
             if (!as) return;
-            await this.chats.send(user, chat.id, { asRunnerId: as.id, body, imageIds: [], stickerIds: [] }, { quiet: true });
+            await this.chats.send(user, chat.id, { asRunnerId: as.id, body, imageIds: [], stickerIds: [], money }, { quiet: true });
         })().catch((err) => this.logger.warn(`Couldn't post to crew ${crewId}'s chat: ${err}`));
     }
 

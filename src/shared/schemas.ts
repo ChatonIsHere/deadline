@@ -1317,6 +1317,8 @@ export interface ChatMessageView {
     cards: ChatCardRef[];
     /** Money sent with it */
     transfer: ChatTransferView | null;
+    /** Money in or out of a crew's account */
+    money: ChatMoneyView | null;
     /** Unix ms */
     createdAt: number;
     editedAt: number | null;
@@ -1332,6 +1334,18 @@ export interface ChatTransferView {
     tracked: boolean;
     /** It went into the recipient's primary account */
     deposited: boolean;
+}
+
+/** Money put in or taken out of a crew's account, as the crew chat shows it. Names only. */
+export interface ChatMoneyView {
+    amount: number;
+    /** Where it came from, when not the character saying it: "Crew fund" */
+    from: string | null;
+    /** Where it went: "Crew fund", or the runner given it */
+    to: string | null;
+    note: string;
+    /** The crew account, and what was in it after */
+    balance: { account: string; amount: number } | null;
 }
 
 /** The Discord server's own emoji and stickers, for the web's pickers. */

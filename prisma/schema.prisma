@@ -963,6 +963,8 @@ model ChatMessage {
   stickers         Json      @default("[]")
   /// Gig, runner and fixer cards attached to it: [{ kind, ref }]. Shown live, from what they are now.
   cards            Json      @default("[]")
+  /// Money put in or taken out of a crew's account, shown as a money card: { amount, from, to, note, balance } (ChatMoneyView)
+  money            Json?
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   editedAt         DateTime? @map("edited_at") @db.Timestamptz(3)
   /// Deleted messages keep their place, without their words or pictures

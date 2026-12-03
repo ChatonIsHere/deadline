@@ -19,7 +19,8 @@ import { Context, type ContextOf, On, Once } from 'necord';
 import { CacheService } from '../cache/cache.service';
 import { config } from '../config';
 import { eb } from '../bank/bank.service';
-import { type Actor, cardsOf, type ChatRelay, type ChatRow, ChatsService, type MessageRow, senderHandle, speakable, stickersOf } from '../chats/chats.service';
+import { type Actor, cardsOf, type ChatRelay, type ChatRow, ChatsService, type MessageRow, moneyOf, senderHandle, speakable, stickersOf } from '../chats/chats.service';
+import type { ChatMoneyView } from '../shared/schemas';
 import { LibraryService } from '../library/library.service';
 import { LinkPreviewService } from '../link-preview/link-preview.service';
 import { LiveService } from '../live/live.service';
@@ -60,6 +61,12 @@ const isGone = (err: unknown) =>
 export function transferEmbed(t: NonNullable<MessageRow['transfer']>) {
     const banked = t.toAccountId ? `into ${t.to.handle}'s account` : `${t.to.handle} doesn't bank: noted, nothing moved`;
     return { color: SITE.yellow, title: `💸 ${eb(t.amount)} to ${t.to.handle}`, description: t.note, footer: { text: banked } };
+}
+
+/** Money in or out of a crew's account, as the crew's thread shows it. */
+export function moneyEmbed(m: ChatMoneyView) {
+    const title = `💸 ${eb(m.amount)}${m.from ? ` from ${m.from}` : ''}${m.to ? ` to ${m.to}` : ''}`;
+    return { color: SITE.yellow, title, description: m.note || undefined, footer: m.balance ? { text: `${m.balance.account}: ${eb(m.balance.amount)} now` } : undefined };
 }
 
 /** Webhook names can't say "discord" or "clyde". */
@@ -513,7 +520,7 @@ export class ChatRelayService implements ChatRelay {
      * else is just named, so nobody gets pulled into a private thread. Links to runners, fixers,
      * crews and gigs get cards in place of Discord's own previews.
      */
-    private async toDiscord(chat: ChatRow, message: Pick<MessageRow, 'body' | 'cards' | 'transfer'>) {
+    private async toDiscord(chat: ChatRow, message: Pick<MessageRow, 'body' | 'cards' | 'transfer' | 'money'>) {
         const body = message.body;
         const handleOf = await this.chats.handles(body, chat);
         const owners = new Map(chat.members.map((m) => [m.runnerId, m.runner.ownerId]));
@@ -543,6 +550,8 @@ export class ChatRelayService implements ChatRelay {
         // Attached cards, as /gig, /runner and /fixer show them, and money sent
         embeds.push(...((await this.cardEmbeds?.embeds(cardsOf(message.cards))) ?? []));
         if (message.transfer) embeds.unshift(transferEmbed(message.transfer));
+        const money = moneyOf(message.money);
+        if (money) embeds.unshift(moneyEmbed(money));
         // Discord takes 10 embeds a message
         return { content, users: [...users], embeds: embeds.slice(0, 10) };
     }

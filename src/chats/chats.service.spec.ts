@@ -289,6 +289,18 @@ describe('ChatsService', () => {
             assert.equal(archived.readOnly, true);
             assert.equal(archived.title, 'Moxes');
         });
+
+        it("shows money in or out of a crew's account as a money card, with no words needed", async () => {
+            const crew = await crews.create(a, { name: 'Moxes', tagline: '', runnerId: ids.a });
+            await crews.addMember(admin, crew.id, ids.b);
+            const chat = await prisma.chat.findUniqueOrThrow({ where: { crewId: crew.id } });
+            const money = { amount: 10, from: null, to: 'Crew fund', note: 'Charity', balance: { account: 'Crew fund', amount: 10 } };
+            const sent = await chats.send(a, chat.id, { asRunnerId: ids.a, body: '', imageIds: [], stickerIds: [], money });
+            assert.deepEqual(sent.money, money);
+            assert.equal(sent.body, '');
+            assert.deepEqual((await chats.messages(a, chat.id)).messages.at(-1)?.money, money);
+            assert.equal((await chats.get(a, chat.id)).last?.body, '💸 10eb to Crew fund: Charity');
+        });
     });
 
     describe('gig chats', () => {

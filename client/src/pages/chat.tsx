@@ -8,7 +8,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useMemo
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ChatIcon, DeadlineMark, KIND_LABEL } from '@/components/chat';
-import { AttachedCards, MessageBody, profilePath, Stickers, TransferCard, useHandleOf } from '@/components/chat-body';
+import { AttachedCards, MessageBody, profilePath, MoneyCard, Stickers, TransferCard, useHandleOf } from '@/components/chat-body';
 import { ExpressionPicker, type Suggestion, SuggestionList, useSuggestions } from '@/components/chat-compose';
 import { CardPicker, type PickedCard, SendMoneyDialog } from '@/components/chat-extras';
 import { ConfirmButton, DiscordIcon, Loading, Say } from '@/components/common';
@@ -481,7 +481,7 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
     // Money that's been sent stays on the record
     const canDelete = (mine || me.isAdmin) && !m.deleted && !m.transfer;
     // A message with nothing but money or cards can have no words
-    const wordsOptional = !!m.transfer || m.cards.length > 0 || m.imageIds.length > 0 || m.stickers.length > 0;
+    const wordsOptional = !!m.transfer || !!m.money || m.cards.length > 0 || m.imageIds.length > 0 || m.stickers.length > 0;
     const canSave = (!!draft.trim() || wordsOptional) && (!m.transfer || !!note.trim());
     const who = runner ?? { ...m.runner, fixerSlug: null };
 
@@ -566,6 +566,7 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
                 ) : (
                     <>
                         {m.transfer && <TransferCard transfer={m.transfer} />}
+                        {m.money && <MoneyCard money={m.money} />}
                         <MessageBody body={m.body} members={chat.members} after={m.editedAt && <span className="ml-1 text-[10px] tracking-wider text-muted-foreground uppercase">(edited)</span>} />
                         <Stickers stickers={m.stickers} />
                         <AttachedCards cards={m.cards} />
