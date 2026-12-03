@@ -146,7 +146,17 @@ function PaySplitForm({ bank, onSaved }: { bank: RunnerBankView; onSaved: () => 
             return next;
         });
     const option = (p: Place): SelectOption => ({ value: p.key, label: p.name, hint: p.crew ? 'crew' : undefined, color: ACCOUNT_COLOURS[p.colour] });
-    const fillable = [...places.values()].filter((p) => !used.has(p.key) && p.goal != null);
+    // A share can move up to fill first (and back): an account is in one list or the other, since one filled first is at its goal and a share couldn't add to it
+    const inShares = new Set(rows.map((r) => r.key));
+    const fillable = [...places.values()].filter((p) => !first.includes(p.key) && p.goal != null && (!full || inShares.has(p.key)));
+    const fillFirst = (k: string) => {
+        setRows((now) => now.filter((r) => r.key !== k));
+        setFirst((now) => [...now, k]);
+    };
+    const shareTo = (i: number, key: string) => {
+        setFirst((now) => now.filter((k) => k !== key));
+        set(i, { key });
+    };
     const goalless = [...places.values()].filter((p) => !used.has(p.key) && p.goal == null);
 
     if (!places.size) return <Say className="mt-4 block">all of it goes into {primary.name}. open another account, or join a crew, to split some off.</Say>;
@@ -193,13 +203,13 @@ function PaySplitForm({ bank, onSaved }: { bank: RunnerBankView; onSaved: () => 
                         );
                     })}
                 </ol>
-                {!full && fillable.length > 0 && (
+                {fillable.length > 0 && (
                     <Select
                         value=""
-                        onChange={(k) => k && setFirst((now) => [...now, k])}
+                        onChange={(k) => k && fillFirst(k)}
                         placeholder="Add an account to fill"
                         aria-label="Add an account to fill first"
-                        options={fillable.map((p) => ({ ...option(p), hint: p.room === 0 ? 'full' : `needs ${eb(p.room ?? 0)}` }))}
+                        options={fillable.map((p) => ({ ...option(p), hint: `${p.room === 0 ? 'full' : `needs ${eb(p.room ?? 0)}`}${inShares.has(p.key) ? ' · moves from the shares' : ''}` }))}
                     />
                 )}
                 {goalless.length > 0 && <p className="text-xs text-muted-foreground">{goalless.map((p) => p.name).join(', ')}: set a goal in Manage accounts to fill {goalless.length === 1 ? 'it' : 'them'} first.</p>}
@@ -215,8 +225,10 @@ function PaySplitForm({ bank, onSaved }: { bank: RunnerBankView; onSaved: () => 
                                 {p ? <Swatch colour={p.colour} crew={p.crew} /> : <span className="size-2.5 shrink-0" />}
                                 <Select
                                     value={r.key}
-                                    onChange={(key) => set(i, { key })}
-                                    options={[...places.values()].filter((o) => o.key === r.key || !used.has(o.key)).map(option)}
+                                    onChange={(key) => shareTo(i, key)}
+                                    options={[...places.values()]
+                                        .filter((o) => o.key === r.key || !inShares.has(o.key))
+                                        .map((o) => (first.includes(o.key) ? { ...option(o), hint: 'moves from fill first' } : option(o)))}
                                     placeholder="Pick an account"
                                     className="min-w-0 flex-1"
                                     aria-label={`Share ${i + 1}: account`}
