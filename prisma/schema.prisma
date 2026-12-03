@@ -252,6 +252,8 @@ model Runner {
   lifestyle          String?
   /// The numbers when living is "custom": a shared or owned place
   customLiving       Json?        @map("custom_living")
+  /// Found resources: a lifestyle (key) they came by. The next month start gives its DT and Humanity and charges no lifestyle, then clears it.
+  foundLifestyle     String?      @map("found_lifestyle")
   /// The last DT month ("2026-11") they were paid for
   downtimeGrantedFor String?      @map("downtime_granted_for")
   /// The last DT month ("2026-11") their player was warned was about to end with DT left
@@ -789,6 +791,8 @@ model DowntimeEntry {
   billed        Boolean      @default(false)
   /// Month start only: a new runner's first month, which asks only for rent (none in a cube hotel)
   first         Boolean      @default(false)
+  /// Month start only: the found lifestyle (key) it used instead of theirs, with no lifestyle cost
+  found         String?
   /// The account it was paid from, and when. Unpaid while billed and null.
   paidAccountId String?      @map("paid_account_id") @db.Uuid
   paidAt        DateTime?    @map("paid_at") @db.Timestamptz(3)

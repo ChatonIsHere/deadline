@@ -1,4 +1,4 @@
-import { discountText, periodName, signed } from '@shared/downtime';
+import { discountText, LIFESTYLES, periodName, signed } from '@shared/downtime';
 import type { DowntimeEntryView, DowntimeStart, DowntimeView, RunnerView } from '@shared/schemas';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
@@ -7,6 +7,7 @@ import { ConfirmButton, Money, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { api, useAction, useDowntimeMonth, useUser } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
 import { useDraft, useUnsavedChanges } from '@/lib/unsaved';
@@ -55,6 +56,8 @@ export function DowntimePanel({ runner }: { runner: RunnerView }) {
                     </p>
                 )}
 
+                {(d.living || d.lifestyle) && <FoundResources url={url} found={d.found} />}
+
                 {d.canSkip && (
                     <div className="flex flex-wrap items-center gap-3">
                         <ConfirmButton
@@ -74,6 +77,57 @@ export function DowntimePanel({ runner }: { runner: RunnerView }) {
             </Card>
 
             <DowntimeLog runnerId={runner.id} current={d} />
+        </div>
+    );
+}
+
+const lifestyleName = (key: string | null) => LIFESTYLES.find((l) => l.key === key)?.label ?? key;
+
+/**
+ * Found resources: a lifestyle the runner came by. The next month start gives its DT and
+ * Humanity and charges no lifestyle (rent as usual); then it's back to their own.
+ */
+function FoundResources({ url, found }: { url: string; found: string | null }) {
+    const [picked, setPicked] = useState(found ?? '');
+    const save = useAction((lifestyle: string | null) => api(`${url}/found`, 'PUT', { lifestyle }), (_: unknown) => (picked ? 'found resources set for next month.' : 'found resources taken back.'));
+    const style = LIFESTYLES.find((l) => l.key === found);
+    return (
+        <div className="space-y-2">
+            <Label htmlFor="found-lifestyle" help="came by a lifestyle for a month (a gig's perk, a friend's place)? the next month start gives its DT and humanity and charges no lifestyle. rent is still due. then it's back to your own.">
+                Found resources
+            </Label>
+            {style && (
+                <p className="text-sm">
+                    next month on <span className="text-primary">{style.label}</span>: +{style.dtMonth} DT from it, humanity {signed(style.humanity)}, no lifestyle cost.
+                </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+                <Select
+                    id="found-lifestyle"
+                    value={picked}
+                    onChange={setPicked}
+                    className="min-w-0 flex-1"
+                    placeholder="Pick the lifestyle found"
+                    options={LIFESTYLES.map((l) => ({ value: l.key, label: l.label, hint: `${l.dtMonth} DT a month` }))}
+                />
+                <Button size="sm" variant="outline" className="h-9" disabled={!picked || picked === found || save.isPending} onClick={() => save.mutate(picked)}>
+                    Set
+                </Button>
+                {found && (
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-9"
+                        disabled={save.isPending}
+                        onClick={() => {
+                            setPicked('');
+                            save.mutate(null);
+                        }}
+                    >
+                        Take back
+                    </Button>
+                )}
+            </div>
         </div>
     );
 }
@@ -106,6 +160,7 @@ function StartLine({ start, past }: { start: DowntimeStart; past?: boolean }) {
                     </span>
                     {start.bill?.paidFrom && <span className="text-muted-foreground">paid from {start.bill.paidFrom}</span>}
                     <span>humanity {signed(start.humanity)}</span>
+                    {start.found && <span className="text-muted-foreground">found resources: {lifestyleName(start.found)}, no lifestyle cost</span>}
                     {start.moraleSaved > 0 && <span className="text-muted-foreground">crew Morale Boost: {start.moraleSaved}eb off Lifestyle</span>}
                     {start.restore && !past && <span className="text-muted-foreground">crew Morale Boost: roll {start.restore} and record it under Humanity</span>}
                 </>

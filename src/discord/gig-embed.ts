@@ -242,6 +242,8 @@ export interface MonthlyLine {
     humanityNow?: { current: number; max: number } | null;
     /** When they bank: their primary account, and whether what's due came out of it */
     bill?: { accountId: string; account: string; paid: boolean } | null;
+    /** Found resources: the lifestyle they lived on this month, for nothing */
+    found?: string | null;
 }
 
 /** For a runner who banks: the account what's due came out of, or ''. */
@@ -258,7 +260,7 @@ const moraleLine = (l: MonthlyLine) => {
 /** A player's DT and what's due for the new month, a part per character. */
 export function monthlyMessage(period: string, lines: MonthlyLine[], emoji: EmojiLookup, boardUrl: string) {
     const said = voice.monthStart();
-    const fields = lines.slice(0, 25).map((l) => ({ name: l.handle, value: `+${l.dt} DT · ${money(l.due, emoji)} due${paidFrom(l)} · humanity ${signed(l.humanity)}${l.humanityNow ? ` (now ${l.humanityNow.current}/${l.humanityNow.max})` : ''}${unpaidLine(l)}${moraleLine(l)}${l.skippable ? `\n*No game last month, so you can skip this one${l.bill?.paid ? ' and get the money back' : ''}.*` : ''}` }));
+    const fields = lines.slice(0, 25).map((l) => ({ name: l.handle, value: `+${l.dt} DT · ${money(l.due, emoji)} due${paidFrom(l)} · humanity ${signed(l.humanity)}${l.humanityNow ? ` (now ${l.humanityNow.current}/${l.humanityNow.max})` : ''}${unpaidLine(l)}${moraleLine(l)}${l.found ? `\nFound resources: ${l.found}, no lifestyle cost this month.` : ''}${l.skippable ? `\n*No game last month, so you can skip this one${l.bill?.paid ? ' and get the money back' : ''}.*` : ''}` }));
     const embed: APIEmbed = { color: SITE.yellow, title: `Month start // ${periodName(period)}`, description: said.text.replace(/^./, (c) => c.toUpperCase()), fields };
 
     const skips = lines.filter((l) => l.skippable).slice(0, 19);

@@ -11,7 +11,7 @@ import { voice } from '../discord/voice';
 import type { Db, Tx } from '../prisma/prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { perksFor, perksOf, type RunnerPerks } from '../crews/hq-perks';
-import { DEFAULT_TZ, type Discount, FREE_START, hasLiving, NO_DISCOUNT, periodAt, periodName, previousPeriod, signed, totals } from '../shared/downtime';
+import { DEFAULT_TZ, type Discount, FREE_START, hasLiving, LIFESTYLES, NO_DISCOUNT, periodAt, periodName, previousPeriod, signed, totals } from '../shared/downtime';
 import { DiscountsService } from '../settings/discounts.service';
 import { moraleRestore } from '../shared/hq';
 import { applyHumanity, restoreMax } from '../shared/humanity';
@@ -23,6 +23,9 @@ const WARN_AHEAD = 24 * 3_600_000;
 
 /** A month's living costs, as the bank shows them. */
 const billNote = (month: string, first = false) => `${first ? "First month's rent" : 'Living costs'}, ${periodName(month)}`;
+
+/** A lifestyle's name, "High class", from its key. */
+const lifestyleLabel = (key: string | null) => (key ? (LIFESTYLES.find((l) => l.key === key)?.label ?? key) : null);
 
 /** A log line as the web shows it. */
 const entryView = (e: DowntimeEntry): DowntimeEntryView => ({ id: e.id, amount: e.amount, kind: e.kind, note: e.first ? "First month's rent" : e.note, at: e.createdAt.getTime() });
@@ -176,8 +179,11 @@ export class DowntimeService {
     private grant(r: Runner, period: string, perks: RunnerPerks, discount: Discount): Promise<MonthlyLine | null> {
         return this.prisma.$transaction(async (tx) => {
             const { count } = await tx.runner.updateMany({ where: { id: r.id, downtimeGrantedFor: r.downtimeGrantedFor }, data: { downtimeGrantedFor: period } });
-            const choice = choiceOf(r, perks.crewHome);
-            if (!count || r.status !== 'active' || !hasLiving(choice)) return null;
+            if (!count) return null;
+            // Found resources as they are now, not when the run started: set or cleared since, it counts
+            const [{ found_lifestyle: found } = { found_lifestyle: null }] = await tx.$queryRaw<{ found_lifestyle: string | null }[]>`SELECT found_lifestyle FROM runners WHERE id = ${r.id}::uuid FOR UPDATE`;
+            const choice = choiceOf(r, perks.crewHome, found);
+            if (r.status !== 'active' || !hasLiving(choice)) return null;
             const t = totals(choice, discount);
             const { dtMonth, humanity } = t;
             const { due, moraleSaved } = monthlyDue(t, perks.morale);
@@ -197,18 +203,21 @@ export class DowntimeService {
                     skippable,
                     moraleSaved: moraleSaved || null,
                     restoreDice: restore,
+                    found,
                     billed: !!bill,
                     paidAccountId: bill?.paid ? bill.accountId : null,
                     paidAt: bill?.paid ? new Date() : null,
                 },
             });
+            // Found resources last the one month
+            if (found) await tx.runner.update({ where: { id: r.id }, data: { foundLifestyle: null } });
             // Tracked Humanity moves with where and how they live, never past their maximum
             let humanityNow: MonthlyLine['humanityNow'] = null;
             if (r.humanity !== null && r.humanityMax !== null) {
                 const next = humanity ? await this.applyMonthly(tx, r.id, r.humanity, r.humanityMax, humanity, period) : r.humanity;
                 humanityNow = { current: next, max: r.humanityMax };
             }
-            return { runnerId: r.id, handle: r.handle, dt: dtMonth, due, humanity, skippable, period, moraleSaved, restore, humanityNow, bill };
+            return { runnerId: r.id, handle: r.handle, dt: dtMonth, due, humanity, skippable, period, moraleSaved, restore, humanityNow, bill, found: lifestyleLabel(found) };
         });
     }
 
@@ -256,7 +265,9 @@ export class DowntimeService {
             if (!r.ownerId) continue;
             const month = periodAt(now, zones.get(r.ownerId)!);
             await tx.runner.update({ where: { id: r.id }, data: { lastGigMonth: month } });
-            const { dtGig } = totals(choiceOf(r, perksFor(perks, r.id).crewHome));
+            // A month on found resources earns gig DT at that lifestyle
+            const found = (await tx.downtimeEntry.findFirst({ where: { runnerId: r.id, month, kind: 'monthly' }, select: { found: true } }))?.found ?? null;
+            const { dtGig } = totals(choiceOf(r, perksFor(perks, r.id).crewHome, found));
             if (!dtGig) continue;
             await tx.downtimeEntry.create({ data: { runnerId: r.id, month, amount: dtGig, kind: 'gig', note: gigName } });
             earned.set(r.id, dtGig);
@@ -276,6 +287,7 @@ export class DowntimeService {
             month,
             ...choice,
             crewHomeId: r.crewHomeId,
+            found: r.foundLifestyle,
             starting: !r.downtimeGrantedFor,
             totals: totals(choice, discount),
             discount,
@@ -286,6 +298,25 @@ export class DowntimeService {
             entries: entries.map(entryView),
             pastMonths: past.map((p) => p.month),
         };
+    }
+
+    /**
+     * Found resources: a lifestyle the runner came by. The next month start gives its DT and
+     * Humanity and charges no lifestyle (rent as usual), then it's gone. Null takes it back.
+     */
+    async setFound(user: Pick<Me, 'id' | 'isAdmin'>, runnerId: string, lifestyle: string | null): Promise<void> {
+        if (lifestyle && !LIFESTYLES.some((l) => l.key === lifestyle)) throw new BadRequestException('No such lifestyle.');
+        const runner = await this.prisma.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT id FROM runners WHERE id = ${runnerId}::uuid FOR UPDATE`;
+            const runner = await tx.runner.findUnique({ where: { id: runnerId } });
+            if (!runner) throw new NotFoundException('No such runner.');
+            if (!runner.ownerId) throw new BadRequestException('NPCs have no downtime.');
+            if (!user.isAdmin && runner.ownerId !== user.id) throw new ForbiddenException();
+            await tx.runner.update({ where: { id: runnerId }, data: { foundLifestyle: lifestyle } });
+            return runner;
+        });
+        // The bills account's goal drops the lifestyle while it's pending
+        this.bank.tell([runner.ownerId]);
     }
 
     /** An earlier month from the runner's log, for looking back. Their player or an admin. */
@@ -315,6 +346,7 @@ export class DowntimeService {
             restore: monthly.restoreDice,
             moraleSaved: monthly.moraleSaved ?? 0,
             first: monthly.first,
+            found: monthly.found,
             bill: monthly.billed && monthly.rent ? { paidFrom } : null,
         };
     }
@@ -362,8 +394,10 @@ export class DowntimeService {
             if (await tx.downtimeEntry.count({ where: { runnerId, month, kind: 'spend' } })) throw new BadRequestException(voice.dtAlreadySpent);
             await tx.downtimeEntry.update({
                 where: { id: monthly.id },
-                data: { amount: 0, rent: 0, humanity: 0, restore: null, restoreDice: null, moraleSaved: null, skippable: false, paidAccountId: null, paidAt: null, note: 'Skipped: no game last month', createdBy: user.id },
+                data: { amount: 0, rent: 0, humanity: 0, restore: null, restoreDice: null, moraleSaved: null, found: null, skippable: false, paidAccountId: null, paidAt: null, note: 'Skipped: no game last month', createdBy: user.id },
             });
+            // Found resources it used come back for next month, unless they've found others since
+            if (monthly.found && !runner.foundLifestyle) await tx.runner.update({ where: { id: runnerId }, data: { foundLifestyle: monthly.found } });
             // Living costs already paid for it come back: to the account they came from while it's open, or the primary one
             let refunded: string | null = null;
             if (monthly.paidAccountId && monthly.rent) {

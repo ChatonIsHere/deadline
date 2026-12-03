@@ -195,7 +195,7 @@ describe('DowntimeService', () => {
             assert.equal((await view(r.id)).canSkip, true);
             await downtime.skip(a, r.id, undefined, DEC);
             const after = await view(r.id);
-            assert.deepEqual([after.balance, after.canSkip, after.thisMonth], [0, false, { dt: 0, due: 0, humanity: 0, skipped: true, restore: null, moraleSaved: 0, first: false, bill: null }]);
+            assert.deepEqual([after.balance, after.canSkip, after.thisMonth], [0, false, { dt: 0, due: 0, humanity: 0, skipped: true, restore: null, moraleSaved: 0, first: false, found: null, bill: null }]);
         });
 
         it('is not offered after a month with a game', async () => {
@@ -435,6 +435,65 @@ describe('DowntimeService', () => {
             await downtime.run(DEC);
             assert.equal(await bank.balance(main), 50);
             assert.equal((await view(r.id)).thisMonth?.bill, null);
+        });
+    });
+
+    describe('found resources', () => {
+        const JAN = new Date('2027-01-01T20:00:00Z').getTime();
+        const start = async (id: string, month: string) => prisma.downtimeEntry.findFirstOrThrow({ where: { runnerId: id, month, kind: 'monthly' } });
+        const account = async (runnerId: string, opening: number, name = 'Main') => {
+            const first = !(await bank.banks(runnerId));
+            return (await bank.open(a, { runnerId, name, opening: first ? opening : 0 })).accounts.find((x) => x.name === name)!.id;
+        };
+
+        it("give the found lifestyle's DT and Humanity at the next month start for no lifestyle cost, then go", async () => {
+            const r = await runner('a', { humanity: 40, humanityMax: 50 });
+            await assert.rejects(downtime.setFound(a, r.id, 'palace'), /No such lifestyle/);
+            await assert.rejects(downtime.setFound(person('b'), r.id, 'high'), /Forbidden/);
+            await downtime.setFound(a, r.id, 'high');
+            assert.equal((await downtime.view(await prisma.runner.findUniqueOrThrow({ where: { id: r.id } }), NOV)).found, 'high');
+            await downtime.run(DEC);
+            // Low class, 1 occupant (14 DT) with High class (9 DT, +1 Humanity): only the rent is due
+            const dec = await start(r.id, '2026-12');
+            assert.deepEqual([dec.amount, dec.rent, dec.humanity, dec.found], [23, 1000, 1, 'high']);
+            assert.match(sent[0].message.embeds[0].fields[0].value, /Found resources: High class, no lifestyle cost/);
+            assert.equal((await prisma.runner.findUniqueOrThrow({ where: { id: r.id } })).foundLifestyle, null);
+            // Gigs that month earn DT at it too: 5 + 4
+            const earned = await prisma.$transaction((tx) => downtime.forGig(tx, [r], 'Job', DEC));
+            assert.equal(earned.get(r.id), 9);
+            // Then it's back to their own
+            await downtime.run(JAN);
+            const jan = await start(r.id, '2027-01');
+            assert.deepEqual([jan.amount, jan.rent, jan.found], [17, 1300, null]);
+        });
+
+        it('count only if still set when the month starts', async () => {
+            const r = await runner('a');
+            await downtime.setFound(a, r.id, 'upper');
+            await downtime.setFound(a, r.id, null);
+            await downtime.run(DEC);
+            const dec = await start(r.id, '2026-12');
+            assert.deepEqual([dec.amount, dec.rent, dec.found], [17, 1300, null]);
+        });
+
+        it('come back for next month when the month is skipped', async () => {
+            const r = await runner('a');
+            await downtime.setFound(a, r.id, 'middle');
+            await downtime.run(DEC);
+            await downtime.skip(a, r.id, undefined, DEC);
+            assert.equal((await prisma.runner.findUniqueOrThrow({ where: { id: r.id } })).foundLifestyle, 'middle');
+            assert.equal((await start(r.id, '2026-12')).found, null);
+        });
+
+        it("take the lifestyle off the bills account's goal while they're waiting", async () => {
+            const r = await runner('a');
+            await account(r.id, 0);
+            const rent = await account(r.id, 0, 'Rent');
+            await bank.setBills(a, rent, r.id, true);
+            const goal = async () => (await bank.forRunner(a, r.id)).accounts.find((x) => x.id === rent)!.goal;
+            assert.equal(await goal(), 1300);
+            await downtime.setFound(a, r.id, 'high');
+            assert.equal(await goal(), 1000);
         });
     });
 

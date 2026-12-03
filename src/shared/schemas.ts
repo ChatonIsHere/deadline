@@ -534,6 +534,10 @@ export interface RunnerView extends RunnerSummary {
  * banked then, what was due went through the bank, and `paidFrom` is the account it came out
  * of (null until it's paid).
  */
+/** Found resources: the lifestyle (key) a runner came by for next month, or null to take it back */
+export const foundInput = z.object({ lifestyle: z.string().max(40).nullable() });
+export type FoundInput = z.infer<typeof foundInput>;
+
 export interface DowntimeStart {
     dt: number;
     due: number;
@@ -542,6 +546,8 @@ export interface DowntimeStart {
     restore: string | null;
     moraleSaved: number;
     first: boolean;
+    /** Found resources: the lifestyle (key) it used, with no lifestyle cost */
+    found: string | null;
     bill: { paidFrom: string | null } | null;
 }
 
@@ -565,6 +571,8 @@ export interface DowntimeView extends LivingChoice {
     month: string;
     /** The crew accommodation they've claimed, when living is "crew" */
     crewHomeId: string | null;
+    /** Found resources waiting for the next month start: the lifestyle (key) they came by */
+    found: string | null;
     /** Nowhere to live yet: their first month is still to come (free in a cube hotel, see FREE_START) */
     starting: boolean;
     /** What their current living situation and lifestyle add up to, less their discount. */

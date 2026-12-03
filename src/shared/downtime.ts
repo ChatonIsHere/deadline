@@ -90,6 +90,8 @@ export interface LivingChoice {
     customLiving: CustomLiving | null;
     /** When living is "crew": the crew accommodation they claimed. Gone (null) counts as nowhere. */
     crewHome?: CrewHomeChoice | null;
+    /** Found resources: the lifestyle is one they came by, so it costs nothing */
+    lifestyleFree?: boolean;
 }
 
 /** What a living choice gives, or null if none is set. */
@@ -129,11 +131,11 @@ export const lessPercent = (cost: number, percent: number) => cost - Math.floor(
  * What a character's living situation and lifestyle add up to, with any discount taken off.
  * Either one unset counts as nothing. `rent` and `lifestyle` are the two parts of `due`.
  */
-export function totals({ living, lifestyle, customLiving, crewHome }: LivingChoice, discount: Discount = NO_DISCOUNT) {
+export function totals({ living, lifestyle, customLiving, crewHome, lifestyleFree }: LivingChoice, discount: Discount = NO_DISCOUNT) {
     const home = livingFor(living, customLiving, crewHome);
     const style = LIFESTYLES.find((l) => l.key === lifestyle);
     const rent = lessPercent(home?.rent ?? 0, discount.rent);
-    const lifestyleCost = lessPercent(style?.cost ?? 0, discount.lifestyle);
+    const lifestyleCost = lifestyleFree ? 0 : lessPercent(style?.cost ?? 0, discount.lifestyle);
     return {
         dtMonth: (home?.dtMonth ?? 0) + (style?.dtMonth ?? 0),
         dtGig: (home?.dtGig ?? 0) + (style?.dtGig ?? 0),

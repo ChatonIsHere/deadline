@@ -6,14 +6,18 @@ import { type CrewHomeChoice, type CustomLiving, type Discount, hasLiving, type 
 import { MORALE_SAVING } from '../shared/hq';
 
 /** A runner row as the living tables read it. */
-export type LivingRow = Pick<Runner, 'id' | 'ownerId' | 'living' | 'lifestyle' | 'customLiving' | 'crewHomeId'>;
+export type LivingRow = Pick<Runner, 'id' | 'ownerId' | 'living' | 'lifestyle' | 'customLiving' | 'crewHomeId' | 'foundLifestyle'>;
 
-/** Where and how a runner lives, with the crew accommodation they claimed. */
-export const choiceOf = (r: Pick<Runner, 'living' | 'lifestyle' | 'customLiving'>, crewHome: CrewHomeChoice | null = null): LivingChoice => ({
+/**
+ * Where and how a runner lives, with the crew accommodation they claimed. With `found` (found
+ * resources), that lifestyle instead of theirs, costing nothing.
+ */
+export const choiceOf = (r: Pick<Runner, 'living' | 'lifestyle' | 'customLiving'>, crewHome: CrewHomeChoice | null = null, found: string | null = null): LivingChoice => ({
     living: r.living,
-    lifestyle: r.lifestyle,
+    lifestyle: found ?? r.lifestyle,
     customLiving: r.customLiving as unknown as CustomLiving | null,
     crewHome,
+    lifestyleFree: !!found,
 });
 
 /**
@@ -33,14 +37,14 @@ export async function discountsOf(db: Db, discounts: DiscountsService | undefine
     return new Map(runners.map((r) => [r.id, discounts.forRunner(r.ownerId, crews.filter((c) => c.runnerId === r.id).map((c) => c.crewId))]));
 }
 
-/** What each runner's next month would cost if it started now: what the month start charges. */
+/** What each runner's next month would cost if it started now: what the month start charges, found resources and all. */
 export async function monthlyDues(db: Db, discounts: DiscountsService | undefined, runners: LivingRow[]): Promise<Map<string, number>> {
     if (!runners.length) return new Map();
     const [perks, off] = await Promise.all([perksOf(db, runners), discountsOf(db, discounts, runners)]);
     return new Map(
         runners.map((r) => {
             const p = perksFor(perks, r.id);
-            const choice = choiceOf(r, p.crewHome);
+            const choice = choiceOf(r, p.crewHome, r.foundLifestyle);
             return [r.id, hasLiving(choice) ? monthlyDue(totals(choice, off.get(r.id) ?? NO_DISCOUNT), p.morale).due : 0];
         }),
     );
