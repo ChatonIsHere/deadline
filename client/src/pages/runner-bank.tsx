@@ -334,7 +334,7 @@ function ManageAccounts({ bank, className }: { bank: RunnerBankView; className?:
                 Manage accounts
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+                <DialogContent className="max-w-2xl">
                     <DialogTitle>{bank.runner.handle}'s accounts</DialogTitle>
                     <DialogDescription className="text-sm">
                         gig pay and money sent to {bank.runner.handle} go into the primary one. living costs come out of the bills one, or the primary if none is. an account always has someone holding it, and {bank.runner.handle} always keeps one.

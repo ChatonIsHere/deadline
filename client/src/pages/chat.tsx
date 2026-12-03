@@ -541,11 +541,11 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
                 ) : m.deleted ? (
                     <>
                         <p className="text-sm text-muted-foreground italic">message deleted</p>
-                        {m.transfer && <TransferCard transfer={m.transfer} mine={mine} />}
+                        {m.transfer && <TransferCard transfer={m.transfer} />}
                     </>
                 ) : (
                     <>
-                        {m.transfer && <TransferCard transfer={m.transfer} mine={mine} />}
+                        {m.transfer && <TransferCard transfer={m.transfer} />}
                         <MessageBody body={m.body} members={chat.members} after={m.editedAt && <span className="ml-1 text-[10px] tracking-wider text-muted-foreground uppercase">(edited)</span>} />
                         <Stickers stickers={m.stickers} />
                         <AttachedCards cards={m.cards} />

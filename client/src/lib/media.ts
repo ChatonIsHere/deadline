@@ -36,3 +36,24 @@ export function useVisualViewport(): { height: number; offsetTop: number } | nul
     }, []);
     return box;
 }
+
+/**
+ * The same, as CSS variables on the page for anything centred on screen (dialogs):
+ * --vv-top and --vv-h, in px. Unset where the browser can't say, so CSS falls back.
+ */
+export function trackVisualViewport() {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const root = document.documentElement.style;
+    let frame = 0;
+    const update = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+            root.setProperty('--vv-top', `${vv.offsetTop}px`);
+            root.setProperty('--vv-h', `${vv.height}px`);
+        });
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+}

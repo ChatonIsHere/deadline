@@ -11,6 +11,7 @@ import { loadConfig } from '@/lib/api';
 import { warmUp } from '@/lib/boot';
 import { captureInstallPrompt } from '@/lib/install';
 import { registerServiceWorker } from '@/lib/offline';
+import { trackVisualViewport } from '@/lib/media';
 import { UnsavedChangesGuard } from '@/lib/unsaved';
 import { AllChatsPage } from '@/pages/all-chats';
 import { Board } from '@/pages/board';
@@ -58,6 +59,7 @@ const queryClient = new QueryClient({
 });
 
 registerServiceWorker();
+trackVisualViewport();
 captureInstallPrompt();
 
 // A data router, so a page with unsaved changes can ask before you leave it (lib/unsaved.tsx)

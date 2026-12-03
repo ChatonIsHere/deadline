@@ -396,6 +396,12 @@
     :is(aside nav, nav.shrink-0 > div) > :nth-child(6) { animation-delay: 200ms; }
 }
 
+/* An open dialog turns off taps on everything outside it, notifications included: they
+   still take taps and swipes (the dialog ignores those, see onNotification in dialog.tsx) */
+[data-sonner-toaster] {
+    pointer-events: auto;
+}
+
 /* Sonner styles its notifications outside any layer, which beats the cut-frame utility */
 [data-sonner-toast].cut-frame {
     border: var(--frame-w, 2px) solid var(--frame) !important;

@@ -4,6 +4,7 @@ import { Dialog as D } from 'radix-ui';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { logout } from '@/components/layout';
+import { onNotification } from '@/components/ui/dialog';
 import { api, useAction, useCrews, useFixers, useGigs, useRunners, useUser } from '@/lib/api';
 import { usePhone, useVisualViewport } from '@/lib/media';
 import { REFERENCE_LIST, referenceUrl } from '@/reference/list';
@@ -66,6 +67,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                     className="cut-frame fixed top-[12vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 [--frame:var(--color-primary)]"
                     style={phone && visible ? { top: visible.offsetTop + 16 } : undefined}
                     aria-describedby={undefined}
+                    onInteractOutside={onNotification}
                 >
                     <D.Title className="sr-only">Jump to</D.Title>
                     {/* The mouse highlights with CSS hover; only the keyboard moves the selection, so hovering costs nothing */}

@@ -35,6 +35,7 @@ export function ShareButton({ card, name, path, size }: { card: ChatCardRef; nam
     const [note, setNote] = useState('');
     const [search, setSearch] = useState('');
     const [sent, setSent] = useState<string[]>([]);
+    const [copied, setCopied] = useState(false);
     const url = `${window.location.origin}${path}`;
 
     const usable = (chats ?? []).filter((c) => !c.readOnly && !c.archived && !c.closed && c.speakable.length > 0).sort((a, b) => b.lastMessageAt - a.lastMessageAt);
@@ -50,8 +51,8 @@ export function ShareButton({ card, name, path, size }: { card: ChatCardRef; nam
             stickers: [],
             cardLabels: [`${card.kind}: ${name}`],
         });
+        // The button turning to Sent says so: no notification to cover the list
         setSent((now) => [...now, chat.id]);
-        toast.success(`${name} sent to ${chat.title}.`);
     };
 
     return (
@@ -61,6 +62,7 @@ export function ShareButton({ card, name, path, size }: { card: ChatCardRef; nam
                 setOpen(next);
                 if (!next) {
                     setSent([]);
+                    setCopied(false);
                     setNote('');
                     setSearch('');
                 }
@@ -95,7 +97,7 @@ export function ShareButton({ card, name, path, size }: { card: ChatCardRef; nam
                                             <span className="block truncate">{chat.title}</span>
                                             {as && <span className="block truncate text-xs text-muted-foreground">as {as.handle}</span>}
                                         </span>
-                                        <Button size="sm" variant={done ? 'ghost' : 'default'} disabled={done} onClick={() => share(chat)}>
+                                        <Button key={String(done)} size="sm" variant={done ? 'ghost' : 'default'} disabled={done} className={done ? 'pop' : undefined} onClick={() => share(chat)}>
                                             {done ? (
                                                 <>
                                                     <Check className="size-3.5" /> Sent
@@ -114,16 +116,18 @@ export function ShareButton({ card, name, path, size }: { card: ChatCardRef; nam
                 </div>
                 <div className="mt-5 flex flex-wrap justify-end gap-2 border-t-2 border-border pt-4">
                     <Button
+                        key={String(copied)}
                         variant="ghost"
                         size="sm"
+                        className={copied ? 'pop' : undefined}
                         onClick={() =>
                             void navigator.clipboard.writeText(url).then(
-                                () => toast.success('link copied.'),
+                                () => setCopied(true),
                                 () => toast.error("couldn't copy the link."),
                             )
                         }
                     >
-                        <Link2 className="size-3.5" /> Copy link
+                        {copied ? <Check className="size-3.5" /> : <Link2 className="size-3.5" />} {copied ? 'Copied' : 'Copy link'}
                     </Button>
                     {'share' in navigator && (
                         <Button variant="ghost" size="sm" onClick={() => void navigator.share({ title: name, url }).catch(() => undefined)}>

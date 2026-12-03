@@ -197,21 +197,16 @@ function AttachedCard({ card: ref }: { card: ChatCardRef }) {
     );
 }
 
-/** Money sent in a message: how much, to whom, what for, and whether it moved. */
-export function TransferCard({ transfer: t, mine }: { transfer: ChatTransferView; mine: boolean }) {
-    const where = t.deposited ? `into ${t.to.handle}'s account` : `${t.to.handle} doesn't bank, so it's only noted`;
+/** Money sent in a message: how much, to whom, and what for. Which accounts it moved between stays on the bank pages. */
+export function TransferCard({ transfer: t }: { transfer: ChatTransferView }) {
     return (
-        <div className="cut-frame mt-1 max-w-md space-y-1 p-3 [--cut:10px] [--frame:var(--color-primary)]">
+        <div className="cut-frame my-2 max-w-md space-y-2 px-4 py-3 [--cut:10px] [--frame:var(--color-primary)]">
             <p className="flex flex-wrap items-baseline gap-x-2">
                 <span className="text-lg">💸</span>
                 <Money amount={t.amount} className="text-xl" />
                 <span className="text-sm text-muted-foreground">to {t.to.handle}</span>
             </p>
-            <p className="text-sm break-words">{t.note}</p>
-            <p className="text-xs text-muted-foreground">
-                {where}
-                {mine && !t.tracked ? ' · not taken from any account' : ''}
-            </p>
+            {t.note && <p className="text-sm break-words">{t.note}</p>}
         </div>
     );
 }

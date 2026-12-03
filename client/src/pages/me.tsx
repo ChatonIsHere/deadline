@@ -250,7 +250,7 @@ function AvailabilityCard() {
                 Edit availability
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="inset-0 h-dvh w-full max-w-none translate-none space-y-3 overflow-y-auto p-4 [--cut:0px]">
+                <DialogContent className="inset-0 h-dvh max-h-none w-full max-w-none translate-none space-y-3 overflow-y-auto p-4 [--cut:0px]">
                     <div className="flex items-start justify-between gap-3">
                         <div>
                             <DialogTitle>Availability</DialogTitle>
