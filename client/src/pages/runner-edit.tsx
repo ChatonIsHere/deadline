@@ -3,9 +3,10 @@ import { FIXER_ROLE, runnerInput, type RunnerInput, type RunnerView } from '@sha
 import { type FormEvent, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArtField } from '@/components/art';
-import { Loading, Say } from '@/components/common';
+import { ConfirmButton, Loading, Say } from '@/components/common';
 import { LivingCard } from '@/components/living-card';
 import { MarkdownEditor } from '@/components/markdown';
+import { RetireControls } from '@/components/retire';
 import { RunnerAvatar } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -90,7 +91,8 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
     };
 
     return (
-        <form onSubmit={submit} className='mx-auto max-w-3xl space-y-5'>
+        <div className='mx-auto max-w-3xl space-y-5'>
+        <form onSubmit={submit} className='space-y-5'>
             {me.isAdmin && (
                 <Card className='space-y-2'>
                     <CardTitle help="the runner shows on that player's Runners tab, and they can sign it up for gigs.">Player</CardTitle>
@@ -187,5 +189,26 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                 {runner ? 'Save changes' : 'Create'}
             </Button>
         </form>
+            {/* Outside the form, so nothing in its dialogs submits it */}
+            {runner && <DangerCard runner={runner} />}
+        </div>
+    );
+}
+
+/** Retiring, flatlining, bringing back and deleting: at the bottom of the edit page, in red, away from everyday buttons. */
+function DangerCard({ runner }: { runner: RunnerView }) {
+    const me = useUser();
+    const navigate = useNavigate();
+    const remove = useAction(() => api(`/api/runners/${runner.id}`, 'DELETE'), 'runner deleted.', () => navigate('/runners'));
+    return (
+        <Card className='space-y-3 [--frame:var(--color-destructive)]'>
+            <CardTitle className='text-destructive' help="retired runners can come back. flatlined ones are gone for good (an admin can undo it). deleting takes them off the board.">
+                Danger zone
+            </CardTitle>
+            <div className='flex flex-wrap gap-2 max-sm:[&>*]:grow'>
+                <RetireControls runner={runner} isAdmin={me.isAdmin} />
+                <ConfirmButton size='action' label='Delete' title={`Delete ${runner.handle}?`} description="They're taken off any live gigs. Finished gigs keep the record." onConfirm={() => remove.mutate()} />
+            </div>
+        </Card>
     );
 }

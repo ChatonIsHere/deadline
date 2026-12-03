@@ -1,11 +1,10 @@
 import type { GigLink, RunnerView } from '@shared/schemas';
 import { useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import { ArtGallery } from '@/components/art';
 import { MessageButton } from '@/components/chat';
-import { ConfirmButton, LinkCard, Live, liveKey, Loading, Person, Say, StatusBadge } from '@/components/common';
+import { LinkCard, Live, liveKey, Loading, Person, Say, StatusBadge } from '@/components/common';
 import { Markdown } from '@/components/markdown';
-import { RetireControls } from '@/components/retire';
 import { Roles, RunnerAvatar } from '@/components/runner';
 import { StaggeredImage } from '@/components/staggered-image';
 import { useFormatSession } from '@/lib/time';
@@ -13,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { RunnerHqCard } from '@/components/runner-hq';
-import { api, thumbUrl, useAction, useRunner, useRunnerBank, useUser } from '@/lib/api';
+import { thumbUrl, useRunner, useRunnerBank, useUser } from '@/lib/api';
 import { usePhone } from '@/lib/media';
 
 /**
@@ -24,9 +23,7 @@ import { usePhone } from '@/lib/media';
 export function RunnerPage() {
     const { id } = useParams();
     const me = useUser();
-    const navigate = useNavigate();
     const { data: runner, isError } = useRunner(id);
-    const remove = useAction(() => api(`/api/runners/${runner!.id}`, 'DELETE'), 'runner deleted.', () => navigate('/runners'));
 
     if (isError) return <Say>no such runner.</Say>;
     if (!runner) return <Loading>pulling records...</Loading>;
@@ -46,36 +43,27 @@ export function RunnerPage() {
                 played by <Person member={runner.owner} />
             </p>
             {(canManage || runner.isFixer || runner.downtime || (!gone && runner.ownerId !== me.id)) && (
-                <div className="flex flex-wrap gap-2 max-sm:[&>*]:grow">
-                    <MessageButton runner={runner} />
+                // Phones: Downtime across the top, the rest two to a row under it (an odd one out across the row)
+                <div className={cn('flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2', runner.downtime ? 'max-sm:[&>*:last-child:nth-child(even)]:col-span-2' : 'max-sm:[&>*:last-child:nth-child(odd)]:col-span-2')}>
                     {runner.downtime && (
-                        <Button asChild variant="outline" size="action">
+                        <Button asChild variant="outline" size="action" className="max-sm:col-span-2">
                             <Link to={`/runners/${runner.slug}/downtime`}>
                                 Downtime <span className="text-primary">{runner.downtime.balance} DT</span>
                                 {runner.humanity?.current != null && <span className="text-muted-foreground">· Humanity {runner.humanity.current}/{runner.humanity.max}</span>}
                             </Link>
                         </Button>
                     )}
+                    <MessageButton runner={runner} />
                     {runner.downtime && runner.ownerId && <BankButton runner={runner} />}
-                    {runner.isFixer && (
-                        <Button asChild variant="outline" size="action">
-                            <Link to={`/fixers/${runner.fixerSlug}`}>View fixer profile</Link>
-                        </Button>
-                    )}
                     {canManage && (
                         <Button asChild variant="outline" size="action">
                             <Link to={`/runners/${runner.slug}/edit`}>Edit</Link>
                         </Button>
                     )}
-                    {canManage && <RetireControls runner={runner} isAdmin={me.isAdmin} />}
-                    {canManage && (
-                        <ConfirmButton
-                            size="action"
-                            label="Delete"
-                            title={`Delete ${runner.handle}?`}
-                            description="They're taken off any live gigs. Finished gigs keep the record."
-                            onConfirm={() => remove.mutate()}
-                        />
+                    {runner.isFixer && (
+                        <Button asChild variant="outline" size="action">
+                            <Link to={`/fixers/${runner.fixerSlug}`}>View fixer profile</Link>
+                        </Button>
                     )}
                 </div>
             )}
