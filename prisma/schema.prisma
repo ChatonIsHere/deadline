@@ -782,6 +782,8 @@ model DowntimeEntry {
   moraleSaved   Int?         @map("morale_saved")
   /// Month start only: the runner banked then, so what's due (rent) is paid through the bank
   billed        Boolean      @default(false)
+  /// Month start only: a new runner's first month, which asks only for rent (none in a cube hotel)
+  first         Boolean      @default(false)
   /// The account it was paid from, and when. Unpaid while billed and null.
   paidAccountId String?      @map("paid_account_id") @db.Uuid
   paidAt        DateTime?    @map("paid_at") @db.Timestamptz(3)

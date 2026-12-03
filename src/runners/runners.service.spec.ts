@@ -52,6 +52,7 @@ const input = (patch: Partial<RunnerInput> = {}): RunnerInput => ({
 describe('RunnersService', () => {
     let runners: RunnersService;
     let gigs: GigsService;
+    let bank: BankService;
 
     beforeEach(async () => {
         await new Promise((resolve) => setTimeout(resolve, 30));
@@ -59,7 +60,8 @@ describe('RunnersService', () => {
         const prefs = new PrefsService(prisma);
         const notify = new NotifyService(prefs, members, prisma);
         gigs = new GigsService(prisma, members, posts, settings, library, prefs, notify);
-        runners = new RunnersService(prisma, members, settings, library, gigs, new CrewsService(prisma, members, gigs, notify, library), new DowntimeService(prisma, notify, { get: () => '' } as never, {} as never, new BankService(prisma, { toUsers: () => {} } as never, notify)));
+        bank = new BankService(prisma, { toUsers: () => {} } as never, notify);
+        runners = new RunnersService(prisma, members, settings, library, gigs, new CrewsService(prisma, members, gigs, notify, library), new DowntimeService(prisma, notify, { get: () => '' } as never, {} as never, bank));
     });
 
     after(() => prisma.$disconnect());
@@ -133,6 +135,41 @@ describe('RunnersService', () => {
             await prisma.runner.update({ where: { id: vex.id }, data: { downtimeGrantedFor: '2020-01' } });
             await runners.update(players[1], vex.id, input({ lifestyle: 'low' }));
             assert.equal((await prisma.runner.findUniqueOrThrow({ where: { id: vex.id } })).downtimeGrantedFor, '2020-01');
+        });
+
+        it('starts them free in a cube hotel, or asks for the first month of rent anywhere else', async () => {
+            const vex = await runners.create(players[1], input({ living: 'coffin', lifestyle: 'low' }));
+            const free = (await runners.get(players[1], vex.id)).downtime!;
+            assert.equal(free.starting, false);
+            assert.equal(free.thisMonth, null);
+            assert.equal(await prisma.downtimeEntry.count({ where: { runnerId: vex.id } }), 0);
+
+            // Somewhere paid: only its rent, no lifestyle or DT, and just once
+            const kit = await runners.create(players[1], input({ handle: 'Kit', living: 'low-1', lifestyle: 'middle' }));
+            const paid = (await runners.get(players[1], kit.id)).downtime!;
+            assert.deepEqual(paid.thisMonth && { dt: paid.thisMonth.dt, due: paid.thisMonth.due, first: paid.thisMonth.first, bill: paid.thisMonth.bill }, { dt: 0, due: 1000, first: true, bill: null });
+            assert.equal(paid.balance, 0);
+            assert.equal(paid.entries[0].note, "First month's rent");
+            await runners.update(players[1], kit.id, input({ handle: 'Kit', living: 'middle-2', lifestyle: 'middle' }));
+            assert.equal(await prisma.downtimeEntry.count({ where: { runnerId: kit.id } }), 1);
+        });
+
+        it("takes the first month's rent from the bank, or owes it when that's short", async () => {
+            const rich = await runners.create(players[1], input({ handle: 'Rich' }));
+            const poor = await runners.create(players[1], input({ handle: 'Poor' }));
+            const richBank = await bank.open(players[1], { runnerId: rich.id, name: 'Main', opening: 5000 });
+            await bank.open(players[1], { runnerId: poor.id, name: 'Main', opening: 500 });
+            assert.equal((await runners.get(players[1], rich.id)).downtime?.starting, true);
+
+            await runners.update(players[1], rich.id, input({ handle: 'Rich', living: 'low-2' }));
+            const account = richBank.accounts[0].id;
+            assert.equal(await bank.balance(account), 3500);
+            const entry = await prisma.bankEntry.findFirstOrThrow({ where: { accountId: account, kind: 'bills' } });
+            assert.match(entry.note!, /^First month's rent, /);
+            assert.ok((await runners.get(players[1], rich.id)).downtime?.thisMonth?.bill?.paidFrom);
+
+            await runners.update(players[1], poor.id, input({ handle: 'Poor', living: 'low-1' }));
+            assert.deepEqual((await bank.forRunner(players[1], poor.id)).owed.map((o) => o.amount), [1000]);
         });
 
         it('only keeps custom numbers while living is custom', async () => {

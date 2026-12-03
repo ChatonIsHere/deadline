@@ -1,12 +1,11 @@
 import type { RetireInput, RunnerView } from '@shared/schemas';
 import { useState } from 'react';
-import { ConfirmButton } from '@/components/common';
+import { Choice, ConfirmButton } from '@/components/common';
 import { MarkdownEditor } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/input';
 import { api, useAction } from '@/lib/api';
-import { cn } from '@/lib/utils';
 
 const MESSAGES: Record<RetireInput['status'], string> = { active: 'back on the board.', retired: 'retired.', dead: 'flatlined.' };
 
@@ -26,7 +25,7 @@ export function RetireControls({ runner, isAdmin }: { runner: RunnerView; isAdmi
                 <RetireDialog runner={runner} only="dead" label="Edit obituary" onSave={save.mutate} busy={save.isPending} />
                 {isAdmin && (
                     <ConfirmButton
-                        size="sm"
+                        size="action"
                         variant="default"
                         label="Bring back"
                         title={`Bring ${runner.handle} back?`}
@@ -41,7 +40,7 @@ export function RetireControls({ runner, isAdmin }: { runner: RunnerView; isAdmi
         return (
             <>
                 <ConfirmButton
-                    size="sm"
+                    size="action"
                     variant="default"
                     label="Bring back"
                     title={`Bring ${runner.handle} back?`}
@@ -78,7 +77,7 @@ function RetireDialog({ runner, only, label, onSave, busy }: { runner: RunnerVie
             }}
         >
             <DialogTrigger asChild>
-                <Button variant="outline" size="sm">
+                <Button variant="outline" size="action">
                     {label}
                 </Button>
             </DialogTrigger>
@@ -116,22 +115,5 @@ function RetireDialog({ runner, only, label, onSave, busy }: { runner: RunnerVie
                 </div>
             </DialogContent>
         </Dialog>
-    );
-}
-
-function Choice({ active, onClick, title, hint, danger }: { active: boolean; onClick: () => void; title: string; hint: string; danger?: boolean }) {
-    return (
-        <button
-            type="button"
-            onClick={onClick}
-            aria-pressed={active}
-            className={cn(
-                'cut-frame flex cursor-pointer flex-col justify-start p-3 text-left [--cut:10px]',
-                active ? (danger ? '[--fill:color-mix(in_oklab,var(--color-destructive)_20%,transparent)] [--frame:var(--color-destructive)]' : '[--fill:color-mix(in_oklab,var(--color-primary)_15%,transparent)] [--frame:var(--color-primary)]') : '[--frame:var(--color-border)] hover:[--fill:var(--color-muted)]',
-            )}
-        >
-            <span className={cn('block font-display tracking-wider uppercase', active && (danger ? 'text-destructive' : 'text-primary'))}>{title}</span>
-            <span className="text-xs text-muted-foreground">{hint}</span>
-        </button>
     );
 }

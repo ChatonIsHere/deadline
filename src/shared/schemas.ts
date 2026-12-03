@@ -517,6 +517,8 @@ export interface DowntimeView extends LivingChoice {
     month: string;
     /** The crew accommodation they've claimed, when living is "crew" */
     crewHomeId: string | null;
+    /** Nowhere to live yet: their first month is still to come (free in a cube hotel, see FREE_START) */
+    starting: boolean;
     /** What their current living situation and lifestyle add up to, less their discount. */
     totals: Totals;
     /** Percent off their rent and lifestyle, from an admin */
@@ -524,10 +526,10 @@ export interface DowntimeView extends LivingChoice {
     balance: number;
     /**
      * What this month's start paid and asked for, once it has. `restore`: the Humanity roll a crew
-     * Morale Boost gives them to make. `bill`: when they banked then, what's due goes through the
+     * Morale Boost gives them to make. `first`: a new runner's first month, only its rent. `bill`: when they banked then, what's due goes through the
      * bank, and `paidFrom` is the account it came out of (null until it's paid).
      */
-    thisMonth: { dt: number; due: number; humanity: number; skipped: boolean; restore: string | null; moraleSaved: number; bill: { paidFrom: string | null } | null } | null;
+    thisMonth: { dt: number; due: number; humanity: number; skipped: boolean; restore: string | null; moraleSaved: number; first: boolean; bill: { paidFrom: string | null } | null } | null;
     /** Months of living costs still to pay from the bank, oldest first */
     owed: OwedBill[];
     canSkip: boolean;

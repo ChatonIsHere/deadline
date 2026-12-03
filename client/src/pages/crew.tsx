@@ -62,18 +62,20 @@ export function Crew() {
                                 <p className="text-xs tracking-widest text-muted-foreground uppercase">
                                     {crew.members.length} runner{crew.members.length === 1 ? '' : 's'} · {crew.gigs.length} gig{crew.gigs.length === 1 ? '' : 's'}
                                 </p>
-                                {/* HQ IP and its record, and the hideout's inventory, are on their own page */}
-                                <Button asChild variant="outline" size="sm">
-                                    <Link to={`/crews/${crew.slug}/hq`}>
-                                        HQ <span className="text-primary">{crew.hqIp} IP</span>
-                                    </Link>
-                                </Button>
-                                <ChatLink crewId={crew.id} label="Crew chat" />
-                                {canManage && (
-                                    <Button variant={editing ? 'default' : 'outline'} size="sm" onClick={() => setEditing(!editing)}>
-                                        {editing ? 'Done' : 'Edit'}
+                                {/* HQ IP and its record, and the hideout's inventory, are on their own page. Phones: a row of their own that fills the width */}
+                                <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>*]:grow">
+                                    <Button asChild variant="outline" size="action">
+                                        <Link to={`/crews/${crew.slug}/hq`}>
+                                            HQ <span className="text-primary">{crew.hqIp} IP</span>
+                                        </Link>
                                     </Button>
-                                )}
+                                    <ChatLink crewId={crew.id} label="Crew chat" />
+                                    {canManage && (
+                                        <Button variant={editing ? 'default' : 'outline'} size="action" onClick={() => setEditing(!editing)}>
+                                            {editing ? 'Done' : 'Edit'}
+                                        </Button>
+                                    )}
+                                </div>
                             </div>
                         </div>
                     </Live>

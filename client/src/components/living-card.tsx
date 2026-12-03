@@ -1,5 +1,7 @@
-import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, type CustomLiving, type Discount, discountText, LIFESTYLES, LIVING, livingFor, type LivingChoice, NO_DISCOUNT, signed, totals } from '@shared/downtime';
+import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, type CustomLiving, type Discount, discountText, FREE_START, LIFESTYLES, lessPercent, LIVING, livingFor, type LivingChoice, NO_DISCOUNT, signed, totals } from '@shared/downtime';
 import type { RunnerHqPerks } from '@shared/schemas';
+import { useState } from 'react';
+import { Choice } from '@/components/common';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -11,8 +13,12 @@ type Choice = Omit<LivingChoice, 'crewHome'> & { crewHomeId: string | null };
 /**
  * Where a character lives and how, on their edit form. What they earn and owe follows from it.
  * `homes` is crew accommodation in their crews' HQs: claiming a bed counts as owning that place.
+ * `starting`: nowhere to live yet, so they pick how they start out: a cube hotel with the first
+ * month free, or somewhere they pay the first month's rent for when it's saved.
  */
-export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT }: { value: Choice; onChange: (patch: Partial<Choice>) => void; homes?: RunnerHqPerks['homes']; discount?: Discount }) {
+export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT, starting = false }: { value: Choice; onChange: (patch: Partial<Choice>) => void; homes?: RunnerHqPerks['homes']; discount?: Discount; starting?: boolean }) {
+    // Picked "somewhere they pay for" but not which place yet
+    const [paying, setPaying] = useState(false);
     const custom = value.living === CUSTOM_LIVING ? value.customLiving : null;
     const setCustom = (patch: Partial<CustomLiving>) => custom && onChange({ customLiving: { ...custom, ...patch } });
     const home = value.living === CREW_LIVING ? homes.find((h) => h.id === value.crewHomeId) : undefined;
@@ -31,10 +37,37 @@ export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT
     const t = totals({ ...value, crewHome }, discount);
     const off = discountText(discount);
     const anything = !!value.living || !!value.lifestyle;
+    const start = value.living === FREE_START ? 'free' : value.living || paying ? 'paid' : null;
+    const cube = LIVING.find((l) => l.key === FREE_START)!;
 
     return (
         <Card className="space-y-4">
             <CardTitle help="only you and the admins can see this. it sets the downtime they get each month and per gig, and what's due on the 1st. use Custom for a shared or owned place.">Living</CardTitle>
+            {starting && (
+                <div className="space-y-2">
+                    <p className="text-sm">Where do they start out?</p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                        <Choice
+                            active={start === 'free'}
+                            onClick={() => {
+                                setPaying(false);
+                                pickLiving(FREE_START);
+                            }}
+                            title={cube.label}
+                            hint={`first month free, then ${eb(lessPercent(cube.rent, discount.rent))} a month.`}
+                        />
+                        <Choice
+                            active={start === 'paid'}
+                            onClick={() => {
+                                setPaying(true);
+                                if (value.living === FREE_START) pickLiving('');
+                            }}
+                            title="Somewhere they pay for"
+                            hint="pick it below. its first month's rent is due when you save."
+                        />
+                    </div>
+                </div>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                     <Label htmlFor="living">Living situation</Label>
@@ -77,6 +110,12 @@ export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT
             {anything && (
                 <p className="text-sm">
                     {t.dtMonth} DT a month, {t.dtGig} per gig, {eb(t.due)} due{off && ` (${off})`}, humanity {signed(t.humanity)}
+                </p>
+            )}
+            {starting && start && (
+                <p className="text-sm text-muted-foreground">
+                    {start === 'free' ? 'First month free. ' : t.rent ? `First month: ${eb(t.rent)} rent, due when you save (out of the account they pay bills from, if they bank). ` : 'No rent for the first month. '}
+                    Lifestyle and the monthly DT start next month.
                 </p>
             )}
         </Card>

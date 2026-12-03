@@ -263,7 +263,7 @@ export function MessageButton({ runner }: { runner: { id: string; status: string
     if (runner.status !== 'active' || runner.ownerId === me.id || !own.length) return null;
     return (
         <>
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => (own.length === 1 ? void start(own[0].id, [runner.id]) : setOpen(true))}>
+            <Button variant="outline" size="action" disabled={busy} onClick={() => (own.length === 1 ? void start(own[0].id, [runner.id]) : setOpen(true))}>
                 Message
             </Button>
             <NewChatDialog open={open} onOpenChange={setOpen} recipient={runner.id} />
@@ -272,13 +272,13 @@ export function MessageButton({ runner }: { runner: { id: string; status: string
 }
 
 /** A button to a crew's or gig's chat, for those in it. Phones have no tab to pin it in. */
-export function ChatLink({ crewId, gigId, label }: { crewId?: string; gigId?: string; label: string }) {
+export function ChatLink({ crewId, gigId, label, size = 'action' }: { crewId?: string; gigId?: string; label: string; size?: 'action' | 'default' }) {
     const { data: chats } = useChats();
     const { data: archived } = useChats(true);
     const chat = [...(chats ?? []), ...(archived ?? [])].find((c) => (crewId && c.crewId === crewId) || (gigId && c.gigId === gigId));
     if (!chat || chat.watching) return null;
     return (
-        <Button asChild variant="outline" size="sm">
+        <Button asChild variant="outline" size={size}>
             <Link to={chatPath(chat.id)}>
                 {label}
                 {chat.unread > 0 && <UnreadBadge count={chat.unread} />}

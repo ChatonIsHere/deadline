@@ -18,6 +18,9 @@ const buttonVariants = cva(
             size: {
                 default: '',
                 sm: 'h-7 px-3 text-xs [--cut:6px]',
+                // Profile actions: big enough for a thumb on phones, a little over sm on wider screens.
+                // In a narrow column a long one (Downtime 12 DT · Humanity 42/48) wraps instead of spilling out
+                action: 'h-auto min-h-10 max-w-full flex-wrap gap-x-2 gap-y-0 px-4 py-1 text-sm [--cut:8px] sm:min-h-8 sm:px-3 sm:text-xs sm:[--cut:6px]',
                 icon: 'size-8 px-0 [--cut:6px]',
             },
         },

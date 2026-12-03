@@ -71,7 +71,7 @@ export function Gig() {
                             </a>
                         </Button>
                     )}
-                    <ChatLink gigId={gig.id} label="Gig chat" />
+                    <ChatLink gigId={gig.id} label="Gig chat" size="default" />
                     {canEditGig(me, owner) && (
                         <Button asChild variant="outline">
                             <Link to={`/gigs/${gig.ref}/edit`}>Edit</Link>

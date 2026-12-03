@@ -46,10 +46,10 @@ export function RunnerPage() {
                 played by <Person member={runner.owner} />
             </p>
             {(canManage || runner.isFixer || runner.downtime || (!gone && runner.ownerId !== me.id)) && (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 max-sm:[&>*]:grow">
                     <MessageButton runner={runner} />
                     {runner.downtime && (
-                        <Button asChild variant="outline" size="sm">
+                        <Button asChild variant="outline" size="action">
                             <Link to={`/runners/${runner.slug}/downtime`}>
                                 Downtime <span className="text-primary">{runner.downtime.balance} DT</span>
                                 {runner.humanity?.current != null && <span className="text-muted-foreground">· Humanity {runner.humanity.current}/{runner.humanity.max}</span>}
@@ -58,19 +58,19 @@ export function RunnerPage() {
                     )}
                     {runner.downtime && runner.ownerId && <BankButton runner={runner} />}
                     {runner.isFixer && (
-                        <Button asChild variant="outline" size="sm">
+                        <Button asChild variant="outline" size="action">
                             <Link to={`/fixers/${runner.fixerSlug}`}>View fixer profile</Link>
                         </Button>
                     )}
                     {canManage && (
-                        <Button asChild variant="outline" size="sm">
+                        <Button asChild variant="outline" size="action">
                             <Link to={`/runners/${runner.slug}/edit`}>Edit</Link>
                         </Button>
                     )}
                     {canManage && <RetireControls runner={runner} isAdmin={me.isAdmin} />}
                     {canManage && (
                         <ConfirmButton
-                            size="sm"
+                            size="action"
                             label="Delete"
                             title={`Delete ${runner.handle}?`}
                             description="They're taken off any live gigs. Finished gigs keep the record."
@@ -276,7 +276,7 @@ function BankButton({ runner }: { runner: RunnerView }) {
     const open = bank?.accounts.filter((a) => !a.closed) ?? [];
     const waiting = bank?.invites.length ?? 0;
     return (
-        <Button asChild variant="outline" size="sm">
+        <Button asChild variant="outline" size="action">
             <Link to={`/runners/${runner.slug}/bank`}>
                 Bank{' '}
                 {open.length ? <span className="text-primary">{open.reduce((sum, a) => sum + a.balance, 0).toLocaleString('en-GB')}eb</span> : <span className="text-muted-foreground">not opted in</span>}

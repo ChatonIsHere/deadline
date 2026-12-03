@@ -171,7 +171,7 @@ export function ConfirmButton({
     description: string;
     onConfirm: () => void;
     variant?: 'destructive' | 'default' | 'outline';
-    size?: 'sm' | 'icon';
+    size?: 'sm' | 'icon' | 'action';
     className?: string;
     disabled?: boolean;
 }) {
@@ -242,3 +242,21 @@ export function Live({ value, children }: { value: unknown; children: ReactNode 
 
 /** A list row's key: its ID plus a fingerprint, so a changed row redraws (with live-in, see globals.css). */
 export const liveKey = (id: string, value: unknown) => `${id}:${fingerprint(value)}`;
+
+/** One of a few choices, as a framed tile that lights up when picked. */
+export function Choice({ active, onClick, title, hint, danger }: { active: boolean; onClick: () => void; title: string; hint: string; danger?: boolean }) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            aria-pressed={active}
+            className={cn(
+                'cut-frame flex cursor-pointer flex-col justify-start p-3 text-left [--cut:10px]',
+                active ? (danger ? '[--fill:color-mix(in_oklab,var(--color-destructive)_20%,transparent)] [--frame:var(--color-destructive)]' : '[--fill:color-mix(in_oklab,var(--color-primary)_15%,transparent)] [--frame:var(--color-primary)]') : '[--frame:var(--color-border)] hover:[--fill:var(--color-muted)]',
+            )}
+        >
+            <span className={cn('block font-display tracking-wider uppercase', active && (danger ? 'text-destructive' : 'text-primary'))}>{title}</span>
+            <span className="text-xs text-muted-foreground">{hint}</span>
+        </button>
+    );
+}

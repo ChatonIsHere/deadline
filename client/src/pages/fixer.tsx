@@ -69,22 +69,22 @@ export function FixerPage() {
                                 ))}
                             </dl>
                         )}
-                        <div className="flex flex-wrap gap-2 pt-2">
+                        <div className="flex flex-wrap gap-2 pt-2 max-sm:[&>*]:grow">
                             <MessageButton runner={fixer} />
                             {fixer.owner && (
-                                <Button asChild variant="outline" size="sm">
+                                <Button asChild variant="outline" size="action">
                                     <Link to={`/runners/${fixer.slug}`}>View runner profile</Link>
                                 </Button>
                             )}
                             {canManage && (
-                                <Button asChild variant="outline" size="sm">
+                                <Button asChild variant="outline" size="action">
                                     <Link to={fixer.ownerId ? `/runners/${fixer.slug}/edit` : `/fixers/${fixer.slug}/edit`}>Edit</Link>
                                 </Button>
                             )}
                             {/* A player's fixer is their runner, so it's deleted from the runner profile */}
                             {canManage && !fixer.owner && (
                                 <ConfirmButton
-                                    size="sm"
+                                    size="action"
                                     label="Delete"
                                     title={`Delete ${fixer.fixerName}?`}
                                     description="They're taken off any live gigs. Finished gigs keep the record."

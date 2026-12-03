@@ -11,7 +11,7 @@ import { voice } from '../discord/voice';
 import type { Db, Tx } from '../prisma/prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { perksFor, perksOf, type RunnerPerks } from '../crews/hq-perks';
-import { type CrewHomeChoice, DEFAULT_TZ, type Discount, hasLiving, type CustomLiving, type LivingChoice, NO_DISCOUNT, periodAt, periodName, previousPeriod, signed, totals } from '../shared/downtime';
+import { type CrewHomeChoice, DEFAULT_TZ, type Discount, FREE_START, hasLiving, type CustomLiving, type LivingChoice, NO_DISCOUNT, periodAt, periodName, previousPeriod, signed, totals } from '../shared/downtime';
 import { DiscountsService } from '../settings/discounts.service';
 import { MORALE_SAVING, moraleRestore } from '../shared/hq';
 import { applyHumanity, restoreMax } from '../shared/humanity';
@@ -22,7 +22,7 @@ import type { DowntimeInput, DowntimeView, HumanityChangeInput, HumanitySetInput
 const WARN_AHEAD = 24 * 3_600_000;
 
 /** A month's living costs, as the bank shows them. */
-const billNote = (month: string) => `Living costs, ${periodName(month)}`;
+const billNote = (month: string, first = false) => `${first ? "First month's rent" : 'Living costs'}, ${periodName(month)}`;
 
 const choiceOf = (r: Pick<Runner, 'living' | 'lifestyle' | 'customLiving'>, crewHome: CrewHomeChoice | null = null): LivingChoice => ({
     living: r.living,
@@ -86,6 +86,29 @@ export class DowntimeService {
     /** Which DT month a new character's payments start from: their first comes the month after. */
     startMonth(userId: string, now = Date.now()): Promise<string> {
         return this.period(this.prisma, userId, now);
+    }
+
+    /**
+     * A new runner's first month, once they have somewhere to live (their month is set to start
+     * from this one). Free in a cube hotel. Anywhere else, that place's rent (less any discount) is
+     * due now: out of the account they pay bills from when they bank and it covers it, owed until
+     * paid if it doesn't. Lifestyle starts with the next month, as does DT.
+     */
+    async startFirstMonth(r: Runner) {
+        if (!r.ownerId || !r.downtimeGrantedFor || r.living === FREE_START) return;
+        const month = r.downtimeGrantedFor;
+        const choice = choiceOf(r, perksFor(await perksOf(this.prisma, [r]), r.id).crewHome);
+        const { rent } = totals(choice, (await this.discountsOf(this.prisma, [r])).get(r.id) ?? NO_DISCOUNT);
+        if (!rent) return;
+        const bill = await this.prisma.$transaction(async (tx) => {
+            if (await tx.downtimeEntry.count({ where: { runnerId: r.id, month, kind: 'monthly' } })) return null;
+            const bill = await this.billFor(tx, r, month, rent, billNote(month, true));
+            await tx.downtimeEntry.create({
+                data: { runnerId: r.id, month, amount: 0, kind: 'monthly', rent, humanity: 0, first: true, billed: !!bill, paidAccountId: bill?.paid ? bill.accountId : null, paidAt: bill?.paid ? new Date() : null },
+            });
+            return bill;
+        });
+        if (bill?.paid) await this.bank.tellHolders([bill.accountId], [r.ownerId]);
     }
 
     /**
@@ -168,7 +191,7 @@ export class DowntimeService {
             const restore = perks.morale === null ? null : moraleRestore(perks.morale);
             const skippable = r.lastGigMonth !== previousPeriod(period);
             // A runner who banks pays it from their bills account (or primary), when that covers it
-            const bill = due > 0 ? await this.billFor(tx, r, period, due) : null;
+            const bill = due > 0 ? await this.billFor(tx, r, period, due, billNote(period)) : null;
             await tx.downtimeEntry.create({
                 data: {
                     runnerId: r.id,
@@ -201,13 +224,13 @@ export class DowntimeService {
      * if it's short, they're owed until paid from the bank page. Null when they don't bank, and
      * nothing changes for them.
      */
-    private async billFor(tx: Tx, r: Runner, period: string, due: number): Promise<NonNullable<MonthlyLine['bill']> | null> {
+    private async billFor(tx: Tx, r: Runner, period: string, due: number, note: string): Promise<NonNullable<MonthlyLine['bill']> | null> {
         const open = { runnerId: r.id, account: { closedAt: null } };
         const primary = (await tx.bankHolder.findFirst({ where: { ...open, bills: true }, include: { account: true } })) ?? (await tx.bankHolder.findFirst({ where: { ...open, primary: true }, include: { account: true } }));
         if (!primary) return null;
         await this.bank.lockAccount(tx, primary.accountId);
         const paid = (await this.bank.balance(primary.accountId, tx)) >= due;
-        if (paid) await this.bank.debit(tx, primary.accountId, due, { kind: 'bills', note: billNote(period), runnerId: r.id, byName: r.handle });
+        if (paid) await this.bank.debit(tx, primary.accountId, due, { kind: 'bills', note, runnerId: r.id, byName: r.handle });
         return { accountId: primary.accountId, account: primary.account.name, paid };
     }
 
@@ -223,7 +246,7 @@ export class DowntimeService {
             if (monthly.paidAt) throw new ConflictException(`${periodName(month)} is paid already.`);
             const account = await this.bank.payingFrom(user, runnerId, accountId, tx);
             if (!account) throw new BadRequestException('Pick which account it comes out of.');
-            await this.bank.debit(tx, account.id, monthly.rent, { kind: 'bills', note: billNote(month), runnerId, byName: runner.handle, byUserId: user.id });
+            await this.bank.debit(tx, account.id, monthly.rent, { kind: 'bills', note: billNote(month, monthly.first), runnerId, byName: runner.handle, byUserId: user.id });
             await tx.downtimeEntry.update({ where: { id: monthly.id }, data: { paidAccountId: account.id, paidAt: new Date(now) } });
             return account.id;
         });
@@ -259,6 +282,7 @@ export class DowntimeService {
             month,
             ...choice,
             crewHomeId: r.crewHomeId,
+            starting: !r.downtimeGrantedFor,
             totals: totals(choice, discount),
             discount,
             balance: entries.reduce((sum, e) => sum + e.amount, 0),
@@ -270,12 +294,13 @@ export class DowntimeService {
                       skipped: !!monthly.note,
                       restore: monthly.restoreDice,
                       moraleSaved: monthly.moraleSaved ?? 0,
+                      first: monthly.first,
                       bill: monthly.billed && monthly.rent ? { paidFrom } : null,
                   }
                 : null,
             owed: await owedBills(this.prisma, r.id),
             canSkip: !!monthly?.skippable && !entries.some((e) => e.kind === 'spend'),
-            entries: entries.map((e) => ({ id: e.id, amount: e.amount, kind: e.kind, note: e.note, at: e.createdAt.getTime() })),
+            entries: entries.map((e) => ({ id: e.id, amount: e.amount, kind: e.kind, note: e.first ? "First month's rent" : e.note, at: e.createdAt.getTime() })),
         };
     }
 

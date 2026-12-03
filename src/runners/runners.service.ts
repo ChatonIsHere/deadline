@@ -136,8 +136,9 @@ export class RunnersService {
         if (!user.isAdmin && ownerId) await this.checkActiveLimit(ownerId);
         const slug = await this.handleSlug(input.handle);
         const alias = await this.alias(fields.fixerAlias, slug);
-        const living = await this.livingFields(input, ownerId);
+        const { starts, ...living } = await this.livingFields(input, ownerId);
         const row = await this.prisma.runner.create({ data: { ...fields, ...alias, ...living, ownerId, slug, photos: { create: photoRows(artIds) } } });
+        if (starts) await this.downtime.startFirstMonth(row);
         await this.library.refreshUsage([row.imageId, ...artIds]);
         await this.linkPastGigs(row);
         this.gigs.refresh(await this.liveGigs(row.id));
@@ -161,9 +162,10 @@ export class RunnersService {
         // A new handle means a new link
         const slug = await this.handleSlug(input.handle, id);
         const alias = await this.alias(fields.fixerAlias, slug, id);
-        const living = await this.livingFields(input, ownerId, r);
+        const { starts, ...living } = await this.livingFields(input, ownerId, r);
         const hadArt = await this.photoIds(id);
         const updated = await this.prisma.runner.update({ where: { id }, data: { ...fields, ...alias, ...living, ownerId, slug, photos: { deleteMany: {}, create: photoRows(artIds) } } });
+        if (starts) await this.downtime.startFirstMonth(updated);
         await this.linkPastGigs(updated);
         // A fixer character's gigs follow it to its new player
         if (ownerId !== r.ownerId) await this.prisma.gig.updateMany({ where: { fixerRunnerId: id }, data: { fixerId: ownerId } });
@@ -175,7 +177,8 @@ export class RunnersService {
     /**
      * Custom numbers only stay while living is custom. Crew accommodation has to be in an HQ of a
      * crew they're in, with room for them. The first time a character has a living situation or
-     * lifestyle, their monthly DT starts from next month.
+     * lifestyle, their monthly DT starts from next month, and their first month is free in a cube
+     * hotel or that place's rent anywhere else (startFirstMonth).
      */
     private async livingFields(input: RunnerInput, ownerId: string | null, existing?: Runner) {
         const customLiving = input.living === CUSTOM_LIVING ? input.customLiving : null;
@@ -185,6 +188,7 @@ export class RunnersService {
             customLiving: customLiving ?? Prisma.DbNull,
             crewHomeId: crewHome ? input.crewHomeId : null,
             ...(starts && { downtimeGrantedFor: await this.downtime.startMonth(ownerId) }),
+            starts,
         };
     }
 

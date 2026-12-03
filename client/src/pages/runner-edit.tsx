@@ -1,3 +1,4 @@
+import { FREE_START } from '@shared/downtime';
 import { FIXER_ROLE, runnerInput, type RunnerInput, type RunnerView } from '@shared/schemas';
 import { type FormEvent, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -50,7 +51,8 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
         imageId: runner?.imageId ?? null,
         artIds: runner?.artIds ?? [],
         tagline: runner?.tagline ?? null,
-        living: runner?.downtime?.living ?? null,
+        // A new runner starts in a cube hotel unless they pick somewhere else
+        living: runner ? (runner.downtime?.living ?? null) : FREE_START,
         lifestyle: runner?.downtime?.lifestyle ?? null,
         customLiving: runner?.downtime?.customLiving ?? null,
         crewHomeId: runner?.downtime?.crewHomeId ?? null,
@@ -153,7 +155,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                 </div>
             </div>
 
-            <LivingCard value={form} onChange={set} homes={homes} discount={runner?.downtime?.discount} />
+            <LivingCard value={form} onChange={set} homes={homes} discount={runner?.downtime?.discount} starting={!runner || !!runner.downtime?.starting} />
 
             {isFixer && (
                 <Card className='space-y-4'>

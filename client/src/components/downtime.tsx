@@ -37,6 +37,14 @@ export function DowntimePanel({ runner }: { runner: RunnerView }) {
                         <p className="inline-flex flex-wrap items-center gap-x-3 text-sm">
                             {d.thisMonth.skipped ? (
                                 <span className="text-muted-foreground">month skipped</span>
+                            ) : d.thisMonth.first ? (
+                                <>
+                                    <span className="inline-flex items-center gap-1">
+                                        first month's rent: <Money amount={d.thisMonth.due} /> due
+                                    </span>
+                                    {d.thisMonth.bill?.paidFrom && <span className="text-muted-foreground">paid from {d.thisMonth.bill.paidFrom}</span>}
+                                    <span className="text-muted-foreground">DT and lifestyle start next month</span>
+                                </>
                             ) : (
                                 <>
                                     <span>+{d.thisMonth.dt} DT</span>

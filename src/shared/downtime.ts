@@ -31,7 +31,7 @@ export const LIVING: Living[] = [
     place('homeless-wild', 'Homeless in the wild', null, 7, 3, 0, -1, 0, 0),
     place('homeless-streets', 'Homeless in the streets', null, 7, 3, 0, -1, 0, 0),
     place('homeless-vehicle', 'Homeless in a vehicle', 1, 7, 4, 0, -1, 0, 0),
-    place('coffin', 'Coffin hotel room', 1, 10, 4, 500, -1, 0, 10_000),
+    place('coffin', 'Cube hotel room', 1, 10, 4, 500, -1, 0, 10_000),
     place('low-1', 'Low class, 1 occupant', 1, 14, 5, 1_000, 0, 0, 15_000),
     place('low-2', 'Low class, 2 occupants', 2, 14, 5, 1_500, 0, 0, 22_500),
     place('low-3', 'Low class, 3 occupants', 3, 14, 5, 2_000, 0, 0, 30_000),
@@ -101,6 +101,12 @@ export function livingFor(living: string | null, custom: CustomLiving | null, cr
     }
     return LIVING.find((l) => l.key === living) ?? null;
 }
+
+/**
+ * Where a new runner starts: a cube hotel, the first month free. Anywhere else, that place's rent
+ * for the first month is due when they move in. Lifestyle starts with the next month either way.
+ */
+export const FREE_START = 'coffin';
 
 /** Percent off rent and off lifestyle, set by admins (see DiscountsService). */
 export interface Discount {
