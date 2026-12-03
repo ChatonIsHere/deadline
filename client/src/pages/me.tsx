@@ -1,5 +1,5 @@
 import type { PrefsInput } from '@shared/schemas';
-import { LogOut, X } from 'lucide-react';
+import { Download, LogOut, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { isPickedZone, TimezonePicker, WeekGrid } from '@/components/availability';
 import { Avatar, Loading } from '@/components/common';
@@ -10,7 +10,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { api, useAction, useCrewInvites, useMyAvailability, usePrefs, useUser } from '@/lib/api';
+import { install, useInstallState } from '@/lib/install';
 import { usePhone } from '@/lib/media';
+import { forgetSavedData } from '@/lib/offline';
+import { toast } from 'sonner';
 import { browserTimeZone } from '@/lib/time';
 import { useUnsavedChanges } from '@/lib/unsaved';
 import { RunnerChip } from '@/components/runner';
@@ -68,6 +71,8 @@ export function MePage() {
 
                     <ChatNotificationsCard />
 
+                    <AppCard />
+
                     <Button variant="outline" className="w-full" onClick={logout}>
                         <LogOut className="size-4" /> Log out
                     </Button>
@@ -76,6 +81,51 @@ export function MePage() {
                 <AvailabilityCard />
             </div>
         </div>
+    );
+}
+
+/**
+ * Deadline as an app: install it where the browser offers to (or how, on iPhone), and how
+ * much of the board this device has saved for offline, with a way to clear it.
+ */
+function AppCard() {
+    const state = useInstallState();
+    const [saved, setSaved] = useState<number | null>(null);
+    const measure = () => void navigator.storage?.estimate?.().then((e) => setSaved(e.usage ?? null));
+    useEffect(measure, []);
+    const mb = saved === null ? null : saved / 1024 / 1024;
+    return (
+        <Card className="space-y-3">
+            <CardTitle help="installed, deadline opens in its own window from your home screen or taskbar. installed or not, pages you've opened stay readable offline, and chat messages you send offline go out when you're back.">
+                App
+            </CardTitle>
+            {state === 'installed' && <p>Running as the installed app.</p>}
+            {state === 'ready' && (
+                <Button className="w-full" onClick={() => void install()}>
+                    <Download className="size-4" /> Install Deadline
+                </Button>
+            )}
+            {state === 'ios' && (
+                <p>
+                    To install: tap <span className="text-primary">Share</span>, then <span className="text-primary">Add to Home Screen</span>. Notifications on iPhone need this too.
+                </p>
+            )}
+            {state === 'unavailable' && <p className="text-muted-foreground">This browser doesn't offer installing. Chrome and Edge do, and Safari on iPhone.</p>}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t-2 border-border pt-3">
+                <span className="flex-1 text-xs text-muted-foreground">{mb === null ? 'Saved for offline on this device.' : `Saved for offline on this device: ${mb < 1 ? '<1' : Math.round(mb)} MB.`}</span>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                        await forgetSavedData({ keepQueued: true });
+                        measure();
+                        toast.success('saved pages cleared from this device.');
+                    }}
+                >
+                    Clear saved pages
+                </Button>
+            </div>
+        </Card>
     );
 }
 

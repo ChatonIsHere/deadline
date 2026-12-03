@@ -3,6 +3,8 @@
 @import '@fontsource/chakra-petch/700.css';
 @import '@fontsource-variable/jetbrains-mono';
 @import './reveal.css';
+@import './boot.css';
+@import './motion.css';
 /* Night City Today, the news site (pages/news.tsx): headlines, labels and body text. Latin only. */
 @import '@fontsource/anton/latin-400.css';
 @import '@fontsource/oswald/latin-500.css';

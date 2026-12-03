@@ -3,9 +3,9 @@ import type { NetSummary, NetView } from '@shared/net';
 import type { BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
 import { toast } from 'sonner';
+import { forgetSavedData, markOffline, markOnline, waitForLink } from '@/lib/offline';
 import { reloadKeepingDrafts, useAllowNextNavigation } from '@/lib/unsaved';
 
-/** JSON in and out. A FormData body is sent as a file upload. */
 /** Which build of the web app this page is running (the server puts it in the page). None in dev. */
 const BUILD = document.querySelector<HTMLMetaElement>('meta[name="deadline-build"]')?.content;
 let toldOutdated = false;
@@ -25,35 +25,95 @@ function checkBuild(res: Response) {
     });
 }
 
+/** A save that couldn't go out because the board can't be reached. Chat messages queue on this (see outbox.ts). */
+export class OfflineError extends Error {
+    constructor() {
+        super("no carrier: you're offline, so that didn't go through. Anything you typed is still here.");
+    }
+}
+
+/**
+ * JSON in and out. A FormData body is sent as a file upload.
+ *
+ * Reading works offline: the service worker answers with the copy saved last time (and the
+ * link shows as down), and with nothing saved it waits for the link to come back, so the
+ * page shows its loading line instead of "no such gig". Saves don't: they fail at once with
+ * an OfflineError, and forms keep what was typed.
+ */
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
     const json = body !== undefined && !(body instanceof FormData);
     const headers: Record<string, string> = {};
     if (json) headers['Content-Type'] = 'application/json';
     if (BUILD) headers['X-Deadline-Build'] = BUILD;
-    const res = await fetch(path, {
-        method,
-        headers,
-        body: json ? JSON.stringify(body) : (body as FormData | undefined),
-    });
-    checkBuild(res);
+    const reading = method === 'GET';
+    if (!reading && !navigator.onLine) {
+        markOffline();
+        throw new OfflineError();
+    }
+    let res: Response;
+    try {
+        res = await fetch(path, {
+            method,
+            headers,
+            body: json ? JSON.stringify(body) : (body as FormData | undefined),
+        });
+    } catch {
+        markOffline();
+        if (!reading) throw new OfflineError();
+        // No service worker to answer (the first visit, or a browser without one)
+        await waitForLink();
+        return api<T>(path, method, body);
+    }
+    const offline = res.headers.get('X-Deadline-Offline');
+    if (offline === 'missing') {
+        markOffline();
+        await waitForLink();
+        return api<T>(path, method, body);
+    }
+    if (offline) markOffline();
+    else {
+        markOnline();
+        // A saved answer names the build it came from, which says nothing about now
+        checkBuild(res);
+    }
     if (res.status === 204) return undefined as T;
 
     const data = await res.json().catch(() => null);
     if (!res.ok) {
+        // Signed out (or the session ran out): what's saved on this device was theirs
+        if (res.status === 401 && path === '/api/me' && !offline) await forgetSavedData();
         const message = Array.isArray(data?.message) ? data.message.join(', ') : (data?.message ?? res.statusText);
         throw new Error(message);
     }
     return data as T;
 }
 
-export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/api/me'), retry: false });
+/**
+ * The lists behind the channels, as query options, so the boot screen can load them before
+ * the pages ask (lib/boot.ts) and the pages find them ready.
+ */
+export const queries = {
+    me: { queryKey: ['me'], queryFn: () => api<Me>('/api/me') },
+    gigs: { queryKey: ['gigs'], queryFn: () => api<GigView[]>('/api/gigs') },
+    runners: { queryKey: ['runners'], queryFn: () => api<RunnerSummary[]>('/api/runners') },
+    myRunners: { queryKey: ['runners', 'mine'], queryFn: () => api<RunnerCard[]>('/api/runners/mine') },
+    fixers: { queryKey: ['fixers'], queryFn: () => api<FixerSummary[]>('/api/fixers') },
+    crews: { queryKey: ['crews'], queryFn: () => api<CrewView[]>('/api/crews') },
+    news: { queryKey: ['news'], queryFn: () => api<NewsSummary[]>('/api/news') },
+    chats: (archived = false, closed = false) => ({
+        queryKey: ['chats', archived ? 'archived' : 'live', closed ? 'closed' : 'open'],
+        queryFn: () => api<ChatSummary[]>(`/api/chats?${archived ? 'archived=1&' : ''}${closed ? 'closed=1' : ''}`),
+    }),
+};
+
+export const useMe = () => useQuery({ ...queries.me, retry: false });
 
 /** The signed in user. Only call inside the layout, which waits for it. */
 export const useUser = () => useMe().data!;
 
 /** Crews that were on a gig, for HQ IP at the debrief. Admins only. */
 export const useGigCrews = (id: string) => useQuery({ queryKey: ['gigs', id, 'crews'], queryFn: () => api<GigCrew[]>(`/api/gigs/${id}/crews`) });
-export const useGigs = () => useQuery({ queryKey: ['gigs'], queryFn: () => api<GigView[]>('/api/gigs') });
+export const useGigs = () => useQuery(queries.gigs);
 export const useGig = (id: string | undefined) =>
     useQuery({ queryKey: ['gigs', id], queryFn: () => api<GigView>(`/api/gigs/${id}`), enabled: !!id });
 /** How many live gigs the signed in player is on, and the limit. Under 'gigs' so it refreshes with them. */
@@ -67,7 +127,7 @@ export const useAvailability = (enabled: boolean) => useQuery({ queryKey: ['avai
 
 /** Crew invites waiting on the signed in player's runners. */
 export const useCrewInvites = () => useQuery({ queryKey: ['crews', 'invites'], queryFn: () => api<CrewInvite[]>('/api/crews/invites') });
-export const useCrews = () => useQuery({ queryKey: ['crews'], queryFn: () => api<CrewView[]>('/api/crews') });
+export const useCrews = () => useQuery(queries.crews);
 export const useCrew = (id: string | undefined) =>
     useQuery({ queryKey: ['crews', id], queryFn: () => api<CrewView>(`/api/crews/${id}`), enabled: !!id });
 /** A crew's HQ: Improvements, rent, accommodation, vehicles. Only its players (and admins) can see it. */
@@ -93,19 +153,18 @@ export const useSettings = (enabled = true) =>
     useQuery({ queryKey: ['settings'], queryFn: () => api<SettingsView>('/api/settings'), enabled });
 export const useLibrary = () => useQuery({ queryKey: ['library'], queryFn: () => api<LibraryView>('/api/library') });
 
-export const useRunners = () => useQuery({ queryKey: ['runners'], queryFn: () => api<RunnerSummary[]>('/api/runners') });
-export const useMyRunners = () => useQuery({ queryKey: ['runners', 'mine'], queryFn: () => api<RunnerCard[]>('/api/runners/mine') });
+export const useRunners = () => useQuery(queries.runners);
+export const useMyRunners = () => useQuery(queries.myRunners);
 export const useRunner = (id: string | undefined) =>
     useQuery({ queryKey: ['runners', id], queryFn: () => api<RunnerView>(`/api/runners/${id}`), enabled: !!id });
-export const useFixers = () => useQuery({ queryKey: ['fixers'], queryFn: () => api<FixerSummary[]>('/api/fixers') });
+export const useFixers = () => useQuery(queries.fixers);
 export const useRoles = () => useQuery({ queryKey: ['roles'], queryFn: () => api<string[]>('/api/roles') });
 /** Everyone who can be given a runner. Admins only. */
 export const usePlayers = (enabled: boolean) => useQuery({ queryKey: ['players'], queryFn: () => api<Member[]>('/api/players'), enabled });
 
 // Chats. Under 'chats' so a chat event refreshes them all; a chat's messages are kept apart
 // (see live.ts), since new ones arrive with the event.
-export const useChats = (archived = false, closed = false) =>
-    useQuery({ queryKey: ['chats', archived ? 'archived' : 'live', closed ? 'closed' : 'open'], queryFn: () => api<ChatSummary[]>(`/api/chats?${archived ? 'archived=1&' : ''}${closed ? 'closed=1' : ''}`) });
+export const useChats = (archived = false, closed = false) => useQuery(queries.chats(archived, closed));
 export const useChat = (id: string | undefined) => useQuery({ queryKey: ['chats', id], queryFn: () => api<ChatSummary>(`/api/chats/${id}`), enabled: !!id, retry: false });
 /** Admins: every chat, players' own included. Polled, since admins don't get live updates for chats that aren't theirs. */
 export const useAllChats = (archived = false) =>
@@ -144,7 +203,7 @@ export const useFixerTakings = (runnerId: string | undefined, enabled: boolean) 
     useQuery({ queryKey: ['bank', 'takings', runnerId], queryFn: () => api<FixerTakings>(`/api/bank/fixers/${runnerId}/takings`), enabled: enabled && !!runnerId });
 
 // Night City Today. Players get published articles; admins drafts too.
-export const useNews = () => useQuery({ queryKey: ['news'], queryFn: () => api<NewsSummary[]>('/api/news') });
+export const useNews = () => useQuery(queries.news);
 export const useNewsArticle = (id: string | undefined) =>
     useQuery({ queryKey: ['news', id], queryFn: () => api<NewsArticleView>(`/api/news/${id}`), enabled: !!id, retry: false });
 

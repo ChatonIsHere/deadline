@@ -2,7 +2,7 @@ import { type ChatSticker, decodeText, encodeText, stickerUrl } from '@shared/ch
 import type { ChatMessageView, ChatRunner, ChatSummary, TypingEvent } from '@shared/schemas';
 import { MAX_BANK_NOTE, MAX_CHAT_CARDS, MAX_CHAT_IMAGES, MAX_CHAT_NAME, MAX_MESSAGE } from '@shared/schemas';
 import { useQueryClient } from '@tanstack/react-query';
-import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, BellOff, ImagePlus, Link2, Pencil, SendHorizontal, Trash2, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, BellOff, ImagePlus, Link2, Pencil, RotateCw, SendHorizontal, Trash2, Users, X } from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -17,9 +17,10 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { CharCount, Input, Label, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { api, artPreviewUrl, artUrl, uploadImage, useChat, useChatCharacters, useChatExpressions, useChatMessages, useUser } from '@/lib/api';
+import { api, artPreviewUrl, artUrl, OfflineError, uploadImage, useChat, useChatCharacters, useChatExpressions, useChatMessages, useUser } from '@/lib/api';
 import { sendTyping, setViewing, upsertMessage, useLiveEvent } from '@/lib/live';
 import { useMediaQuery, useVisualViewport } from '@/lib/media';
+import { discard, enqueue, type QueuedMessage, retry, useQueued } from '@/lib/outbox';
 import { enablePush, needsHomeScreen, pushState } from '@/lib/push';
 import { cn } from '@/lib/utils';
 import { shortTime } from '@/pages/messages';
@@ -117,10 +118,16 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
             before.current = null;
         }
     }, [firstId]);
+    const queued = useQueued(chat.id);
     useLayoutEffect(() => {
         const el = scroller.current;
         if (el && (atBottom.current || messages.at(-1)?.sentBy === me.id)) el.scrollTop = el.scrollHeight;
     }, [lastId]); // eslint-disable-line react-hooks/exhaustive-deps
+    // A message queued offline goes at the bottom, and you wrote it: show it
+    useLayoutEffect(() => {
+        const el = scroller.current;
+        if (el && queued.length) el.scrollTop = el.scrollHeight;
+    }, [queued.length]);
     const loadOlder = () => {
         before.current = scroller.current?.scrollHeight ?? null;
         void fetchNextPage();
@@ -151,7 +158,7 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
                 )}
                 {isPending && <Loading>decrypting...</Loading>}
                 {!isPending && !messages.length && <Say className="text-center">no messages yet. say something.</Say>}
-                <ol className="space-y-0.5">
+                <ol className="chat-log space-y-0.5">
                     {messages.map((m, i) => {
                         const prev = messages[i - 1];
                         const grouped = !!prev && prev.runner.id === m.runner.id && m.createdAt - prev.createdAt < GROUP_MS;
@@ -164,6 +171,7 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
                         );
                     })}
                 </ol>
+                <Queued messages={queued} chat={chat} />
             </div>
             <p className="h-5 truncate text-xs text-accent" aria-live="polite">
                 {typingNames.length ? `${typingNames.join(', ')} ${typingNames.length === 1 ? 'is' : 'are'} typing...` : ''}
@@ -178,6 +186,54 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
                 <Say className="border-t-2 border-primary/40 py-3">you're watching this one. none of your characters are in it.</Say>
             )}
         </>
+    );
+}
+
+/** Messages written offline, waiting for the link (lib/outbox.ts). Dimmed, with what's holding them up. */
+function Queued({ messages, chat }: { messages: QueuedMessage[]; chat: ChatSummary }) {
+    const me = useUser();
+    const queryClient = useQueryClient();
+    if (!messages.length) return null;
+    return (
+        <ol className="mt-2 space-y-1" aria-label="Queued messages">
+            {messages.map((m) => {
+                const runner = chat.members.find((r) => r.id === m.payload.asRunnerId);
+                return (
+                    <li key={m.id} className={cn('enter flex gap-3 border-l-2 px-1 py-1 pl-2', m.error ? 'border-destructive' : 'border-accent/60 opacity-70')}>
+                        <div className="w-9 shrink-0">{runner && <RunnerAvatar runner={runner} className="size-9 [--cut:6px]" />}</div>
+                        <div className="min-w-0 flex-1">
+                            <p className="flex flex-wrap items-baseline gap-x-2">
+                                <span className="font-display font-semibold text-primary">{runner?.handle ?? 'You'}</span>
+                                {m.error ? (
+                                    <span className="text-xs tracking-wider text-destructive uppercase">not sent: {m.error}</span>
+                                ) : (
+                                    <span className="text-xs tracking-wider text-accent uppercase">
+                                        queued<span className="blink">_</span> sends when the link is back
+                                    </span>
+                                )}
+                            </p>
+                            {m.payload.body && <MessageBody body={m.payload.body} members={chat.members} />}
+                            <Stickers stickers={m.stickers} />
+                            {(m.cardLabels.length > 0 || m.payload.imageIds.length > 0) && (
+                                <p className="text-xs text-muted-foreground">
+                                    {[...m.cardLabels, m.payload.imageIds.length && `${m.payload.imageIds.length} picture${m.payload.imageIds.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}
+                                </p>
+                            )}
+                        </div>
+                        <div className="flex shrink-0 items-start gap-1">
+                            {m.error && (
+                                <Button variant="ghost" size="icon" className="size-7" aria-label="Try again" title="Try again" onClick={() => retry(m.id, queryClient, me.id)}>
+                                    <RotateCw className="size-3.5" />
+                                </Button>
+                            )}
+                            <Button variant="ghost" size="icon" className="size-7" aria-label="Don't send" title="Don't send" onClick={() => discard(m.id)}>
+                                <X className="size-3.5" />
+                            </Button>
+                        </div>
+                    </li>
+                );
+            })}
+        </ol>
     );
 }
 
@@ -629,7 +685,29 @@ function Composer({ chat }: { chat: ChatSummary }) {
             setDismissed(null);
             void queryClient.invalidateQueries({ queryKey: ['chats'] });
         } catch (err) {
-            toast.error((err as Error).message);
+            if (!(err instanceof OfflineError)) toast.error((err as Error).message);
+            else {
+                // Offline: it waits and goes when the link is back (lib/outbox.ts)
+                enqueue({
+                    userId: me.id,
+                    chatId: chat.id,
+                    payload: {
+                        asRunnerId: speaking,
+                        body: encodeText(text, chat.members, expressions?.emojis),
+                        imageIds: images.map((i) => i.id),
+                        stickerIds: sticker ? [sticker.id] : [],
+                        cards: cards.map(({ kind, id }) => ({ kind, id })),
+                    },
+                    stickers: sticker ? [sticker] : [],
+                    cardLabels: cards.map((c) => `${c.kind}: ${c.label}`),
+                });
+                setBody('');
+                setImages([]);
+                setSticker(null);
+                setCards([]);
+                setDismissed(null);
+                toast('no carrier. message queued: it sends when the link is back.');
+            }
         } finally {
             setSending(false);
             box.current?.focus();

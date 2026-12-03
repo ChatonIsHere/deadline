@@ -61,7 +61,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         <D.Root open={open} onOpenChange={onOpenChange}>
             <D.Portal>
                 {/* No blur here: it made the browser redraw the whole page under the palette on every frame */}
-                <D.Overlay className="fixed inset-0 z-40 bg-background/90" />
+                <D.Overlay className="overlay fixed inset-0 z-40 bg-background/90" />
                 <D.Content
                     className="cut-frame fixed top-[12vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 [--frame:var(--color-primary)]"
                     style={phone && visible ? { top: visible.offsetTop + 16 } : undefined}
@@ -166,7 +166,7 @@ function Item({ value, tag, onSelect, children }: { value: string; tag: string; 
         <Command.Item
             value={value}
             onSelect={onSelect}
-            className="group flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-muted data-[selected=true]:bg-primary data-[selected=true]:text-primary-foreground"
+            className="group flex cursor-pointer items-center gap-3 px-3 py-2 text-sm transition-colors duration-100 hover:bg-muted data-[selected=true]:bg-primary data-[selected=true]:text-primary-foreground"
         >
             <span className="min-w-0 flex-1 truncate">{children}</span>
             <span className="shrink-0 text-xs tracking-widest text-muted-foreground group-data-[selected=true]:text-primary-foreground/70">{tag}</span>

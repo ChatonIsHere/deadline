@@ -2,6 +2,7 @@ import { createContext, type ReactNode, useContext, useEffect, useId, useMemo, u
 import { Outlet, useBlocker, useLocation } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { quickBootNext } from '@/lib/offline';
 
 interface Guard {
     report: (id: string, dirty: boolean, detail?: ReactNode) => void;
@@ -16,6 +17,7 @@ let reloading = false;
 /** Reloads the page without the "leave site?" warning. What's typed comes back as drafts (useDraft). */
 export function reloadKeepingDrafts() {
     reloading = true;
+    quickBootNext();
     window.location.reload();
 }
 

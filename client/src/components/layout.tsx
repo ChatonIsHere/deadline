@@ -1,6 +1,8 @@
 import { canCreateCrew, canCreateGig } from '@shared/permissions';
 import { Plus } from 'lucide-react';
+import { useIsFetching, useIsMutating } from '@tanstack/react-query';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { ChatTab, UnreadBadge, useChatToasts, useUnreadCount } from '@/components/chat';
 import { CommandPalette } from '@/components/command-palette';
@@ -8,11 +10,20 @@ import { Avatar, Loading, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { api, isOutdated, useCrew, useGig, useMe, useRunner, useSettings } from '@/lib/api';
 import { useLiveUpdates } from '@/lib/live';
+import { forgetSavedData, quickBootNext, useOffline } from '@/lib/offline';
+import { useOutbox } from '@/lib/outbox';
 import { startPush } from '@/lib/push';
 import { cn } from '@/lib/utils';
 
+/** Signs out, and wipes what this device saved of the board for offline use. */
 export const logout = async () => {
-    await api('/auth/logout', 'POST');
+    try {
+        await api('/auth/logout', 'POST');
+    } catch (err) {
+        return toast.error((err as Error).message);
+    }
+    await forgetSavedData();
+    quickBootNext();
     location.href = '/login';
 };
 
@@ -58,7 +69,10 @@ interface Channel {
 function useReloadWhenOutdated(pathname: string) {
     const first = useRef(pathname);
     useEffect(() => {
-        if (pathname !== first.current && isOutdated()) window.location.reload();
+        if (pathname !== first.current && isOutdated()) {
+            quickBootNext();
+            window.location.reload();
+        }
         first.current = pathname;
     }, [pathname]);
 }
@@ -106,6 +120,8 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
     const navigate = useNavigate();
     const unread = useUnreadCount();
     useChatToasts();
+    useOutbox(me.id);
+    useLinkToasts();
     useEffect(() => {
         void startPush(navigate);
     }, [navigate]);
@@ -142,6 +158,8 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
         <div className="fixed inset-0 flex flex-col xl:static xl:block xl:min-h-screen">
             <Rail channels={channels} />
             <ChatTab />
+            {/* A new page: a refresh line rolls down the screen (motion.css) */}
+            <div key={pathname} className="route-sweep" aria-hidden />
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col xl:min-h-screen">
                 <div ref={scroller} className="flex min-h-0 flex-1 flex-col overflow-y-auto xl:overflow-visible">
@@ -224,7 +242,7 @@ function Rail({ channels }: { channels: Channel[] }) {
                         end={c.to === '/'}
                         className={({ isActive }) =>
                             cn(
-                                'flex items-center gap-3 border-l-3 px-4 py-2 font-display tracking-wider uppercase',
+                                'flex items-center gap-3 border-l-3 px-4 py-2 font-display tracking-wider uppercase transition-colors duration-150',
                                 isActive ? 'border-primary bg-primary/20 text-primary' : 'border-transparent text-muted-foreground hover:border-primary/60 hover:bg-muted hover:text-foreground',
                             )
                         }
@@ -247,16 +265,27 @@ function Rail({ channels }: { channels: Channel[] }) {
 function PromptBar({ onOpen }: { onOpen: () => void }) {
     const { data: me } = useMe();
     const path = usePath();
+    const offline = useOffline();
     return (
         // Phones: the first row, under the browser bar. Desktop: stuck to the bottom of the window.
-        <div className="order-first flex h-12 w-full shrink-0 items-center gap-2 border-b-2 border-primary/40 bg-background px-4 text-sm xl:sticky xl:bottom-0 xl:z-20 xl:order-none xl:border-t xl:border-b-0 xl:px-8">
+        // Offline, it goes red and says so.
+        <div
+            className={cn(
+                'relative order-first flex h-12 w-full shrink-0 items-center gap-2 border-b-2 bg-background px-4 text-sm transition-colors duration-200 xl:sticky xl:bottom-0 xl:z-20 xl:order-none xl:border-t xl:border-b-0 xl:px-8',
+                offline ? 'border-destructive/80' : 'border-primary/40',
+            )}
+        >
+            <LoadingBar hidden={offline} />
             <span className="flex min-w-0 flex-1 items-center self-stretch">
                 {me && (
                     // Picture, name and @DEADLINE go to your settings, highlighting like a button over the bar's full height
                     <Link
                         to="/me"
                         title="Your settings"
-                        className="-ml-2 flex max-w-[60%] shrink-0 items-center gap-2 self-stretch px-2 text-primary outline-none hover:bg-primary/15 focus-visible:bg-primary/15"
+                        className={cn(
+                            '-ml-2 flex max-w-[60%] shrink-0 items-center gap-2 self-stretch px-2 outline-none transition-colors duration-200 hover:bg-primary/15 focus-visible:bg-primary/15',
+                            offline ? 'text-destructive' : 'text-primary',
+                        )}
                     >
                         <Avatar member={me} />
                         <span className="flex min-w-0">
@@ -270,16 +299,60 @@ function PromptBar({ onOpen }: { onOpen: () => void }) {
                         <span className="text-muted-foreground">:</span>
                         <span className="text-accent">~{path && `/${path}`}</span>
                         <span className="text-muted-foreground">$</span>
-                        <span className="blink ml-1.5 inline-block h-4 w-2 translate-y-0.5 bg-primary" />
+                        <span className={cn('blink ml-1.5 inline-block h-4 w-2 translate-y-0.5', offline ? 'bg-destructive' : 'bg-primary')} />
                     </span>
                 </button>
             </span>
+            {offline && (
+                <span
+                    role="status"
+                    title="Can't reach the board. Pages show what this device saved; chat messages queue, other changes wait until it's back."
+                    className="link-down cut shrink-0 bg-destructive px-2 py-0.5 font-display text-xs font-bold tracking-widest text-destructive-foreground [--cut:4px]"
+                >
+                    NO CARRIER
+                </span>
+            )}
             {/* Desktop only: on phones the prompt itself is the button */}
             <button type="button" onClick={onOpen} aria-label="Jump to... (Ctrl+K)" className="hidden shrink-0 cursor-pointer items-center text-muted-foreground outline-none xl:flex">
                 <kbd className="cut bg-muted px-2 py-0.5 text-xs tracking-widest [--cut:4px]">CTRL K</kbd>
             </button>
         </div>
     );
+}
+
+/**
+ * A thin line along the prompt bar's inside edge while a page loads for the first time or
+ * something saves, so a slow request doesn't look frozen. Waits a beat, so quick ones don't flash it.
+ */
+function LoadingBar({ hidden }: { hidden: boolean }) {
+    // Background refreshes of something already on screen don't count
+    const loading = useIsFetching({ predicate: (q) => q.state.data === undefined }) + useIsMutating() > 0 && !hidden;
+    const [shown, setShown] = useState(false);
+    useEffect(() => {
+        if (!loading) return setShown(false);
+        const timer = setTimeout(() => setShown(true), 150);
+        return () => clearTimeout(timer);
+    }, [loading]);
+    return <span aria-hidden className={cn('loading-bar pointer-events-none absolute inset-x-0 -bottom-0.5 h-0.5 overflow-hidden xl:top-0 xl:bottom-auto', shown && 'loading-bar-on')} />;
+}
+
+/** One notification when the link drops (if it stays down a moment) and one when it's back. */
+function useLinkToasts() {
+    const offline = useOffline();
+    const told = useRef(false);
+    useEffect(() => {
+        if (offline) {
+            const timer = setTimeout(() => {
+                told.current = true;
+                toast.error("link down. showing what this device saved. chat messages queue; other changes won't go through until it's back.", { id: 'link', duration: 8000 });
+            }, 1500);
+            return () => clearTimeout(timer);
+        }
+        if (told.current) {
+            told.current = false;
+            toast.success('link restored.', { id: 'link' });
+        }
+    }, [offline]);
 }
 
 /**
@@ -311,7 +384,7 @@ function BarLink({ to, label, number, children }: { to: string; label: string; n
             title={label}
             className={({ isActive }) =>
                 cn(
-                    'flex h-16 flex-1 flex-col items-center justify-center gap-1 border-t-3',
+                    'flex h-16 flex-1 flex-col items-center justify-center gap-1 border-t-3 transition-colors duration-150',
                     isActive ? 'border-primary bg-primary/20 text-primary' : 'border-transparent text-muted-foreground',
                 )
             }

@@ -8,6 +8,9 @@ import { Layout } from '@/components/layout';
 import { RouteError } from '@/components/route-error';
 import { Toaster } from '@/components/ui/sonner';
 import { loadConfig } from '@/lib/api';
+import { warmUp } from '@/lib/boot';
+import { captureInstallPrompt } from '@/lib/install';
+import { registerServiceWorker } from '@/lib/offline';
 import { UnsavedChangesGuard } from '@/lib/unsaved';
 import { AllChatsPage } from '@/pages/all-chats';
 import { Board } from '@/pages/board';
@@ -44,7 +47,18 @@ function Moved({ to }: { to: string }) {
     return <Navigate to={`${to}${search}`} replace />;
 }
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000 } } });
+const queryClient = new QueryClient({
+    defaultOptions: {
+        // Offline, queries still run: the service worker answers with what was saved (lib/api.ts).
+        // Saves always run too, so offline they fail at once with a clear message instead of
+        // hanging until the link is back.
+        queries: { staleTime: 10_000, networkMode: 'offlineFirst' },
+        mutations: { networkMode: 'always' },
+    },
+});
+
+registerServiceWorker();
+captureInstallPrompt();
 
 // A data router, so a page with unsaved changes can ask before you leave it (lib/unsaved.tsx)
 const router = createBrowserRouter(
@@ -115,8 +129,9 @@ const router = createBrowserRouter(
     ),
 );
 
-// Where pictures live comes first: every picture link is built from it
-void loadConfig().then(() =>
+// Where pictures live comes first: every picture link is built from it. The app draws behind
+// the boot screen (index.html) while warmUp loads the channels' lists.
+void loadConfig().then(() => {
     createRoot(document.getElementById('root')!).render(
         <StrictMode>
             <QueryClientProvider client={queryClient}>
@@ -124,5 +139,6 @@ void loadConfig().then(() =>
                 <Toaster />
             </QueryClientProvider>
         </StrictMode>,
-    ),
-);
+    );
+    void warmUp(queryClient);
+});

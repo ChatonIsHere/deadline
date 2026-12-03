@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { useOffline } from '@/lib/offline';
 import { cn } from '@/lib/utils';
 
 /** One of the bot's emoji from assets/emoji. */
@@ -102,7 +103,9 @@ export function Loading({ children, className }: { children: ReactNode; classNam
         const timer = setTimeout(() => setLate(true), 400);
         return () => clearTimeout(timer);
     }, []);
-    return late ? <Say className={className}>{children}</Say> : null;
+    const offline = useOffline();
+    if (!late) return null;
+    return <Say className={className}>{offline ? "no carrier. this page isn't saved on this device yet. it loads when the link is back." : children}</Say>;
 }
 
 /** Children as one string, or null if there's more than text in there. */
@@ -208,7 +211,7 @@ export function ConfirmButton({
 /** A card that links somewhere, lighting up its frame on hover. */
 export function LinkCard({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
     return (
-        <Link to={to} className={cn('cut-frame block p-4 outline-none hover:[--fill:var(--color-muted)] hover:[--frame:var(--color-primary)] focus-visible:[--fill:var(--color-muted)] focus-visible:[--frame:var(--color-accent)]', className)}>
+        <Link to={to} className={cn('cut-frame block p-4 outline-none motion-safe:hover:-translate-y-0.5 hover:[--fill:var(--color-muted)] hover:[--frame:var(--color-primary)] focus-visible:[--fill:var(--color-muted)] focus-visible:[--frame:var(--color-accent)]', className)}>
             {children}
         </Link>
     );

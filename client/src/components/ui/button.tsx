@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-    'cut inline-flex h-9 cursor-pointer outline-none items-center justify-center gap-2 px-4 font-display text-sm font-semibold tracking-wider whitespace-nowrap uppercase transition-colors disabled:pointer-events-none disabled:opacity-40',
+    'cut inline-flex h-9 cursor-pointer outline-none items-center justify-center gap-2 px-4 font-display text-sm font-semibold tracking-wider whitespace-nowrap uppercase transition-[color,background-color,box-shadow,translate] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-40',
     {
         variants: {
             variant: {

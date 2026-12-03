@@ -15,7 +15,7 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof T.Tri
     return (
         <T.Trigger
             className={cn(
-                'shrink-0 cursor-pointer border-b-3 whitespace-nowrap border-transparent px-3 py-2 font-display text-sm tracking-wider text-muted-foreground uppercase hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary focus-visible:-outline-offset-2',
+                'shrink-0 cursor-pointer border-b-3 whitespace-nowrap border-transparent px-3 py-2 transition-colors duration-150 font-display text-sm tracking-wider text-muted-foreground uppercase hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary focus-visible:-outline-offset-2',
                 className,
             )}
             {...props}

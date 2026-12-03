@@ -41,6 +41,8 @@ async function bootstrap() {
             // Built scripts and styles have a hash in their names, so a name never changes what it holds
             setHeaders: (res, path) => {
                 if (/[\\/]assets[\\/]/.test(path)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+                // The service worker (built with the list of files to save offline) is checked on every visit
+                else if (/[\\/]sw\.js$/.test(path)) res.setHeader('Cache-Control', 'no-cache');
             },
         });
         const page = readFileSync(join(clientDir, 'index.html'), 'utf8');

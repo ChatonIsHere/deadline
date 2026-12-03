@@ -2,6 +2,7 @@ import type { ChatEvent, ChatMessagePage, ChatMessageView, LiveTopic } from '@sh
 import { type InfiniteData, type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import { markOnline, probe } from '@/lib/offline';
 
 /** The one connection, shared by everything on the page. */
 let socket: Socket | null = null;
@@ -50,7 +51,12 @@ export function useLiveUpdates(signedIn: boolean) {
         s.on('bank', () => void queryClient.invalidateQueries({ queryKey: ['bank'] }));
         for (const event of ['chat', 'typing']) s.on(event, (payload: unknown) => listeners.get(event)?.forEach((fn) => fn(payload)));
         s.on('connect', () => {
+            markOnline();
             if (viewing) s.emit('viewing', { chatId: viewing });
+        });
+        // Dropped: ask whether the board is really gone (a phone waking up just reconnects)
+        s.on('disconnect', (reason) => {
+            if (reason !== 'io client disconnect') void probe();
         });
         // Catch up on anything missed while the connection was down
         s.io.on('reconnect', () => void queryClient.invalidateQueries());

@@ -14,6 +14,20 @@
     </head>
     <body>
         <div class="crt-burst" aria-hidden="true"></div>
+        <!-- The boot screen, over the app while it loads (assets/boot.js, styles/boot.css) -->
+        <div id="boot" class="boot" role="status" aria-label="Connecting to Deadline">
+            <div class="boot-panel">
+                <div class="boot-head">
+                    <img src="/logo.svg" alt="" width="28" height="28" />
+                    <span class="boot-title">DEADLINE</span>
+                    <span class="boot-version">NC//NET v2.077</span>
+                </div>
+                <ol class="boot-log" aria-hidden="true"></ol>
+                <div class="boot-bar"><i></i></div>
+                <p class="boot-skip">TAP OR PRESS ANY KEY TO SKIP</p>
+            </div>
+        </div>
+        <script src="/boot.js"></script>
         <div id="root"></div>
         <script type="module" src="/src/main.tsx"></script>
     </body>

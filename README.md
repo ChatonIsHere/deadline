@@ -223,6 +223,16 @@ Optional, per runner: a runner opts in by opening its first bank account, from *
 
 Admins complete a gig with a debrief: a summary, rewards for the whole crew (eb, IP, HQ IP, other) and extras for single runners (eb, IP, HQ IP, other). Each runner's player gets a DM with their payout and, if the fixer is a character, a menu to rate them from one to five stars. Picking stars saves them and opens a box for an optional note (300 characters). They can also rate, and change it, on the gig page. Anyone who had a runner on the gig can rate, including the fixer's own player if they went as a runner. The fixer's profile shows the average and the latest five ratings with their notes. Finished gigs can't be edited.
 
+## The app: install, boot screen and offline
+
+The board installs as an app (Chrome, Edge and Android offer it; on iPhone it's Share, then Add to Home Screen). The **Me** page has the button, or the iPhone steps, and shows how much this device has saved, with a button to clear it. Long-pressing the installed icon offers Gigs, Messages and Runners.
+
+A full load opens on a boot screen, a fake terminal jacking in, for at least 1.7 seconds. Behind it the app signs in and loads every channel's list, so the first pages open with their data there. It shows the signed-in name and how many channels have synced. Once the app is ready, a tap or key skips the rest. The app's own reloads (for an update, or logging out) skip the screen.
+
+Offline, the board opens from what this device saved: the app itself, and every page opened before. The prompt bar goes red with NO CARRIER. A page never opened before waits for the link and says so. Chat messages sent offline queue under the chat and go out in order when the link is back (one the server turns down stays, marked, to try again or drop). Every other change is refused with a message, and forms keep what was typed. Logging out wipes the saved pages and any queued messages.
+
+How it works: the service worker (`client/sw.js`) is built by `client/sw-plugin.ts` with the list of files to save. Pages and `/api` reads go to the network first and fall back to the saved copy if it's down or slow (4s for pages, 6s for data); saved answers are marked `X-Deadline-Offline: saved`, and the page treats them as the link being down (`client/src/lib/offline.ts`). While it's down the page asks `/api/config` every few seconds, past the saved copies. In local dev the worker only handles push, and caches nothing.
+
 ## Discord setup
 
 1. Create an app at https://discord.com/developers/applications.
