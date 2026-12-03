@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { analyse, blankDesign, changesBetween, craftOf, formatDays, NET_HOUSE, type NetDesign, netDesign, type NetFloor, tierOf } from './net';
+import { analyse, blankDesign, buyEverything, changesBetween, craftOf, formatDays, NET_HOUSE, type NetDesign, netDesign, type NetFloor, tierOf } from './net';
 
 const floor = (id: string, items: NetFloor['items'] = [], extra: Partial<NetFloor> = {}): NetFloor => ({ id, items, shared: false, barrier: null, ...extra });
 
@@ -99,6 +99,21 @@ describe('NET architecture', () => {
         assert.equal(analyse(design, NET_HOUSE, { vehicle: false }).lines.find((l) => l.key === 'item:pw')?.floor, 'entry–1');
         design.branches[0].floors[0].items.push({ id: 'f2', kind: 'file', name: 'More', dv: 6 });
         assert.deepEqual(issues(), ['Floor 1 holds 1 Control Node and 2 Files. Two at most, with the shared-floor upgrade.']);
+    });
+
+    it('crafts Control Nodes, Files and Passwords at their DV price when picked, and buys them otherwise', () => {
+        const design = blankDesign(false);
+        design.branches[0].floors[0] = floor('f1', [{ id: 'n', kind: 'node', name: 'Cameras', dv: 6, how: 'craft' }], { barrier: { id: 'pw', dv: 8, how: 'craft' } });
+        design.branches[0].floors[1] = floor('f2', [{ id: 'f', kind: 'file', name: 'Logs', dv: 10 }]);
+        const lines = analyse(design, NET_HOUSE, { vehicle: false }).lines;
+        const line = (key: string) => lines.find((l) => l.key === key)!;
+        // 500eb is Expensive: a week and 100eb of materials; 1,000eb Very Expensive: two weeks and 500eb
+        assert.deepEqual([line('item:n').how, line('item:n').cost, line('item:n').craft?.days], ['craft', 100, 7]);
+        assert.deepEqual([line('item:pw').how, line('item:pw').cost, line('item:pw').craft?.days], ['craft', 500, 14]);
+        // A design from before the choice has none: bought
+        assert.deepEqual([line('item:f').how, line('item:f').cost], ['buy', 5_000]);
+        const bought = analyse(buyEverything(design), NET_HOUSE, { vehicle: false, buyOnly: true });
+        assert.deepEqual(bought.lines.filter((l) => l.how === 'craft'), []);
     });
 
     it('doubles and triples bought Black ICE stacked on a floor', () => {

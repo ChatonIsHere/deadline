@@ -176,13 +176,15 @@ export const NET_HOUSE: NetSettings = {
 const key = z.string().trim().min(1).max(40);
 const how = z.enum(['buy', 'craft']);
 const dv = z.union([z.literal(6), z.literal(8), z.literal(10), z.literal(12)]);
+/** Control Nodes, Files and Passwords: bought unless picked to craft (designs from before the choice have none) */
+const dvHow = how.optional();
 const label = z.string().trim().max(60).default('');
 
 export const netItem = z.discriminatedUnion('kind', [
-    z.object({ id: key, kind: z.literal('node'), name: label, dv }),
-    z.object({ id: key, kind: z.literal('file'), name: label, dv }),
+    z.object({ id: key, kind: z.literal('node'), name: label, dv, how: dvHow }),
+    z.object({ id: key, kind: z.literal('file'), name: label, dv, how: dvHow }),
     /** RAW: a Password on its own floor */
-    z.object({ id: key, kind: z.literal('password'), dv }),
+    z.object({ id: key, kind: z.literal('password'), dv, how: dvHow }),
     z.object({ id: key, kind: z.literal('ice'), ice: z.enum(BLACK_ICE.map((i) => i.key) as [string, ...string[]]), how }),
     z.object({ id: key, kind: z.literal('demon'), demon: z.enum(DEMONS.map((d) => d.key) as [string, ...string[]]), how }),
 ]);
@@ -195,7 +197,7 @@ export const netFloor = z.object({
     /** House: upgraded to hold two Control Nodes */
     shared: z.boolean().default(false),
     /** House: a Password between this floor and the one above it */
-    barrier: z.object({ id: key, dv }).nullable().default(null),
+    barrier: z.object({ id: key, dv, how: dvHow }).nullable().default(null),
 });
 export type NetFloor = z.infer<typeof netFloor>;
 
@@ -390,7 +392,11 @@ const NODES_PER_FLOOR = 2;
 export function buyEverything(design: NetDesign): NetDesign {
     const d = structuredClone(design);
     if (d.floor0) d.floor0.how = 'buy';
-    for (const b of d.branches) for (const f of b.floors) for (const i of f.items) if (i.kind === 'ice' || i.kind === 'demon') i.how = 'buy';
+    for (const b of d.branches)
+        for (const f of b.floors) {
+            for (const i of f.items) i.how = 'buy';
+            if (f.barrier) f.barrier.how = 'buy';
+        }
     for (const p of d.programs) p.how = 'buy';
     return d;
 }
@@ -461,20 +467,20 @@ export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicl
                 const above = fi > 0 ? String(numbers.get(b.floors[fi - 1].id)) : bi === 0 ? (design.floor0 ? '0' : 'entry') : parent ? String(numbers.get(parent.id)) : null;
                 if (!settings.passwordBarriers) issues.push({ check: 9, text: `Floor ${n} has a Password barrier. By RAW a Password uses its own floor.`, floorId: f.id });
                 else if (above === null) issues.push({ check: 9, text: `A Password sits between two floors. Nothing is above floor ${n}.`, floorId: f.id });
-                lines.push({ key: `item:${f.barrier.id}`, floor: `${above ?? '?'}–${n}`, label: `Password DV${f.barrier.dv} (barrier)`, how: 'buy', cost: DV_PRICE[f.barrier.dv], qty: 1, craft: null });
+                buyOrCraft(`item:${f.barrier.id}`, `${above ?? '?'}–${n}`, `Password DV${f.barrier.dv} (barrier)`, DV_PRICE[f.barrier.dv], f.barrier.how ?? 'buy');
             }
 
             const count = { node: 0, file: 0, password: 0, ice: iceCount(f), demon: 0 };
             for (const item of f.items) {
                 if (item.kind === 'node') {
                     count.node++;
-                    lines.push({ key: `item:${item.id}`, floor: where, label: `Control Node DV${item.dv}${item.name ? `: ${item.name}` : ''}`, how: 'buy', cost: DV_PRICE[item.dv], qty: 1, craft: null });
+                    buyOrCraft(`item:${item.id}`, where, `Control Node DV${item.dv}${item.name ? `: ${item.name}` : ''}`, DV_PRICE[item.dv], item.how ?? 'buy');
                 } else if (item.kind === 'file') {
                     count.file++;
-                    lines.push({ key: `item:${item.id}`, floor: where, label: `File DV${item.dv}${item.name ? `: ${item.name}` : ''}`, how: 'buy', cost: DV_PRICE[item.dv], qty: 1, craft: null });
+                    buyOrCraft(`item:${item.id}`, where, `File DV${item.dv}${item.name ? `: ${item.name}` : ''}`, DV_PRICE[item.dv], item.how ?? 'buy');
                 } else if (item.kind === 'password') {
                     count.password++;
-                    lines.push({ key: `item:${item.id}`, floor: where, label: `Password DV${item.dv}`, how: 'buy', cost: DV_PRICE[item.dv], qty: 1, craft: null });
+                    buyOrCraft(`item:${item.id}`, where, `Password DV${item.dv}`, DV_PRICE[item.dv], item.how ?? 'buy');
                 } else if (item.kind === 'ice') {
                     const rule = iceRule(item.ice);
                     // RAW: stacked Black ICE costs double or triple each to buy. Crafting it costs its own materials (the spec's crew van)

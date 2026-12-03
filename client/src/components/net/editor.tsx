@@ -50,9 +50,9 @@ function newItem(kind: NetItemKind, how: 'buy' | 'craft'): NetItem {
     switch (kind) {
         case 'node':
         case 'file':
-            return { id, kind, name: '', dv: 6 };
+            return { id, kind, name: '', dv: 6, how };
         case 'password':
-            return { id, kind, dv: 6 };
+            return { id, kind, dv: 6, how };
         case 'ice':
             return { id, kind, ice: 'wisp', how };
         case 'demon':
@@ -234,13 +234,16 @@ function FloorEditor({
                     {floor.barrier ? (
                         <>
                             <span className="font-display text-xs tracking-widest text-destructive uppercase">Password above</span>
-                            <Select value={String(floor.barrier.dv)} onChange={(v) => edit((f) => void (f.barrier!.dv = Number(v) as 6))} className="w-32" options={dvOptions} />
+                            <Select value={String(floor.barrier.dv)} onChange={(v) => edit((f) => void (f.barrier!.dv = Number(v) as 6))} className="w-28" options={dvOptions} />
+                            <span className="w-28">
+                                <HowField how={floor.barrier.how ?? 'buy'} buyOnly={buyOnly} onChange={(v) => edit((f) => void (f.barrier!.how = v))} />
+                            </span>
                             <Button variant="ghost" size="icon" title="Remove the Password" aria-label={`Remove the Password above floor ${number}`} onClick={() => edit((f) => void (f.barrier = null))}>
                                 <X className="size-4" />
                             </Button>
                         </>
                     ) : (
-                        <Button variant="ghost" size="sm" onClick={() => edit((f) => void (f.barrier = { id: newNetId(), dv: 6 }))}>
+                        <Button variant="ghost" size="sm" onClick={() => edit((f) => void (f.barrier = { id: newNetId(), dv: 6, how: buyOnly ? 'buy' : 'craft' }))}>
                             <Plus className="size-3" /> Password above
                         </Button>
                     )}
@@ -291,9 +294,13 @@ function ItemRow({ item, buyOnly, edit, remove }: { item: NetItem; buyOnly: bool
     // One colour: red here would read as a failed check
     const kind = <span className="font-display text-xs tracking-wider text-muted-foreground uppercase">{KIND_NAMES[item.kind]}</span>;
 
+    const dvField = (dv: number) => <Select value={String(dv)} onChange={(v) => edit((i) => void ((i as { dv: number }).dv = Number(v)))} options={dvOptions} aria-label={`${KIND_NAMES[item.kind]} DV`} />;
+    const howField = (how: 'buy' | 'craft' | undefined) => <HowField how={how ?? 'buy'} buyOnly={buyOnly} onChange={(v) => edit((i) => void ((i as { how: string }).how = v))} />;
+
+    // DV and Buy/Craft beside the name, or under it on a phone
     if (item.kind === 'node' || item.kind === 'file')
         return (
-            <div className="grid grid-cols-[6.5rem_minmax(0,1fr)_7rem_2rem] items-center gap-2">
+            <div className="grid grid-cols-[6.5rem_minmax(0,1fr)_2rem] items-center gap-2 sm:grid-cols-[6.5rem_minmax(0,1fr)_14rem_2rem]">
                 {kind}
                 <Input
                     value={item.name}
@@ -302,15 +309,19 @@ function ItemRow({ item, buyOnly, edit, remove }: { item: NetItem; buyOnly: bool
                     placeholder={item.kind === 'node' ? 'What it controls: cameras, a turret...' : 'What it holds'}
                     onChange={(e) => edit((i) => void ((i as { name: string }).name = e.target.value))}
                 />
-                <Select value={String(item.dv)} onChange={(v) => edit((i) => void ((i as { dv: number }).dv = Number(v)))} options={dvOptions} />
-                {removeButton}
+                <span className="col-start-3 row-start-1 sm:col-start-4">{removeButton}</span>
+                <div className="col-start-2 grid grid-cols-2 gap-2 sm:col-start-3 sm:row-start-1">
+                    {dvField(item.dv)}
+                    {howField(item.how)}
+                </div>
             </div>
         );
     if (item.kind === 'password')
         return (
-            <div className="grid grid-cols-[6.5rem_minmax(0,1fr)_2rem] items-center gap-2">
+            <div className="grid grid-cols-[6.5rem_minmax(0,1fr)_7rem_2rem] items-center gap-2">
                 {kind}
-                <Select value={String(item.dv)} onChange={(v) => edit((i) => void ((i as { dv: number }).dv = Number(v)))} options={dvOptions} />
+                {dvField(item.dv)}
+                {howField(item.how)}
                 {removeButton}
             </div>
         );
