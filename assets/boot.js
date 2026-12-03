@@ -20,7 +20,7 @@
     }
 
     /** Counted from when the page was asked for, so a slow download eats into it. */
-    var MIN = 1700;
+    var MIN = 2000;
     /** If the app never says it's ready (offline with nothing saved), in anyway. */
     var GIVE_UP = 12000;
     html.classList.add('booting');

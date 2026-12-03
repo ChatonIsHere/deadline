@@ -55,7 +55,15 @@ interface Channel {
     short: string;
     /** Unread messages and the like */
     badge?: number;
+    /** Lit for everything under this, when `to` is one page of it (Admin opens on its settings tab) */
+    section?: string;
 }
+
+/** Whether a channel is the one you're in. */
+const inChannel = (pathname: string, c: { to: string; section?: string }) => {
+    const root = c.section ?? c.to;
+    return pathname === root || pathname.startsWith(`${root}/`);
+};
 
 /**
  * The board's terminal. Desktop (1280px and up): a channel tab stuck to the left edge. Phones and tablets: the channels along the bottom (easier to reach with a thumb) and a
@@ -134,7 +142,8 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
         { to: '/news', label: 'News', short: 'NWS' },
         { to: '/messages', label: 'Messages', short: 'MSG', badge: unread },
         // Settings, the picture library and player availability, as tabs
-        ...(me.isAdmin ? [{ to: '/admin', label: 'Admin', short: 'ADM' }] : []),
+        // Straight to its first tab: /admin redirects there, and the prompt showed both
+        ...(me.isAdmin ? [{ to: '/admin/settings', section: '/admin', label: 'Admin', short: 'ADM' }] : []),
     ];
 
     // The corner + makes whatever the list page shows. Nowhere else.
@@ -200,7 +209,7 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
             <nav className="shrink-0 border-t-2 border-primary/40 bg-background xl:hidden">
                 <div className="flex">
                     {channels.map((c, i) => (
-                        <BarLink key={c.to} to={c.to} label={c.label} number={i + 1}>
+                        <BarLink key={c.to} to={c.to} section={c.section} label={c.label} number={i + 1}>
                             <span className="relative font-display text-sm tracking-widest">
                                 {c.short}
                                 <UnreadBadge count={c.badge ?? 0} className="absolute -top-2.5 -right-4" />
@@ -225,6 +234,7 @@ const channelNo = (n: number) => String(n).padStart(2, '0');
  */
 function Rail({ channels }: { channels: Channel[] }) {
     const { data: me } = useMe();
+    const { pathname } = useLocation();
     if (!me) return null;
     return (
         <aside className="tab-frame fixed top-[calc(50%-1.5rem)] left-0 z-30 hidden w-52 -translate-y-1/2 flex-col pb-4 [--cut:16px] [--frame:color-mix(in_oklab,var(--color-primary)_40%,transparent)] xl:flex">
@@ -240,10 +250,10 @@ function Rail({ channels }: { channels: Channel[] }) {
                         key={c.to}
                         to={c.to}
                         end={c.to === '/'}
-                        className={({ isActive }) =>
+                        className={() =>
                             cn(
                                 'flex items-center gap-3 border-l-3 px-4 py-2 font-display tracking-wider uppercase transition-colors duration-150',
-                                isActive ? 'border-primary bg-primary/20 text-primary' : 'border-transparent text-muted-foreground hover:border-primary/60 hover:bg-muted hover:text-foreground',
+                                inChannel(pathname, c) ? 'border-primary bg-primary/20 text-primary' : 'border-transparent text-muted-foreground hover:border-primary/60 hover:bg-muted hover:text-foreground',
                             )
                         }
                     >
@@ -265,6 +275,7 @@ function Rail({ channels }: { channels: Channel[] }) {
 function PromptBar({ onOpen }: { onOpen: () => void }) {
     const { data: me } = useMe();
     const path = usePath();
+    const typed = useRetyped(path ? `/${path}` : '');
     const offline = useOffline();
     return (
         // Phones: the first row, under the browser bar. Desktop: stuck to the bottom of the window.
@@ -297,7 +308,10 @@ function PromptBar({ onOpen }: { onOpen: () => void }) {
                 <button type="button" onClick={onOpen} aria-label="Jump to... (Ctrl+K)" className="flex min-w-0 flex-1 cursor-text items-center self-stretch text-left outline-none">
                     <span className="min-w-0 truncate">
                         <span className="text-muted-foreground">:</span>
-                        <span className="text-accent">~{path && `/${path}`}</span>
+                        <span className="text-accent">
+                            ~{typed.text.slice(0, typed.text.length - typed.selected)}
+                            {typed.selected > 0 && <span className="bg-primary text-primary-foreground">{typed.text.slice(typed.text.length - typed.selected)}</span>}
+                        </span>
                         <span className="text-muted-foreground">$</span>
                         <span className={cn('blink ml-1.5 inline-block h-4 w-2 translate-y-0.5', offline ? 'bg-destructive' : 'bg-primary')} />
                     </span>
@@ -318,6 +332,46 @@ function PromptBar({ onOpen }: { onOpen: () => void }) {
             </button>
         </div>
     );
+}
+
+/**
+ * The prompt's path, retyped when it changes, in the moment the next page takes to load:
+ * the part that differs is selected (in yellow), deleted, and the new part typed in. What
+ * stays the same stays put, so gigs → gigs/ABC only types "/ABC". `selected` is how many
+ * characters at the end are highlighted. At once for people who turn motion off.
+ */
+function useRetyped(target: string): { text: string; selected: number } {
+    const [state, setState] = useState({ text: target, selected: 0 });
+    const shown = useRef(target);
+    useEffect(() => {
+        const from = shown.current;
+        if (from === target) return;
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            shown.current = target;
+            return setState({ text: target, selected: 0 });
+        }
+        let same = 0;
+        while (same < from.length && same < target.length && from[same] === target[same]) same++;
+        const tail = target.slice(same);
+        // Select, hold a beat, delete, then type: about 150ms in all
+        const selectMs = from.length > same ? 60 : 0;
+        const typeMs = Math.min(110, tail.length * 12);
+        setState({ text: from, selected: from.length - same });
+        const start = performance.now();
+        let frame = requestAnimationFrame(function step(now) {
+            const t = now - start - selectMs;
+            if (t < 0) {
+                frame = requestAnimationFrame(step);
+                return;
+            }
+            const n = typeMs ? Math.min(tail.length, Math.ceil((t / typeMs) * tail.length)) : tail.length;
+            shown.current = target.slice(0, same + n);
+            setState({ text: shown.current, selected: 0 });
+            if (n < tail.length) frame = requestAnimationFrame(step);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [target]);
+    return state;
 }
 
 /**
@@ -375,17 +429,18 @@ function usePath(): string {
 }
 
 /** One channel in the phone bar: its number over its short name. The active one gets a bar on top. */
-function BarLink({ to, label, number, children }: { to: string; label: string; number?: number; children: ReactNode }) {
+function BarLink({ to, section, label, number, children }: { to: string; section?: string; label: string; number?: number; children: ReactNode }) {
+    const { pathname } = useLocation();
     return (
         <NavLink
             to={to}
             end={to === '/'}
             aria-label={label}
             title={label}
-            className={({ isActive }) =>
+            className={() =>
                 cn(
                     'flex h-16 flex-1 flex-col items-center justify-center gap-1 border-t-3 transition-colors duration-150',
-                    isActive ? 'border-primary bg-primary/20 text-primary' : 'border-transparent text-muted-foreground',
+                    inChannel(pathname, { to, section }) ? 'border-primary bg-primary/20 text-primary' : 'border-transparent text-muted-foreground',
                 )
             }
         >
