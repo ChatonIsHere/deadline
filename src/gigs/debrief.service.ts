@@ -169,9 +169,10 @@ export class DebriefService {
     /** The player fixer hears what they got: a DM (if they take payout DMs) and a message from DEADLINE. Only their money and that the job's done. */
     private tellFixer(gig: GigView, cut: FixerCut) {
         this.notify.fire('payouts', [cut.userId], () => Promise.resolve(fixerCutMessage(gig, cut, this.emoji.get, config.PUBLIC_URL)));
+        // One chat for all their characters, so it says which one, as the DM does
         const where = cut.banked ? ` Deposited to ${cut.banked}.` : '';
-        const body = `Contract closed: **${gig.name}**. Your ${cut.percent}% fixer's cut came to ${eb(cut.eb)}.${where}`;
-        void this.chats?.system(cut.runnerId, body, [{ kind: 'gig', id: gig.id }]).catch((err) => this.logger.error(`Couldn't tell ${cut.handle} about their cut: ${err}`));
+        const body = `Contract closed: **${gig.name}**. Fixer's cut for **${cut.handle}**: ${cut.percent}% of the crew's pay, ${eb(cut.eb)}.${where}`;
+        void this.chats?.system(cut.userId, body, [{ kind: 'gig', id: gig.id }]).catch((err) => this.logger.error(`Couldn't tell ${cut.handle} about their cut: ${err}`));
     }
 
     /** The crews that were on a gig, for the debrief to give HQ IP to. Admins only. */

@@ -103,9 +103,12 @@ export function speakable(user: Actor, chat: ChatRow): Runner[] {
 /** Whether a chat has an NPC in it, which makes it one the GMs share. */
 const hasNpc = (chat: ChatRow) => chat.members.some((m) => isNpc(m.runner));
 
-/** Players see chats their characters are in (even retired ones, read-only). Admins also see every gig chat and every chat with an NPC. */
+/** Their own DEADLINE chat: it has no characters in it, only the player it's for. */
+const isOwnNotices = (user: Actor, chat: ChatRow) => chat.kind === 'system' && chat.userId === user.id;
+
+/** Players see chats their characters are in (even retired ones, read-only), and their DEADLINE chat. Admins also see every gig chat and every chat with an NPC. */
 export function canSee(user: Actor, chat: ChatRow): boolean {
-    if (chat.members.some((m) => m.runner.ownerId === user.id)) return true;
+    if (isOwnNotices(user, chat) || chat.members.some((m) => m.runner.ownerId === user.id)) return true;
     return user.isAdmin && (chat.kind === 'gig' || hasNpc(chat));
 }
 
@@ -114,7 +117,7 @@ export const canRead = (user: Actor, chat: ChatRow) => user.isAdmin || canSee(us
 
 /** Chats with someone's characters, or for admins the GMs' ones, for list queries. */
 function visibleWhere(user: Actor): Prisma.ChatWhereInput {
-    const own: Prisma.ChatWhereInput = { members: { some: { runner: { ownerId: user.id } } } };
+    const own: Prisma.ChatWhereInput = { OR: [{ members: { some: { runner: { ownerId: user.id } } } }, { userId: user.id }] };
     if (!user.isAdmin) return own;
     return { OR: [own, { kind: 'gig' }, { members: { some: { runner: { ownerId: null } } } }] };
 }
@@ -432,19 +435,19 @@ export class ChatsService {
     }
 
     /**
-     * A notice from DEADLINE itself to one character, in their DEADLINE chat (made the first
-     * time). Nobody can reply. It shows on the web and as a push; Discord gets its own DM.
+     * A notice from DEADLINE itself to a player, in their DEADLINE chat (made the first time):
+     * one per player, like their Discord DMs, so a notice says which character it's about.
+     * Nobody can reply. It shows on the web and as a push; Discord gets its own DM.
      */
-    async system(runnerId: string, body: string, cards: ChatCardRef[] = []): Promise<ChatMessageView> {
-        const directKey = `deadline:${runnerId}`;
-        let chat = await this.prisma.chat.findUnique({ where: { directKey }, include: CHAT_INCLUDE });
+    async system(userId: string, body: string, cards: ChatCardRef[] = []): Promise<ChatMessageView> {
+        let chat = await this.prisma.chat.findUnique({ where: { userId }, include: CHAT_INCLUDE });
         if (!chat) {
             try {
-                chat = await this.prisma.chat.create({ data: { kind: 'system', directKey, members: { create: [{ runnerId }] } }, include: CHAT_INCLUDE });
+                chat = await this.prisma.chat.create({ data: { kind: 'system', userId }, include: CHAT_INCLUDE });
             } catch (err) {
                 // Two notices at once
                 if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err;
-                chat = await this.prisma.chat.findUniqueOrThrow({ where: { directKey }, include: CHAT_INCLUDE });
+                chat = await this.prisma.chat.findUniqueOrThrow({ where: { userId }, include: CHAT_INCLUDE });
             }
         }
         const chatId = chat.id;
@@ -681,7 +684,7 @@ export class ChatsService {
      * every admin for the GMs' chats. The owner in player view isn't an admin here, as anywhere.
      */
     async audience(chat: ChatRow): Promise<string[]> {
-        const ids = new Set<string>();
+        const ids = new Set<string>(chat.userId ? [chat.userId] : []);
         for (const m of chat.members) if (m.runner.ownerId) ids.add(m.runner.ownerId);
         for (const s of chat.staff) ids.add(s.userId);
         if (chat.kind === 'gig' || hasNpc(chat)) {
@@ -886,7 +889,7 @@ export class ChatsService {
 
     /** Whether unread messages in a chat count for someone: it's theirs, they've spoken in it, or it's an NPC's (the GMs' inbox) outside gigs. */
     private counts(user: Actor, chat: ChatRow): boolean {
-        if (chat.members.some((m) => m.runner.ownerId === user.id)) return true;
+        if (isOwnNotices(user, chat) || chat.members.some((m) => m.runner.ownerId === user.id)) return true;
         if (chat.staff.some((s) => s.userId === user.id)) return true;
         return user.isAdmin && chat.kind !== 'gig' && hasNpc(chat);
     }

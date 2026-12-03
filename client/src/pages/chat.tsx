@@ -277,7 +277,8 @@ function ChatHeader({ chat, back }: { chat: ChatSummary; back: string }) {
                 <h1 className="truncate font-display text-lg text-primary">{where ? <Link to={where} className="hover:underline">{chat.title}</Link> : chat.title}</h1>
                 <p className="truncate text-xs text-muted-foreground">
                     <span className="tracking-wider uppercase">{KIND_LABEL[chat.kind]}</span>
-                    {chat.archived && <Badge variant="muted" className="ml-2">archived</Badge>} · {handles}
+                    {chat.archived && <Badge variant="muted" className="ml-2">archived</Badge>}
+                    {handles && ` · ${handles}`}
                 </p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
@@ -289,9 +290,11 @@ function ChatHeader({ chat, back }: { chat: ChatSummary; back: string }) {
                         </a>
                     </Button>
                 )}
-                <Button variant="ghost" size="icon" title="Who's here" aria-label="Who's here" onClick={() => setPeople(true)}>
-                    <Users className="size-4" />
-                </Button>
+                {chat.kind !== 'system' && (
+                    <Button variant="ghost" size="icon" title="Who's here" aria-label="Who's here" onClick={() => setPeople(true)}>
+                        <Users className="size-4" />
+                    </Button>
+                )}
                 {(chat.kind === 'direct' || chat.kind === 'group' || chat.kind === 'system') && !chat.overseen && <CloseToggle chat={chat} back={back} />}
             </div>
             <PeopleDialog chat={chat} open={people} onOpenChange={setPeople} />
@@ -388,7 +391,7 @@ function PeopleDialog({ chat, open, onOpenChange }: { chat: ChatSummary; open: b
                 <DialogTitle>{chat.title}</DialogTitle>
                 <DialogDescription>
                     {chat.kind === 'system'
-                        ? "notices from DEADLINE itself, like a fixer's cut. it doesn't take replies."
+                        ? "notices from DEADLINE itself, like a fixer's cut, for all your characters. it doesn't take replies."
                         : chat.kind === 'crew'
                         ? "the crew's chat. it follows the roster."
                         : chat.kind === 'gig'

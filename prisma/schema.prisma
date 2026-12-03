@@ -873,7 +873,7 @@ enum ChatKind {
   group
   crew
   gig
-  /// From DEADLINE itself to one character: notices like a fixer's cut. Nobody can reply.
+  /// From DEADLINE itself to one player: notices like a fixer's cut. Nobody can reply.
   system
 
   @@map("chat_kind")
@@ -887,8 +887,10 @@ model Chat {
   name          String?
   crewId        String?   @unique @map("crew_id") @db.Uuid
   gigId         String?   @unique @map("gig_id") @db.Uuid
-  /// Direct chats: the two runner IDs, sorted, joined with a colon. One chat per pair. DEADLINE chats: "deadline:" and the runner ID.
+  /// Direct chats: the two runner IDs, sorted, joined with a colon. One chat per pair.
   directKey     String?   @unique @map("direct_key")
+  /// DEADLINE chats: the player it's for. One each, with no characters in it, like their Discord DMs.
+  userId        String?   @unique @map("user_id")
   /// The private thread in the DM channel
   threadId      String?   @unique @map("thread_id")
   /// Gig chats once the gig is over: read-only, members frozen

@@ -457,14 +457,15 @@ describe('BankService', () => {
             assert.equal(notice.last?.handle, 'DEADLINE');
             const [message] = (await chats.messages(c, notice.id)).messages;
             assert.equal(message.system, true);
-            assert.match(message.body, /15% fixer's cut came to 300eb\. Deposited to Main\./);
+            assert.match(message.body, /Fixer's cut for \*\*Mr Hands\*\*: 15% of the crew's pay, 300eb\. Deposited to Main\./);
             assert.deepEqual(message.cards, [{ kind: 'gig', id: gig.id }]);
             await assert.rejects(chats.send(c, notice.id, { asRunnerId: ids['Mr Hands'], body: 'thanks', imageIds: [], stickerIds: [] }), /read-only/);
             // Nobody else's: the other players don't see it
             assert.deepEqual((await chats.list(a)).map((x) => x.kind), []);
-            // The next notice lands in the same chat
-            await chats.system(ids['Mr Hands'], 'Another one.');
-            assert.equal((await chats.list(c)).length, 1);
+            assert.deepEqual(notice.members, []);
+            // One chat per player, whichever character the next notice is about
+            await chats.system('c', 'Another one.');
+            assert.deepEqual((await chats.list(c)).map((x) => [x.id, x.unread]), [[notice.id, 2]]);
         });
 
         it("gives no cut to NPC fixers, or when the admin leaves it at nothing", async () => {
