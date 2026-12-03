@@ -37,6 +37,7 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
         handle: fixer?.handle ?? '',
         role: FIXER_ROLE,
         extraRoles: [],
+        roleRanks: fixer?.ranks ?? {},
         imageId: fixer?.imageId ?? null,
         artIds: fixer?.artIds ?? [],
         tagline: fixer?.tagline ?? null,

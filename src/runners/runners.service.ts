@@ -146,7 +146,7 @@ export class RunnersService {
         const slug = await this.handleSlug(input.handle);
         const alias = await this.alias(fields.fixerAlias, slug);
         const { starts, ...living } = await this.livingFields(input, ownerId);
-        const row = await this.prisma.runner.create({ data: { ...fields, ...alias, ...living, ownerId, slug, photos: { create: photoRows(artIds) } } });
+        const row = await this.prisma.runner.create({ data: { ...fields, roleRanks: ranksOf(input), ...alias, ...living, ownerId, slug, photos: { create: photoRows(artIds) } } });
         if (starts) await this.downtime.startFirstMonth(row);
         await this.library.refreshUsage([row.imageId, ...artIds]);
         await this.linkPastGigs(row);
@@ -173,7 +173,7 @@ export class RunnersService {
         const alias = await this.alias(fields.fixerAlias, slug, id);
         const { starts, ...living } = await this.livingFields(input, ownerId, r);
         const hadArt = await this.photoIds(id);
-        const updated = await this.prisma.runner.update({ where: { id }, data: { ...fields, ...alias, ...living, ownerId, slug, photos: { deleteMany: {}, create: photoRows(artIds) } } });
+        const updated = await this.prisma.runner.update({ where: { id }, data: { ...fields, roleRanks: ranksOf(input), ...alias, ...living, ownerId, slug, photos: { deleteMany: {}, create: photoRows(artIds) } } });
         if (starts) await this.downtime.startFirstMonth(updated);
         await this.linkPastGigs(updated);
         // A fixer character's gigs follow it to its new player
@@ -402,5 +402,9 @@ export class RunnersService {
 }
 
 const photoRows = (artIds: string[]) => artIds.map((imageId, position) => ({ imageId, position }));
+
+/** The ranks for roles the runner has, in the order they have them. */
+const ranksOf = (input: Pick<RunnerInput, 'role' | 'extraRoles' | 'roleRanks'>) =>
+    Object.fromEntries([input.role, ...input.extraRoles].flatMap((role) => (input.roleRanks?.[role] ? [[role, input.roleRanks[role]]] : [])));
 
 const hasFixerRole = (r: { role: string; extraRoles: string[] }) => r.role === FIXER_ROLE || r.extraRoles.includes(FIXER_ROLE);

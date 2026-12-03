@@ -86,27 +86,29 @@ export function RoleIcon({ role, className }: { role: string; className?: string
 }
 
 /**
- * A runner's main role as a pink tag with its icon. `small` fits it in a list row beside their
- * name; there the name cuts short last.
+ * A runner's main role as a pink tag with its icon, and its rank when it has one ("Solo 6").
+ * `small` fits it in a list row beside their name; there the name cuts short last.
  */
-export function RoleTag({ role, small, className }: { role: string; small?: boolean; className?: string }) {
+export function RoleTag({ role, rank, small, className }: { role: string; rank?: number; small?: boolean; className?: string }) {
+    const label = rank ? `${role} ${rank}` : role;
     return (
-        <Badge variant="role" className={cn('gap-1', small && 'min-w-0 px-1.5 py-0 text-[10px] leading-4 [--cut:4px]', className)}>
+        <Badge variant="role" className={cn('gap-1', small && 'min-w-0 px-1.5 py-0 text-[10px] leading-4 [--cut:4px]', className)} title={rank ? `${role}, rank ${rank}` : undefined}>
             <RoleIcon role={role} className={small ? 'size-3 shrink-0' : 'size-3.5 align-[-2px]'} />
-            {small ? <span className="truncate">{role}</span> : role}
+            {small ? <span className="truncate">{label}</span> : label}
         </Badge>
     );
 }
 
 /** Main role first, then any extras, fainter, each with its icon. Pink tints, since filled colours mean a gig's status. */
-export function Roles({ runner, className }: { runner: Pick<RunnerCard, 'role' | 'extraRoles'>; className?: string }) {
+export function Roles({ runner, className }: { runner: Pick<RunnerCard, 'role' | 'extraRoles'> & { ranks?: RunnerCard['ranks'] }; className?: string }) {
     return (
         <span className={cn('inline-flex flex-wrap gap-1', className)}>
-            <RoleTag role={runner.role} />
+            <RoleTag role={runner.role} rank={runner.ranks?.[runner.role]} />
             {runner.extraRoles.map((r) => (
-                <Badge key={r} variant="role" className="gap-1 bg-role/15 text-foreground/80">
+                <Badge key={r} variant="role" className="gap-1 bg-role/15 text-foreground/80" title={runner.ranks?.[r] ? `${r}, rank ${runner.ranks[r]}` : undefined}>
                     <RoleIcon role={r} className="size-3.5 align-[-2px] opacity-80" />
                     {r}
+                    {runner.ranks?.[r] ? ` ${runner.ranks[r]}` : ''}
                 </Badge>
             ))}
         </span>

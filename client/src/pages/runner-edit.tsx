@@ -17,6 +17,9 @@ import { api, useAction, usePlayers, useRoles, useRunner, useRunnerHq, useUser }
 import { useDraft, useUnsavedForm } from '@/lib/unsaved';
 import { cn, firstIssue } from '@/lib/utils';
 
+/** A role's rank, 1 to 10, or none */
+const RANK_OPTIONS = [{ value: '', label: '—' }, ...Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))];
+
 /**
  * New runner, or editing one. Players make their own characters here, fixers included (a
  * fixer only counts once they have the fixer role in Discord). Admins can pick who plays it.
@@ -49,6 +52,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
         handle: runner?.handle ?? '',
         role: runner?.role ?? '',
         extraRoles: runner?.extraRoles ?? [],
+        roleRanks: runner?.ranks ?? {},
         imageId: runner?.imageId ?? null,
         artIds: runner?.artIds ?? [],
         tagline: runner?.tagline ?? null,
@@ -74,6 +78,12 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
         (saved) => navigate(next ?? `/runners/${saved.slug}`),
     );
 
+    // Drafts from before ranks have none
+    const ranks = form.roleRanks ?? {};
+    const setRank = (role: string, rank: string) => {
+        const { [role]: _, ...rest } = ranks;
+        set({ roleRanks: rank ? { ...rest, [role]: Number(rank) } : rest });
+    };
     const toggleExtra = (role: string) => set({ extraRoles: form.extraRoles.includes(role) ? form.extraRoles.filter((r) => r !== role) : [...form.extraRoles, role] });
     const isFixer = form.role === FIXER_ROLE || form.extraRoles.includes(FIXER_ROLE);
     // Keep roles the runner already has, even if they've been taken off the list since
@@ -132,9 +142,17 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                             </Label>
                             <Input id='tagline' value={form.tagline ?? ''} onChange={(e) => set({ tagline: e.target.value })} maxLength={120} />
                         </div>
-                        <div>
-                            <Label htmlFor='role'>Role</Label>
-                            <Select id='role' value={form.role} placeholder='Pick a role' onChange={(role) => set({ role, extraRoles: form.extraRoles.filter((r) => r !== role) })} options={roleList.map((r) => ({ value: r, label: r }))} />
+                        <div className='grid grid-cols-[minmax(0,1fr)_6rem] gap-2'>
+                            <div>
+                                <Label htmlFor='role'>Role</Label>
+                                <Select id='role' value={form.role} placeholder='Pick a role' onChange={(role) => set({ role, extraRoles: form.extraRoles.filter((r) => r !== role) })} options={roleList.map((r) => ({ value: r, label: r }))} />
+                            </div>
+                            <div>
+                                <Label htmlFor='role-rank' help='how good they are at it, 1 to 10. shown in their role tag.'>
+                                    Rank
+                                </Label>
+                                <Select id='role-rank' value={String(ranks[form.role] ?? '')} onChange={(v) => setRank(form.role, v)} options={RANK_OPTIONS} disabled={!form.role} />
+                            </div>
                         </div>
                         <div>
                             <Label help='other roles this runner has. Fixer gives them a fixer profile.'>Extra roles</Label>
@@ -147,6 +165,16 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                                         </button>
                                     ))}
                             </div>
+                            {form.extraRoles.length > 0 && (
+                                <div className='mt-3 grid gap-2 sm:grid-cols-2'>
+                                    {form.extraRoles.map((r) => (
+                                        <div key={r} className='flex items-center gap-2'>
+                                            <span className='min-w-0 flex-1 truncate text-sm text-muted-foreground'>{r} rank</span>
+                                            <Select className='w-24' value={String(ranks[r] ?? '')} onChange={(v) => setRank(r, v)} options={RANK_OPTIONS} aria-label={`${r} rank`} />
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     </Card>
 

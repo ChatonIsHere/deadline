@@ -163,6 +163,8 @@ export const runnerInput = z.object({
     handle: text(40),
     role: text(30),
     extraRoles: z.array(text(30)).max(9),
+    /** A rank, 1 to 10, for any of their roles. Roles they don't have are dropped. */
+    roleRanks: z.record(z.string().max(30), z.number().int().min(1).max(10)).default({}),
     imageId: id.nullable(),
     /** Their gallery, first shown first. Any shape. */
     artIds: z
@@ -456,6 +458,8 @@ export interface RunnerCard {
     handle: string;
     role: string;
     extraRoles: string[];
+    /** Each role's rank, 1 to 10, for those that have one: { "Solo": 6 } */
+    ranks: Record<string, number>;
     imageId: string | null;
     tagline: string | null;
     /** The player. Null for NPC fixers. */

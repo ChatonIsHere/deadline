@@ -197,6 +197,7 @@ export class Commands {
                 handle,
                 role: role.trim(),
                 extraRoles: [],
+                roleRanks: {},
                 imageId: null,
                 artIds: [],
                 tagline: null,

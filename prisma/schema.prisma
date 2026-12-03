@@ -242,6 +242,8 @@ model Runner {
   role               String
   /// More roles (string[])
   extraRoles         Json         @default("[]") @map("extra_roles")
+  /// Each role's rank, 1 to 10: { "Solo": 6 }. Roles without one aren't in it.
+  roleRanks          Json         @default("{}") @map("role_ranks")
   imageId            String?      @map("image_id") @db.Uuid
   /// One line under their name
   tagline            String?

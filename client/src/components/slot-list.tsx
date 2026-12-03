@@ -22,7 +22,7 @@ export function SlotList({
 }) {
     const formatSession = useFormatSession();
     // Pushed right, ahead of any remove button. Unknown runners have no role.
-    const role = (r: RunnerCard) => (r.role ? <RoleTag role={r.role} small className="ml-auto" /> : <span className="ml-auto" />);
+    const role = (r: RunnerCard) => (r.role ? <RoleTag role={r.role} rank={r.ranks?.[r.role]} small className="ml-auto" /> : <span className="ml-auto" />);
     const remove = (onClick: () => void) => (
         <Button variant="ghost" size="icon" className="shrink-0" title="Remove" onClick={onClick}>
             <X className="size-4" />

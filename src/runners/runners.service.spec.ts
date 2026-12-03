@@ -34,6 +34,7 @@ const input = (patch: Partial<RunnerInput> = {}): RunnerInput => ({
     handle: 'Vex',
     role: 'Netrunner',
     extraRoles: [],
+    roleRanks: {},
     imageId: null,
     artIds: [],
     tagline: null,
@@ -72,6 +73,14 @@ describe('RunnersService', () => {
         await prisma.crew.create({ data: { name: 'Moxes', slug: 'moxes', ownerId: 'a', ranks: ['Boss', 'Kid'], imageId: logo.id, members: { create: { runnerId: vex.id, rank: 'Kid' } } } });
         const [crew] = (await runners.get(players[2], vex.id)).crews;
         assert.deepEqual([crew.name, crew.imageId, crew.rank], ['Moxes', logo.id, 'Kid']);
+    });
+
+    it("keeps a rank for each of the runner's roles, and drops ranks for roles they don't have", async () => {
+        const vex = await runners.create(players[1], input({ extraRoles: ['Tech'], roleRanks: { Netrunner: 6, Tech: 2, Solo: 9 } }));
+        assert.deepEqual(vex.ranks, { Netrunner: 6, Tech: 2 });
+        const after = await runners.update(players[1], vex.id, input({ role: 'Solo', extraRoles: [], roleRanks: { Netrunner: 6, Tech: 2, Solo: 9 } }));
+        assert.deepEqual(after.ranks, { Solo: 9 });
+        assert.throws(() => runnerInput.parse({ ...input({ handle: 'Zed' }), roleRanks: { Netrunner: 11 } }));
     });
 
     describe('gallery', () => {

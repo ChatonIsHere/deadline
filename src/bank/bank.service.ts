@@ -5,7 +5,7 @@ import { config } from '../config';
 import { linked, NotifyService } from '../discord/notify.service';
 import { voice } from '../discord/voice';
 import { LiveService } from '../live/live.service';
-import { stringList } from '../prisma/json';
+import { rankMap, stringList } from '../prisma/json';
 import { type Db, PrismaService } from '../prisma/prisma.service';
 import { monthlyDues } from '../runners/living';
 import { DiscountsService } from '../settings/discounts.service';
@@ -59,6 +59,7 @@ const toCard = (r: Runner): RunnerCard => ({
     handle: r.handle,
     role: r.role,
     extraRoles: stringList(r.extraRoles),
+    ranks: rankMap(r.roleRanks),
     imageId: r.imageId,
     tagline: r.tagline,
     ownerId: r.ownerId,
