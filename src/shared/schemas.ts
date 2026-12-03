@@ -1122,8 +1122,10 @@ export interface BankAccountView {
     primary: boolean;
     /** Whether this runner's living costs come out of it (none marked: the primary's) */
     bills: boolean;
-    /** Eb it's saving up to */
+    /** Eb it's saving up to: for an account someone pays living costs from, a month of them */
     goal: number | null;
+    /** 'bills': the goal follows the living costs of whoever pays them from it, so it isn't set by hand */
+    goalFrom: 'own' | 'bills';
     holders: RunnerCard[];
     /** Runners asked to share it, still to say */
     invited: RunnerCard[];

@@ -11,25 +11,18 @@ import { voice } from '../discord/voice';
 import type { Db, Tx } from '../prisma/prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { perksFor, perksOf, type RunnerPerks } from '../crews/hq-perks';
-import { type CrewHomeChoice, DEFAULT_TZ, type Discount, FREE_START, hasLiving, type CustomLiving, type LivingChoice, NO_DISCOUNT, periodAt, periodName, previousPeriod, signed, totals } from '../shared/downtime';
+import { DEFAULT_TZ, type Discount, FREE_START, hasLiving, NO_DISCOUNT, periodAt, periodName, previousPeriod, signed, totals } from '../shared/downtime';
 import { DiscountsService } from '../settings/discounts.service';
-import { MORALE_SAVING, moraleRestore } from '../shared/hq';
+import { moraleRestore } from '../shared/hq';
 import { applyHumanity, restoreMax } from '../shared/humanity';
+import { choiceOf, discountsOf, monthlyDue } from './living';
 import type { DowntimeEntryView, DowntimeInput, DowntimeMonthView, DowntimeStart, DowntimeView, HumanityChangeInput, HumanitySetInput, HumanityView, Me, PayBillInput } from '../shared/schemas';
 
-/** A runner row as the living tables read it. */
 /** How long before the month turns over players are warned about DT they haven't used. */
 const WARN_AHEAD = 24 * 3_600_000;
 
 /** A month's living costs, as the bank shows them. */
 const billNote = (month: string, first = false) => `${first ? "First month's rent" : 'Living costs'}, ${periodName(month)}`;
-
-const choiceOf = (r: Pick<Runner, 'living' | 'lifestyle' | 'customLiving'>, crewHome: CrewHomeChoice | null = null): LivingChoice => ({
-    living: r.living,
-    lifestyle: r.lifestyle,
-    customLiving: r.customLiving as unknown as CustomLiving | null,
-    crewHome,
-});
 
 /** A log line as the web shows it. */
 const entryView = (e: DowntimeEntry): DowntimeEntryView => ({ id: e.id, amount: e.amount, kind: e.kind, note: e.first ? "First month's rent" : e.note, at: e.createdAt.getTime() });
@@ -53,10 +46,8 @@ export class DowntimeService {
     ) {}
 
     /** Each runner's discount on its living costs, from its player's and its crews' (see DiscountsService). */
-    private async discountsOf(db: Db, runners: Pick<Runner, 'id' | 'ownerId'>[]): Promise<Map<string, Discount>> {
-        if (!this.discounts || !runners.length) return new Map();
-        const crews = await db.crewMember.findMany({ where: { runnerId: { in: runners.map((r) => r.id) } }, select: { runnerId: true, crewId: true } });
-        return new Map(runners.map((r) => [r.id, this.discounts!.forRunner(r.ownerId, crews.filter((c) => c.runnerId === r.id).map((c) => c.crewId))]));
+    private discountsOf(db: Db, runners: Pick<Runner, 'id' | 'ownerId'>[]): Promise<Map<string, Discount>> {
+        return discountsOf(db, this.discounts, runners);
     }
 
     /** Months turn over at noon local, so it's checked often. Waits for Discord, or the pings would be lost. */
@@ -187,9 +178,9 @@ export class DowntimeService {
             const { count } = await tx.runner.updateMany({ where: { id: r.id, downtimeGrantedFor: r.downtimeGrantedFor }, data: { downtimeGrantedFor: period } });
             const choice = choiceOf(r, perks.crewHome);
             if (!count || r.status !== 'active' || !hasLiving(choice)) return null;
-            const { dtMonth, due: full, lifestyle, humanity } = totals(choice, discount);
-            const moraleSaved = perks.morale === null ? 0 : Math.min(MORALE_SAVING, lifestyle);
-            const due = full - moraleSaved;
+            const t = totals(choice, discount);
+            const { dtMonth, humanity } = t;
+            const { due, moraleSaved } = monthlyDue(t, perks.morale);
             // The board doesn't roll dice: it says what to roll, and the player rolls it
             const restore = perks.morale === null ? null : moraleRestore(perks.morale);
             const skippable = r.lastGigMonth !== previousPeriod(period);

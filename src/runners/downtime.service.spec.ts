@@ -364,6 +364,23 @@ describe('DowntimeService', () => {
             assert.deepEqual((await bank.forRunner(a, r.id)).accounts.filter((x) => x.bills), []);
         });
 
+        it("set the bills account's goal to a month of them, following where and how the runner lives", async () => {
+            const r = await runner('a');
+            await account(r.id, 0);
+            const rent = await account(r.id, 0, 'Rent');
+            await bank.setGoal(a, rent, r.id, 5000);
+            const goal = async () => (await bank.forRunner(a, r.id)).accounts.find((x) => x.id === rent)!;
+            assert.deepEqual([(await goal()).goal, (await goal()).goalFrom], [5000, 'own']);
+            await bank.setBills(a, rent, r.id, true);
+            assert.deepEqual([(await goal()).goal, (await goal()).goalFrom], [1300, 'bills']);
+            // Moving somewhere cheaper moves it
+            await prisma.runner.update({ where: { id: r.id }, data: { lifestyle: 'squalid' } });
+            assert.equal((await goal()).goal, 1000 + 100);
+            // Its own goal comes back when it stops paying them
+            await bank.setBills(a, rent, r.id, false);
+            assert.deepEqual([(await goal()).goal, (await goal()).goalFrom], [5000, 'own']);
+        });
+
         it("take the admins' discounts off: a player's own over their crews', over everyone's", async () => {
             const discounts = new DiscountsService(prisma);
             await discounts.onModuleInit();

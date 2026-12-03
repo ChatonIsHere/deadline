@@ -425,12 +425,13 @@ function ManageAccount({ account: a, runner, onlyOne }: { account: BankAccountVi
                         <Tags account={a} />
                     </p>
                     <Money roll amount={a.balance} className="text-xl" />
-                    {a.goal && <Goal balance={a.balance} goal={a.goal} className="mt-1 w-40" />}
+                    {a.goal ? <Goal balance={a.balance} goal={a.goal} className="mt-1 w-40" /> : null}
+                    {a.goalFrom === 'bills' && <p className="mt-1 text-xs text-muted-foreground">its goal follows living costs: {eb(a.goal ?? 0)} a month</p>}
                 </div>
                 {active && (
                     <div className="flex flex-wrap gap-2">
                         <Rename account={a} runnerId={runner.id} />
-                        <SetGoal account={a} runnerId={runner.id} />
+                        {a.goalFrom === 'own' && <SetGoal account={a} runnerId={runner.id} />}
                         {shared && (
                             <ConfirmButton size="sm" label="Leave" title={`Take ${runner.handle} off ${a.name}?`} description="The others keep it, and what's in it." onConfirm={() => leave.mutate()} disabled={!!leaveWhy} />
                         )}

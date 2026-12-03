@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { type BankEntryKind, Prisma, type Runner } from '@prisma/client';
 import { z } from 'zod';
 import { config } from '../config';
@@ -7,6 +7,8 @@ import { voice } from '../discord/voice';
 import { LiveService } from '../live/live.service';
 import { stringList } from '../prisma/json';
 import { type Db, PrismaService } from '../prisma/prisma.service';
+import { monthlyDues } from '../runners/living';
+import { DiscountsService } from '../settings/discounts.service';
 import { splitGigPay } from '../shared/pay';
 import {
     type AdjustInput,
@@ -129,6 +131,7 @@ export class BankService {
         private readonly prisma: PrismaService,
         private readonly live: LiveService,
         private readonly notify: NotifyService,
+        @Optional() private readonly discounts?: DiscountsService,
     ) {}
 
     // Reading
@@ -144,7 +147,7 @@ export class BankService {
             this.prisma.paySplit.findMany({ where: { runnerId }, orderBy: [{ position: 'asc' }, { id: 'asc' }] }),
         ]);
         const accountIds = held.map((h) => h.accountId);
-        const [balances, parties, spent, crewAccounts] = await Promise.all([
+        const [balances, parties, spent, crewAccounts, goals] = await Promise.all([
             this.balances(accountIds),
             this.parties(runnerId, accountIds),
             accountIds.length
@@ -156,6 +159,7 @@ export class BankService {
                     ) s ORDER BY at DESC`
                 : [],
             this.crewAccountViews(crews.map((c) => c.crewId)),
+            this.goals(held.filter((h) => !h.account.closedAt).map((h) => h.account)),
         ]);
         const openHeld = new Set(held.filter((h) => !h.account.closedAt && !h.primary).map((h) => h.accountId));
         const openCrew = new Set([...crewAccounts.values()].flat().map((a) => a.id));
@@ -172,7 +176,8 @@ export class BankService {
                 colour: h.colour,
                 primary: h.primary,
                 bills: h.bills && !h.account.closedAt,
-                goal: h.account.goal,
+                goal: goals.get(h.accountId)?.goal ?? h.account.goal,
+                goalFrom: goals.get(h.accountId)?.bills ? 'bills' : 'own',
                 holders: h.account.holders.map((x) => toCard(x.runner)),
                 invited: h.account.invites.map((i) => toCard(i.runner)),
                 spentOn: spent.filter((s) => s.account_id === h.accountId).slice(0, SPENT_ON).map((s) => s.note),
@@ -393,7 +398,7 @@ export class BankService {
                 const h = held.find((x) => x.accountId === to.id);
                 if (!h) throw new BadRequestException(`${runner.handle} doesn't hold that account.`);
                 if (h.primary) throw new BadRequestException('The primary account gets what the shares leave. Pick other accounts.');
-                if (first && goals.get(h.accountId) == null) throw new BadRequestException(`${h.account.name} needs a goal to be filled first.`);
+                if (first && goals.get(h.accountId)?.goal == null) throw new BadRequestException(`${h.account.name} needs a goal to be filled first.`);
             } else {
                 const a = crewAccounts.find((x) => x.id === to.id);
                 if (!a) throw new BadRequestException(`That isn't an account of a crew ${runner.handle} is in.`);
@@ -422,9 +427,19 @@ export class BankService {
         return [0, 1, 2, 3, 4, 5, 6].find((c) => !used.has(c)) ?? 0;
     }
 
-    /** The goal each account saves to: what gig pay fills it to, and where its pay split share stops. */
-    private async goals(accounts: { id: string; goal: number | null }[], _db: Db = this.prisma): Promise<Map<string, number | null>> {
-        return new Map(accounts.map((a) => [a.id, a.goal]));
+    /**
+     * The goal each account saves to: what gig pay fills it to, and where its pay split share
+     * stops. An account someone pays their living costs from aims at a month of them (theirs
+     * added up, as the month start would charge them now), worked out when read, so it follows
+     * where and how they live, discounts and crew perks. Its own goal comes back when it stops.
+     */
+    private async goals(accounts: { id: string; goal: number | null }[], db: Db = this.prisma): Promise<Map<string, { goal: number | null; bills: boolean }>> {
+        const ids = accounts.map((a) => a.id);
+        const payers = ids.length ? await db.bankHolder.findMany({ where: { accountId: { in: ids }, bills: true, account: { closedAt: null }, runner: { status: 'active' } }, include: { runner: true } }) : [];
+        const dues = await monthlyDues(db, this.discounts, payers.map((p) => p.runner));
+        const bills = new Map<string, number>();
+        for (const p of payers) bills.set(p.accountId, (bills.get(p.accountId) ?? 0) + (dues.get(p.runnerId) ?? 0));
+        return new Map(accounts.map((a) => [a.id, bills.has(a.id) ? { goal: bills.get(a.id)!, bills: true } : { goal: a.goal, bills: false }]));
     }
 
     /**
@@ -621,7 +636,7 @@ export class BankService {
         const goals = await this.goals(rows.flatMap((r) => (r.account ? [r.account] : [])), tx);
         const sized = await Promise.all(
             rows.map(async (r) => {
-                const goal = r.account ? (goals.get(r.account.id) ?? null) : (r.crewAccount?.goal ?? null);
+                const goal = r.account ? (goals.get(r.account.id)?.goal ?? null) : (r.crewAccount?.goal ?? null);
                 const balance = goal == null ? 0 : r.account ? await this.balance(r.account.id, tx) : await this.crewBalance(r.crewAccountId!, tx);
                 return { ...r, goal, room: goal == null ? null : goal - balance };
             }),
