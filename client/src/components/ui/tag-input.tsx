@@ -15,19 +15,21 @@ export interface Tag {
 }
 
 const MAX_SHOWN = 8;
+/** Nothing is listed until this much is typed */
+export const MIN_SEARCH = 3;
 
 /** Matches what's typed against labels and kinds. Labels starting with it come first. */
 function match(options: Tag[], typed: string): Tag[] {
     const q = typed.trim().toLowerCase();
-    if (!q) return options.slice(0, MAX_SHOWN);
+    if (q.length < MIN_SEARCH) return [];
     const hits = options.filter((o) => o.label.toLowerCase().includes(q) || o.kind.toLowerCase().startsWith(q));
     const starts = (o: Tag) => (o.label.toLowerCase().startsWith(q) ? 0 : 1);
     return hits.sort((a, b) => starts(a) - starts(b)).slice(0, MAX_SHOWN);
 }
 
 /**
- * Picked things as chips in a text box. Typing lists matches to add; Backspace in an empty
- * box takes the last chip off.
+ * Picked things as chips in a text box. Typing (three characters or more) lists matches to add;
+ * Backspace in an empty box takes the last chip off.
  */
 export function TagInput({ id, options, value, onChange, placeholder }: { id: string; options: Tag[]; value: string[]; onChange: (keys: string[]) => void; placeholder?: string }) {
     const [typed, setTyped] = useState('');

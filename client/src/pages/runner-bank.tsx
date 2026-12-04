@@ -4,7 +4,7 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { Link, Navigate, useParams } from 'react-router';
-import { ConfirmButton, Loading, Money, Say } from '@/components/common';
+import { ConfirmButton, Help, Loading, Money, Say } from '@/components/common';
 import { Goal } from '@/components/goal';
 import { LendSettings, LoansCard, OfferPlanDialog, RequestLoanDialog } from '@/components/loans';
 import { WillButton } from '@/components/will';
@@ -543,18 +543,29 @@ function ManageAccount({ account: a, runner, onlyOne }: { account: BankAccountVi
 }
 
 /** Transfer, Send and Spend, as tabs of one card. Each keeps what's typed while another is open. */
+/** What each tab of the money card does, behind its "?" */
+const MONEY_HELP: Record<string, string> = {
+    transfer: "between the runner's own accounts, or into their crews' accounts (founders take money out too). the reference is optional.",
+    send: 'to another runner or a fixer (it goes in your chat with them, like sending it from there), or to a crew (its primary account). the reference shows on both sides.',
+    spend: 'gear, ammo, a night out: money out of an account, and what on.',
+};
+
 function MoneyCard({ bank, accounts, transfer, send }: { bank: RunnerBankView; accounts: BankAccountView[]; transfer: boolean; send: boolean }) {
     const tabs = [transfer && 'transfer', send && 'send', 'spend'].filter((t): t is string => !!t);
+    const [tab, setTab] = useState(tabs[0]);
     return (
         <Card className="p-4">
-            <Tabs defaultValue={tabs[0]}>
-                <TabsList className="mb-4">
-                    {tabs.map((t) => (
-                        <TabsTrigger key={t} value={t} className="min-w-0 flex-1 px-0 text-xs tracking-normal">
-                            {t}
-                        </TabsTrigger>
-                    ))}
-                </TabsList>
+            <Tabs value={tabs.includes(tab) ? tab : tabs[0]} onValueChange={setTab}>
+                <div className="mb-4 flex items-center gap-2">
+                    <TabsList className="min-w-0 flex-1">
+                        {tabs.map((t) => (
+                            <TabsTrigger key={t} value={t} className="min-w-0 flex-1 px-0 text-xs tracking-normal">
+                                {t}
+                            </TabsTrigger>
+                        ))}
+                    </TabsList>
+                    <Help>{MONEY_HELP[tabs.includes(tab) ? tab : tabs[0]]}</Help>
+                </div>
                 {/* As tall as the tallest, so switching moves nothing under it */}
                 <SteadyPanels>
                     {transfer && (
@@ -643,11 +654,8 @@ function RequestMoneyDialog({ bank, open, onOpenChange }: { bank: RunnerBankView
     const valid = !!who && whole(amount) && Number(amount) <= MAX_BANK_AMOUNT && !!note.trim();
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
+            <DialogContent aria-describedby={undefined}>
                 <DialogTitle>Request money</DialogTitle>
-                <DialogDescription>
-                    as {bank.runner.handle}, from another runner or a fixer (in your chat with them), or from one of your crews (in its chat, for a founder to pay out of a crew account). it lands in your primary account when they pay; you can take it back until then.
-                </DialogDescription>
                 <form
                     className="mt-4 space-y-3"
                     onSubmit={(e) => {
@@ -656,7 +664,9 @@ function RequestMoneyDialog({ bank, open, onOpenChange }: { bank: RunnerBankView
                     }}
                 >
                     <div>
-                        <Label htmlFor="ask-from">From</Label>
+                        <Label htmlFor="ask-from" help="a runner or fixer is asked in your chat with them; a crew in its chat, for a founder to pay from a crew account. it lands in your primary account, and you can take it back until they answer.">
+                            From
+                        </Label>
                         <TagInput id="ask-from" options={options} value={to} onChange={(keys) => setTo(keys.slice(-1))} placeholder="Runner, fixer or crew" />
                     </div>
                     <div className="grid grid-cols-[8rem_1fr] gap-3">
@@ -714,7 +724,6 @@ function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcco
     return (
         // As tall as the tallest tab: the button at the bottom, level whichever is open
         <div className="flex h-full flex-col gap-3">
-            <p className="text-xs text-muted-foreground">between {bank.runner.handle}'s accounts, or into their crews' accounts (founders take money out too). the reference is optional.</p>
             <form
                 className="flex flex-1 flex-col gap-2"
                 onSubmit={(e) => {
@@ -779,7 +788,6 @@ function Send({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountV
     return (
         // As tall as the tallest tab: the button at the bottom, level whichever is open
         <div className="flex h-full flex-col gap-3">
-            <p className="text-xs text-muted-foreground">to another runner or a fixer (it goes in your chat with them, like sending it from there), or to a crew (its primary account). the reference shows on both sides.</p>
             <form
                 className="flex flex-1 flex-col gap-2"
                 onSubmit={(e) => {
@@ -844,7 +852,6 @@ function Spend({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccount
     return (
         // As tall as the tallest tab: the button at the bottom, level whichever is open
         <div className="flex h-full flex-col gap-3">
-            <p className="text-xs text-muted-foreground">gear, ammo, a night out: money out of an account, and what on.</p>
             <form
                 className="flex flex-1 flex-col gap-2"
                 onSubmit={(e) => {

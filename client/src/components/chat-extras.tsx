@@ -212,11 +212,8 @@ export function RequestMoneyDialog({ open, onOpenChange, chat, as }: { open: boo
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
+            <DialogContent aria-describedby={undefined}>
                 <DialogTitle>Ask {of} for eb</DialogTitle>
-                <DialogDescription>
-                    {crew ? `as ${as?.handle}. one of the crew's founders pays it out of a crew account, into your primary account.` : `as ${as?.handle}. ${of} pays it or declines; you can take it back until then.`}
-                </DialogDescription>
                 <form className="mt-4 space-y-3" onSubmit={(e) => void submit(e)}>
                     <div className="grid grid-cols-[8rem_1fr] gap-3">
                         <div>
@@ -224,7 +221,9 @@ export function RequestMoneyDialog({ open, onOpenChange, chat, as }: { open: boo
                             <Input id="ask-amount" type="number" inputMode="numeric" min={1} max={MAX_BANK_AMOUNT} value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />
                         </div>
                         <div>
-                            <Label htmlFor="ask-note">What for</Label>
+                            <Label htmlFor="ask-note" help={crew ? "a founder pays it from a crew account, into your primary. you can take it back until then." : `${of} pays it or declines. you can take it back until then.`}>
+                                What for
+                            </Label>
                             <Input id="ask-note" value={note} maxLength={MAX_BANK_NOTE} onChange={(e) => setNote(e.target.value)} placeholder="e.g. the ammo I fronted you" />
                         </div>
                     </div>
