@@ -424,8 +424,7 @@ export class RunnersService {
 
 const photoRows = (artIds: string[]) => artIds.map((imageId, position) => ({ imageId, position }));
 
-/** The ranks for roles the runner has, in the order they have them. */
-const ranksOf = (input: Pick<RunnerInput, 'role' | 'extraRoles' | 'roleRanks'>) =>
-    Object.fromEntries([input.role, ...input.extraRoles].flatMap((role) => (input.roleRanks?.[role] ? [[role, input.roleRanks[role]]] : [])));
+/** A rank for each role the runner has, in the order they have them: 1 for any not given. */
+const ranksOf = (input: Pick<RunnerInput, 'role' | 'extraRoles' | 'roleRanks'>) => Object.fromEntries([input.role, ...input.extraRoles].map((role) => [role, input.roleRanks?.[role] ?? 1]));
 
 const hasFixerRole = (r: { role: string; extraRoles: string[] }) => r.role === FIXER_ROLE || r.extraRoles.includes(FIXER_ROLE);

@@ -6,8 +6,8 @@ import { Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
-/** A role's rank, 1 to 10, or none */
-const RANK_OPTIONS = [{ value: '', label: 'Rank' }, ...Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))];
+/** A role's rank, 1 to 10. One without a rank is 1, and saves as 1. */
+const RANK_OPTIONS = Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: `Rank ${i + 1}` }));
 
 type Roles = Pick<RunnerInput, 'role' | 'extraRoles' | 'roleOrder' | 'roleRanks'>;
 
@@ -42,10 +42,7 @@ export function RoleList({ value, onChange, options }: { value: Roles; onChange:
         const { [old]: rank, ...rest } = ranks;
         if (rank) onChange({ roleRanks: { ...rest, [role]: rank } });
     };
-    const setRank = (role: string, rank: string) => {
-        const { [role]: _, ...rest } = ranks;
-        onChange({ roleRanks: rank ? { ...rest, [role]: Number(rank) } : rest });
-    };
+    const setRank = (role: string, rank: string) => onChange({ roleRanks: { ...ranks, [role]: Number(rank) || 1 } });
 
     // Dragging by the handle: the row goes wherever the pointer is over another row
     const drag = (e: PointerEvent<HTMLButtonElement>) => {
@@ -93,7 +90,7 @@ export function RoleList({ value, onChange, options }: { value: Roles; onChange:
                             <GripVertical className='size-4' aria-hidden />
                         </button>
                         <Select className='min-w-0 flex-[2]' value={role} onChange={(r) => swap(role, r)} options={[role, ...unused].map((r) => ({ value: r, label: r }))} />
-                        <Select className='min-w-0 flex-1' value={String(ranks[role] ?? '')} onChange={(rank) => setRank(role, rank)} options={RANK_OPTIONS} />
+                        <Select className='min-w-0 flex-1' value={String(ranks[role] ?? 1)} onChange={(rank) => setRank(role, rank)} options={RANK_OPTIONS} />
                         <button
                             type='button'
                             aria-pressed={role === main}

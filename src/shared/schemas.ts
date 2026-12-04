@@ -181,7 +181,7 @@ export const runnerInput = z.object({
     extraRoles: z.array(text(30)).max(9),
     /** All of them in the order their player put them, the main one among them (see orderedRoles) */
     roleOrder: z.array(text(30)).max(10).optional(),
-    /** A rank, 1 to 10, for any of their roles. Roles they don't have are dropped. */
+    /** A rank, 1 to 10, for any of their roles: 1 for one not given. Roles they don't have are dropped. */
     roleRanks: z.record(z.string().max(30), z.number().int().min(1).max(10)).default({}),
     imageId: id.nullable(),
     /** Their gallery, first shown first. Any shape. */

@@ -1,6 +1,8 @@
 import { periodName } from '@shared/downtime';
 import { type BankAccountView, type BankHistoryEntry, MAX_ACCOUNT_NAME, MAX_ACCOUNTS, MAX_BANK_AMOUNT, MAX_BANK_NOTE, type RunnerBankView, type RunnerCard } from '@shared/schemas';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { SlidersHorizontal } from 'lucide-react';
+import { Popover } from 'radix-ui';
 import { Link, Navigate, useParams } from 'react-router';
 import { ConfirmButton, Loading, Money, Say } from '@/components/common';
 import { Goal } from '@/components/goal';
@@ -235,29 +237,61 @@ function History({ bank, picked, onPick, className }: { bank: RunnerBankView; pi
                     </button>
                 )}
             </div>
+            {/* The search, and the rest of the filters in a popover off it, so the list starts right under */}
             <div className="flex gap-2">
                 <Input className="min-w-0 flex-1" value={words} onChange={(e) => setWords(e.target.value)} placeholder="Search" aria-label="Search the history: what it was for, or who" />
-                <Button type="button" variant="outline" className="mt-0.5 shrink-0 sm:hidden" aria-expanded={filtering} onClick={() => setFiltering((f) => !f)}>
-                    Filters{folded ? ` (${folded})` : ''}
-                </Button>
-            </div>
-            <div className={cn('grid gap-x-3 gap-y-2 sm:grid-cols-2', !filtering && 'max-sm:hidden')}>
-                <div>
-                    <Label htmlFor="history-account">Account</Label>
-                    <Select id="history-account" value={picked} onChange={onPick} options={accountOptions} />
-                </div>
-                <div>
-                    <Label htmlFor="history-with">With</Label>
-                    <Select id="history-with" value={crew ? '' : whom} onChange={setWhom} options={whomOptions} disabled={crew} />
-                </div>
-                <div>
-                    <Label htmlFor="history-from">From</Label>
-                    <Input id="history-from" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
-                </div>
-                <div>
-                    <Label htmlFor="history-to">To</Label>
-                    <Input id="history-to" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
-                </div>
+                <Popover.Root open={filtering} onOpenChange={setFiltering}>
+                    <Popover.Trigger asChild>
+                        <Button type="button" variant="outline" className="mt-0.5 shrink-0">
+                            <SlidersHorizontal className="size-3.5" aria-hidden /> Filter{folded ? ` (${folded})` : ''}
+                        </Button>
+                    </Popover.Trigger>
+                    <Popover.Portal>
+                        <Popover.Content align="end" sideOffset={6} collisionPadding={16} className="z-40 w-[min(24rem,calc(100vw-2rem))]">
+                            <div className="cut-frame space-y-3 p-4 [--cut:10px] [--frame:var(--color-primary)]">
+                                <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
+                                    <div>
+                                        <Label htmlFor="history-account">Account</Label>
+                                        <Select id="history-account" value={picked} onChange={onPick} options={accountOptions} />
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="history-with">With</Label>
+                                        <Select id="history-with" value={crew ? '' : whom} onChange={setWhom} options={whomOptions} disabled={crew} />
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="history-from">From</Label>
+                                        <Input id="history-from" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="history-to">To</Label>
+                                        <Input id="history-to" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+                                    </div>
+                                </div>
+                                <div className="flex justify-end gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        disabled={!folded}
+                                        onClick={() => {
+                                            onPick('');
+                                            setWhom('');
+                                            setFrom('');
+                                            setTo('');
+                                        }}
+                                    >
+                                        Clear
+                                    </Button>
+                                    <Popover.Close asChild>
+                                        <Button type="button" size="sm">
+                                            Done
+                                        </Button>
+                                    </Popover.Close>
+                                </div>
+                            </div>
+                        </Popover.Content>
+                    </Popover.Portal>
+                </Popover.Root>
             </div>
 
             {!data ? (

@@ -86,6 +86,8 @@ describe('RunnersService', () => {
     it('keeps the roles in the order their player put them, the main one anywhere, each once', async () => {
         const vex = await runners.create(players[1], input({ role: 'Tech', extraRoles: ['Solo', 'Medtech'], roleOrder: ['Solo', 'Tech', 'Medtech'] }));
         assert.deepEqual([vex.role, vex.extraRoles, vex.roles], ['Tech', ['Solo', 'Medtech'], ['Solo', 'Tech', 'Medtech']]);
+        // No ranks given: 1 each
+        assert.deepEqual(vex.ranks, { Tech: 1, Solo: 1, Medtech: 1 });
         // An order that isn't their roles is ignored: the main one first
         const after = await runners.update(players[1], vex.id, input({ role: 'Tech', extraRoles: ['Solo'], roleOrder: ['Solo', 'Nomad'] }));
         assert.deepEqual(after.roles, ['Tech', 'Solo']);
