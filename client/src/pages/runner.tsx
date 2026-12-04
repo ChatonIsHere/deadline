@@ -13,7 +13,7 @@ import { useFormatSession } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { hasPrivatePages, NeedsYou, RunnerTabs } from '@/components/runner-tabs';
+import { hasPrivatePages, RunnerTabs } from '@/components/runner-tabs';
 import { thumbUrl, useRunner, useUser } from '@/lib/api';
 import { usePhone } from '@/lib/media';
 
@@ -32,15 +32,15 @@ export function RunnerPage() {
     // NPC fixers only exist as fixers
     if (!runner.owner) return <Navigate to={`/fixers/${runner.fixerSlug}`} replace />;
 
-    // Their player and admins: the tabs to their private pages, what needs doing, and what's coming up
+    // Their player and admins: the tabs to their private pages. Everything else here is what everyone sees.
     const mine = hasPrivatePages(runner);
     const gone = runner.status !== 'active';
     const hasArt = runner.artIds.length > 0;
     const hasCrews = runner.crews.length > 0;
     // With nothing written, the gigs sit beside the gallery instead of under it
     const hasText = !!(runner.bio || runner.obituary);
-    // For their player, gigs still to come go on their own above the rest, soonest first
-    const upNext = mine ? runner.gigs.filter((g) => UPCOMING.has(g.status)).sort((a, b) => (a.sessionAt ?? Infinity) - (b.sessionAt ?? Infinity)) : [];
+    // Gigs still to come go on their own above the rest, soonest first
+    const upNext = runner.gigs.filter((g) => UPCOMING.has(g.status)).sort((a, b) => (a.sessionAt ?? Infinity) - (b.sessionAt ?? Infinity));
     const ran = upNext.length ? runner.gigs.filter((g) => !UPCOMING.has(g.status)) : runner.gigs;
 
     const details = (
@@ -90,7 +90,6 @@ export function RunnerPage() {
                 </Live>
                 {hasCrews && <RunnerCrews crews={runner.crews} />}
             </div>
-            {mine && <NeedsYou runner={runner} />}
             <div className={cn('grid items-start gap-6', hasArt && SIDE_COLUMN)}>
                 {/* Comes first so phones get it under their name. Wider, it's the right-hand column. */}
                 {hasArt && (

@@ -1,6 +1,5 @@
 import { periodName, signed } from '@shared/downtime';
 import type { RunnerView } from '@shared/schemas';
-import { BellRing, ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
 import { RunnerAvatar } from '@/components/runner';
@@ -67,7 +66,8 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
     const canEdit = me.isAdmin || runner.ownerId === me.id;
     const open = bank?.accounts.filter((a) => !a.closed) ?? [];
     const total = open.reduce((sum, a) => sum + a.balance, 0);
-    const waiting = (tab: RunnerTab) => alerts.filter((a) => a.tab === tab).length;
+    const waitingOn = (tab: RunnerTab) => alerts.filter((a) => a.tab === tab).map((a) => a.text);
+    const waiting = (tab: RunnerTab) => waitingOn(tab).length;
 
     const tabs: { tab: RunnerTab; label: string; extra?: ReactNode }[] = [
         { tab: 'profile', label: 'Public profile' },
@@ -95,7 +95,7 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
                     {t.extra && <span className="text-xs tracking-normal normal-case opacity-70">{t.extra}</span>}
                     {/* Blue: something there is waiting on you */}
                     {waiting(t.tab) > 0 && (
-                        <span className="cut grid h-4 min-w-4 self-center place-items-center bg-accent px-1 font-display text-[10px] leading-none tracking-normal text-accent-foreground [--cut:3px]" title={`${waiting(t.tab)} waiting on you`}>
+                        <span className="cut grid h-4 min-w-4 self-center place-items-center bg-accent px-1 font-display text-[10px] leading-none tracking-normal text-accent-foreground [--cut:3px]" title={waitingOn(t.tab).join('\n')}>
                             {waiting(t.tab)}
                             <span className="sr-only"> waiting on you</span>
                         </span>
@@ -103,31 +103,6 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
                 </NavLink>
             ))}
         </nav>
-    );
-}
-
-/** On their profile, for their player and admins: what wants doing, each a link to where it's done. Nothing when there's nothing. */
-export function NeedsYou({ runner }: { runner: RunnerView }) {
-    const alerts = useRunnerAlerts(runner);
-    if (!alerts.length) return null;
-    return (
-        // Blue: waiting on you (as the tabs' counts and blue buttons are)
-        <section aria-label="Needs you" className="cut-frame space-y-2 p-4 [--frame:var(--color-accent)]">
-            <h2 className="flex items-center gap-2 text-xs text-accent">
-                <BellRing className="size-4" aria-hidden /> Needs you
-                <PrivateMark />
-            </h2>
-            <ul className="grid gap-1.5 sm:grid-cols-2">
-                {alerts.map((a) => (
-                    <li key={a.key}>
-                        <Link to={tabLink(runner, a.tab)} className="group flex items-center gap-1 text-sm hover:text-accent">
-                            <span className="min-w-0 flex-1">{a.text}</span>
-                            <ChevronRight className="size-4 shrink-0 text-muted-foreground group-hover:text-accent" aria-hidden />
-                        </Link>
-                    </li>
-                ))}
-            </ul>
-        </section>
     );
 }
 
