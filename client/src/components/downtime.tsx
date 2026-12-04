@@ -31,7 +31,27 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
 
     return (
         <Card className="space-y-4">
-            <CardTitle private help="only you and the admins can see this. it resets at noon on the 1st, your time.">Downtime</CardTitle>
+            {/* One main thing (Spend DT, activities inside it), the rest under More */}
+            <CardTitle
+                private
+                help="only you and the admins can see this. it resets at noon on the 1st, your time."
+                actions={
+                    <>
+                        <Button size="sm" onClick={() => setPanel('spend')}>
+                            Spend DT
+                        </Button>
+                        <MoreMenu
+                            items={[
+                                d.canSkip && { key: 'skip', label: 'Skip this month', hint: 'no game last month: no DT, nothing owed', onSelect: () => setPanel('skip') },
+                                !!(d.living || d.lifestyle) && { key: 'found', label: d.found ? `Found resources: ${lifestyleName(d.found)}` : 'Found resources', hint: 'came by a lifestyle for a month', onSelect: () => setPanel('found') },
+                                me.isAdmin && { key: 'add', label: 'Add DT (admin)', onSelect: () => setPanel('add') },
+                            ]}
+                        />
+                    </>
+                }
+            >
+                Downtime
+            </CardTitle>
 
             <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
                 <p>
@@ -41,19 +61,6 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                 {d.thisMonth?.skipped && <span className="text-sm text-muted-foreground">month skipped</span>}
                 {d.thisMonth?.first && <span className="text-sm text-muted-foreground">first month: DT starts next month</span>}
                 {d.thisMonth?.found && <span className="text-sm text-muted-foreground">found resources: {lifestyleName(d.thisMonth.found)}</span>}
-                {/* One main thing (Spend DT, activities inside it), the rest under More: on the right, level with the DT */}
-                <div className="ml-auto flex gap-2">
-                    <Button size="sm" onClick={() => setPanel('spend')}>
-                        Spend DT
-                    </Button>
-                    <MoreMenu
-                        items={[
-                            d.canSkip && { key: 'skip', label: 'Skip this month', hint: 'no game last month: no DT, nothing owed', onSelect: () => setPanel('skip') },
-                            !!(d.living || d.lifestyle) && { key: 'found', label: d.found ? `Found resources: ${lifestyleName(d.found)}` : 'Found resources', hint: 'came by a lifestyle for a month', onSelect: () => setPanel('found') },
-                            me.isAdmin && { key: 'add', label: 'Add DT (admin)', onSelect: () => setPanel('add') },
-                        ]}
-                    />
-                </div>
             </div>
 
             {d.owed.length > 0 && (

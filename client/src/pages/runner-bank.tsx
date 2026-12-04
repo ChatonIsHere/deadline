@@ -398,9 +398,11 @@ function MoneyRoles({ runner, accounts }: { runner: RunnerCard; accounts: BankAc
                     <Select id="roles-bills" value={billsNow} onChange={setBills} options={[{ value: '', label: 'The primary' }, ...options.filter((o) => o.value !== primary)]} />
                 </div>
             </div>
-            <Button size="sm" onClick={() => save.mutate()} disabled={!dirty || !primary || save.isPending}>
-                Save
-            </Button>
+            <div className="flex justify-end">
+                <Button size="sm" onClick={() => save.mutate()} disabled={!dirty || !primary || save.isPending}>
+                    Save
+                </Button>
+            </div>
         </Card>
     );
 }

@@ -11,7 +11,9 @@ import { cn } from '@/lib/utils';
  * - ghost: backing out (Cancel, Back) and small fixes (Correct).
  * - danger (red frame): losing something: delete, close, leave, decline, stop, flatline. It asks first (ConfirmButton),
  *   and the Confirm in that window is destructive (solid red).
- * Things done now and then go in a More menu (MoreMenu) rather than a row of buttons.
+ * Things done now and then go in a More menu (MoreMenu) rather than a row of buttons. A card's own
+ * buttons go in its title row (CardTitle `actions`), at the right-hand edge; a form's submit at its
+ * bottom right.
  */
 const buttonVariants = cva(
     'cut inline-flex h-9 cursor-pointer outline-none items-center justify-center gap-2 px-4 font-display text-sm font-semibold tracking-wider whitespace-nowrap uppercase transition-[color,background-color,box-shadow,translate] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-40',

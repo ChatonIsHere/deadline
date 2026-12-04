@@ -97,14 +97,18 @@ export function HqRecord({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                     {editing && <EditRecord crew={crew} hq={hq} onDone={() => setEditing(false)} />}
                 </DialogContent>
             </Dialog>
-            <div className="flex flex-wrap items-center gap-2">
-                <CardTitle help="the crew's headquarters, from No Place Like Home. founders set it up and buy Improvements with HQ IP.">{hq.name || `${crew.name} HQ`}</CardTitle>
-                {canEdit && (
-                    <Button variant="outline" size="sm" className="ml-auto" onClick={() => setEditing(true)}>
-                        Edit
-                    </Button>
-                )}
-            </div>
+            <CardTitle
+                help="the crew's headquarters, from No Place Like Home. founders set it up and buy Improvements with HQ IP."
+                actions={
+                    canEdit && (
+                        <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                            Edit
+                        </Button>
+                    )
+                }
+            >
+                {hq.name || `${crew.name} HQ`}
+            </CardTitle>
             {hq.imageId ? (
                 <img src={artPreviewUrl(hq.imageId)} alt="" className="cut aspect-video w-full object-cover [--cut:14px]" />
             ) : (
@@ -301,7 +305,18 @@ export function FundCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
 
     return (
         <Card className="space-y-4">
-            <CardTitle help="money the crew keeps together. any member puts money in; founders take it out, move it between accounts and run them. money sent to the crew lands in the primary one. at noon on the 1st, the HQ's rent comes out of the bills one if it covers it.">
+            <CardTitle
+                help="money the crew keeps together. any member puts money in; founders take it out, move it between accounts and run them. money sent to the crew lands in the primary one. at noon on the 1st, the HQ's rent comes out of the bills one if it covers it."
+                actions={
+                    founder && (
+                        <>
+                            {hq.fund.balance > 0 && <Withdraw crew={crew} hq={hq} />}
+                            {hq.accounts.length > 1 && hq.fund.balance > 0 && <MoveBetween crew={crew} hq={hq} />}
+                            <OpenCrewAccount crew={crew} />
+                        </>
+                    )
+                }
+            >
                 Crew accounts
             </CardTitle>
             <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -319,13 +334,6 @@ export function FundCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                 ))}
             </ul>
             <PutIn crew={crew} hq={hq} />
-            {founder && (
-                <div className="flex flex-wrap gap-2">
-                    {hq.fund.balance > 0 && <Withdraw crew={crew} hq={hq} />}
-                    {hq.accounts.length > 1 && hq.fund.balance > 0 && <MoveBetween crew={crew} hq={hq} />}
-                    <OpenCrewAccount crew={crew} />
-                </div>
-            )}
             {hq.fund.entries.length ? (
                 <ul className="space-y-1 text-sm">
                     {hq.fund.entries.map((e) => (

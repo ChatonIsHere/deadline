@@ -31,7 +31,17 @@ export function ImprovementCard({ runner }: { runner: RunnerView }) {
 
     return (
         <Card className="space-y-4">
-            <CardTitle private help="only you and the admins can see this. completed gigs add their IP here once it's tracked. the board never decides what you raise: spend it here as you do on your sheet.">
+            <CardTitle
+                private
+                actions={
+                    tracked &&
+                    me.isAdmin && (
+                        <Button variant="outline" size="sm" onClick={() => setCorrecting(true)}>
+                            Edit
+                        </Button>
+                    )
+                }
+                help="only you and the admins can see this. completed gigs add their IP here once it's tracked. the board never decides what you raise: spend it here as you do on your sheet.">
                 Improvement Points
             </CardTitle>
 
@@ -43,15 +53,10 @@ export function ImprovementCard({ runner }: { runner: RunnerView }) {
                         <span className="font-display text-4xl text-primary">{ip.current}</span> <span className="text-muted-foreground">IP to spend</span>
                     </p>
                     <p className="text-sm text-muted-foreground">{ip.earned} earned in all</p>
-                    {me.isAdmin && (
-                        <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setCorrecting(true)}>
-                            Correct
-                        </Button>
-                    )}
             {/* In a window, so the card doesn't change shape */}
             <Dialog open={correcting} onOpenChange={setCorrecting}>
                 <DialogContent className="max-w-lg">
-                    <DialogTitle>Correct IP</DialogTitle>
+                    <DialogTitle>Edit IP</DialogTitle>
                     <DialogDescription className="text-sm">admins only: what they have to spend, and all they've earned.</DialogDescription>
                     <div className="mt-4">{correcting && <CorrectIp url={url} ip={ip} onDone={() => setCorrecting(false)} />}</div>
                 </DialogContent>

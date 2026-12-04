@@ -160,12 +160,9 @@ export function LoansCard({ bank, className }: { bank: RunnerBankView; className
     live.sort((a, b) => order(a) - order(b));
     return (
         <Card className={cn('space-y-3 p-4', live.some((l) => l.overdue) && '[--frame:var(--color-destructive)]', className)}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle className="mb-0" help="borrowing from other runners' accounts, and lending from yours. turn lending on for an account in Manage accounts.">
-                    Loans
-                </CardTitle>
-                {canBorrow && <RequestLoanButton bank={bank} pools={data.pools} />}
-            </div>
+            <CardTitle className="mb-0" help="borrowing from other runners' accounts, and lending from yours. turn lending on for an account in Manage accounts." actions={canBorrow && <RequestLoanButton bank={bank} pools={data.pools} />}>
+                Loans
+            </CardTitle>
             {!live.length && <p className="text-sm text-muted-foreground">nothing borrowed or lent right now.</p>}
             <ul className="space-y-3">
                 {live.map((l) => (

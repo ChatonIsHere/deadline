@@ -32,7 +32,21 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
 
     return (
         <Card className="space-y-4">
-            <CardTitle private help="only you and the admins can see this. set it up once from the character sheet: EMP, cyberware and Humanity now. living and lifestyle change it at noon on the 1st, your time, never past the maximum (EMP × 10, less 2 for each piece of cyberware). the board never rolls: you roll and record what you got.">
+            <CardTitle
+                private
+                actions={
+                    tracked && (
+                        <>
+                            <Button size="sm" onClick={() => setPanel('change')}>
+                                Record a change
+                            </Button>
+                            <Button variant="outline" size="sm" onClick={() => setPanel('correct')}>
+                                Edit
+                            </Button>
+                        </>
+                    )
+                }
+                help="only you and the admins can see this. set it up once from the character sheet: EMP, cyberware and Humanity now. living and lifestyle change it at noon on the 1st, your time, never past the maximum (EMP × 10, less 2 for each piece of cyberware). the board never rolls: you roll and record what you got.">
                 Humanity
             </CardTitle>
 
@@ -45,19 +59,11 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
                         <span className="block text-xs text-muted-foreground">EMP {empFromHumanity(h.current!)} now</span>
                     </p>
                     <CyberwareCounter runnerId={runner.id} h={h} />
-                    <div className="ml-auto flex gap-2">
-                        <Button size="sm" onClick={() => setPanel('change')}>
-                            Record a change
-                        </Button>
-                        <Button variant="outline" size="sm" onClick={() => setPanel('correct')}>
-                            Correct
-                        </Button>
-                    </div>
                 </div>
             )}
             <Dialog open={panel === 'correct'} onOpenChange={(open) => setPanel(open ? 'correct' : null)}>
                 <DialogContent>
-                    <DialogTitle>Correct Humanity</DialogTitle>
+                    <DialogTitle>Edit Humanity</DialogTitle>
                     <DialogDescription className="text-sm">from the character sheet: EMP, cyberware with Humanity Loss, and Humanity now.</DialogDescription>
                     <div className="mt-4">{panel === 'correct' && <HumanityForm url={url} h={h} button="Save" onDone={() => setPanel(null)} />}</div>
                 </DialogContent>
