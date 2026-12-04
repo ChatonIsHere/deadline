@@ -92,8 +92,8 @@ export function RoleList({ value, onChange, options }: { value: Roles; onChange:
                         >
                             <GripVertical className='size-4' aria-hidden />
                         </button>
-                        <Select className='min-w-0 flex-1' value={role} onChange={(r) => swap(role, r)} options={[role, ...unused].map((r) => ({ value: r, label: r }))} />
-                        <Select className='w-20 shrink-0' value={String(ranks[role] ?? '')} onChange={(rank) => setRank(role, rank)} options={RANK_OPTIONS} />
+                        <Select className='min-w-0 flex-[2]' value={role} onChange={(r) => swap(role, r)} options={[role, ...unused].map((r) => ({ value: r, label: r }))} />
+                        <Select className='min-w-0 flex-1' value={String(ranks[role] ?? '')} onChange={(rank) => setRank(role, rank)} options={RANK_OPTIONS} />
                         <button
                             type='button'
                             aria-pressed={role === main}
