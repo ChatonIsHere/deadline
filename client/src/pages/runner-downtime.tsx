@@ -1,7 +1,7 @@
 import { Navigate, useParams } from 'react-router';
 import { BalancedColumns } from '@/components/balanced-columns';
 import { Loading, Say } from '@/components/common';
-import { DowntimeCard, DowntimeLogCard } from '@/components/downtime';
+import { DowntimeCard } from '@/components/downtime';
 import { HumanityCard } from '@/components/humanity';
 import { ImprovementCard } from '@/components/improvement';
 import { LivingSettings } from '@/components/living-settings';
@@ -34,8 +34,6 @@ export function RunnerDowntimePage() {
                 {runner.crews.length > 0 && <RunnerHqCard key="hq" runnerId={runner.id} />}
                 <LivingSettings key="living" runner={runner} />
             </BalancedColumns>
-            {/* The full width, under everything: it's looking back */}
-            <DowntimeLogCard runner={runner} />
         </div>
     );
 }

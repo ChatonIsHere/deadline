@@ -23,6 +23,8 @@ export interface Benefit {
     level: number;
     for: Audience;
     text: string;
+    /** About the HQ itself (a car, cells, its NET, its rent), not something a member gets: the HQ pages show it, a runner's own list doesn't */
+    hq?: true;
 }
 
 export interface ImprovementRule {
@@ -86,7 +88,7 @@ export const IMPROVEMENTS: ImprovementRule[] = [
         blurb: 'Comes with a Compact Groundcar the crew owns.',
         upgrades: 1,
         benefits: [
-            { level: 0, for: 'all', text: "The crew owns a Compact Groundcar. It takes Vehicle Upgrades but can't be sold or benefit from Moto. If it's Destroyed Beyond Repair, the Garage (and its Upgrade) is lost." },
+            { level: 0, for: 'all', hq: true, text: "The crew owns a Compact Groundcar. It takes Vehicle Upgrades but can't be sold or benefit from Moto. If it's Destroyed Beyond Repair, the Garage (and its Upgrade) is lost." },
             { level: 1, for: ['Nomad'], text: 'With every vehicle at full HP, spend a week of downtime to re-spec Moto choices: swap Vehicle Upgrades, or whole vehicles.' },
         ],
     },
@@ -96,8 +98,8 @@ export const IMPROVEMENTS: ImprovementRule[] = [
         blurb: 'A soundproof cell for a prisoner.',
         upgrades: 1,
         benefits: [
-            { level: 0, for: 'all', text: 'Holds one prisoner. They need BODY 13 or more to break out.' },
-            { level: 1, for: 'all', text: 'Three separate cells.' },
+            { level: 0, for: 'all', hq: true, text: 'Holds one prisoner. They need BODY 13 or more to break out.' },
+            { level: 1, for: 'all', hq: true, text: 'Three separate cells.' },
             { level: 1, for: ['Lawman'], text: '+2 to Interrogation on a prisoner held at least a day.' },
         ],
     },
@@ -135,8 +137,8 @@ export const IMPROVEMENTS: ImprovementRule[] = [
         blurb: 'A better deal on the HQ.',
         upgrades: 0,
         benefits: [
-            { level: 0, for: 'all', text: 'The HQ costs one category lower: the next cheaper place on the living table, or in the listings for a listed property (a Coffin or Cube Hotel drops to 100eb). Only the cost: not what the place gives.' },
-            { level: 1, for: 'all', text: 'Each Upgrade adds a bed without raising the rent, up to double the beds the place started with.' },
+            { level: 0, for: 'all', hq: true, text: 'The HQ costs one category lower: the next cheaper place on the living table, or in the listings for a listed property (a Coffin or Cube Hotel drops to 100eb). Only the cost: not what the place gives.' },
+            { level: 1, for: 'all', hq: true, text: 'Each Upgrade adds a bed without raising the rent, up to double the beds the place started with.' },
         ],
     },
     {
@@ -145,7 +147,7 @@ export const IMPROVEMENTS: ImprovementRule[] = [
         blurb: 'The HQ gets its own NET Architecture.',
         upgrades: 1,
         benefits: [
-            { level: 0, for: 'all', text: `A NET Architecture and home security from Home Security 2045 (CP:R p.217), worth ${SERVER_ROOM_BUDGET.toLocaleString('en-GB')}eb. None of it can be resold or removed, and unspent money is lost.` },
+            { level: 0, for: 'all', hq: true, text: `A NET Architecture and home security from Home Security 2045 (CP:R p.217), worth ${SERVER_ROOM_BUDGET.toLocaleString('en-GB')}eb. None of it can be resold or removed, and unspent money is lost.` },
             { level: 1, for: ['Netrunner'], text: 'Use Electronics/Security Tech to Upgrade, Fabricate and Invent cyberdecks, hardware and programs as a Tech with Maker (CP:R p.148), with Expertise equal to Interface.' },
         ],
     },

@@ -587,7 +587,8 @@ export class HqService {
                 for (const rule of IMPROVEMENTS) {
                     const have = crew.improvements.find((i) => i.key === rule.key);
                     if (!have) continue;
-                    for (const b of rule.benefits) if (b.level <= have.upgrades && isFor(b, roles)) benefits.push({ improvement: rule.name, upgraded: b.level > 0, text: b.text });
+                    // What this runner gets, for anyone or for their roles: not what the HQ itself has (its car, cells, NET)
+                    for (const b of rule.benefits) if (b.level <= have.upgrades && isFor(b, roles) && !b.hq) benefits.push({ improvement: rule.name, upgraded: b.level > 0, text: b.text });
                     if (rule.key === 'morale-boost') {
                         for (const m of moraleBenefits(have.upgrades)) benefits.push({ improvement: rule.name, upgraded: true, text: m.level === 10 && have.note ? have.note : m.text });
                     }

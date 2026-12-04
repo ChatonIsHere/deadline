@@ -20,6 +20,9 @@ import { activitiesFor } from './activities.service';
 import { choiceOf, discountsOf, monthlyDue } from './living';
 import type { CyberwareInstallInput, CyberwareRemoveInput, DowntimeEntryView, DowntimeInput, DowntimeMonthView, DowntimeStart, DowntimeView, HumanityChangeInput, HumanitySetInput, HumanityView, Me, PayBillInput } from '../shared/schemas';
 
+/** How many of the latest log entries (any month) the downtime card shows. */
+const RECENT_ENTRIES = 3;
+
 /** How long before the month turns over players are warned about DT they haven't used. */
 const WARN_AHEAD = 24 * 3_600_000;
 
@@ -292,6 +295,7 @@ export class DowntimeService {
             owed: await owedBills(this.prisma, r.id),
             canSkip: !!monthly?.skippable && !entries.some((e) => e.kind === 'spend'),
             entries: entries.map(entryView),
+            recent: (await this.prisma.downtimeEntry.findMany({ where: { runnerId: r.id }, orderBy: { createdAt: 'desc' }, take: RECENT_ENTRIES })).map((e) => ({ ...entryView(e), month: e.month })),
             pastMonths: past.map((p) => p.month),
             activities: await activitiesFor(this.prisma, r),
         };

@@ -305,8 +305,13 @@ describe('HqService', () => {
             const entry = await prisma.downtimeEntry.findFirstOrThrow({ where: { runnerId: ids.Ace, kind: 'monthly' } });
             // Low place 1,000 + low lifestyle 300, less 50
             assert.deepEqual([entry.rent, entry.moraleSaved, entry.restore, entry.restoreDice], [1250, 50, null, '1d6']);
+            await giveIp(40);
+            await hq.buy(a, crewId, 'lockup', { level: 0 });
             const perks = await hq.perks(a, ids.Ace);
             assert.equal(perks.crews[0].luck, 1);
+            // What they get, not what the HQ has: the Lockup's cell isn't theirs
+            assert.ok(perks.crews[0].benefits.some((x) => x.improvement === 'Morale Boost'));
+            assert.ok(!perks.crews[0].benefits.some((x) => x.improvement === 'Lockup'));
             // Upgrade 4's roll replaces Upgrade 1's
             assert.ok(!perks.crews[0].benefits.some((x) => x.text.includes('1d6/2')));
         });

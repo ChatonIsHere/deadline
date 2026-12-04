@@ -692,6 +692,8 @@ export interface DowntimeView extends LivingChoice {
     canSkip: boolean;
     /** This month's, newest first. */
     entries: DowntimeEntryView[];
+    /** The latest few entries in their log, whatever month they're in, newest first, with the month */
+    recent: (DowntimeEntryView & { month: string })[];
     /** Earlier months in their log, newest first, for looking back (see DowntimeMonthView) */
     pastMonths: string[];
     /** What they can pick to spend DT on, in the admins' order */

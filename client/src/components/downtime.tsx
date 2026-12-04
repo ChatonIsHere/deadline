@@ -26,7 +26,7 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
     const d = runner.downtime;
     const url = `/api/runners/${runner.id}/downtime`;
     const skip = useAction(() => api(`${url}/skip`, 'POST'), 'month skipped. nothing due.');
-    const [panel, setPanel] = useState<'spend' | 'skip' | 'found' | 'add' | null>(null);
+    const [panel, setPanel] = useState<'spend' | 'skip' | 'found' | 'add' | 'log' | null>(null);
     if (!d) return null;
 
     return (
@@ -76,6 +76,32 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                     ]}
                 />
             </div>
+
+            {/* The latest few, whatever month; the whole log month by month in a window */}
+            <section className="space-y-2 border-t border-border pt-3">
+                <div className="flex items-center gap-2">
+                    <h3 className="mr-auto font-display text-xs tracking-widest text-accent uppercase">Latest</h3>
+                    <Button variant="ghost" size="sm" onClick={() => setPanel('log')}>
+                        Month by month
+                    </Button>
+                </div>
+                {d.recent.length ? (
+                    <ul className="space-y-2">
+                        {d.recent.map((e) => (
+                            <LogRow key={e.id} entry={e} month={e.month === d.month ? undefined : e.month} />
+                        ))}
+                    </ul>
+                ) : (
+                    <Say>nothing in the log yet.</Say>
+                )}
+            </section>
+            <Dialog open={panel === 'log'} onOpenChange={(open) => setPanel(open ? 'log' : null)}>
+                <DialogContent className="max-w-2xl">
+                    <DialogTitle>DT log</DialogTitle>
+                    <DialogDescription className="text-sm">what's come in and gone out, newest first. DT starts over each month: the arrows go back through earlier months.</DialogDescription>
+                    <div className="mt-4">{panel === 'log' && <DowntimeLog runnerId={runner.id} current={d} />}</div>
+                </DialogContent>
+            </Dialog>
 
             <SpendDialog open={panel === 'spend'} onOpenChange={(open) => setPanel(open ? 'spend' : null)} url={url} balance={d.balance} activities={d.activities} editUrl={`/runners/${runner.slug}/edit`} />
             <ConfirmDialog
@@ -143,9 +169,22 @@ function SpendDialog({ open, onOpenChange, url, balance, activities, editUrl }: 
     );
 }
 
-/** This month's comings and goings, and earlier months. */
-export function DowntimeLogCard({ runner }: { runner: RunnerView }) {
-    return runner.downtime ? <DowntimeLog runnerId={runner.id} current={runner.downtime} /> : null;
+/** A line in the log: the DT in or out, what it was, and when (and which month, when `month` isn't this one). */
+function LogRow({ entry: e, month }: { entry: DowntimeEntryView; month?: string }) {
+    const tz = useTimeZone();
+    return (
+        <li className="live-in flex items-start gap-3 text-sm">
+            <span className={cn('w-10 shrink-0 text-right font-display', e.amount < 0 ? 'text-destructive' : 'text-primary')}>{signed(e.amount)}</span>
+            <span className="min-w-0 flex-1">
+                <span className="break-words">{e.note ?? LOG_LABEL[e.kind]}</span>
+                <span className="block text-xs text-muted-foreground">
+                    {e.note ? `${LOG_LABEL[e.kind]} · ` : ''}
+                    {new Date(e.at).toLocaleDateString('en-GB', { timeZone: tz })}
+                    {month && ` · ${periodName(month)}`}
+                </span>
+            </span>
+        </li>
+    );
 }
 
 /**
@@ -315,7 +354,6 @@ function StartLine({ start, past }: { start: DowntimeStart; past?: boolean }) {
  * in the runner's log (and forward again), each with how it started and what was left at the end.
  */
 function DowntimeLog({ runnerId, current }: { runnerId: string; current: DowntimeView }) {
-    const tz = useTimeZone();
     // Newest first: this month, then the ones before it that have anything in them
     const months = [current.month, ...current.pastMonths];
     const [picked, setPicked] = useState(0);
@@ -326,11 +364,9 @@ function DowntimeLog({ runnerId, current }: { runnerId: string; current: Downtim
     const shown = past ? data : { start: null, entries: current.entries, balance: current.balance };
 
     return (
-        <Card className="space-y-3">
-            <div className="flex items-start gap-2">
-                <CardTitle private className="mr-auto" help="what's come in and gone out, newest first. DT starts over each month. the arrows go back through earlier months.">
-                    DT log · {past ? monthLabel(month) : periodName(month)}
-                </CardTitle>
+        <div className="space-y-3">
+            <div className="flex items-center gap-2">
+                <h3 className="mr-auto font-display text-sm tracking-widest text-accent uppercase">{past ? monthLabel(month) : periodName(month)}</h3>
                 {months.length > 1 && (
                     <div className="-mt-1 flex shrink-0 items-center">
                         <Button variant="ghost" size="icon" className="size-8" aria-label="Earlier month" title={at < months.length - 1 ? monthLabel(months[at + 1]) : undefined} disabled={at >= months.length - 1} onClick={() => setPicked(at + 1)}>
@@ -357,19 +393,9 @@ function DowntimeLog({ runnerId, current }: { runnerId: string; current: Downtim
                         </div>
                     )}
                     {shown.entries.length ? (
-                        // Wider screens: two columns, reading down the first, then the second
-                        <ul className="gap-8 lg:columns-2">
+                        <ul className="space-y-2">
                             {shown.entries.map((e) => (
-                                <li key={e.id} className="live-in mb-2 flex break-inside-avoid items-start gap-3 text-sm">
-                                    <span className={e.amount < 0 ? 'w-10 shrink-0 text-right font-display text-destructive' : 'w-10 shrink-0 text-right font-display text-primary'}>{signed(e.amount)}</span>
-                                    <span className="min-w-0 flex-1">
-                                        <span className="break-words">{e.note ?? LOG_LABEL[e.kind]}</span>
-                                        <span className="block text-xs text-muted-foreground">
-                                            {e.note ? `${LOG_LABEL[e.kind]} · ` : ''}
-                                            {new Date(e.at).toLocaleDateString('en-GB', { timeZone: tz })}
-                                        </span>
-                                    </span>
-                                </li>
+                                <LogRow key={e.id} entry={e} />
                             ))}
                         </ul>
                     ) : (
@@ -377,7 +403,7 @@ function DowntimeLog({ runnerId, current }: { runnerId: string; current: Downtim
                     )}
                 </>
             )}
-        </Card>
+        </div>
     );
 }
 

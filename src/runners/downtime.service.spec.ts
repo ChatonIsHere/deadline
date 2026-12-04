@@ -110,6 +110,11 @@ describe('DowntimeService', () => {
             await downtime.run(DEC);
             const now = await downtime.view(await prisma.runner.findUniqueOrThrow({ where: { id: r.id } }), DEC);
             assert.deepEqual(now.pastMonths, ['2026-11', '2026-10']);
+            // The card's latest three, across months
+            assert.deepEqual(
+                now.recent.map((e) => [e.month, e.kind, e.amount]),
+                [['2026-12', 'monthly', 17], ['2026-11', 'spend', -6], ['2026-11', 'admin', 9]],
+            );
 
             const nov = await downtime.month(a, r.id, '2026-11');
             // What was left when it ended, which didn't carry over
