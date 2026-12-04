@@ -1,6 +1,6 @@
 import { Link, Navigate, useParams } from 'react-router';
 import { Loading, Say } from '@/components/common';
-import { DowntimePanel } from '@/components/downtime';
+import { DowntimeCard, DowntimeLogCard } from '@/components/downtime';
 import { HumanityCard } from '@/components/humanity';
 import { ImprovementCard } from '@/components/improvement';
 import { RunnerAvatar } from '@/components/runner';
@@ -25,10 +25,16 @@ export function RunnerDowntimePage() {
                     <h1 className="text-2xl text-primary group-hover:underline">{runner.handle}</h1>
                 </div>
             </Link>
-            <DowntimePanel runner={runner} />
+            {/* Two columns that stack on their own, so a short card doesn't leave a gap beside a tall one */}
             <div className="grid items-start gap-5 lg:grid-cols-2">
-                <HumanityCard runner={runner} />
-                <ImprovementCard runner={runner} />
+                <div className="space-y-5">
+                    <DowntimeCard runner={runner} />
+                    <HumanityCard runner={runner} />
+                </div>
+                <div className="space-y-5">
+                    <DowntimeLogCard runner={runner} />
+                    <ImprovementCard runner={runner} />
+                </div>
             </div>
         </div>
     );

@@ -17,10 +17,10 @@ import { cn } from '@/lib/utils';
 const LOG_LABEL: Record<DowntimeEntryView['kind'], string> = { monthly: 'Month start', gig: 'Gig', spend: 'Spent', admin: 'Added by an admin' };
 
 /**
- * A runner's downtime: what they have and the controls on the left, this month's comings and
- * goings on the right. The server only sends it to their player and admins, so nobody else gets this.
+ * A runner's downtime: what they have and the controls, with activities and found resources in
+ * their own windows. The server only sends it to their player and admins, so nobody else gets this.
  */
-export function DowntimePanel({ runner }: { runner: RunnerView }) {
+export function DowntimeCard({ runner }: { runner: RunnerView }) {
     const me = useUser();
     const d = runner.downtime;
     const url = `/api/runners/${runner.id}/downtime`;
@@ -28,60 +28,118 @@ export function DowntimePanel({ runner }: { runner: RunnerView }) {
     if (!d) return null;
 
     return (
-        <div className="grid items-start gap-5 lg:grid-cols-2">
-            <Card className="space-y-4">
-                <CardTitle help="only you and the admins can see this. it resets at noon on the 1st, your time.">Downtime</CardTitle>
+        <Card className="space-y-4">
+            <CardTitle help="only you and the admins can see this. it resets at noon on the 1st, your time.">Downtime</CardTitle>
 
-                <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
-                    <p>
-                        <span className="font-display text-4xl text-primary">{d.balance}</span> <span className="text-muted-foreground">DT left for {periodName(d.month)}</span>
-                    </p>
-                    {d.thisMonth && <StartLine start={d.thisMonth} />}
-                </div>
+            <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
+                <p>
+                    <span className="font-display text-4xl text-primary">{d.balance}</span> <span className="text-muted-foreground">DT left for {periodName(d.month)}</span>
+                </p>
+                {d.thisMonth && <StartLine start={d.thisMonth} />}
+            </div>
 
-                {d.owed.length > 0 && (
-                    <Link to={`/runners/${runner.slug}/bank`} role="alert" className="cut block bg-destructive px-4 py-2 font-display text-sm tracking-wider text-destructive-foreground uppercase [--cut:10px] hover:bg-destructive/85">
-                        Living costs due for {d.owed.map((b) => periodName(b.month)).join(', ')}. Pay from the bank →
+            {d.owed.length > 0 && (
+                <Link to={`/runners/${runner.slug}/bank`} role="alert" className="cut block bg-destructive px-4 py-2 font-display text-sm tracking-wider text-destructive-foreground uppercase [--cut:10px] hover:bg-destructive/85">
+                    Living costs due for {d.owed.map((b) => periodName(b.month)).join(', ')}. Pay from the bank →
+                </Link>
+            )}
+
+            {!d.living && !d.lifestyle ? (
+                <Say>
+                    no living situation or lifestyle set, so no DT.{' '}
+                    <Link to={`/runners/${runner.slug}/edit`} className="text-accent hover:underline">
+                        set them
                     </Link>
-                )}
+                </Say>
+            ) : (
+                <p className="text-xs text-muted-foreground">
+                    Gets {d.totals.dtMonth} DT a month and {d.totals.dtGig} per gig.{discountText(d.discount) && ` Admins give them ${discountText(d.discount)}.`}
+                </p>
+            )}
 
-                {!d.living && !d.lifestyle ? (
-                    <Say>
-                        no living situation or lifestyle set, so no DT.{' '}
-                        <Link to={`/runners/${runner.slug}/edit`} className="text-accent hover:underline">
-                            set them
-                        </Link>
-                    </Say>
-                ) : (
-                    <p className="text-xs text-muted-foreground">
-                        Gets {d.totals.dtMonth} DT a month and {d.totals.dtGig} per gig.{discountText(d.discount) && ` Admins give them ${discountText(d.discount)}.`}
-                    </p>
-                )}
 
-                {(d.living || d.lifestyle) && <FoundResources url={url} found={d.found} />}
+            {d.canSkip && (
+                <div className="flex flex-wrap items-center gap-3">
+                    <ConfirmButton
+                        size="sm"
+                        variant="default"
+                        label="Skip this month"
+                        title="Skip this month?"
+                        description={`No game last month, so you can. You lose this month's DT and humanity change, and owe nothing.${d.thisMonth?.bill?.paidFrom ? ` What came out of ${d.thisMonth.bill.paidFrom} for it goes back.` : ''}`}
+                        onConfirm={() => skip.mutate()}
+                    />
+                    <p className="text-xs text-muted-foreground">no game last month, so this one's optional.</p>
+                </div>
+            )}
 
-                {d.canSkip && (
-                    <div className="flex flex-wrap items-center gap-3">
-                        <ConfirmButton
-                            size="sm"
-                            variant="default"
-                            label="Skip this month"
-                            title="Skip this month?"
-                            description={`No game last month, so you can. You lose this month's DT and humanity change, and owe nothing.${d.thisMonth?.bill?.paidFrom ? ` What came out of ${d.thisMonth.bill.paidFrom} for it goes back.` : ''}`}
-                            onConfirm={() => skip.mutate()}
-                        />
-                        <p className="text-xs text-muted-foreground">no game last month, so this one's optional.</p>
+            {(d.activities.length > 0 || d.living || d.lifestyle) && (
+                <div className="flex flex-wrap gap-2">
+                    {d.activities.length > 0 && <ActivitiesButton url={url} activities={d.activities} balance={d.balance} editUrl={`/runners/${runner.slug}/edit`} />}
+                    {(d.living || d.lifestyle) && <FoundResourcesButton url={url} found={d.found} />}
+                </div>
+            )}
+
+            <AmountForm url={`${url}/spend`} label="Spend DT" button="Record" notePlaceholder="What on?" done="spend recorded." max={d.balance} />
+            {me.isAdmin && <AmountForm url={`${url}/add`} label="Add DT (admin)" button="Add" notePlaceholder="Why?" done="DT added." />}
+        </Card>
+    );
+}
+
+/** This month's comings and goings, and earlier months. */
+export function DowntimeLogCard({ runner }: { runner: RunnerView }) {
+    return runner.downtime ? <DowntimeLog runnerId={runner.id} current={runner.downtime} /> : null;
+}
+
+/** Opens the activities to spend DT on. Picking one asks to confirm in the same window, with the note to change. */
+function ActivitiesButton({ url, activities, balance, editUrl }: { url: string; activities: RunnerActivity[]; balance: number; editUrl: string }) {
+    const [open, setOpen] = useState(false);
+    const [picked, setPicked] = useState<RunnerActivity | null>(null);
+    const close = (next: boolean) => {
+        setOpen(next);
+        if (!next) setPicked(null);
+    };
+    return (
+        <>
+            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+                Activities
+            </Button>
+            <Dialog open={open} onOpenChange={close}>
+                <DialogContent className="max-w-2xl">
+                    {picked ? (
+                        <SpendActivity key={picked.id} url={url} activity={picked} balance={balance} editUrl={editUrl} onDone={() => close(false)} onBack={() => setPicked(null)} />
+                    ) : (
+                        <>
+                            <DialogTitle>Activities</DialogTitle>
+                            <DialogDescription className="text-sm">pick one to spend its DT with the note filled in. roll anything it says to roll yourself. {balance} DT left.</DialogDescription>
+                            <Activities activities={activities} balance={balance} onPick={setPicked} />
+                        </>
+                    )}
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}
+
+/** Opens found resources; says what's set for next month on the button. */
+function FoundResourcesButton({ url, found }: { url: string; found: string | null }) {
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+                Found resources{found ? `: ${lifestyleName(found)}` : ''}
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent className="max-w-lg">
+                    <DialogTitle>Found resources</DialogTitle>
+                    <DialogDescription className="text-sm">
+                        came by a lifestyle for a month (a gig's perk, a friend's place)? the next month start gives its DT and humanity and charges no lifestyle. rent is still due. then it's back to your own.
+                    </DialogDescription>
+                    <div className="mt-4">
+                        <FoundResources url={url} found={found} onDone={() => setOpen(false)} />
                     </div>
-                )}
-
-                {d.activities.length > 0 && <Activities url={url} activities={d.activities} balance={d.balance} editUrl={`/runners/${runner.slug}/edit`} />}
-
-                <AmountForm url={`${url}/spend`} label="Spend DT" button="Record" notePlaceholder="What on?" done="spend recorded." max={d.balance} />
-                {me.isAdmin && <AmountForm url={`${url}/add`} label="Add DT (admin)" button="Add" notePlaceholder="Why?" done="DT added." />}
-            </Card>
-
-            <DowntimeLog runnerId={runner.id} current={d} />
-        </div>
+                </DialogContent>
+            </Dialog>
+        </>
     );
 }
 
@@ -89,22 +147,20 @@ export function DowntimePanel({ runner }: { runner: RunnerView }) {
  * Things to spend DT on, picked from the admins' list: anyone's first, then each role's (a
  * hustle), with what the runner's rank gives. Picking one asks to confirm, with the note to change.
  */
-function Activities({ url, activities, balance, editUrl }: { url: string; activities: RunnerActivity[]; balance: number; editUrl: string }) {
-    const [picked, setPicked] = useState<RunnerActivity | null>(null);
+function Activities({ activities, balance, onPick }: { activities: RunnerActivity[]; balance: number; onPick: (a: RunnerActivity) => void }) {
     const groups = [
         { key: '', title: 'Anyone', items: activities.filter((a) => !a.role) },
         ...[...new Set(activities.flatMap((a) => (a.role ? [a.role] : [])))].map((role) => ({ key: role, title: role, items: activities.filter((a) => a.role === role) })),
     ].filter((g) => g.items.length);
     return (
-        <div className="space-y-2">
-            <Label help="pick one to spend its DT with the note filled in. roll anything it says to roll yourself.">Activities</Label>
+        <div className="mt-4 space-y-3">
             {groups.map((g) => (
                 <div key={g.key} className="space-y-1">
                     <p className="text-[10px] tracking-widest text-muted-foreground uppercase">{g.title}</p>
                     <ul className="grid gap-1.5 sm:grid-cols-2">
                         {g.items.map((a) => (
                             <li key={a.id}>
-                                <button type="button" onClick={() => setPicked(a)} className="cut-frame block w-full cursor-pointer px-3 py-2 text-left [--cut:6px] hover:[--frame:var(--color-primary)]">
+                                <button type="button" onClick={() => onPick(a)} className="cut-frame block w-full cursor-pointer px-3 py-2 text-left [--cut:6px] hover:[--frame:var(--color-primary)]">
                                     <span className="flex items-baseline justify-between gap-2">
                                         <span className="truncate text-sm">{a.name}</span>
                                         <span className={cn('shrink-0 font-display text-xs', a.dt > balance ? 'text-muted-foreground' : 'text-primary')}>{a.dt} DT</span>
@@ -116,14 +172,11 @@ function Activities({ url, activities, balance, editUrl }: { url: string; activi
                     </ul>
                 </div>
             ))}
-            <Dialog open={!!picked} onOpenChange={(open) => !open && setPicked(null)}>
-                <DialogContent className="max-w-lg">{picked && <SpendActivity key={picked.id} url={url} activity={picked} balance={balance} editUrl={editUrl} onDone={() => setPicked(null)} />}</DialogContent>
-            </Dialog>
         </div>
     );
 }
 
-function SpendActivity({ url, activity: a, balance, editUrl, onDone }: { url: string; activity: RunnerActivity; balance: number; editUrl: string; onDone: () => void }) {
+function SpendActivity({ url, activity: a, balance, editUrl, onDone, onBack }: { url: string; activity: RunnerActivity; balance: number; editUrl: string; onDone: () => void; onBack: () => void }) {
     const [note, setNote] = useState(a.note);
     const spend = useAction(() => api(`${url}/spend`, 'POST', { amount: a.dt, note: note.trim() }), `${a.dt} DT spent.`, onDone);
     const noRank = a.needsRank;
@@ -153,6 +206,9 @@ function SpendActivity({ url, activity: a, balance, editUrl, onDone }: { url: st
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-3">
                     {short && <span className="text-sm text-destructive">{balance} DT left: not enough.</span>}
+                    <Button variant="ghost" onClick={onBack}>
+                        Back
+                    </Button>
                     <Button disabled={short || noRank || !note.trim() || spend.isPending} onClick={() => spend.mutate()}>
                         Spend {a.dt} DT
                     </Button>
@@ -168,15 +224,12 @@ const lifestyleName = (key: string | null) => LIFESTYLES.find((l) => l.key === k
  * Found resources: a lifestyle the runner came by. The next month start gives its DT and
  * Humanity and charges no lifestyle (rent as usual); then it's back to their own.
  */
-function FoundResources({ url, found }: { url: string; found: string | null }) {
+function FoundResources({ url, found, onDone }: { url: string; found: string | null; onDone: () => void }) {
     const [picked, setPicked] = useState(found ?? '');
-    const save = useAction((lifestyle: string | null) => api(`${url}/found`, 'PUT', { lifestyle }), (_: unknown) => (picked ? 'found resources set for next month.' : 'found resources taken back.'));
+    const save = useAction((lifestyle: string | null) => api(`${url}/found`, 'PUT', { lifestyle }), (_: unknown) => (picked ? 'found resources set for next month.' : 'found resources taken back.'), onDone);
     const style = LIFESTYLES.find((l) => l.key === found);
     return (
-        <div className="space-y-2">
-            <Label htmlFor="found-lifestyle" help="came by a lifestyle for a month (a gig's perk, a friend's place)? the next month start gives its DT and humanity and charges no lifestyle. rent is still due. then it's back to your own.">
-                Found resources
-            </Label>
+        <div className="space-y-3">
             {style && (
                 <p className="text-sm">
                     next month on <span className="text-primary">{style.label}</span>: +{style.dtMonth} DT from it, humanity {signed(style.humanity)}, no lifestyle cost.
@@ -184,8 +237,8 @@ function FoundResources({ url, found }: { url: string; found: string | null }) {
             )}
             <div className="flex flex-wrap gap-2">
                 <Select
-                    id="found-lifestyle"
                     value={picked}
+                    aria-label="The lifestyle found"
                     onChange={setPicked}
                     className="min-w-0 flex-1"
                     placeholder="Pick the lifestyle found"
