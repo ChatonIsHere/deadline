@@ -10,7 +10,7 @@ import { crewEnds, PaySplitButton, SplitBar, Swatch } from '@/components/pay-spl
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { RunnerSubHeader } from '@/components/runner-tabs';
+import { RunnerPage } from '@/components/runner-tabs';
 import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
@@ -74,18 +74,20 @@ export function RunnerBankPage() {
     const crewAccounts = crewEnds(bank);
 
     return (
-        // Desktop: fills the height instead of centring, so the tabs start at the top like other pages with tabs
-        <div className="space-y-5 xl:flex-1">
-            <RunnerSubHeader runner={runner} label="BANKING">
-                {open.length > 0 && (
+        <RunnerPage
+            runner={runner}
+            label="BANKING"
+            aside={
+                open.length > 0 && (
                     <div className="text-right">
                         <Money roll amount={total} className="text-2xl" />
                         <p className="text-xs text-muted-foreground">
                             across {open.length} account{open.length === 1 ? '' : 's'}
                         </p>
                     </div>
-                )}
-            </RunnerSubHeader>
+                )
+            }
+        >
 
             {bank.owed.length > 0 && <OwedBills bank={bank} accounts={open} />}
 
@@ -148,7 +150,7 @@ export function RunnerBankPage() {
                     </div>
                 </div>
             )}
-        </div>
+        </RunnerPage>
     );
 }
 

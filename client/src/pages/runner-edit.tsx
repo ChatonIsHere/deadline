@@ -8,7 +8,7 @@ import { LivingCard } from '@/components/living-card';
 import { MarkdownEditor } from '@/components/markdown';
 import { RetireControls } from '@/components/retire';
 import { RunnerAvatar } from '@/components/runner';
-import { RunnerSubHeader } from '@/components/runner-tabs';
+import { RunnerPage } from '@/components/runner-tabs';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label, Textarea } from '@/components/ui/input';
@@ -101,10 +101,8 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
         save.mutate(result.data);
     };
 
-    return (
-        // Desktop, with the tabs: fills the height instead of centring, so they start at the top like other pages with tabs
-        <div className={cn('space-y-5', runner && 'xl:flex-1')}>
-        {runner && <RunnerSubHeader runner={runner} label='EDIT PUBLIC PROFILE' secret={false} />}
+    const page = (
+        <>
         <form onSubmit={submit} className='space-y-5'>
             {/* Picture, the runner, then what's written about them: three columns as wide as the other pages, two on tablets (the writing under), one on phones. The gallery under, full width. */}
             <div className='grid items-start gap-5 sm:grid-cols-[12rem_minmax(0,1fr)] lg:grid-cols-[12rem_minmax(0,1fr)_minmax(0,1fr)]'>
@@ -227,7 +225,15 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
         </form>
             {/* Outside the form, so nothing in its dialogs submits it */}
             {runner && <DangerCard runner={runner} />}
-        </div>
+        </>
+    );
+    // A new runner has no tabs yet
+    return runner ? (
+        <RunnerPage runner={runner} label='EDIT PUBLIC PROFILE' secret={false}>
+            {page}
+        </RunnerPage>
+    ) : (
+        <div className='space-y-5'>{page}</div>
     );
 }
 

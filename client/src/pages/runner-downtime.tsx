@@ -6,7 +6,7 @@ import { HumanityCard } from '@/components/humanity';
 import { ImprovementCard } from '@/components/improvement';
 import { LivingSettings } from '@/components/living-settings';
 import { RunnerHqCard } from '@/components/runner-hq';
-import { RunnerSubHeader } from '@/components/runner-tabs';
+import { RunnerPage } from '@/components/runner-tabs';
 import { useRunner } from '@/lib/api';
 
 /**
@@ -23,9 +23,7 @@ export function RunnerDowntimePage() {
     if (!runner.downtime) return <Navigate to={`/runners/${runner.slug}`} replace />;
 
     return (
-        // Desktop: fills the height instead of centring, so the tabs start at the top like other pages with tabs
-        <div className="space-y-5 xl:flex-1">
-            <RunnerSubHeader runner={runner} label="LIFESTYLE" />
+        <RunnerPage runner={runner} label="LIFESTYLE">
             {/* Two columns that end level, split when the page loads. Phones: one, the numbers first and settings after. */}
             <BalancedColumns>
                 <DowntimeCard key="downtime" runner={runner} />
@@ -34,6 +32,6 @@ export function RunnerDowntimePage() {
                 {runner.crews.length > 0 && <RunnerHqCard key="hq" runnerId={runner.id} />}
                 <LivingSettings key="living" runner={runner} />
             </BalancedColumns>
-        </div>
+        </RunnerPage>
     );
 }

@@ -106,24 +106,45 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
     );
 }
 
-/** The top of a runner's Downtime, Bank and Edit pages: the tabs, then who it is (back to their profile), what the page is (a lock when `secret`) and anything on the right. Two children of the page, so the tabs stay pinned. */
-export function RunnerSubHeader({ runner, label, secret = true, children }: { runner: RunnerView; label: string; secret?: boolean; children?: ReactNode }) {
+/**
+ * A runner's page for their player and admins: the tabs pinned to the top, and under them who it
+ * is (back to their profile), what the page is (`label`, a lock when `secret`), anything on the
+ * right (`aside`) and the page itself. Desktop: the page fills the height so the tabs start at the
+ * top, and what's under them sits in the middle of the rest (taller pages start under the tabs),
+ * as on other pages with tabs. Without `label`, no header: just the tabs and the page. Not theirs
+ * (no tabs), it's the page as it is, centred by the layout like any other.
+ */
+export function RunnerPage({ runner, label, secret = true, aside, gap = 'gap-5', children }: { runner: RunnerView; label?: string; secret?: boolean; aside?: ReactNode; gap?: 'gap-5' | 'gap-6'; children: ReactNode }) {
+    const header = label && (
+        <div className="flex flex-wrap items-end justify-between gap-4">
+            <Link to={`/runners/${runner.slug}`} className="group flex w-fit items-center gap-3">
+                <RunnerAvatar runner={runner} large className="size-12 text-xl [--cut:6px]" />
+                <div>
+                    <p className="flex items-center gap-1.5 text-xs tracking-widest text-muted-foreground">
+                        // {label}
+                        {secret && <PrivateMark className="size-3" />}
+                    </p>
+                    <h1 className="text-2xl text-primary group-hover:underline">{runner.handle}</h1>
+                </div>
+            </Link>
+            {aside}
+        </div>
+    );
+    const body = (
+        <div className={cn('flex flex-col', gap)}>
+            {header}
+            {children}
+        </div>
+    );
+    if (!hasPrivatePages(runner)) return body;
     return (
-        <>
+        // The tabs a child of the page itself, not of a smaller box, so they stay pinned however far it scrolls
+        <div className={cn('flex flex-col xl:flex-1', gap)}>
             <RunnerTabs runner={runner} />
-            <div className="flex flex-wrap items-end justify-between gap-4">
-                <Link to={`/runners/${runner.slug}`} className="group flex w-fit items-center gap-3">
-                    <RunnerAvatar runner={runner} large className="size-12 text-xl [--cut:6px]" />
-                    <div>
-                        <p className="flex items-center gap-1.5 text-xs tracking-widest text-muted-foreground">
-                            // {label}
-                            {secret && <PrivateMark className="size-3" />}
-                        </p>
-                        <h1 className="text-2xl text-primary group-hover:underline">{runner.handle}</h1>
-                    </div>
-                </Link>
+            <div className={cn('flex flex-col xl:my-auto', gap)}>
+                {header}
                 {children}
             </div>
-        </>
+        </div>
     );
 }

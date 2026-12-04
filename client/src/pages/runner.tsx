@@ -13,7 +13,7 @@ import { useFormatSession } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { hasPrivatePages, RunnerTabs } from '@/components/runner-tabs';
+import { hasPrivatePages, RunnerPage as RunnerFrame } from '@/components/runner-tabs';
 import { thumbUrl, useRunner, useUser } from '@/lib/api';
 import { usePhone } from '@/lib/media';
 
@@ -64,9 +64,7 @@ export function RunnerPage() {
     );
 
     return (
-        // Desktop, with the tabs: fills the height instead of centring, so they start at the top like other pages with tabs
-        <div className={cn('space-y-6', mine && 'xl:flex-1')}>
-            {mine && <RunnerTabs runner={runner} />}
+        <RunnerFrame runner={runner} gap="gap-6">
             {/* The same two columns as below, so the crews sit over the gallery */}
             <div className={cn('grid items-start gap-6', hasCrews && SIDE_COLUMN)}>
                 {/* Phones: picture and name side by side, the rest underneath. Wider: all beside the picture. */}
@@ -125,7 +123,7 @@ export function RunnerPage() {
             </div>
             {/* The page's full width, for as many in a row as fit */}
             {hasText && <GigTiles title="Gigs run" gigs={ran} />}
-        </div>
+        </RunnerFrame>
     );
 }
 
