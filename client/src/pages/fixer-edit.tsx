@@ -7,7 +7,7 @@ import { MarkdownEditor } from '@/components/markdown';
 import { RunnerAvatar } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { Input, Label } from '@/components/ui/input';
+import { Input, Label, Textarea } from '@/components/ui/input';
 import { UploadButton } from '@/components/upload-button';
 import { api, useAction, useRunner, useUser } from '@/lib/api';
 import { useDraft, useUnsavedForm } from '@/lib/unsaved';
@@ -81,7 +81,6 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
                         <RunnerAvatar runner={{ handle: form.handle || '?', imageId: form.imageId }} framed className="aspect-square h-auto w-full text-5xl" />
                         <UploadButton className="w-full" options={{ kind: 'avatar' }} onUploaded={([imageId]) => set({ imageId })} />
                     </Card>
-                    <ArtField value={form.artIds} onChange={(artIds) => set({ artIds })} />
                 </div>
 
                 <Card className="space-y-4">
@@ -106,11 +105,11 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                         <Label htmlFor="contact">How to reach them</Label>
-                        <Input id="contact" value={form.contact ?? ''} onChange={(e) => set({ contact: e.target.value })} maxLength={150} />
+                        <Textarea id="contact" rows={2} className="min-h-0 resize-none" value={form.contact ?? ''} onChange={(e) => set({ contact: e.target.value.replace(/\s*\n\s*/g, ' ') })} maxLength={150} />
                     </div>
                     <div>
                         <Label htmlFor="specialties">Specialties</Label>
-                        <Input id="specialties" value={form.specialties ?? ''} onChange={(e) => set({ specialties: e.target.value })} maxLength={150} />
+                        <Textarea id="specialties" rows={2} className="min-h-0 resize-none" value={form.specialties ?? ''} onChange={(e) => set({ specialties: e.target.value.replace(/\s*\n\s*/g, ' ') })} maxLength={150} />
                     </div>
                 </div>
                 <div>
@@ -118,6 +117,8 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
                     <MarkdownEditor value={form.bio ?? ''} onChange={(bio) => set({ bio })} max={2000} />
                 </div>
             </Card>
+
+            <ArtField value={form.artIds} onChange={(artIds) => set({ artIds })} />
 
             {error && <p className="text-destructive">{error}</p>}
             <Button type="submit" className="w-full" disabled={save.isPending}>

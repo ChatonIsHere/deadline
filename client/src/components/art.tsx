@@ -21,7 +21,7 @@ export function ArtField({ value, onChange, max = MAX_ART, title = 'Gallery', ba
                 {title}
             </CardTitle>
             {value.length > 0 && (
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-1.5">
                     {value.map((id) => (
                         <div key={id} className="relative">
                             <img src={artThumbUrl(id)} alt="" className="aspect-square w-full object-cover" />
@@ -37,7 +37,7 @@ export function ArtField({ value, onChange, max = MAX_ART, title = 'Gallery', ba
                     ))}
                 </div>
             )}
-            {room > 0 && <UploadButton className="w-full" multiple limit={room} options={{ kind: 'art' }} onUploaded={(ids) => onChange([...value, ...ids])} />}
+            {room > 0 && <UploadButton className="w-full sm:w-fit" multiple limit={room} options={{ kind: 'art' }} onUploaded={(ids) => onChange([...value, ...ids])} />}
             <p className="text-xs text-muted-foreground">
                 {value.length}/{max} pictures
             </p>

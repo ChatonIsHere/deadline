@@ -53,7 +53,7 @@ export function useRunnerAlerts(runner: RunnerView): RunnerAlert[] {
 const tabLink = (runner: RunnerView, tab: RunnerTab) => `/runners/${runner.slug}${tab === 'profile' ? '' : `/${tab}`}`;
 
 /**
- * Profile · Downtime · Bank · Edit, the first thing on a runner's pages for their player and
+ * Public profile · Lifestyle · Banking · Edit public profile, the first thing on a runner's pages for their player and
  * admins, pinned to the top as the page scrolls. Downtime and Bank show what's in them, and a blue
  * count of what's waiting on you there. It has to be a child of the page itself, not of a smaller
  * box, or it only stays pinned while that box is on screen.
@@ -70,10 +70,10 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
     const waiting = (tab: RunnerTab) => alerts.filter((a) => a.tab === tab).length;
 
     const tabs: { tab: RunnerTab; label: string; extra?: ReactNode }[] = [
-        { tab: 'profile', label: 'Profile' },
+        { tab: 'profile', label: 'Public profile' },
         { tab: 'downtime', label: 'Lifestyle', extra: `${runner.downtime!.balance} DT` },
-        { tab: 'bank', label: 'Bank', extra: open.length ? `${total.toLocaleString('en-GB')}eb` : undefined },
-        ...(canEdit ? [{ tab: 'edit' as const, label: 'Edit' }] : []),
+        { tab: 'bank', label: 'Banking', extra: open.length ? `${total.toLocaleString('en-GB')}eb` : undefined },
+        ...(canEdit ? [{ tab: 'edit' as const, label: 'Edit public profile' }] : []),
     ];
     return (
         // Bottom line as an inset shadow so the tabs sit on it without hanging over (which made a scrollbar).

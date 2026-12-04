@@ -11,7 +11,7 @@ import { RunnerAvatar } from '@/components/runner';
 import { RunnerSubHeader } from '@/components/runner-tabs';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { Input, Label } from '@/components/ui/input';
+import { Input, Label, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { UploadButton } from '@/components/upload-button';
 import { api, useAction, usePlayers, useRoles, useRunner, useUser } from '@/lib/api';
@@ -104,9 +104,9 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
     return (
         // Desktop, with the tabs: fills the height instead of centring, so they start at the top like other pages with tabs
         <div className={cn('space-y-5', runner && 'xl:flex-1')}>
-        {runner && <RunnerSubHeader runner={runner} label='EDIT' secret={false} />}
+        {runner && <RunnerSubHeader runner={runner} label='EDIT PUBLIC PROFILE' secret={false} />}
         <form onSubmit={submit} className='space-y-5'>
-            {/* Pictures, the runner, then what's written about them: three columns as wide as the other pages, two on tablets (the writing under), one on phones */}
+            {/* Picture, the runner, then what's written about them: three columns as wide as the other pages, two on tablets (the writing under), one on phones. The gallery under, full width. */}
             <div className='grid items-start gap-5 sm:grid-cols-[12rem_minmax(0,1fr)] lg:grid-cols-[12rem_minmax(0,1fr)_minmax(0,1fr)]'>
                 <div className='space-y-5'>
                     <Card className='space-y-3'>
@@ -114,7 +114,6 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                         <RunnerAvatar runner={{ handle: form.handle || '?', imageId: form.imageId }} framed className='aspect-square h-auto w-full text-5xl' />
                         <UploadButton className='w-full' options={{ kind: 'avatar' }} onUploaded={([imageId]) => set({ imageId })} />
                     </Card>
-                    <ArtField value={form.artIds} onChange={(artIds) => set({ artIds })} />
                 </div>
 
                 <div className='space-y-5'>
@@ -192,29 +191,31 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                 {isFixer && (
                     <Card className='space-y-4'>
                         <CardTitle help="shown on the Fixers tab. a player's fixer only counts once an admin gives them the fixer role in Discord.">Fixer profile</CardTitle>
-                        <div className='grid gap-4 sm:grid-cols-2'>
-                            <div>
-                                <Label htmlFor='alias'>Fixer alias</Label>
-                                <Input id='alias' value={form.fixerAlias ?? ''} onChange={(e) => set({ fixerAlias: e.target.value })} maxLength={40} placeholder={form.handle || 'Their handle'} />
-                                <p className='mt-1 text-xs text-muted-foreground'>Shows instead of their handle on the Fixers tab.</p>
-                            </div>
-                            <div>
-                                <Label htmlFor='office'>Office location</Label>
-                                <Input id='office' value={form.officeLocation ?? ''} onChange={(e) => set({ officeLocation: e.target.value })} maxLength={100} />
-                            </div>
-                            <div>
-                                <Label htmlFor='contact'>How to reach them</Label>
-                                <Input id='contact' value={form.contact ?? ''} onChange={(e) => set({ contact: e.target.value })} maxLength={150} />
-                            </div>
-                            <div>
-                                <Label htmlFor='specialties'>Specialties</Label>
-                                <Input id='specialties' value={form.specialties ?? ''} onChange={(e) => set({ specialties: e.target.value })} maxLength={150} />
-                            </div>
+                        {/* One a row, the longer ones in boxes that show all of it (one line each, so no line breaks) */}
+                        <div>
+                            <Label htmlFor='alias' help='shows instead of their handle on the Fixers tab.'>
+                                Fixer alias
+                            </Label>
+                            <Input id='alias' value={form.fixerAlias ?? ''} onChange={(e) => set({ fixerAlias: e.target.value })} maxLength={40} placeholder={form.handle || 'Their handle'} />
+                        </div>
+                        <div>
+                            <Label htmlFor='office'>Office location</Label>
+                            <Input id='office' value={form.officeLocation ?? ''} onChange={(e) => set({ officeLocation: e.target.value })} maxLength={100} placeholder='Where to find them' />
+                        </div>
+                        <div>
+                            <Label htmlFor='contact'>How to reach them</Label>
+                            <Textarea id='contact' rows={2} className='min-h-0 resize-none' value={form.contact ?? ''} onChange={(e) => set({ contact: e.target.value.replace(/\s*\n\s*/g, ' ') })} maxLength={150} />
+                        </div>
+                        <div>
+                            <Label htmlFor='specialties'>Specialties</Label>
+                            <Textarea id='specialties' rows={2} className='min-h-0 resize-none' value={form.specialties ?? ''} onChange={(e) => set({ specialties: e.target.value.replace(/\s*\n\s*/g, ' ') })} maxLength={150} />
                         </div>
                     </Card>
                 )}
                 </div>
             </div>
+
+            <ArtField value={form.artIds} onChange={(artIds) => set({ artIds })} />
 
             {/* A new runner picks it here. After that it's on their downtime page, next to what it gives them. */}
             {!runner && <LivingCard value={form} onChange={set} starting />}

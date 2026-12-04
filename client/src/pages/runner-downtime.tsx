@@ -25,7 +25,7 @@ export function RunnerDowntimePage() {
     return (
         // Desktop: fills the height instead of centring, so the tabs start at the top like other pages with tabs
         <div className="space-y-5 xl:flex-1">
-            <RunnerSubHeader runner={runner} label="DOWNTIME, HUMANITY AND IP" />
+            <RunnerSubHeader runner={runner} label="LIFESTYLE" />
             {/* Two columns that end level, split when the page loads. Phones: one, the numbers first and settings after. */}
             <BalancedColumns>
                 <DowntimeCard key="downtime" runner={runner} />
