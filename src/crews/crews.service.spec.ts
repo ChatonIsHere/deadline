@@ -222,6 +222,28 @@ describe('CrewsService', () => {
     });
     const ranks = async (crewId: string) => (await crews.get(crewId)).members.map((m) => [m.handle, m.rank]);
 
+    it("lists the gigs its members were on, in any slot, and not ones called off or only holding it a slot", async () => {
+        const crew = await make();
+        await crews.addMember(admin, crew.id, ids.b);
+        const gig = (name: string, status: 'completed' | 'open' | 'cancelled') => prisma.gig.create({ data: { name, fixerName: 'Jay', location: 'Watson', brief: '', pay: 1000, status, createdBy: 'admin' } });
+        const done = await gig('Done', 'completed');
+        const next = await gig('Next', 'open');
+        const off = await gig('Off', 'cancelled');
+        const held = await gig('Held', 'completed');
+        await prisma.gigSlot.createMany({
+            data: [
+                { gigId: done.id, runnerId: ids.a, userId: 'a', position: 0 },
+                { gigId: done.id, runnerId: ids.b, userId: 'b', position: 1 },
+                { gigId: next.id, runnerId: ids.b, userId: 'b', position: 0 },
+                { gigId: off.id, runnerId: ids.a, userId: 'a', position: 0 },
+                // A slot for the crew nobody took, and a gig only a non-member went on
+                { gigId: held.id, crewId: crew.id, position: 0 },
+                { gigId: held.id, runnerId: ids.c, userId: 'c', position: 1 },
+            ],
+        });
+        assert.deepEqual((await crews.get(crew.id)).gigs.map((g) => g.name).sort(), ['Done', 'Next']);
+    });
+
     it('makes the founding runner a Founder', async () => {
         const crew = await make();
         assert.deepEqual(await ranks(crew.id), [['a', 'Founder']]);

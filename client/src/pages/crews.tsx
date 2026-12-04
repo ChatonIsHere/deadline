@@ -75,7 +75,7 @@ function CrewCard({ crew, mine }: { crew: CrewView; mine?: boolean }) {
                     <dl className="flex flex-1 flex-col items-center justify-evenly py-3 text-center max-lg:hidden">
                         <Count label="Runners" value={crew.members.length} />
                         <Count label="Allies" value={crew.allies.length} />
-                        <Count label="Gigs" value={crew.gigs.length} />
+                        <Count label="Gigs" value={crew.gigs.filter((g) => g.status === 'completed').length} />
                     </dl>
                 </div>
                 <h3 className="truncate text-xl leading-7">{crew.name}</h3>
@@ -92,7 +92,7 @@ function CrewCard({ crew, mine }: { crew: CrewView; mine?: boolean }) {
                 <dl className="mt-auto grid grid-cols-3 gap-2 border-t-2 border-border pt-3 lg:hidden">
                     <Count label="Runners" value={crew.members.length} />
                     <Count label="Allies" value={crew.allies.length} />
-                    <Count label="Gigs" value={crew.gigs.length} />
+                    <Count label="Gigs" value={crew.gigs.filter((g) => g.status === 'completed').length} />
                 </dl>
             </LinkCard>
         </div>
@@ -131,7 +131,7 @@ function CrewMiniCard({ crew, mine }: { crew: CrewView; mine?: boolean }) {
             <dl className="mt-auto grid grid-cols-3 gap-2 border-t-2 border-border pt-3">
                 <Count label="Runners" value={crew.members.length} />
                 <Count label="Allies" value={crew.allies.length} />
-                <Count label="Gigs" value={crew.gigs.length} />
+                <Count label="Gigs" value={crew.gigs.filter((g) => g.status === 'completed').length} />
             </dl>
         </LinkCard>
     );

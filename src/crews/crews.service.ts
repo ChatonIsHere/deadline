@@ -28,11 +28,10 @@ export const hqRent = (crew: { hqLiving: string | null; hqRent: number | null; h
 };
 
 const CREW_INCLUDE = {
-    members: { include: { runner: true } },
+    // With the gigs each member went on (or is signed up for): the crew's gigs. Only posted ones that weren't called off
+    members: { include: { runner: { include: { slots: { where: { gig: { status: { notIn: ['draft', 'pending', 'rejected', 'cancelled'] } } }, select: { gig: true } } } } } },
     allies: { include: { runner: true } },
     invites: { include: { runner: true }, orderBy: { createdAt: 'asc' } },
-    // Gigs with slots for the crew. Only posted ones, so nobody sees an unposted gig they shouldn't
-    slots: { where: { gig: { status: { notIn: ['draft', 'pending', 'rejected'] } } }, select: { gig: true } },
     hqEntries: { include: { gig: true }, orderBy: { createdAt: 'desc' } },
     // For whether the HQ's rent is overdue
     improvements: { where: { key: 'rent-reduction' }, select: { key: true } },
@@ -401,7 +400,8 @@ function toView(crew: CrewRow, rentDiscount = 0): CrewView {
         members: crew.members.map((m) => ({ ...toCard(m.runner), rank: m.rank })).sort((a, b) => order(a.rank) - order(b.rank) || byHandle(a, b)),
         allies: crew.allies.map((a) => toCard(a.runner)).sort(byHandle),
         invites: crew.invites.map((i) => toCard(i.runner)),
-        gigs: [...new Map(crew.slots.map((s) => [s.gig.id, s.gig])).values()]
+        // Gigs at least one of its members was on, in any slot (members as they are now)
+        gigs: [...new Map(crew.members.flatMap((m) => m.runner.slots.map((s) => [s.gig.id, s.gig] as const))).values()]
             .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
             .map((g) => ({ id: g.id, ref: gigRef(g), name: g.name, status: g.status, sessionAt: g.sessionAt?.getTime() ?? null, imageId: g.imageId })),
         hqIp: crew.hqEntries.reduce((sum, e) => sum + e.amount, 0),

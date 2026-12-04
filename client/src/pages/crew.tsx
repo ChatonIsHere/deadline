@@ -39,6 +39,8 @@ export function Crew() {
 
     const canManage = canManageCrew(me, crew);
     const editable = canManage && editing;
+    // Gigs a member has been on and finished (the list below also has ones they're signed up for)
+    const done = crew.gigs.filter((g) => g.status === 'completed').length;
 
     return (
         <div className="space-y-5">
@@ -60,7 +62,7 @@ export function Crew() {
                             </div>
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                                 <p className="text-xs tracking-widest text-muted-foreground uppercase">
-                                    {crew.members.length} runner{crew.members.length === 1 ? '' : 's'} · {crew.gigs.length} gig{crew.gigs.length === 1 ? '' : 's'}
+                                    {crew.members.length} runner{crew.members.length === 1 ? '' : 's'} · {done} gig{done === 1 ? '' : 's'}
                                 </p>
                                 {/* HQ IP and its record, and the hideout's inventory, are on their own page. Phones: a row of their own that fills the width */}
                                 <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>*]:grow">
@@ -143,7 +145,7 @@ export function Crew() {
                             <Icon name="crew" className="size-1/3" />
                         </span>
                     )}
-                    <GigList title="Crew gigs" gigs={crew.gigs} empty="no gigs with crew slots yet." />
+                    <GigList title="Crew gigs" gigs={crew.gigs} empty="none of the crew has been on a gig yet." />
 
                     <Card className="space-y-3">
                         <CardTitle help="runners and fixers the crew knows and trusts, without them being in it. founders can invite an ally to join.">Allies</CardTitle>
