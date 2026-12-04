@@ -104,33 +104,39 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
     const page = (
         <>
         <form onSubmit={submit} className='space-y-5'>
-            {/* Picture, the runner, then what's written about them: three columns as wide as the other pages, two on tablets (the writing under), one on phones. The gallery under, full width. */}
-            <div className='grid items-start gap-5 sm:grid-cols-[12rem_minmax(0,1fr)] lg:grid-cols-[12rem_minmax(0,1fr)_minmax(0,1fr)]'>
-                <div className='space-y-5'>
+            {/* Halves: the picture and bio on the left, the bio reaching down to the end of the right; who they are on the right. Phones: one column, in that order. The gallery under, full width. */}
+            <div className='grid gap-5 lg:grid-cols-2'>
+                <div className='flex flex-col gap-5'>
                     <Card className='space-y-3'>
                         <CardTitle help="a square picture, shown on gigs, crews and the runner's profile.">Picture</CardTitle>
-                        <RunnerAvatar runner={{ handle: form.handle || '?', imageId: form.imageId }} framed className='aspect-square h-auto w-full text-5xl' />
-                        <UploadButton className='w-full' options={{ kind: 'avatar' }} onUploaded={([imageId]) => set({ imageId })} />
+                        <div className='flex items-end gap-4'>
+                            <RunnerAvatar runner={{ handle: form.handle || '?', imageId: form.imageId }} framed className='aspect-square h-auto w-40 shrink-0 text-5xl' />
+                            <UploadButton options={{ kind: 'avatar' }} onUploaded={([imageId]) => set({ imageId })} />
+                        </div>
+                    </Card>
+                    <Card className='flex flex-1 flex-col gap-2'>
+                        <CardTitle className='mb-0' help='who they are. shown on their profile.'>Bio</CardTitle>
+                        <MarkdownEditor value={form.bio ?? ''} onChange={(bio) => set({ bio })} max={2000} fill />
                     </Card>
                 </div>
 
                 <div className='space-y-5'>
                     {/* Admins: who plays it */}
-                {me.isAdmin && (
-                    <Card className='space-y-2'>
-                        <CardTitle help="the runner shows on that player's Runners tab, and they can sign it up for gigs.">Player</CardTitle>
-                        <Select
-                            id='player'
-                            value={form.ownerId ?? ''}
-                            onChange={(ownerId) => set({ ownerId })}
-                            options={[
-                                ...players.map((p) => ({ value: p.id, label: p.name, hint: p.id === me.id ? 'you' : undefined })),
-                                // Someone who has left the server still shows as the current player
-                                ...(form.ownerId && !players.some((p) => p.id === form.ownerId) ? [{ value: form.ownerId, label: runner?.owner?.name ?? 'Unknown player' }] : []),
-                            ]}
-                        />
-                    </Card>
-                )}
+                    {me.isAdmin && (
+                        <Card className='space-y-2'>
+                            <CardTitle help="the runner shows on that player's Runners tab, and they can sign it up for gigs.">Player</CardTitle>
+                            <Select
+                                id='player'
+                                value={form.ownerId ?? ''}
+                                onChange={(ownerId) => set({ ownerId })}
+                                options={[
+                                    ...players.map((p) => ({ value: p.id, label: p.name, hint: p.id === me.id ? 'you' : undefined })),
+                                    // Someone who has left the server still shows as the current player
+                                    ...(form.ownerId && !players.some((p) => p.id === form.ownerId) ? [{ value: form.ownerId, label: runner?.owner?.name ?? 'Unknown player' }] : []),
+                                ]}
+                            />
+                        </Card>
+                    )}
                     <Card className='space-y-4'>
                         <CardTitle>Runner</CardTitle>
                         <div>
@@ -178,38 +184,30 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                             )}
                         </div>
                     </Card>
-                </div>
-
-                <div className='space-y-5 sm:col-span-2 lg:col-span-1'>
-                    <Card className='space-y-2'>
-                        <CardTitle help='who they are. shown on their profile.'>Bio</CardTitle>
-                        <MarkdownEditor value={form.bio ?? ''} onChange={(bio) => set({ bio })} max={2000} />
-                    </Card>
-
-                {isFixer && (
-                    <Card className='space-y-4'>
-                        <CardTitle help="shown on the Fixers tab. a player's fixer only counts once an admin gives them the fixer role in Discord.">Fixer profile</CardTitle>
-                        {/* One a row, the longer ones in boxes that show all of it (one line each, so no line breaks) */}
-                        <div>
-                            <Label htmlFor='alias' help='shows instead of their handle on the Fixers tab.'>
-                                Fixer alias
-                            </Label>
-                            <Input id='alias' value={form.fixerAlias ?? ''} onChange={(e) => set({ fixerAlias: e.target.value })} maxLength={40} placeholder={form.handle || 'Their handle'} />
-                        </div>
-                        <div>
-                            <Label htmlFor='office'>Office location</Label>
-                            <Input id='office' value={form.officeLocation ?? ''} onChange={(e) => set({ officeLocation: e.target.value })} maxLength={100} placeholder='Where to find them' />
-                        </div>
-                        <div>
-                            <Label htmlFor='contact'>How to reach them</Label>
-                            <Textarea id='contact' rows={2} className='min-h-0 resize-none' value={form.contact ?? ''} onChange={(e) => set({ contact: e.target.value.replace(/\s*\n\s*/g, ' ') })} maxLength={150} />
-                        </div>
-                        <div>
-                            <Label htmlFor='specialties'>Specialties</Label>
-                            <Textarea id='specialties' rows={2} className='min-h-0 resize-none' value={form.specialties ?? ''} onChange={(e) => set({ specialties: e.target.value.replace(/\s*\n\s*/g, ' ') })} maxLength={150} />
-                        </div>
-                    </Card>
-                )}
+                    {isFixer && (
+                        <Card className='space-y-4'>
+                            <CardTitle help="shown on the Fixers tab. a player's fixer only counts once an admin gives them the fixer role in Discord.">Fixer profile</CardTitle>
+                            {/* One a row, the longer ones in boxes that show all of it (one line each, so no line breaks) */}
+                            <div>
+                                <Label htmlFor='alias' help='shows instead of their handle on the Fixers tab.'>
+                                    Fixer alias
+                                </Label>
+                                <Input id='alias' value={form.fixerAlias ?? ''} onChange={(e) => set({ fixerAlias: e.target.value })} maxLength={40} placeholder={form.handle || 'Their handle'} />
+                            </div>
+                            <div>
+                                <Label htmlFor='office'>Office location</Label>
+                                <Input id='office' value={form.officeLocation ?? ''} onChange={(e) => set({ officeLocation: e.target.value })} maxLength={100} placeholder='Where to find them' />
+                            </div>
+                            <div>
+                                <Label htmlFor='contact'>How to reach them</Label>
+                                <Textarea id='contact' rows={2} className='min-h-0 resize-none' value={form.contact ?? ''} onChange={(e) => set({ contact: e.target.value.replace(/\s*\n\s*/g, ' ') })} maxLength={150} />
+                            </div>
+                            <div>
+                                <Label htmlFor='specialties'>Specialties</Label>
+                                <Textarea id='specialties' rows={2} className='min-h-0 resize-none' value={form.specialties ?? ''} onChange={(e) => set({ specialties: e.target.value.replace(/\s*\n\s*/g, ' ') })} maxLength={150} />
+                            </div>
+                        </Card>
+                    )}
                 </div>
             </div>
 

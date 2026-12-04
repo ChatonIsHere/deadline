@@ -18,7 +18,8 @@ const OneLine = Extension.create({
 });
 
 /** `max`: a character limit, counted on the markdown. Shown on the toolbar once the text gets close. */
-export function MarkdownEditor({ value, onChange, singleLine = false, max }: { value: string; onChange: (markdown: string) => void; singleLine?: boolean; max?: number }) {
+/** `fill`: as tall as the box it's in (a flex column), the typing area stretching to fill it. */
+export function MarkdownEditor({ value, onChange, singleLine = false, max, fill = false }: { value: string; onChange: (markdown: string) => void; singleLine?: boolean; max?: number; fill?: boolean }) {
     const editor = useEditor({
         extensions: [
             StarterKit.configure({
@@ -83,7 +84,7 @@ export function MarkdownEditor({ value, onChange, singleLine = false, max }: { v
     }
 
     return (
-        <div className="min-w-0 flex-1">
+        <div className={cn('min-w-0 flex-1', fill && 'flex flex-col')}>
             <div className="mb-1 flex gap-0.5">
                 {tools.map(([Icon, label, on, run]) => (
                     <button
@@ -98,7 +99,7 @@ export function MarkdownEditor({ value, onChange, singleLine = false, max }: { v
                 ))}
                 {max && <CharCount length={value.length} max={max} className="ml-auto self-center" />}
             </div>
-            <EditorContent editor={editor} />
+            <EditorContent editor={editor} className={cn(fill && 'flex flex-1 flex-col [&>div]:flex-1')} />
         </div>
     );
 }
