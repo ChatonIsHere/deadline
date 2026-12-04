@@ -470,13 +470,12 @@ function RepayForm({ loan, bank, onDone }: { loan: LoanView; bank: RunnerBankVie
 export function RequestLoanDialog({ bank, pools, open, onOpenChange }: { bank: RunnerBankView; pools: LoanPoolView[]; open: boolean; onOpenChange: (open: boolean) => void }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-xl">
-                <DialogTitle>Borrow for {bank.runner.handle}</DialogTitle>
-                <DialogDescription className="text-sm">
-                    {pools.length
-                        ? `accounts other runners lend from, and their terms. the money goes into ${bank.runner.handle}'s primary account once the lender says yes, or straight away under their no-asking limit. pay it back from the bank page.`
-                        : 'nobody is lending right now. a runner turns lending on for one of their accounts in Manage accounts.'}
-                </DialogDescription>
+            <DialogContent className="max-w-xl" aria-describedby={undefined}>
+                <DialogTitle className="flex items-center gap-2">
+                    Ask for a loan
+                    <Help>accounts other runners lend from, and their terms. the money goes into your primary account once the lender says yes, or straight away under their no-asking limit. pay it back from the bank page.</Help>
+                </DialogTitle>
+                {!pools.length && <p className="text-sm text-muted-foreground">nobody is lending right now.</p>}
                 {open && pools.length > 0 && <RequestForm bank={bank} pools={pools} onDone={() => onOpenChange(false)} />}
             </DialogContent>
         </Dialog>

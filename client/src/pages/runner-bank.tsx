@@ -605,7 +605,7 @@ function AskOrOffer({ bank, ask }: { bank: RunnerBankView; ask: boolean }) {
                 )}
                 {canBorrow && (
                     <Button variant="outline" size="sm" onClick={() => setOpen('loan')}>
-                        Ask for a loan{loans?.pools.length ? ` (${loans.pools.length} lending)` : ''}
+                        Ask for a loan
                     </Button>
                 )}
                 <Button variant="outline" size="sm" onClick={() => setOpen('plan')}>
@@ -719,10 +719,10 @@ function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcco
     const short = whole(amount) && Number(amount) > source.balance;
     const valid = !!target && whole(amount) && !short;
     return (
-        // As tall as the tallest tab: the button at the bottom, level whichever is open
+        // As tall as the tallest tab: the fields spread out to fill it, the button at the bottom
         <div className="flex h-full flex-col gap-3">
             <form
-                className="flex flex-1 flex-col gap-2"
+                className="flex flex-1 flex-col justify-between gap-2"
                 onSubmit={(e) => {
                     e.preventDefault();
                     if (valid) save.mutate();
@@ -739,7 +739,7 @@ function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcco
                 <Input type="number" min={1} max={source.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Transfer: amount" />
                 <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Reference" aria-label="Transfer: reference (optional)" />
                 {short && <p className="text-xs text-destructive">{source.label} only has {eb(source.balance)}.</p>}
-                <Button type="submit" className="mt-auto w-full" disabled={!valid || save.isPending}>
+                <Button type="submit" className="w-full" disabled={!valid || save.isPending}>
                     Transfer
                 </Button>
             </form>
@@ -783,10 +783,10 @@ function Send({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountV
     const short = whole(amount) && Number(amount) > from.balance;
     const valid = !!who && whole(amount) && !short && !!note.trim();
     return (
-        // As tall as the tallest tab: the button at the bottom, level whichever is open
+        // As tall as the tallest tab: the fields spread out to fill it, the button at the bottom
         <div className="flex h-full flex-col gap-3">
             <form
-                className="flex flex-1 flex-col gap-2"
+                className="flex flex-1 flex-col justify-between gap-2"
                 onSubmit={(e) => {
                     e.preventDefault();
                     if (valid) save.mutate();
@@ -805,7 +805,7 @@ function Send({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountV
                 <Input type="number" min={1} max={from.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Send: amount" />
                 <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Payment reference" aria-label="Send: payment reference" />
                 {short && <p className="text-xs text-destructive">{from.name} only has {eb(from.balance)}.</p>}
-                <Button type="submit" className="mt-auto w-full" disabled={!valid || save.isPending}>
+                <Button type="submit" className="w-full" disabled={!valid || save.isPending}>
                     Send
                 </Button>
             </form>
@@ -847,10 +847,10 @@ function Spend({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccount
     const short = whole(amount) && Number(amount) > account.balance;
     const valid = whole(amount) && !short && !!note.trim();
     return (
-        // As tall as the tallest tab: the button at the bottom, level whichever is open
+        // As tall as the tallest tab: the fields spread out to fill it, the button at the bottom
         <div className="flex h-full flex-col gap-3">
             <form
-                className="flex flex-1 flex-col gap-2"
+                className="flex flex-1 flex-col justify-between gap-2"
                 onSubmit={(e) => {
                     e.preventDefault();
                     if (valid) save.mutate();
@@ -865,7 +865,7 @@ function Spend({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccount
                 <Combobox id="spend-on" value={note} onChange={pickNote} suggestions={suggestions} maxLength={MAX_BANK_NOTE} placeholder="What on? Search the books" openEmpty={false} />
                 <Input type="number" min={1} max={account.balance} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Spend: amount" placeholder="eb" />
                 {short && <p className="text-xs text-destructive">{account.name} only has {eb(account.balance)}.</p>}
-                <Button type="submit" variant="outline" className="mt-auto w-full" disabled={!valid || save.isPending}>
+                <Button type="submit" variant="outline" className="w-full" disabled={!valid || save.isPending}>
                     Record
                 </Button>
             </form>
