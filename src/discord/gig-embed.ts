@@ -253,7 +253,7 @@ const unpaidLine = (l: MonthlyLine) => (l.bill && !l.bill.paid ? `\n**Not enough
 
 /** What a crew Morale Boost did for a character's month, as a line, or ''. */
 const moraleLine = (l: MonthlyLine) => {
-    const parts = [l.moraleSaved ? `${l.moraleSaved}eb off Lifestyle` : '', l.restore ? `roll ${l.restore} and record it on your downtime page to restore that much Humanity` : ''].filter(Boolean);
+    const parts = [l.moraleSaved ? `${l.moraleSaved}eb off Lifestyle` : '', l.restore ? `roll ${l.restore} and record it on your runner's Between gigs page to restore that much Humanity` : ''].filter(Boolean);
     return parts.length ? `\nCrew Morale Boost: ${parts.join(', ')}.` : '';
 };
 

@@ -71,7 +71,7 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
 
     const tabs: { tab: RunnerTab; label: string; extra?: ReactNode }[] = [
         { tab: 'profile', label: 'Profile' },
-        { tab: 'downtime', label: 'Downtime', extra: `${runner.downtime!.balance} DT` },
+        { tab: 'downtime', label: 'Between gigs', extra: `${runner.downtime!.balance} DT` },
         { tab: 'bank', label: 'Bank', extra: open.length ? `${total.toLocaleString('en-GB')}eb` : undefined },
         ...(canEdit ? [{ tab: 'edit' as const, label: 'Edit' }] : []),
     ];

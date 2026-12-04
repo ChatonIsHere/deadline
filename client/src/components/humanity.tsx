@@ -181,15 +181,22 @@ function HumanityForm({ url, h, button, onDone }: { url: string; h: HumanityView
 /** This month's living change, when Humanity was set after the month started. */
 function ApplyMonthly({ url, change }: { url: string; change: number }) {
     const apply = useAction(() => api(`${url}/monthly`, 'POST'), "this month's living change applied.");
+    const dismiss = useAction(() => api(`${url}/monthly/dismiss`, 'POST'), "this month's living change left out.");
+    const busy = apply.isPending || dismiss.isPending;
     return (
         // Blue: waiting on them
         <div className="cut-frame flex flex-wrap items-center gap-3 px-4 py-3 [--cut:8px] [--frame:var(--color-accent)]">
             <p className="min-w-0 flex-1 text-sm">
-                This month started before Humanity was tracked, so its living change ({signed(change)}) wasn't applied. Apply it if the Humanity you set doesn't count it yet.
+                This month started before Humanity was tracked, so its living change ({signed(change)}) wasn't applied. Apply it if the Humanity you set doesn't count it yet, or dismiss it if it does.
             </p>
-            <Button variant="accent" size="sm" disabled={apply.isPending} onClick={() => apply.mutate()}>
-                Apply {signed(change)}
-            </Button>
+            <div className="flex gap-2">
+                <Button variant="ghost" size="sm" disabled={busy} onClick={() => dismiss.mutate()} title="the Humanity you set counts it already">
+                    Dismiss
+                </Button>
+                <Button variant="accent" size="sm" disabled={busy} onClick={() => apply.mutate()}>
+                    Apply {signed(change)}
+                </Button>
+            </div>
         </div>
     );
 }

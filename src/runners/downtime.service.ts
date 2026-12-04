@@ -463,13 +463,28 @@ export class DowntimeService {
      * month started. Once a month: refused if the month start applied it, or this already did.
      */
     async applyMonthHumanity(user: Me, runnerId: string, now = Date.now()) {
+        await this.monthHumanity(user, runnerId, now, (tx, runner, change, month) => this.applyMonthly(tx, runnerId, runner.humanity!, runner.humanityMax!, change, month));
+    }
+
+    /**
+     * Leaves this month's living change out, for a runner whose Humanity as set already counts it:
+     * a line of 0 in the history saying so, and it isn't asked about again this month.
+     */
+    async dismissMonthHumanity(user: Me, runnerId: string, now = Date.now()) {
+        await this.monthHumanity(user, runnerId, now, (tx, _runner, change, month) =>
+            tx.humanityEntry.create({ data: { runnerId, amount: 0, kind: 'monthly', month, note: `Living and lifestyle (${signed(change)}) left out: already counted`, createdBy: user.id } }),
+        );
+    }
+
+    /** This month's living change still to apply or leave out, once a month. */
+    private async monthHumanity(user: Me, runnerId: string, now: number, then: (tx: Tx, runner: Runner, change: number, month: string) => Promise<unknown>) {
         await this.prisma.$transaction(async (tx) => {
             const { runner, month } = await this.open(tx, user, runnerId, now);
             if (runner.humanity === null || runner.humanityMax === null) throw new BadRequestException('Set their Humanity first.');
             const monthly = await tx.downtimeEntry.findFirst({ where: { runnerId, month, kind: 'monthly' } });
             if (!monthly || monthly.note || !monthly.humanity) throw new BadRequestException('No living change to apply this month.');
-            if (await tx.humanityEntry.count({ where: { runnerId, month, kind: 'monthly' } })) throw new ConflictException("This month's living change is already applied.");
-            await this.applyMonthly(tx, runnerId, runner.humanity, runner.humanityMax, monthly.humanity, month);
+            if (await tx.humanityEntry.count({ where: { runnerId, month, kind: 'monthly' } })) throw new ConflictException("This month's living change is already applied or left out.");
+            await then(tx, runner, monthly.humanity, month);
         });
     }
 

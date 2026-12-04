@@ -149,6 +149,13 @@ export class RunnersController {
         return this.downtime.applyMonthHumanity(user, id);
     }
 
+    /** Leaving this month's living change out, when the Humanity they set already counts it. */
+    @Post('runners/:id/humanity/monthly/dismiss')
+    @HttpCode(204)
+    dismissMonthHumanity(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
+        return this.downtime.dismissMonthHumanity(user, id);
+    }
+
     /** What this month's crew Morale Boost roll came to. */
     @Post('runners/:id/humanity/restore')
     @HttpCode(204)

@@ -35,7 +35,7 @@ export function Homes({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
 
     return (
         <Card className="space-y-3">
-            <CardTitle help="living space installed in the HQ. it costs its price on the living table less 5,000eb, and counts as owned: whoever claims it gets the place's DT and humanity with no rent. claim it under Living on your runner's downtime page.">
+            <CardTitle help="living space installed in the HQ. it costs its price on the living table less 5,000eb, and counts as owned: whoever claims it gets the place's DT and humanity with no rent. claim it under Living on your runner's Between gigs page.">
                 Crew accommodation
             </CardTitle>
             {!hq.homes.length && <Say>none installed.</Say>}

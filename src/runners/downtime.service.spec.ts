@@ -292,6 +292,19 @@ describe('DowntimeService', () => {
             assert.ok(kinds(v.entries).includes('monthly 2 Living and lifestyle (+4, kept to the maximum)'));
         });
 
+        it("leaves this month's living change out when told it's already counted, once", async () => {
+            const r = await runner('a', { living: 'middle-2', lifestyle: 'high' });
+            await downtime.run(DEC);
+            await downtime.setHumanity(a, r.id, { current: 40, base: 50 }, DEC);
+            await assert.rejects(downtime.dismissMonthHumanity(person('b'), r.id, DEC));
+            await downtime.dismissMonthHumanity(a, r.id, DEC);
+            await assert.rejects(downtime.applyMonthHumanity(a, r.id, DEC), /already applied or left out/);
+            await assert.rejects(downtime.dismissMonthHumanity(a, r.id, DEC), /already applied or left out/);
+            const v = await hview(r.id);
+            assert.deepEqual([v.current, v.pending], [40, null]);
+            assert.ok(kinds(v.entries).includes('monthly 0 Living and lifestyle (+4) left out: already counted'));
+        });
+
         it('is set and changed by their player or an admin, kept within 0 and the maximum', async () => {
             const r = await runner('a');
             await assert.rejects(downtime.changeHumanity(a, r.id, { amount: -5, note: 'Cyberarm' }, DEC), /Set their Humanity first/);
