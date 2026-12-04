@@ -31,14 +31,14 @@ export function rentDueMessage(crew: { slug: string; name: string }, hqName: str
         ...line,
         color: COLOURS.cancelled,
         title: `Rent due // ${periodName(period)}`,
-        url: `${boardUrl}/crews/${crew.slug}/hq`,
+        url: `${boardUrl}/crews/${crew.slug}/bank`,
         description: [
             line.description,
-            `**${hqName || `${crew.name} HQ`}**: ${eb(due)} for ${periodName(period)}. A founder marks it paid on the HQ page.`,
-            `${account}, which pays the rent, has ${eb(fund)}: ${eb(due - fund)} short. A founder can pay from any of the crew's accounts once one covers it, on the HQ page.`,
+            `**${hqName || `${crew.name} HQ`}**: ${eb(due)} for ${periodName(period)}. A founder marks it paid on the crew's Banking tab.`,
+            `${account}, which pays the rent, has ${eb(fund)}: ${eb(due - fund)} short. A founder can pay from any of the crew's accounts once one covers it, on the Banking tab.`,
         ].join('\n\n'),
     };
-    const open = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setLabel('Open the HQ').setStyle(ButtonStyle.Link).setURL(`${boardUrl}/crews/${crew.slug}/hq`));
+    const open = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setLabel('Open crew banking').setStyle(ButtonStyle.Link).setURL(`${boardUrl}/crews/${crew.slug}/bank`));
     return { embeds: [embed], components: [open] };
 }
 
@@ -48,10 +48,10 @@ export function rentFromFundMessage(crew: { slug: string; name: string }, hqName
     const embed = {
         ...line,
         title: `Rent paid // ${periodName(period)}`,
-        url: `${boardUrl}/crews/${crew.slug}/hq`,
+        url: `${boardUrl}/crews/${crew.slug}/bank`,
         description: [line.description, `**${hqName || `${crew.name} HQ`}**: ${eb(due)} for ${periodName(period)}, from ${account}. ${eb(left)} left in it.`].join('\n\n'),
     };
-    const open = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setLabel('Open the HQ').setStyle(ButtonStyle.Link).setURL(`${boardUrl}/crews/${crew.slug}/hq`));
+    const open = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setLabel('Open crew banking').setStyle(ButtonStyle.Link).setURL(`${boardUrl}/crews/${crew.slug}/bank`));
     return { embeds: [embed], components: [open] };
 }
 

@@ -15,6 +15,7 @@ import { Select } from '@/components/ui/select';
 import { SteadyPanels, SteadyTabsContent, Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, artPreviewUrl, useAction, useBankChoices, useUser } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
+import { cn } from '@/lib/utils';
 import { useUnsavedChanges } from '@/lib/unsaved';
 
 export const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
@@ -296,43 +297,48 @@ export function RentCard({ hq }: { hq: CrewHqView }) {
     );
 }
 
-/** The crew's accounts: what's in each, and what came in and went out. Founders run them from Manage accounts. */
-export function FundCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
+/**
+ * The crew's accounts down the side of its Banking tab, like a runner's on their bank page: what's
+ * in each, with its goal, then founders' Manage accounts.
+ */
+export function CrewAccounts({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const me = useUser();
-    const tz = useTimeZone();
     const founder = canManageCrew(me, crew);
+    return (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
+            {hq.accounts.map((a, n) => (
+                // An odd one out at the end fills the row on phones
+                <Card key={a.id} className={cn('p-4', n === hq.accounts.length - 1 && hq.accounts.length % 2 === 1 && 'col-span-2 lg:col-span-1')}>
+                    <p className="flex items-baseline justify-between gap-2 text-xs">
+                        <span className="truncate text-accent">{a.name}</span>
+                        <Tags account={a} />
+                    </p>
+                    <Money roll amount={a.balance} className="text-xl" />
+                    {a.goal && <Goal balance={a.balance} goal={a.goal} className="mt-1" />}
+                </Card>
+            ))}
+            {founder && (
+                <div className="col-span-2 lg:col-span-1">
+                    <ManageCrewAccounts crew={crew} hq={hq} />
+                </div>
+            )}
+        </div>
+    );
+}
+
+/** What came in and went out of the crew's accounts, newest first, and whether the rent account covers the rent. */
+export function CrewHistory({ crew, hq, className }: { crew: CrewView; hq: CrewHqView; className?: string }) {
+    const tz = useTimeZone();
     const bills = hq.accounts.find((a) => a.bills) ?? hq.accounts[0];
     const due = hq.rent.due;
-
     return (
-        <Card className="space-y-4">
-            <CardTitle
-                help="money the crew keeps together. any member puts money in; founders take it out and move it around. money sent to the crew lands in the primary one, and at noon on the 1st the HQ's rent comes out of the rent one if it covers it."
-                actions={founder && <ManageCrewAccounts crew={crew} hq={hq} />}
-            >
-                Crew accounts
-            </CardTitle>
-            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="font-display text-3xl leading-none text-primary">{eb(hq.fund.balance)}</span>
-                {hq.accounts.length > 1 && <span className="text-xs text-muted-foreground uppercase">across {hq.accounts.length} accounts</span>}
-                {due > 0 && bills && (
-                    <span className="text-xs text-muted-foreground uppercase">
-                        {bills.name} {bills.balance >= due ? `covers the ${eb(due)} rent` : `is ${eb(due - bills.balance)} short of the ${eb(due)} rent`}
-                    </span>
-                )}
-            </p>
-            <ul className="grid gap-3 sm:grid-cols-2">
-                {hq.accounts.map((a) => (
-                    <li key={a.id} className="cut-frame space-y-1 p-3 [--cut:8px]">
-                        <p className="flex items-baseline justify-between gap-2 text-xs">
-                            <span className="truncate text-accent">{a.name}</span>
-                            <Tags account={a} />
-                        </p>
-                        <Money amount={a.balance} className="block text-xl" />
-                        {a.goal && <Goal balance={a.balance} goal={a.goal} />}
-                    </li>
-                ))}
-            </ul>
+        <Card className={cn('space-y-4', className)}>
+            <CardTitle help="money the crew keeps together. any member puts money in; founders take it out and move it around. money sent to the crew lands in the primary one, and at noon on the 1st the HQ's rent comes out of the rent one if it covers it.">History</CardTitle>
+            {due > 0 && bills && (
+                <p className={cn('text-xs uppercase', bills.balance >= due ? 'text-muted-foreground' : 'text-destructive')}>
+                    {bills.name} {bills.balance >= due ? `covers the ${eb(due)} rent` : `is ${eb(due - bills.balance)} short of the ${eb(due)} rent`}
+                </p>
+            )}
             {hq.fund.entries.length ? (
                 <ul className="space-y-1 text-sm">
                     {hq.fund.entries.map((e) => (
@@ -594,7 +600,7 @@ function ManageCrewAccounts({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const [open, setOpen] = useState(false);
     return (
         <>
-            <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+            <Button variant="outline" size="sm" className="w-full" onClick={() => setOpen(true)}>
                 Manage accounts
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>

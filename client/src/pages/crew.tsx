@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { ChatLink } from '@/components/chat';
-import { ConfirmButton, Icon, Live, liveKey, Loading, Say } from '@/components/common';
+import { ConfirmButton, Icon, Live, liveKey, Loading, Money, Say } from '@/components/common';
 import { RoleIcon, RunnerAvatar, RunnerChip, RunnerTile } from '@/components/runner';
 import { FramePicker } from '@/components/frame-picker';
 import { UploadButton } from '@/components/upload-button';
@@ -17,7 +17,7 @@ import { api, useAction, useCrew, useCrewHq, useFixers, useRunners, useUser } fr
 import { CrewInventory } from '@/components/crew-inventory';
 import { Homes, Vehicles } from '@/components/crew-hq/homes-vehicles';
 import { hqUrl, IMPROVEMENT_TABS, ImprovementTab, Improvements } from '@/components/crew-hq/improvements';
-import { CrewMoneyCard, eb, FundCard, HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
+import { CrewAccounts, CrewHistory, CrewMoneyCard, eb, HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
 import { NetList } from '@/components/net/net-list';
 import { PageFrame, PageHeader, PageNav } from '@/components/page-nav';
 import { HqCard } from '@/components/crew-hq/hq-ip';
@@ -66,25 +66,29 @@ export function Crew() {
         const able = !t.roles || me.isAdmin || mine.some((m) => t.roles!.some((r) => m.role === r || m.extraRoles.includes(r)));
         return !!have && t.shown(have) && able;
     });
-    const onHq = /\/hq(\/|$)/.test(pathname);
+    // The player's own runners who can leave: founders hand the crew on first
+    const leavers = canManage ? [] : mine.filter((m) => !isFounderRank(crew, m.rank));
+    const onBank = /\/bank$/.test(pathname);
+    const onHq = onBank || /\/hq(\/|$)/.test(pathname);
     // Only the crew's players (and admins) have the HQ's pages
     if (onHq && !inside) return <Navigate to={`/crews/${crew.slug}`} replace />;
     const known = !!hq && (HQ_TABS.includes(tabParam ?? '') || extraTabs.some((t) => t.path === tabParam));
-    const tab = !onHq ? 'members' : !hq ? (tabParam ?? 'overview') : tabParam && known ? tabParam : 'overview';
+    const tab = onBank ? 'bank' : !onHq ? 'members' : !hq ? (tabParam ?? 'overview') : tabParam && known ? tabParam : 'overview';
     // Beside the record sheet for the crew, stacked; in the side column for everyone else
     const ipCard = (stacked = false) => (
         <Live value={[crew.hqIp, crew.hqLog.length]}>
             <HqCard crew={crew} url={url} canSpend={canManage} canAdd={me.isAdmin} stacked={stacked} />
         </Live>
     );
-    const at = (t: string) => hqUrl(crew, t === 'overview' ? undefined : t);
+    const at = (t: string) => (t === 'bank' ? `/crews/${crew.slug}/bank` : hqUrl(crew, t === 'overview' ? undefined : t));
     // The crew's players (and admins): Members, then the HQ and its pages, pinned to the top like a runner's tabs
     const nav = inside && (
         <PageNav
             label={`${crew.name}'s pages`}
             items={[
                 { to: `/crews/${crew.slug}`, label: 'Members', extra: crew.members.length, active: tab === 'members' },
-                { to: at('overview'), label: 'HQ', extra: hq ? eb(hq.fund.balance) : undefined, waiting: hq && !hq.rentPaid && canManage ? [`rent due: ${eb(hq.rent.due)}`] : undefined, active: tab === 'overview' },
+                { to: at('overview'), label: 'HQ', active: tab === 'overview' },
+                { to: at('bank'), label: 'Banking', extra: hq ? eb(hq.fund.balance) : undefined, waiting: hq && !hq.rentPaid && canManage ? [`rent due: ${eb(hq.rent.due)}`] : undefined, active: tab === 'bank' },
                 ...(hq
                     ? [
                           { to: at('improvements'), label: 'Improvements', extra: hq.improvements.length, active: tab === 'improvements' },
@@ -130,6 +134,16 @@ export function Crew() {
                             {/* Phones: a row of their own that fills the width */}
                             <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>*]:grow">
                                 <ChatLink crewId={crew.id} label="Crew chat" />
+                                {leavers.map((m) => (
+                                    <ConfirmButton
+                                        key={m.id}
+                                        size="action"
+                                        label={leavers.length > 1 ? `${m.handle} leaves` : 'Leave crew'}
+                                        title={`Take ${m.handle} out of ${crew.name}?`}
+                                        description="They lose the crew's HQ, accounts and chat. A founder can invite them back."
+                                        onConfirm={() => removeMember.mutate(m.id)}
+                                    />
+                                ))}
                                 {canManage && (
                                     <Button variant={editing ? 'default' : 'outline'} size="action" onClick={() => setEditing(!editing)}>
                                         {editing ? 'Done' : 'Edit'}
@@ -146,9 +160,18 @@ export function Crew() {
                     label={label}
                     name={crew.name}
                     aside={
-                        <p className="text-right">
-                            <span className="font-display text-2xl text-primary">{crew.hqIp}</span> <span className="text-xs text-muted-foreground">HQ IP</span>
-                        </p>
+                        tab === 'bank' && hq ? (
+                            <div className="text-right">
+                                <Money roll amount={hq.fund.balance} className="text-2xl" />
+                                <p className="text-xs text-muted-foreground">
+                                    across {hq.accounts.length} account{hq.accounts.length === 1 ? '' : 's'}
+                                </p>
+                            </div>
+                        ) : (
+                            <p className="text-right">
+                                <span className="font-display text-2xl text-primary">{crew.hqIp}</span> <span className="text-xs text-muted-foreground">HQ IP</span>
+                            </p>
+                        )
                     }
                 />
             )}
@@ -170,11 +193,10 @@ export function Crew() {
                                     </h2>
                                     <div className="grid grid-cols-1 gap-4 @[33rem]:grid-cols-2">
                                         {members.map((m) => {
-                                            const leave = !canManage && m.ownerId === me.id && !isFounderRank(crew, m.rank);
                                             return (
                                                 <div key={liveKey(m.id, m)} className="space-y-2">
                                                     <RunnerTile runner={m} compact />
-                                                    {(editable || leave) && (
+                                                    {editable && (
                                                         <div className="flex items-center justify-end gap-1">
                                                             {editable && (
                                                                 <>
@@ -188,11 +210,6 @@ export function Crew() {
                                                                         <X className="size-4" />
                                                                     </Button>
                                                                 </>
-                                                            )}
-                                                            {leave && (
-                                                                <Button variant="danger" size="sm" onClick={() => removeMember.mutate(m.id)}>
-                                                                    Leave
-                                                                </Button>
                                                             )}
                                                         </div>
                                                     )}
@@ -280,11 +297,16 @@ export function Crew() {
             ) : tab === 'overview' ? (
                 <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                     <HqRecord crew={crew} hq={hq} />
-                    <div className="space-y-5">
-                        <FundCard crew={crew} hq={hq} />
+                    {ipCard(true)}
+                </div>
+            ) : tab === 'bank' ? (
+                // Laid out like a runner's bank page: accounts, history and the money card, about 1 : 3 : 1
+                <div className="grid items-start gap-5 lg:grid-cols-[minmax(11rem,1fr)_minmax(0,3fr)_minmax(13.5rem,1fr)]">
+                    <CrewAccounts crew={crew} hq={hq} />
+                    <CrewHistory crew={crew} hq={hq} className="order-3 lg:order-2" />
+                    <div className="order-2 space-y-5 lg:order-3">
                         <CrewMoneyCard crew={crew} hq={hq} />
                         <RentCard hq={hq} />
-                        {ipCard(true)}
                     </div>
                 </div>
             ) : tab === 'improvements' ? (
@@ -308,7 +330,7 @@ export function Crew() {
 /** The HQ tabs that are always there for the crew, by their place in the address. */
 const HQ_TABS = ['improvements', 'living', 'inventory', 'net'];
 /** What each HQ page is, under the tabs */
-const HQ_LABELS: Record<string, string> = { overview: 'HQ', improvements: 'IMPROVEMENTS', living: 'LIVING AND VEHICLES', inventory: 'INVENTORY', net: 'NET' };
+const HQ_LABELS: Record<string, string> = { overview: 'HQ', bank: 'BANKING', improvements: 'IMPROVEMENTS', living: 'LIVING AND VEHICLES', inventory: 'INVENTORY', net: 'NET' };
 
 /** Invites by DM. Says so when the player's DMs are closed: they'll find it on their Me page. */
 function useInvite(url: string) {
