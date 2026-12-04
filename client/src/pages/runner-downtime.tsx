@@ -22,7 +22,8 @@ export function RunnerDowntimePage() {
     if (!runner.downtime) return <Navigate to={`/runners/${runner.slug}`} replace />;
 
     return (
-        <div className="space-y-5">
+        // Desktop: fills the height instead of centring, so the tabs start at the top like other pages with tabs
+        <div className="space-y-5 xl:flex-1">
             <RunnerSubHeader runner={runner} label="DOWNTIME, HUMANITY AND IP" />
             {/* Two columns that stack on their own, so a short card doesn't leave a gap beside a tall one. Phones: the numbers first, settings after. */}
             <div className="grid items-start gap-5 lg:grid-cols-2">

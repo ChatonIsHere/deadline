@@ -41,7 +41,8 @@ export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT
     const cube = LIVING.find((l) => l.key === FREE_START)!;
 
     return (
-        <Card id={id} className="space-y-4">
+        // Clear of the pinned tabs when a link jumps here
+        <Card id={id} className="scroll-mt-16 space-y-4">
             <CardTitle private help="only you and the admins can see this. it sets the downtime they get each month and per gig, and what's due on the 1st. use Custom for a shared or owned place.">Living</CardTitle>
             {starting && (
                 <div className="space-y-2">

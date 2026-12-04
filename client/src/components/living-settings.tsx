@@ -26,7 +26,7 @@ export function LivingSettings({ runner }: { runner: RunnerView }) {
     const lifestyle = LIFESTYLES.find((l) => l.key === d.lifestyle);
     const off = discountText(d.discount);
     return (
-        <Card id="living" className="space-y-3">
+        <Card id="living" className="scroll-mt-16 space-y-3">
             <div className="flex items-start gap-2">
                 <CardTitle private className="mr-auto">
                     Living

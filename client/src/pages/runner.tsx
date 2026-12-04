@@ -49,7 +49,7 @@ export function RunnerPage() {
                 played by <Person member={runner.owner} />
             </p>
             {(mine || runner.isFixer || (!gone && runner.ownerId !== me.id)) && (
-                // Phones: two to a row (an odd one out across the row). Downtime, Bank and Edit are the tabs under the header.
+                // Phones: two to a row (an odd one out across the row). Downtime, Bank and Edit are the tabs at the top.
                 <div className="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
                     <MessageButton runner={runner} />
                     <ShareButton card={{ kind: 'runner', id: runner.id }} name={runner.handle} path={`/runners/${runner.slug}`} size="action" />
@@ -64,7 +64,9 @@ export function RunnerPage() {
     );
 
     return (
-        <div className="space-y-6">
+        // Desktop, with the tabs: fills the height instead of centring, so they start at the top like other pages with tabs
+        <div className={cn('space-y-6', mine && 'xl:flex-1')}>
+            {mine && <RunnerTabs runner={runner} />}
             {/* The same two columns as below, so the crews sit over the gallery */}
             <div className={cn('grid items-start gap-6', hasCrews && 'lg:grid-cols-[minmax(0,1fr)_22rem]')}>
                 {/* Phones: picture and name side by side, the rest underneath. Wider: all beside the picture. */}
@@ -88,12 +90,7 @@ export function RunnerPage() {
                 </Live>
                 {hasCrews && <RunnerCrews crews={runner.crews} />}
             </div>
-            {mine && (
-                <div className="space-y-4">
-                    <RunnerTabs runner={runner} />
-                    <NeedsYou runner={runner} />
-                </div>
-            )}
+            {mine && <NeedsYou runner={runner} />}
             <div className={cn('grid items-start gap-6', hasArt && 'lg:grid-cols-[minmax(0,1fr)_22rem] 3xl:grid-cols-[minmax(0,1fr)_28rem]')}>
                 {/* Comes first so phones get it under their name. Wider, it's the right-hand column. */}
                 {hasArt && (

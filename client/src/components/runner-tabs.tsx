@@ -53,8 +53,10 @@ export function useRunnerAlerts(runner: RunnerView): RunnerAlert[] {
 const tabLink = (runner: RunnerView, tab: RunnerTab) => `/runners/${runner.slug}${tab === 'profile' ? '' : `/${tab}`}`;
 
 /**
- * Profile · Downtime · Bank · Edit, across the top of a runner's pages, for their player and
- * admins. Downtime and Bank show what's in them, and a red dot when something wants doing there.
+ * Profile · Downtime · Bank · Edit, the first thing on a runner's pages for their player and
+ * admins, pinned to the top as the page scrolls. Downtime and Bank show what's in them, and a red
+ * dot when something wants doing there. It has to be a child of the page itself, not of a smaller
+ * box, or it only stays pinned while that box is on screen.
  */
 export function RunnerTabs({ runner, className }: { runner: RunnerView; className?: string }) {
     const me = useUser();
@@ -74,8 +76,12 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
         ...(canEdit ? [{ tab: 'edit' as const, label: 'Edit' }] : []),
     ];
     return (
-        // Bottom line as an inset shadow so the tabs sit on it without hanging over (which made a scrollbar)
-        <nav aria-label={`${runner.handle}'s pages`} className={cn('flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-2px_0_var(--color-border)] [scrollbar-width:none]', className)}>
+        // Bottom line as an inset shadow so the tabs sit on it without hanging over (which made a scrollbar).
+        // Out to the page's edges, over a solid background, so what scrolls under it doesn't show through.
+        <nav
+            aria-label={`${runner.handle}'s pages`}
+            className={cn('sticky top-0 z-20 -mx-4 flex gap-1 overflow-x-auto overflow-y-hidden bg-background px-4 shadow-[inset_0_-2px_0_var(--color-border)] [scrollbar-width:none] md:-mx-8 md:px-8', className)}
+        >
             {tabs.map((t) => (
                 <NavLink
                     key={t.tab}
@@ -118,10 +124,11 @@ export function NeedsYou({ runner }: { runner: RunnerView }) {
     );
 }
 
-/** The top of a runner's Downtime, Bank and Edit pages: who it is (back to their profile), what the page is (a lock when `secret`), anything on the right, then the tabs. */
+/** The top of a runner's Downtime, Bank and Edit pages: the tabs, then who it is (back to their profile), what the page is (a lock when `secret`) and anything on the right. Two children of the page, so the tabs stay pinned. */
 export function RunnerSubHeader({ runner, label, secret = true, children }: { runner: RunnerView; label: string; secret?: boolean; children?: ReactNode }) {
     return (
-        <div className="space-y-4">
+        <>
+            <RunnerTabs runner={runner} />
             <div className="flex flex-wrap items-end justify-between gap-4">
                 <Link to={`/runners/${runner.slug}`} className="group flex w-fit items-center gap-3">
                     <RunnerAvatar runner={runner} large className="size-12 text-xl [--cut:6px]" />
@@ -135,7 +142,6 @@ export function RunnerSubHeader({ runner, label, secret = true, children }: { ru
                 </Link>
                 {children}
             </div>
-            <RunnerTabs runner={runner} />
-        </div>
+        </>
     );
 }

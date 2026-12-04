@@ -74,7 +74,8 @@ export function RunnerBankPage() {
     const crewAccounts = crewEnds(bank);
 
     return (
-        <div className="space-y-5">
+        // Desktop: fills the height instead of centring, so the tabs start at the top like other pages with tabs
+        <div className="space-y-5 xl:flex-1">
             <RunnerSubHeader runner={runner} label="BANK">
                 {open.length > 0 && (
                     <div className="text-right">

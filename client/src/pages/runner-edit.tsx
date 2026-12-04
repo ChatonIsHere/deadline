@@ -102,7 +102,8 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
     };
 
     return (
-        <div className='space-y-5'>
+        // Desktop, with the tabs: fills the height instead of centring, so they start at the top like other pages with tabs
+        <div className={cn('space-y-5', runner && 'xl:flex-1')}>
         {runner && <RunnerSubHeader runner={runner} label='EDIT' secret={false} />}
         <form onSubmit={submit} className='space-y-5'>
             {/* Pictures, the runner, then what's written about them: three columns as wide as the other pages, two on tablets (the writing under), one on phones */}
