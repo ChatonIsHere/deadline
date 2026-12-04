@@ -2,7 +2,7 @@ import { canManageCrew, canSeeInventory, isFounderRank } from '@shared/permissio
 import type { CrewView, RunnerCard } from '@shared/schemas';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { ChatLink } from '@/components/chat';
 import { ConfirmButton, Icon, Live, liveKey, Loading, Say } from '@/components/common';
 import { RoleIcon, RunnerAvatar, RunnerChip, RunnerTile } from '@/components/runner';
@@ -13,16 +13,33 @@ import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { TagInput } from '@/components/ui/tag-input';
-import { api, useAction, useCrew, useFixers, useRunners, useUser } from '@/lib/api';
+import { api, useAction, useCrew, useCrewHq, useFixers, useRunners, useUser } from '@/lib/api';
+import { cn } from '@/lib/utils';
+import { CrewInventory } from '@/components/crew-inventory';
+import { Homes, Vehicles } from '@/components/crew-hq/homes-vehicles';
+import { hqUrl, IMPROVEMENT_TABS, ImprovementTab, Improvements } from '@/components/crew-hq/improvements';
+import { CrewMoneyCard, FundCard, HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
+import { NetList } from '@/components/net/net-list';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { HqCard } from '@/components/crew-hq/hq-ip';
 import { GigList } from '@/pages/runner';
 import { useDraft } from '@/lib/unsaved';
 import { RoleBonuses } from '@/components/crew-hq/role-bonuses';
 
+/**
+ * A crew's page: its members, then its HQ, as tabs. Everyone sees the members and the HQ's IP; the
+ * crew's players (and admins) also get the HQ's record sheet and money, Improvements, living and
+ * vehicles, the hideout's inventory, the Improvements' own tabs and the crew's NET Architectures.
+ * Members is /crews/<crew>, the HQ /crews/<crew>/hq, and each other tab /crews/<crew>/hq/<tab>.
+ */
 export function Crew() {
-    const { id } = useParams();
+    const { id, tab: tabParam } = useParams();
+    const { pathname } = useLocation();
     const me = useUser();
     const navigate = useNavigate();
     const { data: crew, isError } = useCrew(id);
+    const inside = !!crew && canSeeInventory(me, crew);
+    const { data: hq } = useCrewHq(crew?.id ?? '', inside);
     // Off until asked for, like the Edit button on runners and fixers
     const [editing, setEditing] = useState(false);
 
@@ -42,171 +59,257 @@ export function Crew() {
     const editable = canManage && editing;
     // Gigs a member has been on and finished (the list below also has ones they're signed up for)
     const done = crew.gigs.filter((g) => g.status === 'completed').length;
+    // Tabs of their own for what bought Improvements keep track of: prisoners, practice, projects.
+    // Each only for players with a runner in the crew who can use it (and admins)
+    const mine = crew.members.filter((m) => m.ownerId === me.id && m.status === 'active');
+    const extraTabs = IMPROVEMENT_TABS.filter((t) => {
+        const have = hq?.improvements.find((i) => i.key === t.key);
+        const able = !t.roles || me.isAdmin || mine.some((m) => t.roles!.some((r) => m.role === r || m.extraRoles.includes(r)));
+        return !!have && t.shown(have) && able;
+    });
+    const onHq = /\/hq(\/|$)/.test(pathname);
+    const known = !!hq && (HQ_TABS.includes(tabParam ?? '') || extraTabs.some((t) => t.path === tabParam));
+    const tab = !onHq ? 'members' : tabParam && known ? tabParam : 'overview';
+    const go = (t: string) => navigate(t === 'members' ? `/crews/${crew.slug}` : hqUrl(crew, t === 'overview' ? undefined : t), { replace: true });
+    // Beside the record sheet for the crew, stacked; on its own for everyone else
+    const ipCard = (stacked = false) => (
+        <Live value={[crew.hqIp, crew.hqLog.length]}>
+            <HqCard crew={crew} url={url} canSpend={canManage} canAdd={me.isAdmin} stacked={stacked} />
+        </Live>
+    );
 
     return (
         <div className="space-y-5">
-            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] 3xl:grid-cols-[minmax(0,1fr)_28rem]">
-                <div className="space-y-6">
-                    <Live value={[crew.name, crew.tagline, crew.imageId, crew.members.length, crew.gigs.length, crew.hqIp]}>
-                        <div className="cut-frame flex flex-wrap items-center gap-x-5 gap-y-3 p-5 [--cut:20px] [--frame:var(--color-accent)]">
-                            {/* Phones: the logo sits here. Wider, it's big at the top of the right-hand column. */}
-                            {crew.imageId ? (
-                                <RunnerAvatar runner={{ handle: crew.name, imageId: crew.imageId }} framed className="h-auto w-24 lg:hidden" />
-                            ) : (
-                                <span className="cut grid size-24 shrink-0 place-items-center bg-muted [--cut:10px] lg:hidden">
-                                    <Icon name="crew" className="size-12" />
-                                </span>
-                            )}
-                            <div className="min-w-0 flex-[1_1_14rem]">
-                                <h1 className="text-3xl break-words text-primary">{crew.name}</h1>
-                                {crew.tagline && <p className="mt-1 text-muted-foreground italic">"{crew.tagline}"</p>}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                                <p className="text-xs tracking-widest text-muted-foreground uppercase">
-                                    {crew.members.length} runner{crew.members.length === 1 ? '' : 's'} · {done} gig{done === 1 ? '' : 's'}
-                                </p>
-                                {/* HQ IP and its record, and the hideout's inventory, are on their own page. Phones: a row of their own that fills the width */}
-                                <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>*]:grow">
-                                    <Button asChild variant="outline" size="action">
-                                        <Link to={`/crews/${crew.slug}/hq`}>
-                                            HQ <span className="text-primary">{crew.hqIp} IP</span>
-                                        </Link>
-                                    </Button>
-                                    <ChatLink crewId={crew.id} label="Crew chat" />
-                                    {canManage && (
-                                        <Button variant={editing ? 'default' : 'outline'} size="action" onClick={() => setEditing(!editing)}>
-                                            {editing ? 'Done' : 'Edit'}
-                                        </Button>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    </Live>
-                    {crew.rentOverdue && canSeeInventory(me, crew) && (
-                        <Link to={`/crews/${crew.slug}/hq`} role="alert" className="cut block bg-destructive px-5 py-3 font-display tracking-wider text-destructive-foreground uppercase [--cut:12px] hover:bg-destructive/85">
-                            Rent's due on the HQ. Pay up →
-                        </Link>
-                    )}
-                    <RoleBonuses crew={crew} />
-                    {!crew.members.length && <Say>no runners yet.</Say>}
-                    {crew.ranks.map((rank) => {
-                        const members = crew.members.filter((m) => m.rank === rank);
-                        if (!members.length) return null;
-                        return (
-                            <section key={rank} className="@container space-y-3">
-                                <h2 className="flex items-center gap-3 font-display text-xs tracking-widest text-accent uppercase">
-                                    <span>{rank}</span>
-                                    <span className="h-0.5 flex-1 bg-border" />
-                                </h2>
-                                <div className="grid grid-cols-1 gap-4 @[33rem]:grid-cols-2">
-                                    {members.map((m) => {
-                                        const leave = !canManage && m.ownerId === me.id && !isFounderRank(crew, m.rank);
-                                        return (
-                                            <div key={liveKey(m.id, m)} className="space-y-2">
-                                                <RunnerTile runner={m} compact />
-                                                {(editable || leave) && (
-                                                    <div className="flex items-center justify-end gap-1">
-                                                        {editable && (
-                                                            <>
-                                                                <Select
-                                                                    className="w-36"
-                                                                    value={m.rank}
-                                                                    onChange={(rank) => setRank.mutate({ runnerId: m.id, rank })}
-                                                                    options={crew.ranks.map((r) => ({ value: r, label: r }))}
-                                                                />
-                                                                <Button variant="danger" size="icon" title="Remove from the crew" onClick={() => removeMember.mutate(m.id)}>
-                                                                    <X className="size-4" />
-                                                                </Button>
-                                                            </>
-                                                        )}
-                                                        {leave && (
-                                                            <Button variant="danger" size="sm" onClick={() => removeMember.mutate(m.id)}>
-                                                                Leave
-                                                            </Button>
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </section>
-                        );
-                    })}
-                </div>
-
-                <div className="space-y-5">
-                    {/* As big as the column allows. Phones have it in the header instead. */}
+            <Live value={[crew.name, crew.tagline, crew.imageId, crew.members.length, crew.gigs.length, crew.hqIp]}>
+                <div className="cut-frame flex flex-wrap items-center gap-x-5 gap-y-3 p-5 [--cut:20px] [--frame:var(--color-accent)]">
+                    {/* On the members tab, wider screens have the logo big at the top of the right-hand column instead */}
                     {crew.imageId ? (
-                        <Live value={crew.imageId}>
-                            <RunnerAvatar runner={{ handle: crew.name, imageId: crew.imageId }} framed className="h-auto w-full max-lg:hidden" />
-                        </Live>
+                        <RunnerAvatar runner={{ handle: crew.name, imageId: crew.imageId }} framed className={cn('h-auto w-24', tab === 'members' && 'lg:hidden')} />
                     ) : (
-                        <span className="cut grid aspect-square w-full place-items-center bg-muted [--cut:20px] max-lg:hidden">
-                            <Icon name="crew" className="size-1/3" />
+                        <span className={cn('cut grid size-24 shrink-0 place-items-center bg-muted [--cut:10px]', tab === 'members' && 'lg:hidden')}>
+                            <Icon name="crew" className="size-12" />
                         </span>
                     )}
-                    <GigList title="Crew gigs" gigs={crew.gigs} empty="none of the crew has been on a gig yet." />
-
-                    <Card className="space-y-3">
-                        <CardTitle help="runners and fixers the crew knows and trusts, without them being in it. founders can invite an ally to join.">Allies</CardTitle>
-                        {!crew.allies.length && <Say>no allies on file.</Say>}
-                        <ul className="space-y-1">
-                            {crew.allies.map((a) => {
-                                const invited = crew.invites.some((i) => i.id === a.id);
-                                return (
-                                    <RunnerRow key={liveKey(a.id, a)} runner={a}>
-                                        {editable && a.ownerId && (
-                                            <Button variant="outline" size="sm" disabled={invited || invite.isPending} onClick={() => invite.mutate(a.id)}>
-                                                {invited ? 'Invited' : 'Invite to crew'}
-                                            </Button>
-                                        )}
-                                        {(editable || a.ownerId === me.id) && (
-                                            <Button variant="ghost" size="icon" title="Remove" onClick={() => removeAlly.mutate(a.id)}>
-                                                <X className="size-4" />
-                                            </Button>
-                                        )}
-                                    </RunnerRow>
-                                );
-                            })}
-                        </ul>
-                        {editable && <AddAlly crew={crew} />}
-                    </Card>
-
-                    {editable && (
-                        <>
-                            <Card className="space-y-3">
-                                <CardTitle>Invite a runner</CardTitle>
-                                <InviteRunner crew={crew} isAdmin={me.isAdmin} onInvite={(runnerId) => invite.mutate(runnerId)} />
-                            </Card>
-                            {crew.invites.length > 0 && (
-                                <Card className="space-y-3">
-                                    <CardTitle>Waiting on an answer</CardTitle>
-                                    <ul className="space-y-1">
-                                        {crew.invites.map((r) => (
-                                            <RunnerRow key={liveKey(r.id, r)} runner={r}>
-                                                <Button variant="ghost" size="icon" title="Cancel invite" onClick={() => cancelInvite.mutate(r.id)}>
-                                                    <X className="size-4" />
-                                                </Button>
-                                            </RunnerRow>
-                                        ))}
-                                    </ul>
-                                </Card>
+                    <div className="min-w-0 flex-[1_1_14rem]">
+                        <h1 className="text-3xl break-words text-primary">{crew.name}</h1>
+                        {crew.tagline && <p className="mt-1 text-muted-foreground italic">"{crew.tagline}"</p>}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                        <p className="text-xs tracking-widest text-muted-foreground uppercase">
+                            {crew.members.length} runner{crew.members.length === 1 ? '' : 's'} · {done} gig{done === 1 ? '' : 's'} · <span className="text-primary">{crew.hqIp} HQ IP</span>
+                        </p>
+                        {/* Phones: a row of their own that fills the width */}
+                        <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>*]:grow">
+                            <ChatLink crewId={crew.id} label="Crew chat" />
+                            {canManage && (
+                                <Button
+                                    variant={editing ? 'default' : 'outline'}
+                                    size="action"
+                                    onClick={() => {
+                                        setEditing(!editing);
+                                        if (!editing) go('members');
+                                    }}
+                                >
+                                    {editing ? 'Done' : 'Edit'}
+                                </Button>
                             )}
-                            <EditCrew key={crew.ranks.join()} crew={crew} />
-                            <ConfirmButton
-                                label="Disband crew"
-                                title={`Disband ${crew.name}?`}
-                                description="Gig slots reserved for this crew open up to anyone."
-                                onConfirm={() => remove.mutate()}
-                            />
+                        </div>
+                    </div>
+                </div>
+            </Live>
+            {inside && hq && <RentWarning crew={crew} hq={hq} />}
+            <Tabs value={tab} onValueChange={go}>
+                <TabsList>
+                    <TabsTrigger value="members">
+                        Members <span className="text-xs opacity-60">{crew.members.length}</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="overview">HQ</TabsTrigger>
+                    {inside && hq && (
+                        <>
+                            <TabsTrigger value="improvements">
+                                Improvements <span className="text-xs opacity-60">{hq.improvements.length}</span>
+                            </TabsTrigger>
+                            <TabsTrigger value="living">Living and vehicles</TabsTrigger>
+                            <TabsTrigger value="inventory">Inventory</TabsTrigger>
+                            {extraTabs.map((t) => (
+                                <TabsTrigger key={t.key} value={t.path}>
+                                    {t.label}
+                                    {t.key === 'lockup' && <span className="text-xs opacity-60"> {hq.prisoners.length}</span>}
+                                </TabsTrigger>
+                            ))}
+                            <TabsTrigger value="net">NET</TabsTrigger>
                         </>
                     )}
-                </div>
-            </div>
+                </TabsList>
+
+                <TabsContent value="members">
+                    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] 3xl:grid-cols-[minmax(0,1fr)_28rem]">
+                        <div className="space-y-6">
+                            <RoleBonuses crew={crew} />
+                            {!crew.members.length && <Say>no runners yet.</Say>}
+                            {crew.ranks.map((rank) => {
+                                const members = crew.members.filter((m) => m.rank === rank);
+                                if (!members.length) return null;
+                                return (
+                                    <section key={rank} className="@container space-y-3">
+                                        <h2 className="flex items-center gap-3 font-display text-xs tracking-widest text-accent uppercase">
+                                            <span>{rank}</span>
+                                            <span className="h-0.5 flex-1 bg-border" />
+                                        </h2>
+                                        <div className="grid grid-cols-1 gap-4 @[33rem]:grid-cols-2">
+                                            {members.map((m) => {
+                                                const leave = !canManage && m.ownerId === me.id && !isFounderRank(crew, m.rank);
+                                                return (
+                                                    <div key={liveKey(m.id, m)} className="space-y-2">
+                                                        <RunnerTile runner={m} compact />
+                                                        {(editable || leave) && (
+                                                            <div className="flex items-center justify-end gap-1">
+                                                                {editable && (
+                                                                    <>
+                                                                        <Select
+                                                                            className="w-36"
+                                                                            value={m.rank}
+                                                                            onChange={(rank) => setRank.mutate({ runnerId: m.id, rank })}
+                                                                            options={crew.ranks.map((r) => ({ value: r, label: r }))}
+                                                                        />
+                                                                        <Button variant="danger" size="icon" title="Remove from the crew" onClick={() => removeMember.mutate(m.id)}>
+                                                                            <X className="size-4" />
+                                                                        </Button>
+                                                                    </>
+                                                                )}
+                                                                {leave && (
+                                                                    <Button variant="danger" size="sm" onClick={() => removeMember.mutate(m.id)}>
+                                                                        Leave
+                                                                    </Button>
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </section>
+                                );
+                            })}
+                        </div>
+
+                        <div className="space-y-5">
+                            {/* As big as the column allows. Phones have it in the header instead. */}
+                            {crew.imageId ? (
+                                <Live value={crew.imageId}>
+                                    <RunnerAvatar runner={{ handle: crew.name, imageId: crew.imageId }} framed className="h-auto w-full max-lg:hidden" />
+                                </Live>
+                            ) : (
+                                <span className="cut grid aspect-square w-full place-items-center bg-muted [--cut:20px] max-lg:hidden">
+                                    <Icon name="crew" className="size-1/3" />
+                                </span>
+                            )}
+                            <GigList title="Crew gigs" gigs={crew.gigs} empty="none of the crew has been on a gig yet." />
+
+                            <Card className="space-y-3">
+                                <CardTitle help="runners and fixers the crew knows and trusts, without them being in it. founders can invite an ally to join.">Allies</CardTitle>
+                                {!crew.allies.length && <Say>no allies on file.</Say>}
+                                <ul className="space-y-1">
+                                    {crew.allies.map((a) => {
+                                        const invited = crew.invites.some((i) => i.id === a.id);
+                                        return (
+                                            <RunnerRow key={liveKey(a.id, a)} runner={a}>
+                                                {editable && a.ownerId && (
+                                                    <Button variant="outline" size="sm" disabled={invited || invite.isPending} onClick={() => invite.mutate(a.id)}>
+                                                        {invited ? 'Invited' : 'Invite to crew'}
+                                                    </Button>
+                                                )}
+                                                {(editable || a.ownerId === me.id) && (
+                                                    <Button variant="ghost" size="icon" title="Remove" onClick={() => removeAlly.mutate(a.id)}>
+                                                        <X className="size-4" />
+                                                    </Button>
+                                                )}
+                                            </RunnerRow>
+                                        );
+                                    })}
+                                </ul>
+                                {editable && <AddAlly crew={crew} />}
+                            </Card>
+
+                            {editable && (
+                                <>
+                                    <Card className="space-y-3">
+                                        <CardTitle>Invite a runner</CardTitle>
+                                        <InviteRunner crew={crew} isAdmin={me.isAdmin} onInvite={(runnerId) => invite.mutate(runnerId)} />
+                                    </Card>
+                                    {crew.invites.length > 0 && (
+                                        <Card className="space-y-3">
+                                            <CardTitle>Waiting on an answer</CardTitle>
+                                            <ul className="space-y-1">
+                                                {crew.invites.map((r) => (
+                                                    <RunnerRow key={liveKey(r.id, r)} runner={r}>
+                                                        <Button variant="ghost" size="icon" title="Cancel invite" onClick={() => cancelInvite.mutate(r.id)}>
+                                                            <X className="size-4" />
+                                                        </Button>
+                                                    </RunnerRow>
+                                                ))}
+                                            </ul>
+                                        </Card>
+                                    )}
+                                    <EditCrew key={crew.ranks.join()} crew={crew} />
+                                    <ConfirmButton
+                                        label="Disband crew"
+                                        title={`Disband ${crew.name}?`}
+                                        description="Gig slots reserved for this crew open up to anyone."
+                                        onConfirm={() => remove.mutate()}
+                                    />
+                                </>
+                            )}
+                        </div>
+                    </div>
+                </TabsContent>
+
+                <TabsContent value="overview" className="space-y-5">
+                    {!inside ? (
+                        ipCard()
+                    ) : !hq ? (
+                        <Loading>opening the door...</Loading>
+                    ) : (
+                        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                            <HqRecord crew={crew} hq={hq} />
+                            <div className="space-y-5">
+                                <FundCard crew={crew} hq={hq} />
+                                <CrewMoneyCard crew={crew} hq={hq} />
+                                <RentCard hq={hq} />
+                                {ipCard(true)}
+                            </div>
+                        </div>
+                    )}
+                </TabsContent>
+                {inside && hq && (
+                    <>
+                        <TabsContent value="improvements">
+                            <Improvements crew={crew} hq={hq} />
+                        </TabsContent>
+                        <TabsContent value="living" className="grid items-start gap-5 lg:grid-cols-2">
+                            <Homes crew={crew} hq={hq} />
+                            <Vehicles crew={crew} hq={hq} />
+                        </TabsContent>
+                        <TabsContent value="inventory">
+                            <CrewInventory crew={crew} />
+                        </TabsContent>
+                        {extraTabs.map((t) => (
+                            <TabsContent key={t.key} value={t.path}>
+                                <ImprovementTab crew={crew} hq={hq} tab={t.key} />
+                            </TabsContent>
+                        ))}
+                        <TabsContent value="net">
+                            <NetList crew={crew} hq={hq} />
+                        </TabsContent>
+                    </>
+                )}
+            </Tabs>
         </div>
     );
 }
+
+/** The HQ tabs that are always there for the crew, by their place in the address. */
+const HQ_TABS = ['improvements', 'living', 'inventory', 'net'];
 
 /** Invites by DM. Says so when the player's DMs are closed: they'll find it on their Me page. */
 function useInvite(url: string) {

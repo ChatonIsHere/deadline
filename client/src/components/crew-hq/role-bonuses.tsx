@@ -1,6 +1,5 @@
 import { IMPROVEMENTS, isFor } from '@shared/hq';
 import type { CrewView } from '@shared/schemas';
-import { Link } from 'react-router';
 import { Card, CardTitle } from '@/components/ui/card';
 import { useCrewHq, useUser } from '@/lib/api';
 
@@ -48,9 +47,6 @@ export function RoleBonuses({ crew }: { crew: CrewView }) {
                     </ul>
                 </section>
             ))}
-            <Link to={`/crews/${crew.slug}/hq/improvements`} className="inline-block text-xs tracking-wider text-accent uppercase hover:underline">
-                The HQ →
-            </Link>
         </Card>
     );
 }

@@ -36,7 +36,6 @@ import { SetupPage } from '@/pages/setup';
 import { RunnerPage } from '@/pages/runner';
 import { RunnerBankPage } from '@/pages/runner-bank';
 import { RunnerDowntimePage } from '@/pages/runner-downtime';
-import { CrewHqPage } from '@/pages/crew-hq';
 import { CrewNetPage } from '@/pages/crew-net';
 import { NetListPage, OwnNetPage, SharedNetPage } from '@/pages/net';
 import { RunnerEdit } from '@/pages/runner-edit';
@@ -89,8 +88,8 @@ const router = createBrowserRouter(
                 <Route path="crews" element={<Crews />} />
                 <Route path="crews/new" element={<NewCrewPage />} />
                 <Route path="crews/:id" element={<Crew />} />
-                <Route path="crews/:id/hq" element={<CrewHqPage />} />
-                <Route path="crews/:id/hq/:tab" element={<CrewHqPage />} />
+                <Route path="crews/:id/hq" element={<Crew />} />
+                <Route path="crews/:id/hq/:tab" element={<Crew />} />
                 <Route path="crews/:id/net/:netId" element={<CrewNetPage />} />
                 <Route path="net" element={<NetListPage />} />
                 <Route path="net/shared/:token" element={<SharedNetPage />} />

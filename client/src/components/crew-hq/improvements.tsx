@@ -204,7 +204,11 @@ function Extras({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
         case 'garage':
             return <GarageExtras crew={crew} have={have} />;
         case 'lockup':
-            return <TabNote to={hqUrl(crew, 'lockup')}>Prisoners are on the Lockup tab ({hq.prisoners.length}/{have.upgrades ? 3 : 1} cells)</TabNote>;
+            return (
+                <TabNote to={hqUrl(crew, 'lockup')}>
+                    Lockup · {hq.prisoners.length}/{have.upgrades ? 3 : 1} cells
+                </TabNote>
+            );
         case 'rent-reduction':
             return (
                 <p className="text-sm">
@@ -224,9 +228,9 @@ function Extras({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
                 </div>
             );
         case 'studio':
-            return have.upgrades ? <TabNote to={hqUrl(crew, 'studio')}>Rockerboys' projects are on the Studio tab</TabNote> : null;
+            return have.upgrades ? <TabNote to={hqUrl(crew, 'studio')}>Studio projects</TabNote> : null;
         case 'training-area':
-            return <TabNote to={hqUrl(crew, 'training')}>Practice is on the Training tab</TabNote>;
+            return <TabNote to={hqUrl(crew, 'training')}>Practice</TabNote>;
         case 'workstation':
             return <Workstation crew={crew} have={have} />;
         default:
@@ -234,10 +238,11 @@ function Extras({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
     }
 }
 
+/** To the Improvement's own tab on the crew page */
 const TabNote = ({ to, children }: { to: string; children: React.ReactNode }) => (
-    <Link to={to} className="block text-xs tracking-wider text-accent uppercase hover:underline">
-        {children} →
-    </Link>
+    <Button asChild variant="outline" size="sm" className="w-fit">
+        <Link to={to}>{children}</Link>
+    </Button>
 );
 
 /**
