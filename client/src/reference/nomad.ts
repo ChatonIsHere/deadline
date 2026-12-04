@@ -36,7 +36,7 @@ export const nomad: RefContent = {
                             title: 'Raising your Rank',
                             blocks: [
                                 {
-                                    p: 'New characters start at Rank 4. Each Rank costs **60 IP × the new Rank** and you can\'t skip Ranks. Moto at 4 lets you start a second Role and keep this one.',
+                                    p: 'New characters start at Rank 4. Each Rank costs **60 IP × the new Rank**. {good|Table rule} Buy any higher Rank for the cost of that Rank alone (Core: one at a time). Moto at 4 lets you start a second Role and keep this one.',
                                 },
                             ],
                         },

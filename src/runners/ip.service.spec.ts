@@ -58,4 +58,14 @@ describe('ImprovementService', () => {
         const view = await ipView(prisma, await prisma.runner.findUniqueOrThrow({ where: { id: runnerId } }));
         assert.deepEqual(view.entries[0], { ...view.entries[0], kind: 'role', amount: -300, note: 'Solo 4 → 5' });
     });
+
+    it("buys a rank straight up for that rank's cost alone", async () => {
+        await ip.set(a, runnerId, { current: 1000 });
+        await ip.spend(a, runnerId, { kind: 'role', role: 'Solo', rank: 10 });
+        assert.deepEqual(await now(), { ip: 400, earned: 1000, ranks: { Solo: 10 } });
+        await prisma.runner.update({ where: { id: runnerId }, data: { roleRanks: { Solo: 6 } } });
+        await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Solo', rank: 6 }), /Solo 6 already/);
+        await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Solo', rank: 3 }), /Solo 6 already/);
+        await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Solo', rank: 8 }), /Solo 8 costs 480 IP. Ace has 400/);
+    });
 });

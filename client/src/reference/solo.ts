@@ -53,7 +53,7 @@ export const solo: RefContent = {
                             title: 'Raising your Rank',
                             blocks: [
                                 {
-                                    p: 'New characters start at Rank 4 with the full benefit: 4 points, as if they had gained a Rank four times. Each Rank costs **60 IP × the new Rank** (Rank 5 = 300 IP) and you can\'t skip Ranks. You can start a second Role once Combat Awareness is at 4: you keep it and can still raise it.',
+                                    p: 'New characters start at Rank 4 with the full benefit: 4 points, as if they had gained a Rank four times. Each Rank costs **60 IP × the new Rank** (Rank 5 = 300 IP). {good|Table rule} Buy any higher Rank for the cost of that Rank alone (Core: one at a time). You can start a second Role once Combat Awareness is at 4: you keep it and can still raise it.',
                                 },
                             ],
                         },

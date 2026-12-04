@@ -24,7 +24,8 @@ const KIND_LABEL: Record<HumanityView['entries'][number]['kind'], string> = { mo
 export function HumanityCard({ runner }: { runner: RunnerView }) {
     const tz = useTimeZone();
     const h = runner.humanity;
-    const [editing, setEditing] = useState(false);
+    // Correcting it, or recording a change, in a window so the card doesn't change shape
+    const [panel, setPanel] = useState<'correct' | 'change' | null>(null);
     if (!h) return null;
     const url = `/api/runners/${runner.id}/humanity`;
     const tracked = h.current !== null && h.max !== null;
@@ -43,30 +44,35 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
                         <span className="font-display text-4xl text-primary">{h.current}</span> <span className="text-muted-foreground">of {h.max}</span>
                         <span className="block text-xs text-muted-foreground">EMP {empFromHumanity(h.current!)} now</span>
                     </p>
-                    <div>
-                        <p className="mb-1 font-display text-xs tracking-widest text-muted-foreground uppercase">EMP</p>
-                        <p className="flex h-8 items-center font-display text-lg">{h.base !== null && h.base % 10 === 0 ? h.base / 10 : (h.base ?? '—')}</p>
-                    </div>
                     <CyberwareCounter runnerId={runner.id} h={h} />
-                    <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setEditing(true)}>
-                        Correct
-                    </Button>
+                    <div className="ml-auto flex gap-2">
+                        <Button size="sm" onClick={() => setPanel('change')}>
+                            Record a change
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => setPanel('correct')}>
+                            Correct
+                        </Button>
+                    </div>
                 </div>
             )}
-            {/* In a window, so the card doesn't change shape */}
-            <Dialog open={editing} onOpenChange={setEditing}>
+            <Dialog open={panel === 'correct'} onOpenChange={(open) => setPanel(open ? 'correct' : null)}>
                 <DialogContent>
                     <DialogTitle>Correct Humanity</DialogTitle>
                     <DialogDescription className="text-sm">from the character sheet: EMP, cyberware with Humanity Loss, and Humanity now.</DialogDescription>
-                    <div className="mt-4">{editing && <HumanityForm url={url} h={h} button="Save" onDone={() => setEditing(false)} />}</div>
+                    <div className="mt-4">{panel === 'correct' && <HumanityForm url={url} h={h} button="Save" onDone={() => setPanel(null)} />}</div>
+                </DialogContent>
+            </Dialog>
+            <Dialog open={panel === 'change'} onOpenChange={(open) => setPanel(open ? 'change' : null)}>
+                <DialogContent>
+                    <DialogTitle>Record a Humanity change</DialogTitle>
+                    <DialogDescription className="text-sm">negative for a loss (trauma, a new piece of cyberware's Humanity Loss), positive for a gain (therapy).</DialogDescription>
+                    <div className="mt-4">{panel === 'change' && <ChangeForm url={url} onDone={() => setPanel(null)} />}</div>
                 </DialogContent>
             </Dialog>
 
             {tracked && h.pending !== null && <ApplyMonthly url={url} change={h.pending} />}
             {tracked && h.restore && <RestoreForm url={url} dice={h.restore.dice} max={h.restore.max} />}
             {h.restored !== null && <p className="text-sm">This month's crew Morale Boost roll: {h.restored}.</p>}
-
-            {tracked && <ChangeForm url={url} />}
 
             {h.entries.length > 0 && (
                 <ul className="space-y-2 border-t border-border pt-3">
@@ -224,7 +230,7 @@ function RestoreForm({ url, dice, max }: { url: string; dice: string; max: numbe
 }
 
 /** A change recorded by hand: lost to trauma, gained in therapy. */
-function ChangeForm({ url }: { url: string }) {
+function ChangeForm({ url, onDone }: { url: string; onDone: () => void }) {
     const [amount, setAmount] = useState('');
     const [note, setNote] = useState('');
     const n = Number(amount);
@@ -232,22 +238,29 @@ function ChangeForm({ url }: { url: string }) {
     const save = useAction(
         () => api(`${url}/change`, 'POST', { amount: n, note: note.trim() }),
         'humanity change recorded.',
-        () => {
-            setAmount('');
-            setNote('');
-        },
+        onDone,
     );
     const submit = (e: FormEvent) => {
         e.preventDefault();
         if (valid) save.mutate();
     };
     return (
-        <form onSubmit={submit}>
-            <Label help="negative for a loss (trauma, starvation, a new piece of cyberware's Humanity Loss), positive for a gain (therapy).">Record a change</Label>
-            <div className="flex gap-2">
-                <Input className="w-32 shrink-0" type="number" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="-4" aria-label="Humanity change" />
-                <Input className="min-w-0 flex-1" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="What happened?" aria-label="What happened" />
-                <Button type="submit" variant="outline" className="mt-0.5 shrink-0" disabled={!valid || save.isPending}>
+        <form onSubmit={submit} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
+                <div>
+                    <Label htmlFor="humanity-change">Change</Label>
+                    <Input id="humanity-change" type="number" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="-4" autoFocus />
+                </div>
+                <div>
+                    <Label htmlFor="humanity-note">What happened</Label>
+                    <Input id="humanity-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="Watched a friend flatline" />
+                </div>
+            </div>
+            <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={onDone}>
+                    Cancel
+                </Button>
+                <Button type="submit" disabled={!valid || save.isPending}>
                     Record
                 </Button>
             </div>

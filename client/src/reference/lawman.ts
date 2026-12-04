@@ -57,7 +57,7 @@ export const lawman: RefContent = {
                             title: 'Raising your Rank',
                             blocks: [
                                 {
-                                    p: 'New characters start at Rank 4. Each Rank costs **60 IP × the new Rank** and you can\'t skip Ranks. With Backup at 4 you can start a second Role and keep this one.',
+                                    p: 'New characters start at Rank 4. Each Rank costs **60 IP × the new Rank**. {good|Table rule} Buy any higher Rank for the cost of that Rank alone (Core: one at a time). With Backup at 4 you can start a second Role and keep this one.',
                                 },
                             ],
                         },

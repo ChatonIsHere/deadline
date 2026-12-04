@@ -55,7 +55,7 @@ export class ImprovementService {
         });
     }
 
-    /** Spending: never more than they have. Raising a role's rank costs 60 × the new rank, and the rank goes up. */
+    /** Spending: never more than they have. Raising a role's rank, to any rank above, costs 60 × the new rank, and the rank goes up. */
     async spend(user: Actor, runnerId: string, input: IpSpendInput) {
         await this.prisma.$transaction(async (tx) => {
             const runner = await this.lock(tx, user, runnerId);
@@ -72,10 +72,12 @@ export class ImprovementService {
             const rank = ranks[input.role];
             if (!rank) throw new BadRequestException(`Set ${runner.handle}'s ${input.role} rank on their edit page first.`);
             if (rank >= 10) throw new BadRequestException(`${runner.handle} is ${input.role} 10 already.`);
-            const cost = roleCost(rank + 1);
-            if (cost > runner.ip) throw new BadRequestException(`${input.role} ${rank + 1} costs ${cost} IP. ${runner.handle} has ${runner.ip}.`);
-            await tx.runner.update({ where: { id: runnerId }, data: { ip: runner.ip - cost, roleRanks: { ...ranks, [input.role]: rank + 1 } } });
-            await tx.ipEntry.create({ data: { runnerId, amount: -cost, kind: 'role', note: `${input.role} ${rank} → ${rank + 1}`, createdBy: user.id } });
+            const to = input.rank ?? rank + 1;
+            if (to <= rank) throw new BadRequestException(`${runner.handle} is ${input.role} ${rank} already.`);
+            const cost = roleCost(to);
+            if (cost > runner.ip) throw new BadRequestException(`${input.role} ${to} costs ${cost} IP. ${runner.handle} has ${runner.ip}.`);
+            await tx.runner.update({ where: { id: runnerId }, data: { ip: runner.ip - cost, roleRanks: { ...ranks, [input.role]: to } } });
+            await tx.ipEntry.create({ data: { runnerId, amount: -cost, kind: 'role', note: `${input.role} ${rank} → ${to}`, createdBy: user.id } });
         });
     }
 

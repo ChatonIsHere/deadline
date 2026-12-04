@@ -41,6 +41,19 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                 {d.thisMonth?.skipped && <span className="text-sm text-muted-foreground">month skipped</span>}
                 {d.thisMonth?.first && <span className="text-sm text-muted-foreground">first month: DT starts next month</span>}
                 {d.thisMonth?.found && <span className="text-sm text-muted-foreground">found resources: {lifestyleName(d.thisMonth.found)}</span>}
+                {/* One main thing (Spend DT, activities inside it), the rest under More: on the right, level with the DT */}
+                <div className="ml-auto flex gap-2">
+                    <Button size="sm" onClick={() => setPanel('spend')}>
+                        Spend DT
+                    </Button>
+                    <MoreMenu
+                        items={[
+                            d.canSkip && { key: 'skip', label: 'Skip this month', hint: 'no game last month: no DT, nothing owed', onSelect: () => setPanel('skip') },
+                            !!(d.living || d.lifestyle) && { key: 'found', label: d.found ? `Found resources: ${lifestyleName(d.found)}` : 'Found resources', hint: 'came by a lifestyle for a month', onSelect: () => setPanel('found') },
+                            me.isAdmin && { key: 'add', label: 'Add DT (admin)', onSelect: () => setPanel('add') },
+                        ]}
+                    />
+                </div>
             </div>
 
             {d.owed.length > 0 && (
@@ -57,20 +70,6 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                     </a>
                 </Say>
             ) : null}
-
-            {/* One main thing (Spend DT, activities inside it), the rest under More */}
-            <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => setPanel('spend')}>
-                    Spend DT
-                </Button>
-                <MoreMenu
-                    items={[
-                        d.canSkip && { key: 'skip', label: 'Skip this month', hint: 'no game last month: no DT, nothing owed', onSelect: () => setPanel('skip') },
-                        !!(d.living || d.lifestyle) && { key: 'found', label: d.found ? `Found resources: ${lifestyleName(d.found)}` : 'Found resources', hint: 'came by a lifestyle for a month', onSelect: () => setPanel('found') },
-                        me.isAdmin && { key: 'add', label: 'Add DT (admin)', onSelect: () => setPanel('add') },
-                    ]}
-                />
-            </div>
 
             {/* The latest few, whatever month; the whole log month by month in a window */}
             <section className="space-y-2 border-t border-border pt-3">

@@ -601,7 +601,8 @@ export const living: RefContent = {
             title: "Getting better: Improvement Points",
             blocks: [
                 { h3: "Spending I.P." },
-                { p: "Pay for the **next** Level or Rank. You can't skip any, and you should spend some time at the new one before the next." },
+                { p: "{good|Table rule} Buy a Skill or Rank straight up to any Level: you pay **that Level's cost alone**, whatever it is now. Rank 10 costs 600 from Rank 4 or Rank 9." },
+                { p: "Core rule, for comparison: pay for the **next** Level or Rank. You can't skip any, and you should spend some time at the new one before the next." },
                 {
                     table: {
                         head: ["Raising to", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
