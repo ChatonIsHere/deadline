@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { TagInput } from '@/components/ui/tag-input';
 import { api, imageUrl, useAction, useCrews, useMyRunners, useRunners, useUser } from '@/lib/api';
 import { usePhone } from '@/lib/media';
 import { useDraft, useUnsavedChanges } from '@/lib/unsaved';
@@ -24,7 +25,7 @@ export function Crews() {
     const { data: crews, isPending } = useCrews();
 
     if (isPending) return <Loading>scanning...</Loading>;
-    if (!crews?.length) return <Say>no crews registered. a crew is a group of runners with ranks, and gigs can hold slots for one.</Say>;
+    if (!crews?.length) return <Say>no crews registered yet.</Say>;
     const isMine = (c: CrewView) => c.members.some((m) => m.ownerId === me.id);
     const sorted = [...crews.filter(isMine), ...crews.filter((c) => !isMine(c))];
     return (
@@ -198,6 +199,9 @@ function NewCrew() {
                     <Label htmlFor="crew-founder">Founder</Label>
                     {loading ? (
                         <p className="text-sm text-muted-foreground">Loading runners...</p>
+                    ) : me.isAdmin ? (
+                        // Everyone's runners: found by name, three letters or more
+                        <TagInput id="crew-founder" value={runnerId ? [runnerId] : []} onChange={(keys) => setPicked(keys.at(-1) ?? '')} placeholder="Runner" options={everyone.map((r) => ({ key: String(r.id), label: r.handle, kind: r.owner?.name ?? '' }))} />
                     ) : choices.length ? (
                         <Select id="crew-founder" value={runnerId} onChange={setPicked} placeholder="Which runner founds it?" options={choices} />
                     ) : (

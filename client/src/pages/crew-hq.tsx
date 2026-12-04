@@ -7,7 +7,7 @@ import { CrewInventory } from '@/components/crew-inventory';
 import { Homes, Vehicles } from '@/components/crew-hq/homes-vehicles';
 import { hqUrl, IMPROVEMENT_TABS, ImprovementTab, Improvements } from '@/components/crew-hq/improvements';
 import { NetList } from '@/components/net/net-list';
-import { FundCard, HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
+import { CrewMoneyCard, FundCard, HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { RunnerAvatar } from '@/components/runner';
 import { Button } from '@/components/ui/button';
@@ -95,6 +95,7 @@ export function CrewHqPage() {
                                 <HqRecord crew={crew} hq={hq} />
                                 <div className="space-y-5">
                                     <FundCard crew={crew} hq={hq} />
+                                    <CrewMoneyCard crew={crew} hq={hq} />
                                     <RentCard hq={hq} />
                                     {ipCard(true)}
                                 </div>

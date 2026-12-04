@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { TagInput } from '@/components/ui/tag-input';
 import { api, useAction, useCrew, useFixers, useRunners, useUser } from '@/lib/api';
 import { GigList } from '@/pages/runner';
 import { useDraft } from '@/lib/unsaved';
@@ -236,13 +237,15 @@ function InviteRunner({ crew, isAdmin, onInvite }: { crew: CrewView; isAdmin: bo
 
     return (
         <div className="flex flex-wrap gap-2">
-            <Select
-                className="min-w-48 flex-1"
-                value={runnerId}
-                onChange={setRunnerId}
-                placeholder="Invite a runner..."
-                options={options.map((r) => ({ value: String(r.id), label: r.handle, hint: r.owner?.name }))}
-            />
+            <div className="min-w-48 flex-1">
+                <TagInput
+                    id="invite-runner"
+                    value={runnerId ? [runnerId] : []}
+                    onChange={(keys) => setRunnerId(keys.at(-1) ?? '')}
+                    placeholder="Runner"
+                    options={options.map((r) => ({ key: String(r.id), label: r.handle, kind: r.owner?.name ?? '' }))}
+                />
+            </div>
             <Button
                 disabled={!runnerId}
                 onClick={() => {
@@ -272,12 +275,15 @@ function AddAlly({ crew }: { crew: CrewView }) {
 
     return (
         <div className="flex gap-2">
-            <Select
-                value={runnerId}
-                onChange={setRunnerId}
-                placeholder="Add an ally..."
-                options={options.map((r) => ({ value: String(r.id), label: r.handle, hint: r.owner?.name ?? 'NPC' }))}
-            />
+            <div className="min-w-0 flex-1">
+                <TagInput
+                    id="add-ally"
+                    value={runnerId ? [runnerId] : []}
+                    onChange={(keys) => setRunnerId(keys.at(-1) ?? '')}
+                    placeholder="Runner or fixer"
+                    options={options.map((r) => ({ key: String(r.id), label: r.handle, kind: r.owner?.name ?? 'NPC' }))}
+                />
+            </div>
             <Button disabled={!runnerId || add.isPending} onClick={() => add.mutate()}>
                 Add
             </Button>

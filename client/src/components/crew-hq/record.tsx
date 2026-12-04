@@ -4,16 +4,18 @@ import { bedsEntered, HQ_LISTINGS, HQ_PLACES, type HqLocation, placeOf } from '@
 import { type CrewAccountView, type CrewHqView, type CrewView, MAX_FUND_DONATION } from '@shared/schemas';
 import { TriangleAlert } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import { ConfirmButton, Money, Say } from '@/components/common';
+import { ConfirmButton, Help, Money, Say } from '@/components/common';
 import { Goal } from '@/components/goal';
 import { UploadButton } from '@/components/upload-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { SteadyPanels, SteadyTabsContent, Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, artPreviewUrl, useAction, useBankChoices, useUser } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
+import { useUnsavedChanges } from '@/lib/unsaved';
 
 export const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
@@ -91,9 +93,8 @@ export function HqRecord({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
         <Card className="space-y-4">
             {/* In a window, so the page doesn't change shape around it */}
             <Dialog open={editing} onOpenChange={setEditing}>
-                <DialogContent className="max-w-2xl">
+                <DialogContent className="max-w-2xl" aria-describedby={undefined}>
                     <DialogTitle>Edit the HQ</DialogTitle>
-                    <DialogDescription className="sr-only">its picture, name, where it is and what it is.</DialogDescription>
                     {editing && <EditRecord crew={crew} hq={hq} onDone={() => setEditing(false)} />}
                 </DialogContent>
             </Dialog>
@@ -295,7 +296,7 @@ export function RentCard({ hq }: { hq: CrewHqView }) {
     );
 }
 
-/** The crew's accounts: what's in each, members putting money in, founders running them, and what came in and went out. */
+/** The crew's accounts: what's in each, and what came in and went out. Founders run them from Manage accounts. */
 export function FundCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const me = useUser();
     const tz = useTimeZone();
@@ -306,16 +307,8 @@ export function FundCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     return (
         <Card className="space-y-4">
             <CardTitle
-                help="money the crew keeps together. any member puts money in; founders take it out, move it between accounts and run them. money sent to the crew lands in the primary one. at noon on the 1st, the HQ's rent comes out of the bills one if it covers it."
-                actions={
-                    founder && (
-                        <>
-                            {hq.fund.balance > 0 && <Withdraw crew={crew} hq={hq} />}
-                            {hq.accounts.length > 1 && hq.fund.balance > 0 && <MoveBetween crew={crew} hq={hq} />}
-                            <OpenCrewAccount crew={crew} />
-                        </>
-                    )
-                }
+                help="money the crew keeps together. any member puts money in; founders take it out and move it around. money sent to the crew lands in the primary one, and at noon on the 1st the HQ's rent comes out of the rent one if it covers it."
+                actions={founder && <ManageCrewAccounts crew={crew} hq={hq} />}
             >
                 Crew accounts
             </CardTitle>
@@ -330,10 +323,16 @@ export function FundCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
             </p>
             <ul className="grid gap-3 sm:grid-cols-2">
                 {hq.accounts.map((a) => (
-                    <CrewAccount key={a.id} crew={crew} account={a} founder={founder} onlyOne={hq.accounts.length === 1} />
+                    <li key={a.id} className="cut-frame space-y-1 p-3 [--cut:8px]">
+                        <p className="flex items-baseline justify-between gap-2 text-xs">
+                            <span className="truncate text-accent">{a.name}</span>
+                            <Tags account={a} />
+                        </p>
+                        <Money amount={a.balance} className="block text-xl" />
+                        {a.goal && <Goal balance={a.balance} goal={a.goal} />}
+                    </li>
                 ))}
             </ul>
-            <PutIn crew={crew} hq={hq} />
             {hq.fund.entries.length ? (
                 <ul className="space-y-1 text-sm">
                     {hq.fund.entries.map((e) => (
@@ -358,77 +357,75 @@ export function FundCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     );
 }
 
-/** One of the crew's accounts. Founders rename it, set its goal, make it the primary or bills one, or close it. */
-function CrewAccount({ crew, account: a, founder, onlyOne }: { crew: CrewView; account: CrewAccountView; founder: boolean; onlyOne: boolean }) {
-    const me = useUser();
-    const [managing, setManaging] = useState(false);
-    const [name, setName] = useState(a.name);
-    const [goal, setGoal] = useState(a.goal ? String(a.goal) : '');
-    const url = `/api/crews/${crew.id}/hq/accounts/${a.id}`;
-    const patch = useAction((body: object) => api(url, 'PATCH', body), 'account updated.');
-    const close = useAction(() => api(`${url}/close`, 'POST'), `${a.name} closed.`);
-    const goalValid = !goal || (Number.isInteger(Number(goal)) && Number(goal) >= 1);
-    const closeWhy = onlyOne ? 'the crew keeps one account open.' : a.balance && !me.isAdmin ? 'only an empty account closes: move its money out first.' : null;
+/** PRIMARY (money sent to the crew lands here) and RENT (the HQ's rent comes out of it) */
+function Tags({ account: a }: { account: CrewAccountView }) {
+    if (!a.primary && !a.bills) return null;
     return (
-        <li className="cut-frame space-y-1 p-3 [--cut:8px]">
-            <p className="flex items-baseline justify-between gap-2 text-xs">
-                <span className="truncate text-accent">{a.name}</span>
-                <span className="flex shrink-0 gap-1.5 text-[10px] tracking-wider uppercase">
-                    {a.primary && <span className="text-primary">primary</span>}
-                    {a.bills && <span className="text-success">rent</span>}
-                </span>
-            </p>
-            <Money amount={a.balance} className="block text-xl" />
-            {a.goal && <Goal balance={a.balance} goal={a.goal} />}
-            {founder &&
-                (!managing ? (
-                    <button type="button" className="text-xs text-accent hover:underline" onClick={() => setManaging(true)}>
-                        manage
-                    </button>
-                ) : (
-                    <div className="space-y-2 pt-2">
-                        <form
-                            className="flex gap-2"
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                if (name.trim() && goalValid) patch.mutate({ name: name.trim(), goal: goal ? Number(goal) : null });
-                            }}
-                        >
-                            <Input className="h-8 min-w-0 flex-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Account name" />
-                            <Input className="h-8 w-32" type="number" min={1} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Goal (eb)" aria-label="Goal (eb), empty for none" />
-                            <Button size="sm" type="submit" disabled={!name.trim() || !goalValid || patch.isPending}>
-                                Save
-                            </Button>
-                        </form>
-                        <div className="flex flex-wrap gap-2">
-                            {!a.primary && (
-                                <Button size="sm" variant="outline" onClick={() => patch.mutate({ primary: true })} disabled={patch.isPending}>
-                                    Make primary
-                                </Button>
-                            )}
-                            {!a.bills && (
-                                <Button size="sm" variant="outline" onClick={() => patch.mutate({ bills: true })} disabled={patch.isPending}>
-                                    Pay rent from it
-                                </Button>
-                            )}
-                            <ConfirmButton
-                                size="sm"
-                                label="Close"
-                                title={`Close ${a.name}?`}
-                                description={a.balance ? `What's in it (${eb(a.balance)}) is written off. Its history stays.` : 'It takes no more money. Its history stays.'}
-                                onConfirm={() => close.mutate()}
-                                disabled={!!closeWhy}
-                            />
-                            <Button size="sm" variant="outline" onClick={() => setManaging(false)}>
-                                Done
-                            </Button>
-                        </div>
-                        {closeWhy && <p className="text-xs text-muted-foreground">can't close: {closeWhy}</p>}
-                    </div>
-                ))}
-        </li>
+        <span className="flex shrink-0 gap-1.5 text-[10px] tracking-wider uppercase">
+            {a.primary && <span className="text-primary">primary</span>}
+            {a.bills && <span className="text-success">rent</span>}
+        </span>
     );
 }
+
+/** What each tab of the crew's money card does, behind its "?" */
+const CREW_MONEY_HELP: Record<string, string> = {
+    'put in': "from one of your runners' accounts into one of the crew's, for the crew to use.",
+    move: "between the crew's accounts. the reference is optional.",
+    'take out': "out of a crew account and spent, or paid into a member's primary account. say what for: the crew sees it.",
+};
+
+/**
+ * Putting money in (any member with a runner in the crew), moving it between the crew's accounts
+ * and taking it out (founders), as tabs of one card like the bank page's money card.
+ */
+export function CrewMoneyCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
+    const me = useUser();
+    const founder = canManageCrew(me, crew);
+    const mine = crew.members.filter((m) => m.ownerId === me.id && m.status === 'active');
+    const tabs = [mine.length > 0 && 'put in', founder && hq.accounts.length > 1 && 'move', founder && 'take out'].filter((t): t is string => !!t);
+    const [tab, setTab] = useState(tabs[0]);
+    if (!tabs.length || !hq.accounts.length) return null;
+    const shown = tabs.includes(tab) ? tab : tabs[0];
+    return (
+        <Card className="p-4">
+            <Tabs value={shown} onValueChange={setTab}>
+                <div className="mb-4 flex items-center gap-2">
+                    <TabsList className="min-w-0 flex-1">
+                        {tabs.map((t) => (
+                            <TabsTrigger key={t} value={t} className="min-w-0 flex-1 px-0 text-xs tracking-normal">
+                                {t}
+                            </TabsTrigger>
+                        ))}
+                    </TabsList>
+                    <Help>{CREW_MONEY_HELP[shown]}</Help>
+                </div>
+                {/* As tall as the tallest, so switching moves nothing under it */}
+                <SteadyPanels>
+                    {tabs.includes('put in') && (
+                        <SteadyTabsContent value="put in">
+                            <PutIn crew={crew} hq={hq} />
+                        </SteadyTabsContent>
+                    )}
+                    {tabs.includes('move') && (
+                        <SteadyTabsContent value="move">
+                            <MoveBetween crew={crew} hq={hq} />
+                        </SteadyTabsContent>
+                    )}
+                    {tabs.includes('take out') && (
+                        <SteadyTabsContent value="take out">
+                            <Withdraw crew={crew} hq={hq} />
+                        </SteadyTabsContent>
+                    )}
+                </SteadyPanels>
+            </Tabs>
+        </Card>
+    );
+}
+
+const whole = (s: string) => s !== '' && Number.isInteger(Number(s)) && Number(s) >= 1;
+/** A tab's form: as tall as the tallest tab, the fields spread out to fill it, the button at the bottom */
+const tabForm = 'flex h-full flex-col justify-between gap-2';
 
 /** A member puts money in one of the crew's accounts, as one of their runners in it. */
 function PutIn({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
@@ -445,7 +442,9 @@ function PutIn({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const account = accounts.find((a) => a.id === picked) ?? accounts.find((a) => a.primary) ?? accounts[0];
     const target = hq.accounts.find((a) => a.id === into) ?? hq.accounts.find((a) => a.primary) ?? hq.accounts[0];
     const n = Number(amount);
-    const valid = !!target && amount !== '' && Number.isInteger(n) && n >= 1 && n <= MAX_FUND_DONATION && (!account || n <= account.balance);
+    const short = whole(amount) && !!account && n > account.balance;
+    const valid = !!target && whole(amount) && n <= MAX_FUND_DONATION && !short;
+    useUnsavedChanges(!!amount);
     const donate = useAction(
         () => api(`/api/crews/${crew.id}/hq/fund`, 'POST', { runnerId: runner!.id, amount: n, accountId: account?.id ?? null, crewAccountId: target!.id }),
         () => `${eb(n)} in ${target?.name}.`,
@@ -453,114 +452,42 @@ function PutIn({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     );
     if (!runner) return null;
     return (
-        <div className="flex flex-wrap items-end gap-2">
+        <form
+            className={tabForm}
+            onSubmit={(e) => {
+                e.preventDefault();
+                if (valid) donate.mutate();
+            }}
+        >
             {mine.length > 1 && (
-                <div className="min-w-32">
+                <div>
                     <Label htmlFor="fund-runner">As</Label>
                     <Select id="fund-runner" value={runner.id} onChange={setRunnerId} options={mine.map((m) => ({ value: m.id, label: m.handle }))} />
                 </div>
             )}
             {account && (
-                <div className="min-w-40">
+                <div>
                     <Label htmlFor="fund-account">From</Label>
                     <Select id="fund-account" value={account.id} onChange={setPicked} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
                 </div>
             )}
             {hq.accounts.length > 1 && target && (
-                <div className="min-w-40">
+                <div>
                     <Label htmlFor="fund-into">Into</Label>
                     <Select id="fund-into" value={target.id} onChange={setInto} options={hq.accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
                 </div>
             )}
-            <div className="w-36">
-                <Label htmlFor="fund-amount">Amount (eb)</Label>
-                <Input id="fund-amount" type="number" inputMode="numeric" min={1} max={MAX_FUND_DONATION} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="e.g. 500" />
-            </div>
-            <ConfirmButton
-                variant="outline"
-                size="sm"
-                label="Put in"
-                disabled={!valid || donate.isPending}
-                title={`Put ${valid ? eb(n) : 'eb'} in ${target?.name}?`}
-                description={`${valid ? eb(n) : 'It'} from ${runner.handle}${account ? `'s ${account.name} account` : ''} goes into ${crew.name}'s ${target?.name}, for the crew to use.`}
-                onConfirm={() => donate.mutate()}
-                className="mb-0.5"
-            />
-        </div>
-    );
-}
-
-/** Founders take money out of one of the crew's accounts, saying what for. */
-function Withdraw({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
-    const [open, setOpen] = useState(false);
-    const [amount, setAmount] = useState('');
-    const [note, setNote] = useState('');
-    const [to, setTo] = useState('');
-    const [fromId, setFromId] = useState('');
-    const from = hq.accounts.find((a) => a.id === fromId) ?? hq.accounts.find((a) => a.balance > 0) ?? hq.accounts[0];
-    const toRunner = crew.members.find((m) => m.id === to);
-    const n = Number(amount);
-    const valid = amount !== '' && Number.isInteger(n) && n >= 1 && n <= from.balance && note.trim() !== '';
-    const take = useAction(
-        () => api(`/api/crews/${crew.id}/hq/fund/withdraw`, 'POST', { amount: n, note: note.trim(), toRunnerId: to || null, crewAccountId: from.id }),
-        () => `${eb(n)} out of ${from.name}.`,
-        () => {
-            setAmount('');
-            setNote('');
-            setOpen(false);
-        },
-    );
-    if (!open)
-        return (
-            <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-                Take money out
+            <Input type="number" inputMode="numeric" min={1} max={MAX_FUND_DONATION} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Put in: amount" />
+            {short && <p className="text-xs text-destructive">{account!.name} only has {eb(account!.balance)}.</p>}
+            <Button type="submit" className="w-full" disabled={!valid || donate.isPending}>
+                Put in
             </Button>
-        );
-    return (
-        <div className="cut-frame flex w-full flex-wrap items-end gap-2 p-3 [--cut:8px]">
-            {hq.accounts.length > 1 && (
-                <div className="min-w-40">
-                    <Label htmlFor="fund-out-from">From</Label>
-                    <Select id="fund-out-from" value={from.id} onChange={setFromId} options={hq.accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
-                </div>
-            )}
-            <div className="w-36">
-                <Label htmlFor="fund-out">Amount (eb)</Label>
-                <Input id="fund-out" type="number" inputMode="numeric" min={1} max={from.balance} value={amount} onChange={(e) => setAmount(e.target.value)} />
-            </div>
-            <div className="min-w-40 flex-1">
-                <Label htmlFor="fund-out-note">What for</Label>
-                <Input id="fund-out-note" value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Ammo for the Kabuki job" />
-            </div>
-            <div className="min-w-40">
-                <Label htmlFor="fund-out-to">Pay to</Label>
-                <Select
-                    id="fund-out-to"
-                    value={to}
-                    onChange={setTo}
-                    options={[{ value: '', label: 'Nobody (spent)' }, ...crew.members.filter((m) => m.status === 'active').map((m) => ({ value: m.id, label: m.handle }))]}
-                />
-            </div>
-            <ConfirmButton
-                variant="outline"
-                size="sm"
-                label="Take out"
-                disabled={!valid || take.isPending}
-                title={`Take ${valid ? eb(n) : 'eb'} out of ${from.name}?`}
-                description={`For ${note.trim() || '...'}.${toRunner ? ` It goes into ${toRunner.handle}'s primary account, if they bank.` : ''} That leaves ${eb(from.balance - (valid ? n : 0))} in it.`}
-                onConfirm={() => take.mutate()}
-                className="mb-0.5"
-            />
-            <Button variant="outline" size="sm" className="mb-0.5" onClick={() => setOpen(false)}>
-                Cancel
-            </Button>
-        </div>
+        </form>
     );
 }
 
 /** Founders move money between two of the crew's accounts. */
 function MoveBetween({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
-    const [open, setOpen] = useState(false);
     const [fromId, setFromId] = useState('');
     const [toId, setToId] = useState('');
     const [amount, setAmount] = useState('');
@@ -569,99 +496,255 @@ function MoveBetween({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const targets = hq.accounts.filter((a) => a.id !== from.id);
     const to = targets.find((a) => a.id === toId) ?? targets[0];
     const n = Number(amount);
-    const valid = !!to && Number.isInteger(n) && n >= 1 && n <= from.balance;
+    const short = whole(amount) && n > from.balance;
+    const valid = !!to && whole(amount) && !short;
+    useUnsavedChanges(!!amount || !!note.trim());
     const move = useAction(
         () => api(`/api/crews/${crew.id}/hq/accounts/move`, 'POST', { from: from.id, to: to!.id, amount: n, note: note.trim() }),
         () => `${eb(n)} moved to ${to?.name}.`,
         () => {
             setAmount('');
             setNote('');
-            setOpen(false);
         },
     );
-    if (!open)
-        return (
-            <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-                Move between accounts
-            </Button>
-        );
     return (
         <form
-            className="cut-frame flex w-full flex-wrap items-end gap-2 p-3 [--cut:8px]"
+            className={tabForm}
             onSubmit={(e) => {
                 e.preventDefault();
                 if (valid) move.mutate();
             }}
         >
-            <div className="min-w-36">
+            <div>
                 <Label htmlFor="move-from">From</Label>
                 <Select id="move-from" value={from.id} onChange={setFromId} options={hq.accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
             </div>
-            <div className="min-w-36">
+            <div>
                 <Label htmlFor="move-to">To</Label>
                 <Select id="move-to" value={to?.id ?? ''} onChange={setToId} options={targets.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
             </div>
-            <div className="w-32">
-                <Label htmlFor="move-amount">Amount (eb)</Label>
-                <Input id="move-amount" type="number" min={1} max={from.balance} value={amount} onChange={(e) => setAmount(e.target.value)} />
-            </div>
-            <div className="min-w-36 flex-1">
-                <Label htmlFor="move-note">Reference</Label>
-                <Input id="move-note" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
-            </div>
-            <Button type="submit" size="sm" className="mb-0.5" disabled={!valid || move.isPending}>
+            <Input type="number" min={1} max={from.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Move: amount" />
+            <Input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Reference" aria-label="Move: reference (optional)" />
+            {short && <p className="text-xs text-destructive">{from.name} only has {eb(from.balance)}.</p>}
+            <Button type="submit" className="w-full" disabled={!valid || move.isPending}>
                 Move
-            </Button>
-            <Button type="button" variant="outline" size="sm" className="mb-0.5" onClick={() => setOpen(false)}>
-                Cancel
             </Button>
         </form>
     );
 }
 
+/** Founders take money out of one of the crew's accounts, saying what for. */
+function Withdraw({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
+    const [amount, setAmount] = useState('');
+    const [note, setNote] = useState('');
+    const [to, setTo] = useState('');
+    const [fromId, setFromId] = useState('');
+    const from = hq.accounts.find((a) => a.id === fromId) ?? hq.accounts.find((a) => a.balance > 0) ?? hq.accounts[0];
+    const toRunner = crew.members.find((m) => m.id === to);
+    const n = Number(amount);
+    const short = whole(amount) && n > from.balance;
+    const valid = whole(amount) && !short && note.trim() !== '';
+    useUnsavedChanges(!!amount || !!note.trim());
+    const take = useAction(
+        () => api(`/api/crews/${crew.id}/hq/fund/withdraw`, 'POST', { amount: n, note: note.trim(), toRunnerId: to || null, crewAccountId: from.id }),
+        () => `${eb(n)} out of ${from.name}.`,
+        () => {
+            setAmount('');
+            setNote('');
+        },
+    );
+    return (
+        <form className={tabForm} onSubmit={(e) => e.preventDefault()}>
+            {hq.accounts.length > 1 && (
+                <div>
+                    <Label htmlFor="fund-out-from">From</Label>
+                    <Select id="fund-out-from" value={from.id} onChange={setFromId} options={hq.accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
+                </div>
+            )}
+            <div>
+                <Label htmlFor="fund-out-to">Pay to</Label>
+                <Select
+                    id="fund-out-to"
+                    value={to}
+                    onChange={setTo}
+                    options={[{ value: '', label: 'Nobody (spent)' }, ...crew.members.filter((m) => m.status === 'active').map((m) => ({ value: m.id, label: m.handle }))]}
+                />
+            </div>
+            <Input type="number" inputMode="numeric" min={1} max={from.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Take out: amount" />
+            <Input value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} placeholder="What for" aria-label="Take out: what for" />
+            {short && <p className="text-xs text-destructive">{from.name} only has {eb(from.balance)}.</p>}
+            <ConfirmButton
+                variant="default"
+                label="Take out"
+                className="w-full"
+                disabled={!valid || take.isPending}
+                title={`Take ${valid ? eb(n) : 'eb'} out of ${from.name}?`}
+                description={`For ${note.trim() || '...'}.${toRunner ? ` It goes into ${toRunner.handle}'s primary account, if they bank.` : ''} That leaves ${eb(from.balance - (valid ? n : 0))} in it.`}
+                onConfirm={() => take.mutate()}
+            />
+        </form>
+    );
+}
+
+/**
+ * Founders' window for the crew's accounts: renaming, goals and closing each, opening another,
+ * and which one money sent to the crew lands in and which pays the rent.
+ */
+function ManageCrewAccounts({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+                Manage accounts
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent className="max-w-2xl" aria-describedby={undefined}>
+                    <DialogTitle>{crew.name}'s accounts</DialogTitle>
+                    <div className="mt-5 space-y-4">
+                        {hq.accounts.map((a) => (
+                            <ManageCrewAccount key={a.id} crew={crew} account={a} onlyOne={hq.accounts.length === 1} />
+                        ))}
+                        <OpenCrewAccount crew={crew} />
+                        {hq.accounts.length > 1 && <CrewMoneyRoles key={hq.accounts.map((a) => `${a.id}:${a.primary}:${a.bills}`).join()} crew={crew} accounts={hq.accounts} />}
+                    </div>
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}
+
+/** One of the crew's accounts in Manage accounts: renaming it, its goal, closing it. */
+function ManageCrewAccount({ crew, account: a, onlyOne }: { crew: CrewView; account: CrewAccountView; onlyOne: boolean }) {
+    const me = useUser();
+    const [editing, setEditing] = useState<'name' | 'goal' | null>(null);
+    const [name, setName] = useState(a.name);
+    const [goal, setGoal] = useState(a.goal ? String(a.goal) : '');
+    const url = `/api/crews/${crew.id}/hq/accounts/${a.id}`;
+    const patch = useAction((body: object) => api(url, 'PATCH', body), editing === 'goal' ? (goal ? 'goal set.' : 'goal taken off.') : 'renamed.', () => setEditing(null));
+    const close = useAction(() => api(`${url}/close`, 'POST'), `${a.name} closed.`);
+    const goalValid = !goal || whole(goal);
+    const closeWhy = onlyOne ? 'the crew keeps one account open.' : a.balance && !me.isAdmin ? 'only an empty account closes: move its money out first.' : null;
+    return (
+        <Card className="space-y-3 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <p className="flex items-baseline gap-2 text-xs text-accent">
+                        <span className="truncate">{a.name}</span>
+                        <Tags account={a} />
+                    </p>
+                    <Money amount={a.balance} className="text-xl" />
+                    {a.goal ? <Goal balance={a.balance} goal={a.goal} className="mt-1 w-40" /> : null}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setEditing(editing === 'name' ? null : 'name')}>
+                        Rename
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setEditing(editing === 'goal' ? null : 'goal')}>
+                        {a.goal ? 'Goal' : 'Set a goal'}
+                    </Button>
+                    <ConfirmButton
+                        size="sm"
+                        label="Close"
+                        title={`Close ${a.name}?`}
+                        description={a.balance ? `What's in it (${eb(a.balance)}) is written off. Its history stays.` : 'It takes no more money. Its history stays.'}
+                        onConfirm={() => close.mutate()}
+                        disabled={!!closeWhy}
+                    />
+                </div>
+            </div>
+            {closeWhy && <p className="text-xs text-muted-foreground">can't close: {closeWhy}</p>}
+            {editing && (
+                <form
+                    className="flex gap-2"
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        if (editing === 'name' ? name.trim() : goalValid) patch.mutate(editing === 'name' ? { name: name.trim() } : { goal: goal ? Number(goal) : null });
+                    }}
+                >
+                    {editing === 'name' ? (
+                        <Input className="h-8 min-w-0 flex-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Account name" autoFocus />
+                    ) : (
+                        <Input className="h-8 min-w-0 flex-1" type="number" min={1} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Saving up to (eb). Empty: no goal" aria-label="Goal (eb)" autoFocus />
+                    )}
+                    <Button size="sm" type="submit" disabled={(editing === 'name' ? !name.trim() : !goalValid) || patch.isPending}>
+                        Save
+                    </Button>
+                </form>
+            )}
+        </Card>
+    );
+}
+
+/** Which of the crew's accounts money sent to the crew lands in, and which pays the HQ's rent: picked together at the bottom of Manage accounts. */
+function CrewMoneyRoles({ crew, accounts }: { crew: CrewView; accounts: CrewAccountView[] }) {
+    const was = { primary: accounts.find((a) => a.primary)?.id ?? '', bills: accounts.find((a) => a.bills)?.id ?? '' };
+    const [primary, setPrimary] = useState(was.primary);
+    const [bills, setBills] = useState(was.bills);
+    const dirty = primary !== was.primary || bills !== was.bills;
+    useUnsavedChanges(dirty);
+    const save = useAction(async () => {
+        const url = `/api/crews/${crew.id}/hq/accounts`;
+        if (primary !== was.primary) await api(`${url}/${primary}`, 'PATCH', { primary: true });
+        if (bills && bills !== was.bills) await api(`${url}/${bills}`, 'PATCH', { bills: true });
+    }, 'money settings saved.');
+    const options = accounts.map((a) => ({ value: a.id, label: a.name }));
+    return (
+        <Card className="space-y-3 p-4">
+            <CardTitle help="money sent to the crew lands in the primary. at noon on the 1st the HQ's rent comes out of the rent account, if it covers it.">Where money goes</CardTitle>
+            <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                    <Label htmlFor="crew-roles-primary">Primary: money sent to the crew</Label>
+                    <Select id="crew-roles-primary" value={primary} onChange={setPrimary} options={options} />
+                </div>
+                <div>
+                    <Label htmlFor="crew-roles-bills">Rent: the HQ's rent</Label>
+                    <Select id="crew-roles-bills" value={bills} onChange={setBills} options={options} placeholder="Pick one" />
+                </div>
+            </div>
+            <div className="flex justify-end">
+                <Button size="sm" onClick={() => save.mutate()} disabled={!dirty || !primary || save.isPending}>
+                    Save
+                </Button>
+            </div>
+        </Card>
+    );
+}
+
 /** Founders open another account for the crew, with what it's saving up to if they like. */
 function OpenCrewAccount({ crew }: { crew: CrewView }) {
-    const [open, setOpen] = useState(false);
     const [name, setName] = useState('');
     const [goal, setGoal] = useState('');
-    const goalValid = !goal || (Number.isInteger(Number(goal)) && Number(goal) >= 1);
+    const goalValid = !goal || whole(goal);
     const save = useAction(
         () => api(`/api/crews/${crew.id}/hq/accounts`, 'POST', { name: name.trim(), goal: goal ? Number(goal) : null }),
         () => `${name.trim()} opened.`,
         () => {
             setName('');
             setGoal('');
-            setOpen(false);
         },
     );
-    if (!open)
-        return (
-            <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-                Open another account
-            </Button>
-        );
     return (
-        <form
-            className="cut-frame flex w-full flex-wrap items-end gap-2 p-3 [--cut:8px]"
-            onSubmit={(e) => {
-                e.preventDefault();
-                if (name.trim() && goalValid) save.mutate();
-            }}
-        >
-            <div className="min-w-40 flex-1">
-                <Label htmlFor="crew-account-name">Name</Label>
-                <Input id="crew-account-name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="e.g. War chest" />
-            </div>
-            <div className="w-36">
-                <Label htmlFor="crew-account-goal">Goal (eb)</Label>
-                <Input id="crew-account-goal" type="number" min={1} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Optional" />
-            </div>
-            <Button type="submit" size="sm" className="mb-0.5" disabled={!name.trim() || !goalValid || save.isPending}>
-                Open
-            </Button>
-            <Button type="button" variant="outline" size="sm" className="mb-0.5" onClick={() => setOpen(false)}>
-                Cancel
-            </Button>
-        </form>
+        <Card className="space-y-3 p-4">
+            <CardTitle>Open another account</CardTitle>
+            <form
+                className="flex flex-wrap items-end gap-2"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    if (name.trim() && goalValid) save.mutate();
+                }}
+            >
+                <div className="min-w-40 flex-1">
+                    <Label htmlFor="crew-account-name">Name</Label>
+                    <Input id="crew-account-name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="e.g. War chest" />
+                </div>
+                <div className="w-36">
+                    <Label htmlFor="crew-account-goal">Goal (eb)</Label>
+                    <Input id="crew-account-goal" type="number" min={1} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Optional" />
+                </div>
+                <Button type="submit" size="sm" className="mb-0.5" disabled={!name.trim() || !goalValid || save.isPending}>
+                    Open
+                </Button>
+            </form>
+        </Card>
     );
 }

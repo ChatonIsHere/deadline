@@ -4,7 +4,7 @@ import type { CrewHqView, CrewImprovementView, CrewView } from '@shared/schemas'
 import { Check, ImagePlus, Lock, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
-import { ConfirmButton, Say } from '@/components/common';
+import { ConfirmButton, Help, Say } from '@/components/common';
 import { UploadButton } from '@/components/upload-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -38,8 +38,11 @@ export function Improvements({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const hidden = ORDERED.filter((rule) => !shown.includes(rule));
     return (
         <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-                Each Improvement and Upgrade costs {HQ_COST} HQ IP, and {crew.name} has <span className="font-display text-primary">{crew.hqIp}</span>. Founders buy them; spending HQ IP should be a crew decision.
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <span>
+                    <span className="font-display text-primary">{crew.hqIp}</span> HQ IP to spend · {HQ_COST} each
+                </span>
+                <Help>founders buy Improvements and Upgrades. spending HQ IP should be a crew decision.</Help>
             </p>
             {lost && <p className="cut bg-destructive px-4 py-2 text-sm text-destructive-foreground [--cut:8px]">The upgraded Workstation is lost. Nothing else can be bought until it's restored.</p>}
             {/* Two stacks, not a grid: cards differ a lot in height, and rows left gaps. Dealt left and
@@ -54,8 +57,9 @@ export function Improvements({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                 ))}
             </div>
             {hidden.length > 0 && (
-                <p className="text-xs text-muted-foreground">
-                    Not shown, as nobody in {crew.name} could use them: {hidden.map((r) => `${r.name} (${whoFor(r, false)})`).join(', ')}.
+                <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                    {hidden.length} more not shown
+                    <Help>{`nobody in ${crew.name} could use them: ${hidden.map((r) => `${r.name} (${whoFor(r, false)})`).join(', ')}.`}</Help>
                 </p>
             )}
         </div>
@@ -210,8 +214,11 @@ function Extras({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
         case 'server-room':
             return (
                 <div className="cut space-y-1 border border-dashed border-border p-3 text-sm [--cut:8px]">
-                    <p>
-                        <span className="font-display text-primary">{eb(SERVER_ROOM_BUDGET)}</span> to build the HQ's NET Architecture and security with Home Security 2045 (CP:R p.217). Nothing bought can be resold, and leftovers are lost.
+                    <p className="flex items-center gap-2">
+                        <span>
+                            <span className="font-display text-primary">{eb(SERVER_ROOM_BUDGET)}</span> for the HQ's NET Architecture
+                        </span>
+                        <Help>to build it and its security with Home Security 2045 (CP:R p.217). nothing bought can be resold, and leftovers are lost.</Help>
                     </p>
                     <ServerRoomNet crew={crew} budget={SERVER_ROOM_BUDGET} />
                 </div>
@@ -337,7 +344,7 @@ function Lockup({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
                         </p>
                     </div>
                     {keep && (
-                        <Button variant="ghost" size="sm" onClick={() => release.mutate(p.id)}>
+                        <Button variant="outline" size="sm" onClick={() => release.mutate(p.id)}>
                             Release
                         </Button>
                     )}
@@ -386,6 +393,7 @@ function Training({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Cr
                         variant="default"
                         size="sm"
                         label="Practice"
+                        disabled={!runnerId || !picked.length || practice.isPending}
                         title={`Practice ${picked.join(' and ') || '...'}?`}
                         description={`Spends a week (${WEEK_DT} DT) of ${runner?.handle ?? 'their'} downtime for +1 until the crew next earns IP from a gig. Practising again replaces it.`}
                         onConfirm={() => runnerId && picked.length && practice.mutate()}
@@ -426,15 +434,13 @@ function Studio({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                                         onConfirm={() => week.mutate(p.id)}
                                     />
                                 )}
-                                <Button variant="ghost" size="sm" onClick={() => end.mutate({ id: p.id, how: 'done' })}>
+                                <Button variant="outline" size="sm" onClick={() => end.mutate({ id: p.id, how: 'done' })}>
                                     Finished
                                 </Button>
-                                <Button variant="ghost" size="sm" onClick={() => end.mutate({ id: p.id, how: 'fumble' })}>
+                                <Button variant="outline" size="sm" onClick={() => end.mutate({ id: p.id, how: 'fumble' })}>
                                     Rolled a 1
                                 </Button>
-                                <Button variant="ghost" size="sm" onClick={() => end.mutate({ id: p.id, how: 'abandon' })}>
-                                    Abandon
-                                </Button>
+                                <ConfirmButton size="sm" label="Abandon" title={`Abandon "${p.name}"?`} description={`The ${p.weeks} week${p.weeks === 1 ? '' : 's'} on it are lost.`} onConfirm={() => end.mutate({ id: p.id, how: 'abandon' })} />
                             </div>
                         )}
                     </div>
