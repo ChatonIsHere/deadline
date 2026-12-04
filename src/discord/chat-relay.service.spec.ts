@@ -78,8 +78,8 @@ describe('ChatRelayService', () => {
             attachRelay: () => {},
             byThread: async (id: string) => (chat?.threadId === id ? chat : null),
             voice: async () => voice,
-            send: async (user: Me, _chatId: string, input: { asRunnerId: string; body: string }, opts: { discordMessageId?: string; stickers?: unknown[]; quiet?: boolean } = {}) => {
-                sent.push({ user: user.id, runner: input.asRunnerId, body: input.body, kept: opts.discordMessageId });
+            send: async (user: Me, _chatId: string, input: { asRunnerId: string; body: string; ooc?: boolean }, opts: { discordMessageId?: string; stickers?: unknown[]; quiet?: boolean } = {}) => {
+                sent.push({ user: user.id, runner: input.asRunnerId, body: input.body, kept: opts.discordMessageId, ...(input.ooc && { ooc: true }) });
                 lastOptions = opts;
                 return { id: 'm1' };
             },
@@ -96,6 +96,11 @@ describe('ChatRelayService', () => {
         await receive(message);
         assert.equal(message.deleted, true);
         assert.deepEqual(sent, [{ user: 'a', runner: 'vex', body: 'meet at the Afterlife', kept: undefined }]);
+    });
+
+    it('sends "((like this))" out of character, without the brackets', async () => {
+        await receive(typed('a', '((brb, dinner))'));
+        assert.deepEqual(sent, [{ user: 'a', runner: 'vex', body: 'brb, dinner', kept: undefined, ooc: true }]);
     });
 
     it('ignores the webhook’s own posts, bots and other threads', async () => {

@@ -180,6 +180,8 @@ Desktop has a tab on the right with the latest chats, and the chat for the page 
 
 **Cards**: the link button under the message box attaches a gig, runner or fixer (up to three). They show as cards on the web and as embeds in the thread, always as they are now: a gig as its `/gig` embed, a runner or fixer as what the web card shows (picture, name and a line or two, with the name linking to their page), not the whole profile. Running `/gig`, `/runner` or `/fixer` inside a chat's thread posts the card into the chat as the character you speak as there, so it's on the web too.
 
+**OOC**: the **OOC** button by the message box sends the next message as the player, out of character (typing `((like this))` or `/ooc like this` does too; in Discord, `/ooc` or `((like this))` in the thread). It's posted under the character, marked OOC and in grey italics (on Discord, the name says "(OOC)"), and can't carry money. On the web, OOC messages over a day old are tucked away behind a line saying how many there are; that line, or the speech-bubble button in the chat's header (or the side panel's), shows them again, on that device, for every chat. Discord's copies stay as they are.
+
 **Money**: in a direct chat, the banknote button (or `/dm pay` in the thread) sends eb with a note saying what it's for. See Banking. Money messages can't be deleted, and their amount can't change; the note can.
 
 **Closing**: a direct or group chat can be closed (the box icon in its header, or the X on its row). It's off that player's list until anyone says something there, or they reopen it from **Closed**. The thread is untouched.
@@ -309,6 +311,7 @@ Server, forum and roles live in the database and are set on **Settings**.
 | `/dm new to [as] [and...] [name]` | Opens your chat with a character, or starts a group, and links its thread (private) |
 | `/dm as as` | In a chat's thread: which of your characters speaks when you type there |
 | `/dm say as text` | In a chat's thread: one message as a different character |
+| `/ooc text` | In a chat's thread: one message as yourself, out of character (typing `((like this))` there does the same) |
 | `/dm add who`, `/dm leave [as]` | In a group chat's thread: bring someone in, or take one of your characters out |
 | `/dm pay amount for [account]` | In a direct chat's thread: send eb to the other character, from one of your character's accounts if they bank |
 

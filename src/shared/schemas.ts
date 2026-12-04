@@ -1478,6 +1478,8 @@ export const chatMessageInput = z
         cards: z.array(chatCardRef).max(MAX_CHAT_CARDS).default([]),
         /** Money sent with it. Direct chats only. */
         transfer: transferInput.nullable().default(null),
+        /** Out of character: the player talking, not the character. No money. */
+        ooc: z.boolean().optional(),
     })
     .refine((m) => m.body || m.imageIds.length || m.stickerIds.length || m.cards.length || m.transfer, 'Say something.');
 export type ChatMessageInput = z.infer<typeof chatMessageInput>;
@@ -1569,7 +1571,12 @@ export interface ChatMessageView {
     createdAt: number;
     editedAt: number | null;
     deleted: boolean;
+    /** Out of character: the player talking. The web hides these once they're a day old, until you ask to see them (OOC_HIDE_MS). */
+    ooc: boolean;
 }
+
+/** OOC messages older than this are tucked away on the web. */
+export const OOC_HIDE_MS = 24 * 60 * 60_000;
 
 /** Money sent in a chat. Which accounts isn't said, only whether the money moved on each side. */
 export interface ChatTransferView {

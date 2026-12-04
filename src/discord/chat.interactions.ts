@@ -14,6 +14,7 @@ import {
     type ModalContext,
     ModalParam,
     Options,
+    SlashCommand,
     type SlashCommandContext,
     StringOption,
     Subcommand,
@@ -22,7 +23,7 @@ import { BankService, eb } from '../bank/bank.service';
 import { CacheService } from '../cache/cache.service';
 import { type Actor, ChatsService, senderHandle, speakable } from '../chats/chats.service';
 import { config } from '../config';
-import { decodeText } from '../shared/chat-text';
+import { decodeText, oocText } from '../shared/chat-text';
 import { MAX_BANK_AMOUNT, MAX_BANK_NOTE, MAX_CHAT_NAME, MAX_MESSAGE } from '../shared/schemas';
 import { isUuid } from '../shared/slug';
 import { ChatRelayService, type Pending, pendingKey } from './chat-relay.service';
@@ -121,6 +122,11 @@ class SayOptions {
     @StringOption({ name: 'as', description: 'Which character says it', required: true, autocomplete: true })
     as: string;
     @StringOption({ name: 'text', description: 'What they say', required: true, max_length: MAX_MESSAGE })
+    text: string;
+}
+
+class OocOptions {
+    @StringOption({ name: 'text', description: 'What you say, as yourself', required: true, max_length: MAX_MESSAGE })
     text: string;
 }
 
@@ -329,6 +335,38 @@ export class ChatInteractions {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         try {
             await interaction.editReply(lineMessage(voice.chat(await action())));
+        } catch (err) {
+            await interaction.editReply(lineMessage(explain(err, this.logger)));
+        }
+    }
+}
+
+/**
+ * /ooc in a chat's thread: one message from the player, out of character. Typing "((like this))"
+ * in the thread does the same. It goes under the character they speak as there (or their first),
+ * marked OOC, and the web tucks it away after a day.
+ */
+@Injectable()
+export class OocCommand {
+    private readonly logger = new Logger(OocCommand.name);
+
+    constructor(
+        private readonly chats: ChatsService,
+        private readonly relay: ChatRelayService,
+    ) {}
+
+    @SlashCommand({ name: 'ooc', description: "Say something out of character in this chat's thread" })
+    async ooc(@Context() [interaction]: SlashCommandContext, @Options() { text }: OocOptions) {
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+        try {
+            const chat = interaction.channel?.isThread() ? await this.chats.byThread(interaction.channelId) : null;
+            if (!chat) throw new HttpException("use this in a chat's thread.", 400);
+            const user = await this.relay.actor(interaction.user.id);
+            const as = (await speaker(this.chats, user, chat)) ?? speakable(user, chat)[0];
+            if (!as) throw new HttpException("you can't speak in this chat.", 403);
+            const words = oocText(text) ?? text;
+            await this.chats.send(user, chat.id, { asRunnerId: as.id, body: await this.relay.fromDiscord(chat, words.trim()), imageIds: [], stickerIds: [], ooc: true });
+            await interaction.editReply(lineMessage(voice.chat('sent, out of character.')));
         } catch (err) {
             await interaction.editReply(lineMessage(explain(err, this.logger)));
         }

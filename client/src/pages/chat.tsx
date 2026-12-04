@@ -1,8 +1,8 @@
-import { type ChatEmoji, type ChatSticker, decodeText, encodeText, stickerUrl } from '@shared/chat-text';
+import { type ChatEmoji, type ChatSticker, decodeText, encodeText, oocText, stickerUrl } from '@shared/chat-text';
 import type { ChatMessageView, ChatRunner, ChatSummary, TypingEvent } from '@shared/schemas';
 import { MAX_BANK_NOTE, MAX_CHAT_CARDS, MAX_CHAT_IMAGES, MAX_CHAT_NAME, MAX_MESSAGE } from '@shared/schemas';
 import { useQueryClient } from '@tanstack/react-query';
-import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, BellOff, ImagePlus, Link2, type LucideIcon, Pencil, Plus, RotateCw, SendHorizontal, Smile, Trash2, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, BellOff, ImagePlus, Link2, type LucideIcon, MessageSquareDashed, MessageSquareText, Pencil, Plus, RotateCw, SendHorizontal, Smile, Trash2, Users, X } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { createContext, type KeyboardEvent, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -24,6 +24,7 @@ import { useMediaQuery, usePhone, useVisualViewport } from '@/lib/media';
 import { useOffline } from '@/lib/offline';
 import { discard, type QueuedMessage, retry, sendMessage, useQueued } from '@/lib/outbox';
 import { enablePush, needsHomeScreen, pushState } from '@/lib/push';
+import { isOldOoc, setShowOoc, useMinute, useShowOoc } from '@/lib/ooc';
 import { cn } from '@/lib/utils';
 import { shortTime } from '@/pages/messages';
 
@@ -145,6 +146,23 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
         void fetchNextPage();
     };
 
+    // OOC messages over a day old are tucked away, a line for each run of them, unless you've asked to see them
+    const showOoc = useShowOoc();
+    const now = useMinute();
+    const shown = useMemo(() => {
+        const rows: ({ kind: 'message'; message: ChatMessageView } | { kind: 'tucked'; first: string; count: number })[] = [];
+        for (const m of messages) {
+            if (showOoc || !isOldOoc(m, now)) {
+                rows.push({ kind: 'message', message: m });
+                continue;
+            }
+            const last = rows.at(-1);
+            if (last?.kind === 'tucked') last.count++;
+            else rows.push({ kind: 'tucked', first: m.id, count: 1 });
+        }
+        return rows;
+    }, [messages, showOoc, now]);
+
     const typingNames = Object.entries(typing)
         .filter(([, t]) => t.until > Date.now())
         .map(([, t]) => t.handle);
@@ -171,9 +189,22 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
                 {isPending && <Loading>decrypting...</Loading>}
                 {!isPending && !messages.length && <Say className="text-center">no messages yet. say something.</Say>}
                 <ol className="chat-log space-y-0.5">
-                    {messages.map((m, i) => {
-                        const prev = messages[i - 1];
-                        const grouped = !!prev && prev.runner.id === m.runner.id && m.createdAt - prev.createdAt < GROUP_MS;
+                    {shown.map((row, i) => {
+                        if (row.kind === 'tucked') {
+                            return (
+                                <li key={`tucked-${row.first}`}>
+                                    <button type="button" onClick={() => setShowOoc(true)} className="my-1 flex w-full cursor-pointer items-center gap-2 px-1 text-xs text-muted-foreground hover:text-foreground">
+                                        <span className="h-px flex-1 border-t border-dashed border-border" />
+                                        {row.count} OOC message{row.count === 1 ? '' : 's'} tucked away · show
+                                        <span className="h-px flex-1 border-t border-dashed border-border" />
+                                    </button>
+                                </li>
+                            );
+                        }
+                        const m = row.message;
+                        const above = shown[i - 1];
+                        const prev = above?.kind === 'message' ? above.message : undefined;
+                        const grouped = !!prev && prev.runner.id === m.runner.id && prev.ooc === m.ooc && m.createdAt - prev.createdAt < GROUP_MS;
                         const newDay = !prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString();
                         return (
                             <li key={m.id}>
@@ -297,6 +328,7 @@ function ChatHeader({ chat, back }: { chat: ChatSummary; back: string }) {
                 </p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
+                <OocToggle />
                 {!chat.archived && !chat.overseen && <NotifyToggle chat={chat} />}
                 {chat.discordUrl && (
                     <Button asChild variant="ghost" size="icon" title="Open in Discord" aria-label="Open in Discord">
@@ -314,6 +346,24 @@ function ChatHeader({ chat, back }: { chat: ChatSummary; back: string }) {
             </div>
             <PeopleDialog chat={chat} open={people} onOpenChange={setPeople} />
         </div>
+    );
+}
+
+/** Shows or tucks away OOC messages more than a day old, in every chat (this device). */
+export function OocToggle({ className }: { className?: string }) {
+    const on = useShowOoc();
+    return (
+        <Button
+            variant="ghost"
+            size="icon"
+            className={className}
+            onClick={() => setShowOoc(!on)}
+            title={on ? 'Tuck away OOC messages over a day old' : 'Show OOC messages over a day old'}
+            aria-label={on ? 'Tuck away old OOC messages' : 'Show old OOC messages'}
+            aria-pressed={on}
+        >
+            {on ? <MessageSquareText className="size-4" /> : <MessageSquareDashed className="size-4" />}
+        </Button>
     );
 }
 
@@ -522,7 +572,7 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
     };
 
     return (
-        <div className={cn('group relative flex gap-3 px-1 hover:bg-muted/40', grouped ? 'py-0.5' : 'mt-2 pt-1.5 pb-0.5')}>
+        <div className={cn('group relative flex gap-3 px-1 hover:bg-muted/40', grouped ? 'py-0.5' : 'mt-2 pt-1.5 pb-0.5', m.ooc && 'text-muted-foreground italic')}>
             <div className="w-9 shrink-0">
                 {!grouped &&
                     (m.system ? (
@@ -542,6 +592,11 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
                             <Link to={profilePath(who)} className={cn('font-display font-semibold hover:underline', mine ? 'text-primary' : 'text-accent')}>
                                 {m.runner.handle}
                             </Link>
+                        )}
+                        {m.ooc && (
+                            <Badge variant="muted" title="Out of character: the player talking. Tucked away after a day.">
+                                OOC
+                            </Badge>
                         )}
                         <span className="text-xs text-muted-foreground" title={new Date(m.createdAt).toLocaleString()}>
                             {shortTime(m.createdAt)}
@@ -705,6 +760,9 @@ function Composer({ chat }: { chat: ChatSummary }) {
             // Storage full or blocked: the draft just isn't kept
         }
     }, [draftKey, body]);
+    // The next message only: the player talking, out of character. "((like this))" or "/ooc like this" does it too.
+    const [ooc, setOoc] = useState(false);
+    const typedOoc = oocText(body);
     const [images, setImages] = useState<{ id: string; preview: string }[]>([]);
     const [sticker, setSticker] = useState<ChatSticker | null>(null);
     const [cards, setCards] = useState<PickedCard[]>([]);
@@ -769,13 +827,14 @@ function Composer({ chat }: { chat: ChatSummary }) {
     /** Shows at once and goes in the background, or when the link is back (lib/outbox.ts). */
     const send = () => {
         const text = body.trim();
-        if ((!text && !images.length && !sticker && !cards.length) || uploading || !speaking) return;
+        if (((typedOoc ?? text) === '' && !images.length && !sticker && !cards.length) || uploading || !speaking) return;
         sendMessage(queryClient, {
             userId: me.id,
             chatId: chat.id,
             payload: {
                 asRunnerId: speaking,
-                body: encodeText(text, chat.members, expressions?.emojis),
+                body: encodeText(typedOoc ?? text, chat.members, expressions?.emojis),
+                ooc: ooc || typedOoc !== null,
                 imageIds: images.map((i) => i.id),
                 stickerIds: sticker ? [sticker.id] : [],
                 cards: cards.map(({ kind, id }) => ({ kind, id })),
@@ -784,6 +843,7 @@ function Composer({ chat }: { chat: ChatSummary }) {
             cardLabels: cards.map((c) => `${c.kind}: ${c.label}`),
         });
         setBody('');
+        setOoc(false);
         setImages([]);
         setSticker(null);
         setCards([]);
@@ -921,7 +981,7 @@ function Composer({ chat }: { chat: ChatSummary }) {
                     rows={1}
                     value={body}
                     maxLength={MAX_MESSAGE}
-                    placeholder={`Message as ${options.find((o) => o.id === speaking)?.handle ?? '...'}`}
+                    placeholder={ooc ? 'Out of character, as yourself' : `Message as ${options.find((o) => o.id === speaking)?.handle ?? '...'}`}
                     onChange={(e) => {
                         setBody(e.target.value);
                         setCaret(e.target.selectionStart);
@@ -934,8 +994,24 @@ function Composer({ chat }: { chat: ChatSummary }) {
                     onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
                     onBlur={() => setDismissed(at?.start ?? null)}
                     onFocus={() => setDismissed(null)}
-                    className="cut max-h-50 min-h-9 w-full resize-none border-b-3 border-input bg-muted px-3 py-2 text-sm outline-none [--cut:8px] placeholder:text-muted-foreground focus:border-primary"
+                    className={cn(
+                        'cut max-h-50 min-h-9 w-full resize-none border-b-3 border-input bg-muted px-3 py-2 text-sm outline-none [--cut:8px] placeholder:text-muted-foreground focus:border-primary',
+                        (ooc || typedOoc !== null) && 'border-dashed border-accent italic focus:border-accent',
+                    )}
                 />
+                <Button
+                    variant={ooc ? 'default' : 'ghost'}
+                    size="sm"
+                    className={cn('mb-0.5 h-8 shrink-0 px-2 font-display text-xs tracking-wider', !ooc && 'text-muted-foreground')}
+                    aria-pressed={ooc}
+                    title={ooc ? 'Back in character' : 'Send the next message out of character (or type ((like this)))'}
+                    onClick={() => {
+                        setOoc((on) => !on);
+                        box.current?.focus();
+                    }}
+                >
+                    OOC
+                </Button>
                 <Button size="icon" className="mb-0.5 shrink-0" aria-label="Send" title="Send (Enter)" disabled={uploading > 0 || (!body.trim() && !images.length && !sticker && !cards.length)} onClick={send}>
                     <SendHorizontal className="size-4" />
                 </Button>

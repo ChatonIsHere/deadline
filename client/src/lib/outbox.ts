@@ -22,7 +22,7 @@ export interface QueuedMessage {
     userId: string;
     chatId: string;
     /** What goes to the server, as the composer would have sent it */
-    payload: { asRunnerId: string; body: string; imageIds: string[]; stickerIds: string[]; cards: { kind: string; id: string }[] };
+    payload: { asRunnerId: string; body: string; imageIds: string[]; stickerIds: string[]; cards: { kind: string; id: string }[]; ooc?: boolean };
     /** For showing it while it waits */
     stickers: ChatSticker[];
     cardLabels: string[];

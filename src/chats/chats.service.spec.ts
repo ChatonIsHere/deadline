@@ -264,6 +264,18 @@ describe('ChatsService', () => {
             assert.deepEqual((await chats.notifying(b)).map((n) => n.id), [chat.id]);
         });
 
+        it('sends OOC messages, marked in the list and the push, never with money', async () => {
+            const chat = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b], name: null });
+            await chats.setNotify(b, chat.id, true);
+            const sent = await chats.send(a, chat.id, { asRunnerId: ids.a, body: 'brb', imageIds: [], stickerIds: [], ooc: true });
+            assert.equal(sent.ooc, true);
+            await settle();
+            assert.equal(pushed[0].payload.body, 'a (OOC): brb');
+            assert.equal((await chats.get(b, chat.id)).last?.handle, 'a (OOC)');
+            assert.equal((await chats.messages(b, chat.id)).messages[0].ooc, true);
+            await assert.rejects(chats.send(a, chat.id, { asRunnerId: ids.a, body: '', imageIds: [], stickerIds: [], ooc: true, transfer: { amount: 5, note: 'x', fromAccountId: null } }), /OOC/);
+        });
+
         it("says which of a player's characters a direct chat is with, when they've more than one", async () => {
             await addRunner('b', 'b2');
             const toB = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b], name: null });

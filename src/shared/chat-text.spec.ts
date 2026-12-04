@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { boardLinks, decodeText, encodeText, mentionedIds, mentionToken, stickerUrl, STICKER_FORMAT } from './chat-text';
+import { boardLinks, decodeText, encodeText, mentionedIds, mentionToken, oocText, stickerUrl, STICKER_FORMAT } from './chat-text';
 
 const ROOK = '11111111-1111-4111-8111-111111111111';
 const HANDS = '22222222-2222-4222-8222-222222222222';
@@ -52,5 +52,17 @@ describe('stickerUrl', () => {
     it('has none for Lottie stickers', () => {
         assert.equal(stickerUrl({ id: '1', format: STICKER_FORMAT.lottie }), null);
         assert.match(stickerUrl({ id: '1', format: STICKER_FORMAT.gif })!, /1\.gif/);
+    });
+});
+
+describe('oocText', () => {
+    it('takes "((like this))" and "/ooc like this" as out of character, and anything else as in character', () => {
+        assert.equal(oocText('((brb))'), 'brb');
+        assert.equal(oocText('  (( back in 5 ))  '), 'back in 5');
+        assert.equal(oocText('/ooc who has the dice?'), 'who has the dice?');
+        assert.equal(oocText('/OOC\nline two'), 'line two');
+        assert.equal(oocText('(( one )) and (( two ))'), null);
+        assert.equal(oocText('/oocish'), null);
+        assert.equal(oocText('meet me (at the bar)'), null);
     });
 });

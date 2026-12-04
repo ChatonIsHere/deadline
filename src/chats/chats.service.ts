@@ -62,7 +62,8 @@ export const DEADLINE_SENDER = { id: 'deadline', slug: '', handle: 'DEADLINE', i
 export const DEADLINE_USER = 'deadline';
 
 /** Who sent a message, by name: their character, or DEADLINE. */
-export const senderHandle = (m: { runner: Pick<Runner, 'handle'> | null }) => m.runner?.handle ?? DEADLINE_SENDER.handle;
+/** Who a message is from, by name: the character, "(OOC)" when it's their player talking. */
+export const senderHandle = (m: { runner: Pick<Runner, 'handle'> | null; ooc?: boolean }) => `${m.runner?.handle ?? DEADLINE_SENDER.handle}${m.ooc ? ' (OOC)' : ''}`;
 
 /**
  * What the Discord side does when a chat changes. ChatRelayService registers itself here, so
@@ -156,6 +157,7 @@ export const toMessageView = (m: MessageRow): ChatMessageView => ({
     createdAt: m.createdAt.getTime(),
     editedAt: m.editedAt?.getTime() ?? null,
     deleted: !!m.deletedAt,
+    ooc: m.ooc,
 });
 
 /** A message row's stickers. */
@@ -368,6 +370,7 @@ export class ChatsService {
         const transfer = input.transfer ?? null;
         const money = input.money ?? null;
         if (!input.body && !input.imageIds.length && !stickers.length && !cards.length && !transfer && !money) throw new BadRequestException('Say something.');
+        if (input.ooc && (transfer || money)) throw new BadRequestException("Money can't go in an OOC message.");
         const as = speakable(user, chat).find((r) => r.id === input.asRunnerId);
         if (!as) throw new ForbiddenException(isReadOnly(chat) ? 'This chat is read-only.' : "You can't speak as that character here.");
         const imageIds = [...new Set(input.imageIds)];
@@ -403,6 +406,7 @@ export class ChatsService {
                     cards: cards as unknown as Prisma.InputJsonValue,
                     money: (money ?? undefined) as unknown as Prisma.InputJsonValue | undefined,
                     discordMessageId,
+                    ooc: input.ooc ?? false,
                     createdAt: sentAt,
                     images: { create: imageIds.map((imageId, position) => ({ imageId, position })) },
                 },
@@ -852,7 +856,7 @@ export class ChatsService {
             this.prisma.$queryRaw<
                 { chat_id: string; handle: string; body: string; stickers: Prisma.JsonValue; cards: Prisma.JsonValue; money: Prisma.JsonValue | null; deleted_at: Date | null; created_at: Date; images: number; amount: number | null; note: string | null }[]
             >`
-                SELECT DISTINCT ON (m.chat_id) m.chat_id, COALESCE(r.handle, ${DEADLINE_SENDER.handle}) AS handle, m.body, m.stickers, m.cards, m.money, m.deleted_at, m.created_at, t.amount, t.note,
+                SELECT DISTINCT ON (m.chat_id) m.chat_id, COALESCE(r.handle, ${DEADLINE_SENDER.handle}) || CASE WHEN m.ooc THEN ' (OOC)' ELSE '' END AS handle, m.body, m.stickers, m.cards, m.money, m.deleted_at, m.created_at, t.amount, t.note,
                     (SELECT count(*)::int FROM chat_message_images i WHERE i.message_id = m.id) AS images
                 FROM chat_messages m LEFT JOIN runners r ON r.id = m.runner_id LEFT JOIN bank_transfers t ON t.chat_message_id = m.id
                 WHERE m.chat_id = ANY(${ids}::uuid[])

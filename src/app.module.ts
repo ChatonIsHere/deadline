@@ -32,7 +32,7 @@ import { StorageService } from './storage/storage.service';
 import { EmojiService } from './discord/emoji.service';
 import { BotProfileService } from './discord/bot-profile.service';
 import { CardEmbeds } from './discord/card-embeds.service';
-import { ChatInteractions } from './discord/chat.interactions';
+import { ChatInteractions, OocCommand } from './discord/chat.interactions';
 import { ChatRelayService } from './discord/chat-relay.service';
 import { Commands } from './discord/commands';
 import { botIntents } from './discord/intents';
@@ -111,6 +111,7 @@ import { NewsService } from './news/news.service';
         CardEmbeds,
         ChatRelayService,
         ChatInteractions,
+        OocCommand,
         NewsService,
     ],
 })

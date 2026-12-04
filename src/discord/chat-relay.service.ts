@@ -25,7 +25,7 @@ import { LibraryService } from '../library/library.service';
 import { LinkPreviewService } from '../link-preview/link-preview.service';
 import { LiveService } from '../live/live.service';
 import { SettingsService } from '../settings/settings.service';
-import { boardLinks, type ChatSticker, encodeText, MENTION_RE, mentionToken, stickerUrl } from '../shared/chat-text';
+import { boardLinks, type ChatSticker, encodeText, MENTION_RE, mentionToken, oocText, stickerUrl } from '../shared/chat-text';
 import { MAX_UPLOAD, plainFile, thumbFile } from '../shared/images';
 import { type ChatExpressions, type ChatLinkCard, MAX_MESSAGE, type Me, type TypingEvent } from '../shared/schemas';
 import { SITE } from './colours';
@@ -51,6 +51,7 @@ export interface Pending {
     body: string;
     imageIds: string[];
     stickers?: ChatSticker[];
+    ooc?: boolean;
 }
 export const pendingKey = (token: string) => `chat-pending:${token}`;
 
@@ -421,10 +422,12 @@ export class ChatRelayService implements ChatRelay {
             if (id) imageIds.push(id);
         }
         const notes = others.map((a) => `📎 ${a.name}`);
-        const body = [await this.fromDiscord(chat, message.content), ...notes].filter(Boolean).join('\n').slice(0, MAX_MESSAGE);
+        // "((like this))": the player talking, out of character
+        const ooc = oocText(message.content);
+        const body = [await this.fromDiscord(chat, ooc ?? message.content), ...notes].filter(Boolean).join('\n').slice(0, MAX_MESSAGE);
         const stickers: ChatSticker[] = [...(message.stickers?.values() ?? [])].map((s) => ({ id: s.id, name: s.name, format: s.format }));
         if (!body && !imageIds.length && !stickers.length) return;
-        const sending = { body, imageIds, stickers, kept: keep ? message.id : undefined, sentAt };
+        const sending = { body, imageIds, stickers, kept: keep ? message.id : undefined, sentAt, ooc: ooc !== null };
 
         const voice = await this.chats.voice(chat.id, user.id);
         const runnerId = options.length === 1 ? options[0].id : options.find((r) => r.id === voice)?.id;
@@ -434,7 +437,7 @@ export class ChatRelayService implements ChatRelay {
             // Held until they pick who's speaking. Messages kept for their files go in as their first character.
             if (keep || sentAt) return this.sendFrom(user, chat.id, options[0].id, sending);
             const token = randomUUID();
-            await this.cache.set(pendingKey(token), { chatId: chat.id, userId: user.id, body, imageIds, stickers } satisfies Pending, PENDING_SECONDS);
+            await this.cache.set(pendingKey(token), { chatId: chat.id, userId: user.id, body, imageIds, stickers, ...(ooc !== null && { ooc: true }) } satisfies Pending, PENDING_SECONDS);
             await this.prompt(message.channel as AnyThreadChannel, user.id, token, options);
             return;
         }
@@ -445,11 +448,11 @@ export class ChatRelayService implements ChatRelay {
      * Sends from the thread as a character. With `kept`, the player's own message stays as the
      * Discord copy. Whoever it mentions was pinged by the player's own message, so not again.
      */
-    async sendFrom(user: Actor, chatId: string, runnerId: string, m: { body: string; imageIds: string[]; stickers?: ChatSticker[]; kept?: string; sentAt?: Date }) {
+    async sendFrom(user: Actor, chatId: string, runnerId: string, m: { body: string; imageIds: string[]; stickers?: ChatSticker[]; kept?: string; sentAt?: Date; ooc?: boolean }) {
         return this.chats.send(
             user,
             chatId,
-            { asRunnerId: runnerId, body: m.body, imageIds: m.imageIds, stickerIds: [] },
+            { asRunnerId: runnerId, body: m.body, imageIds: m.imageIds, stickerIds: [], ooc: m.ooc },
             { discordMessageId: m.kept, sentAt: m.sentAt, stickers: m.stickers, quiet: true },
         );
     }

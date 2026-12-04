@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { closeChatFlyout, useChatFlyout } from '@/lib/chat-flyout';
 import { useChat } from '@/lib/api';
 import { useMediaQuery } from '@/lib/media';
-import { MiniChatView } from '@/pages/chat';
+import { MiniChatView, OocToggle } from '@/pages/chat';
 
 /** Pop-ups a chat opens outside its panel (menus, the emoji picker, dialogs) and toasts: clicks in them aren't clicks away. */
 const LAYERS = '[data-radix-popper-content-wrapper], [role="dialog"], [role="alertdialog"], [data-sonner-toaster]';
@@ -67,6 +67,7 @@ function Panel({ id }: { id: string }) {
                 {chat && <ChatIcon chat={chat} />}
                 <span className="min-w-0 flex-1 truncate font-display text-sm tracking-wider text-primary">{title}</span>
                 {chat && <ChatAs chat={chat} className="max-w-[40%]" />}
+                <OocToggle />
                 <Button asChild variant="ghost" size="icon">
                     <Link to={chatPath(id)} aria-label={`Open ${title} on the Messages page`} title="Open on the Messages page">
                         <Maximize2 className="size-4" />

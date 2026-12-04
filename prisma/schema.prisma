@@ -1052,6 +1052,8 @@ model ChatMessage {
   deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
   /// The webhook's copy in the chat's thread
   discordMessageId String?   @unique @map("discord_message_id")
+  /// Out of character: the player talking, not their character. The web tucks these away after a day.
+  ooc              Boolean   @default(false)
 
   chat     Chat               @relation(fields: [chatId], references: [id], onDelete: Cascade)
   runner   Runner?            @relation(fields: [runnerId], references: [id], onDelete: Cascade)

@@ -72,3 +72,15 @@ export function boardLinks(body: string, boardUrl: string, max = 3): string[] {
     const re = new RegExp(`${base}(/(?:runners|fixers|crews|gigs)/[\\w%-]+)(?![\\w%/-])`, 'gi');
     return [...new Set([...body.matchAll(re)].map((m) => m[1]))].slice(0, max);
 }
+
+/**
+ * Out-of-character text as people type it, in Discord or on the web: "((like this))" or
+ * "/ooc like this". The words without the marks, or null when it's in character.
+ */
+export function oocText(text: string): string | null {
+    // One pair around the lot: "((a)) and ((b))" is in character
+    const wrapped = /^\s*\(\(((?:(?!\)\))[\s\S])*)\)\)\s*$/.exec(text);
+    if (wrapped) return wrapped[1].trim();
+    const command = /^\s*\/ooc(?:\s+([\s\S]*))?$/i.exec(text);
+    return command ? (command[1] ?? '').trim() : null;
+}
