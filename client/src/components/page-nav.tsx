@@ -1,0 +1,90 @@
+import type { ReactNode } from 'react';
+import { Link, NavLink } from 'react-router';
+import { cn } from '@/lib/utils';
+
+export interface PageNavItem {
+    to: string;
+    label: string;
+    /** Beside the label, smaller: what's there ("1,200eb", "3") */
+    extra?: ReactNode;
+    /** Blue count: what's waiting on you there, one line each */
+    waiting?: string[];
+    /** Whether it's the open tab. Left out, it's open when the address is exactly `to`. */
+    active?: boolean;
+}
+
+const tabClass = (active: boolean) =>
+    cn('relative flex shrink-0 items-baseline gap-1.5 border-b-3 px-3 py-2 font-display text-sm tracking-wider uppercase hover:text-foreground', active ? 'border-primary text-primary' : 'border-transparent text-muted-foreground');
+
+/**
+ * A page's tabs as links, the first thing on the page, pinned to the top as it scrolls (a
+ * runner's pages, a crew's). It has to be a child of the page itself, not of a smaller box, or it
+ * only stays pinned while that box is on screen.
+ */
+export function PageNav({ label, items, className }: { label: string; items: PageNavItem[]; className?: string }) {
+    return (
+        // Bottom line as an inset shadow so the tabs sit on it without hanging over (which made a scrollbar).
+        // Out to the page's edges, over a solid background, so what scrolls under it doesn't show through.
+        <nav aria-label={label} className={cn('sticky top-0 z-20 -mx-4 flex gap-1 overflow-x-auto overflow-y-hidden bg-background px-4 shadow-[inset_0_-2px_0_var(--color-border)] [scrollbar-width:none] md:-mx-8 md:px-8', className)}>
+            {items.map((t) => {
+                const inner = (
+                    <>
+                        {t.label}
+                        {t.extra !== undefined && t.extra !== null && <span className="text-xs tracking-normal normal-case opacity-70">{t.extra}</span>}
+                        {/* Blue: something there is waiting on you */}
+                        {!!t.waiting?.length && (
+                            <span className="cut grid h-4 min-w-4 self-center place-items-center bg-accent px-1 font-display text-[10px] leading-none tracking-normal text-accent-foreground [--cut:3px]" title={t.waiting.join('\n')}>
+                                {t.waiting.length}
+                                <span className="sr-only"> waiting on you</span>
+                            </span>
+                        )}
+                    </>
+                );
+                return t.active === undefined ? (
+                    <NavLink key={t.to} to={t.to} end className={({ isActive }) => tabClass(isActive)}>
+                        {inner}
+                    </NavLink>
+                ) : (
+                    <Link key={t.to} to={t.to} aria-current={t.active ? 'page' : undefined} className={tabClass(t.active)}>
+                        {inner}
+                    </Link>
+                );
+            })}
+        </nav>
+    );
+}
+
+/** Under the tabs, on every page but the main one: who or what it is (back to the main page), what this page is, and anything on the right. */
+export function PageHeader({ to, picture, label, mark, name, aside }: { to: string; picture: ReactNode; label: string; mark?: ReactNode; name: string; aside?: ReactNode }) {
+    return (
+        <div className="flex flex-wrap items-end justify-between gap-4">
+            <Link to={to} className="group flex w-fit items-center gap-3">
+                {picture}
+                <div>
+                    <p className="flex items-center gap-1.5 text-xs tracking-widest text-muted-foreground">
+                        // {label}
+                        {mark}
+                    </p>
+                    <h1 className="text-2xl text-primary group-hover:underline">{name}</h1>
+                </div>
+            </Link>
+            {aside}
+        </div>
+    );
+}
+
+/**
+ * A page with tabs: the tabs pinned to the top, and the page under them. Desktop: the page fills
+ * the height so the tabs start at the top, and what's under them sits in the middle of the rest
+ * (taller pages start under the tabs). Without `nav`, just the page.
+ */
+export function PageFrame({ nav, gap = 'gap-5', children }: { nav: ReactNode; gap?: 'gap-5' | 'gap-6'; children: ReactNode }) {
+    // No tabs: the page as it is, centred by the layout like any other
+    if (!nav) return <div className={cn('flex flex-col', gap)}>{children}</div>;
+    return (
+        <div className={cn('flex flex-col xl:flex-1', gap)}>
+            {nav}
+            <div className={cn('flex flex-col xl:my-auto', gap)}>{children}</div>
+        </div>
+    );
+}

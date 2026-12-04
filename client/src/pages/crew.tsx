@@ -2,7 +2,7 @@ import { canManageCrew, canSeeInventory, isFounderRank } from '@shared/permissio
 import type { CrewView, RunnerCard } from '@shared/schemas';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { ChatLink } from '@/components/chat';
 import { ConfirmButton, Icon, Live, liveKey, Loading, Say } from '@/components/common';
 import { RoleIcon, RunnerAvatar, RunnerChip, RunnerTile } from '@/components/runner';
@@ -14,13 +14,12 @@ import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { TagInput } from '@/components/ui/tag-input';
 import { api, useAction, useCrew, useCrewHq, useFixers, useRunners, useUser } from '@/lib/api';
-import { cn } from '@/lib/utils';
 import { CrewInventory } from '@/components/crew-inventory';
 import { Homes, Vehicles } from '@/components/crew-hq/homes-vehicles';
 import { hqUrl, IMPROVEMENT_TABS, ImprovementTab, Improvements } from '@/components/crew-hq/improvements';
-import { CrewMoneyCard, FundCard, HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
+import { CrewMoneyCard, eb, FundCard, HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
 import { NetList } from '@/components/net/net-list';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { PageFrame, PageHeader, PageNav } from '@/components/page-nav';
 import { HqCard } from '@/components/crew-hq/hq-ip';
 import { GigList } from '@/pages/runner';
 import { useDraft } from '@/lib/unsaved';
@@ -68,83 +67,94 @@ export function Crew() {
         return !!have && t.shown(have) && able;
     });
     const onHq = /\/hq(\/|$)/.test(pathname);
+    // Only the crew's players (and admins) have the HQ's pages
+    if (onHq && !inside) return <Navigate to={`/crews/${crew.slug}`} replace />;
     const known = !!hq && (HQ_TABS.includes(tabParam ?? '') || extraTabs.some((t) => t.path === tabParam));
-    const tab = !onHq ? 'members' : tabParam && known ? tabParam : 'overview';
-    const go = (t: string) => navigate(t === 'members' ? `/crews/${crew.slug}` : hqUrl(crew, t === 'overview' ? undefined : t), { replace: true });
-    // Beside the record sheet for the crew, stacked; on its own for everyone else
+    const tab = !onHq ? 'members' : !hq ? (tabParam ?? 'overview') : tabParam && known ? tabParam : 'overview';
+    // Beside the record sheet for the crew, stacked; in the side column for everyone else
     const ipCard = (stacked = false) => (
         <Live value={[crew.hqIp, crew.hqLog.length]}>
             <HqCard crew={crew} url={url} canSpend={canManage} canAdd={me.isAdmin} stacked={stacked} />
         </Live>
     );
+    const at = (t: string) => hqUrl(crew, t === 'overview' ? undefined : t);
+    // The crew's players (and admins): Members, then the HQ and its pages, pinned to the top like a runner's tabs
+    const nav = inside && (
+        <PageNav
+            label={`${crew.name}'s pages`}
+            items={[
+                { to: `/crews/${crew.slug}`, label: 'Members', extra: crew.members.length, active: tab === 'members' },
+                { to: at('overview'), label: 'HQ', extra: hq ? eb(hq.fund.balance) : undefined, waiting: hq && !hq.rentPaid && canManage ? [`rent due: ${eb(hq.rent.due)}`] : undefined, active: tab === 'overview' },
+                ...(hq
+                    ? [
+                          { to: at('improvements'), label: 'Improvements', extra: hq.improvements.length, active: tab === 'improvements' },
+                          { to: at('living'), label: 'Living and vehicles', active: tab === 'living' },
+                          { to: at('inventory'), label: 'Inventory', active: tab === 'inventory' },
+                          ...extraTabs.map((t) => ({ to: at(t.path), label: t.label, extra: t.key === 'lockup' ? hq.prisoners.length : undefined, active: tab === t.path })),
+                          { to: at('net'), label: 'NET', active: tab === 'net' },
+                      ]
+                    : []),
+            ]}
+        />
+    );
+    const logo = crew.imageId ? (
+        <RunnerAvatar runner={{ handle: crew.name, imageId: crew.imageId }} large className="size-12 text-xl [--cut:6px]" />
+    ) : (
+        <span className="cut grid size-12 shrink-0 place-items-center bg-muted [--cut:6px]">
+            <Icon name="crew" className="size-6" />
+        </span>
+    );
+    const label = HQ_LABELS[tab] ?? extraTabs.find((t) => t.path === tab)?.label.toUpperCase() ?? 'HQ';
 
     return (
-        <Tabs value={tab} onValueChange={go} className="space-y-5">
-            {/* At the top of the page like a runner's tabs, pinned there however far it scrolls. Out to the
-                page's edges over a solid background, so what scrolls under it doesn't show through. */}
-            <TabsList className="sticky top-0 z-20 -mx-4 mb-0 bg-background px-4 md:-mx-8 md:px-8">
-                <TabsTrigger value="members">
-                    Members <span className="text-xs opacity-60">{crew.members.length}</span>
-                </TabsTrigger>
-                <TabsTrigger value="overview">HQ</TabsTrigger>
-                {inside && hq && (
-                    <>
-                        <TabsTrigger value="improvements">
-                            Improvements <span className="text-xs opacity-60">{hq.improvements.length}</span>
-                        </TabsTrigger>
-                        <TabsTrigger value="living">Living and vehicles</TabsTrigger>
-                        <TabsTrigger value="inventory">Inventory</TabsTrigger>
-                        {extraTabs.map((t) => (
-                            <TabsTrigger key={t.key} value={t.path}>
-                                {t.label}
-                                {t.key === 'lockup' && <span className="text-xs opacity-60"> {hq.prisoners.length}</span>}
-                            </TabsTrigger>
-                        ))}
-                        <TabsTrigger value="net">NET</TabsTrigger>
-                    </>
-                )}
-            </TabsList>
-            <Live value={[crew.name, crew.tagline, crew.imageId, crew.members.length, crew.gigs.length, crew.hqIp]}>
-                <div className="cut-frame flex flex-wrap items-center gap-x-5 gap-y-3 p-5 [--cut:20px] [--frame:var(--color-accent)]">
-                    {/* On the members tab, wider screens have the logo big at the top of the right-hand column instead */}
-                    {crew.imageId ? (
-                        <RunnerAvatar runner={{ handle: crew.name, imageId: crew.imageId }} framed className={cn('h-auto w-24', tab === 'members' && 'lg:hidden')} />
-                    ) : (
-                        <span className={cn('cut grid size-24 shrink-0 place-items-center bg-muted [--cut:10px]', tab === 'members' && 'lg:hidden')}>
-                            <Icon name="crew" className="size-12" />
-                        </span>
-                    )}
-                    <div className="min-w-0 flex-[1_1_14rem]">
-                        <h1 className="text-3xl break-words text-primary">{crew.name}</h1>
-                        {crew.tagline && <p className="mt-1 text-muted-foreground italic">"{crew.tagline}"</p>}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                        <p className="text-xs tracking-widest text-muted-foreground uppercase">
-                            {crew.members.length} runner{crew.members.length === 1 ? '' : 's'} · {done} gig{done === 1 ? '' : 's'} · <span className="text-primary">{crew.hqIp} HQ IP</span>
-                        </p>
-                        {/* Phones: a row of their own that fills the width */}
-                        <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>*]:grow">
-                            <ChatLink crewId={crew.id} label="Crew chat" />
-                            {canManage && (
-                                <Button
-                                    variant={editing ? 'default' : 'outline'}
-                                    size="action"
-                                    onClick={() => {
-                                        setEditing(!editing);
-                                        if (!editing) go('members');
-                                    }}
-                                >
-                                    {editing ? 'Done' : 'Edit'}
-                                </Button>
-                            )}
+        <PageFrame nav={nav}>
+            {tab === 'members' ? (
+                <Live value={[crew.name, crew.tagline, crew.imageId, crew.members.length, crew.gigs.length, crew.hqIp]}>
+                    <div className="cut-frame flex flex-wrap items-center gap-x-5 gap-y-3 p-5 [--cut:20px] [--frame:var(--color-accent)]">
+                        {/* Phones: the logo sits here. Wider, it's big at the top of the right-hand column. */}
+                        {crew.imageId ? (
+                            <RunnerAvatar runner={{ handle: crew.name, imageId: crew.imageId }} framed className="h-auto w-24 lg:hidden" />
+                        ) : (
+                            <span className="cut grid size-24 shrink-0 place-items-center bg-muted [--cut:10px] lg:hidden">
+                                <Icon name="crew" className="size-12" />
+                            </span>
+                        )}
+                        <div className="min-w-0 flex-[1_1_14rem]">
+                            <h1 className="text-3xl break-words text-primary">{crew.name}</h1>
+                            {crew.tagline && <p className="mt-1 text-muted-foreground italic">"{crew.tagline}"</p>}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                            <p className="text-xs tracking-widest text-muted-foreground uppercase">
+                                {crew.members.length} runner{crew.members.length === 1 ? '' : 's'} · {done} gig{done === 1 ? '' : 's'} · <span className="text-primary">{crew.hqIp} HQ IP</span>
+                            </p>
+                            {/* Phones: a row of their own that fills the width */}
+                            <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>*]:grow">
+                                <ChatLink crewId={crew.id} label="Crew chat" />
+                                {canManage && (
+                                    <Button variant={editing ? 'default' : 'outline'} size="action" onClick={() => setEditing(!editing)}>
+                                        {editing ? 'Done' : 'Edit'}
+                                    </Button>
+                                )}
+                            </div>
                         </div>
                     </div>
-                </div>
-            </Live>
+                </Live>
+            ) : (
+                <PageHeader
+                    to={`/crews/${crew.slug}`}
+                    picture={logo}
+                    label={label}
+                    name={crew.name}
+                    aside={
+                        <p className="text-right">
+                            <span className="font-display text-2xl text-primary">{crew.hqIp}</span> <span className="text-xs text-muted-foreground">HQ IP</span>
+                        </p>
+                    }
+                />
+            )}
             {inside && hq && <RentWarning crew={crew} hq={hq} />}
 
-
-            <TabsContent value="members">
+            {tab === 'members' ? (
                 <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] 3xl:grid-cols-[minmax(0,1fr)_28rem]">
                     <div className="space-y-6">
                         <RoleBonuses crew={crew} />
@@ -207,6 +217,7 @@ export function Crew() {
                             </span>
                         )}
                         <GigList title="Crew gigs" gigs={crew.gigs} empty="none of the crew has been on a gig yet." />
+                        {!inside && ipCard(true)}
 
                         <Card className="space-y-3">
                             <CardTitle help="runners and fixers the crew knows and trusts, without them being in it. founders can invite an ally to join.">Allies</CardTitle>
@@ -264,53 +275,40 @@ export function Crew() {
                         )}
                     </div>
                 </div>
-            </TabsContent>
-
-            <TabsContent value="overview" className="space-y-5">
-                {!inside ? (
-                    ipCard()
-                ) : !hq ? (
-                    <Loading>opening the door...</Loading>
-                ) : (
-                    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                        <HqRecord crew={crew} hq={hq} />
-                        <div className="space-y-5">
-                            <FundCard crew={crew} hq={hq} />
-                            <CrewMoneyCard crew={crew} hq={hq} />
-                            <RentCard hq={hq} />
-                            {ipCard(true)}
-                        </div>
+            ) : !hq ? (
+                <Loading>opening the door...</Loading>
+            ) : tab === 'overview' ? (
+                <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                    <HqRecord crew={crew} hq={hq} />
+                    <div className="space-y-5">
+                        <FundCard crew={crew} hq={hq} />
+                        <CrewMoneyCard crew={crew} hq={hq} />
+                        <RentCard hq={hq} />
+                        {ipCard(true)}
                     </div>
-                )}
-            </TabsContent>
-            {inside && hq && (
-                <>
-                    <TabsContent value="improvements">
-                        <Improvements crew={crew} hq={hq} />
-                    </TabsContent>
-                    <TabsContent value="living" className="grid items-start gap-5 lg:grid-cols-2">
-                        <Homes crew={crew} hq={hq} />
-                        <Vehicles crew={crew} hq={hq} />
-                    </TabsContent>
-                    <TabsContent value="inventory">
-                        <CrewInventory crew={crew} />
-                    </TabsContent>
-                    {extraTabs.map((t) => (
-                        <TabsContent key={t.key} value={t.path}>
-                            <ImprovementTab crew={crew} hq={hq} tab={t.key} />
-                        </TabsContent>
-                    ))}
-                    <TabsContent value="net">
-                        <NetList crew={crew} hq={hq} />
-                    </TabsContent>
-                </>
+                </div>
+            ) : tab === 'improvements' ? (
+                <Improvements crew={crew} hq={hq} />
+            ) : tab === 'living' ? (
+                <div className="grid items-start gap-5 lg:grid-cols-2">
+                    <Homes crew={crew} hq={hq} />
+                    <Vehicles crew={crew} hq={hq} />
+                </div>
+            ) : tab === 'inventory' ? (
+                <CrewInventory crew={crew} />
+            ) : tab === 'net' ? (
+                <NetList crew={crew} hq={hq} />
+            ) : (
+                <ImprovementTab crew={crew} hq={hq} tab={extraTabs.find((t) => t.path === tab)!.key} />
             )}
-        </Tabs>
+        </PageFrame>
     );
 }
 
 /** The HQ tabs that are always there for the crew, by their place in the address. */
 const HQ_TABS = ['improvements', 'living', 'inventory', 'net'];
+/** What each HQ page is, under the tabs */
+const HQ_LABELS: Record<string, string> = { overview: 'HQ', improvements: 'IMPROVEMENTS', living: 'LIVING AND VEHICLES', inventory: 'INVENTORY', net: 'NET' };
 
 /** Invites by DM. Says so when the player's DMs are closed: they'll find it on their Me page. */
 function useInvite(url: string) {
