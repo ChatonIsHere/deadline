@@ -545,7 +545,7 @@ function ManageAccount({ account: a, runner, onlyOne }: { account: BankAccountVi
 function MoneyCard({ bank, accounts, transfer, send }: { bank: RunnerBankView; accounts: BankAccountView[]; transfer: boolean; send: boolean }) {
     const tabs = [transfer && 'transfer', send && 'send', 'spend'].filter((t): t is string => !!t);
     return (
-        <Card className="p-4 lg:min-h-[30rem]">
+        <Card className="p-4">
             <Tabs defaultValue={tabs[0]}>
                 <TabsList className="mb-4">
                     {tabs.map((t) => (
@@ -604,10 +604,11 @@ function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcco
     const short = whole(amount) && Number(amount) > source.balance;
     const valid = !!target && whole(amount) && !short;
     return (
-        <div className="space-y-3">
+        // As tall as the tallest tab: the button at the bottom, level whichever is open
+        <div className="flex h-full flex-col gap-3">
             <p className="text-xs text-muted-foreground">between {bank.runner.handle}'s accounts, or into their crews' accounts (founders take money out too). the reference is optional.</p>
             <form
-                className="space-y-2"
+                className="flex flex-1 flex-col gap-2"
                 onSubmit={(e) => {
                     e.preventDefault();
                     if (valid) save.mutate();
@@ -624,7 +625,7 @@ function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcco
                 <Input type="number" min={1} max={source.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Transfer: amount" />
                 <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Reference" aria-label="Transfer: reference (optional)" />
                 {short && <p className="text-xs text-destructive">{source.label} only has {eb(source.balance)}.</p>}
-                <Button type="submit" className="w-full" disabled={!valid || save.isPending}>
+                <Button type="submit" className="mt-auto w-full" disabled={!valid || save.isPending}>
                     Transfer
                 </Button>
             </form>
@@ -668,10 +669,11 @@ function Send({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountV
     const short = whole(amount) && Number(amount) > from.balance;
     const valid = !!who && whole(amount) && !short && !!note.trim();
     return (
-        <div className="space-y-3">
+        // As tall as the tallest tab: the button at the bottom, level whichever is open
+        <div className="flex h-full flex-col gap-3">
             <p className="text-xs text-muted-foreground">to another runner or a fixer (it goes in your chat with them, like sending it from there), or to a crew (its primary account). the reference shows on both sides.</p>
             <form
-                className="space-y-2"
+                className="flex flex-1 flex-col gap-2"
                 onSubmit={(e) => {
                     e.preventDefault();
                     if (valid) save.mutate();
@@ -690,7 +692,7 @@ function Send({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountV
                 <Input type="number" min={1} max={from.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Send: amount" />
                 <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Payment reference" aria-label="Send: payment reference" />
                 {short && <p className="text-xs text-destructive">{from.name} only has {eb(from.balance)}.</p>}
-                <Button type="submit" className="w-full" disabled={!valid || save.isPending}>
+                <Button type="submit" className="mt-auto w-full" disabled={!valid || save.isPending}>
                     Send
                 </Button>
             </form>
@@ -732,10 +734,11 @@ function Spend({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccount
     const short = whole(amount) && Number(amount) > account.balance;
     const valid = whole(amount) && !short && !!note.trim();
     return (
-        <div className="space-y-3">
+        // As tall as the tallest tab: the button at the bottom, level whichever is open
+        <div className="flex h-full flex-col gap-3">
             <p className="text-xs text-muted-foreground">gear, ammo, a night out: money out of an account, and what on.</p>
             <form
-                className="space-y-2"
+                className="flex flex-1 flex-col gap-2"
                 onSubmit={(e) => {
                     e.preventDefault();
                     if (valid) save.mutate();
@@ -750,7 +753,7 @@ function Spend({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccount
                 <Combobox id="spend-on" value={note} onChange={pickNote} suggestions={suggestions} maxLength={MAX_BANK_NOTE} placeholder="What on? Search the books" openEmpty={false} />
                 <Input type="number" min={1} max={account.balance} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Spend: amount" placeholder="eb" />
                 {short && <p className="text-xs text-destructive">{account.name} only has {eb(account.balance)}.</p>}
-                <Button type="submit" variant="outline" className="w-full" disabled={!valid || save.isPending}>
+                <Button type="submit" variant="outline" className="mt-auto w-full" disabled={!valid || save.isPending}>
                     Record
                 </Button>
             </form>
