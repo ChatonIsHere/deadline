@@ -1,10 +1,10 @@
 import type { RefContent } from './types';
 
-// Between gigs: rent, food, fun, money, Improvement Points and the city itself.
+// Lifestyle: rent, food, fun, money, Improvement Points and the city itself.
 // The campaign is set in the 2070s: Mission Kit lore is how Night City is now; Night City 2045 is background where it's silent.
 // Core Rulebook first; Interface RED, the FAQ, Night City 2045, Black Chrome and Mission Kit rows are tagged.
 export const living: RefContent = {
-    eyebrow: "Cyberpunk RED · Between gigs",
+    eyebrow: "Cyberpunk RED · Lifestyle",
     blurb: "Rent and Lifestyle (and what it covers), monthly Humanity, housing, food, fun, getting the word, the street economy and where to shop, the Hustle, Improvement Points, and Night City in the 2070s, where the campaign is set, with Night City 2045 as background for districts, transit, licences, the law and the weather.",
     sections: [
         {
