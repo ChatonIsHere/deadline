@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { MembersService } from '../discord/members.service';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
-import { DOWNTIME_MONTH, downtimeInput, type DowntimeInput, humanityChangeInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, fixerCutInput, type FixerCutInput, foundInput, ipSetInput, type IpSetInput, ipSpendInput, type IpSpendInput, type FoundInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
+import { cyberwareEditInput, type CyberwareEditInput, cyberwareInput, type CyberwareInput, DOWNTIME_MONTH, downtimeInput, type DowntimeInput, humanityChangeInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, fixerCutInput, type FixerCutInput, foundInput, ipSetInput, type IpSetInput, ipSpendInput, type IpSpendInput, type FoundInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { HqService } from '../crews/hq.service';
 import { DowntimeService } from './downtime.service';
@@ -113,6 +113,27 @@ export class RunnersController {
     @HttpCode(204)
     setFixerCut(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(fixerCutInput)) body: FixerCutInput) {
         return this.runners.setFixerCut(user, id, body.percent);
+    }
+
+    /** Chrome going in (or listed, if it's been in a while): Humanity Loss and the maximum. Their player or an admin. */
+    @Post('runners/:id/cyberware')
+    @HttpCode(204)
+    installCyberware(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(cyberwareInput)) body: CyberwareInput) {
+        return this.downtime.installCyberware(user, id, body);
+    }
+
+    /** Correcting a listed piece of chrome. */
+    @Patch('runners/:id/cyberware/:pieceId')
+    @HttpCode(204)
+    editCyberware(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('pieceId', ParseUUIDPipe) pieceId: string, @Body(new ZodPipe(cyberwareEditInput)) body: CyberwareEditInput) {
+        return this.downtime.editCyberware(user, id, pieceId, body);
+    }
+
+    /** Chrome coming out: the maximum goes back up. */
+    @Delete('runners/:id/cyberware/:pieceId')
+    @HttpCode(204)
+    removeCyberware(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('pieceId', ParseUUIDPipe) pieceId: string) {
+        return this.downtime.removeCyberware(user, id, pieceId);
     }
 
     /** A Humanity change recorded by hand. */

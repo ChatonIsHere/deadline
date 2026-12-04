@@ -7,7 +7,7 @@ import type { LiveService } from '../live/live.service';
 import type { EmojiService } from '../discord/emoji.service';
 import type { NotifyService } from '../discord/notify.service';
 import { previousPeriod } from '../shared/downtime';
-import type { Me } from '../shared/schemas';
+import type { CyberwareInput, Me } from '../shared/schemas';
 import { DiscountsService } from '../settings/discounts.service';
 import { DowntimeService } from './downtime.service';
 
@@ -277,7 +277,7 @@ describe('DowntimeService', () => {
             const r = await runner('a', { living: 'middle-2', lifestyle: 'high' });
             await downtime.run(DEC);
             await assert.rejects(downtime.applyMonthHumanity(a, r.id, DEC), /Set their Humanity first/);
-            await downtime.setHumanity(a, r.id, { current: 40, max: 42 }, DEC);
+            await downtime.setHumanity(a, r.id, { current: 40, base: 42 }, DEC);
             // Middle class place (+3) and High class lifestyle (+1), kept to the maximum
             assert.equal((await hview(r.id)).pending, 4);
             await downtime.applyMonthHumanity(a, r.id, DEC);
@@ -290,12 +290,40 @@ describe('DowntimeService', () => {
         it('is set and changed by their player or an admin, kept within 0 and the maximum', async () => {
             const r = await runner('a');
             await assert.rejects(downtime.changeHumanity(a, r.id, { amount: -5, note: 'Cyberarm' }, DEC), /Set their Humanity first/);
-            await assert.rejects(downtime.setHumanity(person('b'), r.id, { current: 40, max: 50 }, DEC));
-            await downtime.setHumanity(a, r.id, { current: 40, max: 50 }, DEC);
+            await assert.rejects(downtime.setHumanity(person('b'), r.id, { current: 40, base: 50 }, DEC));
+            await downtime.setHumanity(a, r.id, { current: 40, base: 50 }, DEC);
             await downtime.changeHumanity(a, r.id, { amount: -45, note: 'Full borg' }, DEC);
             await downtime.changeHumanity(admin, r.id, { amount: 70, note: 'Therapy' }, DEC);
             const v = await hview(r.id);
             assert.deepEqual([v.current, kinds(v.entries)], [50, ['change -40 Full borg', 'change 50 Therapy', 'set 0 Set to 40 of 50']]);
+        });
+
+        it('takes chrome off the maximum: Humanity Loss off Humanity unless already counted, and back on the maximum when it comes out', async () => {
+            const r = await runner('a');
+            const ware = (patch: Partial<CyberwareInput>): CyberwareInput => ({ name: 'Cyberarm', kind: 'cyberware', maxLoss: 2, humanityLoss: 7, counted: false, note: '', ...patch });
+            await assert.rejects(downtime.installCyberware(a, r.id, ware({}), DEC), /Set their Humanity first/);
+            await downtime.setHumanity(a, r.id, { current: 50, base: 60 }, DEC);
+            await downtime.installCyberware(a, r.id, ware({}), DEC);
+            // Had a while: its loss is already in their Humanity
+            await downtime.installCyberware(a, r.id, ware({ name: 'Sandevistan', kind: 'borgware', maxLoss: 4, humanityLoss: 14, counted: true }), DEC);
+            await downtime.installCyberware(a, r.id, ware({ name: 'Neuroport', kind: 'free', maxLoss: 0, humanityLoss: 0 }), DEC);
+            let v = await hview(r.id);
+            assert.deepEqual([v.current, v.max, v.base, v.cyberware.map((c) => c.name)], [43, 54, 60, ['Cyberarm', 'Sandevistan', 'Neuroport']]);
+            for (const line of ['cyberware 0 Installed Neuroport: no Humanity Loss', 'cyberware 0 Listed Sandevistan: Humanity Loss already counted, maximum −4', 'cyberware -7 Installed Cyberarm: 7 Humanity Loss, maximum −2']) assert.ok(kinds(v.entries).includes(line), line);
+            await assert.rejects(downtime.setHumanity(a, r.id, { current: 56, base: 60 }, DEC), /above its maximum \(54\)/);
+
+            // An Omega frame counts double borgware; correcting it can push Humanity down to the maximum
+            await downtime.setHumanity(a, r.id, { current: 54, base: 60 }, DEC);
+            const sandy = v.cyberware[1].id;
+            await downtime.editCyberware(a, r.id, sandy, { name: 'Linear Frame Omega', kind: 'borgware', maxLoss: 8, note: '' }, DEC);
+            v = await hview(r.id);
+            assert.deepEqual([v.current, v.max], [50, 50]);
+            assert.ok(kinds(v.entries).includes('cyberware -4 Corrected Linear Frame Omega: maximum -4'), kinds(v.entries).join(' | '));
+
+            await downtime.removeCyberware(a, r.id, sandy, DEC);
+            v = await hview(r.id);
+            assert.deepEqual([v.current, v.max, v.cyberware.length], [50, 58, 2]);
+            await assert.rejects(downtime.removeCyberware(person('b'), r.id, v.cyberware[0].id, DEC));
         });
     });
 

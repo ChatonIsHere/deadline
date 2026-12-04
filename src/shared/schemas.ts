@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, type Discount, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
 import { HQ_PLACES, type ImprovementKey } from './hq';
 import type { ChatEmoji, ChatSticker } from './chat-text';
-import { MAX_HUMANITY } from './humanity';
+import { MAX_HUMANITY, MAX_HUMANITY_LOSS, MAX_PIECE_LOSS } from './humanity';
 import { MAX_IP } from './ip';
 import { MAX_BEQUESTS, MAX_WILL_NOTE } from './will';
 import { MAX_ART } from './images';
@@ -205,11 +205,26 @@ export type RunnerInput = z.infer<typeof runnerInput>;
 export const downtimeInput = z.object({ amount: z.number().int().min(1).max(999), note: text(200) });
 export type DowntimeInput = z.infer<typeof downtimeInput>;
 
-/** Setting or correcting a runner's Humanity and its maximum. */
-export const humanitySetInput = z
-    .object({ current: z.number().int().min(0).max(MAX_HUMANITY), max: z.number().int().min(1).max(MAX_HUMANITY) })
-    .refine((h) => h.current <= h.max, { message: "Humanity can't be above its maximum.", path: ['current'] });
+/** Setting or correcting a runner's Humanity, and their starting Humanity (EMP × 10): the maximum before chrome. */
+export const humanitySetInput = z.object({ current: z.number().int().min(0).max(MAX_HUMANITY), base: z.number().int().min(1).max(MAX_HUMANITY) });
 export type HumanitySetInput = z.infer<typeof humanitySetInput>;
+
+/** A piece of chrome going in (or being listed, when it's been in a while), or corrected. */
+export const cyberwareInput = z.object({
+    name: z.string().trim().min(1, 'Say what it is.').max(80),
+    kind: z.enum(['cyberware', 'borgware', 'free']),
+    /** What it takes off maximum Humanity: 2, 4 or 0 by kind, or set for odd ones */
+    maxLoss: z.number().int().min(0).max(MAX_PIECE_LOSS),
+    /** The Humanity Loss rolled, or the fixed number */
+    humanityLoss: z.number().int().min(0).max(MAX_HUMANITY_LOSS),
+    /** Its Humanity Loss is already counted in their Humanity (it went in before the board tracked it): don't take it again */
+    counted: z.boolean().default(false),
+    note: z.string().trim().max(200).default(''),
+});
+export type CyberwareInput = z.infer<typeof cyberwareInput>;
+/** Correcting a listed piece: what it is and what it takes off the maximum. Its Humanity Loss stays as it was taken. */
+export const cyberwareEditInput = cyberwareInput.pick({ name: true, kind: true, maxLoss: true, note: true });
+export type CyberwareEditInput = z.infer<typeof cyberwareEditInput>;
 
 /** A Humanity change recorded by hand: lost to cyberware, gained in therapy... */
 export const humanityChangeInput = z.object({ amount: z.number().int().min(-MAX_HUMANITY).max(MAX_HUMANITY).refine((n) => n !== 0, 'A change of 0 changes nothing.'), note: text(200) });
@@ -695,8 +710,23 @@ export interface HumanityView {
     restored: number | null;
     /** This month's living change, when the month started before Humanity was tracked and it hasn't been applied */
     pending: number | null;
+    /** Starting Humanity (EMP × 10): the maximum before chrome. `max` is this less the cyberware's max loss. */
+    base: number | null;
+    /** The chrome in them, oldest first */
+    cyberware: CyberwareView[];
     /** The latest changes, newest first */
-    entries: { id: string; amount: number; kind: 'monthly' | 'crew' | 'change' | 'set'; note: string | null; at: number }[];
+    entries: { id: string; amount: number; kind: 'monthly' | 'crew' | 'change' | 'set' | 'cyberware'; note: string | null; at: number }[];
+}
+
+export interface CyberwareView {
+    id: string;
+    name: string;
+    kind: 'cyberware' | 'borgware' | 'free';
+    maxLoss: number;
+    humanityLoss: number;
+    note: string | null;
+    /** Unix ms */
+    installedAt: number;
 }
 
 export interface Review {

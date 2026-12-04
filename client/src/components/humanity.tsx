@@ -1,8 +1,9 @@
 import { signed } from '@shared/downtime';
-import { empFromHumanity, MAX_HUMANITY } from '@shared/humanity';
+import { empFromHumanity, humanityMaxFrom, MAX_HUMANITY } from '@shared/humanity';
 import type { HumanityView, RunnerView } from '@shared/schemas';
 import { type FormEvent, useState } from 'react';
 import { Say } from '@/components/common';
+import { CyberwareSection } from '@/components/cyberware';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
@@ -10,7 +11,7 @@ import { api, useAction } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
-const KIND_LABEL: Record<HumanityView['entries'][number]['kind'], string> = { monthly: 'Month start', crew: 'Crew', change: 'Recorded', set: 'Set' };
+const KIND_LABEL: Record<HumanityView['entries'][number]['kind'], string> = { monthly: 'Month start', crew: 'Crew', change: 'Recorded', set: 'Set', cyberware: 'Cyberware' };
 
 /**
  * A runner's Humanity: now and its maximum, what living does to it each month, this month's crew
@@ -54,6 +55,8 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
 
             {tracked && <ChangeForm url={url} />}
 
+            {tracked && <CyberwareSection runnerId={runner.id} h={h} />}
+
             {h.entries.length > 0 && (
                 <ul className="space-y-2 border-t border-border pt-3">
                     {h.entries.map((e) => (
@@ -73,14 +76,16 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
     );
 }
 
-/** Setting Humanity and its maximum, to start tracking it or to correct it. */
+/** Setting Humanity and starting Humanity (EMP × 10), to start tracking it or to correct it. The maximum is the starting Humanity less the chrome. */
 function SetHumanity({ url, h, onDone, canCancel }: { url: string; h: HumanityView; onDone: () => void; canCancel: boolean }) {
     const [current, setCurrent] = useState(String(h.current ?? ''));
-    const [max, setMax] = useState(String(h.max ?? ''));
+    const [base, setBase] = useState(String(h.base ?? h.max ?? ''));
+    const chrome = h.cyberware.reduce((sum, p) => sum + p.maxLoss, 0);
     const c = Number(current);
-    const m = Number(max);
-    const valid = current !== '' && max !== '' && Number.isInteger(c) && Number.isInteger(m) && m >= 1 && m <= MAX_HUMANITY && c >= 0 && c <= m;
-    const save = useAction(() => api(url, 'PUT', { current: c, max: m }), 'humanity saved.', onDone);
+    const b = Number(base);
+    const m = humanityMaxFrom(b, h.cyberware);
+    const valid = current !== '' && base !== '' && Number.isInteger(c) && Number.isInteger(b) && b >= 1 && b <= MAX_HUMANITY && c >= 0 && c <= m;
+    const save = useAction(() => api(url, 'PUT', { current: c, base: b }), 'humanity saved.', onDone);
     const submit = (e: FormEvent) => {
         e.preventDefault();
         if (valid) save.mutate();
@@ -93,12 +98,13 @@ function SetHumanity({ url, h, onDone, canCancel }: { url: string; h: HumanityVi
                     <Label htmlFor="humanity-now">Now</Label>
                     <Input id="humanity-now" type="number" inputMode="numeric" min={0} max={MAX_HUMANITY} value={current} onChange={(e) => setCurrent(e.target.value)} />
                 </div>
-                <div className="w-24">
-                    <Label htmlFor="humanity-max" help="EMP × 10, less 2 for each piece of cyberware and 4 for each piece of borgware.">
-                        Maximum
+                <div className="w-28">
+                    <Label htmlFor="humanity-base" help="their EMP × 10 before any chrome. the maximum is this less what the cyberware listed below takes off it (2 a piece, 4 for borgware). if you'd already taken your chrome off it, put EMP × 10 back here and list the chrome.">
+                        Starting
                     </Label>
-                    <Input id="humanity-max" type="number" inputMode="numeric" min={1} max={MAX_HUMANITY} value={max} onChange={(e) => setMax(e.target.value)} />
+                    <Input id="humanity-base" type="number" inputMode="numeric" min={1} max={MAX_HUMANITY} value={base} onChange={(e) => setBase(e.target.value)} />
                 </div>
+                {base !== '' && <p className="mb-2.5 text-sm text-muted-foreground">{chrome ? `− ${chrome} chrome = maximum ${m}` : `= maximum ${m}`}</p>}
                 <Button type="submit" variant="outline" className="mb-0.5" disabled={!valid || save.isPending}>
                     Save
                 </Button>
@@ -108,7 +114,7 @@ function SetHumanity({ url, h, onDone, canCancel }: { url: string; h: HumanityVi
                     </Button>
                 )}
             </div>
-            {current !== '' && max !== '' && c > m && <p className="text-xs text-destructive">Humanity can't be above its maximum.</p>}
+            {current !== '' && base !== '' && c > m && <p className="text-xs text-destructive">Humanity can't be above its maximum ({m}).</p>}
         </form>
     );
 }
@@ -153,7 +159,7 @@ function RestoreForm({ url, dice, max }: { url: string; dice: string; max: numbe
     );
 }
 
-/** A change recorded by hand: lost to new cyberware, gained in therapy. */
+/** A change recorded by hand: lost to trauma, gained in therapy. */
 function ChangeForm({ url }: { url: string }) {
     const [amount, setAmount] = useState('');
     const [note, setNote] = useState('');
@@ -173,7 +179,7 @@ function ChangeForm({ url }: { url: string }) {
     };
     return (
         <form onSubmit={submit}>
-            <Label help="negative for a loss (new cyberware, trauma), positive for a gain (therapy).">Record a change</Label>
+            <Label help="negative for a loss (trauma, starvation), positive for a gain (therapy). new chrome goes in under Cyberware below.">Record a change</Label>
             <div className="flex gap-2">
                 <Input className="w-20 shrink-0" type="number" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="-4" aria-label="Humanity change" />
                 <Input className="min-w-0 flex-1" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="What happened?" aria-label="What happened" />
