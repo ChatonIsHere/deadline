@@ -288,6 +288,11 @@ function ChatHeader({ chat, back }: { chat: ChatSummary; back: string }) {
                 <p className="truncate text-xs text-muted-foreground">
                     <span className="tracking-wider uppercase">{KIND_LABEL[chat.kind]}</span>
                     {chat.archived && <Badge variant="muted" className="ml-2">archived</Badge>}
+                    {chat.as.length > 0 && (
+                        <>
+                            {' · '}you're <span className="text-primary">{chat.as.join(', ')}</span>
+                        </>
+                    )}
                     {handles && ` · ${handles}`}
                 </p>
             </div>
@@ -689,7 +694,17 @@ function Composer({ chat }: { chat: ChatSummary }) {
         return saved && chat.speakable.includes(saved) ? saved : (chat.speakable[0] ?? '');
     });
     const speaking = chat.speakable.includes(as) ? as : (chat.speakable[0] ?? '');
-    const [body, setBody] = useState('');
+    // What's typed and not sent is kept for this tab's session, so clicking away from the side panel (or another page) doesn't lose it
+    const draftKey = `chat-draft:${chat.id}`;
+    const [body, setBody] = useState(() => sessionStorage.getItem(draftKey) ?? '');
+    useEffect(() => {
+        try {
+            if (body) sessionStorage.setItem(draftKey, body);
+            else sessionStorage.removeItem(draftKey);
+        } catch {
+            // Storage full or blocked: the draft just isn't kept
+        }
+    }, [draftKey, body]);
     const [images, setImages] = useState<{ id: string; preview: string }[]>([]);
     const [sticker, setSticker] = useState<ChatSticker | null>(null);
     const [cards, setCards] = useState<PickedCard[]>([]);

@@ -308,8 +308,8 @@ model Runner {
   downtime        DowntimeEntry[]
   humanityEntries HumanityEntry[]
   ipEntries       IpEntry[]
-  bequests        WillBequest[] @relation("WillOf")
-  inheritances    WillBequest[] @relation("WillHeir")
+  bequests        WillBequest[]       @relation("WillOf")
+  inheritances    WillBequest[]       @relation("WillHeir")
   chats           ChatMember[]
   chatMessages    ChatMessage[]
   chatVoices      ChatVoice[]
@@ -641,9 +641,10 @@ model CrewAccount {
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   closedAt  DateTime? @map("closed_at") @db.Timestamptz(3)
 
-  crew    Crew            @relation(fields: [crewId], references: [id], onDelete: Cascade)
-  entries CrewFundEntry[]
-  splits  PaySplit[]
+  crew     Crew            @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  entries  CrewFundEntry[]
+  splits   PaySplit[]
+  bequests WillBequest[]
 
   @@index([crewId])
   @@map("crew_accounts")
@@ -805,19 +806,22 @@ enum WillKind {
 
 /// Money a runner leaves in their will: a fixed sum (paid first, in order) or a percent of what's left, to a runner or a crew
 model WillBequest {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  runnerId     String   @map("runner_id") @db.Uuid
-  position     Int
-  kind         WillKind
-  amount       Int
-  heirRunnerId String?  @map("heir_runner_id") @db.Uuid
-  heirCrewId   String?  @map("heir_crew_id") @db.Uuid
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId          String   @map("runner_id") @db.Uuid
+  position          Int
+  kind              WillKind
+  amount            Int
+  heirRunnerId      String?  @map("heir_runner_id") @db.Uuid
+  heirCrewId        String?  @map("heir_crew_id") @db.Uuid
+  /// Money left to a crew: which of its accounts (none: its primary, or if this one has closed)
+  heirCrewAccountId String?  @map("heir_crew_account_id") @db.Uuid
   /// What it came to when the will was read
-  paid         Int?
+  paid              Int?
 
-  runner     Runner  @relation("WillOf", fields: [runnerId], references: [id], onDelete: Cascade)
-  heirRunner Runner? @relation("WillHeir", fields: [heirRunnerId], references: [id], onDelete: Cascade)
-  heirCrew   Crew?   @relation(fields: [heirCrewId], references: [id], onDelete: Cascade)
+  runner          Runner       @relation("WillOf", fields: [runnerId], references: [id], onDelete: Cascade)
+  heirRunner      Runner?      @relation("WillHeir", fields: [heirRunnerId], references: [id], onDelete: Cascade)
+  heirCrew        Crew?        @relation(fields: [heirCrewId], references: [id], onDelete: Cascade)
+  heirCrewAccount CrewAccount? @relation(fields: [heirCrewAccountId], references: [id], onDelete: SetNull)
 
   @@index([runnerId, position])
   @@map("will_bequests")
@@ -1484,21 +1488,21 @@ enum LoanInterest {
 
 /// An account that lends, and the lender's terms. Closing the pool (open false) keeps it for loans already out.
 model LoanPool {
-  accountId  String        @id @map("account_id") @db.Uuid
+  accountId     String        @id @map("account_id") @db.Uuid
   /// Whole percent a month, added on the 1st at noon on the borrower's clock
   interest      Int           @default(0)
   interestStyle LoanInterest  @default(compound) @map("interest_style")
   /// Whole percent of the loan, owed on top as soon as it starts
   fee           Int           @default(0)
-  termMonths Int           @default(3) @map("term_months")
-  repayment  LoanRepayment @default(monthly)
+  termMonths    Int           @default(3) @map("term_months")
+  repayment     LoanRepayment @default(monthly)
   /// The most one loan can be
-  max        Int
+  max           Int
   /// Loans up to this go through without asking, if the account has the money
-  autoMax    Int?          @map("auto_max")
-  note       String        @default("")
-  open       Boolean       @default(true)
-  updatedAt  DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  autoMax       Int?          @map("auto_max")
+  note          String        @default("")
+  open          Boolean       @default(true)
+  updatedAt     DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   account BankAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
 

@@ -1,7 +1,7 @@
 import { Maximize2, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router';
-import { chatPath, ChatIcon } from '@/components/chat';
+import { ChatAs, chatPath, ChatIcon } from '@/components/chat';
 import { Loading, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { closeChatFlyout, useChatFlyout } from '@/lib/chat-flyout';
@@ -66,6 +66,7 @@ function Panel({ id }: { id: string }) {
             <div className="flex h-12 shrink-0 items-center gap-2 border-b-2 border-primary/40 pr-2 pl-4">
                 {chat && <ChatIcon chat={chat} />}
                 <span className="min-w-0 flex-1 truncate font-display text-sm tracking-wider text-primary">{title}</span>
+                {chat && <ChatAs chat={chat} className="max-w-[40%]" />}
                 <Button asChild variant="ghost" size="icon">
                     <Link to={chatPath(id)} aria-label={`Open ${title} on the Messages page`} title="Open on the Messages page">
                         <Maximize2 className="size-4" />

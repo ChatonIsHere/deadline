@@ -16,8 +16,9 @@ import { useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 
 const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
-const heirKey = (h: WillHeir) => (h.kind === 'runner' ? `runner:${h.runner.id}` : `crew:${h.crew.id}`);
-const heirName = (h: WillHeir) => (h.kind === 'runner' ? h.runner.handle : h.crew.name);
+/** runner:id, crew:id (its primary account) or crew:id:accountId */
+const heirKey = (h: WillHeir) => (h.kind === 'runner' ? `runner:${h.runner.id}` : `crew:${h.crew.id}${h.account ? `:${h.account.id}` : ''}`);
+const heirName = (h: WillHeir) => (h.kind === 'runner' ? h.runner.handle : h.account ? `${h.crew.name} · ${h.account.name}` : h.crew.name);
 
 interface Row {
     heir: string;
@@ -40,7 +41,7 @@ export function WillButton({ bank, className }: { bank: RunnerBankView; classNam
                 <DialogContent className="max-w-2xl">
                     <DialogTitle>{bank.runner.handle}'s will</DialogTitle>
                     <DialogDescription className="text-sm">
-                        read when {bank.runner.handle} flatlines. fixed sums go out first, in this order, as far as the money goes; then the shares take their percent of what's left. it's the money in the accounts they hold alone: shared ones stay with the others. anything not left to anyone stays in their accounts. once they're dead, everyone can read it on their profile.
+                        read when {bank.runner.handle} flatlines. fixed sums go out first, in this order, as far as the money goes; then the shares take their percent of what's left. money left to one of their crews goes into the account you pick; other crews get it in their main account. it's the money in the accounts they hold alone: shared ones stay with the others. anything not left to anyone stays in their accounts. once they're dead, everyone can read it on their profile.
                     </DialogDescription>
                     {open && will && <WillForm key={JSON.stringify(will)} bank={bank} will={will} onSaved={() => setOpen(false)} />}
                 </DialogContent>
@@ -59,11 +60,13 @@ function WillForm({ bank, will, onSaved }: { bank: RunnerBankView; will: WillVie
     useUnsavedChanges(changed);
     const readOnly = will.readAt !== null || bank.runner.status === 'dead';
 
-    // Player runners other than this one, and every crew; any already picked stay on the list
+    // Player runners other than this one; each account of the crews they're in, and every other crew (its primary account); any already picked stay on the list
     const picked = new Map(will.bequests.map((b) => [heirKey(b.heir), b.heir]));
+    const theirs = new Set(bank.crews.map((c) => c.crewId));
     const options = [
         ...runners.filter((r) => r.ownerId && r.status !== 'dead' && r.id !== bank.runner.id).map((r) => ({ value: `runner:${r.id}`, label: r.handle, hint: r.status === 'retired' ? 'retired' : r.owner?.name })),
-        ...crews.map((c) => ({ value: `crew:${c.id}`, label: c.name, hint: 'crew' })),
+        ...bank.crews.flatMap((c) => c.accounts.map((a) => ({ value: `crew:${c.crewId}:${a.id}`, label: `${c.name} · ${a.name}`, hint: a.primary ? 'crew, main account' : 'crew account' }))),
+        ...crews.filter((c) => !theirs.has(c.id)).map((c) => ({ value: `crew:${c.id}`, label: c.name, hint: 'crew' })),
     ];
     for (const [key, h] of picked) if (!options.some((o) => o.value === key)) options.push({ value: key, label: heirName(h), hint: h.kind === 'crew' ? 'crew' : undefined });
     const label = (key: string) => options.find((o) => o.value === key)?.label ?? 'someone';
@@ -76,8 +79,8 @@ function WillForm({ bank, will, onSaved }: { bank: RunnerBankView; will: WillVie
             api(`/api/bank/runners/${bank.runner.id}/will`, 'PUT', {
                 note,
                 bequests: rows.map((r) => {
-                    const [kind, id] = r.heir.split(':') as ['runner' | 'crew', string];
-                    return { kind: r.kind, amount: Number(r.amount), heir: { kind, id } };
+                    const [kind, id, accountId] = r.heir.split(':') as ['runner' | 'crew', string, string | undefined];
+                    return { kind: r.kind, amount: Number(r.amount), heir: { kind, id, accountId: accountId ?? null } };
                 }),
             } satisfies WillInput),
         'will saved.',
@@ -192,9 +195,12 @@ function WillRead({ will, className }: { will: WillView; className?: string }) {
                             {b.heir.kind === 'runner' ? (
                                 <RunnerChip runner={b.heir.runner} />
                             ) : (
-                                <Link to={`/crews/${b.heir.crew.slug}`} className="text-accent hover:underline">
-                                    {b.heir.crew.name}
-                                </Link>
+                                <span>
+                                    <Link to={`/crews/${b.heir.crew.slug}`} className="text-accent hover:underline">
+                                        {b.heir.crew.name}
+                                    </Link>
+                                    {b.heir.account && <span className="text-muted-foreground"> · {b.heir.account.name}</span>}
+                                </span>
                             )}
                             <span className="text-muted-foreground tabular-nums">
                                 {b.paid !== null ? <span className="text-primary">{eb(b.paid)}</span> : null}

@@ -82,6 +82,25 @@ describe('WillService', () => {
         );
     });
 
+    it("pays a crew's part into the account picked, or its primary if that one has closed", async () => {
+        await bank.open(a, { runnerId: ids.a, name: 'Main', opening: 1000 });
+        const fund = await bank.crewAccount(prisma, crewId, null);
+        const gear = await prisma.crewAccount.create({ data: { crewId, name: 'Gear' } });
+        const other = (await prisma.crew.create({ data: { name: 'Others', slug: 'others', ownerId: 'c', ranks: ['Boss'] } })).id;
+        await assert.rejects(wills.set(a, ids.a, will({ bequests: [{ kind: 'fixed', amount: 10, heir: { kind: 'crew', id: other, accountId: gear.id } }] })), /open accounts/);
+        const saved = await wills.set(a, ids.a, will({ bequests: [{ kind: 'fixed', amount: 100, heir: { kind: 'crew', id: crewId, accountId: gear.id } }, { kind: 'fixed', amount: 50, heir: { kind: 'crew', id: crewId } }] }));
+        assert.deepEqual(saved.bequests.map((x) => (x.heir.kind === 'crew' ? x.heir.account?.name ?? null : 'runner')), ['Gear', null]);
+        await wills.read(ids.a, admin);
+        assert.deepEqual([await bank.crewBalance(gear.id), await bank.crewBalance(fund.id)], [100, 50]);
+
+        // Closed before it's read: the primary takes it
+        await wills.reopen(ids.a);
+        await wills.set(a, ids.a, will({ bequests: [{ kind: 'fixed', amount: 100, heir: { kind: 'crew', id: crewId, accountId: gear.id } }] }));
+        await prisma.crewAccount.update({ where: { id: gear.id }, data: { closedAt: new Date() } });
+        await wills.read(ids.a, admin);
+        assert.equal(await bank.crewBalance(fund.id), 150);
+    });
+
     it('can be changed again once an admin brings them back', async () => {
         await wills.set(a, ids.a, will({ bequests: [{ kind: 'fixed', amount: 300, heir: toRunner(ids.b) }] }));
         await wills.read(ids.a, admin);

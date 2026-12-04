@@ -86,6 +86,19 @@ export function usePinnedChats(chats: ChatSummary[] | undefined): { pinned: Chat
     return { pinned: [], start: null };
 }
 
+/** Which of your characters a chat is with ("as Sho"), when you've several. */
+export function ChatAs({ chat, className }: { chat: Pick<ChatSummary, 'as'>; className?: string }) {
+    if (!chat.as.length) return null;
+    return (
+        <span className={cn('shrink-0 truncate text-xs text-muted-foreground', className)} title={`You're ${chat.as.join(', ')} here`}>
+            as <span className="text-primary/80">{chat.as.join(', ')}</span>
+        </span>
+    );
+}
+
+/** A chat's name with which of your characters it's to, for notices: "Gato → Sho". */
+export const chatHeading = (chat: Pick<ChatSummary, 'title' | 'as'>) => (chat.as.length ? `${chat.title} → ${chat.as.join(', ')}` : chat.title);
+
 /** One chat in the tab: its picture, name and whether there's anything new. */
 function TabRow({ chat, open }: { chat: ChatSummary; open: boolean }) {
     return (
@@ -106,6 +119,7 @@ function TabRow({ chat, open }: { chat: ChatSummary; open: boolean }) {
         >
             <ChatIcon chat={chat} className={cn(chat.archived && 'opacity-60 grayscale')} />
             <span className="min-w-0 flex-1 truncate">{chat.title}</span>
+            <ChatAs chat={chat} className="max-w-[45%]" />
             <UnreadBadge count={chat.unread} />
         </NavLink>
     );
@@ -323,7 +337,9 @@ export function useChatToasts() {
         if (!m || !event.title || m.editedAt || m.deleted || m.sentBy === me.id || desktop) return;
         if (pathname === chatPath(event.chatId)) return;
         if (chats?.find((c) => c.id === event.chatId)?.watching) return;
-        toast(event.title, {
+        const summary = chats?.find((c) => c.id === event.chatId);
+        // Titled from your side when the chat's loaded (the event's is from the sender's)
+        toast(summary ? chatHeading(summary) : event.title, {
             description: `${m.runner.handle}: ${decodeText(m.body, (id) => chats?.flatMap((c) => c.members).find((r) => r.id === id)?.handle).trim() || (m.stickers.length ? `🏷️ ${m.stickers[0].name}` : '📷 picture')}`.slice(0, 160),
             action: { label: 'Open', onClick: () => navigate(chatPath(event.chatId)) },
         });

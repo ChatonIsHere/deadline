@@ -263,6 +263,19 @@ describe('ChatsService', () => {
             assert.equal(pushed[0].payload.url, `/messages/${chat.id}`);
             assert.deepEqual((await chats.notifying(b)).map((n) => n.id), [chat.id]);
         });
+
+        it("says which of a player's characters a direct chat is with, when they've more than one", async () => {
+            await addRunner('b', 'b2');
+            const toB = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b], name: null });
+            const toB2 = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b2], name: null });
+            assert.deepEqual([(await chats.get(b, toB.id)).as, (await chats.get(b, toB2.id)).as], [['b'], ['b2']]);
+            // a has only the one: nothing to tell apart
+            assert.deepEqual((await chats.get(a, toB.id)).as, []);
+            await chats.setNotify(b, toB2.id, true);
+            await say(a, toB2.id, 'a');
+            await settle();
+            assert.equal(pushed[0].payload.title, 'a → b2');
+        });
     });
 
     describe('crew chats', () => {

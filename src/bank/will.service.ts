@@ -7,11 +7,15 @@ import { readWill } from '../shared/will';
 import { type Actor, BankService, eb, toCard } from './bank.service';
 
 const WILL_INCLUDE = {
-    bequests: { orderBy: { position: 'asc' }, include: { heirRunner: true, heirCrew: { select: { id: true, slug: true, name: true, imageId: true } } } },
+    bequests: { orderBy: { position: 'asc' }, include: { heirRunner: true, heirCrew: { select: { id: true, slug: true, name: true, imageId: true } }, heirCrewAccount: { select: { id: true, name: true, closedAt: true } } } },
 } as const satisfies Prisma.RunnerInclude;
 type WillRow = Prisma.RunnerGetPayload<{ include: typeof WILL_INCLUDE }>;
 
-const heirOf = (b: WillRow['bequests'][number]): WillHeir => (b.heirRunner ? { kind: 'runner', runner: toCard(b.heirRunner) } : { kind: 'crew', crew: b.heirCrew! });
+const heirOf = (b: WillRow['bequests'][number]): WillHeir => {
+    if (b.heirRunner) return { kind: 'runner', runner: toCard(b.heirRunner) };
+    const account = b.heirCrewAccount && !b.heirCrewAccount.closedAt ? { id: b.heirCrewAccount.id, name: b.heirCrewAccount.name } : null;
+    return { kind: 'crew', crew: b.heirCrew!, account };
+};
 const nameOf = (h: WillHeir) => (h.kind === 'runner' ? h.runner.handle : h.crew.name);
 const n = (name: string) => `**${name.replace(/\*/g, '')}**`;
 
@@ -63,9 +67,12 @@ export class WillService {
         const crewIds = input.bequests.filter((b) => b.heir.kind === 'crew').map((b) => b.heir.id);
         const heirs = new Map((await this.prisma.runner.findMany({ where: { id: { in: runnerIds } } })).map((r) => [r.id, r]));
         const crews = new Set((await this.prisma.crew.findMany({ where: { id: { in: crewIds } }, select: { id: true } })).map((c) => c.id));
+        const accountIds = input.bequests.flatMap((b) => (b.heir.kind === 'crew' && b.heir.accountId ? [b.heir.accountId] : []));
+        const crewAccounts = new Map((await this.prisma.crewAccount.findMany({ where: { id: { in: accountIds }, closedAt: null }, select: { id: true, crewId: true } })).map((a) => [a.id, a.crewId]));
         for (const b of input.bequests) {
             if (b.heir.kind === 'crew') {
                 if (!crews.has(b.heir.id)) throw new BadRequestException('No such crew.');
+                if (b.heir.accountId && crewAccounts.get(b.heir.accountId) !== b.heir.id) throw new BadRequestException("That isn't one of the crew's open accounts.");
                 continue;
             }
             const heir = heirs.get(b.heir.id);
@@ -78,7 +85,7 @@ export class WillService {
             await tx.willBequest.deleteMany({ where: { runnerId } });
             if (input.bequests.length) {
                 await tx.willBequest.createMany({
-                    data: input.bequests.map((b, position) => ({ runnerId, position, kind: b.kind, amount: b.amount, heirRunnerId: b.heir.kind === 'runner' ? b.heir.id : null, heirCrewId: b.heir.kind === 'crew' ? b.heir.id : null })),
+                    data: input.bequests.map((b, position) => ({ runnerId, position, kind: b.kind, amount: b.amount, heirRunnerId: b.heir.kind === 'runner' ? b.heir.id : null, heirCrewId: b.heir.kind === 'crew' ? b.heir.id : null, heirCrewAccountId: b.heir.kind === 'crew' ? (b.heir.accountId ?? null) : null })),
                 });
             }
         });
@@ -99,7 +106,7 @@ export class WillService {
             // Shared accounts stay with the others who hold them
             for (const h of shared) await tx.bankHolder.delete({ where: { accountId_runnerId: { accountId: h.accountId, runnerId } } });
             await tx.paySplit.deleteMany({ where: { runnerId } });
-            if (!own.length) return { runner, paid: [] as number[], estate: 0, accounts: shared.map((h) => h.accountId), crews: [] as string[] };
+            if (!own.length) return { runner, paid: [] as number[], into: [] as (string | null)[], estate: 0, accounts: shared.map((h) => h.accountId), crews: [] as string[] };
 
             const funds: { id: string; left: number }[] = [];
             for (const h of own) {
@@ -113,6 +120,8 @@ export class WillService {
                 runner.bequests.map((b, i) => ({ kind: b.kind, amount: b.amount, ok: ok[i] })),
             );
             const crews: string[] = [];
+            // The crew account each crew's part went into, by name
+            const into: (string | null)[] = runner.bequests.map(() => null);
             const accounts = [...shared.map((h) => h.accountId), ...funds.map((f) => f.id)];
             const who = { runnerId, byName: runner.handle, byUserId: by.id };
             for (const [i, b] of runner.bequests.entries()) {
@@ -133,17 +142,20 @@ export class WillService {
                     const into = await this.bank.depositPrimary(tx, b.heirRunnerId, paid[i], { kind: 'inheritance', note: `From ${runner.handle}'s will`, ...who });
                     if (into) accounts.push(into.id);
                 } else {
-                    const account = await this.bank.crewAccount(tx, b.heirCrewId!, null);
+                    // The one they picked, if it's still open; else the crew's primary
+                    const picked = b.heirCrewAccountId ? await tx.crewAccount.findFirst({ where: { id: b.heirCrewAccountId, crewId: b.heirCrewId!, closedAt: null } }) : null;
+                    const account = picked ?? (await this.bank.crewAccount(tx, b.heirCrewId!, null));
                     await this.bank.creditCrew(tx, account, paid[i], { note: `From ${runner.handle}'s will`, ...who });
+                    into[i] = account.name;
                     crews.push(b.heirCrewId!);
                 }
             }
-            return { runner, paid, estate, accounts, crews };
+            return { runner, paid, into, estate, accounts, crews };
         });
         if (!done) return;
         await this.bank.tellHolders(done.accounts, [done.runner.ownerId]);
         if (done.crews.length) await this.bank.tellCrews([...new Set(done.crews)]);
-        await this.announce(done.runner, done.paid, done.estate, by.id);
+        await this.announce(done.runner, done.paid, done.into, done.estate, by.id);
     }
 
     /** An admin brought them back: their will can change again, and is read afresh if they die again. What went out stays out. */
@@ -160,9 +172,9 @@ export class WillService {
     }
 
     /** What happened, by DEADLINE: to their player, every heir runner's player, and the crews' members. */
-    private async announce(runner: WillRow, paid: number[], estate: number, by: string) {
+    private async announce(runner: WillRow, paid: number[], into: (string | null)[], estate: number, by: string) {
         if (!this.chats) return;
-        const lines = runner.bequests.map((b, i) => ({ heir: heirOf(b), paid: paid[i] ?? 0 }));
+        const lines = runner.bequests.map((b, i) => ({ heir: heirOf(b), paid: paid[i] ?? 0, into: into[i] ?? null }));
         const given = lines.reduce((sum, l) => sum + l.paid, 0);
         const send = (userId: string | null, body: string) => {
             if (userId) void this.chats!.system(userId, body).catch((err) => this.logger.warn(`Couldn't send a will notice: ${err}`));
@@ -180,7 +192,7 @@ export class WillService {
             }
             const members = await this.prisma.crewMember.findMany({ where: { crewId: l.heir.crew.id }, select: { runner: { select: { ownerId: true, status: true } } } });
             const players = new Set(members.filter((m) => m.runner.status === 'active' && m.runner.ownerId && m.runner.ownerId !== by).map((m) => m.runner.ownerId!));
-            for (const userId of players) send(userId, `${n(runner.handle)} left ${n(l.heir.crew.name)} ${eb(l.paid)} in their will. It's in the crew's main account.`);
+            for (const userId of players) send(userId, `${n(runner.handle)} left ${n(l.heir.crew.name)} ${eb(l.paid)} in their will. It's in ${l.into ? `the crew's ${n(l.into)} account` : "the crew's main account"}.`);
         }
     }
 

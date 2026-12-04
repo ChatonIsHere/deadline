@@ -4,7 +4,7 @@ import { ArchiveRestore, Bell, MessageSquarePlus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useState } from 'react';
 import { Link, Outlet, useMatch } from 'react-router';
-import { ChatIcon, chatPath, KIND_LABEL, NewChatDialog, UnreadBadge } from '@/components/chat';
+import { ChatAs, ChatIcon, chatPath, KIND_LABEL, NewChatDialog, UnreadBadge } from '@/components/chat';
 import { Loading, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { api, useChats, useUser } from '@/lib/api';
@@ -113,6 +113,7 @@ export function ChatRow({ chat, active, to = chatPath(chat.id), closable }: { ch
             <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                     <span className={cn('min-w-0 flex-1 truncate', chat.unread ? 'font-semibold text-foreground' : 'text-foreground/90')}>{chat.title}</span>
+                    <ChatAs chat={chat} className="max-w-[40%]" />
                     {chat.notify && <Bell className="size-3 shrink-0 text-accent" aria-label="Notifications on" />}
                     {chat.last && <span className="shrink-0 text-xs text-muted-foreground">{shortTime(chat.last.at)}</span>}
                 </span>

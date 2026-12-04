@@ -809,14 +809,21 @@ export class ChatsService {
     private async notify(chat: ChatRow, message: MessageRow, title: string) {
         if (!this.push) return;
         const rows = await this.prisma.chatNotify.findMany({ where: { chatId: chat.id, userId: { not: message.sentBy } }, select: { userId: true } });
-        const userIds: string[] = [];
+        // Direct and group chats are titled from each person's side, with which of their characters it's to: "Gato → Sho"
+        const titled = new Map<string, string[]>();
         for (const { userId } of rows) {
             if (this.live.isViewing(userId, chat.id)) continue;
             const me = await this.members.me(userId);
-            if (me && canSee(me, chat)) userIds.push(userId);
+            if (!me || !canSee(me, chat)) continue;
+            let theirs = title;
+            if (chat.kind === 'direct' || chat.kind === 'group') {
+                const to = chat.members.filter((m) => m.runner.ownerId === userId && m.runnerId !== message.runnerId).map((m) => m.runner.handle);
+                theirs = `${this.title(chat, me)}${to.length ? ` → ${to.join(', ')}` : ''}`;
+            }
+            titled.set(theirs, [...(titled.get(theirs) ?? []), userId]);
         }
         const body = previewOf({ ...message, stickers: stickersOf(message.stickers), cards: cardsOf(message.cards) }, await this.handles(message.body, chat));
-        await this.push.notify(userIds, { title, body: `${senderHandle(message)}: ${body}`, url: `/messages/${chat.id}`, tag: `chat-${chat.id}` });
+        for (const [heading, userIds] of titled) await this.push.notify(userIds, { title: heading, body: `${senderHandle(message)}: ${body}`, url: `/messages/${chat.id}`, tag: `chat-${chat.id}` });
     }
 
     /** Handles for the characters a message mentions: the chat's from what's loaded, anyone else's looked up. */
@@ -865,6 +872,8 @@ export class ChatsService {
         const unreadBy = new Map(unread.map((u) => [u.chat_id, u.count]));
         const notifying = new Set(notify.map((n) => n.chatId));
         const guildId = this.settings.get().guildId;
+        // Players with more than one living character see which of theirs each chat is with; admins always (their NPCs)
+        const several = user.isAdmin || (await this.prisma.runner.count({ where: { ownerId: user.id, status: { not: 'dead' } } })) > 1;
 
         return rows.map((chat) => {
             const mine = speakable(user, chat);
@@ -888,6 +897,7 @@ export class ChatsService {
                 unread: counts ? (unreadBy.get(chat.id) ?? 0) : 0,
                 watching: !counts,
                 speakable: mine.map((r) => r.id),
+                as: several && (chat.kind === 'direct' || chat.kind === 'group') ? chat.members.filter((m) => m.runner.ownerId === user.id || (user.isAdmin && isNpc(m.runner))).map((m) => m.runner.handle) : [],
                 readOnly: isReadOnly(chat),
                 archived: !!chat.archivedAt,
                 notify: notifying.has(chat.id),

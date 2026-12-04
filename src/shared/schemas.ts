@@ -1230,7 +1230,8 @@ export const willInput = z.object({
                 .object({
                     kind: z.enum(['fixed', 'percent']),
                     amount: z.number().int().min(1).max(MAX_BANK_AMOUNT),
-                    heir: z.object({ kind: z.enum(['runner', 'crew']), id }),
+                    /** A crew's: which of its accounts (none: its primary) */
+                    heir: z.object({ kind: z.enum(['runner', 'crew']), id, accountId: id.nullish() }),
                 })
                 .refine((b) => b.kind !== 'percent' || b.amount <= 100, { message: 'A share is 100% at most.', path: ['amount'] }),
         )
@@ -1238,7 +1239,8 @@ export const willInput = z.object({
         .refine((bs) => bs.filter((b) => b.kind === 'percent').reduce((sum, b) => sum + b.amount, 0) <= 100, 'The shares come to more than 100%.'),
 });
 export type WillInput = z.infer<typeof willInput>;
-export type WillHeir = { kind: 'runner'; runner: RunnerCard } | { kind: 'crew'; crew: { id: string; slug: string; name: string; imageId: string | null } };
+/** A crew's `account` is the one picked; null means its primary (or the picked one closed). */
+export type WillHeir = { kind: 'runner'; runner: RunnerCard } | { kind: 'crew'; crew: { id: string; slug: string; name: string; imageId: string | null }; account: { id: string; name: string } | null };
 export interface WillView {
     note: string;
     bequests: { kind: 'fixed' | 'percent'; amount: number; heir: WillHeir; paid: number | null }[];
@@ -1528,6 +1530,12 @@ export interface ChatSummary {
     watching: boolean;
     /** Characters the viewer can send as here. Empty when they can only read. */
     speakable: string[];
+    /**
+     * Direct and group chats: the handles of the viewer's characters in it, so a player with
+     * several can tell which one a chat is with (Gato to Sho, Gato to Shira). Empty when they've
+     * only the one character, or it's another kind of chat.
+     */
+    as: string[];
     readOnly: boolean;
     archived: boolean;
     /** The viewer gets push notifications for it */
