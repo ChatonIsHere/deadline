@@ -41,7 +41,7 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
             </div>
 
             {d.owed.length > 0 && (
-                <Link to={`/runners/${runner.slug}/bank`} role="alert" className="cut block bg-destructive px-4 py-2 font-display text-sm tracking-wider text-destructive-foreground uppercase [--cut:10px] hover:bg-destructive/85">
+                <Link to={`/runners/${runner.slug}/bank`} role="alert" className="cut block bg-accent px-4 py-2 font-display text-sm tracking-wider text-accent-foreground uppercase [--cut:10px] hover:bg-accent/85">
                     Living costs due for {d.owed.map((b) => periodName(b.month)).join(', ')}. Pay from the bank →
                 </Link>
             )}
@@ -120,7 +120,8 @@ function SpendDialog({ open, onOpenChange, url, balance, activities, editUrl }: 
     };
     return (
         <Dialog open={open} onOpenChange={close}>
-            <DialogContent className={activities.length ? 'max-w-2xl' : 'max-w-lg'}>
+            {/* Room for the activities two to a row with their names whole */}
+            <DialogContent className={activities.length ? 'max-w-3xl' : 'max-w-lg'}>
                 {picked ? (
                     <SpendActivity key={picked.id} url={url} activity={picked} balance={balance} editUrl={editUrl} onDone={() => close(false)} onBack={() => setPicked(null)} />
                 ) : (
@@ -131,7 +132,7 @@ function SpendDialog({ open, onOpenChange, url, balance, activities, editUrl }: 
                         {activities.length > 0 && (
                             <section className="mt-5 space-y-2 border-t border-border pt-4">
                                 <h3 className="font-display text-xs tracking-widest text-accent uppercase">Or an activity</h3>
-                                <p className="text-xs text-muted-foreground">its DT, with the note filled in. roll anything it says to roll yourself.</p>
+                                <p className="text-xs text-muted-foreground">pick one to see it in full: its DT, with the note filled in. roll anything it says to roll yourself.</p>
                                 <Activities activities={activities} balance={balance} onPick={setPicked} />
                             </section>
                         )}
@@ -153,23 +154,25 @@ export function DowntimeLogCard({ runner }: { runner: RunnerView }) {
  */
 function Activities({ activities, balance, onPick }: { activities: RunnerActivity[]; balance: number; onPick: (a: RunnerActivity) => void }) {
     const groups = [
-        { key: '', title: 'Anyone', items: activities.filter((a) => !a.role) },
-        ...[...new Set(activities.flatMap((a) => (a.role ? [a.role] : [])))].map((role) => ({ key: role, title: role, items: activities.filter((a) => a.role === role) })),
+        { key: '', title: 'Anyone', role: false, items: activities.filter((a) => !a.role) },
+        ...[...new Set(activities.flatMap((a) => (a.role ? [a.role] : [])))].map((role) => ({ key: role, title: role, role: true, items: activities.filter((a) => a.role === role) })),
     ].filter((g) => g.items.length);
     return (
-        <div className="mt-4 space-y-3">
+        <div className="mt-3 space-y-4">
             {groups.map((g) => (
-                <div key={g.key} className="space-y-1">
-                    <p className="text-[10px] tracking-widest text-muted-foreground uppercase">{g.title}</p>
-                    <ul className="grid gap-1.5 sm:grid-cols-2">
+                <div key={g.key} className="space-y-1.5">
+                    <p className="text-[10px] tracking-widest text-muted-foreground uppercase">{g.role ? `${g.title} hustle` : g.title}</p>
+                    {/* Names whole, wrapping if they need to; the rows in a pair grow to the taller */}
+                    <ul className="grid gap-2 sm:grid-cols-2">
                         {g.items.map((a) => (
                             <li key={a.id}>
-                                <button type="button" onClick={() => onPick(a)} className="cut-frame block w-full cursor-pointer px-3 py-2 text-left [--cut:6px] hover:[--frame:var(--color-primary)]">
-                                    <span className="flex items-baseline justify-between gap-2">
-                                        <span className="truncate text-sm">{a.name}</span>
-                                        <span className={cn('shrink-0 font-display text-xs', a.dt > balance ? 'text-muted-foreground' : 'text-primary')}>{a.dt} DT</span>
+                                <button type="button" onClick={() => onPick(a)} className="cut-frame flex h-full w-full cursor-pointer flex-col gap-1 px-3 py-2.5 text-left [--cut:6px] hover:[--frame:var(--color-primary)]">
+                                    <span className="flex items-start justify-between gap-3">
+                                        <span className="text-sm leading-snug">{a.name}</span>
+                                        <span className={cn('shrink-0 pt-0.5 font-display text-xs', a.dt > balance ? 'text-muted-foreground' : 'text-primary')}>{a.dt} DT</span>
                                     </span>
-                                    {a.role && (a.rank || a.needsRank) && <span className="block text-xs text-muted-foreground">{a.rank ? `rank ${a.rank}` : 'no rank set'}</span>}
+                                    {a.description && <span className="line-clamp-2 text-xs text-muted-foreground">{a.description}</span>}
+                                    {a.role && (a.rank || a.needsRank) && <span className={cn('text-xs', a.rank ? 'text-accent' : 'text-destructive')}>{a.rank ? `rank ${a.rank}${a.band ? `: ${a.band}` : ''}` : 'no rank set'}</span>}
                                 </button>
                             </li>
                         ))}
@@ -398,14 +401,18 @@ function AmountForm({ url, label, button, notePlaceholder, done, max, onDone }: 
         if (valid) save.mutate();
     };
     return (
-        <form onSubmit={submit}>
-            <div className="flex gap-2">
-                <Input className="w-20 shrink-0" type="number" min={1} max={max} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={`${label}: amount`} autoFocus />
-                <Input className="min-w-0 flex-1" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder={notePlaceholder} aria-label={`${label}: note`} />
-                <Button type="submit" className="shrink-0" disabled={!valid || save.isPending}>
-                    {button}
-                </Button>
+        <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
+            <div className="w-32 shrink-0">
+                <Label htmlFor={`${label}-amount`}>DT</Label>
+                <Input id={`${label}-amount`} type="number" inputMode="numeric" min={1} max={max} value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />
             </div>
+            <div className="min-w-48 flex-1">
+                <Label htmlFor={`${label}-note`}>{notePlaceholder.replace(/\?$/, '')}</Label>
+                <Input id={`${label}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder={label === 'Spend DT' ? 'e.g. a week healing up' : undefined} />
+            </div>
+            <Button type="submit" className="mb-0.5 shrink-0" disabled={!valid || save.isPending}>
+                {button}
+            </Button>
         </form>
     );
 }

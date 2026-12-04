@@ -170,7 +170,7 @@ function HqCard({ crew, url, canSpend, canAdd, stacked }: { crew: CrewView; url:
                 </p>
                 {canSpend && (
                     <form onSubmit={submit(-1)} className="space-y-2">
-                        <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-2">
+                        <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-2">
                             <div>
                                 <Label htmlFor="hq-amount">IP</Label>
                                 <Input id="hq-amount" type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} />

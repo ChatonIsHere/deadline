@@ -151,12 +151,9 @@ function FixerCutSetting({ runnerId, name, percent }: { runnerId: string; name: 
                     if (valid) save.mutate(n);
                 }}
             >
-                <div className="w-28">
+                <div className="w-36">
                     <Label htmlFor="fixer-cut">{name}'s usual cut</Label>
-                    <div className="relative">
-                        <Input id="fixer-cut" type="number" min={0} max={100} className="pr-7" value={value} onChange={(e) => setValue(e.target.value)} />
-                        <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground">%</span>
-                    </div>
+                    <Input id="fixer-cut" type="number" min={0} max={100} after="%" value={value} onChange={(e) => setValue(e.target.value)} />
                 </div>
                 <Button type="submit" variant="outline" disabled={!valid || n === percent || save.isPending}>
                     Save

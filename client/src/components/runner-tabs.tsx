@@ -1,6 +1,6 @@
 import { periodName, signed } from '@shared/downtime';
 import type { RunnerView } from '@shared/schemas';
-import { AlertTriangle, ChevronRight } from 'lucide-react';
+import { BellRing, ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
 import { RunnerAvatar } from '@/components/runner';
@@ -54,8 +54,8 @@ const tabLink = (runner: RunnerView, tab: RunnerTab) => `/runners/${runner.slug}
 
 /**
  * Profile · Downtime · Bank · Edit, the first thing on a runner's pages for their player and
- * admins, pinned to the top as the page scrolls. Downtime and Bank show what's in them, and a red
- * dot when something wants doing there. It has to be a child of the page itself, not of a smaller
+ * admins, pinned to the top as the page scrolls. Downtime and Bank show what's in them, and a blue
+ * count of what's waiting on you there. It has to be a child of the page itself, not of a smaller
  * box, or it only stays pinned while that box is on screen.
  */
 export function RunnerTabs({ runner, className }: { runner: RunnerView; className?: string }) {
@@ -67,7 +67,7 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
     const canEdit = me.isAdmin || runner.ownerId === me.id;
     const open = bank?.accounts.filter((a) => !a.closed) ?? [];
     const total = open.reduce((sum, a) => sum + a.balance, 0);
-    const flagged = (tab: RunnerTab) => alerts.some((a) => a.tab === tab);
+    const waiting = (tab: RunnerTab) => alerts.filter((a) => a.tab === tab).length;
 
     const tabs: { tab: RunnerTab; label: string; extra?: ReactNode }[] = [
         { tab: 'profile', label: 'Profile' },
@@ -93,7 +93,13 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
                 >
                     {t.label}
                     {t.extra && <span className="text-xs tracking-normal normal-case opacity-70">{t.extra}</span>}
-                    {flagged(t.tab) && <span className="size-2 self-center rounded-full bg-destructive" aria-label="needs you" />}
+                    {/* Blue: something there is waiting on you */}
+                    {waiting(t.tab) > 0 && (
+                        <span className="cut grid h-4 min-w-4 self-center place-items-center bg-accent px-1 font-display text-[10px] leading-none tracking-normal text-accent-foreground [--cut:3px]" title={`${waiting(t.tab)} waiting on you`}>
+                            {waiting(t.tab)}
+                            <span className="sr-only"> waiting on you</span>
+                        </span>
+                    )}
                 </NavLink>
             ))}
         </nav>
@@ -105,9 +111,10 @@ export function NeedsYou({ runner }: { runner: RunnerView }) {
     const alerts = useRunnerAlerts(runner);
     if (!alerts.length) return null;
     return (
-        <section aria-label="Needs you" className="cut-frame space-y-2 p-4 [--frame:var(--color-destructive)]">
-            <h2 className="flex items-center gap-2 text-xs text-destructive">
-                <AlertTriangle className="size-4" aria-hidden /> Needs you
+        // Blue: waiting on you (as the tabs' counts and blue buttons are)
+        <section aria-label="Needs you" className="cut-frame space-y-2 p-4 [--frame:var(--color-accent)]">
+            <h2 className="flex items-center gap-2 text-xs text-accent">
+                <BellRing className="size-4" aria-hidden /> Needs you
                 <PrivateMark />
             </h2>
             <ul className="grid gap-1.5 sm:grid-cols-2">

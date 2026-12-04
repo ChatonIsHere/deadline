@@ -124,7 +124,7 @@ export function SendMoneyDialog({ open, onOpenChange, chat, as }: { open: boolea
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-md">
+            <DialogContent>
                 <DialogTitle>Send eb to {to?.handle ?? '...'}</DialogTitle>
                 <DialogDescription>
                     {as?.isNpc

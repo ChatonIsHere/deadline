@@ -482,7 +482,9 @@ export class DowntimeService {
             if (current > max) throw new BadRequestException(`Humanity can't be above its maximum (${max}).`);
             if (runner.humanity === current && runner.humanityBase === base && runner.cyberware === cyberware && runner.humanityMax === max) return;
             await tx.runner.update({ where: { id: runnerId }, data: { humanity: current, humanityBase: base, cyberware, humanityMax: max } });
-            const chrome = cyberware ? ` (${base} less ${cyberware} piece${cyberware === 1 ? '' : 's'} of cyberware)` : '';
+            // EMP × 10 is how it's usually set; anything else (from before EMP was asked) says the number
+            const start = base % 10 === 0 ? `EMP ${base / 10}` : `${base}`;
+            const chrome = ` (${start}${cyberware ? `, less ${cyberware} piece${cyberware === 1 ? '' : 's'} of cyberware` : ''})`;
             await tx.humanityEntry.create({ data: { runnerId, amount: current - (runner.humanity ?? current), kind: 'set', note: `Set to ${current} of ${max}${chrome}`, createdBy: user.id } });
         });
     }
@@ -499,7 +501,7 @@ export class DowntimeService {
             const max = humanityMaxFrom(runner.humanityBase, cyberware);
             const next = applyHumanity(runner.humanity, max, -humanityLoss);
             await tx.runner.update({ where: { id: runnerId }, data: { humanity: next, humanityMax: max, cyberware } });
-            await tx.humanityEntry.create({ data: { runnerId, amount: next - runner.humanity, kind: 'cyberware', note: `Installed ${note || 'cyberware'}: ${humanityLoss} Humanity Loss, maximum −${CYBERWARE_MAX_LOSS}`, createdBy: user.id } });
+            await tx.humanityEntry.create({ data: { runnerId, amount: next - runner.humanity, kind: 'cyberware', note: `Installed ${note || 'cyberware'}: ${humanityLoss ? `${humanityLoss} Humanity Loss, ` : ''}maximum −${CYBERWARE_MAX_LOSS}`, createdBy: user.id } });
         });
     }
 

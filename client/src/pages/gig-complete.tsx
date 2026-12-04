@@ -135,7 +135,7 @@ function DebriefForm({ gig }: { gig: GigView }) {
                             </div>
                         </div>
                         {gig.splitPay && <PotLine pot={pay} runners={runners.length} />}
-                        <div className="grid grid-cols-[5rem_minmax(0,1fr)] gap-3">
+                        <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-3">
                             <Amount id="ip" label="IP" value={crew.ip} onChange={(ip) => setCrew({ ...crew, ip })} />
                             <div>
                                 <Label htmlFor="crew-extra">Other rewards</Label>
@@ -197,12 +197,9 @@ function FixerCut({ name, value, onChange, crewPay }: { name: string; value: str
         <Card className="space-y-3">
             <CardTitle help="a player fixer gets a cut of the job: a percent of everything the crew is paid, on top. nobody's pay comes down for it. they get a DM and a message from DEADLINE with their cut.">Fixer's cut</CardTitle>
             <div className="flex items-end gap-3">
-                <div className="w-24 shrink-0">
+                <div className="w-36 shrink-0">
                     <Label htmlFor="fixer-cut">{name}</Label>
-                    <div className="relative">
-                        <Input id="fixer-cut" type="number" min={0} max={100} className="pr-7" value={value} onChange={(e) => onChange(e.target.value)} />
-                        <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground">%</span>
-                    </div>
+                    <Input id="fixer-cut" type="number" min={0} max={100} after="%" value={value} onChange={(e) => onChange(e.target.value)} />
                 </div>
                 <p className="flex h-9 flex-1 items-center justify-end gap-2 text-sm text-muted-foreground">
                     of <Money amount={crewPay} /> =
@@ -366,10 +363,7 @@ function Amount({ id, label, value, onChange, icon }: { id: string; label: strin
     return (
         <div>
             <Label htmlFor={id}>{label}</Label>
-            <div className="relative">
-                {icon && <Icon name="eb" className="absolute top-2.5 left-2 z-10" />}
-                <Input id={id} className={icon ? 'pl-8' : undefined} type="number" min={0} value={value} onChange={(e) => onChange(e.target.value)} />
-            </div>
+            <Input id={id} before={icon ? <Icon name="eb" /> : undefined} type="number" min={0} value={value} onChange={(e) => onChange(e.target.value)} />
         </div>
     );
 }

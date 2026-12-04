@@ -239,9 +239,8 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                             >
                                 {form.splitPay ? 'Overall' : 'Per head'}
                             </Button>
-                            <div className="relative w-40">
-                                <Icon name="eb" className="absolute top-2.5 left-2 z-10" />
-                                <Input className="pl-8" type="number" min={1} value={form.pay} onChange={(e) => set({ pay: e.target.value })} placeholder="Pay" aria-label="Pay" />
+                            <div className="w-40">
+                                <Input before={<Icon name="eb" />} type="number" min={1} value={form.pay} onChange={(e) => set({ pay: e.target.value })} placeholder="Pay" aria-label="Pay" />
                             </div>
                         </div>
                     </div>
@@ -255,10 +254,9 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                             <div className="w-full sm:w-auto sm:flex-1">
                                 <MarkdownEditor singleLine max={150} value={o.text} onChange={(text) => setRow('objectives', i, { text })} />
                             </div>
-                            <div className="relative flex-1 sm:w-32 sm:flex-none">
-                                <Icon name="eb" className="absolute top-2.5 left-2 z-10" />
+                            <div className="flex-1 sm:w-40 sm:flex-none">
                                 <Input
-                                    className="pl-8"
+                                    before={<Icon name="eb" />}
                                     type="number"
                                     min={1}
                                     value={o.bonus}
@@ -401,7 +399,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                                 onChange={(crewId) => setRow('slots', i, { crewId })}
                                 options={[{ value: '', label: 'Freelance' }, ...crews.map((c) => ({ value: String(c.id), label: c.name, hint: 'Crew' }))]}
                             />
-                            <Input className="w-20 shrink-0" type="number" min={0} value={s.count} onChange={(e) => setRow('slots', i, { count: e.target.value })} />
+                            <Input className="w-32 shrink-0" type="number" min={0} value={s.count} onChange={(e) => setRow('slots', i, { count: e.target.value })} />
                             <Button type="button" variant="ghost" size="icon" className="mt-0.5" onClick={() => removeRow('slots', i)}>
                                 <X className="size-4" />
                             </Button>

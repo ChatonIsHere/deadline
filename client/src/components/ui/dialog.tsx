@@ -23,7 +23,7 @@ export function DialogContent({ className, children, onInteractOutside, ...props
         <D.Portal>
             <D.Overlay className="overlay fixed inset-0 z-40 bg-background/80" />
             <D.Content
-                className={cn('cut-frame fixed top-[calc(var(--vv-top,0px)+var(--vv-h,100dvh)/2)] left-1/2 z-50 max-h-[calc(var(--vv-h,100dvh)-2rem)] w-[calc(100%-2rem)] max-w-md -translate-1/2 overflow-y-auto overscroll-contain p-6 [--frame:var(--color-primary)]', className)}
+                className={cn('cut-frame fixed top-[calc(var(--vv-top,0px)+var(--vv-h,100dvh)/2)] left-1/2 z-50 max-h-[calc(var(--vv-h,100dvh)-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-1/2 overflow-y-auto overscroll-contain p-5 sm:p-6 [--frame:var(--color-primary)]', className)}
                 onInteractOutside={(e) => {
                     onNotification(e);
                     onInteractOutside?.(e);

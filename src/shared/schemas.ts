@@ -229,7 +229,8 @@ export const humanitySetInput = z.object({
 export type HumanitySetInput = z.infer<typeof humanitySetInput>;
 
 /** A piece of cyberware going in: the Humanity Loss rolled (or the fixed number) comes off Humanity, and 2 off the maximum. */
-export const cyberwareInstallInput = z.object({ humanityLoss: z.number().int().min(0).max(MAX_HUMANITY_LOSS), note: z.string().trim().max(200).default('') });
+/** A piece going in: 2 off the maximum, and any Humanity Loss rolled for it off Humanity (left out, none: the + on the card records that separately). */
+export const cyberwareInstallInput = z.object({ humanityLoss: z.number().int().min(0).max(MAX_HUMANITY_LOSS).default(0), note: z.string().trim().max(200).default('') });
 export type CyberwareInstallInput = z.infer<typeof cyberwareInstallInput>;
 /** A piece coming out: 2 back on the maximum. */
 export const cyberwareRemoveInput = z.object({ note: z.string().trim().max(200).default('') });

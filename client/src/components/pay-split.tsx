@@ -233,7 +233,7 @@ function PaySplitForm({ bank, onSaved }: { bank: RunnerBankView; onSaved: () => 
                                     className="min-w-0 flex-1"
                                     aria-label={`Share ${i + 1}: account`}
                                 />
-                                <Input className="w-20 shrink-0" type="number" min={1} max={100} value={r.percent} onChange={(e) => set(i, { percent: e.target.value })} aria-label={`Share ${i + 1}: percent`} placeholder="%" />
+                                <Input className="w-32 shrink-0" type="number" min={1} max={100} value={r.percent} onChange={(e) => set(i, { percent: e.target.value })} aria-label={`Share ${i + 1}: percent`} placeholder="%" />
                                 <span className="text-sm text-muted-foreground">%</span>
                                 <Button variant="ghost" size="icon" title="Remove" aria-label={`Remove share ${i + 1}`} onClick={() => setRows((now) => now.filter((_, n) => n !== i))}>
                                     <X className="size-4" />
@@ -254,7 +254,7 @@ function PaySplitForm({ bank, onSaved }: { bank: RunnerBankView; onSaved: () => 
             <section className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                     <Label htmlFor="split-example">with a</Label>
-                    <Input id="split-example" className="w-28" type="number" min={0} value={example} onChange={(e) => setExample(e.target.value)} />
+                    <Input id="split-example" className="w-36" type="number" min={0} value={example} onChange={(e) => setExample(e.target.value)} />
                     <span>eb job now:</span>
                 </div>
                 <ul className="space-y-1 text-sm">

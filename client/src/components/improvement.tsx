@@ -126,11 +126,11 @@ function CorrectIp({ url, ip, onDone }: { url: string; ip: IpView; onDone: () =>
     return (
         <form onSubmit={submit} className="space-y-2">
             <div className="flex flex-wrap items-end gap-2">
-                <div className="w-28">
+                <div className="w-32">
                     <Label htmlFor="ip-current">To spend</Label>
                     <Input id="ip-current" type="number" inputMode="numeric" min={0} max={MAX_IP} value={current} onChange={(e) => setCurrent(e.target.value)} />
                 </div>
-                <div className="w-28">
+                <div className="w-32">
                     <Label htmlFor="ip-earned">Earned in all</Label>
                     <Input id="ip-earned" type="number" inputMode="numeric" min={0} max={MAX_IP} value={earned} onChange={(e) => setEarned(e.target.value)} />
                 </div>
@@ -277,7 +277,7 @@ function OtherSpend({ url, current }: { url: string; current: number }) {
             }}
         >
             <div className="flex gap-2">
-                <Input className="w-24 shrink-0" type="number" inputMode="numeric" min={1} max={current} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="IP" aria-label="IP spent" />
+                <Input className="w-32 shrink-0" type="number" inputMode="numeric" min={1} max={current} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="IP" aria-label="IP spent" />
                 <Input className="min-w-0 flex-1" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="What on?" aria-label="What it was spent on" />
                 <Button type="submit" size="sm" className="mt-0.5 shrink-0" disabled={!valid || spend.isPending}>
                     Spend

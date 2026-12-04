@@ -120,7 +120,7 @@ function WillForm({ bank, will, onSaved }: { bank: RunnerBankView; will: WillVie
                     {rows.map((r, i) => (
                         <li key={i} className="flex items-center gap-2">
                             <Select value={r.heir} onChange={(heir) => set(i, { heir })} options={options} placeholder="Who gets it" className="min-w-0 flex-1" aria-label={`Bequest ${i + 1}: who`} />
-                            <Input className="w-24 shrink-0" type="number" min={1} max={r.kind === 'percent' ? 100 : MAX_BANK_AMOUNT} value={r.amount} onChange={(e) => set(i, { amount: e.target.value })} aria-label={`Bequest ${i + 1}: how much`} />
+                            <Input className="w-32 shrink-0" type="number" min={1} max={r.kind === 'percent' ? 100 : MAX_BANK_AMOUNT} value={r.amount} onChange={(e) => set(i, { amount: e.target.value })} aria-label={`Bequest ${i + 1}: how much`} />
                             <Select
                                 value={r.kind}
                                 onChange={(kind) => set(i, { kind: kind as Row['kind'] })}

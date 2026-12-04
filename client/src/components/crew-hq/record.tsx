@@ -387,7 +387,7 @@ function CrewAccount({ crew, account: a, founder, onlyOne }: { crew: CrewView; a
                             }}
                         >
                             <Input className="h-8 min-w-0 flex-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Account name" />
-                            <Input className="h-8 w-28" type="number" min={1} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Goal (eb)" aria-label="Goal (eb), empty for none" />
+                            <Input className="h-8 w-32" type="number" min={1} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Goal (eb)" aria-label="Goal (eb), empty for none" />
                             <Button size="sm" type="submit" disabled={!name.trim() || !goalValid || patch.isPending}>
                                 Save
                             </Button>

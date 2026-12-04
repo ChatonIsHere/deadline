@@ -1,16 +1,19 @@
 import { signed } from '@shared/downtime';
-import { empFromHumanity, humanityMaxFrom, MAX_CYBERWARE, MAX_HUMANITY } from '@shared/humanity';
+import { CYBERWARE_MAX_LOSS, empFromHumanity, humanityMaxFrom, MAX_CYBERWARE, MAX_HUMANITY } from '@shared/humanity';
 import type { HumanityView, RunnerView } from '@shared/schemas';
 import { type FormEvent, useState } from 'react';
 import { Say } from '@/components/common';
-import { CyberwareSection } from '@/components/cyberware';
+import { Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { Input, Label } from '@/components/ui/input';
+import { Input, Label, stepButtonClass } from '@/components/ui/input';
 import { api, useAction } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
+
+/** The most EMP can be set to: a tenth of the most Humanity can be. */
+const MAX_EMP = MAX_HUMANITY / 10;
 
 const KIND_LABEL: Record<HumanityView['entries'][number]['kind'], string> = { monthly: 'Month start', crew: 'Crew', change: 'Recorded', set: 'Set', cyberware: 'Cyberware' };
 
@@ -28,18 +31,23 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
 
     return (
         <Card className="space-y-4">
-            <CardTitle private help="only you and the admins can see this. living and lifestyle change it at noon on the 1st, your time, never past your maximum. the board never rolls: you roll and record what you got.">
+            <CardTitle private help="only you and the admins can see this. set it up once from the character sheet: EMP, cyberware and Humanity now. living and lifestyle change it at noon on the 1st, your time, never past the maximum (EMP × 10, less 2 for each piece of cyberware). the board never rolls: you roll and record what you got.">
                 Humanity
             </CardTitle>
 
             {!tracked ? (
-                <SetHumanity url={url} h={h} onDone={() => setEditing(false)} canCancel={false} />
+                <HumanityForm url={url} h={h} button="Start tracking" onDone={() => undefined} />
             ) : (
-                <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+                <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
                     <p>
                         <span className="font-display text-4xl text-primary">{h.current}</span> <span className="text-muted-foreground">of {h.max}</span>
+                        <span className="block text-xs text-muted-foreground">EMP {empFromHumanity(h.current!)} now</span>
                     </p>
-                    <p className="text-sm text-muted-foreground">EMP {empFromHumanity(h.current!)}</p>
+                    <div>
+                        <p className="mb-1 font-display text-xs tracking-widest text-muted-foreground uppercase">EMP</p>
+                        <p className="flex h-8 items-center font-display text-lg">{h.base !== null && h.base % 10 === 0 ? h.base / 10 : (h.base ?? '—')}</p>
+                    </div>
+                    <CyberwareCounter runnerId={runner.id} h={h} />
                     <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setEditing(true)}>
                         Correct
                     </Button>
@@ -47,10 +55,10 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
             )}
             {/* In a window, so the card doesn't change shape */}
             <Dialog open={editing} onOpenChange={setEditing}>
-                <DialogContent className="max-w-lg">
+                <DialogContent>
                     <DialogTitle>Correct Humanity</DialogTitle>
-                    <DialogDescription className="text-sm">what they have now, their starting Humanity (EMP × 10) and how many pieces of cyberware they have.</DialogDescription>
-                    <div className="mt-4">{editing && <SetHumanity url={url} h={h} onDone={() => setEditing(false)} canCancel />}</div>
+                    <DialogDescription className="text-sm">from the character sheet: EMP, cyberware with Humanity Loss, and Humanity now.</DialogDescription>
+                    <div className="mt-4">{editing && <HumanityForm url={url} h={h} button="Save" onDone={() => setEditing(false)} />}</div>
                 </DialogContent>
             </Dialog>
 
@@ -63,8 +71,6 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
             {h.restored !== null && <p className="text-sm">This month's crew Morale Boost roll: {h.restored}.</p>}
 
             {tracked && <ChangeForm url={url} />}
-
-            {tracked && <CyberwareSection runnerId={runner.id} h={h} />}
 
             {h.entries.length > 0 && (
                 <ul className="space-y-2 border-t border-border pt-3">
@@ -85,52 +91,89 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
     );
 }
 
-/** Setting Humanity, starting Humanity (EMP × 10) and the cyberware count, to start tracking it or to correct it. The maximum is the start less 2 a piece. */
-function SetHumanity({ url, h, onDone, canCancel }: { url: string; h: HumanityView; onDone: () => void; canCancel: boolean }) {
-    const [current, setCurrent] = useState(String(h.current ?? ''));
-    const [base, setBase] = useState(String(h.base ?? h.max ?? ''));
+/**
+ * How many pieces of cyberware with Humanity Loss they have, each 2 off the maximum. − and +
+ * save as they go; the Humanity Loss rolled for a new piece is recorded as a change below.
+ */
+function CyberwareCounter({ runnerId, h }: { runnerId: string; h: HumanityView }) {
+    const url = `/api/runners/${runnerId}/cyberware`;
+    const add = useAction(() => api(url, 'POST', {}), `piece counted: maximum −${CYBERWARE_MAX_LOSS}. record the Humanity Loss you rolled under Record a change.`);
+    const remove = useAction(() => api(`${url}/remove`, 'POST', {}), `piece taken out: maximum +${CYBERWARE_MAX_LOSS}. the Humanity it cost doesn't come back.`);
+    const busy = add.isPending || remove.isPending;
+    return (
+        <div>
+            <Label help="pieces of cyberware with Humanity Loss (the character sheet has the list), each 2 off the maximum. + for one going in (record the Humanity Loss you rolled as a change), − for one coming out. medical-grade chrome and a starting Neuroport don't count.">Cyberware</Label>
+            <div className="flex h-8 items-stretch gap-0.5">
+                <button type="button" className={stepButtonClass} aria-label="One piece out" title="One piece out" disabled={busy || !h.cyberware} onClick={() => remove.mutate()}>
+                    <Minus className="size-3.5" aria-hidden />
+                </button>
+                <span className="grid min-w-16 place-items-center px-2 text-center text-sm">
+                    <span>
+                        <span className="font-display text-lg leading-none">{h.cyberware}</span>
+                        {h.cyberware > 0 && <span className="block text-[10px] leading-tight text-muted-foreground">−{h.cyberware * CYBERWARE_MAX_LOSS} max</span>}
+                    </span>
+                </span>
+                <button type="button" className={stepButtonClass} aria-label="One piece in" title="One piece in" disabled={busy || h.cyberware >= MAX_CYBERWARE} onClick={() => add.mutate()}>
+                    <Plus className="size-3.5" aria-hidden />
+                </button>
+            </div>
+        </div>
+    );
+}
+
+/**
+ * Setting it up, or correcting it, from the character sheet: EMP (starting Humanity is EMP × 10),
+ * pieces of cyberware (2 off the maximum each) and Humanity now, which starts at the maximum.
+ */
+function HumanityForm({ url, h, button, onDone }: { url: string; h: HumanityView; button: string; onDone: () => void }) {
+    const startEmp = h.base !== null ? Math.round(h.base / 10) : null;
+    const [emp, setEmp] = useState(startEmp === null ? '' : String(startEmp));
     const [ware, setWare] = useState(String(h.cyberware));
+    // Empty: the same as the maximum, until they type something else
+    const [current, setCurrent] = useState(h.current === null ? '' : String(h.current));
+    const e = Number(emp);
     const w = Number(ware);
-    const c = Number(current);
-    const b = Number(base);
-    const m = humanityMaxFrom(b, w);
-    const valid = current !== '' && base !== '' && ware !== '' && Number.isInteger(c) && Number.isInteger(b) && Number.isInteger(w) && w >= 0 && w <= MAX_CYBERWARE && b >= 1 && b <= MAX_HUMANITY && c >= 0 && c <= m;
-    const save = useAction(() => api(url, 'PUT', { current: c, base: b, cyberware: w }), 'humanity saved.', onDone);
-    const submit = (e: FormEvent) => {
-        e.preventDefault();
+    const empValid = emp !== '' && Number.isInteger(e) && e >= 1 && e <= MAX_EMP;
+    const wareValid = ware !== '' && Number.isInteger(w) && w >= 0 && w <= MAX_CYBERWARE;
+    const m = empValid && wareValid ? humanityMaxFrom(e * 10, w) : null;
+    const c = current === '' ? m : Number(current);
+    const valid = m !== null && c !== null && Number.isInteger(c) && c >= 0 && c <= m;
+    const save = useAction(() => api(url, 'PUT', { current: c, base: e * 10, cyberware: w }), 'humanity saved.', onDone);
+    const submit = (ev: FormEvent) => {
+        ev.preventDefault();
         if (valid) save.mutate();
     };
     return (
-        <form onSubmit={submit} className="space-y-2">
-            {!canCancel && <Say>set their Humanity to start tracking it.</Say>}
-            <div className="flex flex-wrap items-end gap-2">
-                <div className="w-24">
-                    <Label htmlFor="humanity-now">Now</Label>
-                    <Input id="humanity-now" type="number" inputMode="numeric" min={0} max={MAX_HUMANITY} value={current} onChange={(e) => setCurrent(e.target.value)} />
-                </div>
-                <div className="w-28">
-                    <Label htmlFor="humanity-base" help="their EMP × 10 before any chrome. the maximum is this less 2 for each piece of cyberware.">
-                        Starting
+        <form onSubmit={submit} className="space-y-3">
+            {h.current === null && <Say>set it up once from the character sheet. after that the board keeps it.</Say>}
+            <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                    <Label htmlFor="humanity-emp" help="their EMP before any chrome. starting Humanity is ten times it.">
+                        EMP
                     </Label>
-                    <Input id="humanity-base" type="number" inputMode="numeric" min={1} max={MAX_HUMANITY} value={base} onChange={(e) => setBase(e.target.value)} />
+                    <Input id="humanity-emp" type="number" inputMode="numeric" min={1} max={MAX_EMP} value={emp} onChange={(ev) => setEmp(ev.target.value)} placeholder="6" />
                 </div>
-                <div className="w-24">
-                    <Label htmlFor="humanity-ware" help="pieces of cyberware with Humanity Loss (the character sheet has the list). each takes 2 off the maximum. medical-grade chrome and a starting Neuroport don't count.">
+                <div>
+                    <Label htmlFor="humanity-ware" help="pieces of cyberware with Humanity Loss. each takes 2 off the maximum. medical-grade chrome and a starting Neuroport don't count.">
                         Cyberware
                     </Label>
-                    <Input id="humanity-ware" type="number" inputMode="numeric" min={0} max={MAX_CYBERWARE} value={ware} onChange={(e) => setWare(e.target.value)} />
+                    <Input id="humanity-ware" type="number" inputMode="numeric" min={0} max={MAX_CYBERWARE} value={ware} onChange={(ev) => setWare(ev.target.value)} />
                 </div>
-                {base !== '' && <p className="mb-2.5 text-sm text-muted-foreground">= maximum {m}</p>}
-                <Button type="submit" variant="outline" className="mb-0.5" disabled={!valid || save.isPending}>
-                    Save
-                </Button>
-                {canCancel && (
-                    <Button type="button" variant="ghost" className="mb-0.5" onClick={onDone}>
-                        Cancel
-                    </Button>
-                )}
+                <div>
+                    <Label htmlFor="humanity-now" help="what the sheet says now. empty: the maximum.">
+                        Humanity now
+                    </Label>
+                    <Input id="humanity-now" type="number" inputMode="numeric" min={0} max={m ?? MAX_HUMANITY} value={current} onChange={(ev) => setCurrent(ev.target.value)} placeholder={m === null ? '' : String(m)} />
+                </div>
             </div>
-            {current !== '' && base !== '' && c > m && <p className="text-xs text-destructive">Humanity can't be above its maximum ({m}).</p>}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className={cn('text-sm', m !== null && c !== null && c > m ? 'text-destructive' : 'text-muted-foreground')}>
+                    {m === null ? 'maximum: EMP × 10, less 2 a piece of cyberware.' : c !== null && c > m ? `Humanity can't be above its maximum (${m}).` : `maximum ${m}${w ? ` (${e * 10} less ${w * CYBERWARE_MAX_LOSS})` : ''}.`}
+                </p>
+                <Button type="submit" disabled={!valid || save.isPending}>
+                    {button}
+                </Button>
+            </div>
         </form>
     );
 }
@@ -139,11 +182,12 @@ function SetHumanity({ url, h, onDone, canCancel }: { url: string; h: HumanityVi
 function ApplyMonthly({ url, change }: { url: string; change: number }) {
     const apply = useAction(() => api(`${url}/monthly`, 'POST'), "this month's living change applied.");
     return (
-        <div className="cut flex flex-wrap items-center gap-3 bg-muted px-4 py-3 [--cut:8px]">
+        // Blue: waiting on them
+        <div className="cut-frame flex flex-wrap items-center gap-3 px-4 py-3 [--cut:8px] [--frame:var(--color-accent)]">
             <p className="min-w-0 flex-1 text-sm">
                 This month started before Humanity was tracked, so its living change ({signed(change)}) wasn't applied. Apply it if the Humanity you set doesn't count it yet.
             </p>
-            <Button variant="outline" size="sm" disabled={apply.isPending} onClick={() => apply.mutate()}>
+            <Button variant="accent" size="sm" disabled={apply.isPending} onClick={() => apply.mutate()}>
                 Apply {signed(change)}
             </Button>
         </div>
@@ -161,13 +205,14 @@ function RestoreForm({ url, dice, max }: { url: string; dice: string; max: numbe
         if (valid) save.mutate();
     };
     return (
-        <form onSubmit={submit} className="cut space-y-2 bg-muted px-4 py-3 [--cut:8px]">
+        // Blue: waiting on them
+        <form onSubmit={submit} className="cut-frame space-y-2 px-4 py-3 [--cut:8px] [--frame:var(--color-accent)]">
             <p className="text-sm">
                 <span className="font-display tracking-wider text-accent uppercase">Crew Morale Boost</span> · roll {dice} and record what you got. It restores that much Humanity, up to your maximum.
             </p>
             <div className="flex gap-2">
-                <Input className="w-20" type="number" inputMode="numeric" min={1} max={max} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={`What ${dice} came to`} placeholder={`1–${max}`} />
-                <Button type="submit" variant="outline" className="mt-0.5" disabled={!valid || save.isPending}>
+                <Input className="w-32" type="number" inputMode="numeric" min={1} max={max} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={`What ${dice} came to`} placeholder={`1–${max}`} />
+                <Button type="submit" variant="accent" className="mt-0.5" disabled={!valid || save.isPending}>
                     Record
                 </Button>
             </div>
@@ -195,9 +240,9 @@ function ChangeForm({ url }: { url: string }) {
     };
     return (
         <form onSubmit={submit}>
-            <Label help="negative for a loss (trauma, starvation), positive for a gain (therapy). new chrome goes in with Install, under Cyberware.">Record a change</Label>
+            <Label help="negative for a loss (trauma, starvation, a new piece of cyberware's Humanity Loss), positive for a gain (therapy).">Record a change</Label>
             <div className="flex gap-2">
-                <Input className="w-20 shrink-0" type="number" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="-4" aria-label="Humanity change" />
+                <Input className="w-32 shrink-0" type="number" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="-4" aria-label="Humanity change" />
                 <Input className="min-w-0 flex-1" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="What happened?" aria-label="What happened" />
                 <Button type="submit" variant="outline" className="mt-0.5 shrink-0" disabled={!valid || save.isPending}>
                     Record

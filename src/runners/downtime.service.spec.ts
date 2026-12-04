@@ -7,7 +7,7 @@ import type { LiveService } from '../live/live.service';
 import type { EmojiService } from '../discord/emoji.service';
 import type { NotifyService } from '../discord/notify.service';
 import { previousPeriod } from '../shared/downtime';
-import type { Me } from '../shared/schemas';
+import { cyberwareInstallInput, type Me } from '../shared/schemas';
 import { DiscountsService } from '../settings/discounts.service';
 import { DowntimeService } from './downtime.service';
 
@@ -295,7 +295,7 @@ describe('DowntimeService', () => {
             await downtime.changeHumanity(a, r.id, { amount: -45, note: 'Full borg' }, DEC);
             await downtime.changeHumanity(admin, r.id, { amount: 70, note: 'Therapy' }, DEC);
             const v = await hview(r.id);
-            assert.deepEqual([v.current, kinds(v.entries)], [50, ['change -40 Full borg', 'change 50 Therapy', 'set 0 Set to 40 of 50']]);
+            assert.deepEqual([v.current, kinds(v.entries)], [50, ['change -40 Full borg', 'change 50 Therapy', 'set 0 Set to 40 of 50 (EMP 5)']]);
         });
 
         it('counts cyberware, 2 off the maximum a piece: Humanity Loss off Humanity going in, the maximum back coming out', async () => {
@@ -311,6 +311,13 @@ describe('DowntimeService', () => {
             await downtime.removeCyberware(a, r.id, { note: '' }, DEC);
             v = await hview(r.id);
             assert.deepEqual([v.current, v.max, v.cyberware], [43, 56, 2]);
+            // The card's +: a piece, no Humanity Loss (that's recorded on its own)
+            await downtime.installCyberware(a, r.id, cyberwareInstallInput.parse({}), DEC);
+            v = await hview(r.id);
+            assert.deepEqual([v.current, v.max, v.cyberware], [43, 54, 3]);
+            assert.ok(kinds(v.entries).includes('cyberware 0 Installed cyberware: maximum −2'));
+            assert.ok(kinds(v.entries).includes('set 0 Set to 50 of 56 (EMP 6, less 2 pieces of cyberware)'));
+            await downtime.removeCyberware(a, r.id, { note: '' }, DEC);
             // Fewer pieces on a correction can't leave Humanity above the maximum; more pull the maximum down
             await assert.rejects(downtime.setHumanity(a, r.id, { current: 55, base: 60, cyberware: 3 }, DEC), /above its maximum \(54\)/);
             await downtime.setHumanity(a, r.id, { current: 43, base: 60, cyberware: 0 }, DEC);
