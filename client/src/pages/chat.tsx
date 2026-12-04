@@ -2,7 +2,7 @@ import { type ChatEmoji, type ChatSticker, decodeText, encodeText, oocText, stic
 import type { ChatMessageView, ChatRunner, ChatSummary, TypingEvent } from '@shared/schemas';
 import { MAX_BANK_NOTE, MAX_CHAT_CARDS, MAX_CHAT_IMAGES, MAX_CHAT_NAME, MAX_MESSAGE } from '@shared/schemas';
 import { useQueryClient } from '@tanstack/react-query';
-import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, BellOff, ImagePlus, Link2, type LucideIcon, MessageSquareDashed, MessageSquareText, Pencil, Plus, RotateCw, SendHorizontal, Smile, Trash2, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, HandCoins, BellOff, ImagePlus, Link2, type LucideIcon, MessageSquareDashed, MessageSquareText, Pencil, Plus, RotateCw, SendHorizontal, Smile, Trash2, Users, X } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { createContext, type KeyboardEvent, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import { ChatIcon, DeadlineMark, KIND_LABEL } from '@/components/chat';
 import { AttachedCards, MessageBody, profilePath, MoneyCard, Stickers, TransferCard, useHandleOf } from '@/components/chat-body';
 import { ExpressionPicker, type Suggestion, SuggestionList, useSuggestions } from '@/components/chat-compose';
-import { CardPicker, type PickedCard, SendMoneyDialog } from '@/components/chat-extras';
+import { CardPicker, type PickedCard, RequestCard, RequestMoneyDialog, SendMoneyDialog } from '@/components/chat-extras';
 import { ConfirmButton, DiscordIcon, Loading, Say } from '@/components/common';
 import { RunnerAvatar } from '@/components/runner';
 import { Badge } from '@/components/ui/badge';
@@ -544,9 +544,9 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
     const mine = m.sentBy === me.id;
     const canEdit = mine && !m.deleted && !chat.readOnly;
     // Money that's been sent stays on the record
-    const canDelete = (mine || me.isAdmin) && !m.deleted && !m.transfer;
+    const canDelete = (mine || me.isAdmin) && !m.deleted && !m.transfer && m.request?.status !== 'paid';
     // A message with nothing but money or cards can have no words
-    const wordsOptional = !!m.transfer || !!m.money || m.cards.length > 0 || m.imageIds.length > 0 || m.stickers.length > 0;
+    const wordsOptional = !!m.transfer || !!m.money || !!m.request || m.cards.length > 0 || m.imageIds.length > 0 || m.stickers.length > 0;
     const canSave = (!!draft.trim() || wordsOptional) && (!m.transfer || !!note.trim());
     const who = runner ?? { ...m.runner, fixerSlug: null };
 
@@ -637,6 +637,7 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
                     <>
                         {m.transfer && <TransferCard transfer={m.transfer} />}
                         {m.money && <MoneyCard money={m.money} />}
+                        {m.request && <RequestCard request={m.request} asker={m.runner.handle} askedBy={m.sentBy} onChange={onChange} />}
                         <MessageBody body={m.body} members={chat.members} after={m.editedAt && <span className="ml-1 text-[10px] tracking-wider text-muted-foreground uppercase">(edited)</span>} />
                         <Stickers stickers={m.stickers} />
                         <AttachedCards cards={m.cards} />
@@ -768,6 +769,7 @@ function Composer({ chat }: { chat: ChatSummary }) {
     const [cards, setCards] = useState<PickedCard[]>([]);
     const [picking, setPicking] = useState(false);
     const [paying, setPaying] = useState(false);
+    const [asking, setAsking] = useState(false);
     const [uploading, setUploading] = useState(0);
     const { data: expressions } = useChatExpressions();
     // "@", ":" and "#" suggestions for what's typed at the caret
@@ -857,6 +859,8 @@ function Composer({ chat }: { chat: ChatSummary }) {
     const hasExpressions = !!(expressions?.emojis.length || expressions?.stickers.length);
     const canAttach = images.length + uploading < MAX_CHAT_IMAGES;
     const canCard = cards.length < MAX_CHAT_CARDS;
+    // Money can be asked for of the other character in a direct chat, or of the crew in its chat
+    const canAsk = chat.kind === 'direct' || chat.kind === 'crew';
     const onEmoji = (e: ChatEmoji) => insert(`${body && !/\s$/.test(body.slice(0, caret)) ? ' ' : ''}:${e.name}: `);
     const onSticker = (s: ChatSticker) => {
         setSticker(s);
@@ -954,6 +958,7 @@ function Composer({ chat }: { chat: ChatSummary }) {
                                         { label: 'Pictures', icon: ImagePlus, disabled: !canAttach, run: () => file.current?.click() },
                                         { label: 'Gig, runner or fixer', icon: Link2, disabled: !canCard, run: () => setPicking(true) },
                                         ...(chat.kind === 'direct' ? [{ label: 'Send eb', icon: Banknote, disabled: !speaking, run: () => setPaying(true) }] : []),
+                                        ...(canAsk ? [{ label: 'Ask for eb', icon: HandCoins, disabled: !speaking || ooc, run: () => setAsking(true) }] : []),
                                         ...(hasExpressions ? [{ label: 'Emoji and stickers', icon: Smile, run: () => setExpressing(true), keepFocus: true }] : []),
                                     ]}
                                 />
@@ -971,6 +976,11 @@ function Composer({ chat }: { chat: ChatSummary }) {
                         {chat.kind === 'direct' && (
                             <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Send eb" title="Send eb" disabled={!speaking} onClick={() => setPaying(true)}>
                                 <Banknote className="size-4" />
+                            </Button>
+                        )}
+                        {canAsk && (
+                            <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Ask for eb" title="Ask for eb" disabled={!speaking || ooc} onClick={() => setAsking(true)}>
+                                <HandCoins className="size-4" />
                             </Button>
                         )}
                         <ExpressionPicker onEmoji={onEmoji} onSticker={onSticker} />
@@ -1018,6 +1028,7 @@ function Composer({ chat }: { chat: ChatSummary }) {
             </div>
             <CardPicker open={picking} onOpenChange={setPicking} picked={cards} onPick={(c) => setCards((now) => [...now, c])} />
             {chat.kind === 'direct' && <SendMoneyDialog open={paying} onOpenChange={setPaying} chat={chat} as={options.find((o) => o.id === speaking)} />}
+            {canAsk && <RequestMoneyDialog open={asking} onOpenChange={setAsking} chat={chat} as={options.find((o) => o.id === speaking)} />}
             {(options.length > 1 || body.length > MAX_MESSAGE * 0.9) && (
                 <div className="flex items-center gap-2">
                     {options.length > 1 && (

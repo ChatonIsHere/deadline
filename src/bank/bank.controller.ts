@@ -13,6 +13,10 @@ import {
     type BankMoveInput,
     bankSendInput,
     type BankSendInput,
+    bankRequestInput,
+    type BankRequestInput,
+    payRequestInput,
+    type PayRequestInput,
     goalInput,
     holderInput,
     type Me,
@@ -83,6 +87,30 @@ export class BankController {
     @Post('runners/:runnerId/send')
     send(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Body(new ZodPipe(bankSendInput)) body: BankSendInput) {
         return this.money.send(user, id, body);
+    }
+
+    /** Asking a runner, a fixer or one of the runner's crews for money: a request in the chat with them. */
+    @Post('runners/:runnerId/request')
+    request(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Body(new ZodPipe(bankRequestInput)) body: BankRequestInput) {
+        return this.money.request(user, id, body);
+    }
+
+    /** Paying money asked for in a chat. */
+    @Post('requests/:id/pay')
+    payRequest(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(payRequestInput)) body: PayRequestInput) {
+        return this.money.payRequest(user, id, body);
+    }
+
+    /** Turning down money asked of you. */
+    @Post('requests/:id/decline')
+    declineRequest(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
+        return this.money.answerRequest(user, id, 'decline');
+    }
+
+    /** Taking back money you asked for. */
+    @Post('requests/:id/cancel')
+    cancelRequest(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
+        return this.money.answerRequest(user, id, 'cancel');
     }
 
     /** Which account is primary and which pays the bills, from the bottom of Manage accounts. */

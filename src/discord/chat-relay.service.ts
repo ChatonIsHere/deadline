@@ -64,6 +64,13 @@ export function transferEmbed(t: NonNullable<MessageRow['transfer']>) {
     return { color: SITE.yellow, title: `💸 ${eb(t.amount)} to ${t.to.handle}`, description: t.note, footer: { text: banked } };
 }
 
+/** Money asked for in a chat, as the thread shows it, with where it's got to. Paid on the board. */
+export function requestEmbed(r: NonNullable<MessageRow['request']>, from: string) {
+    const of = r.crew ? r.crew.name : (r.to?.handle ?? 'them');
+    const state = { open: 'pay or decline it on the board', paid: 'paid', declined: 'declined', cancelled: 'taken back' }[r.status];
+    return { color: r.status === 'open' ? SITE.cyan : SITE.yellow, title: `🪙 ${from} asks ${of} for ${eb(r.amount)}`, description: r.note, footer: { text: state } };
+}
+
 /** Money in or out of a crew's account, as the crew's thread shows it. */
 export function moneyEmbed(m: ChatMoneyView) {
     const title = `💸 ${eb(m.amount)}${m.from ? ` from ${m.from}` : ''}${m.to ? ` to ${m.to}` : ''}`;
@@ -523,7 +530,7 @@ export class ChatRelayService implements ChatRelay {
      * else is just named, so nobody gets pulled into a private thread. Links to runners, fixers,
      * crews and gigs get cards in place of Discord's own previews.
      */
-    private async toDiscord(chat: ChatRow, message: Pick<MessageRow, 'body' | 'cards' | 'transfer' | 'money'>) {
+    private async toDiscord(chat: ChatRow, message: Pick<MessageRow, 'body' | 'cards' | 'transfer' | 'money' | 'request' | 'runner'>) {
         const body = message.body;
         const handleOf = await this.chats.handles(body, chat);
         const owners = new Map(chat.members.map((m) => [m.runnerId, m.runner.ownerId]));
@@ -553,6 +560,7 @@ export class ChatRelayService implements ChatRelay {
         // Attached cards, as /gig, /runner and /fixer show them, and money sent
         embeds.push(...((await this.cardEmbeds?.embeds(cardsOf(message.cards))) ?? []));
         if (message.transfer) embeds.unshift(transferEmbed(message.transfer));
+        if (message.request) embeds.unshift(requestEmbed(message.request, message.runner?.handle ?? 'Someone'));
         const money = moneyOf(message.money);
         if (money) embeds.unshift(moneyEmbed(money));
         // Discord takes 10 embeds a message

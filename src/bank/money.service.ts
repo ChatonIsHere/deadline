@@ -1,8 +1,10 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ChatsService } from '../chats/chats.service';
 import { HqService } from '../crews/hq.service';
+import { stringList } from '../prisma/json';
 import { PrismaService } from '../prisma/prisma.service';
-import type { BankMoveInput, BankSendInput, Me, RunnerBankView } from '../shared/schemas';
+import { canManageCrew } from '../shared/permissions';
+import type { BankMoveInput, BankRequestInput, BankSendInput, ChatMessageView, Me, PayRequestInput, RunnerBankView } from '../shared/schemas';
 import { BankService } from './bank.service';
 
 /**
@@ -39,6 +41,69 @@ export class MoneyService {
             await this.chats.send(user, chat.id, { asRunnerId: runnerId, body: '', imageIds: [], stickerIds: [], cards: [], transfer: { amount, note, fromAccountId: accountId } });
         }
         return this.bank.forRunner(user, runnerId);
+    }
+
+    /**
+     * Asking for money from the bank page: of a runner or fixer, as a request in the direct chat
+     * between them (as if asked there), or of one of the runner's crews, in its chat.
+     */
+    async request(user: Me, runnerId: string, { to, amount, note }: BankRequestInput): Promise<ChatMessageView> {
+        let chatId: string;
+        if (to.kind === 'crew') {
+            const chat = await this.prisma.chat.findUnique({ where: { crewId: to.id }, select: { id: true } });
+            if (!chat) throw new NotFoundException('No such crew chat.');
+            chatId = chat.id;
+        } else chatId = (await this.chats.create(user, { asRunnerId: runnerId, recipientIds: [to.id], name: null })).id;
+        return this.chats.send(user, chatId, { asRunnerId: runnerId, body: '', imageIds: [], stickerIds: [], cards: [], request: { amount, note } });
+    }
+
+    /**
+     * Paying money asked for: the character asked sends it in the same chat, from one of their
+     * accounts (an NPC fixer's comes from nowhere); a crew's founder pays it out of one of the
+     * crew's accounts into the asker's primary. Once: whoever pays first.
+     */
+    async payRequest(user: Me, requestId: string, input: PayRequestInput): Promise<ChatMessageView | null> {
+        const r = await this.openRequest(requestId);
+        await this.checkPayer(user, r);
+        const { count } = await this.prisma.moneyRequest.updateMany({ where: { id: r.id, status: 'open' }, data: { status: 'paid', decidedAt: new Date(), decidedBy: user.id } });
+        if (!count) throw new BadRequestException('Someone answered it first.');
+        try {
+            if (r.to) await this.chats.send(user, r.message.chatId, { asRunnerId: r.to.id, body: '', imageIds: [], stickerIds: [], transfer: { amount: r.amount, note: r.note, fromAccountId: input.accountId } });
+            else await this.hq.withdraw(user, r.crewId!, { amount: r.amount, note: r.note.slice(0, 120), toRunnerId: r.fromRunnerId, crewAccountId: input.crewAccountId });
+        } catch (err) {
+            // The money didn't move: still open
+            await this.prisma.moneyRequest.update({ where: { id: r.id }, data: { status: 'open', decidedAt: null, decidedBy: null } });
+            throw err;
+        }
+        return this.chats.messageChanged(r.chatMessageId);
+    }
+
+    /** No to money asked for (whoever was asked: the character's player, or a founder of the crew), or the asker taking it back. */
+    async answerRequest(user: Me, requestId: string, answer: 'decline' | 'cancel'): Promise<ChatMessageView | null> {
+        const r = await this.openRequest(requestId);
+        if (answer === 'cancel' && !user.isAdmin && r.from.ownerId !== user.id) throw new ForbiddenException(`Only ${r.from.handle}'s player takes it back.`);
+        if (answer === 'decline') await this.checkPayer(user, r);
+        const { count } = await this.prisma.moneyRequest.updateMany({ where: { id: r.id, status: 'open' }, data: { status: answer === 'decline' ? 'declined' : 'cancelled', decidedAt: new Date(), decidedBy: user.id } });
+        if (!count) throw new BadRequestException('Someone answered it first.');
+        return this.chats.messageChanged(r.chatMessageId);
+    }
+
+    private async openRequest(id: string) {
+        const r = await this.prisma.moneyRequest.findUnique({ where: { id }, include: { message: { select: { chatId: true } }, from: true, to: true } });
+        if (!r) throw new NotFoundException('No such request.');
+        if (r.status !== 'open') throw new BadRequestException(`That request is ${r.status === 'cancelled' ? 'taken back' : r.status} already.`);
+        return r;
+    }
+
+    /** Whoever was asked: the character's player (admins for NPC fixers and anyone), or one of the crew's founders. */
+    private async checkPayer(user: Me, r: Awaited<ReturnType<MoneyService['openRequest']>>) {
+        if (r.to) {
+            if (!user.isAdmin && r.to.ownerId !== user.id) throw new ForbiddenException(`Only ${r.to.handle}'s player answers it.`);
+            return;
+        }
+        const crew = await this.prisma.crew.findUnique({ where: { id: r.crewId! }, include: { members: { include: { runner: { select: { ownerId: true } } } } } });
+        if (!crew) throw new NotFoundException('No such crew.');
+        if (!canManageCrew(user, { ranks: stringList(crew.ranks), members: crew.members.map((m) => ({ rank: m.rank, ownerId: m.runner.ownerId })) })) throw new ForbiddenException(`Only ${crew.name}'s founders pay out of its accounts.`);
     }
 
     private async crewOf(crewAccountId: string): Promise<string> {

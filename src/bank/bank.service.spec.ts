@@ -427,6 +427,61 @@ describe('BankService', () => {
         });
     });
 
+    describe('asking for money', () => {
+        const ask = async (user: Me, runner: string, to: { kind: 'runner' | 'crew'; id: string }, amount = 100, note = 'Rent share') => (await money.request(user, ids[runner], { to, amount, note })).request!;
+        const statusOf = async (id: string) => (await prisma.moneyRequest.findUniqueOrThrow({ where: { id } })).status;
+
+        it('is paid once, by whoever was asked, as money sent in the same chat', async () => {
+            const mine = await open(a, 'a', 'Main', 0);
+            const theirs = await open(b, 'b', 'Main', 500);
+            const r = await ask(a, 'a', { kind: 'runner', id: ids.b });
+            assert.deepEqual([r.amount, r.note, r.status, r.to?.handle, r.crew], [100, 'Rent share', 'open', 'b', null]);
+            await assert.rejects(money.payRequest(c, r.id, { accountId: null, crewAccountId: null }), /Only b's player/);
+            await assert.rejects(money.payRequest(a, r.id, { accountId: null, crewAccountId: null }), /Only b's player/);
+            await money.payRequest(b, r.id, { accountId: theirs, crewAccountId: null });
+            assert.deepEqual([await balanceOf(theirs), await balanceOf(mine), await statusOf(r.id)], [400, 100, 'paid']);
+            await assert.rejects(money.payRequest(b, r.id, { accountId: theirs, crewAccountId: null }), /paid already/);
+            // The payment is a money message in the chat, with the reference asked for
+            const sent = await prisma.bankTransfer.findFirstOrThrow({ where: { fromRunnerId: ids.b } });
+            assert.deepEqual([sent.amount, sent.note, sent.toRunnerId], [100, 'Rent share', ids.a]);
+        });
+
+        it("stays open when the money can't move, and can be turned down or taken back", async () => {
+            await open(a, 'a', 'Main', 0);
+            const theirs = await open(b, 'b', 'Main', 50);
+            const r = await ask(a, 'a', { kind: 'runner', id: ids.b });
+            await assert.rejects(money.payRequest(b, r.id, { accountId: theirs, crewAccountId: null }), /has 50eb/);
+            assert.equal(await statusOf(r.id), 'open');
+            await assert.rejects(money.answerRequest(a, r.id, 'decline'), /Only b's player/);
+            await assert.rejects(money.answerRequest(b, r.id, 'cancel'), /Only a's player/);
+            await money.answerRequest(b, r.id, 'decline');
+            assert.equal(await statusOf(r.id), 'declined');
+            await assert.rejects(money.answerRequest(a, r.id, 'cancel'), /declined already/);
+            const again = await ask(a, 'a', { kind: 'runner', id: ids.b });
+            await money.answerRequest(a, again.id, 'cancel');
+            assert.equal(await statusOf(again.id), 'cancelled');
+        });
+
+        it("of a crew, in its chat, is paid by a founder out of the crew's accounts", async () => {
+            const crewId = (await crews.create(a, { name: 'Moxes', tagline: '', runnerId: ids.a })).id;
+            await crews.addMember(admin, crewId, ids.b);
+            const bs = await open(b, 'b', 'Main', 1000);
+            await hq.donate(b, crewId, { runnerId: ids.b, amount: 600, accountId: bs });
+            const r = await ask(b, 'b', { kind: 'crew', id: crewId }, 250, 'Ammo for the job');
+            assert.deepEqual([r.to, r.crew?.name], [null, 'Moxes']);
+            await assert.rejects(money.payRequest(b, r.id, { accountId: null, crewAccountId: null }), /Only Moxes's founders/);
+            await money.payRequest(a, r.id, { accountId: null, crewAccountId: null });
+            assert.deepEqual([await balanceOf(bs), (await hq.view(a, crewId)).fund.balance, await statusOf(r.id)], [650, 350, 'paid']);
+        });
+
+        it("isn't for group chats or out of character", async () => {
+            const group = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b, ids.c], name: 'Plan' });
+            await assert.rejects(chats.send(a, group.id, { asRunnerId: ids.a, body: '', imageIds: [], stickerIds: [], request: { amount: 5, note: 'Snacks' } }), /direct chat or a crew chat/);
+            const direct = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b], name: null });
+            await assert.rejects(chats.send(a, direct.id, { asRunnerId: ids.a, body: 'pay up', imageIds: [], stickerIds: [], ooc: true, request: { amount: 5, note: 'Snacks' } }), /OOC/);
+        });
+    });
+
     describe('cards and closing chats', () => {
         it('attaches posted gigs, runners and fixers, and nothing hidden', async () => {
             const chatId = (await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b], name: null })).id;

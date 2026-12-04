@@ -1,14 +1,16 @@
-import { CHAT_CARD_KINDS, type ChatCardKind, type ChatCardRef, type ChatMessageView, type ChatRunner, type ChatSummary, MAX_BANK_AMOUNT, MAX_BANK_NOTE, MAX_CHAT_CARDS } from '@shared/schemas';
+import { canManageCrew } from '@shared/permissions';
+import { CHAT_CARD_KINDS, type ChatCardKind, type ChatCardRef, type ChatMessageView, type ChatRequestView, type ChatRunner, type ChatSummary, MAX_BANK_AMOUNT, MAX_BANK_NOTE, MAX_CHAT_CARDS } from '@shared/schemas';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { Money } from '@/components/common';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { api, thumbUrl, useBankChoices, useFixers, useGigs, useRunners } from '@/lib/api';
+import { api, thumbUrl, useBankChoices, useCrew, useCrewHq, useFixers, useGigs, useRunners, useUser } from '@/lib/api';
 import { upsertMessage } from '@/lib/live';
 import { cn, searchable } from '@/lib/utils';
 
@@ -167,6 +169,209 @@ export function SendMoneyDialog({ open, onOpenChange, chat, as }: { open: boolea
                         </Button>
                     </div>
                 </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
+
+/**
+ * Asks for money in the chat: from the other character in a direct chat, or from the crew in its
+ * chat (a founder pays it out of one of the crew's accounts). It shows as a request they pay or
+ * decline; you can take it back until then.
+ */
+export function RequestMoneyDialog({ open, onOpenChange, chat, as }: { open: boolean; onOpenChange: (open: boolean) => void; chat: ChatSummary; as: ChatRunner | undefined }) {
+    const queryClient = useQueryClient();
+    const [amount, setAmount] = useState('');
+    const [note, setNote] = useState('');
+    const [busy, setBusy] = useState(false);
+    const crew = chat.kind === 'crew';
+    const of = crew ? chat.title : (chat.members.find((m) => m.id !== as?.id)?.handle ?? 'them');
+    const n = Number(amount);
+    const valid = Number.isInteger(n) && n >= 1 && n <= MAX_BANK_AMOUNT && !!note.trim() && !!as;
+
+    const submit = async (e: FormEvent) => {
+        e.preventDefault();
+        if (!valid || busy || !as) return;
+        setBusy(true);
+        try {
+            const message = await api<ChatMessageView>(`/api/chats/${chat.id}/messages`, 'POST', { asRunnerId: as.id, body: '', imageIds: [], stickerIds: [], request: { amount: n, note: note.trim() } });
+            upsertMessage(queryClient, message);
+            void queryClient.invalidateQueries({ queryKey: ['chats'] });
+            toast.success(`Asked ${of} for ${eb(n)}.`);
+            setAmount('');
+            setNote('');
+            onOpenChange(false);
+        } catch (err) {
+            toast.error((err as Error).message);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogTitle>Ask {of} for eb</DialogTitle>
+                <DialogDescription>
+                    {crew ? `as ${as?.handle}. one of the crew's founders pays it out of a crew account, into your primary account.` : `as ${as?.handle}. ${of} pays it or declines; you can take it back until then.`}
+                </DialogDescription>
+                <form className="mt-4 space-y-3" onSubmit={(e) => void submit(e)}>
+                    <div className="grid grid-cols-[8rem_1fr] gap-3">
+                        <div>
+                            <Label htmlFor="ask-amount">Amount (eb)</Label>
+                            <Input id="ask-amount" type="number" inputMode="numeric" min={1} max={MAX_BANK_AMOUNT} value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />
+                        </div>
+                        <div>
+                            <Label htmlFor="ask-note">What for</Label>
+                            <Input id="ask-note" value={note} maxLength={MAX_BANK_NOTE} onChange={(e) => setNote(e.target.value)} placeholder="e.g. the ammo I fronted you" />
+                        </div>
+                    </div>
+                    <div className="flex justify-end">
+                        <Button type="submit" disabled={!valid || busy}>
+                            Ask{valid ? ` for ${eb(n)}` : ''}
+                        </Button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+const REQUEST_STATUS: Record<ChatRequestView['status'], string> = { open: 'waiting', paid: 'paid', declined: 'declined', cancelled: 'taken back' };
+
+/**
+ * Money asked for in a chat: how much, of whom and what for. Whoever was asked (the character's
+ * player, or a founder for a crew) gets Pay and Decline; the asker can take it back. Once it's
+ * answered, it says how.
+ */
+export function RequestCard({ request: r, asker, askedBy, onChange }: { request: ChatRequestView; asker: string; askedBy: string; onChange: (m: ChatMessageView) => void }) {
+    const me = useUser();
+    const queryClient = useQueryClient();
+    const { data: crew } = useCrew(r.status === 'open' ? (r.crew?.id ?? undefined) : undefined);
+    const [paying, setPaying] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const open = r.status === 'open';
+    const payer = open && (r.to ? me.isAdmin || r.to.ownerId === me.id : !!crew && canManageCrew(me, crew));
+    const takeBack = open && (askedBy === me.id || me.isAdmin) && !payer;
+    const of = r.to?.handle ?? r.crew?.name ?? 'them';
+
+    const answer = async (what: 'decline' | 'cancel') => {
+        setBusy(true);
+        try {
+            const message = await api<ChatMessageView | null>(`/api/bank/requests/${r.id}/${what}`, 'POST');
+            if (message) onChange(message);
+        } catch (err) {
+            toast.error((err as Error).message);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <div className={cn('cut-frame my-2 max-w-md space-y-2 px-4 py-3 [--cut:10px]', open ? '[--frame:var(--color-accent)]' : '[--frame:var(--color-border)]')}>
+            <p className="flex flex-wrap items-baseline gap-x-2">
+                <span className="text-lg">🪙</span>
+                <Money amount={r.amount} className={cn('text-xl', !open && r.status !== 'paid' && 'line-through opacity-60')} />
+                <span className="text-sm text-muted-foreground">
+                    {asker} asks {of}
+                </span>
+                <Badge variant={open ? 'accent' : r.status === 'paid' ? 'success' : 'muted'} className="ml-auto self-center">
+                    {REQUEST_STATUS[r.status]}
+                </Badge>
+            </p>
+            {r.note && <p className="text-sm break-words">{r.note}</p>}
+            {(payer || takeBack) && (
+                <div className="flex justify-end gap-2">
+                    {takeBack && (
+                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => void answer('cancel')}>
+                            Take back
+                        </Button>
+                    )}
+                    {payer && (
+                        <>
+                            <Button size="sm" variant="outline" disabled={busy} onClick={() => void answer('decline')}>
+                                Decline
+                            </Button>
+                            <Button size="sm" variant="accent" disabled={busy} onClick={() => setPaying(true)}>
+                                Pay {eb(r.amount)}
+                            </Button>
+                        </>
+                    )}
+                </div>
+            )}
+            {payer && (
+                <PayRequestDialog
+                    open={paying}
+                    onOpenChange={setPaying}
+                    request={r}
+                    asker={asker}
+                    onPaid={(m) => {
+                        if (m) onChange(m);
+                        void queryClient.invalidateQueries({ queryKey: ['bank'] });
+                        void queryClient.invalidateQueries({ queryKey: ['crews'] });
+                    }}
+                />
+            )}
+        </div>
+    );
+}
+
+/** Paying a request: from one of the asked character's accounts (if they bank), or one of the crew's. */
+function PayRequestDialog({ open, onOpenChange, request: r, asker, onPaid }: { open: boolean; onOpenChange: (open: boolean) => void; request: ChatRequestView; asker: string; onPaid: (m: ChatMessageView | null) => void }) {
+    const { data: choices } = useBankChoices(open && !!r.to);
+    const { data: hq } = useCrewHq(r.crew?.id ?? '', open && !!r.crew);
+    const accounts = r.to ? (choices ?? []).filter((a) => a.runnerId === r.to!.id) : (hq?.accounts ?? []).map((a) => ({ id: a.id, name: a.name, balance: a.balance, primary: false }));
+    const [picked, setPicked] = useState('');
+    const account = accounts.find((a) => a.id === picked) ?? accounts.find((a) => a.primary) ?? accounts.find((a) => a.balance >= r.amount) ?? accounts[0];
+    const [busy, setBusy] = useState(false);
+    const short = !!account && r.amount > account.balance;
+    // A crew pays from an account; a character who doesn't bank (or an NPC fixer) needn't
+    const ready = r.crew ? !!account && !short : !short;
+
+    const pay = async () => {
+        setBusy(true);
+        try {
+            const message = await api<ChatMessageView | null>(`/api/bank/requests/${r.id}/pay`, 'POST', r.crew ? { crewAccountId: account?.id ?? null } : { accountId: account?.id ?? null });
+            onPaid(message);
+            toast.success(`${eb(r.amount)} paid to ${asker}.`);
+            onOpenChange(false);
+        } catch (err) {
+            toast.error((err as Error).message);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogTitle>
+                    Pay {asker} {eb(r.amount)}
+                </DialogTitle>
+                <DialogDescription>
+                    {r.note}
+                    {r.crew ? ` · out of ${r.crew.name}'s account, into ${asker}'s primary.` : accounts.length ? ` · from ${r.to?.handle}'s account.` : ` · ${r.to?.handle} doesn't bank here, so nothing comes out of an account.`}
+                </DialogDescription>
+                <div className="mt-4 space-y-3">
+                    {accounts.length > 0 && account && (
+                        <div>
+                            <Label htmlFor="pay-from">From</Label>
+                            <Select id="pay-from" value={account.id} onChange={setPicked} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
+                        </div>
+                    )}
+                    {short && account && <p className="text-xs text-destructive">{account.name} has {eb(account.balance)}.</p>}
+                    {r.crew && hq && !accounts.length && <p className="text-xs text-destructive">{r.crew.name} has no open accounts.</p>}
+                    <div className="flex justify-end gap-2">
+                        <Button variant="ghost" onClick={() => onOpenChange(false)}>
+                            Cancel
+                        </Button>
+                        <Button variant="accent" disabled={!ready || busy} onClick={() => void pay()}>
+                            Pay {eb(r.amount)}
+                        </Button>
+                    </div>
+                </div>
             </DialogContent>
         </Dialog>
     );

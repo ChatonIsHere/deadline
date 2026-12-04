@@ -1316,6 +1316,18 @@ export interface OwedBill {
 export const transferInput = z.object({ amount: bankAmount, note: text(MAX_BANK_NOTE), fromAccountId: id.nullable().default(null) });
 export type TransferInput = z.infer<typeof transferInput>;
 
+/** Asking for money in a chat: how much and what for. */
+export const moneyRequestInput = z.object({ amount: bankAmount, note: text(MAX_BANK_NOTE) });
+export type MoneyRequestInput = z.infer<typeof moneyRequestInput>;
+
+/** Paying money asked for: from one of the runner's accounts (their primary if none), or from one of the crew's (its primary if none). */
+export const payRequestInput = z.object({ accountId: id.nullable().default(null), crewAccountId: id.nullable().default(null) });
+export type PayRequestInput = z.infer<typeof payRequestInput>;
+
+/** Asking for money from the bank page: of a runner or fixer (in your chat with them), or of one of your crews (in its chat). */
+export const bankRequestInput = z.object({ to: z.object({ kind: z.enum(['runner', 'crew']), id }), amount: bankAmount, note: text(MAX_BANK_NOTE) });
+export type BankRequestInput = z.infer<typeof bankRequestInput>;
+
 /** One end of a move on the bank page: one of the runner's accounts, or a crew account (by its id) */
 const bankEnd = z.object({ kind: z.enum(['account', 'crew']), id });
 export type BankEnd = z.infer<typeof bankEnd>;
@@ -1518,10 +1530,13 @@ export const chatMessageInput = z
         cards: z.array(chatCardRef).max(MAX_CHAT_CARDS).default([]),
         /** Money sent with it. Direct chats only. */
         transfer: transferInput.nullable().default(null),
+        /** Money asked for: of the other character in a direct chat, or of the crew in its chat */
+        request: moneyRequestInput.nullable().default(null),
         /** Out of character: the player talking, not the character. No money. */
         ooc: z.boolean().optional(),
     })
-    .refine((m) => m.body || m.imageIds.length || m.stickerIds.length || m.cards.length || m.transfer, 'Say something.');
+    .refine((m) => m.body || m.imageIds.length || m.stickerIds.length || m.cards.length || m.transfer || m.request, 'Say something.')
+    .refine((m) => !(m.transfer && m.request), 'Send money or ask for it, not both.');
 export type ChatMessageInput = z.infer<typeof chatMessageInput>;
 
 /** A message's words, and on a money message what the money was for. */
@@ -1607,6 +1622,8 @@ export interface ChatMessageView {
     transfer: ChatTransferView | null;
     /** Money in or out of a crew's account */
     money: ChatMoneyView | null;
+    /** Money asked for */
+    request: ChatRequestView | null;
     /** Unix ms */
     createdAt: number;
     editedAt: number | null;
@@ -1627,6 +1644,17 @@ export interface ChatTransferView {
     tracked: boolean;
     /** It went into the recipient's primary account */
     deposited: boolean;
+}
+
+/** Money asked for in a chat, and where it's got to. */
+export interface ChatRequestView {
+    id: string;
+    amount: number;
+    note: string;
+    status: 'open' | 'paid' | 'declined' | 'cancelled';
+    /** Asked of this character (a direct chat), or of the crew (its chat) */
+    to: { id: string; handle: string; ownerId: string | null } | null;
+    crew: { id: string; name: string } | null;
 }
 
 /** Money put in or taken out of a crew's account, as the crew chat shows it. Names only. */

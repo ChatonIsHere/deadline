@@ -20,6 +20,7 @@ const TABLES = [
     'runner_photos',
     'downtime_entries',
     'downtime_activities',
+    'money_requests',
     'loans',
     'loan_pools',
     'gigs',
