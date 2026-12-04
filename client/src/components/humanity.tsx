@@ -1,5 +1,5 @@
 import { signed } from '@shared/downtime';
-import { empFromHumanity, humanityMaxFrom, MAX_HUMANITY } from '@shared/humanity';
+import { empFromHumanity, humanityMaxFrom, MAX_CYBERWARE, MAX_HUMANITY } from '@shared/humanity';
 import type { HumanityView, RunnerView } from '@shared/schemas';
 import { type FormEvent, useState } from 'react';
 import { Say } from '@/components/common';
@@ -76,16 +76,17 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
     );
 }
 
-/** Setting Humanity and starting Humanity (EMP × 10), to start tracking it or to correct it. The maximum is the starting Humanity less the chrome. */
+/** Setting Humanity, starting Humanity (EMP × 10) and the cyberware count, to start tracking it or to correct it. The maximum is the start less 2 a piece. */
 function SetHumanity({ url, h, onDone, canCancel }: { url: string; h: HumanityView; onDone: () => void; canCancel: boolean }) {
     const [current, setCurrent] = useState(String(h.current ?? ''));
     const [base, setBase] = useState(String(h.base ?? h.max ?? ''));
-    const chrome = h.cyberware.reduce((sum, p) => sum + p.maxLoss, 0);
+    const [ware, setWare] = useState(String(h.cyberware));
+    const w = Number(ware);
     const c = Number(current);
     const b = Number(base);
-    const m = humanityMaxFrom(b, h.cyberware);
-    const valid = current !== '' && base !== '' && Number.isInteger(c) && Number.isInteger(b) && b >= 1 && b <= MAX_HUMANITY && c >= 0 && c <= m;
-    const save = useAction(() => api(url, 'PUT', { current: c, base: b }), 'humanity saved.', onDone);
+    const m = humanityMaxFrom(b, w);
+    const valid = current !== '' && base !== '' && ware !== '' && Number.isInteger(c) && Number.isInteger(b) && Number.isInteger(w) && w >= 0 && w <= MAX_CYBERWARE && b >= 1 && b <= MAX_HUMANITY && c >= 0 && c <= m;
+    const save = useAction(() => api(url, 'PUT', { current: c, base: b, cyberware: w }), 'humanity saved.', onDone);
     const submit = (e: FormEvent) => {
         e.preventDefault();
         if (valid) save.mutate();
@@ -99,12 +100,18 @@ function SetHumanity({ url, h, onDone, canCancel }: { url: string; h: HumanityVi
                     <Input id="humanity-now" type="number" inputMode="numeric" min={0} max={MAX_HUMANITY} value={current} onChange={(e) => setCurrent(e.target.value)} />
                 </div>
                 <div className="w-28">
-                    <Label htmlFor="humanity-base" help="their EMP × 10 before any chrome. the maximum is this less what the cyberware listed below takes off it (2 a piece, 4 for borgware). if you'd already taken your chrome off it, put EMP × 10 back here and list the chrome.">
+                    <Label htmlFor="humanity-base" help="their EMP × 10 before any chrome. the maximum is this less 2 for each piece of cyberware.">
                         Starting
                     </Label>
                     <Input id="humanity-base" type="number" inputMode="numeric" min={1} max={MAX_HUMANITY} value={base} onChange={(e) => setBase(e.target.value)} />
                 </div>
-                {base !== '' && <p className="mb-2.5 text-sm text-muted-foreground">{chrome ? `− ${chrome} chrome = maximum ${m}` : `= maximum ${m}`}</p>}
+                <div className="w-24">
+                    <Label htmlFor="humanity-ware" help="pieces of cyberware with Humanity Loss (the character sheet has the list). each takes 2 off the maximum. medical-grade chrome and a starting Neuroport don't count.">
+                        Cyberware
+                    </Label>
+                    <Input id="humanity-ware" type="number" inputMode="numeric" min={0} max={MAX_CYBERWARE} value={ware} onChange={(e) => setWare(e.target.value)} />
+                </div>
+                {base !== '' && <p className="mb-2.5 text-sm text-muted-foreground">= maximum {m}</p>}
                 <Button type="submit" variant="outline" className="mb-0.5" disabled={!valid || save.isPending}>
                     Save
                 </Button>
@@ -179,7 +186,7 @@ function ChangeForm({ url }: { url: string }) {
     };
     return (
         <form onSubmit={submit}>
-            <Label help="negative for a loss (trauma, starvation), positive for a gain (therapy). new chrome goes in under Cyberware below.">Record a change</Label>
+            <Label help="negative for a loss (trauma, starvation), positive for a gain (therapy). new chrome goes in with Install, under Cyberware.">Record a change</Label>
             <div className="flex gap-2">
                 <Input className="w-20 shrink-0" type="number" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="-4" aria-label="Humanity change" />
                 <Input className="min-w-0 flex-1" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="What happened?" aria-label="What happened" />

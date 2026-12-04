@@ -62,16 +62,7 @@ enum DowntimeKind {
   @@map("downtime_kind")
 }
 
-/// monthly: living and lifestyle at the month start. crew: a crew Morale Boost's roll. change: recorded by hand (therapy...). set: the player setting or correcting it. cyberware: chrome going in or out.
-
-/// cyberware: −2 maximum Humanity. borgware: −4. free: 0 (no Humanity Loss: medical-grade, a starting Neuroport).
-enum CyberwareKind {
-  cyberware
-  borgware
-  free
-
-  @@map("cyberware_kind")
-}
+/// monthly: living and lifestyle at the month start. crew: a crew Morale Boost's roll. change: recorded by hand (therapy...). set: the player setting or correcting it. cyberware: chrome going in or out (counted, 2 off the maximum each).
 
 enum HumanityKind {
   monthly
@@ -278,8 +269,10 @@ model Runner {
   /// Humanity now and its maximum (EMP × 10, less what cyberware took). Null until their player sets it.
   humanity           Int?
   humanityMax        Int?         @map("humanity_max")
-  /// Starting Humanity (EMP × 10): the maximum before chrome. humanityMax is this less the cyberware's max loss.
+  /// Starting Humanity (EMP × 10): the maximum before chrome. humanityMax is this less 2 for each piece of cyberware.
   humanityBase       Int?         @map("humanity_base")
+  /// Pieces of cyberware in them (the character sheet has the list): each takes 2 off maximum Humanity
+  cyberware          Int          @default(0)
   /// Improvement Points to spend, and all earned since tracking started. Null until their player sets them.
   ip                 Int?
   ipEarned           Int?         @map("ip_earned")
@@ -320,7 +313,6 @@ model Runner {
   rewards         GigReward[]
   downtime        DowntimeEntry[]
   humanityEntries HumanityEntry[]
-  cyberware       Cyberware[]
   ipEntries       IpEntry[]
   bequests        WillBequest[]       @relation("WillOf")
   inheritances    WillBequest[]       @relation("WillHeir")
@@ -780,26 +772,6 @@ model RunnerPhoto {
   @@id([runnerId, imageId])
   @@index([imageId])
   @@map("runner_photos")
-}
-
-/// A piece of chrome a runner has in. Their maximum Humanity is their starting Humanity less every piece's max loss.
-model Cyberware {
-  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  runnerId     String        @map("runner_id") @db.Uuid
-  name         String
-  kind         CyberwareKind
-  /// What it takes off maximum Humanity while it's in
-  maxLoss      Int           @map("max_loss")
-  /// The Humanity Loss rolled (or the fixed number) when it went in, as recorded
-  humanityLoss Int           @default(0) @map("humanity_loss")
-  note         String?
-  createdBy    String?       @map("created_by")
-  installedAt  DateTime      @default(now()) @map("installed_at") @db.Timestamptz(3)
-
-  runner Runner @relation(fields: [runnerId], references: [id], onDelete: Cascade)
-
-  @@index([runnerId, installedAt])
-  @@map("cyberware")
 }
 
 /// A change to a runner's Humanity, as it was applied (kept within 0 and their maximum).

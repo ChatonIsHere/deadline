@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, type Discount, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
 import { HQ_PLACES, type ImprovementKey } from './hq';
 import type { ChatEmoji, ChatSticker } from './chat-text';
-import { MAX_HUMANITY, MAX_HUMANITY_LOSS, MAX_PIECE_LOSS } from './humanity';
+import { MAX_CYBERWARE, MAX_HUMANITY, MAX_HUMANITY_LOSS } from './humanity';
 import { MAX_IP } from './ip';
 import { MAX_BEQUESTS, MAX_WILL_NOTE } from './will';
 import { MAX_ART } from './images';
@@ -205,26 +205,21 @@ export type RunnerInput = z.infer<typeof runnerInput>;
 export const downtimeInput = z.object({ amount: z.number().int().min(1).max(999), note: text(200) });
 export type DowntimeInput = z.infer<typeof downtimeInput>;
 
-/** Setting or correcting a runner's Humanity, and their starting Humanity (EMP × 10): the maximum before chrome. */
-export const humanitySetInput = z.object({ current: z.number().int().min(0).max(MAX_HUMANITY), base: z.number().int().min(1).max(MAX_HUMANITY) });
+/** Setting or correcting a runner's Humanity, their starting Humanity (EMP × 10) and how many pieces of cyberware they have: the maximum is the start less 2 a piece. */
+export const humanitySetInput = z.object({
+    current: z.number().int().min(0).max(MAX_HUMANITY),
+    base: z.number().int().min(1).max(MAX_HUMANITY),
+    /** Left out: as it was */
+    cyberware: z.number().int().min(0).max(MAX_CYBERWARE).optional(),
+});
 export type HumanitySetInput = z.infer<typeof humanitySetInput>;
 
-/** A piece of chrome going in (or being listed, when it's been in a while), or corrected. */
-export const cyberwareInput = z.object({
-    name: z.string().trim().min(1, 'Say what it is.').max(80),
-    kind: z.enum(['cyberware', 'borgware', 'free']),
-    /** What it takes off maximum Humanity: 2, 4 or 0 by kind, or set for odd ones */
-    maxLoss: z.number().int().min(0).max(MAX_PIECE_LOSS),
-    /** The Humanity Loss rolled, or the fixed number */
-    humanityLoss: z.number().int().min(0).max(MAX_HUMANITY_LOSS),
-    /** Its Humanity Loss is already counted in their Humanity (it went in before the board tracked it): don't take it again */
-    counted: z.boolean().default(false),
-    note: z.string().trim().max(200).default(''),
-});
-export type CyberwareInput = z.infer<typeof cyberwareInput>;
-/** Correcting a listed piece: what it is and what it takes off the maximum. Its Humanity Loss stays as it was taken. */
-export const cyberwareEditInput = cyberwareInput.pick({ name: true, kind: true, maxLoss: true, note: true });
-export type CyberwareEditInput = z.infer<typeof cyberwareEditInput>;
+/** A piece of cyberware going in: the Humanity Loss rolled (or the fixed number) comes off Humanity, and 2 off the maximum. */
+export const cyberwareInstallInput = z.object({ humanityLoss: z.number().int().min(0).max(MAX_HUMANITY_LOSS), note: z.string().trim().max(200).default('') });
+export type CyberwareInstallInput = z.infer<typeof cyberwareInstallInput>;
+/** A piece coming out: 2 back on the maximum. */
+export const cyberwareRemoveInput = z.object({ note: z.string().trim().max(200).default('') });
+export type CyberwareRemoveInput = z.infer<typeof cyberwareRemoveInput>;
 
 /** A Humanity change recorded by hand: lost to cyberware, gained in therapy... */
 export const humanityChangeInput = z.object({ amount: z.number().int().min(-MAX_HUMANITY).max(MAX_HUMANITY).refine((n) => n !== 0, 'A change of 0 changes nothing.'), note: text(200) });
@@ -710,23 +705,12 @@ export interface HumanityView {
     restored: number | null;
     /** This month's living change, when the month started before Humanity was tracked and it hasn't been applied */
     pending: number | null;
-    /** Starting Humanity (EMP × 10): the maximum before chrome. `max` is this less the cyberware's max loss. */
+    /** Starting Humanity (EMP × 10): the maximum before chrome. `max` is this less 2 for each piece of cyberware. */
     base: number | null;
-    /** The chrome in them, oldest first */
-    cyberware: CyberwareView[];
+    /** Pieces of cyberware in them (the character sheet has the list) */
+    cyberware: number;
     /** The latest changes, newest first */
     entries: { id: string; amount: number; kind: 'monthly' | 'crew' | 'change' | 'set' | 'cyberware'; note: string | null; at: number }[];
-}
-
-export interface CyberwareView {
-    id: string;
-    name: string;
-    kind: 'cyberware' | 'borgware' | 'free';
-    maxLoss: number;
-    humanityLoss: number;
-    note: string | null;
-    /** Unix ms */
-    installedAt: number;
 }
 
 export interface Review {
