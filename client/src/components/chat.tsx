@@ -99,7 +99,7 @@ export function ChatAs({ chat, className }: { chat: Pick<ChatSummary, 'as'>; cla
 /** A chat's name with which of your characters it's to, for notices: "Gato → Sho". */
 export const chatHeading = (chat: Pick<ChatSummary, 'title' | 'as'>) => (chat.as.length ? `${chat.title} → ${chat.as.join(', ')}` : chat.title);
 
-/** One chat in the tab: its picture, name and whether there's anything new. */
+/** One chat in the tab: its picture, name and whether there's anything new. Which of your characters it's to is the section it's in. */
 function TabRow({ chat, open }: { chat: ChatSummary; open: boolean }) {
     return (
         <NavLink
@@ -111,6 +111,7 @@ function TabRow({ chat, open }: { chat: ChatSummary; open: boolean }) {
                 toggleChatFlyout(chat.id);
             }}
             aria-current={open ? 'true' : undefined}
+            title={chat.as.length ? `You're ${chat.as.join(', ')} here` : undefined}
             className={cn(
                 'flex items-center gap-2 border-r-3 px-3 py-1.5 text-sm',
                 open ? 'border-primary bg-primary/20 text-primary' : 'border-transparent text-muted-foreground hover:border-primary/60 hover:bg-muted hover:text-foreground',
@@ -119,32 +120,41 @@ function TabRow({ chat, open }: { chat: ChatSummary; open: boolean }) {
         >
             <ChatIcon chat={chat} className={cn(chat.archived && 'opacity-60 grayscale')} />
             <span className="min-w-0 flex-1 truncate">{chat.title}</span>
-            <ChatAs chat={chat} className="max-w-[45%]" />
             <UnreadBadge count={chat.unread} />
         </NavLink>
     );
 }
 
+/** The latest chats listed for each of your characters */
+const RECENT_EACH = 10;
+
 /**
  * Desktop: your latest chats, in a tab on the right edge that mirrors the channel tab on the
- * left. As many as the window's height has room for (5 to 10), with the one for the page
- * you're on pinned at the top. Clicking one opens it in a panel sliding out beside the tab
- * (ChatFlyout), so the page stays up; the Messages page has them all.
+ * left: the one for the page you're on pinned at the top, then the last 10 for each of your
+ * characters under their first name ("// RECENT CASS"), the character with the newest first. A
+ * chat several of yours are in shows under each. Clicking one opens it in a panel sliding out
+ * beside the tab (ChatFlyout), so the page stays up; the Messages page has them all.
  */
 export function ChatTab() {
     const { pathname } = useLocation();
     const { data: chats } = useChats();
     const { pinned, start } = usePinnedChats(chats);
-    const tall = useMediaQuery('(min-height: 1000px)');
-    const medium = useMediaQuery('(min-height: 800px)');
     const [newChat, setNewChat] = useState<{ open: boolean; recipient?: string }>({ open: false });
     const flyout = useChatFlyout();
     // The Messages page and All chats list them already
     if (pathname.startsWith('/messages') || pathname.startsWith('/admin/chats')) return null;
 
-    const room = (tall ? 10 : medium ? 7 : 5) - pinned.length - (start ? 1 : 0);
     const pinnedIds = new Set(pinned.map((c) => c.id));
-    const recent = (chats ?? []).filter((c) => !pinnedIds.has(c.id) && !c.watching).slice(0, Math.max(room, 0));
+    // Newest first already: each character's section in the order its newest chat comes
+    const groups = new Map<string, ChatSummary[]>();
+    for (const c of chats ?? []) {
+        if (pinnedIds.has(c.id) || c.watching) continue;
+        for (const who of c.as.length ? c.as : ['']) {
+            const list = groups.get(who) ?? [];
+            if (list.length < RECENT_EACH) list.push(c);
+            groups.set(who, list);
+        }
+    }
 
     return (
         <aside data-chat-tab className="tab-frame-right fixed top-[calc(50%-1.5rem)] right-0 z-30 hidden w-52 -translate-y-1/2 flex-col pb-3 [--cut:16px] [--frame:color-mix(in_oklab,var(--color-primary)_40%,transparent)] xl:flex">
@@ -178,12 +188,19 @@ export function ChatTab() {
                 </>
             )}
 
-            <p className="px-4 pt-4 pb-1 text-xs tracking-widest text-muted-foreground">// RECENT</p>
-            <nav className="flex flex-col">
-                {recent.map((c) => (
-                    <TabRow key={c.id} chat={c} open={flyout === c.id} />
+            {/* Several characters' lists can outgrow the window: they scroll */}
+            <div className="max-h-[calc(100vh-14rem)] overflow-y-auto [scrollbar-width:thin]">
+                {[...groups].map(([who, list]) => (
+                    <section key={who}>
+                        <p className="truncate px-4 pt-4 pb-1 text-xs tracking-widest text-muted-foreground uppercase">// RECENT{who && ` ${who.split(' ')[0]}`}</p>
+                        <nav className="flex flex-col">
+                            {list.map((c) => (
+                                <TabRow key={c.id} chat={c} open={flyout === c.id} />
+                            ))}
+                        </nav>
+                    </section>
                 ))}
-            </nav>
+            </div>
             {chats && !chats.length && <p className="px-4 py-1 text-xs text-muted-foreground">no chats yet.</p>}
             <Link to="/messages" className="mt-2 px-4 text-xs tracking-widest text-accent hover:underline">
                 ALL →
