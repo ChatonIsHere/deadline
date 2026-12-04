@@ -3,7 +3,7 @@ import { type BankAccountView, type BankHistoryEntry, MAX_ACCOUNT_NAME, MAX_ACCO
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { Link, Navigate, useParams } from 'react-router';
+import { Navigate, useParams } from 'react-router';
 import { ConfirmButton, Help, Loading, Money, Say } from '@/components/common';
 import { Goal } from '@/components/goal';
 import { LendSettings, LoansCard, OfferPlanDialog, RequestLoanDialog } from '@/components/loans';
@@ -116,7 +116,7 @@ export function RunnerBankPage() {
                             />
                         ))}
                         {crewAccounts.map((f) => (
-                            <Card key={f.id} className={cn('col-span-2 space-y-1 p-4 lg:col-span-1', picked === `crew:${f.id}` && '[--frame:var(--color-primary)]')}>
+                            <Card key={f.id} className={cn('col-span-2 p-4 lg:col-span-1', picked === `crew:${f.id}` && '[--frame:var(--color-primary)]')}>
                                 <button type="button" className="block w-full cursor-pointer text-left" aria-pressed={picked === `crew:${f.id}`} onClick={() => pick(`crew:${f.id}`)}>
                                     <span className="flex items-baseline justify-between gap-2">
                                         <span className="flex min-w-0 items-center gap-1.5">
@@ -129,9 +129,6 @@ export function RunnerBankPage() {
                                     <Money roll amount={f.balance} className="text-xl" />
                                     {f.goal && <Goal balance={f.balance} goal={f.goal} className="mt-1" />}
                                 </button>
-                                <Link to={`/crews/${f.slug}/hq`} className="text-xs text-accent hover:underline">
-                                    HQ →
-                                </Link>
                             </Card>
                         ))}
                         <div className="col-span-2 space-y-2 lg:col-span-1">

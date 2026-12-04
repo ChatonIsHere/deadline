@@ -1,6 +1,6 @@
 import { type BankAccountView, LOAN_INTEREST_STYLES, LOAN_REPAYMENTS, type LoanInterestStyle, type LoanPoolInput, type LoanPoolView, type LoanRepayment, type LoanView, MAX_BANK_AMOUNT, MAX_BANK_NOTE, type RunnerBankView, type RunnerCard } from '@shared/schemas';
 import { useState } from 'react';
-import { ConfirmButton, Money } from '@/components/common';
+import { ConfirmButton, Help, Money } from '@/components/common';
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -688,11 +688,11 @@ function DepositForm({ loan, bank }: { loan: LoanView; bank: RunnerBankView }) {
 export function OfferPlanDialog({ bank, open, onOpenChange }: { bank: RunnerBankView; open: boolean; onOpenChange: (open: boolean) => void }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-xl">
-                <DialogTitle>Offer a payment plan</DialogTitle>
-                <DialogDescription className="text-sm">
-                    for something {bank.runner.handle} is selling or making: the buyer pays it off over time, into one of {bank.runner.handle}'s accounts. no money moves but the deposit, when they accept. it's owed like a loan: due dates, interest and reminders.
-                </DialogDescription>
+            <DialogContent className="max-w-xl" aria-describedby={undefined}>
+                <DialogTitle className="flex items-center gap-2">
+                    Offer a payment plan
+                    <Help>for something you sell or make: the buyer pays it off over time. no money moves but the deposit, when they accept. after that it's owed like a loan: due dates, interest and reminders.</Help>
+                </DialogTitle>
                 {open && <OfferPlanForm bank={bank} onDone={() => onOpenChange(false)} />}
             </DialogContent>
         </Dialog>
@@ -767,8 +767,8 @@ function OfferPlanForm({ bank, onDone }: { bank: RunnerBankView; onDone: () => v
                     <Input id="plan-deposit" type="number" min={0} value={form.deposit} placeholder="None" onChange={(e) => set({ deposit: e.target.value })} />
                 </div>
                 <div>
-                    <Label htmlFor="plan-interest" help={STYLE_HELP}>
-                        Interest % a month
+                    <Label htmlFor="plan-interest" help={`a percent a month, ${STYLE_HELP}`}>
+                        Interest %
                     </Label>
                     <Input id="plan-interest" type="number" min={0} max={100} value={form.interest} onChange={(e) => set({ interest: e.target.value })} />
                 </div>
@@ -781,13 +781,13 @@ function OfferPlanForm({ bank, onDone }: { bank: RunnerBankView; onDone: () => v
                     <Select id="plan-repay" value={form.repayment} onChange={(v) => set({ repayment: v as LoanRepayment })} options={REPAYMENT_OPTIONS} />
                 </div>
             </div>
-            <label className="flex cursor-pointer items-start gap-2 text-sm">
-                <input type="checkbox" checked={form.onDelivery} onChange={(e) => set({ onDelivery: e.target.checked })} className="mt-1 accent-primary" />
-                <span>
+            <div className="flex items-center gap-2">
+                <label className="flex cursor-pointer items-center gap-2 text-sm">
+                    <input type="checkbox" checked={form.onDelivery} onChange={(e) => set({ onDelivery: e.target.checked })} className="accent-primary" />
                     Starts on delivery
-                    <span className="block text-xs text-muted-foreground">for work still to be done: nothing is due, and no interest added, until you mark it delivered. until then either of you can call it off.</span>
-                </span>
-            </label>
+                </label>
+                <Help>for work still to be done: nothing is due, and no interest added, until you mark it delivered. until then either of you can call it off.</Help>
+            </div>
             {!depositOk && <p className="text-xs text-destructive">the deposit has to be less than the price.</p>}
             {priceOk && depositOk && (
                 <p className="text-xs text-muted-foreground">

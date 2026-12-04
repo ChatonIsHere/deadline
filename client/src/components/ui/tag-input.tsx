@@ -72,7 +72,7 @@ export function TagInput({ id, options, value, onChange, placeholder }: { id: st
         <Popover.Root open={show} onOpenChange={setOpen}>
             <Popover.Anchor asChild>
                 {/* The whole box focuses the text field */}
-                <div className={cn(fieldClass, 'flex min-h-9 cursor-text flex-wrap items-center gap-1.5 py-1.5 focus-within:border-primary')} onClick={() => input.current?.focus()}>
+                <div className={cn(fieldClass, 'flex min-h-9 cursor-text flex-wrap items-center gap-1.5 py-1 focus-within:border-primary')} onClick={() => input.current?.focus()}>
                     {picked.map((t) => (
                         <span key={t.key} className="cut inline-flex items-center gap-1.5 bg-primary/20 py-0.5 pr-1 pl-2 text-xs text-primary [--cut:4px]">
                             {t.icon}
