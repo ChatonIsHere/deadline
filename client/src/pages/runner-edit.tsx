@@ -104,25 +104,9 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
     return (
         <div className='space-y-5'>
         {runner && <RunnerSubHeader runner={runner} label='EDIT' secret={false} />}
-        <div className='mx-auto max-w-3xl space-y-5'>
         <form onSubmit={submit} className='space-y-5'>
-            {me.isAdmin && (
-                <Card className='space-y-2'>
-                    <CardTitle help="the runner shows on that player's Runners tab, and they can sign it up for gigs.">Player</CardTitle>
-                    <Select
-                        id='player'
-                        value={form.ownerId ?? ''}
-                        onChange={(ownerId) => set({ ownerId })}
-                        options={[
-                            ...players.map((p) => ({ value: p.id, label: p.name, hint: p.id === me.id ? 'you' : undefined })),
-                            // Someone who has left the server still shows as the current player
-                            ...(form.ownerId && !players.some((p) => p.id === form.ownerId) ? [{ value: form.ownerId, label: runner?.owner?.name ?? 'Unknown player' }] : []),
-                        ]}
-                    />
-                </Card>
-            )}
-
-            <div className='grid items-start gap-5 sm:grid-cols-[12rem_1fr]'>
+            {/* Pictures, the runner, then what's written about them: three columns as wide as the other pages, two on tablets (the writing under), one on phones */}
+            <div className='grid items-start gap-5 sm:grid-cols-[12rem_minmax(0,1fr)] lg:grid-cols-[12rem_minmax(0,1fr)_minmax(0,1fr)]'>
                 <div className='space-y-5'>
                     <Card className='space-y-3'>
                         <CardTitle help="a square picture, shown on gigs, crews and the runner's profile.">Picture</CardTitle>
@@ -133,6 +117,22 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                 </div>
 
                 <div className='space-y-5'>
+                    {/* Admins: who plays it */}
+                {me.isAdmin && (
+                    <Card className='space-y-2'>
+                        <CardTitle help="the runner shows on that player's Runners tab, and they can sign it up for gigs.">Player</CardTitle>
+                        <Select
+                            id='player'
+                            value={form.ownerId ?? ''}
+                            onChange={(ownerId) => set({ ownerId })}
+                            options={[
+                                ...players.map((p) => ({ value: p.id, label: p.name, hint: p.id === me.id ? 'you' : undefined })),
+                                // Someone who has left the server still shows as the current player
+                                ...(form.ownerId && !players.some((p) => p.id === form.ownerId) ? [{ value: form.ownerId, label: runner?.owner?.name ?? 'Unknown player' }] : []),
+                            ]}
+                        />
+                    </Card>
+                )}
                     <Card className='space-y-4'>
                         <CardTitle>Runner</CardTitle>
                         <div>
@@ -180,41 +180,43 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                             )}
                         </div>
                     </Card>
+                </div>
 
+                <div className='space-y-5 sm:col-span-2 lg:col-span-1'>
                     <Card className='space-y-2'>
                         <CardTitle help='who they are. shown on their profile.'>Bio</CardTitle>
                         <MarkdownEditor value={form.bio ?? ''} onChange={(bio) => set({ bio })} max={2000} />
                     </Card>
+
+                {isFixer && (
+                    <Card className='space-y-4'>
+                        <CardTitle help="shown on the Fixers tab. a player's fixer only counts once an admin gives them the fixer role in Discord.">Fixer profile</CardTitle>
+                        <div className='grid gap-4 sm:grid-cols-2'>
+                            <div>
+                                <Label htmlFor='alias'>Fixer alias</Label>
+                                <Input id='alias' value={form.fixerAlias ?? ''} onChange={(e) => set({ fixerAlias: e.target.value })} maxLength={40} placeholder={form.handle || 'Their handle'} />
+                                <p className='mt-1 text-xs text-muted-foreground'>Shows instead of their handle on the Fixers tab.</p>
+                            </div>
+                            <div>
+                                <Label htmlFor='office'>Office location</Label>
+                                <Input id='office' value={form.officeLocation ?? ''} onChange={(e) => set({ officeLocation: e.target.value })} maxLength={100} />
+                            </div>
+                            <div>
+                                <Label htmlFor='contact'>How to reach them</Label>
+                                <Input id='contact' value={form.contact ?? ''} onChange={(e) => set({ contact: e.target.value })} maxLength={150} />
+                            </div>
+                            <div>
+                                <Label htmlFor='specialties'>Specialties</Label>
+                                <Input id='specialties' value={form.specialties ?? ''} onChange={(e) => set({ specialties: e.target.value })} maxLength={150} />
+                            </div>
+                        </div>
+                    </Card>
+                )}
                 </div>
             </div>
 
             {/* A new runner picks it here. After that it's on their downtime page, next to what it gives them. */}
             {!runner && <LivingCard value={form} onChange={set} starting />}
-
-            {isFixer && (
-                <Card className='space-y-4'>
-                    <CardTitle help="shown on the Fixers tab. a player's fixer only counts once an admin gives them the fixer role in Discord.">Fixer profile</CardTitle>
-                    <div className='grid gap-4 sm:grid-cols-2'>
-                        <div>
-                            <Label htmlFor='alias'>Fixer alias</Label>
-                            <Input id='alias' value={form.fixerAlias ?? ''} onChange={(e) => set({ fixerAlias: e.target.value })} maxLength={40} placeholder={form.handle || 'Their handle'} />
-                            <p className='mt-1 text-xs text-muted-foreground'>Shows instead of their handle on the Fixers tab.</p>
-                        </div>
-                        <div>
-                            <Label htmlFor='office'>Office location</Label>
-                            <Input id='office' value={form.officeLocation ?? ''} onChange={(e) => set({ officeLocation: e.target.value })} maxLength={100} />
-                        </div>
-                        <div>
-                            <Label htmlFor='contact'>How to reach them</Label>
-                            <Input id='contact' value={form.contact ?? ''} onChange={(e) => set({ contact: e.target.value })} maxLength={150} />
-                        </div>
-                        <div>
-                            <Label htmlFor='specialties'>Specialties</Label>
-                            <Input id='specialties' value={form.specialties ?? ''} onChange={(e) => set({ specialties: e.target.value })} maxLength={150} />
-                        </div>
-                    </div>
-                </Card>
-            )}
 
             {error && <p className='text-destructive'>{error}</p>}
             <Button type='submit' className='w-full' disabled={save.isPending}>
@@ -223,7 +225,6 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
         </form>
             {/* Outside the form, so nothing in its dialogs submits it */}
             {runner && <DangerCard runner={runner} />}
-        </div>
         </div>
     );
 }
