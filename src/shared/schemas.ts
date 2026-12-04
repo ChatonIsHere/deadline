@@ -175,8 +175,12 @@ const crewPicked = (r: LivingFields) => r.living !== CREW_LIVING || !!r.crewHome
 export const runnerInput = z.object({
     /** One of a kind: it's the runner's link (/runners/vex). */
     handle: text(40),
+    /** The main one, shown as their profession */
     role: text(30),
+    /** The rest, in order */
     extraRoles: z.array(text(30)).max(9),
+    /** All of them in the order their player put them, the main one among them (see orderedRoles) */
+    roleOrder: z.array(text(30)).max(10).optional(),
     /** A rank, 1 to 10, for any of their roles. Roles they don't have are dropped. */
     roleRanks: z.record(z.string().max(30), z.number().int().min(1).max(10)).default({}),
     imageId: id.nullable(),
@@ -504,6 +508,8 @@ export interface RunnerCard {
     handle: string;
     role: string;
     extraRoles: string[];
+    /** All their roles in their player's order, role (the main one) among them */
+    roles: string[];
     /** Each role's rank, 1 to 10, for those that have one: { "Solo": 6 } */
     ranks: Record<string, number>;
     imageId: string | null;

@@ -9,6 +9,7 @@ import { LibraryService } from '../library/library.service';
 import { stringList } from '../prisma/json';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
+import { orderedRoles } from '../shared/roles';
 import { canLogIn, canSeeGig } from '../shared/permissions';
 import { CREW_LIVING, type CrewHomeChoice, CUSTOM_LIVING, hasLiving, LIVING } from '../shared/downtime';
 import { config } from '../config';
@@ -151,7 +152,7 @@ export class RunnersService {
         const slug = await this.handleSlug(input.handle);
         const alias = await this.alias(fields.fixerAlias, slug);
         const { starts, ...living } = await this.livingFields(input, ownerId);
-        const row = await this.prisma.runner.create({ data: { ...fields, roleRanks: ranksOf(input), ...alias, ...living, ownerId, slug, photos: { create: photoRows(artIds) } } });
+        const row = await this.prisma.runner.create({ data: { ...fields, roleOrder: orderedRoles(input), roleRanks: ranksOf(input), ...alias, ...living, ownerId, slug, photos: { create: photoRows(artIds) } } });
         if (starts) await this.downtime.startFirstMonth(row);
         await this.library.refreshUsage([row.imageId, ...artIds]);
         await this.linkPastGigs(row);
@@ -178,7 +179,7 @@ export class RunnersService {
         const alias = await this.alias(fields.fixerAlias, slug, id);
         const { starts, ...living } = await this.livingFields(input, ownerId, r);
         const hadArt = await this.photoIds(id);
-        const updated = await this.prisma.runner.update({ where: { id }, data: { ...fields, roleRanks: ranksOf(input), ...alias, ...living, ownerId, slug, photos: { deleteMany: {}, create: photoRows(artIds) } } });
+        const updated = await this.prisma.runner.update({ where: { id }, data: { ...fields, roleOrder: orderedRoles(input), roleRanks: ranksOf(input), ...alias, ...living, ownerId, slug, photos: { deleteMany: {}, create: photoRows(artIds) } } });
         if (starts) await this.downtime.startFirstMonth(updated);
         await this.linkPastGigs(updated);
         // A fixer character's gigs follow it to its new player
@@ -367,6 +368,7 @@ export class RunnersService {
     /** Roles have to come from the list in Settings, but a runner keeps roles that were taken off it since. */
     private async check(input: RunnerInput, existing?: Runner) {
         const allowed = new Set([...this.settings.get().runnerRoles, ...(existing ? [existing.role, ...stringList(existing.extraRoles)] : [])]);
+        if (new Set([input.role, ...input.extraRoles]).size !== input.extraRoles.length + 1) throw new BadRequestException('Each role only once.');
         for (const role of [input.role, ...input.extraRoles]) {
             if (!allowed.has(role)) throw new BadRequestException(`"${role}" isn't one of the roles.`);
         }

@@ -9,6 +9,7 @@ import { rankMap, stringList } from '../prisma/json';
 import { type Db, PrismaService } from '../prisma/prisma.service';
 import { monthlyDues } from '../runners/living';
 import { DiscountsService } from '../settings/discounts.service';
+import { orderedRoles } from '../shared/roles';
 import { splitGigPay } from '../shared/pay';
 import {
     type AdjustInput,
@@ -59,6 +60,7 @@ export const toCard = (r: Runner): RunnerCard => ({
     handle: r.handle,
     role: r.role,
     extraRoles: stringList(r.extraRoles),
+    roles: orderedRoles({ role: r.role, extraRoles: stringList(r.extraRoles), roleOrder: stringList(r.roleOrder) }),
     ranks: rankMap(r.roleRanks),
     imageId: r.imageId,
     tagline: r.tagline,

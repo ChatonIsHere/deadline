@@ -1,3 +1,4 @@
+import { orderedRoles } from '@shared/roles';
 import { CORE_ROLES, type Rating, type RunnerCard } from '@shared/schemas';
 import { Star } from 'lucide-react';
 import { Link } from 'react-router';
@@ -99,18 +100,21 @@ export function RoleTag({ role, rank, small, className }: { role: string; rank?:
     );
 }
 
-/** Main role first, then any extras, fainter, each with its icon. Pink tints, since filled colours mean a gig's status. */
-export function Roles({ runner, className }: { runner: Pick<RunnerCard, 'role' | 'extraRoles'> & { ranks?: RunnerCard['ranks'] }; className?: string }) {
+/** Their roles in their player's order, each with its icon: the main one (their profession) solid, the rest fainter. Pink tints, since filled colours mean a gig's status. */
+export function Roles({ runner, className }: { runner: Pick<RunnerCard, 'role' | 'extraRoles'> & { roles?: string[]; ranks?: RunnerCard['ranks'] }; className?: string }) {
     return (
         <span className={cn('inline-flex flex-wrap gap-1', className)}>
-            <RoleTag role={runner.role} rank={runner.ranks?.[runner.role]} />
-            {runner.extraRoles.map((r) => (
-                <Badge key={r} variant="role" className="gap-1 bg-role/15 text-foreground/80" title={runner.ranks?.[r] ? `${r}, rank ${runner.ranks[r]}` : undefined}>
-                    <RoleIcon role={r} className="size-3.5 align-[-2px] opacity-80" />
-                    {r}
-                    {runner.ranks?.[r] ? ` ${runner.ranks[r]}` : ''}
-                </Badge>
-            ))}
+            {orderedRoles({ role: runner.role, extraRoles: runner.extraRoles, roleOrder: runner.roles }).map((r) =>
+                r === runner.role ? (
+                    <RoleTag key={r} role={r} rank={runner.ranks?.[r]} />
+                ) : (
+                    <Badge key={r} variant="role" className="gap-1 bg-role/15 text-foreground/80" title={runner.ranks?.[r] ? `${r}, rank ${runner.ranks[r]}` : undefined}>
+                        <RoleIcon role={r} className="size-3.5 align-[-2px] opacity-80" />
+                        {r}
+                        {runner.ranks?.[r] ? ` ${runner.ranks[r]}` : ''}
+                    </Badge>
+                ),
+            )}
         </span>
     );
 }

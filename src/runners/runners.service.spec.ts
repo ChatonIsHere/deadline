@@ -83,6 +83,15 @@ describe('RunnersService', () => {
         assert.throws(() => runnerInput.parse({ ...input({ handle: 'Zed' }), roleRanks: { Netrunner: 11 } }));
     });
 
+    it('keeps the roles in the order their player put them, the main one anywhere, each once', async () => {
+        const vex = await runners.create(players[1], input({ role: 'Tech', extraRoles: ['Solo', 'Medtech'], roleOrder: ['Solo', 'Tech', 'Medtech'] }));
+        assert.deepEqual([vex.role, vex.extraRoles, vex.roles], ['Tech', ['Solo', 'Medtech'], ['Solo', 'Tech', 'Medtech']]);
+        // An order that isn't their roles is ignored: the main one first
+        const after = await runners.update(players[1], vex.id, input({ role: 'Tech', extraRoles: ['Solo'], roleOrder: ['Solo', 'Nomad'] }));
+        assert.deepEqual(after.roles, ['Tech', 'Solo']);
+        await assert.rejects(runners.update(players[1], vex.id, input({ role: 'Tech', extraRoles: ['Solo', 'Tech'] })), /Each role only once/);
+    });
+
     describe('gallery', () => {
         const pictures = () => Promise.all([1, 2, 3].map(async () => (await prisma.image.create({ data: { inLibrary: false, kind: 'art' } })).id));
 

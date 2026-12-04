@@ -246,6 +246,8 @@ model Runner {
   role               String
   /// More roles (string[])
   extraRoles         Json         @default("[]") @map("extra_roles")
+  /// All its roles in the order its player put them (role, the main one, among them). Empty: role, then extraRoles
+  roleOrder          Json         @default("[]") @map("role_order")
   /// Each role's rank, 1 to 10: { "Solo": 6 }. Roles without one aren't in it.
   roleRanks          Json         @default("{}") @map("role_ranks")
   imageId            String?      @map("image_id") @db.Uuid

@@ -11,6 +11,7 @@ import { type Said, voice } from '../discord/voice';
 import { LibraryService } from '../library/library.service';
 import { rankMap, stringList } from '../prisma/json';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
+import { orderedRoles } from '../shared/roles';
 import { canCreateGig, canDeleteGig, canEditGig, canSeeGig, NEXT_STATUSES } from '../shared/permissions';
 import { DEFAULT_FIXER_CUT, type GigDraftInput, isLive, gigInput, type GigInput, type GigStatus, type GigView, LIVE_STATUSES, type Me, type MySignups, objectivesRevealed, type RunnerCard, type RunnerState } from '../shared/schemas';
 import { gigRef, gigRefPrefix, isUuid } from '../shared/slug';
@@ -49,6 +50,7 @@ export const toCard = (r: Runner): RunnerCard => ({
     handle: r.handle,
     role: r.role,
     extraRoles: stringList(r.extraRoles),
+    roles: orderedRoles({ role: r.role, extraRoles: stringList(r.extraRoles), roleOrder: stringList(r.roleOrder) }),
     ranks: rankMap(r.roleRanks),
     imageId: r.imageId,
     tagline: r.tagline,
@@ -1040,6 +1042,6 @@ async function lockGig(tx: Tx, id: string) {
 const boardLink = (gig: { id: string; name: string }) => `${config.PUBLIC_URL}/gigs/${gigRef(gig)}`;
 
 /** A sign-up whose runner was deleted. */
-const unknownRunner = (userId: string): RunnerCard => ({ id: '', slug: '', handle: 'Unknown runner', role: '', extraRoles: [], ranks: {}, imageId: null, tagline: null, ownerId: userId, status: 'active' });
+const unknownRunner = (userId: string): RunnerCard => ({ id: '', slug: '', handle: 'Unknown runner', role: '', extraRoles: [], roles: [], ranks: {}, imageId: null, tagline: null, ownerId: userId, status: 'active' });
 
 type AfterPost = (view: GigView, threadId: string) => Promise<void>;
