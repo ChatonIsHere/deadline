@@ -238,8 +238,8 @@ export const IMPROVEMENT_TABS: { key: 'lockup' | 'training-area' | 'studio'; pat
     { key: 'studio', path: 'studio', label: 'Studio', shown: (have) => have.upgrades > 0, roles: ['Rockerboy'] },
 ];
 
-/** A crew's HQ page (no `tab`), or another of its pages: "improvements", "lockup"... */
-export const hqUrl = (crew: Pick<CrewView, 'slug'>, tab?: string) => `/crews/${crew.slug}/${tab ?? 'hq'}`;
+/** A crew's Headquarters page (no `tab`), or another of its pages: "improvements", "lockup"... */
+export const hqUrl = (crew: Pick<CrewView, 'slug'>, tab?: string) => `/crews/${crew.slug}/${tab ?? 'headquarters'}`;
 
 /** One Improvement's tab: what it does and what it keeps track of. */
 export function ImprovementTab({ crew, hq, tab }: { crew: CrewView; hq: CrewHqView; tab: (typeof IMPROVEMENT_TABS)[number]['key'] }) {

@@ -24,8 +24,8 @@ const tabClass = (active: boolean) =>
 export function PageNav({ label, items, className }: { label: string; items: PageNavItem[]; className?: string }) {
     return (
         // Bottom line as an inset shadow so the tabs sit on it without hanging over (which made a scrollbar).
-        // Out to the page's edges, over a solid background, so what scrolls under it doesn't show through.
-        <nav aria-label={label} className={cn('sticky top-0 z-20 -mx-4 flex gap-1 overflow-x-auto overflow-y-hidden bg-background px-4 shadow-[inset_0_-2px_0_var(--color-border)] [scrollbar-width:none] md:-mx-8 md:px-8', className)}>
+        // As wide as the page, like other pages' tab bars, over a solid background so what scrolls under it doesn't show through.
+        <nav aria-label={label} className={cn('sticky top-0 z-20 flex gap-1 overflow-x-auto overflow-y-hidden bg-background shadow-[inset_0_-2px_0_var(--color-border)] [scrollbar-width:none]', className)}>
             {items.map((t) => {
                 const inner = (
                     <>

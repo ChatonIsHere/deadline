@@ -31,7 +31,7 @@ import { RoleBonuses } from '@/components/crew-hq/role-bonuses';
  * members and the HQ's IP; the crew's players (and admins) also get Membership (founders run the
  * crew there; anyone else leaves it), the HQ's record sheet, Banking, Improvements, living and
  * vehicles, the hideout's inventory, the Improvements' own tabs and the crew's NET Architectures.
- * Members is /crews/<crew>, and every other tab /crews/<crew>/<tab>: membership, hq, bank,
+ * Members is /crews/<crew>, and every other tab /crews/<crew>/<tab>: membership, headquarters, bank,
  * improvements... (the old /crews/<crew>/hq/<tab> addresses still open theirs).
  */
 export function Crew() {
@@ -55,9 +55,11 @@ export function Crew() {
     });
     // Only the crew's players (and admins) have the other pages
     if (tabParam && !inside) return <Navigate to={`/crews/${crew.slug}`} replace />;
+    // The HQ's page was /hq
+    if (tabParam === 'hq') return <Navigate to={hqUrl(crew)} replace />;
     const known = HQ_TABS.includes(tabParam ?? '') || extraTabs.some((t) => t.path === tabParam);
     // Members, unless the address names a tab; an Improvement's tab only once the HQ shows the crew has it
-    const tab = !tabParam ? 'members' : tabParam === 'hq' ? 'overview' : tabParam === 'bank' || tabParam === 'membership' || !hq || known ? tabParam : 'members';
+    const tab = !tabParam ? 'members' : tabParam === 'headquarters' ? 'overview' : tabParam === 'bank' || tabParam === 'membership' || !hq || known ? tabParam : 'members';
     const url = `/api/crews/${crew.id}`;
     // Beside the record sheet for the crew, stacked; in the side column for everyone else
     const ipCard = (
@@ -73,7 +75,7 @@ export function Crew() {
             items={[
                 { to: `/crews/${crew.slug}`, label: 'Members', extra: crew.members.length, active: tab === 'members' },
                 { to: at('membership'), label: 'Membership', active: tab === 'membership' },
-                { to: at('overview'), label: 'HQ', active: tab === 'overview' },
+                { to: at('overview'), label: 'Headquarters', active: tab === 'overview' },
                 { to: at('bank'), label: 'Banking', extra: hq ? eb(hq.fund.balance) : undefined, waiting: hq && !hq.rentPaid && canManage ? [`rent due: ${eb(hq.rent.due)}`] : undefined, active: tab === 'bank' },
                 ...(hq
                     ? [
@@ -87,7 +89,7 @@ export function Crew() {
             ]}
         />
     );
-    const label = HQ_LABELS[tab] ?? extraTabs.find((t) => t.path === tab)?.label.toUpperCase() ?? 'HQ';
+    const label = HQ_LABELS[tab] ?? extraTabs.find((t) => t.path === tab)?.label.toUpperCase() ?? 'HEADQUARTERS';
 
     return (
         <PageFrame nav={nav}>
@@ -362,7 +364,7 @@ export function OldCrewTab() {
 /** The HQ tabs that are always there for the crew, by their place in the address. */
 const HQ_TABS = ['improvements', 'living', 'inventory', 'net'];
 /** What each HQ page is, under the tabs */
-const HQ_LABELS: Record<string, string> = { overview: 'HQ', bank: 'BANKING', membership: 'MEMBERSHIP', improvements: 'IMPROVEMENTS', living: 'LIVING AND VEHICLES', inventory: 'INVENTORY', net: 'NET' };
+const HQ_LABELS: Record<string, string> = { overview: 'HEADQUARTERS', bank: 'BANKING', membership: 'MEMBERSHIP', improvements: 'IMPROVEMENTS', living: 'LIVING AND VEHICLES', inventory: 'INVENTORY', net: 'NET' };
 
 /** Invites by DM. Says so when the player's DMs are closed: they'll find it on their Me page. */
 function useInvite(url: string) {
