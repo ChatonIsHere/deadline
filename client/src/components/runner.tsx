@@ -55,14 +55,14 @@ export function RunnerChip({ runner }: { runner: RunnerCard }) {
 export function RunnerTile({ runner, compact }: { runner: RunnerCard; compact?: boolean }) {
     const gone = runner.status !== 'active';
     return (
-        <LinkCard to={`/runners/${runner.slug}`} className={cn('flex items-start', compact ? 'h-29 gap-3' : 'gap-3 p-3 md:gap-4 md:p-4')}>
-            <RunnerAvatar runner={runner} large={!compact} className={cn(compact ? 'size-20 text-3xl [--cut:10px]' : 'size-24 text-4xl [--cut:12px] md:size-28', gone && 'opacity-60 grayscale')} />
+        <LinkCard to={`/runners/${runner.slug}`} className={cn('flex items-start', compact ? 'h-24 gap-3' : 'gap-3 p-3 md:gap-4 md:p-4')}>
+            <RunnerAvatar runner={runner} large={!compact} className={cn(compact ? 'size-16 text-2xl [--cut:8px]' : 'size-24 text-4xl [--cut:12px] md:size-28', gone && 'opacity-60 grayscale')} />
             {/*
               * The name stays put whatever's under it. Normal cards: where it'd be, centred, above one
-              * row of roles and two lines of tagline. Compact: the height is exactly name plus two rows
-              * of roles, so any more roles than that drop off a whole row at a time.
+              * row of roles and two lines of tagline. Compact (a crew's members, three to a row): the height is
+              * exactly name plus a row of roles, so any more roles than that drop off a whole row at a time.
               */}
-            <div className={cn('min-w-0', compact ? 'h-20 space-y-1 overflow-hidden' : 'space-y-1 md:space-y-1.5 md:pt-2.5')}>
+            <div className={cn('min-w-0', compact ? 'h-16 space-y-1 overflow-hidden' : 'space-y-1 md:space-y-1.5 md:pt-2.5')}>
                 <h3 className={cn('truncate', compact ? 'text-base leading-7' : 'text-lg', gone && 'text-muted-foreground')}>{runner.handle}</h3>
                 {gone ? <RunnerStatusTag status={runner.status} /> : <Roles runner={runner} />}
                 {!compact && runner.tagline && <p className="line-clamp-2 text-xs text-muted-foreground">{runner.tagline}</p>}

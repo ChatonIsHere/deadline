@@ -168,9 +168,10 @@ function CrewLogo({ crew, framed, className }: { crew: CrewView; framed?: boolea
 }
 
 /**
- * The Members tab, what everyone sees: who the crew is (logo, name, tagline, counts, crew chat)
- * at the top of the left column, like a runner's profile, then the runners by rank; the gigs and
- * allies down the right. `side`: more for the right column (the HQ IP card, for outsiders).
+ * The Members tab, what everyone sees: who the crew is (name, tagline, counts, crew chat) at the
+ * top of the left column, then the runners by rank, three to a row, and your HQ bonuses; the logo,
+ * gigs and allies down the right. Phones have the logo beside the name. `side`: more for the right
+ * column (the HQ IP card, for outsiders).
  */
 function Members({ crew, side }: { crew: CrewView; side?: ReactNode }) {
     // Gigs a member has been on and finished (the list below also has ones they're signed up for)
@@ -180,10 +181,10 @@ function Members({ crew, side }: { crew: CrewView; side?: ReactNode }) {
             <div className="space-y-6">
                 <Live value={[crew.name, crew.tagline, crew.imageId, crew.members.length, crew.gigs.length, crew.hqIp]}>
                     <div className="flex items-start gap-4 sm:gap-5">
-                        <CrewLogo crew={crew} framed className="aspect-square h-auto w-24 shrink-0 text-3xl sm:w-32 [--cut:10px]" />
+                        <CrewLogo crew={crew} framed className="aspect-square h-auto w-24 shrink-0 text-3xl sm:w-32 lg:hidden [--cut:10px]" />
                         <div className="min-w-0 flex-1 space-y-2">
                             <p className="text-xs tracking-widest text-muted-foreground">// CREW</p>
-                            <h1 className="text-2xl break-words text-primary sm:text-3xl">{crew.name}</h1>
+                            <h1 className="text-3xl break-words text-primary sm:text-5xl">{crew.name}</h1>
                             {crew.tagline && <p className="text-accent italic">"{crew.tagline}"</p>}
                             <p className="text-xs tracking-widest text-muted-foreground uppercase">
                                 {crew.members.length} runner{crew.members.length === 1 ? '' : 's'} · {done} gig{done === 1 ? '' : 's'} · <span className="text-primary">{crew.hqIp} HQ IP</span>
@@ -192,7 +193,6 @@ function Members({ crew, side }: { crew: CrewView; side?: ReactNode }) {
                         </div>
                     </div>
                 </Live>
-                <RoleBonuses crew={crew} />
                 {!crew.members.length && <Say>no runners yet.</Say>}
                 {crew.ranks.map((rank) => {
                     const members = crew.members.filter((m) => m.rank === rank);
@@ -203,7 +203,7 @@ function Members({ crew, side }: { crew: CrewView; side?: ReactNode }) {
                                 <span>{rank}</span>
                                 <span className="h-0.5 flex-1 bg-border" />
                             </h2>
-                            <div className="grid grid-cols-1 gap-4 @[33rem]:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-3 @[28rem]:grid-cols-2 @[44rem]:grid-cols-3">
                                 {members.map((m) => (
                                     <RunnerTile key={liveKey(m.id, m)} runner={m} compact />
                                 ))}
@@ -211,9 +211,14 @@ function Members({ crew, side }: { crew: CrewView; side?: ReactNode }) {
                         </section>
                     );
                 })}
+                <RoleBonuses crew={crew} />
             </div>
 
             <div className="space-y-5">
+                {/* The crew's emblem at the top of the column. Phones have it beside the name instead. */}
+                <Live value={crew.imageId}>
+                    <CrewLogo crew={crew} framed className="aspect-square h-auto w-full text-5xl max-lg:hidden [--cut:20px]" />
+                </Live>
                 <GigList title="Crew gigs" gigs={crew.gigs} empty="none of the crew has been on a gig yet." />
                 <Card className="space-y-3">
                     <CardTitle help="runners and fixers the crew knows and trusts, without them being in it.">Allies</CardTitle>
