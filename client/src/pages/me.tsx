@@ -7,6 +7,7 @@ import { logout } from '@/components/layout';
 import { ChatNotificationsCard } from '@/components/chat-notifications';
 import { NotificationsCard, Toggle } from '@/components/notifications';
 import { Button } from '@/components/ui/button';
+import { BalancedColumns } from '@/components/balanced-columns';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { api, useAction, useCrewInvites, useMyAvailability, usePrefs, useUser } from '@/lib/api';
@@ -38,49 +39,48 @@ export function MePage() {
                 </div>
             </div>
 
-            <div className="grid items-start gap-5 lg:grid-cols-2">
-                <div className="space-y-5">
-                    {me.isOwner && prefs && (
-                        <Card className="space-y-3 [--frame:var(--color-accent)]">
-                            <CardTitle help="as the bot owner you're always an admin. player view hides that, so the board and the bot treat you like any player with your Discord roles. turn it back off here or from Ctrl+K.">
-                                Player view
-                            </CardTitle>
-                            <p>{prefs.playerView ? 'On. Admin tools are hidden.' : 'Off. You have full admin powers.'}</p>
-                            <Button variant={prefs.playerView ? 'default' : 'outline'} disabled={save.isPending} onClick={() => save.mutate({ playerView: !prefs.playerView })}>
-                                {prefs.playerView ? 'Back to admin' : 'View as a player'}
-                            </Button>
-                        </Card>
-                    )}
+            {/* Two columns that end level, split when the page loads (BalancedColumns) */}
+            <BalancedColumns>
+                {me.isOwner && prefs && (
+                    <Card className="space-y-3 [--frame:var(--color-accent)]">
+                        <CardTitle help="as the bot owner you're always an admin. player view hides that, so the board and the bot treat you like any player with your Discord roles. turn it back off here or from Ctrl+K.">
+                            Player view
+                        </CardTitle>
+                        <p>{prefs.playerView ? 'On. Admin tools are hidden.' : 'Off. You have full admin powers.'}</p>
+                        <Button variant={prefs.playerView ? 'default' : 'outline'} disabled={save.isPending} onClick={() => save.mutate({ playerView: !prefs.playerView })}>
+                            {prefs.playerView ? 'Back to admin' : 'View as a player'}
+                        </Button>
+                    </Card>
+                )}
 
-                    <CrewInvites />
+                <CrewInvites />
 
-                    {prefs && <TimezoneCard current={prefs.timezone} />}
+                {prefs && <TimezoneCard current={prefs.timezone} />}
 
-                    {prefs && (
-                        <Card className="space-y-3">
-                            <CardTitle>Display</CardTitle>
-                            <Toggle
-                                title="Infinite scroll"
-                                hint="lists of gigs, runners and fixers keep loading as you scroll down, in place of page buttons."
-                                on={prefs.infiniteScroll}
-                                onChange={(infiniteScroll) => save.mutate({ infiniteScroll })}
-                            />
-                        </Card>
-                    )}
+                {prefs && (
+                    <Card className="space-y-3">
+                        <CardTitle>Display</CardTitle>
+                        <Toggle
+                            title="Infinite scroll"
+                            hint="lists of gigs, runners and fixers keep loading as you scroll down, in place of page buttons."
+                            on={prefs.infiniteScroll}
+                            onChange={(infiniteScroll) => save.mutate({ infiniteScroll })}
+                        />
+                    </Card>
+                )}
 
-                    <NotificationsCard prefs={prefs} />
+                <NotificationsCard prefs={prefs} />
 
-                    <ChatNotificationsCard />
+                <ChatNotificationsCard />
 
-                    <AppCard />
-
-                    <Button variant="outline" className="w-full" onClick={logout}>
-                        <LogOut className="size-4" /> Log out
-                    </Button>
-                </div>
+                <AppCard />
 
                 <AvailabilityCard />
-            </div>
+
+                <Button variant="outline" className="w-full" onClick={logout}>
+                    <LogOut className="size-4" /> Log out
+                </Button>
+            </BalancedColumns>
         </div>
     );
 }
@@ -155,10 +155,10 @@ function CrewInvites() {
                             </span>
                             <span className="text-xs text-muted-foreground">from {i.invitedBy.name}</span>
                             <span className="ml-auto flex gap-2">
-                                <Button size="sm" disabled={accept.isPending} onClick={() => accept.mutate(ids)}>
+                                <Button size="sm" variant="accent" disabled={accept.isPending} onClick={() => accept.mutate(ids)}>
                                     Join
                                 </Button>
-                                <Button size="sm" variant="outline" disabled={decline.isPending} onClick={() => decline.mutate(ids)}>
+                                <Button size="sm" variant="danger" disabled={decline.isPending} onClick={() => decline.mutate(ids)}>
                                     Decline
                                 </Button>
                             </span>

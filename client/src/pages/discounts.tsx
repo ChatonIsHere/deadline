@@ -135,7 +135,7 @@ function DiscountForm({ target, value, removable = false, onSaved }: { target: T
                     Save
                 </Button>
                 {removable && (
-                    <Button type="button" size="sm" variant="outline" className="mb-0.5" onClick={() => remove.mutate()} disabled={remove.isPending}>
+                    <Button type="button" size="sm" variant="danger" className="mb-0.5" onClick={() => remove.mutate()} disabled={remove.isPending}>
                         Remove
                     </Button>
                 )}

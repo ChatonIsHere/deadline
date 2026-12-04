@@ -3,6 +3,16 @@ import { Slot } from 'radix-ui';
 import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
+/**
+ * What a button's colour says, everywhere on the board:
+ * - default (yellow): the main thing to do here, that does it: save, send, spend, create. One a card or window.
+ * - accent (blue): answering something that's waiting on you: confirm a slot, accept an invite or terms, approve, join, pay what's due.
+ * - outline (grey): everything else: opening a window or menu, going somewhere, a second choice.
+ * - ghost: backing out (Cancel, Back) and small fixes (Correct).
+ * - danger (red frame): losing something: delete, close, leave, decline, stop, flatline. It asks first (ConfirmButton),
+ *   and the Confirm in that window is destructive (solid red).
+ * Things done now and then go in a More menu (MoreMenu) rather than a row of buttons.
+ */
 const buttonVariants = cva(
     'cut inline-flex h-9 cursor-pointer outline-none items-center justify-center gap-2 px-4 font-display text-sm font-semibold tracking-wider whitespace-nowrap uppercase transition-[color,background-color,box-shadow,translate] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-40',
     {
@@ -13,6 +23,7 @@ const buttonVariants = cva(
                 accent: 'bg-accent text-accent-foreground hover:bg-accent/80 focus-visible:shadow-[inset_0_0_0_2px_var(--color-background)]',
                 destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/80 focus-visible:shadow-[inset_0_0_0_2px_var(--color-background)]',
                 outline: 'cut-frame [--fill:var(--color-background)] hover:[--frame:var(--color-primary)] focus-visible:[--frame:var(--color-accent)]',
+                danger: 'cut-frame text-destructive [--fill:var(--color-background)] [--frame:color-mix(in_oklab,var(--color-destructive)_60%,transparent)] hover:[--frame:var(--color-destructive)] hover:[--fill:color-mix(in_oklab,var(--color-destructive)_12%,var(--color-background))] focus-visible:[--frame:var(--color-accent)]',
                 ghost: 'text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]',
             },
             size: {

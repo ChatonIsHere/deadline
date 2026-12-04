@@ -6,9 +6,10 @@ import { Link } from 'react-router';
 import { Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { SteadyPanels, SteadyTabsContent, Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, useAction, useUser } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
@@ -37,8 +38,6 @@ export function ImprovementCard({ runner }: { runner: RunnerView }) {
 
             {!tracked ? (
                 <StartIp url={url} />
-            ) : correcting ? (
-                <CorrectIp url={url} ip={ip} onDone={() => setCorrecting(false)} />
             ) : (
                 <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
                     <p>
@@ -50,6 +49,14 @@ export function ImprovementCard({ runner }: { runner: RunnerView }) {
                             Correct
                         </Button>
                     )}
+            {/* In a window, so the card doesn't change shape */}
+            <Dialog open={correcting} onOpenChange={setCorrecting}>
+                <DialogContent className="max-w-lg">
+                    <DialogTitle>Correct IP</DialogTitle>
+                    <DialogDescription className="text-sm">admins only: what they have to spend, and all they've earned.</DialogDescription>
+                    <div className="mt-4">{correcting && <CorrectIp url={url} ip={ip} onDone={() => setCorrecting(false)} />}</div>
+                </DialogContent>
+            </Dialog>
                 </div>
             )}
 
@@ -149,15 +156,18 @@ function SpendIp({ url, runner, current }: { url: string; runner: RunnerView; cu
                 <TabsTrigger value="role">Role rank</TabsTrigger>
                 <TabsTrigger value="other">Other</TabsTrigger>
             </TabsList>
-            <TabsContent value="skill">
-                <SkillSpend url={url} current={current} />
-            </TabsContent>
-            <TabsContent value="role">
-                <RoleSpend url={url} runner={runner} current={current} />
-            </TabsContent>
-            <TabsContent value="other">
-                <OtherSpend url={url} current={current} />
-            </TabsContent>
+            {/* As tall as the tallest, so switching moves nothing */}
+            <SteadyPanels>
+                <SteadyTabsContent value="skill">
+                    <SkillSpend url={url} current={current} />
+                </SteadyTabsContent>
+                <SteadyTabsContent value="role">
+                    <RoleSpend url={url} runner={runner} current={current} />
+                </SteadyTabsContent>
+                <SteadyTabsContent value="other">
+                    <OtherSpend url={url} current={current} />
+                </SteadyTabsContent>
+            </SteadyPanels>
         </Tabs>
     );
 }

@@ -28,7 +28,7 @@ export function RetireControls({ runner, isAdmin }: { runner: RunnerView; isAdmi
     if (runner.status === 'dead') {
         return (
             <>
-                <RetireDialog runner={runner} only="dead" label="Edit obituary" onSave={save.mutate} busy={save.isPending} />
+                <RetireDialog runner={runner} only="dead" label="Edit obituary" onSave={save.mutate} busy={save.isPending} editing />
                 {isAdmin && (
                     <ConfirmButton
                         size="action"
@@ -109,7 +109,8 @@ function Flatline({ handle, onDone }: { handle: string; onDone: () => void }) {
 }
 
 /** Picks retired or flatlined (or just flatlined, with `only`), with an obituary for the dead. */
-function RetireDialog({ runner, only, label, onSave, busy }: { runner: RunnerView; only?: 'dead'; label: string; onSave: (body: RetireInput) => void; busy: boolean }) {
+/** `editing`: changing the obituary of someone already flatlined, which loses nothing, so the button isn't red. */
+function RetireDialog({ runner, only, label, onSave, busy, editing }: { runner: RunnerView; only?: 'dead'; label: string; onSave: (body: RetireInput) => void; busy: boolean; editing?: boolean }) {
     const [open, setOpen] = useState(false);
     const [status, setStatus] = useState<'retired' | 'dead'>(only ?? 'retired');
     const [obituary, setObituary] = useState(runner.obituary ?? '');
@@ -131,7 +132,7 @@ function RetireDialog({ runner, only, label, onSave, busy }: { runner: RunnerVie
             }}
         >
             <DialogTrigger asChild>
-                <Button variant="outline" size="action">
+                <Button variant={editing ? 'outline' : 'danger'} size="action">
                     {label}
                 </Button>
             </DialogTrigger>

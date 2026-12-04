@@ -255,8 +255,8 @@ function LoanItem({ loan: l, bank }: { loan: LoanView; bank: RunnerBankView }) {
                             <Button size="sm" variant="outline" onClick={() => setMode(mode === 'counter' ? null : 'counter')}>
                                 New terms
                             </Button>
-                            <ConfirmButton size="sm" variant="outline" label="Decline" title={`Decline ${l.borrower.handle}'s request?`} description="They hear it was declined." onConfirm={() => decline.mutate()} />
-                            <ConfirmButton size="sm" variant="default" label="Approve" title={`Lend ${eb(l.amount)} to ${l.borrower.handle}?`} description={`It comes out of ${l.account.name} now. ${terms(l)}.`} onConfirm={() => approve.mutate()} />
+                            <ConfirmButton size="sm" label="Decline" title={`Decline ${l.borrower.handle}'s request?`} description="They hear it was declined." onConfirm={() => decline.mutate()} />
+                            <ConfirmButton size="sm" variant="accent" label="Approve" title={`Lend ${eb(l.amount)} to ${l.borrower.handle}?`} description={`It comes out of ${l.account.name} now. ${terms(l)}.`} onConfirm={() => approve.mutate()} />
                         </>
                     )}
                     {lender && l.status === 'countered' && (
@@ -264,23 +264,23 @@ function LoanItem({ loan: l, bank }: { loan: LoanView; bank: RunnerBankView }) {
                             <Button size="sm" variant="outline" onClick={() => setMode(mode === 'counter' ? null : 'counter')}>
                                 Change terms
                             </Button>
-                            <ConfirmButton size="sm" variant="outline" label="Withdraw" title="Withdraw your terms?" description="The request is declined." onConfirm={() => decline.mutate()} />
+                            <ConfirmButton size="sm" label="Withdraw" title="Withdraw your terms?" description="The request is declined." onConfirm={() => decline.mutate()} />
                         </>
                     )}
-                    {!lender && l.status === 'requested' && <ConfirmButton size="sm" variant="outline" label="Take back" title="Take back the request?" description="The lender hears you took it back." onConfirm={() => decline.mutate()} />}
+                    {!lender && l.status === 'requested' && <ConfirmButton size="sm" label="Take back" title="Take back the request?" description="The lender hears you took it back." onConfirm={() => decline.mutate()} />}
                     {!lender && l.status === 'countered' && (
                         <>
-                            <ConfirmButton size="sm" variant="outline" label="Say no" title="Say no to these terms?" description="The request is off. You can ask again." onConfirm={() => decline.mutate()} />
-                            <ConfirmButton size="sm" variant="default" label="Accept" title={`Borrow ${eb(l.amount)} on these terms?`} description={`${terms(l)}. It goes into ${bank.runner.handle}'s primary account now${l.fee ? `, and ${eb(l.amount + feeOn(l.amount, l.fee))} is owed straight away` : ''}.`} onConfirm={() => accept.mutate()} />
+                            <ConfirmButton size="sm" label="Say no" title="Say no to these terms?" description="The request is off. You can ask again." onConfirm={() => decline.mutate()} />
+                            <ConfirmButton size="sm" variant="accent" label="Accept" title={`Borrow ${eb(l.amount)} on these terms?`} description={`${terms(l)}. It goes into ${bank.runner.handle}'s primary account now${l.fee ? `, and ${eb(l.amount + feeOn(l.amount, l.fee))} is owed straight away` : ''}.`} onConfirm={() => accept.mutate()} />
                         </>
                     )}
                     {!lender && l.status === 'active' && (
-                        <Button size="sm" onClick={() => setMode(mode === 'repay' ? null : 'repay')}>
+                        <Button size="sm" variant="accent" onClick={() => setMode(mode === 'repay' ? null : 'repay')}>
                             Pay back
                         </Button>
                     )}
                     {lender && l.status === 'active' && (
-                        <ConfirmButton size="sm" variant="outline" label="Forgive" title={`Let ${l.borrower.handle} off ${eb(l.owed)}?`} description="The loan closes with nothing more owed. The money doesn't come back." onConfirm={() => forgive.mutate()} />
+                        <ConfirmButton size="sm" label="Forgive" title={`Let ${l.borrower.handle} off ${eb(l.owed)}?`} description="The loan closes with nothing more owed. The money doesn't come back." onConfirm={() => forgive.mutate()} />
                     )}
                 </div>
             )}

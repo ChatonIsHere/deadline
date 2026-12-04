@@ -61,7 +61,7 @@ export function Gig() {
                     <div className="ml-auto flex flex-wrap justify-end gap-2">
                         {gig.threadUrl && (
                             // Just the logo on phones, so the row fits
-                            <Button asChild variant="accent" className="max-sm:px-3">
+                            <Button asChild variant="outline" className="max-sm:px-3">
                                 <a href={gig.threadUrl} target="_blank" rel="noreferrer" title="Open in Discord" aria-label="Open in Discord">
                                     <DiscordIcon className="size-5" />
                                     <span className="max-sm:hidden">Open in Discord</span>
@@ -94,7 +94,9 @@ export function Gig() {
                     </Say>
                     {me.isAdmin && (
                         <>
-                            <Button onClick={() => approve.mutate()}>Approve</Button>
+                            <Button variant="accent" onClick={() => approve.mutate()}>
+                                Approve
+                            </Button>
                             <ConfirmButton label="Reject" title="Reject this gig?" description="The fixer will see it was rejected." onConfirm={() => reject.mutate()} />
                         </>
                     )}

@@ -1,4 +1,5 @@
 import { Navigate, useParams } from 'react-router';
+import { BalancedColumns } from '@/components/balanced-columns';
 import { Loading, Say } from '@/components/common';
 import { DowntimeCard, DowntimeLogCard } from '@/components/downtime';
 import { HumanityCard } from '@/components/humanity';
@@ -25,18 +26,14 @@ export function RunnerDowntimePage() {
         // Desktop: fills the height instead of centring, so the tabs start at the top like other pages with tabs
         <div className="space-y-5 xl:flex-1">
             <RunnerSubHeader runner={runner} label="DOWNTIME, HUMANITY AND IP" />
-            {/* Two columns that stack on their own, so a short card doesn't leave a gap beside a tall one. Phones: the numbers first, settings after. */}
-            <div className="grid items-start gap-5 lg:grid-cols-2">
-                <div className="space-y-5">
-                    <DowntimeCard runner={runner} />
-                    <HumanityCard runner={runner} />
-                </div>
-                <div className="space-y-5">
-                    <ImprovementCard runner={runner} />
-                    {runner.crews.length > 0 && <RunnerHqCard runnerId={runner.id} />}
-                    <LivingSettings runner={runner} />
-                </div>
-            </div>
+            {/* Two columns that end level, split when the page loads. Phones: one, the numbers first and settings after. */}
+            <BalancedColumns>
+                <DowntimeCard key="downtime" runner={runner} />
+                <HumanityCard key="humanity" runner={runner} />
+                <ImprovementCard key="ip" runner={runner} />
+                {runner.crews.length > 0 && <RunnerHqCard key="hq" runnerId={runner.id} />}
+                <LivingSettings key="living" runner={runner} />
+            </BalancedColumns>
             {/* The full width, under everything: it's looking back */}
             <DowntimeLogCard runner={runner} />
         </div>

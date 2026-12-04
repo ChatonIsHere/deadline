@@ -151,7 +151,7 @@ export function SignUp({ gig, userId }: { gig: GigView; userId: string }) {
                     </Button>
                 )}
                 {(slot || reserve > 0) && (
-                    <Button size='sm' variant='outline' disabled={busy} onClick={() => leave.mutate()}>
+                    <Button size='sm' variant='danger' disabled={busy} onClick={() => leave.mutate()}>
                         Pull out
                     </Button>
                 )}

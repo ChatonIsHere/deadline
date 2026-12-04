@@ -3,7 +3,8 @@ import type { DowntimeEntryView, DowntimeStart, DowntimeView, RunnerActivity, Ru
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
-import { ConfirmButton, Money, Say } from '@/components/common';
+import { ConfirmDialog, Money, Say } from '@/components/common';
+import { MoreMenu } from '@/components/ui/menu';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -25,6 +26,7 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
     const d = runner.downtime;
     const url = `/api/runners/${runner.id}/downtime`;
     const skip = useAction(() => api(`${url}/skip`, 'POST'), 'month skipped. nothing due.');
+    const [panel, setPanel] = useState<'spend' | 'skip' | 'found' | 'add' | null>(null);
     if (!d) return null;
 
     return (
@@ -58,86 +60,91 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
             )}
 
 
-            {d.canSkip && (
-                <div className="flex flex-wrap items-center gap-3">
-                    <ConfirmButton
-                        size="sm"
-                        variant="default"
-                        label="Skip this month"
-                        title="Skip this month?"
-                        description={`No game last month, so you can. You lose this month's DT and humanity change, and owe nothing.${d.thisMonth?.bill?.paidFrom ? ` What came out of ${d.thisMonth.bill.paidFrom} for it goes back.` : ''}`}
-                        onConfirm={() => skip.mutate()}
-                    />
-                    <p className="text-xs text-muted-foreground">no game last month, so this one's optional.</p>
-                </div>
-            )}
+            {d.canSkip && <p className="text-xs text-muted-foreground">no game last month, so this one's optional: skip it from More.</p>}
+            {d.found && <p className="text-xs text-muted-foreground">Found resources for the next month start: {lifestyleName(d.found)}.</p>}
 
+            {/* One main thing (Spend DT, activities inside it), the rest under More */}
             <div className="flex flex-wrap gap-2">
-                <AmountButton url={`${url}/spend`} label="Spend DT" description={`what it went on, as you'd note it on your sheet. ${d.balance} DT left.`} button="Record" notePlaceholder="What on?" done="spend recorded." max={d.balance} primary />
-                {d.activities.length > 0 && <ActivitiesButton url={url} activities={d.activities} balance={d.balance} editUrl={`/runners/${runner.slug}/edit`} />}
-                {(d.living || d.lifestyle) && <FoundResourcesButton url={url} found={d.found} />}
-                {me.isAdmin && <AmountButton url={`${url}/add`} label="Add DT" description="admins only: DT on top of what living and gigs give, with why." button="Add" notePlaceholder="Why?" done="DT added." />}
+                <Button size="sm" onClick={() => setPanel('spend')}>
+                    Spend DT
+                </Button>
+                <MoreMenu
+                    items={[
+                        d.canSkip && { key: 'skip', label: 'Skip this month', hint: 'no game last month: no DT, nothing owed', onSelect: () => setPanel('skip') },
+                        !!(d.living || d.lifestyle) && { key: 'found', label: d.found ? `Found resources: ${lifestyleName(d.found)}` : 'Found resources', hint: 'came by a lifestyle for a month', onSelect: () => setPanel('found') },
+                        me.isAdmin && { key: 'add', label: 'Add DT (admin)', onSelect: () => setPanel('add') },
+                    ]}
+                />
             </div>
+
+            <SpendDialog open={panel === 'spend'} onOpenChange={(open) => setPanel(open ? 'spend' : null)} url={url} balance={d.balance} activities={d.activities} editUrl={`/runners/${runner.slug}/edit`} />
+            <ConfirmDialog
+                open={panel === 'skip'}
+                onOpenChange={(open) => setPanel(open ? 'skip' : null)}
+                variant="default"
+                title="Skip this month?"
+                description={`No game last month, so you can. You lose this month's DT and humanity change, and owe nothing.${d.thisMonth?.bill?.paidFrom ? ` What came out of ${d.thisMonth.bill.paidFrom} for it goes back.` : ''}`}
+                onConfirm={() => skip.mutate()}
+            />
+            <Dialog open={panel === 'found'} onOpenChange={(open) => setPanel(open ? 'found' : null)}>
+                <DialogContent className="max-w-lg">
+                    <DialogTitle>Found resources</DialogTitle>
+                    <DialogDescription className="text-sm">
+                        came by a lifestyle for a month (a gig's perk, a friend's place)? the next month start gives its DT and humanity and charges no lifestyle. rent is still due. then it's back to your own.
+                    </DialogDescription>
+                    <div className="mt-4">{panel === 'found' && <FoundResources url={url} found={d.found} onDone={() => setPanel(null)} />}</div>
+                </DialogContent>
+            </Dialog>
+            {me.isAdmin && (
+                <Dialog open={panel === 'add'} onOpenChange={(open) => setPanel(open ? 'add' : null)}>
+                    <DialogContent className="max-w-lg">
+                        <DialogTitle>Add DT</DialogTitle>
+                        <DialogDescription className="text-sm">admins only: DT on top of what living and gigs give, with why.</DialogDescription>
+                        <div className="mt-4">{panel === 'add' && <AmountForm url={`${url}/add`} label="Add DT" button="Add" notePlaceholder="Why?" done="DT added." onDone={() => setPanel(null)} />}</div>
+                    </DialogContent>
+                </Dialog>
+            )}
         </Card>
+    );
+}
+
+/**
+ * Spending DT: on something written in (the amount and what on), or on one of the activities,
+ * which asks to confirm in the same window with its note to change.
+ */
+function SpendDialog({ open, onOpenChange, url, balance, activities, editUrl }: { open: boolean; onOpenChange: (open: boolean) => void; url: string; balance: number; activities: RunnerActivity[]; editUrl: string }) {
+    const [picked, setPicked] = useState<RunnerActivity | null>(null);
+    const close = (next: boolean) => {
+        onOpenChange(next);
+        if (!next) setPicked(null);
+    };
+    return (
+        <Dialog open={open} onOpenChange={close}>
+            <DialogContent className={activities.length ? 'max-w-2xl' : 'max-w-lg'}>
+                {picked ? (
+                    <SpendActivity key={picked.id} url={url} activity={picked} balance={balance} editUrl={editUrl} onDone={() => close(false)} onBack={() => setPicked(null)} />
+                ) : (
+                    <>
+                        <DialogTitle>Spend DT</DialogTitle>
+                        <DialogDescription className="text-sm">{balance} DT left. what it went on, as you'd note it on your sheet.</DialogDescription>
+                        <div className="mt-4">{open && <AmountForm url={`${url}/spend`} label="Spend DT" button="Record" notePlaceholder="What on?" done="spend recorded." max={balance} onDone={() => close(false)} />}</div>
+                        {activities.length > 0 && (
+                            <section className="mt-5 space-y-2 border-t border-border pt-4">
+                                <h3 className="font-display text-xs tracking-widest text-accent uppercase">Or an activity</h3>
+                                <p className="text-xs text-muted-foreground">its DT, with the note filled in. roll anything it says to roll yourself.</p>
+                                <Activities activities={activities} balance={balance} onPick={setPicked} />
+                            </section>
+                        )}
+                    </>
+                )}
+            </DialogContent>
+        </Dialog>
     );
 }
 
 /** This month's comings and goings, and earlier months. */
 export function DowntimeLogCard({ runner }: { runner: RunnerView }) {
     return runner.downtime ? <DowntimeLog runnerId={runner.id} current={runner.downtime} /> : null;
-}
-
-/** Opens the activities to spend DT on. Picking one asks to confirm in the same window, with the note to change. */
-function ActivitiesButton({ url, activities, balance, editUrl }: { url: string; activities: RunnerActivity[]; balance: number; editUrl: string }) {
-    const [open, setOpen] = useState(false);
-    const [picked, setPicked] = useState<RunnerActivity | null>(null);
-    const close = (next: boolean) => {
-        setOpen(next);
-        if (!next) setPicked(null);
-    };
-    return (
-        <>
-            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-                Activities
-            </Button>
-            <Dialog open={open} onOpenChange={close}>
-                <DialogContent className="max-w-2xl">
-                    {picked ? (
-                        <SpendActivity key={picked.id} url={url} activity={picked} balance={balance} editUrl={editUrl} onDone={() => close(false)} onBack={() => setPicked(null)} />
-                    ) : (
-                        <>
-                            <DialogTitle>Activities</DialogTitle>
-                            <DialogDescription className="text-sm">pick one to spend its DT with the note filled in. roll anything it says to roll yourself. {balance} DT left.</DialogDescription>
-                            <Activities activities={activities} balance={balance} onPick={setPicked} />
-                        </>
-                    )}
-                </DialogContent>
-            </Dialog>
-        </>
-    );
-}
-
-/** Opens found resources; says what's set for next month on the button. */
-function FoundResourcesButton({ url, found }: { url: string; found: string | null }) {
-    const [open, setOpen] = useState(false);
-    return (
-        <>
-            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-                Found resources{found ? `: ${lifestyleName(found)}` : ''}
-            </Button>
-            <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="max-w-lg">
-                    <DialogTitle>Found resources</DialogTitle>
-                    <DialogDescription className="text-sm">
-                        came by a lifestyle for a month (a gig's perk, a friend's place)? the next month start gives its DT and humanity and charges no lifestyle. rent is still due. then it's back to your own.
-                    </DialogDescription>
-                    <div className="mt-4">
-                        <FoundResources url={url} found={found} onDone={() => setOpen(false)} />
-                    </div>
-                </DialogContent>
-            </Dialog>
-        </>
-    );
 }
 
 /**
@@ -368,25 +375,6 @@ function DowntimeLog({ runnerId, current }: { runnerId: string; current: Downtim
                 </>
             )}
         </Card>
-    );
-}
-
-/** Opens a window to record DT spent (or, for admins, added): an amount and a note. */
-function AmountButton({ label, description, primary, ...form }: { url: string; label: string; description: string; button: string; notePlaceholder: string; done: string; max?: number; primary?: boolean }) {
-    const [open, setOpen] = useState(false);
-    return (
-        <>
-            <Button size="sm" variant={primary ? 'default' : 'outline'} onClick={() => setOpen(true)}>
-                {label}
-            </Button>
-            <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="max-w-lg">
-                    <DialogTitle>{label}</DialogTitle>
-                    <DialogDescription className="text-sm">{description}</DialogDescription>
-                    <div className="mt-4">{open && <AmountForm label={label} {...form} onDone={() => setOpen(false)} />}</div>
-                </DialogContent>
-            </Dialog>
-        </>
     );
 }
 

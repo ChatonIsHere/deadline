@@ -15,7 +15,7 @@ import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select, type SelectOption } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { SteadyPanels, SteadyTabsContent, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { type Tag, TagInput } from '@/components/ui/tag-input';
 import { api, useAction, useBankHistory, useChatCharacters, useCrews, useRunner, useRunnerBank, useUser } from '@/lib/api';
 import { itemFacts, itemKey, useItemCatalog } from '@/lib/items';
@@ -516,19 +516,22 @@ function MoneyCard({ bank, accounts, transfer, send }: { bank: RunnerBankView; a
                         </TabsTrigger>
                     ))}
                 </TabsList>
-                {transfer && (
-                    <TabsContent value="transfer" forceMount className="data-[state=inactive]:hidden">
-                        <Transfer bank={bank} accounts={accounts} />
-                    </TabsContent>
-                )}
-                {send && (
-                    <TabsContent value="send" forceMount className="data-[state=inactive]:hidden">
-                        <Send bank={bank} accounts={accounts} />
-                    </TabsContent>
-                )}
-                <TabsContent value="spend" forceMount className="data-[state=inactive]:hidden">
-                    <Spend bank={bank} accounts={accounts} />
-                </TabsContent>
+                {/* As tall as the tallest, so switching moves nothing under it */}
+                <SteadyPanels>
+                    {transfer && (
+                        <SteadyTabsContent value="transfer">
+                            <Transfer bank={bank} accounts={accounts} />
+                        </SteadyTabsContent>
+                    )}
+                    {send && (
+                        <SteadyTabsContent value="send">
+                            <Send bank={bank} accounts={accounts} />
+                        </SteadyTabsContent>
+                    )}
+                    <SteadyTabsContent value="spend">
+                        <Spend bank={bank} accounts={accounts} />
+                    </SteadyTabsContent>
+                </SteadyPanels>
             </Tabs>
         </Card>
     );
@@ -733,7 +736,7 @@ function OwedBills({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcc
                     <li key={b.month} className="flex flex-wrap items-center gap-3">
                         <span className="min-w-0 flex-1 text-sm">{periodName(b.month)}</span>
                         <Money amount={b.amount} />
-                        <Button size="sm" onClick={() => pay.mutate(b.month)} disabled={!from || from.balance < b.amount || pay.isPending}>
+                        <Button size="sm" variant="accent" onClick={() => pay.mutate(b.month)} disabled={!from || from.balance < b.amount || pay.isPending}>
                             Pay
                         </Button>
                     </li>
@@ -773,10 +776,10 @@ function Invites({ bank }: { bank: RunnerBankView }) {
                             <span className="font-semibold">{i.by}</span> asked {bank.runner.handle} to share <span className="text-primary">{i.name}</span>, held by {i.holders.map((h) => h.handle).join(', ')}.
                         </span>
                         <div className="flex shrink-0 gap-2">
-                            <Button size="sm" onClick={() => accept.mutate(i.accountId)} disabled={accept.isPending || full} title={full ? `${bank.runner.handle} holds ${MAX_ACCOUNTS} accounts already. close one first.` : undefined}>
+                            <Button size="sm" variant="accent" onClick={() => accept.mutate(i.accountId)} disabled={accept.isPending || full} title={full ? `${bank.runner.handle} holds ${MAX_ACCOUNTS} accounts already. close one first.` : undefined}>
                                 Accept
                             </Button>
-                            <Button size="sm" variant="outline" onClick={() => decline.mutate(i.accountId)} disabled={decline.isPending}>
+                            <Button size="sm" variant="danger" onClick={() => decline.mutate(i.accountId)} disabled={decline.isPending}>
                                 Decline
                             </Button>
                         </div>
@@ -825,21 +828,7 @@ function OpenAccount({ runnerId, first, count = 0 }: { runnerId: string; first: 
         e.preventDefault();
         if (valid) save.mutate();
     };
-    if (!shown) {
-        return (
-            <Button variant="outline" size="sm" className="w-full" onClick={() => setShown(true)}>
-                Open another account
-                <span className="text-muted-foreground">
-                    ({count} of {MAX_ACCOUNTS})
-                </span>
-            </Button>
-        );
-    }
-    return (
-        <Card className={cn('space-y-3', !first && 'p-4')}>
-            <CardTitle help={first ? "what's in it to start is set once, now: what they have on their sheet. after that money only comes in from gigs, other runners and crews." : 'it opens empty. move money in from their other accounts.'}>
-                {first ? 'First account' : 'Open an account'}
-            </CardTitle>
+    const form = (
             <form onSubmit={submit} className="space-y-2">
                 <div>
                     <Label htmlFor="open-name">Name</Label>
@@ -862,7 +851,32 @@ function OpenAccount({ runnerId, first, count = 0 }: { runnerId: string; first: 
                     )}
                 </div>
             </form>
-        </Card>
+    );
+    if (first) {
+        return (
+            <Card className="space-y-3">
+                <CardTitle help="what's in it to start is set once, now: what they have on their sheet. after that money only comes in from gigs, other runners and crews.">First account</CardTitle>
+                {form}
+            </Card>
+        );
+    }
+    // Another one opens in a window, so the accounts beside it don't move
+    return (
+        <>
+            <Button variant="outline" size="sm" className="w-full" onClick={() => setShown(true)}>
+                Open another account
+                <span className="text-muted-foreground">
+                    ({count} of {MAX_ACCOUNTS})
+                </span>
+            </Button>
+            <Dialog open={shown} onOpenChange={setShown}>
+                <DialogContent>
+                    <DialogTitle>Open an account</DialogTitle>
+                    <DialogDescription className="text-sm">it opens empty. move money in from their other accounts.</DialogDescription>
+                    <div className="mt-4">{form}</div>
+                </DialogContent>
+            </Dialog>
+        </>
     );
 }
 

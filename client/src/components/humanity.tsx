@@ -6,6 +6,7 @@ import { Say } from '@/components/common';
 import { CyberwareSection } from '@/components/cyberware';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { api, useAction } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
@@ -31,8 +32,8 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
                 Humanity
             </CardTitle>
 
-            {!tracked || editing ? (
-                <SetHumanity url={url} h={h} onDone={() => setEditing(false)} canCancel={tracked} />
+            {!tracked ? (
+                <SetHumanity url={url} h={h} onDone={() => setEditing(false)} canCancel={false} />
             ) : (
                 <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
                     <p>
@@ -44,6 +45,14 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
                     </Button>
                 </div>
             )}
+            {/* In a window, so the card doesn't change shape */}
+            <Dialog open={editing} onOpenChange={setEditing}>
+                <DialogContent className="max-w-lg">
+                    <DialogTitle>Correct Humanity</DialogTitle>
+                    <DialogDescription className="text-sm">what they have now, their starting Humanity (EMP × 10) and how many pieces of cyberware they have.</DialogDescription>
+                    <div className="mt-4">{editing && <SetHumanity url={url} h={h} onDone={() => setEditing(false)} canCancel />}</div>
+                </DialogContent>
+            </Dialog>
 
             <p className="text-sm text-muted-foreground">
                 {h.monthly ? `Living and lifestyle: ${signed(h.monthly)} a month, at the month start${tracked ? '' : ', once it is set'}.` : 'Living and lifestyle: no change each month.'}

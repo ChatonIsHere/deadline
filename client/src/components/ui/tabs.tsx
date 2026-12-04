@@ -23,6 +23,19 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof T.Tri
     );
 }
 
+/**
+ * Tab panels on top of each other, so the tallest sets the height and switching tabs moves
+ * nothing under them. Each panel inside is a SteadyTabsContent.
+ */
+export function SteadyPanels({ className, ...props }: ComponentProps<'div'>) {
+    return <div className={cn('grid *:col-start-1 *:row-start-1', className)} {...props} />;
+}
+
+/** A tab panel that keeps its room, unseen, while another tab is open: inside SteadyPanels. What's typed in it stays too. */
+export function SteadyTabsContent({ className, ...props }: Omit<ComponentProps<typeof T.Content>, 'forceMount'>) {
+    return <T.Content forceMount className={cn('data-[state=inactive]:invisible', className)} {...props} />;
+}
+
 /** The tab each page had open, so going to a card and back returns to it. */
 const openTabs = new Map<string, string>();
 

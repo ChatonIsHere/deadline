@@ -236,19 +236,41 @@ export function ConfirmButton({
     title: string;
     description: string;
     onConfirm: () => void;
-    variant?: 'destructive' | 'default' | 'outline';
+    /** destructive (the default): a red-framed button, and a solid red Confirm. accent: answering something waiting on you. */
+    variant?: 'destructive' | 'default' | 'accent' | 'outline';
     size?: 'sm' | 'icon' | 'action';
     className?: string;
     disabled?: boolean;
 }) {
     const [open, setOpen] = useState(false);
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-                <Button variant={variant === 'destructive' ? 'outline' : variant} size={size} className={className} disabled={disabled}>
-                    {label}
-                </Button>
-            </DialogTrigger>
+        <>
+            <Button variant={variant === 'destructive' ? 'danger' : variant} size={size} className={className} disabled={disabled} onClick={() => setOpen(true)}>
+                {label}
+            </Button>
+            <ConfirmDialog open={open} onOpenChange={setOpen} title={title} description={description} onConfirm={onConfirm} variant={variant} />
+        </>
+    );
+}
+
+/** The window ConfirmButton opens, for opening from elsewhere (a menu item, say). */
+export function ConfirmDialog({
+    open,
+    onOpenChange,
+    title,
+    description,
+    onConfirm,
+    variant = 'destructive',
+}: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    title: string;
+    description: string;
+    onConfirm: () => void;
+    variant?: 'destructive' | 'default' | 'accent' | 'outline';
+}) {
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogTitle>{title}</DialogTitle>
                 <DialogDescription>{description}</DialogDescription>
@@ -257,10 +279,10 @@ export function ConfirmButton({
                         <Button variant="ghost">Back</Button>
                     </DialogClose>
                     <Button
-                        variant={variant}
+                        variant={variant === 'outline' ? 'default' : variant}
                         onClick={() => {
                             onConfirm();
-                            setOpen(false);
+                            onOpenChange(false);
                         }}
                     >
                         Confirm

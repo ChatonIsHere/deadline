@@ -1,0 +1,48 @@
+import { ChevronDown } from 'lucide-react';
+import { DropdownMenu as M } from 'radix-ui';
+import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { optionClass, panelClass } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
+
+export interface MenuItem {
+    key: string;
+    label: ReactNode;
+    /** A line under it, saying when you'd want it */
+    hint?: string;
+    onSelect: () => void;
+    /** Loses something: red */
+    danger?: boolean;
+    disabled?: boolean;
+}
+
+/**
+ * "More": things done now and then, in a menu rather than a row of buttons. Items that open a
+ * window set state here and the window sits outside the menu, so it stays open once the menu
+ * closes. Nothing to show, no button.
+ */
+export function MoreMenu({ items, label = 'More', size = 'sm', className }: { items: (MenuItem | false | null | undefined)[]; label?: string; size?: 'sm' | 'default'; className?: string }) {
+    const shown = items.filter((i): i is MenuItem => !!i);
+    if (!shown.length) return null;
+    return (
+        <M.Root modal={false}>
+            <M.Trigger asChild>
+                <Button variant="outline" size={size} className={className}>
+                    {label} <ChevronDown className="size-3.5" aria-hidden />
+                </Button>
+            </M.Trigger>
+            <M.Portal>
+                <M.Content align="start" sideOffset={4} className="z-50 min-w-48 max-w-72">
+                    <div className={panelClass}>
+                        {shown.map((i) => (
+                            <M.Item key={i.key} disabled={i.disabled} onSelect={i.onSelect} className={cn(optionClass, 'flex-col items-start gap-0 data-disabled:opacity-40', i.danger && 'text-destructive')}>
+                                <span>{i.label}</span>
+                                {i.hint && <span className="text-xs text-muted-foreground normal-case group-data-highlighted:text-primary-foreground/70">{i.hint}</span>}
+                            </M.Item>
+                        ))}
+                    </div>
+                </M.Content>
+            </M.Portal>
+        </M.Root>
+    );
+}

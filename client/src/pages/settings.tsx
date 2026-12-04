@@ -4,6 +4,7 @@ import { type ComponentProps, type FormEvent, useState } from 'react';
 import { Loading, Say } from '@/components/common';
 import { AdminTabs } from '@/components/admin-tabs';
 import { Button } from '@/components/ui/button';
+import { BalancedColumns } from '@/components/balanced-columns';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select, type SelectOption } from '@/components/ui/select';
@@ -112,182 +113,178 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
 
     return (
         <form onSubmit={submit} className="space-y-5 xl:col-span-2">
-            <div className="grid items-start gap-5 md:grid-cols-2">
-                <div className="space-y-5">
+            {/* Two columns that end level, split when the page loads (BalancedColumns) */}
+            <BalancedColumns minWidth="48rem">
+                <Card className="space-y-3">
+                    <CardTitle>Server</CardTitle>
+                    {view.guilds.length ? (
+                        <Select
+                            value={form.guildId ?? ''}
+                            disabled={!isOwner}
+                            placeholder="Pick a server"
+                            options={toOptions(view.guilds)}
+                            onChange={(guildId) => set({ guildId: guildId || null, forumId: null, dmChannelId: null, adminRoleId: null, fixerRoleId: null, edgerunnerRoleId: null })}
+                        />
+                    ) : (
+                        <Say>the bot isn't in any server yet.</Say>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                        {isOwner ? 'Changing this orphans existing gig posts. ' : 'Only the bot owner can change this. '}
+                        <a href={view.inviteUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                            Invite the bot to a server
+                        </a>
+                    </p>
+                </Card>
+
+                {form.guildId && !options && <Loading>scanning server...</Loading>}
+
+                {options && (
                     <Card className="space-y-3">
-                        <CardTitle>Server</CardTitle>
-                        {view.guilds.length ? (
-                            <Select
-                                value={form.guildId ?? ''}
-                                disabled={!isOwner}
-                                placeholder="Pick a server"
-                                options={toOptions(view.guilds)}
-                                onChange={(guildId) => set({ guildId: guildId || null, forumId: null, dmChannelId: null, adminRoleId: null, fixerRoleId: null, edgerunnerRoleId: null })}
-                            />
-                        ) : (
-                            <Say>the bot isn't in any server yet.</Say>
-                        )}
-                        <p className="text-xs text-muted-foreground">
-                            {isOwner ? 'Changing this orphans existing gig posts. ' : 'Only the bot owner can change this. '}
-                            <a href={view.inviteUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-                                Invite the bot to a server
-                            </a>
+                        <CardTitle>Gig forum</CardTitle>
+                        <Select value={form.forumId ?? ''} placeholder="Pick a forum" options={toOptions(options.forums)} onChange={(forumId) => set({ forumId: forumId || null })} />
+                        {!options.forums.length && <Say>no forums the bot can see. make one, or check the bot's permissions.</Say>}
+                    </Card>
+                )}
+
+                {options && (
+                    <Card className="space-y-3">
+                        <CardTitle help="each chat between characters gets a private thread here, kept in step with the web. the bot posts as the characters through a webhook, and swaps what players type in a thread for a post as their character. it needs Manage Webhooks, Manage Messages and Create Private Threads (re-invite it with the link above), and the Message Content intent turned on in the developer portal.">
+                            DM channel
+                        </CardTitle>
+                        <Select
+                            value={form.dmChannelId ?? ''}
+                            placeholder="None: chats stay on the web"
+                            options={[{ value: '', label: 'None: chats stay on the web' }, ...toOptions(options.textChannels ?? [])]}
+                            onChange={(dmChannelId) => set({ dmChannelId: dmChannelId || null })}
+                        />
+                    </Card>
+                )}
+
+                <Card className="space-y-4">
+                    <CardTitle>Gig scheduling</CardTitle>
+                    <div>
+                        <Label htmlFor="reminder-hours">Day-of reminder (hours before)</Label>
+                        <Input
+                            id="reminder-hours"
+                            type="number"
+                            min={1}
+                            max={72}
+                            value={form.reminderHours}
+                            aria-invalid={invalid.has('reminderHours') || undefined}
+                            onChange={(e) => set({ reminderHours: Number(e.target.value) })}
+                        />
+                        {invalid.has('reminderHours') && <p className="mt-1 text-xs text-destructive">Whole hours, 1 to 72.</p>}
+                        <p className="mt-1 text-xs text-muted-foreground">A second one goes out 30 minutes before.</p>
+                    </div>
+                    <div>
+                        <Label htmlFor="confirm-hours">Time to confirm (hours)</Label>
+                        <Input
+                            id="confirm-hours"
+                            type="number"
+                            min={1}
+                            max={168}
+                            value={form.confirmHours}
+                            aria-invalid={invalid.has('confirmHours') || undefined}
+                            onChange={(e) => set({ confirmHours: Number(e.target.value) })}
+                        />
+                        {invalid.has('confirmHours') && <p className="mt-1 text-xs text-destructive">Whole hours, 1 to 168.</p>}
+                        <p className="mt-1 text-xs text-muted-foreground">Ends an hour before the session if that's sooner. One nudge with 12 hours left, then the slot goes to the reserves.</p>
+                    </div>
+                    <div>
+                        <Label htmlFor="max-signups">Most live gigs per player</Label>
+                        <Input
+                            id="max-signups"
+                            type="number"
+                            min={0}
+                            max={50}
+                            value={form.maxSignups}
+                            aria-invalid={invalid.has('maxSignups') || undefined}
+                            onChange={(e) => set({ maxSignups: Number(e.target.value) })}
+                        />
+                        {invalid.has('maxSignups') && <p className="mt-1 text-xs text-destructive">Whole number, 0 to 50.</p>}
+                        <p className="mt-1 text-xs text-muted-foreground">
+                            Across all of a player's runners, reserves included. 0 uses the server's default ({view.defaultMaxSignups ? view.defaultMaxSignups : 'no limit'}, set by MAX_SIGNUPS). Admins adding someone can go over it.
                         </p>
-                    </Card>
+                    </div>
+                </Card>
 
-                    {form.guildId && !options && <Loading>scanning server...</Loading>}
-
-                    {options && (
-                        <Card className="space-y-3">
-                            <CardTitle>Gig forum</CardTitle>
-                            <Select value={form.forumId ?? ''} placeholder="Pick a forum" options={toOptions(options.forums)} onChange={(forumId) => set({ forumId: forumId || null })} />
-                            {!options.forums.length && <Say>no forums the bot can see. make one, or check the bot's permissions.</Say>}
-                        </Card>
-                    )}
-
-                    {options && (
-                        <Card className="space-y-3">
-                            <CardTitle help="each chat between characters gets a private thread here, kept in step with the web. the bot posts as the characters through a webhook, and swaps what players type in a thread for a post as their character. it needs Manage Webhooks, Manage Messages and Create Private Threads (re-invite it with the link above), and the Message Content intent turned on in the developer portal.">
-                                DM channel
-                            </CardTitle>
-                            <Select
-                                value={form.dmChannelId ?? ''}
-                                placeholder="None: chats stay on the web"
-                                options={[{ value: '', label: 'None: chats stay on the web' }, ...toOptions(options.textChannels ?? [])]}
-                                onChange={(dmChannelId) => set({ dmChannelId: dmChannelId || null })}
-                            />
-                        </Card>
-                    )}
-
+                <Card className="space-y-4">
+                    <CardTitle>News</CardTitle>
+                    <div>
+                        <Label htmlFor="breaking-hours">Breaking news stays in the ticker (hours)</Label>
+                        <Input
+                            id="breaking-hours"
+                            type="number"
+                            min={0}
+                            max={720}
+                            value={form.breakingHours}
+                            aria-invalid={invalid.has('breakingHours') || undefined}
+                            onChange={(e) => set({ breakingHours: Number(e.target.value) })}
+                        />
+                        {invalid.has('breakingHours') && <p className="mt-1 text-xs text-destructive">Whole hours, 0 to 720.</p>}
+                        <p className="mt-1 text-xs text-muted-foreground">Counted from when the story was published. It stays marked breaking on the tabloid. 0 keeps it there until it's unticked.</p>
+                    </div>
+                </Card>
+                {options && (
                     <Card className="space-y-4">
-                        <CardTitle>Gig scheduling</CardTitle>
                         <div>
-                            <Label htmlFor="reminder-hours">Day-of reminder (hours before)</Label>
-                            <Input
-                                id="reminder-hours"
-                                type="number"
-                                min={1}
-                                max={72}
-                                value={form.reminderHours}
-                                aria-invalid={invalid.has('reminderHours') || undefined}
-                                onChange={(e) => set({ reminderHours: Number(e.target.value) })}
-                            />
-                            {invalid.has('reminderHours') && <p className="mt-1 text-xs text-destructive">Whole hours, 1 to 72.</p>}
-                            <p className="mt-1 text-xs text-muted-foreground">A second one goes out 30 minutes before.</p>
+                            <CardTitle className="mb-1">Roles</CardTitle>
+                            <p className="text-xs text-muted-foreground">Anyone with Manage Server counts as an admin too. @everyone works for edgerunners.</p>
                         </div>
-                        <div>
-                            <Label htmlFor="confirm-hours">Time to confirm (hours)</Label>
-                            <Input
-                                id="confirm-hours"
-                                type="number"
-                                min={1}
-                                max={168}
-                                value={form.confirmHours}
-                                aria-invalid={invalid.has('confirmHours') || undefined}
-                                onChange={(e) => set({ confirmHours: Number(e.target.value) })}
-                            />
-                            {invalid.has('confirmHours') && <p className="mt-1 text-xs text-destructive">Whole hours, 1 to 168.</p>}
-                            <p className="mt-1 text-xs text-muted-foreground">Ends an hour before the session if that's sooner. One nudge with 12 hours left, then the slot goes to the reserves.</p>
-                        </div>
-                        <div>
-                            <Label htmlFor="max-signups">Most live gigs per player</Label>
-                            <Input
-                                id="max-signups"
-                                type="number"
-                                min={0}
-                                max={50}
-                                value={form.maxSignups}
-                                aria-invalid={invalid.has('maxSignups') || undefined}
-                                onChange={(e) => set({ maxSignups: Number(e.target.value) })}
-                            />
-                            {invalid.has('maxSignups') && <p className="mt-1 text-xs text-destructive">Whole number, 0 to 50.</p>}
-                            <p className="mt-1 text-xs text-muted-foreground">
-                                Across all of a player's runners, reserves included. 0 uses the server's default ({view.defaultMaxSignups ? view.defaultMaxSignups : 'no limit'}, set by MAX_SIGNUPS). Admins adding someone can go over it.
-                            </p>
-                        </div>
-                    </Card>
-
-                    <Card className="space-y-4">
-                        <CardTitle>News</CardTitle>
-                        <div>
-                            <Label htmlFor="breaking-hours">Breaking news stays in the ticker (hours)</Label>
-                            <Input
-                                id="breaking-hours"
-                                type="number"
-                                min={0}
-                                max={720}
-                                value={form.breakingHours}
-                                aria-invalid={invalid.has('breakingHours') || undefined}
-                                onChange={(e) => set({ breakingHours: Number(e.target.value) })}
-                            />
-                            {invalid.has('breakingHours') && <p className="mt-1 text-xs text-destructive">Whole hours, 0 to 720.</p>}
-                            <p className="mt-1 text-xs text-muted-foreground">Counted from when the story was published. It stays marked breaking on the tabloid. 0 keeps it there until it's unticked.</p>
-                        </div>
-                    </Card>
-                </div>
-
-                <div className="space-y-5">
-                    {options && (
-                        <Card className="space-y-4">
-                            <div>
-                                <CardTitle className="mb-1">Roles</CardTitle>
-                                <p className="text-xs text-muted-foreground">Anyone with Manage Server counts as an admin too. @everyone works for edgerunners.</p>
+                        {ROLES.map((r) => (
+                            <div key={r.key}>
+                                <Label htmlFor={r.key}>{r.label}</Label>
+                                <Select
+                                    id={r.key}
+                                    value={form[r.key] ?? ''}
+                                    options={[{ value: '', label: 'Nobody' }, ...toOptions(options.roles)]}
+                                    onChange={(roleId) => set({ [r.key]: roleId || null })}
+                                />
                             </div>
-                            {ROLES.map((r) => (
-                                <div key={r.key}>
-                                    <Label htmlFor={r.key}>{r.label}</Label>
-                                    <Select
-                                        id={r.key}
-                                        value={form[r.key] ?? ''}
-                                        options={[{ value: '', label: 'Nobody' }, ...toOptions(options.roles)]}
-                                        onChange={(roleId) => set({ [r.key]: roleId || null })}
-                                    />
-                                </div>
-                            ))}
-                        </Card>
-                    )}
-
-                    <Card className="space-y-3">
-                        <div>
-                            <CardTitle className="mb-1">Runner roles</CardTitle>
-                            <p className="text-xs text-muted-foreground">Fixer can't be removed: it's what puts a runner on the Fixers tab.</p>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                            {roles.map((r) => (
-                                <span key={r} className="cut inline-flex items-center gap-1 bg-muted py-1 pr-1 pl-2 font-display text-xs tracking-wider uppercase [--cut:5px]">
-                                    {r}
-                                    <button
-                                        type="button"
-                                        aria-label={`Remove ${r}`}
-                                        disabled={r === FIXER_ROLE}
-                                        onClick={() => set({ runnerRoles: roles.filter((x) => x !== r) })}
-                                        className="cursor-pointer px-1 text-muted-foreground hover:text-destructive disabled:hidden"
-                                    >
-                                        ×
-                                    </button>
-                                </span>
-                            ))}
-                        </div>
-                        <div className="flex gap-2">
-                            <Input
-                                value={adding}
-                                onChange={(e) => setAdding(e.target.value)}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                        e.preventDefault();
-                                        addRole();
-                                    }
-                                }}
-                                placeholder="Add a role"
-                                maxLength={30}
-                            />
-                            <Button type="button" variant="outline" className="mt-0.5" disabled={!adding.trim()} onClick={addRole}>
-                                Add
-                            </Button>
-                        </div>
+                        ))}
                     </Card>
-                </div>
-            </div>
+                )}
+
+                <Card className="space-y-3">
+                    <div>
+                        <CardTitle className="mb-1">Runner roles</CardTitle>
+                        <p className="text-xs text-muted-foreground">Fixer can't be removed: it's what puts a runner on the Fixers tab.</p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                        {roles.map((r) => (
+                            <span key={r} className="cut inline-flex items-center gap-1 bg-muted py-1 pr-1 pl-2 font-display text-xs tracking-wider uppercase [--cut:5px]">
+                                {r}
+                                <button
+                                    type="button"
+                                    aria-label={`Remove ${r}`}
+                                    disabled={r === FIXER_ROLE}
+                                    onClick={() => set({ runnerRoles: roles.filter((x) => x !== r) })}
+                                    className="cursor-pointer px-1 text-muted-foreground hover:text-destructive disabled:hidden"
+                                >
+                                    ×
+                                </button>
+                            </span>
+                        ))}
+                    </div>
+                    <div className="flex gap-2">
+                        <Input
+                            value={adding}
+                            onChange={(e) => setAdding(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    addRole();
+                                }
+                            }}
+                            placeholder="Add a role"
+                            maxLength={30}
+                        />
+                        <Button type="button" variant="outline" className="mt-0.5" disabled={!adding.trim()} onClick={addRole}>
+                            Add
+                        </Button>
+                    </div>
+                </Card>
+            </BalancedColumns>
 
             <SaveButton pending={save.isPending} changed={changed} invalid={invalid.size > 0} />
         </form>

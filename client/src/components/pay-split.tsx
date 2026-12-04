@@ -101,7 +101,7 @@ export function PaySplitButton({ bank, className }: { bank: RunnerBankView; clas
     const [open, setOpen] = useState(false);
     return (
         <>
-            <Button size="sm" className={className} onClick={() => setOpen(true)}>
+            <Button size="sm" variant="outline" className={className} onClick={() => setOpen(true)}>
                 Pay split
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>

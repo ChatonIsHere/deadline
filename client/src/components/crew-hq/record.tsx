@@ -9,6 +9,7 @@ import { Goal } from '@/components/goal';
 import { UploadButton } from '@/components/upload-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, artPreviewUrl, useAction, useBankChoices, useUser } from '@/lib/api';
@@ -86,9 +87,16 @@ export function HqRecord({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const place = placeOf(hq);
     const canEdit = canManageCrew(me, crew);
 
-    if (editing) return <EditRecord crew={crew} hq={hq} onDone={() => setEditing(false)} />;
     return (
         <Card className="space-y-4">
+            {/* In a window, so the page doesn't change shape around it */}
+            <Dialog open={editing} onOpenChange={setEditing}>
+                <DialogContent className="max-w-2xl">
+                    <DialogTitle>Edit the HQ</DialogTitle>
+                    <DialogDescription className="sr-only">its picture, name, where it is and what it is.</DialogDescription>
+                    {editing && <EditRecord crew={crew} hq={hq} onDone={() => setEditing(false)} />}
+                </DialogContent>
+            </Dialog>
             <div className="flex flex-wrap items-center gap-2">
                 <CardTitle help="the crew's headquarters, from No Place Like Home. founders set it up and buy Improvements with HQ IP.">{hq.name || `${crew.name} HQ`}</CardTitle>
                 {canEdit && (
@@ -186,76 +194,73 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
     };
 
     return (
-        <Card>
-            <CardTitle>Edit the HQ</CardTitle>
-            <form onSubmit={submit} className="space-y-3">
-                <div>
-                    <Label>Picture</Label>
-                    {form.imageId && <img src={artPreviewUrl(form.imageId)} alt="" className="cut mb-2 aspect-video w-full object-cover [--cut:14px]" />}
-                    <div className="flex gap-2">
-                        <UploadButton options={{ kind: 'art' }} onUploaded={([imageId]) => set({ imageId })} />
-                        {form.imageId && (
-                            <Button type="button" variant="ghost" size="sm" onClick={() => set({ imageId: null })}>
-                                Remove
-                            </Button>
-                        )}
-                    </div>
+        <form onSubmit={submit} className="mt-4 space-y-3">
+            <div>
+                <Label>Picture</Label>
+                {form.imageId && <img src={artPreviewUrl(form.imageId)} alt="" className="cut mb-2 aspect-video w-full object-cover [--cut:14px]" />}
+                <div className="flex gap-2">
+                    <UploadButton options={{ kind: 'art' }} onUploaded={([imageId]) => set({ imageId })} />
+                    {form.imageId && (
+                        <Button type="button" variant="ghost" size="sm" onClick={() => set({ imageId: null })}>
+                            Remove
+                        </Button>
+                    )}
                 </div>
-                <div>
-                    <Label htmlFor="hq-name">Name</Label>
-                    <Input id="hq-name" value={form.name} onChange={(e) => set({ name: e.target.value })} maxLength={80} placeholder={`${crew.name} HQ`} />
-                </div>
-                <div>
-                    <Label htmlFor="hq-location">Location</Label>
-                    <Input id="hq-location" value={form.location} onChange={(e) => set({ location: e.target.value })} maxLength={120} placeholder="e.g. Santo Domingo, a garage on Woodchipper's block" />
-                </div>
-                <div>
-                    <Label htmlFor="hq-description">Description</Label>
-                    <Textarea id="hq-description" rows={4} value={form.description} onChange={(e) => set({ description: e.target.value })} maxLength={2000} />
-                </div>
-                <div>
-                    <Label help="sets the HQ's rent, beds and parking: a place on the living table, or a listed property. Rent Reduction makes the rent one category cheaper; the place itself stays the same.">Place</Label>
-                    <Select
-                        value={form.living}
-                        onChange={(living) => set({ living })}
-                        placeholder="Pick a place..."
-                        options={[
-                            ...HQ_PLACES.map((l) => ({
-                                value: l.key,
-                                label: l.label,
-                                hint: `${HQ_LISTINGS.includes(l) ? 'listing · ' : `${l.beds ?? 0} beds · `}${eb(l.rent)}/mo${l.stars ? ` · ${'★'.repeat(l.stars)}` : ''}`,
-                            })),
-                            { value: CUSTOM_LIVING, label: 'Its own rent and beds' },
-                        ]}
-                    />
-                </div>
-                <Listing place={placeOf(form)} />
-                {bedsEntered(form.living) && (
-                    <div className="grid grid-cols-2 gap-2">
-                        {form.living === CUSTOM_LIVING && (
-                            <div>
-                                <Label htmlFor="hq-rent">Rent a month (eb)</Label>
-                                <Input id="hq-rent" type="number" min={0} value={form.customRent} onChange={(e) => set({ customRent: e.target.value })} />
-                            </div>
-                        )}
+            </div>
+            <div>
+                <Label htmlFor="hq-name">Name</Label>
+                <Input id="hq-name" value={form.name} onChange={(e) => set({ name: e.target.value })} maxLength={80} placeholder={`${crew.name} HQ`} />
+            </div>
+            <div>
+                <Label htmlFor="hq-location">Location</Label>
+                <Input id="hq-location" value={form.location} onChange={(e) => set({ location: e.target.value })} maxLength={120} placeholder="e.g. Santo Domingo, a garage on Woodchipper's block" />
+            </div>
+            <div>
+                <Label htmlFor="hq-description">Description</Label>
+                <Textarea id="hq-description" rows={4} value={form.description} onChange={(e) => set({ description: e.target.value })} maxLength={2000} />
+            </div>
+            <div>
+                <Label help="sets the HQ's rent, beds and parking: a place on the living table, or a listed property. Rent Reduction makes the rent one category cheaper; the place itself stays the same.">Place</Label>
+                <Select
+                    value={form.living}
+                    onChange={(living) => set({ living })}
+                    placeholder="Pick a place..."
+                    options={[
+                        ...HQ_PLACES.map((l) => ({
+                            value: l.key,
+                            label: l.label,
+                            hint: `${HQ_LISTINGS.includes(l) ? 'listing · ' : `${l.beds ?? 0} beds · `}${eb(l.rent)}/mo${l.stars ? ` · ${'★'.repeat(l.stars)}` : ''}`,
+                        })),
+                        { value: CUSTOM_LIVING, label: 'Its own rent and beds' },
+                    ]}
+                />
+            </div>
+            <Listing place={placeOf(form)} />
+            {bedsEntered(form.living) && (
+                <div className="grid grid-cols-2 gap-2">
+                    {form.living === CUSTOM_LIVING && (
                         <div>
-                            <Label htmlFor="hq-beds" help={form.living === CUSTOM_LIVING ? undefined : "the listing doesn't say: how many beds the place has. it sets how many Rent Reduction Upgrades it takes."}>
-                                Beds
-                            </Label>
-                            <Input id="hq-beds" type="number" min={0} max={50} value={form.customBeds} onChange={(e) => set({ customBeds: e.target.value })} />
+                            <Label htmlFor="hq-rent">Rent a month (eb)</Label>
+                            <Input id="hq-rent" type="number" min={0} value={form.customRent} onChange={(e) => set({ customRent: e.target.value })} />
                         </div>
+                    )}
+                    <div>
+                        <Label htmlFor="hq-beds" help={form.living === CUSTOM_LIVING ? undefined : "the listing doesn't say: how many beds the place has. it sets how many Rent Reduction Upgrades it takes."}>
+                            Beds
+                        </Label>
+                        <Input id="hq-beds" type="number" min={0} max={50} value={form.customBeds} onChange={(e) => set({ customBeds: e.target.value })} />
                     </div>
-                )}
-                <div className="flex justify-end gap-2">
-                    <Button type="button" variant="ghost" onClick={onDone}>
-                        Cancel
-                    </Button>
-                    <Button type="submit" disabled={save.isPending}>
-                        Save
-                    </Button>
                 </div>
-            </form>
-        </Card>
+            )}
+            <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={onDone}>
+                    Cancel
+                </Button>
+                <Button type="submit" disabled={save.isPending}>
+                    Save
+                </Button>
+            </div>
+        </form>
     );
 }
 

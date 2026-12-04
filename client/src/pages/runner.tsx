@@ -68,7 +68,7 @@ export function RunnerPage() {
         <div className={cn('space-y-6', mine && 'xl:flex-1')}>
             {mine && <RunnerTabs runner={runner} />}
             {/* The same two columns as below, so the crews sit over the gallery */}
-            <div className={cn('grid items-start gap-6', hasCrews && 'lg:grid-cols-[minmax(0,1fr)_22rem]')}>
+            <div className={cn('grid items-start gap-6', hasCrews && SIDE_COLUMN)}>
                 {/* Phones: picture and name side by side, the rest underneath. Wider: all beside the picture. */}
                 <Live value={[runner.handle, runner.tagline, runner.role, runner.extraRoles, runner.imageId, runner.owner, runner.isFixer, runner.status]}>
                     <div className="min-w-0 space-y-4">
@@ -91,7 +91,7 @@ export function RunnerPage() {
                 {hasCrews && <RunnerCrews crews={runner.crews} />}
             </div>
             {mine && <NeedsYou runner={runner} />}
-            <div className={cn('grid items-start gap-6', hasArt && 'lg:grid-cols-[minmax(0,1fr)_22rem] 3xl:grid-cols-[minmax(0,1fr)_28rem]')}>
+            <div className={cn('grid items-start gap-6', hasArt && SIDE_COLUMN)}>
                 {/* Comes first so phones get it under their name. Wider, it's the right-hand column. */}
                 {hasArt && (
                     <div className="lg:col-start-2 lg:row-start-1">
@@ -129,6 +129,9 @@ export function RunnerPage() {
         </div>
     );
 }
+
+/** The right-hand column, for crews up top and the gallery under them: wide enough for a crew's name. */
+const SIDE_COLUMN = 'lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_28rem] 3xl:grid-cols-[minmax(0,1fr)_34rem]';
 
 /** Gigs still to come (or waiting on approval), for "Up next". */
 const UPCOMING = new Set<GigStatus>(['pending', 'open', 'closed']);
@@ -223,7 +226,8 @@ function CrewBox({ crew, big }: { crew: RunnerCrew; big?: boolean }) {
         <LinkCard to={`/crews/${crew.slug}`} className={cn('live-in flex min-w-0 items-center gap-3 py-3 [--frame:var(--color-accent)] lg:flex-1', big && 'lg:gap-5 lg:px-5')}>
             <RunnerAvatar runner={{ handle: crew.name, imageId: crew.imageId }} large className={cn('size-14 text-2xl [--cut:8px]', big && 'lg:size-28 lg:text-4xl lg:[--cut:12px]')} />
             <div className="min-w-0">
-                <h2 className={cn('truncate text-lg leading-tight text-accent', big && 'lg:text-2xl')}>{crew.name}</h2>
+                {/* Up to two lines before it's cut short */}
+                <h2 className={cn('line-clamp-2 text-lg leading-tight break-words text-accent', big && 'lg:text-2xl')}>{crew.name}</h2>
                 <p className="truncate font-display text-xs tracking-widest text-muted-foreground uppercase">{crew.rank}</p>
             </div>
         </LinkCard>

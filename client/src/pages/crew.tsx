@@ -113,13 +113,13 @@ export function Crew() {
                                                                     onChange={(rank) => setRank.mutate({ runnerId: m.id, rank })}
                                                                     options={crew.ranks.map((r) => ({ value: r, label: r }))}
                                                                 />
-                                                                <Button variant="ghost" size="icon" title="Remove from the crew" onClick={() => removeMember.mutate(m.id)}>
+                                                                <Button variant="danger" size="icon" title="Remove from the crew" onClick={() => removeMember.mutate(m.id)}>
                                                                     <X className="size-4" />
                                                                 </Button>
                                                             </>
                                                         )}
                                                         {leave && (
-                                                            <Button variant="ghost" size="sm" onClick={() => removeMember.mutate(m.id)}>
+                                                            <Button variant="danger" size="sm" onClick={() => removeMember.mutate(m.id)}>
                                                                 Leave
                                                             </Button>
                                                         )}
