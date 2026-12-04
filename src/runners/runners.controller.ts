@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { MembersService } from '../discord/members.service';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
-import { cyberwareInstallInput, type CyberwareInstallInput, cyberwareRemoveInput, type CyberwareRemoveInput, DOWNTIME_MONTH, downtimeInput, type DowntimeInput, humanityChangeInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, fixerCutInput, type FixerCutInput, foundInput, ipSetInput, type IpSetInput, ipSpendInput, type IpSpendInput, type FoundInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
+import { cyberwareInstallInput, type CyberwareInstallInput, cyberwareRemoveInput, type CyberwareRemoveInput, DOWNTIME_MONTH, downtimeInput, type DowntimeInput, humanityChangeInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, fixerCutInput, type FixerCutInput, foundInput, ipSetInput, type IpSetInput, ipSpendInput, type IpSpendInput, type FoundInput, livingInput, type LivingInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { HqService } from '../crews/hq.service';
 import { DowntimeService } from './downtime.service';
@@ -65,6 +65,12 @@ export class RunnersController {
     downtimeMonth(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('month') month: string) {
         if (!DOWNTIME_MONTH.test(month)) throw new BadRequestException('A month looks like 2026-10.');
         return this.downtime.month(user, id, month);
+    }
+
+    /** Where and how they live, on its own. Their player or an admin. */
+    @Put('runners/:id/living')
+    setLiving(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(livingInput)) body: LivingInput) {
+        return this.runners.setLiving(user, id, body);
     }
 
     /** Found resources for the next month start: a lifestyle, or null to take it back. Their player or an admin. */

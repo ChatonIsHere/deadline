@@ -10,6 +10,7 @@ import { crewEnds, PaySplitButton, SplitBar, Swatch } from '@/components/pay-spl
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
+import { RunnerSubHeader } from '@/components/runner-tabs';
 import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
@@ -74,14 +75,7 @@ export function RunnerBankPage() {
 
     return (
         <div className="space-y-5">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-                <Link to={`/runners/${runner.slug}`} className="group flex w-fit items-center gap-3">
-                    <RunnerAvatar runner={runner} large className="size-12 text-xl [--cut:6px]" />
-                    <div>
-                        <p className="text-xs tracking-widest text-muted-foreground">// BANK</p>
-                        <h1 className="text-2xl text-primary group-hover:underline">{runner.handle}</h1>
-                    </div>
-                </Link>
+            <RunnerSubHeader runner={runner} label="BANK">
                 {open.length > 0 && (
                     <div className="text-right">
                         <Money roll amount={total} className="text-2xl" />
@@ -90,7 +84,7 @@ export function RunnerBankPage() {
                         </p>
                     </div>
                 )}
-            </div>
+            </RunnerSubHeader>
 
             {bank.owed.length > 0 && <OwedBills bank={bank} accounts={open} />}
 

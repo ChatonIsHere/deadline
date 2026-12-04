@@ -29,7 +29,7 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
 
     return (
         <Card className="space-y-4">
-            <CardTitle help="only you and the admins can see this. it resets at noon on the 1st, your time.">Downtime</CardTitle>
+            <CardTitle private help="only you and the admins can see this. it resets at noon on the 1st, your time.">Downtime</CardTitle>
 
             <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
                 <p>
@@ -47,9 +47,9 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
             {!d.living && !d.lifestyle ? (
                 <Say>
                     no living situation or lifestyle set, so no DT.{' '}
-                    <Link to={`/runners/${runner.slug}/edit`} className="text-accent hover:underline">
+                    <a href="#living" className="text-accent hover:underline">
                         set them
-                    </Link>
+                    </a>
                 </Say>
             ) : (
                 <p className="text-xs text-muted-foreground">
@@ -72,15 +72,12 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                 </div>
             )}
 
-            {(d.activities.length > 0 || d.living || d.lifestyle) && (
-                <div className="flex flex-wrap gap-2">
-                    {d.activities.length > 0 && <ActivitiesButton url={url} activities={d.activities} balance={d.balance} editUrl={`/runners/${runner.slug}/edit`} />}
-                    {(d.living || d.lifestyle) && <FoundResourcesButton url={url} found={d.found} />}
-                </div>
-            )}
-
-            <AmountForm url={`${url}/spend`} label="Spend DT" button="Record" notePlaceholder="What on?" done="spend recorded." max={d.balance} />
-            {me.isAdmin && <AmountForm url={`${url}/add`} label="Add DT (admin)" button="Add" notePlaceholder="Why?" done="DT added." />}
+            <div className="flex flex-wrap gap-2">
+                <AmountButton url={`${url}/spend`} label="Spend DT" description={`what it went on, as you'd note it on your sheet. ${d.balance} DT left.`} button="Record" notePlaceholder="What on?" done="spend recorded." max={d.balance} primary />
+                {d.activities.length > 0 && <ActivitiesButton url={url} activities={d.activities} balance={d.balance} editUrl={`/runners/${runner.slug}/edit`} />}
+                {(d.living || d.lifestyle) && <FoundResourcesButton url={url} found={d.found} />}
+                {me.isAdmin && <AmountButton url={`${url}/add`} label="Add DT" description="admins only: DT on top of what living and gigs give, with why." button="Add" notePlaceholder="Why?" done="DT added." />}
+            </div>
         </Card>
     );
 }
@@ -321,8 +318,8 @@ function DowntimeLog({ runnerId, current }: { runnerId: string; current: Downtim
     return (
         <Card className="space-y-3">
             <div className="flex items-start gap-2">
-                <CardTitle className="mr-auto" help="what's come in and gone out, newest first. DT starts over each month. the arrows go back through earlier months.">
-                    {past ? monthLabel(month) : periodName(month)}
+                <CardTitle private className="mr-auto" help="what's come in and gone out, newest first. DT starts over each month. the arrows go back through earlier months.">
+                    DT log · {past ? monthLabel(month) : periodName(month)}
                 </CardTitle>
                 {months.length > 1 && (
                     <div className="-mt-1 flex shrink-0 items-center">
@@ -350,9 +347,10 @@ function DowntimeLog({ runnerId, current }: { runnerId: string; current: Downtim
                         </div>
                     )}
                     {shown.entries.length ? (
-                        <ul className="space-y-2">
+                        // Wider screens: two columns, reading down the first, then the second
+                        <ul className="gap-8 lg:columns-2">
                             {shown.entries.map((e) => (
-                                <li key={e.id} className="live-in flex items-start gap-3 text-sm">
+                                <li key={e.id} className="live-in mb-2 flex break-inside-avoid items-start gap-3 text-sm">
                                     <span className={e.amount < 0 ? 'w-10 shrink-0 text-right font-display text-destructive' : 'w-10 shrink-0 text-right font-display text-primary'}>{signed(e.amount)}</span>
                                     <span className="min-w-0 flex-1">
                                         <span className="break-words">{e.note ?? LOG_LABEL[e.kind]}</span>
@@ -373,8 +371,27 @@ function DowntimeLog({ runnerId, current }: { runnerId: string; current: Downtim
     );
 }
 
+/** Opens a window to record DT spent (or, for admins, added): an amount and a note. */
+function AmountButton({ label, description, primary, ...form }: { url: string; label: string; description: string; button: string; notePlaceholder: string; done: string; max?: number; primary?: boolean }) {
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <Button size="sm" variant={primary ? 'default' : 'outline'} onClick={() => setOpen(true)}>
+                {label}
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent className="max-w-lg">
+                    <DialogTitle>{label}</DialogTitle>
+                    <DialogDescription className="text-sm">{description}</DialogDescription>
+                    <div className="mt-4">{open && <AmountForm label={label} {...form} onDone={() => setOpen(false)} />}</div>
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}
+
 /** An amount and a note, for spending DT or adding it. */
-function AmountForm({ url, label, button, notePlaceholder, done, max }: { url: string; label: string; button: string; notePlaceholder: string; done: string; max?: number }) {
+function AmountForm({ url, label, button, notePlaceholder, done, max, onDone }: { url: string; label: string; button: string; notePlaceholder: string; done: string; max?: number; onDone?: () => void }) {
     const [amount, setAmount] = useDraft(`${label}:amount`, '');
     const [note, setNote] = useDraft(`${label}:note`, '');
     useUnsavedChanges(!!amount || !!note.trim());
@@ -384,6 +401,7 @@ function AmountForm({ url, label, button, notePlaceholder, done, max }: { url: s
         () => {
             setAmount('');
             setNote('');
+            onDone?.();
         },
     );
     const valid = Number.isInteger(Number(amount)) && Number(amount) > 0 && !!note.trim();
@@ -393,11 +411,10 @@ function AmountForm({ url, label, button, notePlaceholder, done, max }: { url: s
     };
     return (
         <form onSubmit={submit}>
-            <Label>{label}</Label>
             <div className="flex gap-2">
-                <Input className="w-20 shrink-0" type="number" min={1} max={max} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={`${label}: amount`} />
+                <Input className="w-20 shrink-0" type="number" min={1} max={max} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={`${label}: amount`} autoFocus />
                 <Input className="min-w-0 flex-1" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder={notePlaceholder} aria-label={`${label}: note`} />
-                <Button type="submit" variant="outline" className="mt-0.5 shrink-0" disabled={!valid || save.isPending}>
+                <Button type="submit" className="shrink-0" disabled={!valid || save.isPending}>
                     {button}
                 </Button>
             </div>

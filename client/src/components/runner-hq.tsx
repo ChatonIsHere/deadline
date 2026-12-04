@@ -4,7 +4,7 @@ import { useRunnerHq } from '@/lib/api';
 
 /**
  * What a runner gets from their crews' HQs: benefits for anyone in the crew or for their roles,
- * LUCK, what they've Practiced and Studio projects. On their profile, for their player and admins.
+ * LUCK, what they've Practiced and Studio projects. On their downtime page, for their player and admins.
  */
 export function RunnerHqCard({ runnerId }: { runnerId: string }) {
     const { data } = useRunnerHq(runnerId);
@@ -14,7 +14,7 @@ export function RunnerHqCard({ runnerId }: { runnerId: string }) {
 
     return (
         <Card className="space-y-4">
-            <CardTitle help="what their crews' HQs do for them: for everyone in the crew, or for their roles. only you and the admins can see this.">From the crew HQ</CardTitle>
+            <CardTitle private help="what their crews' HQs do for them: for everyone in the crew, or for their roles. only you and the admins can see this.">From the crew HQ</CardTitle>
             {crews.map((c) => (
                 <section key={c.crew.id} className="space-y-2">
                     <h3 className="flex flex-wrap items-center gap-3 font-display text-xs tracking-widest text-accent uppercase">

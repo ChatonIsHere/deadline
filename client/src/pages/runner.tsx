@@ -1,4 +1,4 @@
-import type { GigLink, RunnerView } from '@shared/schemas';
+import type { GigLink, GigStatus, RunnerView } from '@shared/schemas';
 import { LastWill } from '@/components/will';
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
@@ -13,14 +13,14 @@ import { useFormatSession } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { RunnerHqCard } from '@/components/runner-hq';
-import { thumbUrl, useRunner, useRunnerBank, useUser } from '@/lib/api';
+import { hasPrivatePages, NeedsYou, RunnerTabs } from '@/components/runner-tabs';
+import { thumbUrl, useRunner, useUser } from '@/lib/api';
 import { usePhone } from '@/lib/media';
 
 /**
  * A runner's profile: roles, player, crews and gigs run. Fixers have their own profile
- * (fixer.tsx), linked from here. Downtime has its own page (runner-downtime.tsx), linked for
- * their player and admins.
+ * (fixer.tsx), linked from here. Their player and admins also get tabs to the runner's
+ * Downtime, Bank and Edit pages (runner-tabs.tsx), what needs doing, and their gigs to come.
  */
 export function RunnerPage() {
     const { id } = useParams();
@@ -32,38 +32,27 @@ export function RunnerPage() {
     // NPC fixers only exist as fixers
     if (!runner.owner) return <Navigate to={`/fixers/${runner.fixerSlug}`} replace />;
 
-    const canManage = me.isAdmin || runner.ownerId === me.id;
+    // Their player and admins: the tabs to their private pages, what needs doing, and what's coming up
+    const mine = hasPrivatePages(runner);
     const gone = runner.status !== 'active';
     const hasArt = runner.artIds.length > 0;
     const hasCrews = runner.crews.length > 0;
     // With nothing written, the gigs sit beside the gallery instead of under it
     const hasText = !!(runner.bio || runner.obituary);
+    // For their player, gigs still to come go on their own above the rest, soonest first
+    const upNext = mine ? runner.gigs.filter((g) => UPCOMING.has(g.status)).sort((a, b) => (a.sessionAt ?? Infinity) - (b.sessionAt ?? Infinity)) : [];
+    const ran = upNext.length ? runner.gigs.filter((g) => !UPCOMING.has(g.status)) : runner.gigs;
 
     const details = (
         <>
             <p className="text-xs text-muted-foreground">
                 played by <Person member={runner.owner} />
             </p>
-            {(canManage || runner.isFixer || runner.downtime || (!gone && runner.ownerId !== me.id)) && (
-                // Phones: Downtime across the top, the rest two to a row under it (an odd one out across the row)
-                <div className={cn('flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2', runner.downtime ? 'max-sm:[&>*:last-child:nth-child(even)]:col-span-2' : 'max-sm:[&>*:last-child:nth-child(odd)]:col-span-2')}>
-                    {runner.downtime && (
-                        <Button asChild variant="outline" size="action" className="max-sm:col-span-2">
-                            <Link to={`/runners/${runner.slug}/downtime`}>
-                                Downtime <span className="text-primary">{runner.downtime.balance} DT</span>
-                                {runner.humanity?.current != null && <span className="text-muted-foreground">· Humanity {runner.humanity.current}/{runner.humanity.max}</span>}
-                                {runner.ip?.current != null && <span className="text-muted-foreground">· {runner.ip.current} IP</span>}
-                            </Link>
-                        </Button>
-                    )}
+            {(mine || runner.isFixer || (!gone && runner.ownerId !== me.id)) && (
+                // Phones: two to a row (an odd one out across the row). Downtime, Bank and Edit are the tabs under the header.
+                <div className="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
                     <MessageButton runner={runner} />
-                    {runner.downtime && runner.ownerId && <BankButton runner={runner} />}
                     <ShareButton card={{ kind: 'runner', id: runner.id }} name={runner.handle} path={`/runners/${runner.slug}`} size="action" />
-                    {canManage && (
-                        <Button asChild variant="outline" size="action">
-                            <Link to={`/runners/${runner.slug}/edit`}>Edit</Link>
-                        </Button>
-                    )}
                     {runner.isFixer && (
                         <Button asChild variant="outline" size="action">
                             <Link to={`/fixers/${runner.fixerSlug}`}>View fixer profile</Link>
@@ -99,6 +88,12 @@ export function RunnerPage() {
                 </Live>
                 {hasCrews && <RunnerCrews crews={runner.crews} />}
             </div>
+            {mine && (
+                <div className="space-y-4">
+                    <RunnerTabs runner={runner} />
+                    <NeedsYou runner={runner} />
+                </div>
+            )}
             <div className={cn('grid items-start gap-6', hasArt && 'lg:grid-cols-[minmax(0,1fr)_22rem] 3xl:grid-cols-[minmax(0,1fr)_28rem]')}>
                 {/* Comes first so phones get it under their name. Wider, it's the right-hand column. */}
                 {hasArt && (
@@ -107,6 +102,8 @@ export function RunnerPage() {
                     </div>
                 )}
                 <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1">
+                    {upNext.length > 0 && <GigList title="Up next" gigs={upNext} empty="" />}
+
                     {runner.obituary && (
                         <Live value={runner.obituary}>
                             <Card className="[--frame:var(--color-destructive)]">
@@ -127,16 +124,17 @@ export function RunnerPage() {
                         </Live>
                     )}
 
-                    {runner.downtime && hasCrews && <RunnerHqCard runnerId={runner.id} />}
-
-                    {!hasText && <GigTiles title="Gigs run" gigs={runner.gigs} />}
+                    {!hasText && <GigTiles title="Gigs run" gigs={ran} />}
                 </div>
             </div>
             {/* The page's full width, for as many in a row as fit */}
-            {hasText && <GigTiles title="Gigs run" gigs={runner.gigs} />}
+            {hasText && <GigTiles title="Gigs run" gigs={ran} />}
         </div>
     );
 }
+
+/** Gigs still to come (or waiting on approval), for "Up next". */
+const UPCOMING = new Set<GigStatus>(['pending', 'open', 'closed']);
 
 /** How many gigs phones show before "show all". */
 const PHONE_GIGS = 5;
@@ -261,22 +259,5 @@ export function GigList({ title, gigs, empty, fill }: { title: string; gigs: Gig
                 <Say>{empty}</Say>
             )}
         </Card>
-    );
-}
-
-/** The way to a runner's bank page, with what's in their accounts. Their player and admins. */
-function BankButton({ runner }: { runner: RunnerView }) {
-    const { data: bank } = useRunnerBank(runner.id);
-    const open = bank?.accounts.filter((a) => !a.closed) ?? [];
-    const waiting = bank?.invites.length ?? 0;
-    return (
-        <Button asChild variant="outline" size="action">
-            <Link to={`/runners/${runner.slug}/bank`}>
-                Bank{' '}
-                {open.length ? <span className="text-primary">{open.reduce((sum, a) => sum + a.balance, 0).toLocaleString('en-GB')}eb</span> : <span className="text-muted-foreground">not opted in</span>}
-                {waiting > 0 && <span className="text-accent">· {waiting} invite{waiting === 1 ? '' : 's'}</span>}
-                {!!bank?.owed.length && <span className="text-destructive">· bills due</span>}
-            </Link>
-        </Button>
     );
 }

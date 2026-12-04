@@ -188,6 +188,19 @@ describe('RunnersService', () => {
             await runners.update(players[1], vex.id, input({ living: 'coffin', customLiving }));
             assert.equal((await runners.get(players[1], vex.id)).downtime?.customLiving, null);
         });
+
+        it('changes only where and how they live from the downtime page, starting the month the first time', async () => {
+            const vex = await runners.create(players[1], input({ tagline: 'Quiet one', bio: 'Netrunner.' }));
+            const kept = await runners.setLiving(players[1], vex.id, { living: 'low-1', lifestyle: 'low', customLiving: null, crewHomeId: null });
+            assert.deepEqual([kept.downtime?.living, kept.downtime?.lifestyle, kept.tagline, kept.bio], ['low-1', 'low', 'Quiet one', 'Netrunner.']);
+            assert.match((await prisma.runner.findUniqueOrThrow({ where: { id: vex.id } })).downtimeGrantedFor!, /^\d{4}-\d{2}$/);
+            assert.equal(kept.downtime?.thisMonth?.first, true);
+
+            await assert.rejects(runners.setLiving(players[2], vex.id, { living: 'coffin', lifestyle: null, customLiving: null, crewHomeId: null }), /Forbidden/);
+            const customLiving = { name: 'Flat', dtMonth: 14, dtGig: 5, rent: 500, humanity: 0 };
+            assert.deepEqual((await runners.setLiving(admin, vex.id, { living: 'custom', lifestyle: 'low', customLiving, crewHomeId: null })).downtime?.customLiving, customLiving);
+            assert.equal((await runners.setLiving(players[1], vex.id, { living: 'coffin', lifestyle: 'low', customLiving, crewHomeId: null })).downtime?.customLiving, null);
+        });
     });
 
     it("makes a player's runner their own", async () => {

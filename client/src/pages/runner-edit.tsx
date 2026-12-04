@@ -8,12 +8,13 @@ import { LivingCard } from '@/components/living-card';
 import { MarkdownEditor } from '@/components/markdown';
 import { RetireControls } from '@/components/retire';
 import { RunnerAvatar } from '@/components/runner';
+import { RunnerSubHeader } from '@/components/runner-tabs';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { UploadButton } from '@/components/upload-button';
-import { api, useAction, usePlayers, useRoles, useRunner, useRunnerHq, useUser } from '@/lib/api';
+import { api, useAction, usePlayers, useRoles, useRunner, useUser } from '@/lib/api';
 import { useDraft, useUnsavedForm } from '@/lib/unsaved';
 import { cn, firstIssue } from '@/lib/utils';
 
@@ -45,8 +46,6 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
     const next = asked?.startsWith('/') && !asked.startsWith('//') ? asked : null;
     const roles = useRoles().data ?? [];
     const players = usePlayers(me.isAdmin).data ?? [];
-    // Accommodation in their crews' HQs they could claim
-    const homes = useRunnerHq(runner?.id).data?.homes ?? [];
     const [error, setError] = useState('');
     const [form, setForm] = useDraft<RunnerInput>('runner', () => ({
         handle: runner?.handle ?? '',
@@ -91,7 +90,9 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        const result = runnerInput.safeParse(form);
+        // Living is changed on their downtime page now: send what's saved, never what this form started with
+        const d = runner?.downtime;
+        const result = runnerInput.safeParse(d ? { ...form, living: d.living, lifestyle: d.lifestyle, customLiving: d.customLiving, crewHomeId: d.crewHomeId } : form);
         if (!result.success) {
             setError(firstIssue(result.error));
             return;
@@ -101,6 +102,8 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
     };
 
     return (
+        <div className='space-y-5'>
+        {runner && <RunnerSubHeader runner={runner} label='EDIT' secret={false} />}
         <div className='mx-auto max-w-3xl space-y-5'>
         <form onSubmit={submit} className='space-y-5'>
             {me.isAdmin && (
@@ -185,7 +188,8 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                 </div>
             </div>
 
-            <LivingCard value={form} onChange={set} homes={homes} discount={runner?.downtime?.discount} starting={!runner || !!runner.downtime?.starting} />
+            {/* A new runner picks it here. After that it's on their downtime page, next to what it gives them. */}
+            {!runner && <LivingCard value={form} onChange={set} starting />}
 
             {isFixer && (
                 <Card className='space-y-4'>
@@ -219,6 +223,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
         </form>
             {/* Outside the form, so nothing in its dialogs submits it */}
             {runner && <DangerCard runner={runner} />}
+        </div>
         </div>
     );
 }

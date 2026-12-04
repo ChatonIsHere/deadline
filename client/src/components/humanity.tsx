@@ -27,7 +27,7 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
 
     return (
         <Card className="space-y-4">
-            <CardTitle help="only you and the admins can see this. living and lifestyle change it at noon on the 1st, your time, never past your maximum. the board never rolls: you roll and record what you got.">
+            <CardTitle private help="only you and the admins can see this. living and lifestyle change it at noon on the 1st, your time, never past your maximum. the board never rolls: you roll and record what you got.">
                 Humanity
             </CardTitle>
 

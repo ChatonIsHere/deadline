@@ -1,12 +1,17 @@
-import { Link, Navigate, useParams } from 'react-router';
+import { Navigate, useParams } from 'react-router';
 import { Loading, Say } from '@/components/common';
 import { DowntimeCard, DowntimeLogCard } from '@/components/downtime';
 import { HumanityCard } from '@/components/humanity';
 import { ImprovementCard } from '@/components/improvement';
-import { RunnerAvatar } from '@/components/runner';
+import { LivingSettings } from '@/components/living-settings';
+import { RunnerHqCard } from '@/components/runner-hq';
+import { RunnerSubHeader } from '@/components/runner-tabs';
 import { useRunner } from '@/lib/api';
 
-/** A runner's downtime, Humanity and Improvement Points, on their own page off their profile. Only their player and admins get it. */
+/**
+ * A runner's downtime, Humanity and Improvement Points, where they live and what their crews'
+ * HQs give them, on their own page off their profile. Only their player and admins get it.
+ */
 export function RunnerDowntimePage() {
     const { id } = useParams();
     const { data: runner, isError } = useRunner(id);
@@ -18,24 +23,21 @@ export function RunnerDowntimePage() {
 
     return (
         <div className="space-y-5">
-            <Link to={`/runners/${runner.slug}`} className="group flex w-fit items-center gap-3">
-                <RunnerAvatar runner={runner} large className="size-12 text-xl [--cut:6px]" />
-                <div>
-                    <p className="text-xs tracking-widest text-muted-foreground">// DOWNTIME, HUMANITY AND IP</p>
-                    <h1 className="text-2xl text-primary group-hover:underline">{runner.handle}</h1>
-                </div>
-            </Link>
-            {/* Two columns that stack on their own, so a short card doesn't leave a gap beside a tall one */}
+            <RunnerSubHeader runner={runner} label="DOWNTIME, HUMANITY AND IP" />
+            {/* Two columns that stack on their own, so a short card doesn't leave a gap beside a tall one. Phones: the numbers first, settings after. */}
             <div className="grid items-start gap-5 lg:grid-cols-2">
                 <div className="space-y-5">
                     <DowntimeCard runner={runner} />
                     <HumanityCard runner={runner} />
                 </div>
                 <div className="space-y-5">
-                    <DowntimeLogCard runner={runner} />
                     <ImprovementCard runner={runner} />
+                    {runner.crews.length > 0 && <RunnerHqCard runnerId={runner.id} />}
+                    <LivingSettings runner={runner} />
                 </div>
             </div>
+            {/* The full width, under everything: it's looking back */}
+            <DowntimeLogCard runner={runner} />
         </div>
     );
 }

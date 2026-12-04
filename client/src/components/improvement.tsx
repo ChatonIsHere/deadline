@@ -31,7 +31,7 @@ export function ImprovementCard({ runner }: { runner: RunnerView }) {
 
     return (
         <Card className="space-y-4">
-            <CardTitle help="only you and the admins can see this. completed gigs add their IP here once it's tracked. the board never decides what you raise: spend it here as you do on your sheet.">
+            <CardTitle private help="only you and the admins can see this. completed gigs add their IP here once it's tracked. the board never decides what you raise: spend it here as you do on your sheet.">
                 Improvement Points
             </CardTitle>
 

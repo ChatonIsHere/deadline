@@ -160,6 +160,18 @@ const customLiving = z.object({
     humanity: z.number().int().min(CUSTOM_LIMITS.minHumanity).max(CUSTOM_LIMITS.maxHumanity),
 });
 
+/** Where and how they live, which sets their downtime. See shared/downtime.ts. */
+const livingFields = {
+    living: z.enum([...LIVING.map((l) => l.key), CUSTOM_LIVING, CREW_LIVING]).nullable().default(null),
+    lifestyle: z.enum(LIFESTYLES.map((l) => l.key)).nullable().default(null),
+    customLiving: customLiving.nullable().default(null),
+    /** With living "crew": the crew accommodation they're claiming. */
+    crewHomeId: id.nullable().default(null),
+};
+type LivingFields = { living: string | null; customLiving: unknown; crewHomeId: string | null };
+const customFilled = (r: LivingFields) => r.living !== CUSTOM_LIVING || !!r.customLiving;
+const crewPicked = (r: LivingFields) => r.living !== CREW_LIVING || !!r.crewHomeId;
+
 export const runnerInput = z.object({
     /** One of a kind: it's the runner's link (/runners/vex). */
     handle: text(40),
@@ -184,12 +196,7 @@ export const runnerInput = z.object({
     officeLocation: optionalText(100),
     specialties: optionalText(150),
     contact: optionalText(150),
-    /** Where and how they live, which sets their downtime. See shared/downtime.ts. */
-    living: z.enum([...LIVING.map((l) => l.key), CUSTOM_LIVING, CREW_LIVING]).nullable().default(null),
-    lifestyle: z.enum(LIFESTYLES.map((l) => l.key)).nullable().default(null),
-    customLiving: customLiving.nullable().default(null),
-    /** With living "crew": the crew accommodation they're claiming. */
-    crewHomeId: id.nullable().default(null),
+    ...livingFields,
     /** Admins only: who plays this runner. null makes an NPC fixer. Left out means the person saving it (new) or no change (edit). */
     ownerId: z
         .string()
@@ -197,9 +204,16 @@ export const runnerInput = z.object({
         .nullable()
         .optional(),
 })
-    .refine((r) => r.living !== CUSTOM_LIVING || r.customLiving, { path: ['customLiving'], message: 'Fill in the custom place' })
-    .refine((r) => r.living !== CREW_LIVING || r.crewHomeId, { path: ['crewHomeId'], message: 'Pick the crew accommodation' });
+    .refine(customFilled, { path: ['customLiving'], message: 'Fill in the custom place' })
+    .refine(crewPicked, { path: ['crewHomeId'], message: 'Pick the crew accommodation' });
 export type RunnerInput = z.infer<typeof runnerInput>;
+
+/** Changing only where and how a runner lives, from their downtime page. */
+export const livingInput = z
+    .object(livingFields)
+    .refine(customFilled, { path: ['customLiving'], message: 'Fill in the custom place' })
+    .refine(crewPicked, { path: ['crewHomeId'], message: 'Pick the crew accommodation' });
+export type LivingInput = z.infer<typeof livingInput>;
 
 /** Recording downtime spent, or an admin adding some. */
 export const downtimeInput = z.object({ amount: z.number().int().min(1).max(999), note: text(200) });
@@ -1418,7 +1432,7 @@ export interface RunnerHqPerks {
     }[];
     practice: { crew: string; skills: string[]; at: number } | null;
     projects: { crew: string; name: string; weeks: number }[];
-    /** Crew accommodation they could claim on their edit form, with the one they have */
+    /** Crew accommodation they could claim under Living on their downtime page, with the one they have */
     homes: { id: string; crew: string; living: string; label: string; taken: number; occupants: number }[];
 }
 

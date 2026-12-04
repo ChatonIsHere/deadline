@@ -13,7 +13,7 @@ import { canLogIn, canSeeGig } from '../shared/permissions';
 import { CREW_LIVING, type CrewHomeChoice, CUSTOM_LIVING, hasLiving, LIVING } from '../shared/downtime';
 import { config } from '../config';
 import { checkCount } from '../limits';
-import { DEFAULT_FIXER_CUT, FIXER_ROLE, type FixerSummary, type GigLink, type Me, type Rating, type RetireInput, type RunnerCard, type Review, type RunnerInput, type RunnerSummary, type RunnerView } from '../shared/schemas';
+import { DEFAULT_FIXER_CUT, FIXER_ROLE, type FixerSummary, type GigLink, type LivingInput, type Me, type Rating, type RetireInput, type RunnerCard, type Review, type RunnerInput, type RunnerSummary, type RunnerView } from '../shared/schemas';
 import { gigRef, isFreeSlugWord, isUuid, toSlug } from '../shared/slug';
 import { DowntimeService } from './downtime.service';
 
@@ -188,13 +188,24 @@ export class RunnersService {
         return this.get(user, id);
     }
 
+    /** Only where and how they live, from their downtime page. Their player or an admin. */
+    async setLiving(user: Me, id: string, input: LivingInput): Promise<RunnerView> {
+        const r = await this.row(id);
+        if (!this.canManage(user, r)) throw new ForbiddenException();
+        if (!r.ownerId) throw new BadRequestException('NPC fixers have no downtime.');
+        const { starts, ...living } = await this.livingFields(input, r.ownerId, r);
+        const updated = await this.prisma.runner.update({ where: { id }, data: { living: input.living, lifestyle: input.lifestyle, ...living } });
+        if (starts) await this.downtime.startFirstMonth(updated);
+        return this.get(user, id);
+    }
+
     /**
      * Custom numbers only stay while living is custom. Crew accommodation has to be in an HQ of a
      * crew they're in, with room for them. The first time a character has a living situation or
      * lifestyle, their monthly DT starts from next month, and their first month is free in a cube
      * hotel or that place's rent anywhere else (startFirstMonth).
      */
-    private async livingFields(input: RunnerInput, ownerId: string | null, existing?: Runner) {
+    private async livingFields(input: LivingInput, ownerId: string | null, existing?: Runner) {
         const customLiving = input.living === CUSTOM_LIVING ? input.customLiving : null;
         const crewHome = input.living === CREW_LIVING ? await this.crewHome(input.crewHomeId!, existing) : null;
         const starts = !!ownerId && !existing?.downtimeGrantedFor && hasLiving({ ...input, customLiving, crewHome });

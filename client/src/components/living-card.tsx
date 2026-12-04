@@ -1,6 +1,6 @@
 import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, type CustomLiving, type Discount, discountText, FREE_START, LIFESTYLES, lessPercent, LIVING, livingFor, type LivingChoice, NO_DISCOUNT, signed, totals } from '@shared/downtime';
 import type { RunnerHqPerks } from '@shared/schemas';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Choice } from '@/components/common';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
@@ -11,12 +11,12 @@ const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 type Choice = Omit<LivingChoice, 'crewHome'> & { crewHomeId: string | null };
 
 /**
- * Where a character lives and how, on their edit form. What they earn and owe follows from it.
+ * Where a character lives and how: on a new runner's form, and on their downtime page (LivingSettings). `children` go at the bottom, say a Save button. What they earn and owe follows from it.
  * `homes` is crew accommodation in their crews' HQs: claiming a bed counts as owning that place.
  * `starting`: nowhere to live yet, so they pick how they start out: a cube hotel with the first
  * month free, or somewhere they pay the first month's rent for when it's saved.
  */
-export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT, starting = false }: { value: Choice; onChange: (patch: Partial<Choice>) => void; homes?: RunnerHqPerks['homes']; discount?: Discount; starting?: boolean }) {
+export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT, starting = false, id, children }: { value: Choice; onChange: (patch: Partial<Choice>) => void; homes?: RunnerHqPerks['homes']; discount?: Discount; starting?: boolean; id?: string; children?: ReactNode }) {
     // Picked "somewhere they pay for" but not which place yet
     const [paying, setPaying] = useState(false);
     const custom = value.living === CUSTOM_LIVING ? value.customLiving : null;
@@ -41,8 +41,8 @@ export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT
     const cube = LIVING.find((l) => l.key === FREE_START)!;
 
     return (
-        <Card className="space-y-4">
-            <CardTitle help="only you and the admins can see this. it sets the downtime they get each month and per gig, and what's due on the 1st. use Custom for a shared or owned place.">Living</CardTitle>
+        <Card id={id} className="space-y-4">
+            <CardTitle private help="only you and the admins can see this. it sets the downtime they get each month and per gig, and what's due on the 1st. use Custom for a shared or owned place.">Living</CardTitle>
             {starting && (
                 <div className="space-y-2">
                     <p className="text-sm">Where do they start out?</p>
@@ -118,6 +118,7 @@ export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT
                     Lifestyle and the monthly DT start next month.
                 </p>
             )}
+            {children}
         </Card>
     );
 }

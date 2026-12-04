@@ -425,7 +425,7 @@ export class HqService {
         if (!place) throw new BadRequestException('Pick a place on the living table.');
         const cost = installCost(place);
         await this.prisma.crewHome.create({ data: { crewId, living, paid: cost, byName: user.name } });
-        this.post(user, crewId, `🏗️ HQ: Installed crew accommodation, ${place.label}, for ${eb(cost)}. Crew members can claim it on their runner's edit page.`);
+        this.post(user, crewId, `🏗️ HQ: Installed crew accommodation, ${place.label}, for ${eb(cost)}. Crew members can claim it under Living on their runner's downtime page.`);
         return this.toView(await this.row(crewId), now);
     }
 
