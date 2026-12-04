@@ -3,7 +3,6 @@ import { MAX_IP, roleCost, skillCost } from '@shared/ip';
 import type { IpKind, IpView, RunnerView } from '@shared/schemas';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
-import { Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -97,7 +96,6 @@ function StartIp({ url }: { url: string }) {
     };
     return (
         <form onSubmit={submit} className="space-y-2">
-            <Say>set what they have to spend now to start tracking it.</Say>
             <div className="flex flex-wrap items-end gap-2">
                 <div className="w-28">
                     <Label htmlFor="ip-now" help="unspent IP on their sheet. you set this once; after that gigs add to it and you spend it here. an admin can correct it.">

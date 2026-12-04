@@ -1,4 +1,5 @@
 import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, type CustomLiving, type Discount, discountText, FREE_START, LIFESTYLES, lessPercent, LIVING, livingFor, type LivingChoice, NO_DISCOUNT, signed, totals } from '@shared/downtime';
+import { MORALE_SAVING } from '@shared/hq';
 import type { RunnerHqPerks } from '@shared/schemas';
 import { type ReactNode, useState } from 'react';
 import { Choice } from '@/components/common';
@@ -16,7 +17,7 @@ type Choice = Omit<LivingChoice, 'crewHome'> & { crewHomeId: string | null };
  * `starting`: nowhere to live yet, so they pick how they start out: a cube hotel with the first
  * month free, or somewhere they pay the first month's rent for when it's saved.
  */
-export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT, starting = false, id, children }: { value: Choice; onChange: (patch: Partial<Choice>) => void; homes?: RunnerHqPerks['homes']; discount?: Discount; starting?: boolean; id?: string; children?: ReactNode }) {
+export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT, morale = false, starting = false, id, children }: { value: Choice; onChange: (patch: Partial<Choice>) => void; homes?: RunnerHqPerks['homes']; discount?: Discount; morale?: boolean; starting?: boolean; id?: string; children?: ReactNode }) {
     // Picked "somewhere they pay for" but not which place yet
     const [paying, setPaying] = useState(false);
     const custom = value.living === CUSTOM_LIVING ? value.customLiving : null;
@@ -36,6 +37,8 @@ export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT
 
     const t = totals({ ...value, crewHome }, discount);
     const off = discountText(discount);
+    // A crew's Morale Boost comes off the lifestyle at the month start, as the server works it out
+    const moraleSaved = morale ? Math.min(MORALE_SAVING, t.lifestyle) : 0;
     const anything = !!value.living || !!value.lifestyle;
     const start = value.living === FREE_START ? 'free' : value.living || paying ? 'paid' : null;
     const cube = LIVING.find((l) => l.key === FREE_START)!;
@@ -110,7 +113,8 @@ export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT
 
             {anything && (
                 <p className="text-sm">
-                    {t.dtMonth} DT a month, {t.dtGig} per gig, {eb(t.due)} due{off && ` (${off})`}, humanity {signed(t.humanity)}
+                    {t.dtMonth} DT a month, {t.dtGig} per gig, {eb(t.due - moraleSaved)} due{off && ` (${off})`}, humanity {signed(t.humanity)}
+                    {moraleSaved > 0 && <span className="block text-xs text-muted-foreground">crew Morale Boost: {moraleSaved}eb off Lifestyle</span>}
                 </p>
             )}
             {starting && start && (

@@ -37,7 +37,7 @@ function LivingEditor({ runner, saved }: { runner: RunnerView; saved: LivingInpu
     };
 
     return (
-        <LivingCard id="living" value={value} onChange={(patch) => setValue((v) => ({ ...v, ...(patch as Partial<LivingInput>) }))} homes={homes} discount={d.discount} starting={d.starting}>
+        <LivingCard id="living" value={value} onChange={(patch) => setValue((v) => ({ ...v, ...(patch as Partial<LivingInput>) }))} homes={homes} discount={d.discount} morale={d.morale} starting={d.starting}>
             {!saved.living && !saved.lifestyle && <Say>pick where they live and how to start getting DT.</Say>}
             {error && <p className="text-sm text-destructive">{error}</p>}
             <div className="flex justify-end gap-2">

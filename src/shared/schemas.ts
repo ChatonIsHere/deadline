@@ -684,6 +684,8 @@ export interface DowntimeView extends LivingChoice {
     totals: Totals;
     /** Percent off their rent and lifestyle, from an admin */
     discount: Discount;
+    /** A crew of theirs has Morale Boost: MORALE_SAVING off their lifestyle each month */
+    morale: boolean;
     balance: number;
     /** What this month's start paid and asked for, once it has. */
     thisMonth: DowntimeStart | null;

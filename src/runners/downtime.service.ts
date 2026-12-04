@@ -279,7 +279,8 @@ export class DowntimeService {
         const month = await this.period(this.prisma, r.ownerId!, now);
         const entries = await this.prisma.downtimeEntry.findMany({ where: { runnerId: r.id, month }, orderBy: { createdAt: 'desc' } });
         const monthly = entries.find((e) => e.kind === 'monthly');
-        const choice = choiceOf(r, perksFor(await perksOf(this.prisma, [r]), r.id).crewHome);
+        const perks = perksFor(await perksOf(this.prisma, [r]), r.id);
+        const choice = choiceOf(r, perks.crewHome);
         const discount = (await this.discountsOf(this.prisma, [r])).get(r.id) ?? NO_DISCOUNT;
         const past = await this.prisma.downtimeEntry.groupBy({ by: ['month'], where: { runnerId: r.id, month: { lt: month } }, orderBy: { month: 'desc' } });
         return {
@@ -290,6 +291,7 @@ export class DowntimeService {
             starting: !r.downtimeGrantedFor,
             totals: totals(choice, discount),
             discount,
+            morale: perks.morale !== null,
             balance: entries.reduce((sum, e) => sum + e.amount, 0),
             thisMonth: await this.start(monthly),
             owed: await owedBills(this.prisma, r.id),

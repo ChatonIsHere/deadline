@@ -1,4 +1,4 @@
-import { discountText, LIFESTYLES, periodName, signed } from '@shared/downtime';
+import { LIFESTYLES, periodName, signed } from '@shared/downtime';
 import type { DowntimeEntryView, DowntimeStart, DowntimeView, RunnerActivity, RunnerView } from '@shared/schemas';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
@@ -37,7 +37,10 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                 <p>
                     <span className="font-display text-4xl text-primary">{d.balance}</span> <span className="text-muted-foreground">DT left for {periodName(d.month)}</span>
                 </p>
-                {d.thisMonth && <StartLine start={d.thisMonth} />}
+                {/* Only what Living doesn't already say: this month going differently */}
+                {d.thisMonth?.skipped && <span className="text-sm text-muted-foreground">month skipped</span>}
+                {d.thisMonth?.first && <span className="text-sm text-muted-foreground">first month: DT starts next month</span>}
+                {d.thisMonth?.found && <span className="text-sm text-muted-foreground">found resources: {lifestyleName(d.thisMonth.found)}</span>}
             </div>
 
             {d.owed.length > 0 && (
@@ -53,15 +56,7 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                         set them
                     </a>
                 </Say>
-            ) : (
-                <p className="text-xs text-muted-foreground">
-                    Gets {d.totals.dtMonth} DT a month and {d.totals.dtGig} per gig.{discountText(d.discount) && ` Admins give them ${discountText(d.discount)}.`}
-                </p>
-            )}
-
-
-            {d.canSkip && <p className="text-xs text-muted-foreground">no game last month, so this one's optional: skip it from More.</p>}
-            {d.found && <p className="text-xs text-muted-foreground">Found resources for the next month start: {lifestyleName(d.found)}.</p>}
+            ) : null}
 
             {/* One main thing (Spend DT, activities inside it), the rest under More */}
             <div className="flex flex-wrap gap-2">
@@ -81,7 +76,7 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
             <section className="space-y-2 border-t border-border pt-3">
                 <div className="flex items-center gap-2">
                     <h3 className="mr-auto font-display text-xs tracking-widest text-accent uppercase">Latest</h3>
-                    <Button variant="ghost" size="sm" onClick={() => setPanel('log')}>
+                    <Button variant="outline" size="sm" onClick={() => setPanel('log')}>
                         Month by month
                     </Button>
                 </div>

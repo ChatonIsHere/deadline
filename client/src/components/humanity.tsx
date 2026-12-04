@@ -62,10 +62,6 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
                 </DialogContent>
             </Dialog>
 
-            <p className="text-sm text-muted-foreground">
-                {h.monthly ? `Living and lifestyle: ${signed(h.monthly)} a month, at the month start${tracked ? '' : ', once it is set'}.` : 'Living and lifestyle: no change each month.'}
-            </p>
-
             {tracked && h.pending !== null && <ApplyMonthly url={url} change={h.pending} />}
             {tracked && h.restore && <RestoreForm url={url} dice={h.restore.dice} max={h.restore.max} />}
             {h.restored !== null && <p className="text-sm">This month's crew Morale Boost roll: {h.restored}.</p>}
@@ -187,7 +183,7 @@ function ApplyMonthly({ url, change }: { url: string; change: number }) {
         // Blue: waiting on them
         <div className="cut-frame flex flex-wrap items-center gap-3 px-4 py-3 [--cut:8px] [--frame:var(--color-accent)]">
             <p className="min-w-0 flex-1 text-sm">
-                This month started before Humanity was tracked, so its living change ({signed(change)}) wasn't applied. Apply it if the Humanity you set doesn't count it yet, or dismiss it if it does.
+                This month's living change ({signed(change)}) came before you set Humanity. Apply it, or dismiss it if what you set counts it.
             </p>
             <div className="flex gap-2">
                 <Button variant="ghost" size="sm" disabled={busy} onClick={() => dismiss.mutate()} title="the Humanity you set counts it already">
