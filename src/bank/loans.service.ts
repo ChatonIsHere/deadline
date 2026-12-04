@@ -83,7 +83,6 @@ export class LoansService {
                 termMonths: p.termMonths,
                 repayment: p.repayment,
                 max: p.max,
-                autoMax: p.autoMax,
                 note: p.note,
                 available: Math.max(0, Math.min(p.max, balances[i])),
             })),
@@ -169,6 +168,9 @@ export class LoansService {
         const loan = await this.loan(loanId);
         const lender = await this.lenderOf(user, loan, input.runnerId);
         if (loan.status !== 'requested' && loan.status !== 'countered') throw new BadRequestException(this.gone(loan));
+        // No terms the borrower couldn't take: what's offered has to be in the account
+        const balance = await this.bank.balance(loan.accountId);
+        if (input.amount > balance) throw new BadRequestException(`${loan.account.name} has ${eb(balance)}: top it up or offer less.`);
         const { count } = await this.prisma.loan.updateMany({
             where: { id: loan.id, status: loan.status },
             data: { status: 'countered', amount: input.amount, fee: input.fee, interest: input.interest, interestStyle: input.interestStyle, termMonths: input.termMonths, repayment: input.repayment, counterNote: input.note || null, lenderRunnerId: lender.id },
@@ -183,6 +185,11 @@ export class LoansService {
         const loan = await this.loan(loanId);
         this.borrowerOf(user, loan, runnerId);
         if (loan.status !== 'countered') throw new BadRequestException(this.gone(loan));
+        // The account has run short since the terms were sent: the lender hears, the borrower doesn't see its balance
+        if ((await this.bank.balance(loan.accountId)) < loan.amount) {
+            this.tell(loan, 'lender', `${n(loan.borrower.handle)} tried to take ${n(loan.account.name)}'s terms for ${eb(loan.amount)}, but there isn't that much in it. Top it up, or send new terms.`, 'act', user.id);
+            throw new BadRequestException(`${loan.account.name} doesn't have that much in it right now. They've been told.`);
+        }
         await this.prisma.$transaction((tx) => this.fund(tx, loan.id, ['countered'], loan.lenderRunnerId, user));
         this.tell(loan, 'lender', `${n(loan.borrower.handle)} took ${n(loan.account.name)}'s terms: ${eb(loan.amount)} lent, ${termsText(loan)}.`, 'good', user.id);
         await this.refresh(loan.accountId, [user.id]);

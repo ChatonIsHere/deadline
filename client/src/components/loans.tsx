@@ -233,6 +233,9 @@ function LoanItem({ loan: l, bank }: { loan: LoanView; bank: RunnerBankView }) {
     const yours = l.turn === l.side;
     const lender = l.side === 'lender';
     const plan = l.kind === 'plan';
+    // What's in the lending account, for its holders: they can't approve more than that
+    const lendable = lender ? (bank.accounts.find((a) => a.id === l.account.id)?.balance ?? 0) : 0;
+    const short = lender && l.status === 'requested' && l.amount > lendable;
 
     return (
         <li className={cn('cut-frame space-y-2 p-3 [--cut:6px]', yours && '[--frame:var(--color-accent)]', l.overdue && '[--frame:var(--color-destructive)]')}>
@@ -289,6 +292,7 @@ function LoanItem({ loan: l, bank }: { loan: LoanView; bank: RunnerBankView }) {
                 </div>
             )}
 
+            {active && short && <p className="text-right text-xs text-destructive">{l.account.name} has {eb(lendable)}: top it up to approve, or send new terms.</p>}
             {active && (
                 <div className="flex flex-wrap justify-end gap-2">
                     {lender && l.status === 'requested' && (
@@ -297,7 +301,7 @@ function LoanItem({ loan: l, bank }: { loan: LoanView; bank: RunnerBankView }) {
                                 New terms
                             </Button>
                             <ConfirmButton size="sm" label="Decline" title={`Decline ${l.borrower.handle}'s request?`} description="They hear it was declined." onConfirm={() => decline.mutate()} />
-                            <ConfirmButton size="sm" variant="accent" label="Approve" title={`Lend ${eb(l.amount)} to ${l.borrower.handle}?`} description={`It comes out of ${l.account.name} now. ${terms(l)}.`} onConfirm={() => approve.mutate()} />
+                            <ConfirmButton size="sm" variant="accent" label="Approve" disabled={short} title={`Lend ${eb(l.amount)} to ${l.borrower.handle}?`} description={`It comes out of ${l.account.name} now. ${terms(l)}.`} onConfirm={() => approve.mutate()} />
                         </>
                     )}
                     {lender && l.status === 'countered' && (
@@ -348,7 +352,7 @@ function LoanItem({ loan: l, bank }: { loan: LoanView; bank: RunnerBankView }) {
                     )}
                 </div>
             )}
-            {mode === 'counter' && <CounterForm loan={l} runnerId={bank.runner.id} onDone={() => setMode(null)} />}
+            {mode === 'counter' && <CounterForm loan={l} runnerId={bank.runner.id} lendable={lendable} onDone={() => setMode(null)} />}
             {mode === 'repay' && <RepayForm loan={l} bank={bank} onDone={() => setMode(null)} />}
             {mode === 'take' && <TakePlanForm loan={l} bank={bank} onDone={() => setMode(null)} />}
             {mode === 'calloff' && <CallOffForm loan={l} bank={bank} onDone={() => setMode(null)} />}
@@ -357,7 +361,7 @@ function LoanItem({ loan: l, bank }: { loan: LoanView; bank: RunnerBankView }) {
     );
 }
 
-function CounterForm({ loan, runnerId, onDone }: { loan: LoanView; runnerId: string; onDone: () => void }) {
+function CounterForm({ loan, runnerId, lendable, onDone }: { loan: LoanView; runnerId: string; lendable: number; onDone: () => void }) {
     const [form, setForm] = useState({ amount: String(loan.amount), fee: String(loan.fee), interest: String(loan.interest), interestStyle: loan.interestStyle, termMonths: String(loan.termMonths), repayment: loan.repayment, note: loan.counterNote ?? '' });
     const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
     const send = useAction(
@@ -365,7 +369,8 @@ function CounterForm({ loan, runnerId, onDone }: { loan: LoanView; runnerId: str
         'new terms sent.',
         onDone,
     );
-    const valid = whole(form.amount) && Number(form.amount) <= MAX_BANK_AMOUNT && pct(form.fee) && pct(form.interest) && whole(form.termMonths) && Number(form.termMonths) <= 60;
+    const over = whole(form.amount) && Number(form.amount) > lendable;
+    const valid = whole(form.amount) && Number(form.amount) <= MAX_BANK_AMOUNT && !over && pct(form.fee) && pct(form.interest) && whole(form.termMonths) && Number(form.termMonths) <= 60;
     const f = loan.id;
     return (
         <form
@@ -404,6 +409,7 @@ function CounterForm({ loan, runnerId, onDone }: { loan: LoanView; runnerId: str
                 </div>
             </div>
             <Input value={form.note} maxLength={200} placeholder="Why (optional)" aria-label="Note" onChange={(e) => set({ note: e.target.value })} />
+            {over && <p className="text-xs text-destructive">{loan.account.name} has {eb(lendable)}: top it up or offer less.</p>}
             <div className="flex justify-end gap-2">
                 <Button type="button" size="sm" variant="ghost" onClick={onDone}>
                     Cancel
@@ -494,7 +500,6 @@ function RequestForm({ bank, pools, onDone }: { bank: RunnerBankView; pools: Loa
         onDone,
     );
     const valid = !!pool && whole(amount) && Number(amount) <= pool.max;
-    const auto = pool && pool.autoMax !== null && whole(amount) && Number(amount) <= pool.autoMax && Number(amount) <= pool.available;
     return (
         <form
             className="mt-4 space-y-4"
@@ -524,7 +529,6 @@ function RequestForm({ bank, pools, onDone }: { bank: RunnerBankView; pools: Loa
                             </span>
                             <span className="block text-xs text-muted-foreground">
                                 {terms(p)}
-                                {p.autoMax ? ` · up to ${eb(p.autoMax)} without asking` : ''}
                             </span>
                             {p.note && <span className="block text-xs">"{p.note}"</span>}
                         </button>
@@ -543,13 +547,12 @@ function RequestForm({ bank, pools, onDone }: { bank: RunnerBankView; pools: Loa
             </div>
             {pool && whole(amount) && Number(amount) > pool.max && <p className="text-xs text-destructive">{pool.name} lends {eb(pool.max)} at most.</p>}
             {pool && pool.fee > 0 && whole(amount) && <p className="text-xs text-muted-foreground">with their {pool.fee}% fee, {eb(Number(amount) + feeOn(Number(amount), pool.fee))} is owed straight away, even if it's paid back the next day.</p>}
-            {auto && <p className="text-xs text-success">under their no-asking limit: it goes through now.</p>}
             <div className="flex justify-end gap-2">
                 <Button type="button" variant="ghost" size="sm" onClick={onDone}>
                     Cancel
                 </Button>
                 <Button type="submit" size="sm" disabled={!valid || ask.isPending}>
-                    {auto ? 'Borrow' : 'Ask'}
+                    Ask
                 </Button>
             </div>
         </form>

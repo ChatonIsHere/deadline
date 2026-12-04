@@ -1254,7 +1254,6 @@ export interface LoanPoolView {
     termMonths: number;
     repayment: LoanRepayment;
     max: number;
-    autoMax: number | null;
     note: string;
     /** What it could lend now: its most, or what's in it if that's less */
     available: number;

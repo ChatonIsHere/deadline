@@ -120,6 +120,21 @@ describe('LoansService', () => {
         assert.equal((await only('c')).status, 'cancelled');
     });
 
+    it("keeps the no-asking limit from borrowers, and won't offer or take more than the account holds", async () => {
+        await loans.setPool(a, acct.lend, ids.a, terms({ autoMax: 300 }));
+        assert.equal('autoMax' in (await loans.forRunner(b, ids.b)).pools[0], false);
+        await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 900, note: '' });
+        const { id } = await only('b');
+        await assert.rejects(loans.counter(a, id, { runnerId: ids.a, amount: 1200, fee: 0, interest: 5, interestStyle: 'compound', termMonths: 3, repayment: 'monthly', note: '' }), /Lend has 1,000eb/);
+        await loans.counter(a, id, { runnerId: ids.a, amount: 800, fee: 0, interest: 5, interestStyle: 'compound', termMonths: 3, repayment: 'monthly', note: '' });
+        // The account runs short before the borrower takes the terms: they don't see its balance, the lender hears
+        await bank.adjust(admin, acct.lend, { amount: -500, note: 'Gone' }, ids.a);
+        told = [];
+        await assert.rejects(loans.accept(b, id, ids.b), (err: Error) => /doesn't have that much/.test(err.message) && !/500eb/.test(err.message));
+        assert.deepEqual(told.map((t) => [t.kind, t.users]), [['loans', ['a']]]);
+        assert.equal((await only('b')).status, 'countered');
+    });
+
     it('is paid back by hand, in parts, and closes when it is all paid; a closed account is paid to the lender', async () => {
         await loans.setPool(a, acct.lend, ids.a, terms());
         await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 400, note: '' });
