@@ -103,131 +103,150 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
 
     const page = (
         <>
-        <form onSubmit={submit} className='space-y-5'>
-            {/* Halves: the picture and bio on the left, the bio reaching down to the end of the right; who they are on the right. Phones: one column, in that order. The gallery under, full width. */}
-            <div className='grid gap-5 lg:grid-cols-2'>
-                <div className='flex flex-col gap-5'>
-                    <Card className='space-y-3'>
-                        <CardTitle help="a square picture, shown on gigs, crews and the runner's profile.">Picture</CardTitle>
-                        <div className='flex items-end gap-4'>
-                            <RunnerAvatar runner={{ handle: form.handle || '?', imageId: form.imageId }} framed className='aspect-square h-auto w-40 shrink-0 text-5xl' />
-                            <UploadButton options={{ kind: 'avatar' }} onUploaded={([imageId]) => set({ imageId })} />
-                        </div>
-                    </Card>
-                    <Card className='flex flex-1 flex-col gap-2'>
-                        <CardTitle className='mb-0' help='who they are. shown on their profile.'>Bio</CardTitle>
-                        <MarkdownEditor value={form.bio ?? ''} onChange={(bio) => set({ bio })} max={2000} fill />
-                    </Card>
+            {/* Fields only: the buttons (Save up by the name, Create at the bottom) submit it by its id, so the gallery and danger zone can sit outside it */}
+            <form id='runner-form' onSubmit={submit} className='space-y-5'>
+                {/* Halves: the picture and who they are on the left; the bio on the right, as tall as the left less the fixer profile under it. Phones: one column. */}
+                <div className='grid gap-5 lg:grid-cols-2'>
+                    <div className='space-y-5'>
+                        <Card className='space-y-3'>
+                            <CardTitle help="a square picture, shown on gigs, crews and the runner's profile.">Picture</CardTitle>
+                            <div className='flex items-end gap-4'>
+                                <RunnerAvatar runner={{ handle: form.handle || '?', imageId: form.imageId }} framed className='aspect-square h-auto w-32 shrink-0 text-4xl' />
+                                <UploadButton options={{ kind: 'avatar' }} onUploaded={([imageId]) => set({ imageId })} />
+                            </div>
+                        </Card>
+                        <Card className='space-y-4'>
+                            <CardTitle>Runner</CardTitle>
+                            <div>
+                                <Label htmlFor='handle'>Handle</Label>
+                                <Input id='handle' value={form.handle} onChange={(e) => set({ handle: e.target.value })} maxLength={40} />
+                            </div>
+                            <div>
+                                <Label htmlFor='tagline' help='one line, shown under their name.'>
+                                    Tagline
+                                </Label>
+                                <Input id='tagline' value={form.tagline ?? ''} onChange={(e) => set({ tagline: e.target.value })} maxLength={120} />
+                            </div>
+                            <div className='grid grid-cols-[minmax(0,1fr)_6rem] gap-2'>
+                                <div>
+                                    <Label htmlFor='role'>Role</Label>
+                                    <Select id='role' value={form.role} placeholder='Pick a role' onChange={(role) => set({ role, extraRoles: form.extraRoles.filter((r) => r !== role) })} options={roleList.map((r) => ({ value: r, label: r }))} />
+                                </div>
+                                <div>
+                                    <Label htmlFor='role-rank' help='how good they are at it, 1 to 10. shown in their role tag.'>
+                                        Rank
+                                    </Label>
+                                    <Select id='role-rank' value={String(ranks[form.role] ?? '')} onChange={(v) => setRank(form.role, v)} options={RANK_OPTIONS} disabled={!form.role} />
+                                </div>
+                            </div>
+                            <div>
+                                <Label help='other roles this runner has. Fixer gives them a fixer profile.'>Extra roles</Label>
+                                <div className='flex flex-wrap gap-1.5'>
+                                    {roleList
+                                        .filter((r) => r !== form.role)
+                                        .map((r) => (
+                                            <button key={r} type='button' onClick={() => toggleExtra(r)} className={cn('cut cursor-pointer px-2 py-1 font-display text-xs tracking-wider uppercase [--cut:5px]', form.extraRoles.includes(r) ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}>
+                                                {r}
+                                            </button>
+                                        ))}
+                                </div>
+                                {form.extraRoles.length > 0 && (
+                                    <div className='mt-3 grid gap-2 sm:grid-cols-2'>
+                                        {form.extraRoles.map((r) => (
+                                            <div key={r} className='flex items-center gap-2'>
+                                                <span className='min-w-0 flex-1 truncate text-sm text-muted-foreground'>{r} rank</span>
+                                                <Select className='w-24' value={String(ranks[r] ?? '')} onChange={(v) => setRank(r, v)} options={RANK_OPTIONS} aria-label={`${r} rank`} />
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </Card>
+                    </div>
+
+                    <div className='flex flex-col gap-5'>
+                        {/* Admins: who plays it */}
+                        {me.isAdmin && (
+                            <Card className='space-y-2'>
+                                <CardTitle help="the runner shows on that player's Runners tab, and they can sign it up for gigs.">Player</CardTitle>
+                                <Select
+                                    id='player'
+                                    value={form.ownerId ?? ''}
+                                    onChange={(ownerId) => set({ ownerId })}
+                                    options={[
+                                        ...players.map((p) => ({ value: p.id, label: p.name, hint: p.id === me.id ? 'you' : undefined })),
+                                        // Someone who has left the server still shows as the current player
+                                        ...(form.ownerId && !players.some((p) => p.id === form.ownerId) ? [{ value: form.ownerId, label: runner?.owner?.name ?? 'Unknown player' }] : []),
+                                    ]}
+                                />
+                            </Card>
+                        )}
+                        <Card className='flex flex-1 flex-col'>
+                            <CardTitle help='who they are. shown on their profile.'>Bio</CardTitle>
+                            <MarkdownEditor value={form.bio ?? ''} onChange={(bio) => set({ bio })} max={2000} fill />
+                        </Card>
+                        {isFixer && (
+                            <Card className='space-y-4'>
+                                <CardTitle help="shown on the Fixers tab. a player's fixer only counts once an admin gives them the fixer role in Discord.">Fixer profile</CardTitle>
+                                {/* One a row, the longer ones in boxes that show all of it (one line each, so no line breaks) */}
+                                <div>
+                                    <Label htmlFor='alias' help='shows instead of their handle on the Fixers tab.'>
+                                        Fixer alias
+                                    </Label>
+                                    <Input id='alias' value={form.fixerAlias ?? ''} onChange={(e) => set({ fixerAlias: e.target.value })} maxLength={40} placeholder={form.handle || 'Their handle'} />
+                                </div>
+                                <div>
+                                    <Label htmlFor='office'>Office location</Label>
+                                    <Input id='office' value={form.officeLocation ?? ''} onChange={(e) => set({ officeLocation: e.target.value })} maxLength={100} placeholder='Where to find them' />
+                                </div>
+                                <div>
+                                    <Label htmlFor='contact'>How to reach them</Label>
+                                    <Textarea id='contact' rows={2} className='min-h-0 resize-none' value={form.contact ?? ''} onChange={(e) => set({ contact: e.target.value.replace(/\s*\n\s*/g, ' ') })} maxLength={150} />
+                                </div>
+                                <div>
+                                    <Label htmlFor='specialties'>Specialties</Label>
+                                    <Textarea id='specialties' rows={2} className='min-h-0 resize-none' value={form.specialties ?? ''} onChange={(e) => set({ specialties: e.target.value.replace(/\s*\n\s*/g, ' ') })} maxLength={150} />
+                                </div>
+                            </Card>
+                        )}
+                    </div>
                 </div>
 
-                <div className='space-y-5'>
-                    {/* Admins: who plays it */}
-                    {me.isAdmin && (
-                        <Card className='space-y-2'>
-                            <CardTitle help="the runner shows on that player's Runners tab, and they can sign it up for gigs.">Player</CardTitle>
-                            <Select
-                                id='player'
-                                value={form.ownerId ?? ''}
-                                onChange={(ownerId) => set({ ownerId })}
-                                options={[
-                                    ...players.map((p) => ({ value: p.id, label: p.name, hint: p.id === me.id ? 'you' : undefined })),
-                                    // Someone who has left the server still shows as the current player
-                                    ...(form.ownerId && !players.some((p) => p.id === form.ownerId) ? [{ value: form.ownerId, label: runner?.owner?.name ?? 'Unknown player' }] : []),
-                                ]}
-                            />
-                        </Card>
-                    )}
-                    <Card className='space-y-4'>
-                        <CardTitle>Runner</CardTitle>
-                        <div>
-                            <Label htmlFor='handle'>Handle</Label>
-                            <Input id='handle' value={form.handle} onChange={(e) => set({ handle: e.target.value })} maxLength={40} />
-                        </div>
-                        <div>
-                            <Label htmlFor='tagline' help='one line, shown under their name.'>
-                                Tagline
-                            </Label>
-                            <Input id='tagline' value={form.tagline ?? ''} onChange={(e) => set({ tagline: e.target.value })} maxLength={120} />
-                        </div>
-                        <div className='grid grid-cols-[minmax(0,1fr)_6rem] gap-2'>
-                            <div>
-                                <Label htmlFor='role'>Role</Label>
-                                <Select id='role' value={form.role} placeholder='Pick a role' onChange={(role) => set({ role, extraRoles: form.extraRoles.filter((r) => r !== role) })} options={roleList.map((r) => ({ value: r, label: r }))} />
-                            </div>
-                            <div>
-                                <Label htmlFor='role-rank' help='how good they are at it, 1 to 10. shown in their role tag.'>
-                                    Rank
-                                </Label>
-                                <Select id='role-rank' value={String(ranks[form.role] ?? '')} onChange={(v) => setRank(form.role, v)} options={RANK_OPTIONS} disabled={!form.role} />
-                            </div>
-                        </div>
-                        <div>
-                            <Label help='other roles this runner has. Fixer gives them a fixer profile.'>Extra roles</Label>
-                            <div className='flex flex-wrap gap-1.5'>
-                                {roleList
-                                    .filter((r) => r !== form.role)
-                                    .map((r) => (
-                                        <button key={r} type='button' onClick={() => toggleExtra(r)} className={cn('cut cursor-pointer px-2 py-1 font-display text-xs tracking-wider uppercase [--cut:5px]', form.extraRoles.includes(r) ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}>
-                                            {r}
-                                        </button>
-                                    ))}
-                            </div>
-                            {form.extraRoles.length > 0 && (
-                                <div className='mt-3 grid gap-2 sm:grid-cols-2'>
-                                    {form.extraRoles.map((r) => (
-                                        <div key={r} className='flex items-center gap-2'>
-                                            <span className='min-w-0 flex-1 truncate text-sm text-muted-foreground'>{r} rank</span>
-                                            <Select className='w-24' value={String(ranks[r] ?? '')} onChange={(v) => setRank(r, v)} options={RANK_OPTIONS} aria-label={`${r} rank`} />
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </Card>
-                    {isFixer && (
-                        <Card className='space-y-4'>
-                            <CardTitle help="shown on the Fixers tab. a player's fixer only counts once an admin gives them the fixer role in Discord.">Fixer profile</CardTitle>
-                            {/* One a row, the longer ones in boxes that show all of it (one line each, so no line breaks) */}
-                            <div>
-                                <Label htmlFor='alias' help='shows instead of their handle on the Fixers tab.'>
-                                    Fixer alias
-                                </Label>
-                                <Input id='alias' value={form.fixerAlias ?? ''} onChange={(e) => set({ fixerAlias: e.target.value })} maxLength={40} placeholder={form.handle || 'Their handle'} />
-                            </div>
-                            <div>
-                                <Label htmlFor='office'>Office location</Label>
-                                <Input id='office' value={form.officeLocation ?? ''} onChange={(e) => set({ officeLocation: e.target.value })} maxLength={100} placeholder='Where to find them' />
-                            </div>
-                            <div>
-                                <Label htmlFor='contact'>How to reach them</Label>
-                                <Textarea id='contact' rows={2} className='min-h-0 resize-none' value={form.contact ?? ''} onChange={(e) => set({ contact: e.target.value.replace(/\s*\n\s*/g, ' ') })} maxLength={150} />
-                            </div>
-                            <div>
-                                <Label htmlFor='specialties'>Specialties</Label>
-                                <Textarea id='specialties' rows={2} className='min-h-0 resize-none' value={form.specialties ?? ''} onChange={(e) => set({ specialties: e.target.value.replace(/\s*\n\s*/g, ' ') })} maxLength={150} />
-                            </div>
-                        </Card>
-                    )}
-                </div>
+                {/* A new runner picks it here. After that it's on their Lifestyle page, next to what it gives them. */}
+                {!runner && <LivingCard value={form} onChange={set} starting />}
+            </form>
+
+            {/* The gallery, and the danger zone in the last sixth beside it */}
+            <div className={cn('grid gap-5', runner && 'lg:grid-cols-[minmax(0,5fr)_minmax(0,1fr)]')}>
+                <ArtField value={form.artIds} onChange={(artIds) => set({ artIds })} />
+                {runner && <DangerCard runner={runner} />}
             </div>
 
-            <ArtField value={form.artIds} onChange={(artIds) => set({ artIds })} />
-
-            {/* A new runner picks it here. After that it's on their downtime page, next to what it gives them. */}
-            {!runner && <LivingCard value={form} onChange={set} starting />}
-
-            {error && <p className='text-destructive'>{error}</p>}
-            <Button type='submit' className='w-full' disabled={save.isPending}>
-                {runner ? 'Save changes' : 'Create'}
-            </Button>
-        </form>
-            {/* Outside the form, so nothing in its dialogs submits it */}
-            {runner && <DangerCard runner={runner} />}
+            {!runner && (
+                <>
+                    {error && <p className='text-destructive'>{error}</p>}
+                    <Button type='submit' form='runner-form' className='w-full' disabled={save.isPending}>
+                        Create
+                    </Button>
+                </>
+            )}
         </>
     );
     // A new runner has no tabs yet
     return runner ? (
-        <RunnerPage runner={runner} label='EDIT PUBLIC PROFILE' secret={false}>
+        <RunnerPage
+            runner={runner}
+            label='EDIT PUBLIC PROFILE'
+            secret={false}
+            aside={
+                <div className='flex flex-wrap items-center justify-end gap-3'>
+                    {error && <p className='text-sm text-destructive'>{error}</p>}
+                    <Button type='submit' form='runner-form' disabled={save.isPending}>
+                        Save changes
+                    </Button>
+                </div>
+            }
+        >
             {page}
         </RunnerPage>
     ) : (
@@ -245,7 +264,7 @@ function DangerCard({ runner }: { runner: RunnerView }) {
             <CardTitle className='text-destructive' help="retired runners can come back. flatlined ones are gone for good (an admin can undo it). deleting takes them off the board.">
                 Danger zone
             </CardTitle>
-            <div className='flex flex-wrap gap-2 max-sm:[&>*]:grow'>
+            <div className='flex flex-wrap gap-2 [&>*]:grow'>
                 <RetireControls runner={runner} isAdmin={me.isAdmin} />
                 <ConfirmButton size='action' label='Delete' title={`Delete ${runner.handle}?`} description="They're taken off any live gigs. Finished gigs keep the record." onConfirm={() => remove.mutate()} />
             </div>
