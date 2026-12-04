@@ -2,7 +2,7 @@ import { canManageCrew, canSeeInventory, isFounderRank } from '@shared/permissio
 import type { CrewView, RunnerCard } from '@shared/schemas';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
-import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
+import { Navigate, useNavigate, useParams } from 'react-router';
 import { ChatLink } from '@/components/chat';
 import { ConfirmButton, Icon, Live, liveKey, Loading, Money, Say } from '@/components/common';
 import { RoleIcon, RunnerAvatar, RunnerChip, RunnerTile } from '@/components/runner';
@@ -31,12 +31,11 @@ import { RoleBonuses } from '@/components/crew-hq/role-bonuses';
  * members and the HQ's IP; the crew's players (and admins) also get Membership (founders run the
  * crew there; anyone else leaves it), the HQ's record sheet, Banking, Improvements, living and
  * vehicles, the hideout's inventory, the Improvements' own tabs and the crew's NET Architectures.
- * Members is /crews/<crew>, Membership /crews/<crew>/membership, Banking /crews/<crew>/bank, the HQ
- * /crews/<crew>/hq, and each other tab /crews/<crew>/hq/<tab>.
+ * Members is /crews/<crew>, and every other tab /crews/<crew>/<tab>: membership, hq, bank,
+ * improvements... (the old /crews/<crew>/hq/<tab> addresses still open theirs).
  */
 export function Crew() {
     const { id, tab: tabParam } = useParams();
-    const { pathname } = useLocation();
     const me = useUser();
     const { data: crew, isError } = useCrew(id);
     const inside = !!crew && canSeeInventory(me, crew);
@@ -54,13 +53,11 @@ export function Crew() {
         const able = !t.roles || me.isAdmin || mine.some((m) => t.roles!.some((r) => m.role === r || m.extraRoles.includes(r)));
         return !!have && t.shown(have) && able;
     });
-    const onBank = /\/bank$/.test(pathname);
-    const onMembership = /\/membership$/.test(pathname);
-    const onHq = /\/hq(\/|$)/.test(pathname);
     // Only the crew's players (and admins) have the other pages
-    if ((onHq || onBank || onMembership) && !inside) return <Navigate to={`/crews/${crew.slug}`} replace />;
-    const known = !!hq && (HQ_TABS.includes(tabParam ?? '') || extraTabs.some((t) => t.path === tabParam));
-    const tab = onBank ? 'bank' : onMembership ? 'membership' : !onHq ? 'members' : !hq ? (tabParam ?? 'overview') : tabParam && known ? tabParam : 'overview';
+    if (tabParam && !inside) return <Navigate to={`/crews/${crew.slug}`} replace />;
+    const known = HQ_TABS.includes(tabParam ?? '') || extraTabs.some((t) => t.path === tabParam);
+    // Members, unless the address names a tab; an Improvement's tab only once the HQ shows the crew has it
+    const tab = !tabParam ? 'members' : tabParam === 'hq' ? 'overview' : tabParam === 'bank' || tabParam === 'membership' || !hq || known ? tabParam : 'members';
     const url = `/api/crews/${crew.id}`;
     // Beside the record sheet for the crew, stacked; in the side column for everyone else
     const ipCard = (
@@ -68,20 +65,20 @@ export function Crew() {
             <HqCard crew={crew} url={url} canSpend={canManage} canAdd={me.isAdmin} stacked />
         </Live>
     );
-    const at = (t: string) => (t === 'bank' || t === 'membership' ? `/crews/${crew.slug}/${t}` : hqUrl(crew, t === 'overview' ? undefined : t));
+    const at = (t: string) => hqUrl(crew, t === 'overview' ? undefined : t);
     // The crew's players (and admins): Members, Membership, then the HQ and its pages, pinned to the top like a runner's tabs
     const nav = inside && (
         <PageNav
             label={`${crew.name}'s pages`}
             items={[
                 { to: `/crews/${crew.slug}`, label: 'Members', extra: crew.members.length, active: tab === 'members' },
-                { to: at('membership'), label: 'Membership', extra: canManage && crew.invites.length ? `${crew.invites.length} invited` : undefined, active: tab === 'membership' },
+                { to: at('membership'), label: 'Membership', active: tab === 'membership' },
                 { to: at('overview'), label: 'HQ', active: tab === 'overview' },
                 { to: at('bank'), label: 'Banking', extra: hq ? eb(hq.fund.balance) : undefined, waiting: hq && !hq.rentPaid && canManage ? [`rent due: ${eb(hq.rent.due)}`] : undefined, active: tab === 'bank' },
                 ...(hq
                     ? [
                           { to: at('improvements'), label: 'Improvements', extra: hq.improvements.length, active: tab === 'improvements' },
-                          { to: at('living'), label: 'Living and vehicles', active: tab === 'living' },
+                          { to: at('living'), label: 'Living', active: tab === 'living' },
                           { to: at('inventory'), label: 'Inventory', active: tab === 'inventory' },
                           ...extraTabs.map((t) => ({ to: at(t.path), label: t.label, extra: t.key === 'lockup' ? hq.prisoners.length : undefined, active: tab === t.path })),
                           { to: at('net'), label: 'NET', active: tab === 'net' },
@@ -236,8 +233,9 @@ function Members({ crew, side }: { crew: CrewView; side?: ReactNode }) {
 }
 
 /**
- * The Membership tab, for the crew's players (and admins). Founders run the crew here: ranks,
- * removing runners, invites, allies, the crew's name, logo and ranks, and disbanding it. Anyone
+ * The Membership tab, for the crew's players (and admins). Founders run the crew here: the crew's
+ * name, logo and ranks and disbanding it on the left; ranks, removing runners, invites and allies on
+ * the right. Anyone
  * else can take their own runners out, and their own runners off the allies list.
  */
 function Membership({ crew }: { crew: CrewView }) {
@@ -253,7 +251,17 @@ function Membership({ crew }: { crew: CrewView }) {
     const disband = useAction(() => api(url, 'DELETE'), 'crew disbanded.', () => navigate('/crews'));
 
     return (
-        <div className="grid items-start gap-5 lg:grid-cols-2">
+        // Founders: running the crew on the left, who's in it on the right. Anyone else: just who's in it
+        <div className={cn('grid items-start gap-5', canManage ? 'lg:grid-cols-2' : 'max-w-3xl')}>
+            {canManage && (
+                <div className="space-y-5">
+                    <EditCrew key={crew.ranks.join()} crew={crew} />
+                    <Card className="space-y-3">
+                        <CardTitle help="gig slots reserved for this crew open up to anyone.">Disband the crew</CardTitle>
+                        <ConfirmButton label="Disband crew" title={`Disband ${crew.name}?`} description="Gig slots reserved for this crew open up to anyone." onConfirm={() => disband.mutate()} />
+                    </Card>
+                </div>
+            )}
             <div className="space-y-5">
                 <Card className="space-y-3">
                     <CardTitle help={canManage ? 'the top rank runs the crew. a founder can only be taken out by another founder or an admin.' : "you can take your own runners out of the crew. founders can't leave on their own: another founder or an admin does it."}>
@@ -318,9 +326,6 @@ function Membership({ crew }: { crew: CrewView }) {
                         )}
                     </Card>
                 )}
-            </div>
-
-            <div className="space-y-5">
                 <Card className="space-y-3">
                     <CardTitle help="runners and fixers the crew knows and trusts, without them being in it. founders keep the list and can invite an ally to join; a player can take their own runner off it.">Allies</CardTitle>
                     {!crew.allies.length && <Say>no allies on file.</Say>}
@@ -343,18 +348,15 @@ function Membership({ crew }: { crew: CrewView }) {
                     </ul>
                     {canManage && <AddAlly crew={crew} />}
                 </Card>
-                {canManage && (
-                    <>
-                        <EditCrew key={crew.ranks.join()} crew={crew} />
-                        <Card className="space-y-3">
-                            <CardTitle help="gig slots reserved for this crew open up to anyone.">Disband the crew</CardTitle>
-                            <ConfirmButton label="Disband crew" title={`Disband ${crew.name}?`} description="Gig slots reserved for this crew open up to anyone." onConfirm={() => disband.mutate()} />
-                        </Card>
-                    </>
-                )}
             </div>
         </div>
     );
+}
+
+/** The old addresses, /crews/<crew>/hq/<tab>: the tab's own address now */
+export function OldCrewTab() {
+    const { id, tab } = useParams();
+    return <Navigate to={`/crews/${id}/${tab}`} replace />;
 }
 
 /** The HQ tabs that are always there for the crew, by their place in the address. */

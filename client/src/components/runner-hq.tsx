@@ -18,7 +18,7 @@ export function RunnerHqCard({ runnerId }: { runnerId: string }) {
             {crews.map((c) => (
                 <section key={c.crew.id} className="space-y-2">
                     <h3 className="flex flex-wrap items-center gap-3 font-display text-xs tracking-widest text-accent uppercase">
-                        <Link to={`/crews/${c.crew.slug}/hq/improvements`} className="hover:underline">
+                        <Link to={`/crews/${c.crew.slug}/improvements`} className="hover:underline">
                             {c.crew.name}
                         </Link>
                         {c.luck > 0 && <span className="text-primary">+{c.luck} LUCK</span>}

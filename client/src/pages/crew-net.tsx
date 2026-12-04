@@ -29,11 +29,11 @@ export function CrewNetPage() {
             place={{
                 url: `/api/crews/${crew.id}/net/${net.id}`,
                 queryKey: netKey(crew.id, net.id),
-                back: { to: `/crews/${crew.slug}/hq/net`, label: `${crew.name} HQ · NET` },
+                back: { to: `/crews/${crew.slug}/net`, label: `${crew.name} HQ · NET` },
                 badge: net.kind === 'vehicle' ? `Vehicle: ${net.vehicle?.nickname || net.vehicle?.name}` : 'HQ',
                 crafters: crew.members.filter((m) => m.status === 'active'),
                 budget: net.kind === 'hq' && serverRoom ? SERVER_ROOM_BUDGET : null,
-                afterDelete: `/crews/${crew.slug}/hq/net`,
+                afterDelete: `/crews/${crew.slug}/net`,
                 copyUrl: `/api/net/${net.id}/copy`,
                 crew: true,
                 byline: crew.name,

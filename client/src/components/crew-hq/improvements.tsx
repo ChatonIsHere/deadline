@@ -1,11 +1,10 @@
 import { canKeepInventory, canManageCrew } from '@shared/permissions';
 import { canUseImprovement, canUseUpgrade, crewRoles, HQ_COST, IMPROVEMENTS, type ImprovementRule, isFor, maxUpgrades, MORALE_LEVELS, moraleBenefits, PRACTICE_SKILLS, SERVER_ROOM_BUDGET, WEEK_DT, whoFor } from '@shared/hq';
 import type { CrewHqView, CrewImprovementView, CrewView } from '@shared/schemas';
-import { Check, ImagePlus, Lock, X } from 'lucide-react';
+import { Check, Lock } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
 import { ConfirmButton, Help, Say } from '@/components/common';
-import { UploadButton } from '@/components/upload-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -38,13 +37,7 @@ export function Improvements({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const hidden = ORDERED.filter((rule) => !shown.includes(rule));
     return (
         <div className="space-y-4">
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <span>
-                    <span className="font-display text-primary">{crew.hqIp}</span> HQ IP to spend · {HQ_COST} each
-                </span>
-                <Help>founders buy Improvements and Upgrades. spending HQ IP should be a crew decision.</Help>
-            </p>
-            {lost && <p className="cut bg-destructive px-4 py-2 text-sm text-destructive-foreground [--cut:8px]">The upgraded Workstation is lost. Nothing else can be bought until it's restored.</p>}
+            {lost && <p className="cut bg-destructive px-4 py-2 text-sm text-destructive-foreground [--cut:8px]">The Workstation is lost: restore it to buy anything else.</p>}
             {/* Two stacks, not a grid: cards differ a lot in height, and rows left gaps. Dealt left and
                 right in turn, so what helps the whole crew heads both. */}
             <div className="flex items-start gap-4">
@@ -71,7 +64,6 @@ function ImprovementCard({ crew, hq, rule, roles, have, blocked }: { crew: CrewV
     const founder = canManageCrew(me, crew);
     const max = maxUpgrades(rule.key, { living: hq.living, customRent: hq.customRent, customBeds: hq.customBeds });
     const level = have ? have.upgrades : -1;
-    const setPicture = useAction((imageId: string | null) => api(`${base(crew)}/improvements/${rule.key}`, 'PATCH', { imageId }), 'picture saved.');
     // A benefit for a role nobody in the crew has isn't listed
     const benefits = rule.benefits.filter((b) => isFor(b, roles));
 
@@ -102,16 +94,6 @@ function ImprovementCard({ crew, hq, rule, roles, have, blocked }: { crew: CrewV
             {rule.key === 'morale-boost' && <MoraleTable crew={crew} have={have} founder={founder} />}
             {have && <Extras crew={crew} hq={hq} have={have} />}
             <div className="flex flex-wrap items-center justify-end gap-2">
-                {have && founder && (
-                    <>
-                        <UploadButton options={{ kind: 'art' }} onUploaded={([id]) => setPicture.mutate(id)} label={have.imageId ? 'Change picture' : 'Add a picture'} variant="ghost" className="mr-auto" />
-                        {have.imageId && (
-                            <Button variant="ghost" size="icon" title="Remove the picture" onClick={() => setPicture.mutate(null)}>
-                                <X className="size-4" />
-                            </Button>
-                        )}
-                    </>
-                )}
                 {founder && level < max && (level < 0 || canUseUpgrade(rule, roles)) && <BuyButton crew={crew} rule={rule} level={level + 1} blocked={blocked} />}
             </div>
         </Card>
@@ -121,7 +103,8 @@ function ImprovementCard({ crew, hq, rule, roles, have, blocked }: { crew: CrewV
 function Status({ have, max, rule }: { have?: CrewImprovementView; max: number; rule: ImprovementRule }) {
     if (!have) return <span className="text-xs tracking-wider text-muted-foreground uppercase">Not bought</span>;
     const counted = rule.upgrades > 1 || rule.key === 'rent-reduction';
-    const text = !have.upgrades ? 'Bought' : counted ? `Upgraded ${have.upgrades}/${max}` : 'Upgraded';
+    if (!have.upgrades) return null;
+    const text = counted ? `Upgraded ${have.upgrades}/${max}` : 'Upgraded';
     return <span className="cut bg-primary px-2 py-0.5 text-xs tracking-wider text-primary-foreground uppercase [--cut:4px]">{text}</span>;
 }
 
@@ -255,8 +238,8 @@ export const IMPROVEMENT_TABS: { key: 'lockup' | 'training-area' | 'studio'; pat
     { key: 'studio', path: 'studio', label: 'Studio', shown: (have) => have.upgrades > 0, roles: ['Rockerboy'] },
 ];
 
-/** A crew's HQ page, or one of its tabs: "improvements", "lockup"... */
-export const hqUrl = (crew: Pick<CrewView, 'slug'>, tab?: string) => `/crews/${crew.slug}/hq${tab ? `/${tab}` : ''}`;
+/** A crew's HQ page (no `tab`), or another of its pages: "improvements", "lockup"... */
+export const hqUrl = (crew: Pick<CrewView, 'slug'>, tab?: string) => `/crews/${crew.slug}/${tab ?? 'hq'}`;
 
 /** One Improvement's tab: what it does and what it keeps track of. */
 export function ImprovementTab({ crew, hq, tab }: { crew: CrewView; hq: CrewHqView; tab: (typeof IMPROVEMENT_TABS)[number]['key'] }) {
@@ -493,17 +476,6 @@ function Workstation({ crew, have }: { crew: CrewView; have: CrewImprovementView
                     onConfirm={() => save.mutate({ lost: !have.lost })}
                 />
             )}
-        </div>
-    );
-}
-
-/** Shown in place of a picture slot nobody has filled. */
-export function PictureSlot({ label }: { label: string }) {
-    return (
-        <div className="cut grid aspect-video w-full place-items-center bg-muted text-muted-foreground [--cut:10px]">
-            <span className="flex items-center gap-2 text-xs">
-                <ImagePlus className="size-4" /> {label}
-            </span>
         </div>
     );
 }

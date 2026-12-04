@@ -10,6 +10,9 @@ import { useTimeZone } from '@/lib/time';
 import { cn, firstIssue } from '@/lib/utils';
 import { useDraft } from '@/lib/unsaved';
 
+/** History entries a page */
+const HISTORY_PAGE = 10;
+
 /** What the amount box starts at. */
 const DEFAULT_SPEND = 40;
 
@@ -22,6 +25,10 @@ export function HqCard({ crew, url, canSpend, canAdd, stacked }: { crew: CrewVie
     const [amount, setAmount] = useDraft('amount', String(DEFAULT_SPEND));
     const [note, setNote] = useDraft('note', '');
     const [error, setError] = useState('');
+    const [page, setPage] = useState(0);
+    const pages = Math.max(1, Math.ceil(crew.hqLog.length / HISTORY_PAGE));
+    const shown = Math.min(page, pages - 1);
+    const entries = crew.hqLog.slice(shown * HISTORY_PAGE, (shown + 1) * HISTORY_PAGE);
     const save = useAction(
         (input: HqInput) => api(`${url}/hq`, 'POST', input),
         'HQ IP logged.',
@@ -81,7 +88,7 @@ export function HqCard({ crew, url, canSpend, canAdd, stacked }: { crew: CrewVie
                 <CardTitle help="the latest of what the crew earned on gigs and spent, newest first.">History</CardTitle>
                 {crew.hqLog.length ? (
                     <ul className="space-y-2">
-                        {crew.hqLog.map((e) => (
+                        {entries.map((e) => (
                             <li key={e.id} className="live-in flex items-start gap-3 text-sm">
                                 <span className={cn('w-10 shrink-0 text-right font-display', e.amount > 0 ? 'text-success' : 'text-destructive')}>
                                     {e.amount > 0 ? '+' : ''}
@@ -104,6 +111,21 @@ export function HqCard({ crew, url, canSpend, canAdd, stacked }: { crew: CrewVie
                     </ul>
                 ) : (
                     <Say>nothing earned yet.</Say>
+                )}
+                {pages > 1 && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 text-xs text-muted-foreground">
+                        <span>
+                            {shown * HISTORY_PAGE + 1}–{shown * HISTORY_PAGE + entries.length} of {crew.hqLog.length}
+                        </span>
+                        <div className="flex gap-2">
+                            <Button size="sm" variant="outline" disabled={shown === 0} onClick={() => setPage(shown - 1)}>
+                                Newer
+                            </Button>
+                            <Button size="sm" variant="outline" disabled={shown >= pages - 1} onClick={() => setPage(shown + 1)}>
+                                Older
+                            </Button>
+                        </div>
+                    </div>
                 )}
             </Card>
         </div>

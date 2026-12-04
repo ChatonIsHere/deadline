@@ -41,8 +41,7 @@ export function RentWarning({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
             <div className="min-w-64 flex-1">
                 <p className="font-display text-xl tracking-wider uppercase">Rent due: {eb(hq.rent.due)}</p>
                 <p className="text-sm">
-                    {periodName(hq.rentMonth)}'s rent on the HQ isn't paid. Pay up before the landlord sends someone round.{' '}
-                    {bills && `${bills.name}, which pays the rent, has ${eb(bills.balance)}.`}
+                    {periodName(hq.rentMonth)}'s isn't paid.{bills && ` ${bills.name} has ${eb(bills.balance)}.`}
                 </p>
             </div>
             {founder && (
@@ -114,7 +113,7 @@ export function HqRecord({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
             {hq.imageId ? (
                 <img src={artPreviewUrl(hq.imageId)} alt="" className="cut aspect-video w-full object-cover [--cut:14px]" />
             ) : (
-                <div className="cut grid aspect-video w-full place-items-center bg-muted text-sm text-muted-foreground [--cut:14px]">{canEdit ? 'Edit to add a picture of the HQ.' : 'No picture yet.'}</div>
+                <div className="cut grid aspect-video w-full place-items-center bg-muted text-sm text-muted-foreground [--cut:14px]">No picture yet.</div>
             )}
             {hq.location && <p className="text-sm text-muted-foreground">{hq.location}</p>}
             {hq.description && <p className="text-sm whitespace-pre-line">{hq.description}</p>}
@@ -134,7 +133,7 @@ export function HqRecord({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                 <Fact label="Parking">{hq.parking ?? '—'}</Fact>
             </dl>
             <Listing place={place} />
-            {!hq.living && <Say>{canEdit ? 'pick where the HQ is to set its rent and beds.' : "the founders haven't said where the HQ is yet."}</Say>}
+            {!hq.living && <Say>no place picked yet.</Say>}
         </Card>
     );
 }

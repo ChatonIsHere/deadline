@@ -16,7 +16,7 @@ import { UnsavedChangesGuard } from '@/lib/unsaved';
 import { AllChatsPage } from '@/pages/all-chats';
 import { Board } from '@/pages/board';
 import { ChatPage } from '@/pages/chat';
-import { Crew } from '@/pages/crew';
+import { Crew, OldCrewTab } from '@/pages/crew';
 import { Crews, NewCrewPage } from '@/pages/crews';
 import { Gig } from '@/pages/gig';
 import { GigComplete } from '@/pages/gig-complete';
@@ -88,10 +88,8 @@ const router = createBrowserRouter(
                 <Route path="crews" element={<Crews />} />
                 <Route path="crews/new" element={<NewCrewPage />} />
                 <Route path="crews/:id" element={<Crew />} />
-                <Route path="crews/:id/bank" element={<Crew />} />
-                <Route path="crews/:id/membership" element={<Crew />} />
-                <Route path="crews/:id/hq" element={<Crew />} />
-                <Route path="crews/:id/hq/:tab" element={<Crew />} />
+                <Route path="crews/:id/:tab" element={<Crew />} />
+                <Route path="crews/:id/hq/:tab" element={<OldCrewTab />} />
                 <Route path="crews/:id/net/:netId" element={<CrewNetPage />} />
                 <Route path="net" element={<NetListPage />} />
                 <Route path="net/shared/:token" element={<SharedNetPage />} />
