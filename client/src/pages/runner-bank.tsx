@@ -6,7 +6,7 @@ import { Popover } from 'radix-ui';
 import { Link, Navigate, useParams } from 'react-router';
 import { ConfirmButton, Loading, Money, Say } from '@/components/common';
 import { Goal } from '@/components/goal';
-import { LendSettings, LoansCard } from '@/components/loans';
+import { LendSettings, LoansCard, OfferPlanDialog, RequestLoanDialog } from '@/components/loans';
 import { WillButton } from '@/components/will';
 import { crewEnds, PaySplitButton, SplitBar, Swatch } from '@/components/pay-split';
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
@@ -19,7 +19,7 @@ import { Input, Label } from '@/components/ui/input';
 import { Select, type SelectOption } from '@/components/ui/select';
 import { SteadyPanels, SteadyTabsContent, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { type Tag, TagInput } from '@/components/ui/tag-input';
-import { api, useAction, useBankHistory, useChatCharacters, useCrews, useRunner, useRunnerBank, useUser } from '@/lib/api';
+import { api, useAction, useBankHistory, useChatCharacters, useCrews, useRunner, useRunnerBank, useRunnerLoans, useUser } from '@/lib/api';
 import { itemFacts, itemKey, useItemCatalog } from '@/lib/items';
 import { useTimeZone } from '@/lib/time';
 import { useUnsavedChanges } from '@/lib/unsaved';
@@ -38,7 +38,7 @@ const KIND_LABEL: Record<BankHistoryEntry['kind'], string> = {
     bills: 'Living costs',
     fund: 'Crew account',
     loan: 'Loan',
-    repayment: 'Loan repayment',
+    repayment: 'Loan or plan payment',
     inheritance: 'Inheritance',
 };
 
@@ -148,6 +148,7 @@ export function RunnerBankPage() {
 
                     <div className="order-2 space-y-5 lg:order-3">
                         {active && open.length > 0 && <MoneyCard bank={bank} accounts={open} transfer={open.length + crewAccounts.length > 1} send={runner.ownerId === me.id} />}
+                        {active && open.length > 0 && <AskOrOffer bank={bank} ask={runner.ownerId === me.id} />}
                         <LoansCard bank={bank} />
                     </div>
                 </div>
@@ -572,6 +573,113 @@ function MoneyCard({ bank, accounts, transfer, send }: { bank: RunnerBankView; a
                 </SteadyPanels>
             </Tabs>
         </Card>
+    );
+}
+
+/**
+ * Under the money card, the less everyday moves, each in a window: asking someone for money (a
+ * request in the chat with them), asking an account that lends for a loan, and offering someone a
+ * payment plan. Live loans and plans show on the Loans and plans card.
+ */
+function AskOrOffer({ bank, ask }: { bank: RunnerBankView; ask: boolean }) {
+    const { data: loans } = useRunnerLoans(bank.runner.id);
+    const [open, setOpen] = useState<'request' | 'loan' | 'plan' | null>(null);
+    const dialog = (which: typeof open) => ({ open: open === which, onOpenChange: (o: boolean) => setOpen(o ? which : null) });
+    const canBorrow = bank.accounts.some((a) => a.primary && !a.closed);
+    return (
+        <Card className="p-4">
+            <CardTitle help="asking someone for money goes in your chat with them (or the crew chat) for them to pay or decline. a payment plan is for something you sell or make that they pay off over time.">Ask or offer</CardTitle>
+            <div className="flex flex-col gap-2">
+                {ask && (
+                    <Button variant="outline" size="sm" onClick={() => setOpen('request')}>
+                        Request money
+                    </Button>
+                )}
+                {canBorrow && (
+                    <Button variant="outline" size="sm" onClick={() => setOpen('loan')}>
+                        Ask for a loan{loans?.pools.length ? ` (${loans.pools.length} lending)` : ''}
+                    </Button>
+                )}
+                <Button variant="outline" size="sm" onClick={() => setOpen('plan')}>
+                    Offer a payment plan
+                </Button>
+            </div>
+            {ask && <RequestMoneyDialog bank={bank} {...dialog('request')} />}
+            {canBorrow && <RequestLoanDialog bank={bank} pools={loans?.pools ?? []} {...dialog('loan')} />}
+            <OfferPlanDialog bank={bank} {...dialog('plan')} />
+        </Card>
+    );
+}
+
+/** Asking a runner, a fixer or one of the runner's crews for money: a request in the chat with them, which they pay or decline. */
+function RequestMoneyDialog({ bank, open, onOpenChange }: { bank: RunnerBankView; open: boolean; onOpenChange: (open: boolean) => void }) {
+    const me = useUser();
+    const { data: people } = useChatCharacters('to');
+    const [to, setTo] = useState<string[]>([]);
+    const [amount, setAmount] = useState('');
+    const [note, setNote] = useState('');
+    useUnsavedChanges(open && (!!amount || !!note.trim() || !!to.length));
+    const crews = [...new Map(bank.crews.map((c) => [c.crewId, c.name])).entries()];
+    const options: Tag[] = [
+        ...(people ?? [])
+            .filter((r) => r.ownerId !== me.id && r.status === 'active')
+            .map((r) => ({ key: `runner:${r.id}`, label: r.handle, kind: r.isNpc ? 'fixer' : 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> })),
+        ...crews.map(([id, name]) => ({ key: `crew:${id}`, label: name, kind: 'crew' })),
+    ];
+    const who = options.find((o) => o.key === to[0]);
+    const save = useAction(
+        () => {
+            const [kind, id] = [to[0].slice(0, to[0].indexOf(':')), to[0].slice(to[0].indexOf(':') + 1)];
+            return api(`/api/bank/runners/${bank.runner.id}/request`, 'POST', { to: { kind, id }, amount: Number(amount), note: note.trim() });
+        },
+        () => (who?.kind === 'crew' ? `asked. it's in ${who.label}'s chat.` : `asked. it's in your chat with ${who?.label}.`),
+        () => {
+            setTo([]);
+            setAmount('');
+            setNote('');
+            onOpenChange(false);
+        },
+    );
+    const valid = !!who && whole(amount) && Number(amount) <= MAX_BANK_AMOUNT && !!note.trim();
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogTitle>Request money</DialogTitle>
+                <DialogDescription>
+                    as {bank.runner.handle}, from another runner or a fixer (in your chat with them), or from one of your crews (in its chat, for a founder to pay out of a crew account). it lands in your primary account when they pay; you can take it back until then.
+                </DialogDescription>
+                <form
+                    className="mt-4 space-y-3"
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        if (valid) save.mutate();
+                    }}
+                >
+                    <div>
+                        <Label htmlFor="ask-from">From</Label>
+                        <TagInput id="ask-from" options={options} value={to} onChange={(keys) => setTo(keys.slice(-1))} placeholder="Runner, fixer or crew" />
+                    </div>
+                    <div className="grid grid-cols-[8rem_1fr] gap-3">
+                        <div>
+                            <Label htmlFor="ask-amount">Amount (eb)</Label>
+                            <Input id="ask-amount" type="number" min={1} max={MAX_BANK_AMOUNT} value={amount} onChange={(e) => setAmount(e.target.value)} />
+                        </div>
+                        <div>
+                            <Label htmlFor="ask-note">What for</Label>
+                            <Input id="ask-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="e.g. the ammo I fronted you" />
+                        </div>
+                    </div>
+                    <div className="flex justify-end gap-2">
+                        <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+                            Cancel
+                        </Button>
+                        <Button type="submit" disabled={!valid || save.isPending}>
+                            Ask
+                        </Button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }
 

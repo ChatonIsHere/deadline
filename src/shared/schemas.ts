@@ -1208,8 +1208,41 @@ export const loanActInput = z.object({ runnerId: id });
 export type LoanActInput = z.infer<typeof loanActInput>;
 export const loanRepayInput = z.object({ runnerId: id, accountId: id, amount: z.number().int().min(1).max(MAX_BANK_AMOUNT) });
 export type LoanRepayInput = z.infer<typeof loanRepayInput>;
+/**
+ * A payment plan: a seller (one of the player's runners, from an account they hold, which the
+ * payments go to) offers a buyer something to pay for over time. No money changes hands at the
+ * start but the deposit, out of the price, when the buyer agrees. With onDelivery it starts (due
+ * dates, interest) only once the seller says it's delivered, and until then either side can call it off.
+ */
+export const planOfferInput = z
+    .object({
+        runnerId: id,
+        accountId: id,
+        buyerId: id,
+        amount: z.number().int().min(1).max(MAX_BANK_AMOUNT),
+        deposit: z.number().int().min(0).max(MAX_BANK_AMOUNT).default(0),
+        ...loanTerms,
+        onDelivery: z.boolean().default(false),
+        note: z.string().trim().min(1, 'Say what it is for.').max(MAX_BANK_NOTE),
+    })
+    .refine((p) => p.deposit < p.amount, { message: 'The deposit has to be less than the price.', path: ['deposit'] });
+export type PlanOfferInput = z.infer<typeof planOfferInput>;
+/** The buyer agreeing to a plan: which of their accounts the deposit comes out of (none without one) */
+export const planAcceptInput = z.object({ runnerId: id, accountId: id.nullable().default(null) });
+export type PlanAcceptInput = z.infer<typeof planAcceptInput>;
+/** Either side calling a plan off before delivery, saying why. The seller says how much of the deposit goes back (0 keeps it), and from which account. */
+export const planCallOffInput = z.object({
+    runnerId: id,
+    note: z.string().trim().min(1, 'Say why.').max(200),
+    refund: z.number().int().min(0).max(MAX_BANK_AMOUNT).default(0),
+    accountId: id.nullable().default(null),
+});
+export type PlanCallOffInput = z.infer<typeof planCallOffInput>;
+/** The seller deciding on the deposit of a plan the buyer called off: how much goes back (0 keeps it), from which account */
+export const depositRefundInput = z.object({ runnerId: id, amount: z.number().int().min(0).max(MAX_BANK_AMOUNT), accountId: id.nullable().default(null) });
+export type DepositRefundInput = z.infer<typeof depositRefundInput>;
 
-export type LoanStatus = 'requested' | 'countered' | 'declined' | 'cancelled' | 'active' | 'repaid' | 'forgiven';
+export type LoanStatus = 'requested' | 'countered' | 'declined' | 'cancelled' | 'active' | 'repaid' | 'forgiven' | 'offered' | 'building' | 'calledOff';
 /** An account that lends, as borrowers see it */
 export interface LoanPoolView {
     accountId: string;
@@ -1231,6 +1264,18 @@ export interface LoanView {
     status: LoanStatus;
     /** The runner looking at it is borrowing, or holds the lending account */
     side: 'borrower' | 'lender';
+    /** A loan (money lent) or a payment plan (paying for something over time: borrower is the buyer, the account the seller's) */
+    kind: 'loan' | 'plan';
+    /** Plans: paid up front when agreed, out of the price (amount) */
+    deposit: number;
+    /** Plans: it starts once the seller says it's delivered */
+    onDelivery: boolean;
+    deliveredAt: number | null;
+    /** Plans called off: why, and by which side */
+    callOffNote: string | null;
+    calledOffBy: 'borrower' | 'lender' | null;
+    /** Plans called off: how much of the deposit went back (0: kept), null until the seller says */
+    depositRefunded: number | null;
     account: { id: string; name: string; holders: RunnerCard[] };
     borrower: RunnerCard;
     amount: number;
@@ -1249,7 +1294,7 @@ export interface LoanView {
     dueDates: number[];
     next: { n: number; at: number; amount: number } | null;
     overdue: boolean;
-    /** Whose move it is while it's being asked for */
+    /** Whose move it is: a request or new terms to answer, a plan offered, a called-off plan's deposit to decide on */
     turn: 'lender' | 'borrower' | null;
     entries: { kind: 'principal' | 'fee' | 'interest' | 'repayment' | 'forgiven'; amount: number; at: number }[];
 }

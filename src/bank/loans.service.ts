@@ -10,7 +10,7 @@ import { type Tone, voice } from '../discord/voice';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { DEFAULT_TZ, periodAt } from '../shared/downtime';
 import { reminderKey, reminderStage, standing } from '../shared/loans';
-import type { LoanCounterInput, LoanPoolInput, LoanPoolView, LoanRepayInput, LoanRequestInput, LoanView, Me, RunnerLoansView } from '../shared/schemas';
+import type { DepositRefundInput, LoanCounterInput, LoanPoolInput, LoanPoolView, LoanRepayInput, LoanRequestInput, LoanView, Me, PlanAcceptInput, PlanCallOffInput, PlanOfferInput, RunnerLoansView } from '../shared/schemas';
 import { BankService, eb, toCard } from './bank.service';
 
 type Actor = Pick<Me, 'id' | 'isAdmin'> & { name?: string };
@@ -26,6 +26,10 @@ const n = (name: string) => `**${name.replace(/\*/g, '')}**`;
 const owedOf = (loan: Pick<LoanRow, 'entries'>) => loan.entries.reduce((sum, e) => sum + e.amount, 0);
 const termsText = (t: { fee: number; interest: number; interestStyle: string; termMonths: number; repayment: string }) =>
     `${t.fee ? `${t.fee}% up front, ` : ''}${t.interest}% a month${t.interest ? (t.interestStyle === 'simple' ? ' (simple)' : ' (compounding)') : ''}, ${t.termMonths} month${t.termMonths === 1 ? '' : 's'}, ${t.repayment === 'monthly' ? 'paid back monthly' : 'all due at the end'}`;
+/** What a loan lends, or a plan leaves to pay after its deposit */
+const financed = (loan: { amount: number; deposit: number }) => loan.amount - loan.deposit;
+const planText = (p: { amount: number; deposit: number; onDelivery: boolean; fee: number; interest: number; interestStyle: string; termMonths: number; repayment: string }) =>
+    `${eb(p.amount)}${p.deposit ? ` (${eb(p.deposit)} down)` : ''}, ${termsText(p)}${p.onDelivery ? ', starting once delivered' : ''}`;
 /** The interest a month adds: on everything owed when it compounds, on what's left of the loan itself when it's simple (payments clear fees and interest first). */
 export const monthlyInterest = (loan: { amount: number; interest: number; interestStyle: string }, owed: number) =>
     Math.round(((loan.interestStyle === 'simple' ? Math.min(loan.amount, owed) : owed) * loan.interest) / 100);
@@ -184,17 +188,24 @@ export class LoansService {
         await this.refresh(loan.accountId, [user.id]);
     }
 
-    /** No to a loan being asked for: the lender to a request, the borrower to new terms. The borrower taking their own request back cancels it. */
+    /**
+     * No to a loan being asked for: the lender to a request, the borrower to new terms. The borrower
+     * taking their own request back cancels it. A plan offered: the buyer declines it, or the seller
+     * takes it back (cancelled).
+     */
     async decline(user: Actor, loanId: string, runnerId: string): Promise<void> {
         const loan = await this.loan(loanId);
-        if (loan.status !== 'requested' && loan.status !== 'countered') throw new BadRequestException(this.gone(loan));
+        if (loan.status !== 'requested' && loan.status !== 'countered' && loan.status !== 'offered') throw new BadRequestException(this.gone(loan));
         const borrowing = runnerId === loan.borrowerId;
         if (borrowing) this.borrowerOf(user, loan, runnerId);
         else await this.lenderOf(user, loan, runnerId);
-        const status = borrowing && loan.status === 'requested' ? 'cancelled' : 'declined';
+        const status = loan.status === 'offered' ? (borrowing ? 'declined' : 'cancelled') : borrowing && loan.status === 'requested' ? 'cancelled' : 'declined';
         const { count } = await this.prisma.loan.updateMany({ where: { id: loan.id, status: loan.status }, data: { status, decidedAt: new Date() } });
         if (!count) throw new BadRequestException('Someone else answered it first.');
-        if (borrowing) {
+        if (loan.kind === 'plan') {
+            if (borrowing) this.tell(loan, 'lender', `${n(loan.borrower.handle)} declined the payment plan for "${loan.note}".`, 'quiet', user.id);
+            else this.tell(loan, 'borrower', `The payment plan offered to ${n(loan.borrower.handle)} for "${loan.note}" was taken back.`, 'quiet', user.id);
+        } else if (borrowing) {
             this.tell(loan, 'lender', status === 'cancelled' ? `${n(loan.borrower.handle)} took back their request to ${n(loan.account.name)}.` : `${n(loan.borrower.handle)} said no to ${n(loan.account.name)}'s terms.`, 'quiet', user.id);
         } else {
             this.tell(loan, 'borrower', `${n(loan.account.name)} declined ${n(loan.borrower.handle)}'s request for ${eb(loan.amount)}.`, 'bad', user.id);
@@ -219,10 +230,10 @@ export class LoansService {
             const owed = owedOf(now);
             if (input.amount > owed) throw new BadRequestException(`${loan.borrower.handle} owes ${eb(owed)}.`);
             const who = { runnerId: loan.borrowerId, byName: loan.borrower.handle, byUserId: user.id };
-            await this.bank.debit(tx, from.id, input.amount, { kind: 'repayment', note: `Paying back ${now.account.name}'s loan`, ...who });
+            await this.bank.debit(tx, from.id, input.amount, { kind: 'repayment', note: now.kind === 'plan' ? `Payment plan: ${now.note}` : `Paying back ${now.account.name}'s loan`, ...who });
             let to: string | null = null;
             if (!now.account.closedAt) {
-                await tx.bankEntry.create({ data: { accountId: now.accountId, amount: input.amount, kind: 'repayment', note: `${loan.borrower.handle} paying back their loan`, ...who } });
+                await tx.bankEntry.create({ data: { accountId: now.accountId, amount: input.amount, kind: 'repayment', note: now.kind === 'plan' ? `${loan.borrower.handle}'s payment plan: ${now.note}` : `${loan.borrower.handle} paying back their loan`, ...who } });
                 to = now.account.name;
             } else {
                 // Closed since: to the primary of the holder who agreed it, as long as they still bank
@@ -261,6 +272,146 @@ export class LoansService {
         await this.refresh(loan.accountId, [user.id]);
     }
 
+    // Payment plans
+
+    /**
+     * A seller offers a buyer a payment plan: paying for something over time, into an account the
+     * seller holds. Nothing moves until the buyer agrees, and then only the deposit.
+     */
+    async offerPlan(user: Actor, input: PlanOfferInput): Promise<void> {
+        const holder = await this.prisma.bankHolder.findUnique({ where: { accountId_runnerId: { accountId: input.accountId, runnerId: input.runnerId } }, include: { runner: true, account: { include: { holders: true } } } });
+        if (!holder || holder.account.closedAt) throw new NotFoundException('No such account.');
+        if (!user.isAdmin && holder.runner.ownerId !== user.id) throw new ForbiddenException();
+        if (holder.runner.status !== 'active') throw new BadRequestException(`${holder.runner.handle} is ${holder.runner.status}.`);
+        const buyer = await this.prisma.runner.findUnique({ where: { id: input.buyerId } });
+        if (!buyer || buyer.status !== 'active') throw new BadRequestException('Pick an active runner to sell to.');
+        if (holder.account.holders.some((h) => h.runnerId === buyer.id)) throw new BadRequestException(`${buyer.handle} holds ${holder.account.name} too.`);
+        if (!(await this.bank.banks(buyer.id))) throw new BadRequestException(`${buyer.handle} needs a bank account to pay on a plan.`);
+        const loan = await this.prisma.loan.create({
+            data: {
+                kind: 'plan',
+                status: 'offered',
+                accountId: input.accountId,
+                borrowerId: buyer.id,
+                lenderRunnerId: holder.runnerId,
+                amount: input.amount,
+                deposit: input.deposit,
+                fee: input.fee,
+                interest: input.interest,
+                interestStyle: input.interestStyle,
+                termMonths: input.termMonths,
+                repayment: input.repayment,
+                onDelivery: input.onDelivery,
+                note: input.note,
+            },
+            include: LOAN_INCLUDE,
+        });
+        this.tell(loan, 'borrower', `${n(holder.runner.handle)} offers ${n(buyer.handle)} a payment plan for "${loan.note}": ${planText(loan)}. Accept or decline it on the board.`, 'act', user.id);
+        await this.refresh(loan.accountId, [user.id]);
+    }
+
+    /**
+     * The buyer agrees to a plan: the deposit moves (into the seller's account, or the seller's
+     * primary if it's closed since) and it starts, or with onDelivery waits for the seller to deliver.
+     */
+    async acceptPlan(user: Actor, loanId: string, input: PlanAcceptInput): Promise<void> {
+        const loan = await this.loan(loanId);
+        this.borrowerOf(user, loan, input.runnerId);
+        if (loan.status !== 'offered') throw new BadRequestException(this.gone(loan));
+        const from = loan.deposit ? await this.bank.payingFrom(user, loan.borrowerId, input.accountId) : null;
+        if (loan.deposit && !from) throw new BadRequestException(`${loan.borrower.handle} needs a bank account to pay the deposit.`);
+        await this.prisma.$transaction(async (tx) => {
+            await this.lockLoan(tx, loan.id);
+            const now = await tx.loan.findUniqueOrThrow({ where: { id: loan.id }, include: { account: true, borrower: true } });
+            if (now.status !== 'offered') throw new BadRequestException(this.gone(now));
+            if (from) {
+                const who = { runnerId: loan.borrowerId, byName: loan.borrower.handle, byUserId: user.id };
+                await this.bank.debit(tx, from.id, loan.deposit, { kind: 'repayment', note: `Deposit: ${loan.note}`, ...who });
+                if (!now.account.closedAt) await tx.bankEntry.create({ data: { accountId: now.accountId, amount: loan.deposit, kind: 'repayment', note: `${loan.borrower.handle}'s deposit: ${loan.note}`, ...who } });
+                else if (!now.lenderRunnerId || !(await this.bank.depositPrimary(tx, now.lenderRunnerId, loan.deposit, { kind: 'repayment', note: `${loan.borrower.handle}'s deposit: ${loan.note}`, ...who })))
+                    throw new BadRequestException(`${now.account.name} is closed, so there's nowhere for the deposit to go.`);
+            }
+            if (now.onDelivery) await tx.loan.update({ where: { id: loan.id }, data: { status: 'building', decidedAt: new Date() } });
+            else await this.begin(tx, now, user);
+        });
+        const what = `${n(loan.borrower.handle)} took the payment plan for "${loan.note}"${loan.deposit ? `, ${eb(loan.deposit)} down` : ''}.`;
+        this.tell(loan, 'lender', loan.onDelivery ? `${what} It starts once you mark it delivered.` : `${what} Payments start now.`, 'good', user.id);
+        await this.refresh(loan.accountId, [user.id], from ? [from.id] : []);
+    }
+
+    /** The seller says it's delivered: the plan starts, the first payment a month from now. */
+    async deliver(user: Actor, loanId: string, runnerId: string): Promise<void> {
+        const loan = await this.loan(loanId);
+        await this.lenderOf(user, loan, runnerId);
+        if (loan.status !== 'building') throw new BadRequestException(this.gone(loan));
+        await this.prisma.$transaction(async (tx) => {
+            await this.lockLoan(tx, loan.id);
+            const now = await tx.loan.findUniqueOrThrow({ where: { id: loan.id }, include: { borrower: true } });
+            if (now.status !== 'building') throw new BadRequestException(this.gone(now));
+            await this.begin(tx, now, user, { deliveredAt: new Date() });
+        });
+        this.tell(loan, 'borrower', `Delivered: "${loan.note}". ${n(loan.borrower.handle)}'s payment plan starts now, ${eb(financed(loan))} to pay, ${termsText(loan)}.`, 'good', user.id);
+        await this.refresh(loan.accountId, [user.id]);
+    }
+
+    /**
+     * Either side calls off a plan before delivery, saying why: nothing more is owed. The seller
+     * says then how much of the deposit goes back (none keeps it); when the buyer calls it off, the
+     * seller says afterwards (refundDeposit), and until they do it's kept.
+     */
+    async callOff(user: Actor, loanId: string, input: PlanCallOffInput): Promise<void> {
+        const loan = await this.loan(loanId);
+        const buying = input.runnerId === loan.borrowerId;
+        if (buying) this.borrowerOf(user, loan, input.runnerId);
+        else await this.lenderOf(user, loan, input.runnerId);
+        if (loan.status !== 'building') throw new BadRequestException(loan.status === 'active' ? "It's delivered: it can't be called off now. The seller can forgive what's left." : this.gone(loan));
+        if (!buying && input.refund > loan.deposit) throw new BadRequestException(`The deposit was ${eb(loan.deposit)}.`);
+        const refunded = await this.prisma.$transaction(async (tx) => {
+            const { count } = await tx.loan.updateMany({ where: { id: loan.id, status: 'building' }, data: { status: 'calledOff', callOffNote: input.note, calledOffBy: buying ? 'borrower' : 'lender', decidedAt: new Date() } });
+            if (!count) throw new BadRequestException('Someone else got there first.');
+            if (buying || !loan.deposit) return null;
+            return this.refund(tx, user, loan, input.runnerId, input.refund, input.accountId);
+        });
+        const what = `The payment plan for "${loan.note}" is called off`;
+        if (buying) this.tell(loan, 'lender', `${what} by ${n(loan.borrower.handle)}: "${input.note}". Nothing more is owed.${loan.deposit ? ` Say on the board whether the ${eb(loan.deposit)} deposit goes back; until then it's kept.` : ''}`, loan.deposit ? 'act' : 'bad', user.id);
+        else this.tell(loan, 'borrower', `${what}: "${input.note}". ${n(loan.borrower.handle)} owes nothing more.${loan.deposit ? ` ${this.depositWord(loan.deposit, refunded ?? 0)}` : ''}`, 'bad', user.id);
+        await this.refresh(loan.accountId, [user.id]);
+    }
+
+    /** The seller decides on the deposit of a plan the buyer called off: how much goes back to the buyer's primary (0 keeps it). Once. */
+    async refundDeposit(user: Actor, loanId: string, input: DepositRefundInput): Promise<void> {
+        const loan = await this.loan(loanId);
+        await this.lenderOf(user, loan, input.runnerId);
+        if (loan.status !== 'calledOff' || !loan.deposit || loan.depositRefunded !== null) throw new BadRequestException('There is no deposit to decide on.');
+        if (input.amount > loan.deposit) throw new BadRequestException(`The deposit was ${eb(loan.deposit)}.`);
+        await this.prisma.$transaction(async (tx) => {
+            await this.lockLoan(tx, loan.id);
+            const now = await tx.loan.findUniqueOrThrow({ where: { id: loan.id } });
+            if (now.depositRefunded !== null) throw new BadRequestException('The deposit is decided already.');
+            await this.refund(tx, user, loan, input.runnerId, input.amount, input.accountId);
+        });
+        this.tell(loan, 'borrower', `On the called-off plan for "${loan.note}": ${this.depositWord(loan.deposit, input.amount)}`, input.amount ? 'good' : 'quiet', user.id);
+        await this.refresh(loan.accountId, [user.id]);
+    }
+
+    /** Records how much of a called-off plan's deposit goes back, and moves it: from one of the seller's accounts into the buyer's primary. */
+    private async refund(tx: Tx, user: Actor, loan: LoanRow, sellerId: string, amount: number, accountId: string | null): Promise<number> {
+        await tx.loan.update({ where: { id: loan.id }, data: { depositRefunded: amount } });
+        if (!amount) return 0;
+        const seller = loan.account.holders.find((h) => h.runnerId === sellerId)!.runner;
+        const from = await this.bank.payingFrom(user, sellerId, accountId ?? loan.accountId, tx);
+        if (!from) throw new BadRequestException('Pick which account it comes out of.');
+        const who = { runnerId: sellerId, byName: seller.handle, byUserId: user.id };
+        await this.bank.debit(tx, from.id, amount, { kind: 'repayment', note: `Deposit back to ${loan.borrower.handle}: ${loan.note}`, ...who });
+        const banked = await this.bank.depositPrimary(tx, loan.borrowerId, amount, { kind: 'repayment', note: `Deposit back: ${loan.note}`, ...who });
+        if (!banked) throw new BadRequestException(`${loan.borrower.handle} doesn't bank any more, so there's nowhere to send it.`);
+        return amount;
+    }
+
+    private depositWord(deposit: number, refunded: number) {
+        return refunded === 0 ? `The seller keeps the ${eb(deposit)} deposit.` : refunded === deposit ? `The ${eb(deposit)} deposit is back in their primary account.` : `${eb(refunded)} of the ${eb(deposit)} deposit is back in their primary account.`;
+    }
+
     // Each month and each due date
 
     /** Interest at noon on the 1st and reminders around due dates, on borrowers' clocks, so it's checked often. Waits for Discord. */
@@ -291,7 +442,7 @@ export class LoansService {
                     const { count } = await tx.loan.updateMany({ where: { id: loan.id, status: 'active', interestFor: loan.interestFor }, data: { interestFor: period } });
                     if (!count || !loan.interest || loan.borrower.status !== 'active') return;
                     const { _sum } = await tx.loanEntry.aggregate({ where: { loanId: loan.id }, _sum: { amount: true } });
-                    const add = monthlyInterest(loan, _sum.amount ?? 0);
+                    const add = monthlyInterest({ ...loan, amount: financed(loan) }, _sum.amount ?? 0);
                     if (add > 0) await tx.loanEntry.create({ data: { loanId: loan.id, kind: 'interest', amount: add, period } });
                 });
             }
@@ -326,18 +477,27 @@ export class LoansService {
         await this.bank.debit(tx, loan.accountId, loan.amount, { kind: 'loan', note: `Loan to ${loan.borrower.handle}${loan.note ? `: ${loan.note}` : ''}`, runnerId: lender?.id ?? null, byName: lender?.handle ?? user.name ?? null, byUserId: user.id });
         const banked = await this.bank.depositPrimary(tx, loan.borrowerId, loan.amount, { kind: 'loan', note: `Loan from ${loan.account.name}`, runnerId: loan.borrowerId, byName: lender?.handle ?? null, byUserId: user.id });
         if (!banked) throw new BadRequestException(`${loan.borrower.handle} needs a bank account to borrow.`);
-        await tx.loanEntry.create({ data: { loanId, kind: 'principal', amount: loan.amount, byUserId: user.id } });
+        await this.begin(tx, loan, user, { lenderRunnerId });
+    }
+
+    /**
+     * A loan or plan starts, in the caller's transaction: what's lent (a plan: its price less the
+     * deposit) is owed, with any fee on top, and the due dates and interest run from now.
+     */
+    private async begin(tx: Tx, loan: { id: string; amount: number; deposit: number; fee: number; borrower: Runner }, user: Actor, data: Prisma.LoanUncheckedUpdateInput = {}) {
+        const principal = financed(loan);
+        await tx.loanEntry.create({ data: { loanId: loan.id, kind: 'principal', amount: principal, byUserId: user.id } });
         // The fee is owed on top from the start
-        const fee = Math.round((loan.amount * loan.fee) / 100);
-        if (fee > 0) await tx.loanEntry.create({ data: { loanId, kind: 'fee', amount: fee, byUserId: user.id } });
+        const fee = Math.round((principal * loan.fee) / 100);
+        if (fee > 0) await tx.loanEntry.create({ data: { loanId: loan.id, kind: 'fee', amount: fee, byUserId: user.id } });
         const tz = (await zonesOf(tx, [loan.borrower.ownerId])).get(loan.borrower.ownerId ?? '') ?? DEFAULT_TZ;
         const now = Date.now();
-        await tx.loan.update({ where: { id: loanId }, data: { status: 'active', startedAt: new Date(now), decidedAt: new Date(now), lenderRunnerId, interestFor: periodAt(now, tz) } });
+        await tx.loan.update({ where: { id: loan.id }, data: { decidedAt: new Date(now), ...data, status: 'active', startedAt: new Date(now), interestFor: periodAt(now, tz) } });
     }
 
     private facts(loan: LoanRow, tz: string) {
         return {
-            amount: loan.amount,
+            amount: financed(loan),
             termMonths: loan.termMonths,
             repayment: loan.repayment,
             startedAt: loan.startedAt?.getTime() ?? 0,
@@ -356,6 +516,13 @@ export class LoansService {
             id: loan.id,
             status: loan.status,
             side,
+            kind: loan.kind,
+            deposit: loan.deposit,
+            onDelivery: loan.onDelivery,
+            deliveredAt: loan.deliveredAt?.getTime() ?? null,
+            callOffNote: loan.callOffNote,
+            calledOffBy: loan.calledOffBy === 'borrower' || loan.calledOffBy === 'lender' ? loan.calledOffBy : null,
+            depositRefunded: loan.depositRefunded,
             account: { id: loan.accountId, name: loan.account.name, holders: loan.account.holders.map((h) => toCard(h.runner)) },
             borrower: toCard(loan.borrower),
             amount: loan.amount,
@@ -373,7 +540,11 @@ export class LoansService {
             dueDates: st.dueDates,
             next: st.next,
             overdue: st.overdue,
-            turn: loan.status === 'requested' ? 'lender' : loan.status === 'countered' ? 'borrower' : null,
+            turn:
+                loan.status === 'requested' ? 'lender'
+                : loan.status === 'countered' || loan.status === 'offered' ? 'borrower'
+                : loan.status === 'calledOff' && loan.deposit > 0 && loan.depositRefunded === null ? 'lender'
+                : null,
             entries: loan.entries.map((e) => ({ kind: e.kind, amount: e.amount, at: e.createdAt.getTime() })),
         };
     }
@@ -429,7 +600,8 @@ export class LoansService {
         if (runnerId !== loan.borrowerId || (!user.isAdmin && loan.borrower.ownerId !== user.id)) throw new ForbiddenException(`Only ${loan.borrower.handle}'s player answers for them.`);
     }
 
-    private gone(loan: { status: string }) {
-        return `That loan is ${loan.status} now.`;
+    private gone(loan: { status: string; kind?: string }) {
+        const word: Record<string, string> = { calledOff: 'called off', building: 'waiting on delivery', cancelled: 'taken back' };
+        return `That ${loan.kind === 'plan' ? 'payment plan' : 'loan'} is ${word[loan.status] ?? loan.status} now.`;
     }
 }

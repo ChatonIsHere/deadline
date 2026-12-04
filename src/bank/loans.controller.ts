@@ -1,6 +1,14 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import {
+    depositRefundInput,
+    type DepositRefundInput,
+    planAcceptInput,
+    type PlanAcceptInput,
+    planCallOffInput,
+    type PlanCallOffInput,
+    planOfferInput,
+    type PlanOfferInput,
     loanActInput,
     type LoanActInput,
     loanCounterInput,
@@ -75,5 +83,37 @@ export class LoansController {
     @HttpCode(204)
     forgive(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(loanActInput)) body: LoanActInput) {
         return this.loans.forgive(user, id, body.runnerId);
+    }
+
+    /** A seller offers a buyer a payment plan. */
+    @Post('plans')
+    @HttpCode(204)
+    offerPlan(@CurrentUser() user: Me, @Body(new ZodPipe(planOfferInput)) body: PlanOfferInput) {
+        return this.loans.offerPlan(user, body);
+    }
+
+    /** The buyer agrees to a plan offered (no to one: decline). */
+    @Post('loans/:id/take')
+    @HttpCode(204)
+    acceptPlan(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(planAcceptInput)) body: PlanAcceptInput) {
+        return this.loans.acceptPlan(user, id, body);
+    }
+
+    @Post('loans/:id/deliver')
+    @HttpCode(204)
+    deliver(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(loanActInput)) body: LoanActInput) {
+        return this.loans.deliver(user, id, body.runnerId);
+    }
+
+    @Post('loans/:id/call-off')
+    @HttpCode(204)
+    callOff(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(planCallOffInput)) body: PlanCallOffInput) {
+        return this.loans.callOff(user, id, body);
+    }
+
+    @Post('loans/:id/deposit')
+    @HttpCode(204)
+    refundDeposit(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(depositRefundInput)) body: DepositRefundInput) {
+        return this.loans.refundDeposit(user, id, body);
     }
 }

@@ -39,11 +39,13 @@ export function useRunnerAlerts(runner: RunnerView): RunnerAlert[] {
     if (tracked && h.pending !== null) alerts.push({ key: 'humanity', tab: 'downtime', text: `This month's Humanity change (${signed(h.pending)}) to apply` });
     if (tracked && h.restore) alerts.push({ key: 'restore', tab: 'downtime', text: `Crew Morale Boost roll (${h.restore.dice}) to record` });
     for (const l of loans?.loans ?? []) {
-        if ((l.status === 'requested' || l.status === 'countered') && l.turn === l.side) {
+        if (l.kind === 'plan' && l.turn && l.turn === l.side) {
+            alerts.push({ key: `loan:${l.id}`, tab: 'bank', text: l.status === 'offered' ? `A payment plan for "${l.note}" to accept or decline` : `The deposit on ${l.borrower.handle}'s called-off plan to keep or give back` });
+        } else if ((l.status === 'requested' || l.status === 'countered') && l.turn === l.side) {
             const what = l.side === 'lender' ? (l.status === 'requested' ? `${l.borrower.handle}'s loan request` : `${l.borrower.handle}'s loan`) : 'A counter-offer on your loan request';
             alerts.push({ key: `loan:${l.id}`, tab: 'bank', text: `${what} to answer` });
         } else if (l.status === 'active' && l.overdue) {
-            alerts.push({ key: `loan:${l.id}`, tab: 'bank', text: l.side === 'borrower' ? `A loan payment to ${l.account.name} is overdue` : `${l.borrower.handle}'s loan payment is overdue` });
+            alerts.push({ key: `loan:${l.id}`, tab: 'bank', text: l.side === 'borrower' ? `A ${l.kind === 'plan' ? 'plan' : 'loan'} payment to ${l.account.name} is overdue` : `${l.borrower.handle}'s ${l.kind === 'plan' ? 'plan' : 'loan'} payment is overdue` });
         }
     }
     return alerts;

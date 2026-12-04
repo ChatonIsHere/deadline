@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, beforeEach, describe, it } from 'node:test';
 import type { LiveService } from '../live/live.service';
 import type { NotifyService } from '../discord/notify.service';
-import type { LoanPoolInput, Me } from '../shared/schemas';
+import type { LoanPoolInput, Me, PlanOfferInput } from '../shared/schemas';
 import { toSlug } from '../shared/slug';
 import { BankService } from './bank.service';
 import { LoansService } from './loans.service';
@@ -170,6 +170,86 @@ describe('LoansService', () => {
         await bank.close(admin, acct.lend, ids.a);
         assert.equal((await only('b')).status, 'declined');
         assert.deepEqual((await loans.forRunner(b, ids.b)).pools, []);
+    });
+
+    describe('payment plans', () => {
+        /** a sells b something from a's Main account: 1,000eb, 100 down, 10% a month over two months */
+        const offer = (patch: Partial<PlanOfferInput> = {}) =>
+            loans.offerPlan(a, { runnerId: ids.a, accountId: acct.a, buyerId: ids.b, amount: 1000, deposit: 100, fee: 0, interest: 10, interestStyle: 'compound', termMonths: 2, repayment: 'monthly', onDelivery: false, note: 'Custom Malorian', ...patch });
+        const plan = async () => (await loans.forRunner(admin, ids.b)).loans.find((l) => l.status !== 'cancelled' && l.status !== 'declined')!;
+
+        it("moves only the deposit when the buyer agrees, then is owed and paid back like a loan, into the seller's account", async () => {
+            await offer();
+            let p = await plan();
+            assert.deepEqual([p.kind, p.status, p.turn, p.owed, p.side], ['plan', 'offered', 'borrower', 0, 'borrower']);
+            assert.equal(await balance(acct.a), 100);
+            await assert.rejects(loans.acceptPlan(a, p.id, { runnerId: ids.a, accountId: acct.a }), /Only b's player/);
+            await loans.acceptPlan(b, p.id, { runnerId: ids.b, accountId: acct.b });
+            p = await plan();
+            assert.deepEqual([p.status, p.owed, p.deposit, p.next?.amount], ['active', 900, 100, 450]);
+            assert.equal(await balance(acct.b), 0);
+            assert.equal(await balance(acct.a), 200);
+            await bank.adjust(admin, acct.b, { amount: 500, note: 'Pay' }, ids.b);
+            await loans.repay(b, p.id, { runnerId: ids.b, accountId: acct.b, amount: 450 });
+            assert.equal(await balance(acct.a), 650);
+            assert.equal((await plan()).owed, 450);
+            // Interest is on what's left to pay, not the whole price
+            await prisma.loan.update({ where: { id: p.id }, data: { interestFor: '2000-01' } });
+            await loans.run();
+            assert.equal((await plan()).owed, 495);
+        });
+
+        it("can't be sold to a holder of the account, and is taken back or declined before it's agreed", async () => {
+            await assert.rejects(loans.offerPlan(a, { runnerId: ids.a, accountId: acct.a, buyerId: ids.a, amount: 100, deposit: 0, fee: 0, interest: 0, interestStyle: 'compound', termMonths: 1, repayment: 'end', onDelivery: false, note: 'x' }), /holds Main/);
+            await assert.rejects(loans.offerPlan(b, { runnerId: ids.a, accountId: acct.a, buyerId: ids.b, amount: 100, deposit: 0, fee: 0, interest: 0, interestStyle: 'compound', termMonths: 1, repayment: 'end', onDelivery: false, note: 'x' }), /Forbidden/);
+            await offer();
+            await loans.decline(a, (await plan()).id, ids.a);
+            assert.equal((await loans.forRunner(admin, ids.b)).loans[0].status, 'cancelled');
+            await offer();
+            await loans.decline(b, (await plan()).id, ids.b);
+            assert.deepEqual((await loans.forRunner(admin, ids.b)).loans.map((l) => l.status).sort(), ['cancelled', 'declined']);
+            assert.equal(await balance(acct.b), 100);
+        });
+
+        it('starting on delivery: nothing owed, no interest or reminders until the seller delivers', async () => {
+            await offer({ onDelivery: true });
+            await loans.acceptPlan(b, (await plan()).id, { runnerId: ids.b, accountId: acct.b });
+            let p = await plan();
+            assert.deepEqual([p.status, p.owed, p.next, p.turn], ['building', 0, null, null]);
+            told = [];
+            await loans.run(Date.now() + 90 * 86_400_000);
+            assert.deepEqual([(await plan()).entries.length, told.length], [0, 0]);
+            await assert.rejects(loans.deliver(b, p.id, ids.b), /Only Main's holders/);
+            await loans.deliver(a, p.id, ids.a);
+            p = await plan();
+            assert.deepEqual([p.status, p.owed, !!p.deliveredAt, !!p.startedAt], ['active', 900, true, true]);
+            await assert.rejects(loans.callOff(b, p.id, { runnerId: ids.b, note: 'Changed my mind', refund: 0, accountId: null }), /delivered/);
+        });
+
+        it('called off before delivery by either side: nothing more owed, and the seller keeps or gives back the deposit', async () => {
+            await offer({ onDelivery: true });
+            let p = await plan();
+            await loans.acceptPlan(b, p.id, { runnerId: ids.b, accountId: acct.b });
+            await loans.callOff(b, p.id, { runnerId: ids.b, note: 'Found one cheaper', refund: 100, accountId: null });
+            p = await plan();
+            // The buyer can't give themselves the deposit back: the seller says
+            assert.deepEqual([p.status, p.calledOffBy, p.callOffNote, p.depositRefunded, p.turn, p.owed], ['calledOff', 'borrower', 'Found one cheaper', null, 'lender', 0]);
+            assert.equal(await balance(acct.b), 0);
+            await assert.rejects(loans.refundDeposit(a, p.id, { runnerId: ids.a, amount: 150, accountId: null }), /was 100eb/);
+            await loans.refundDeposit(a, p.id, { runnerId: ids.a, amount: 60, accountId: null });
+            assert.deepEqual([await balance(acct.b), await balance(acct.a), (await plan()).depositRefunded, (await plan()).turn], [60, 140, 60, null]);
+            await assert.rejects(loans.refundDeposit(a, p.id, { runnerId: ids.a, amount: 0, accountId: null }), /no deposit to decide/);
+
+            // The seller calling it off says then; keeping it is the default
+            await prisma.loan.deleteMany();
+            await offer({ onDelivery: true, deposit: 50 });
+            p = await plan();
+            await loans.acceptPlan(b, p.id, { runnerId: ids.b, accountId: acct.b });
+            await loans.callOff(a, p.id, { runnerId: ids.a, note: "Can't get the parts", refund: 0, accountId: null });
+            p = await plan();
+            assert.deepEqual([p.status, p.calledOffBy, p.depositRefunded, p.turn], ['calledOff', 'lender', 0, null]);
+            assert.equal(await balance(acct.b), 10);
+        });
     });
 
     describe('each month', () => {

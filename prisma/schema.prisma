@@ -1478,6 +1478,12 @@ enum LoanStatus {
   active
   repaid
   forgiven
+  /// A payment plan offered by the seller; the buyer's to answer
+  offered
+  /// A payment plan agreed, waiting on delivery before it starts
+  building
+  /// A payment plan called off before delivery: nothing more owed
+  calledOff @map("called_off")
 
   @@map("loan_status")
 }
@@ -1490,6 +1496,14 @@ enum LoanEntryKind {
   fee
 
   @@map("loan_entry_kind")
+}
+
+/// loan: money lent. plan: a payment plan, paying for something over time, with no money handed over.
+enum LoanKind {
+  loan
+  plan
+
+  @@map("loan_kind")
 }
 
 /// compound: the interest a month is on everything owed. simple: on what's left of the loan itself (payments clear fees and interest first).
@@ -1528,29 +1542,40 @@ model LoanPool {
  * entries added up. Due dates fall monthly from when it started, at noon on the borrower's clock.
  */
 model Loan {
-  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  accountId      String        @map("account_id") @db.Uuid
-  borrowerId     String        @map("borrower_id") @db.Uuid
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId       String        @map("account_id") @db.Uuid
+  borrowerId      String        @map("borrower_id") @db.Uuid
   /// The lender's runner who approved or countered it, whose primary gets repayments if the account closes
-  lenderRunnerId String?       @map("lender_runner_id") @db.Uuid
-  status         LoanStatus    @default(requested)
-  amount         Int
-  interest       Int
-  interestStyle  LoanInterest  @default(compound) @map("interest_style")
-  fee            Int           @default(0)
-  termMonths     Int           @map("term_months")
-  repayment      LoanRepayment
+  lenderRunnerId  String?       @map("lender_runner_id") @db.Uuid
+  status          LoanStatus    @default(requested)
+  amount          Int
+  interest        Int
+  interestStyle   LoanInterest  @default(compound) @map("interest_style")
+  fee             Int           @default(0)
+  termMonths      Int           @map("term_months")
+  repayment       LoanRepayment
   /// What the borrower wants it for
-  note           String        @default("")
+  note            String        @default("")
   /// The lender's word with new terms
-  counterNote    String?       @map("counter_note")
-  startedAt      DateTime?     @map("started_at") @db.Timestamptz(3)
+  counterNote     String?       @map("counter_note")
+  startedAt       DateTime?     @map("started_at") @db.Timestamptz(3)
   /// The last month ("2026-12") interest was added for
-  interestFor    String?       @map("interest_for")
+  interestFor     String?       @map("interest_for")
   /// The last reminder sent: "<due number>:<stage>" (see loans.service)
-  reminded       String?
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  decidedAt      DateTime?     @map("decided_at") @db.Timestamptz(3)
+  reminded        String?
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt       DateTime?     @map("decided_at") @db.Timestamptz(3)
+  kind            LoanKind      @default(loan)
+  /// Plans: paid up front when the buyer agrees, out of what's owed (amount is the whole price)
+  deposit         Int           @default(0)
+  /// Plans: it starts (due dates, interest) only once the seller says it's delivered
+  onDelivery      Boolean       @default(false) @map("on_delivery")
+  deliveredAt     DateTime?     @map("delivered_at") @db.Timestamptz(3)
+  /// Plans called off: why, and which side
+  callOffNote     String?       @map("call_off_note")
+  calledOffBy     String?       @map("called_off_by")
+  /// Plans called off: how much of the deposit the seller gave back (0: kept it; null: not said)
+  depositRefunded Int?          @map("deposit_refunded")
 
   account  BankAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   borrower Runner      @relation("LoanBorrower", fields: [borrowerId], references: [id], onDelete: Cascade)

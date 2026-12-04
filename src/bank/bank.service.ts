@@ -504,10 +504,12 @@ export class BankService {
             await tx.bankInvite.deleteMany({ where: { accountId } });
             await tx.bankHolder.updateMany({ where: { accountId }, data: { primary: false, bills: false } });
             await tx.paySplit.deleteMany({ where: { accountId } });
-            // It stops lending; what was still being asked for is off. Loans out are still paid back, to the lender's primary
+            // It stops lending; what was still being asked for is off, and payment plans offered from it are taken back.
+            // Loans and plans out are still paid back, to the lender's primary
             await tx.loanPool.updateMany({ where: { accountId }, data: { open: false } });
-            const pending = await tx.loan.findMany({ where: { accountId, status: { in: ['requested', 'countered'] } }, select: { id: true, borrower: { select: { ownerId: true } } } });
-            await tx.loan.updateMany({ where: { id: { in: pending.map((l) => l.id) } }, data: { status: 'declined', decidedAt: new Date() } });
+            const pending = await tx.loan.findMany({ where: { accountId, status: { in: ['requested', 'countered', 'offered'] } }, select: { id: true, status: true, borrower: { select: { ownerId: true } } } });
+            await tx.loan.updateMany({ where: { id: { in: pending.filter((l) => l.status !== 'offered').map((l) => l.id) } }, data: { status: 'declined', decidedAt: new Date() } });
+            await tx.loan.updateMany({ where: { id: { in: pending.filter((l) => l.status === 'offered').map((l) => l.id) } }, data: { status: 'cancelled', decidedAt: new Date() } });
             for (const h of account.holders) await this.promote(tx, h.runnerId);
             return pending.map((l) => l.borrower.ownerId);
         });
