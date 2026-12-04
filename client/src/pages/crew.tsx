@@ -79,7 +79,31 @@ export function Crew() {
     );
 
     return (
-        <div className="space-y-5">
+        <Tabs value={tab} onValueChange={go} className="space-y-5">
+            {/* At the top of the page like a runner's tabs, pinned there however far it scrolls. Out to the
+                page's edges over a solid background, so what scrolls under it doesn't show through. */}
+            <TabsList className="sticky top-0 z-20 -mx-4 mb-0 bg-background px-4 md:-mx-8 md:px-8">
+                <TabsTrigger value="members">
+                    Members <span className="text-xs opacity-60">{crew.members.length}</span>
+                </TabsTrigger>
+                <TabsTrigger value="overview">HQ</TabsTrigger>
+                {inside && hq && (
+                    <>
+                        <TabsTrigger value="improvements">
+                            Improvements <span className="text-xs opacity-60">{hq.improvements.length}</span>
+                        </TabsTrigger>
+                        <TabsTrigger value="living">Living and vehicles</TabsTrigger>
+                        <TabsTrigger value="inventory">Inventory</TabsTrigger>
+                        {extraTabs.map((t) => (
+                            <TabsTrigger key={t.key} value={t.path}>
+                                {t.label}
+                                {t.key === 'lockup' && <span className="text-xs opacity-60"> {hq.prisoners.length}</span>}
+                            </TabsTrigger>
+                        ))}
+                        <TabsTrigger value="net">NET</TabsTrigger>
+                    </>
+                )}
+            </TabsList>
             <Live value={[crew.name, crew.tagline, crew.imageId, crew.members.length, crew.gigs.length, crew.hqIp]}>
                 <div className="cut-frame flex flex-wrap items-center gap-x-5 gap-y-3 p-5 [--cut:20px] [--frame:var(--color-accent)]">
                     {/* On the members tab, wider screens have the logo big at the top of the right-hand column instead */}
@@ -118,193 +142,170 @@ export function Crew() {
                 </div>
             </Live>
             {inside && hq && <RentWarning crew={crew} hq={hq} />}
-            <Tabs value={tab} onValueChange={go}>
-                <TabsList>
-                    <TabsTrigger value="members">
-                        Members <span className="text-xs opacity-60">{crew.members.length}</span>
-                    </TabsTrigger>
-                    <TabsTrigger value="overview">HQ</TabsTrigger>
-                    {inside && hq && (
-                        <>
-                            <TabsTrigger value="improvements">
-                                Improvements <span className="text-xs opacity-60">{hq.improvements.length}</span>
-                            </TabsTrigger>
-                            <TabsTrigger value="living">Living and vehicles</TabsTrigger>
-                            <TabsTrigger value="inventory">Inventory</TabsTrigger>
-                            {extraTabs.map((t) => (
-                                <TabsTrigger key={t.key} value={t.path}>
-                                    {t.label}
-                                    {t.key === 'lockup' && <span className="text-xs opacity-60"> {hq.prisoners.length}</span>}
-                                </TabsTrigger>
-                            ))}
-                            <TabsTrigger value="net">NET</TabsTrigger>
-                        </>
-                    )}
-                </TabsList>
 
-                <TabsContent value="members">
-                    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] 3xl:grid-cols-[minmax(0,1fr)_28rem]">
-                        <div className="space-y-6">
-                            <RoleBonuses crew={crew} />
-                            {!crew.members.length && <Say>no runners yet.</Say>}
-                            {crew.ranks.map((rank) => {
-                                const members = crew.members.filter((m) => m.rank === rank);
-                                if (!members.length) return null;
-                                return (
-                                    <section key={rank} className="@container space-y-3">
-                                        <h2 className="flex items-center gap-3 font-display text-xs tracking-widest text-accent uppercase">
-                                            <span>{rank}</span>
-                                            <span className="h-0.5 flex-1 bg-border" />
-                                        </h2>
-                                        <div className="grid grid-cols-1 gap-4 @[33rem]:grid-cols-2">
-                                            {members.map((m) => {
-                                                const leave = !canManage && m.ownerId === me.id && !isFounderRank(crew, m.rank);
-                                                return (
-                                                    <div key={liveKey(m.id, m)} className="space-y-2">
-                                                        <RunnerTile runner={m} compact />
-                                                        {(editable || leave) && (
-                                                            <div className="flex items-center justify-end gap-1">
-                                                                {editable && (
-                                                                    <>
-                                                                        <Select
-                                                                            className="w-36"
-                                                                            value={m.rank}
-                                                                            onChange={(rank) => setRank.mutate({ runnerId: m.id, rank })}
-                                                                            options={crew.ranks.map((r) => ({ value: r, label: r }))}
-                                                                        />
-                                                                        <Button variant="danger" size="icon" title="Remove from the crew" onClick={() => removeMember.mutate(m.id)}>
-                                                                            <X className="size-4" />
-                                                                        </Button>
-                                                                    </>
-                                                                )}
-                                                                {leave && (
-                                                                    <Button variant="danger" size="sm" onClick={() => removeMember.mutate(m.id)}>
-                                                                        Leave
+
+            <TabsContent value="members">
+                <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] 3xl:grid-cols-[minmax(0,1fr)_28rem]">
+                    <div className="space-y-6">
+                        <RoleBonuses crew={crew} />
+                        {!crew.members.length && <Say>no runners yet.</Say>}
+                        {crew.ranks.map((rank) => {
+                            const members = crew.members.filter((m) => m.rank === rank);
+                            if (!members.length) return null;
+                            return (
+                                <section key={rank} className="@container space-y-3">
+                                    <h2 className="flex items-center gap-3 font-display text-xs tracking-widest text-accent uppercase">
+                                        <span>{rank}</span>
+                                        <span className="h-0.5 flex-1 bg-border" />
+                                    </h2>
+                                    <div className="grid grid-cols-1 gap-4 @[33rem]:grid-cols-2">
+                                        {members.map((m) => {
+                                            const leave = !canManage && m.ownerId === me.id && !isFounderRank(crew, m.rank);
+                                            return (
+                                                <div key={liveKey(m.id, m)} className="space-y-2">
+                                                    <RunnerTile runner={m} compact />
+                                                    {(editable || leave) && (
+                                                        <div className="flex items-center justify-end gap-1">
+                                                            {editable && (
+                                                                <>
+                                                                    <Select
+                                                                        className="w-36"
+                                                                        value={m.rank}
+                                                                        onChange={(rank) => setRank.mutate({ runnerId: m.id, rank })}
+                                                                        options={crew.ranks.map((r) => ({ value: r, label: r }))}
+                                                                    />
+                                                                    <Button variant="danger" size="icon" title="Remove from the crew" onClick={() => removeMember.mutate(m.id)}>
+                                                                        <X className="size-4" />
                                                                     </Button>
-                                                                )}
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
-                                    </section>
-                                );
-                            })}
-                        </div>
+                                                                </>
+                                                            )}
+                                                            {leave && (
+                                                                <Button variant="danger" size="sm" onClick={() => removeMember.mutate(m.id)}>
+                                                                    Leave
+                                                                </Button>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </section>
+                            );
+                        })}
+                    </div>
 
-                        <div className="space-y-5">
-                            {/* As big as the column allows. Phones have it in the header instead. */}
-                            {crew.imageId ? (
-                                <Live value={crew.imageId}>
-                                    <RunnerAvatar runner={{ handle: crew.name, imageId: crew.imageId }} framed className="h-auto w-full max-lg:hidden" />
-                                </Live>
-                            ) : (
-                                <span className="cut grid aspect-square w-full place-items-center bg-muted [--cut:20px] max-lg:hidden">
-                                    <Icon name="crew" className="size-1/3" />
-                                </span>
-                            )}
-                            <GigList title="Crew gigs" gigs={crew.gigs} empty="none of the crew has been on a gig yet." />
+                    <div className="space-y-5">
+                        {/* As big as the column allows. Phones have it in the header instead. */}
+                        {crew.imageId ? (
+                            <Live value={crew.imageId}>
+                                <RunnerAvatar runner={{ handle: crew.name, imageId: crew.imageId }} framed className="h-auto w-full max-lg:hidden" />
+                            </Live>
+                        ) : (
+                            <span className="cut grid aspect-square w-full place-items-center bg-muted [--cut:20px] max-lg:hidden">
+                                <Icon name="crew" className="size-1/3" />
+                            </span>
+                        )}
+                        <GigList title="Crew gigs" gigs={crew.gigs} empty="none of the crew has been on a gig yet." />
 
-                            <Card className="space-y-3">
-                                <CardTitle help="runners and fixers the crew knows and trusts, without them being in it. founders can invite an ally to join.">Allies</CardTitle>
-                                {!crew.allies.length && <Say>no allies on file.</Say>}
-                                <ul className="space-y-1">
-                                    {crew.allies.map((a) => {
-                                        const invited = crew.invites.some((i) => i.id === a.id);
-                                        return (
-                                            <RunnerRow key={liveKey(a.id, a)} runner={a}>
-                                                {editable && a.ownerId && (
-                                                    <Button variant="outline" size="sm" disabled={invited || invite.isPending} onClick={() => invite.mutate(a.id)}>
-                                                        {invited ? 'Invited' : 'Invite to crew'}
-                                                    </Button>
-                                                )}
-                                                {(editable || a.ownerId === me.id) && (
-                                                    <Button variant="ghost" size="icon" title="Remove" onClick={() => removeAlly.mutate(a.id)}>
+                        <Card className="space-y-3">
+                            <CardTitle help="runners and fixers the crew knows and trusts, without them being in it. founders can invite an ally to join.">Allies</CardTitle>
+                            {!crew.allies.length && <Say>no allies on file.</Say>}
+                            <ul className="space-y-1">
+                                {crew.allies.map((a) => {
+                                    const invited = crew.invites.some((i) => i.id === a.id);
+                                    return (
+                                        <RunnerRow key={liveKey(a.id, a)} runner={a}>
+                                            {editable && a.ownerId && (
+                                                <Button variant="outline" size="sm" disabled={invited || invite.isPending} onClick={() => invite.mutate(a.id)}>
+                                                    {invited ? 'Invited' : 'Invite to crew'}
+                                                </Button>
+                                            )}
+                                            {(editable || a.ownerId === me.id) && (
+                                                <Button variant="ghost" size="icon" title="Remove" onClick={() => removeAlly.mutate(a.id)}>
+                                                    <X className="size-4" />
+                                                </Button>
+                                            )}
+                                        </RunnerRow>
+                                    );
+                                })}
+                            </ul>
+                            {editable && <AddAlly crew={crew} />}
+                        </Card>
+
+                        {editable && (
+                            <>
+                                <Card className="space-y-3">
+                                    <CardTitle>Invite a runner</CardTitle>
+                                    <InviteRunner crew={crew} isAdmin={me.isAdmin} onInvite={(runnerId) => invite.mutate(runnerId)} />
+                                </Card>
+                                {crew.invites.length > 0 && (
+                                    <Card className="space-y-3">
+                                        <CardTitle>Waiting on an answer</CardTitle>
+                                        <ul className="space-y-1">
+                                            {crew.invites.map((r) => (
+                                                <RunnerRow key={liveKey(r.id, r)} runner={r}>
+                                                    <Button variant="ghost" size="icon" title="Cancel invite" onClick={() => cancelInvite.mutate(r.id)}>
                                                         <X className="size-4" />
                                                     </Button>
-                                                )}
-                                            </RunnerRow>
-                                        );
-                                    })}
-                                </ul>
-                                {editable && <AddAlly crew={crew} />}
-                            </Card>
-
-                            {editable && (
-                                <>
-                                    <Card className="space-y-3">
-                                        <CardTitle>Invite a runner</CardTitle>
-                                        <InviteRunner crew={crew} isAdmin={me.isAdmin} onInvite={(runnerId) => invite.mutate(runnerId)} />
+                                                </RunnerRow>
+                                            ))}
+                                        </ul>
                                     </Card>
-                                    {crew.invites.length > 0 && (
-                                        <Card className="space-y-3">
-                                            <CardTitle>Waiting on an answer</CardTitle>
-                                            <ul className="space-y-1">
-                                                {crew.invites.map((r) => (
-                                                    <RunnerRow key={liveKey(r.id, r)} runner={r}>
-                                                        <Button variant="ghost" size="icon" title="Cancel invite" onClick={() => cancelInvite.mutate(r.id)}>
-                                                            <X className="size-4" />
-                                                        </Button>
-                                                    </RunnerRow>
-                                                ))}
-                                            </ul>
-                                        </Card>
-                                    )}
-                                    <EditCrew key={crew.ranks.join()} crew={crew} />
-                                    <ConfirmButton
-                                        label="Disband crew"
-                                        title={`Disband ${crew.name}?`}
-                                        description="Gig slots reserved for this crew open up to anyone."
-                                        onConfirm={() => remove.mutate()}
-                                    />
-                                </>
-                            )}
+                                )}
+                                <EditCrew key={crew.ranks.join()} crew={crew} />
+                                <ConfirmButton
+                                    label="Disband crew"
+                                    title={`Disband ${crew.name}?`}
+                                    description="Gig slots reserved for this crew open up to anyone."
+                                    onConfirm={() => remove.mutate()}
+                                />
+                            </>
+                        )}
+                    </div>
+                </div>
+            </TabsContent>
+
+            <TabsContent value="overview" className="space-y-5">
+                {!inside ? (
+                    ipCard()
+                ) : !hq ? (
+                    <Loading>opening the door...</Loading>
+                ) : (
+                    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                        <HqRecord crew={crew} hq={hq} />
+                        <div className="space-y-5">
+                            <FundCard crew={crew} hq={hq} />
+                            <CrewMoneyCard crew={crew} hq={hq} />
+                            <RentCard hq={hq} />
+                            {ipCard(true)}
                         </div>
                     </div>
-                </TabsContent>
-
-                <TabsContent value="overview" className="space-y-5">
-                    {!inside ? (
-                        ipCard()
-                    ) : !hq ? (
-                        <Loading>opening the door...</Loading>
-                    ) : (
-                        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                            <HqRecord crew={crew} hq={hq} />
-                            <div className="space-y-5">
-                                <FundCard crew={crew} hq={hq} />
-                                <CrewMoneyCard crew={crew} hq={hq} />
-                                <RentCard hq={hq} />
-                                {ipCard(true)}
-                            </div>
-                        </div>
-                    )}
-                </TabsContent>
-                {inside && hq && (
-                    <>
-                        <TabsContent value="improvements">
-                            <Improvements crew={crew} hq={hq} />
-                        </TabsContent>
-                        <TabsContent value="living" className="grid items-start gap-5 lg:grid-cols-2">
-                            <Homes crew={crew} hq={hq} />
-                            <Vehicles crew={crew} hq={hq} />
-                        </TabsContent>
-                        <TabsContent value="inventory">
-                            <CrewInventory crew={crew} />
-                        </TabsContent>
-                        {extraTabs.map((t) => (
-                            <TabsContent key={t.key} value={t.path}>
-                                <ImprovementTab crew={crew} hq={hq} tab={t.key} />
-                            </TabsContent>
-                        ))}
-                        <TabsContent value="net">
-                            <NetList crew={crew} hq={hq} />
-                        </TabsContent>
-                    </>
                 )}
-            </Tabs>
-        </div>
+            </TabsContent>
+            {inside && hq && (
+                <>
+                    <TabsContent value="improvements">
+                        <Improvements crew={crew} hq={hq} />
+                    </TabsContent>
+                    <TabsContent value="living" className="grid items-start gap-5 lg:grid-cols-2">
+                        <Homes crew={crew} hq={hq} />
+                        <Vehicles crew={crew} hq={hq} />
+                    </TabsContent>
+                    <TabsContent value="inventory">
+                        <CrewInventory crew={crew} />
+                    </TabsContent>
+                    {extraTabs.map((t) => (
+                        <TabsContent key={t.key} value={t.path}>
+                            <ImprovementTab crew={crew} hq={hq} tab={t.key} />
+                        </TabsContent>
+                    ))}
+                    <TabsContent value="net">
+                        <NetList crew={crew} hq={hq} />
+                    </TabsContent>
+                </>
+            )}
+        </Tabs>
     );
 }
 
