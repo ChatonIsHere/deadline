@@ -247,7 +247,8 @@ describe('DowntimeService', () => {
     });
 
     describe('humanity', () => {
-        const hview = async (id: string) => downtime.humanityView(await prisma.runner.findUniqueOrThrow({ where: { id } }), DEC);
+        // The card's view, with the whole history in place of its latest three
+        const hview = async (id: string) => ({ ...(await downtime.humanityView(await prisma.runner.findUniqueOrThrow({ where: { id } }), DEC)), entries: await downtime.humanityHistory(admin, id) });
         // Entries made in the same millisecond have no set order
         const kinds = (entries: { kind: string; amount: number; note: string | null }[]) => entries.map((e) => [e.kind, e.amount, e.note].join(' ')).sort();
 
@@ -314,6 +315,12 @@ describe('DowntimeService', () => {
             await downtime.changeHumanity(admin, r.id, { amount: 70, note: 'Therapy' }, DEC);
             const v = await hview(r.id);
             assert.deepEqual([v.current, kinds(v.entries)], [50, ['change -40 Full borg', 'change 50 Therapy', 'set 0 Set to 40 of 50 (original 50)']]);
+            // The card has the latest three, and says when there are more in the history
+            const card = () => prisma.runner.findUniqueOrThrow({ where: { id: r.id } }).then((row) => downtime.humanityView(row, DEC));
+            assert.deepEqual([(await card()).entries.length, (await card()).more], [3, false]);
+            await downtime.changeHumanity(a, r.id, { amount: -1, note: 'Bad night' }, DEC);
+            assert.deepEqual([(await card()).entries.length, (await card()).more, (await hview(r.id)).entries.length], [3, true, 4]);
+            await assert.rejects(downtime.humanityHistory(person('b'), r.id));
         });
 
         it('counts cyberware, 2 off the maximum a piece: Humanity Loss off Humanity going in, the maximum back coming out', async () => {

@@ -8,6 +8,9 @@ import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 
 const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
+/** A place's or lifestyle's numbers, for its line in the dropdown */
+const details = (n: { dtMonth: number; dtGig: number; humanity: number }, cost: string, extra: (string | false)[] = []) =>
+    [`${n.dtMonth} DT a month`, `${n.dtGig} a gig`, cost, `humanity ${signed(n.humanity)}`, ...extra].filter(Boolean).join(' · ');
 
 type Choice = Omit<LivingChoice, 'crewHome'> & { crewHomeId: string | null };
 
@@ -81,9 +84,17 @@ export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT
                         onChange={pickLiving}
                         options={[
                             { value: '', label: 'Not set' },
-                            ...claimable.map((h) => ({ value: `${CREW_LIVING}:${h.id}`, label: h.label, hint: `owned · ${h.taken + (h.id === value.crewHomeId ? 1 : 0)}/${h.occupants}` })),
-                            ...LIVING.map((l) => ({ value: l.key, label: l.label, hint: `${l.dtMonth} DT · ${eb(l.rent)}` })),
-                            { value: CUSTOM_LIVING, label: 'Custom', hint: 'shared or owned' },
+                            ...claimable.map((h) => {
+                                const place = LIVING.find((l) => l.key === h.living);
+                                const beds = `${h.taken + (h.id === value.crewHomeId ? 1 : 0)} of ${h.occupants} beds taken`;
+                                return { value: `${CREW_LIVING}:${h.id}`, label: h.label, hint: 'crew', detail: place ? details(place, 'no rent', [beds]) : beds };
+                            }),
+                            ...LIVING.map((l) => ({
+                                value: l.key,
+                                label: l.label,
+                                detail: details(l, l.rent ? `${eb(lessPercent(l.rent, discount.rent))} rent` : 'no rent', [!!l.parking && `${l.parking} parking`]),
+                            })),
+                            { value: CUSTOM_LIVING, label: 'Custom', detail: 'a shared or owned place: set its numbers' },
                         ]}
                     />
                 </div>
@@ -93,7 +104,7 @@ export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT
                         id="lifestyle"
                         value={value.lifestyle ?? ''}
                         onChange={(lifestyle) => onChange({ lifestyle: lifestyle || null })}
-                        options={[{ value: '', label: 'Not set' }, ...LIFESTYLES.map((l) => ({ value: l.key, label: l.label, hint: `${l.dtMonth} DT · ${eb(l.cost)}` }))]}
+                        options={[{ value: '', label: 'Not set' }, ...LIFESTYLES.map((l) => ({ value: l.key, label: l.label, detail: details(l, `${eb(lessPercent(l.cost, discount.lifestyle))} a month`) }))]}
                     />
                 </div>
             </div>

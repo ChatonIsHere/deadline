@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NetSummary, NetView } from '@shared/net';
-import type { GifResults, DowntimeMonthView, BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, RunnerLoansView, WillView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
+import type { GifResults, DowntimeMonthView, HumanityView, BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, RunnerLoansView, WillView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
 import { toast } from 'sonner';
 import { forgetSavedData, markOffline, markOnline, waitForLink } from '@/lib/offline';
@@ -215,6 +215,9 @@ export const useRunnerLoans = (runnerId: string | undefined) => useQuery({ query
 export const useRunnerWill = (runnerId: string | undefined, enabled = true) => useQuery({ queryKey: ['bank', runnerId, 'will'], queryFn: () => api<WillView>(`/api/bank/runners/${runnerId}/will`), enabled: enabled && !!runnerId });
 /** Admins: money sent to an NPC fixer. */
 /** An earlier month of a runner's downtime, when one is picked. Their player and admins. */
+/** Every change to a runner's Humanity, newest first. Under the runner, so it follows changes to it. */
+export const useHumanityHistory = (runnerId: string) =>
+    useQuery({ queryKey: ['runners', runnerId, 'humanity'], queryFn: () => api<HumanityView['entries']>(`/api/runners/${runnerId}/humanity/history`) });
 export const useDowntimeMonth = (runnerId: string, month: string | null) =>
     useQuery({ queryKey: ['runners', runnerId, 'downtime', month], queryFn: () => api<DowntimeMonthView>(`/api/runners/${runnerId}/downtime/months/${month}`), enabled: !!month });
 

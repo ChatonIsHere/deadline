@@ -3,7 +3,7 @@ import type { Runner } from '@prisma/client';
 import { rankMap, stringList } from '../prisma/json';
 import { type Db, PrismaService, type Tx } from '../prisma/prisma.service';
 import { roleCost } from '../shared/ip';
-import type { IpSetInput, IpSpendInput, IpView, Me } from '../shared/schemas';
+import { CORE_ROLES, FIXER_ROLE, type IpSetInput, type IpSpendInput, type IpView, type Me } from '../shared/schemas';
 
 type Actor = Pick<Me, 'id' | 'isAdmin'>;
 
@@ -58,7 +58,9 @@ export class ImprovementService {
     /**
      * Spending: never more than they have. Raising a role's rank, to any rank above, costs 60 × the
      * new rank, and the rank goes up. A role with no rank set yet (runners from before ranks) can
-     * have any rank bought outright, for the same: the cost is the rank's alone.
+     * have any rank bought outright, for the same: the cost is the rank's alone. So can a role they
+     * don't have yet (one of the board's roles, not Fixer, which comes with a fixer profile), which
+     * they then have.
      */
     async spend(user: Actor, runnerId: string, input: IpSpendInput) {
         await this.prisma.$transaction(async (tx) => {
@@ -70,8 +72,16 @@ export class ImprovementService {
                 await tx.ipEntry.create({ data: { runnerId, amount: -input.amount, kind: 'spend', note: input.note, createdBy: user.id } });
                 return;
             }
-            const roles = [runner.role, ...stringList(runner.extraRoles)];
-            if (!roles.includes(input.role)) throw new BadRequestException(`${runner.handle} isn't a ${input.role}.`);
+            const extraRoles = stringList(runner.extraRoles);
+            const roles = [runner.role, ...extraRoles];
+            const added = !roles.includes(input.role);
+            if (added) {
+                const settings = await tx.settings.findUnique({ where: { id: 1 }, select: { runnerRoles: true } });
+                const board = settings ? stringList(settings.runnerRoles) : CORE_ROLES;
+                if (!board.includes(input.role)) throw new BadRequestException(`${input.role} isn't one of the board's roles.`);
+                if (input.role === FIXER_ROLE) throw new BadRequestException('Fixer comes with a fixer profile: add it on their edit page.');
+                if (roles.length >= 10) throw new BadRequestException(`${runner.handle} has 10 roles already.`);
+            }
             const ranks = rankMap(runner.roleRanks);
             const rank = ranks[input.role];
             if (!rank && !input.rank) throw new BadRequestException(`Pick the ${input.role} rank to buy.`);
@@ -80,8 +90,8 @@ export class ImprovementService {
             if (rank && to <= rank) throw new BadRequestException(`${runner.handle} is ${input.role} ${rank} already.`);
             const cost = roleCost(to);
             if (cost > runner.ip) throw new BadRequestException(`${input.role} ${to} costs ${cost} IP. ${runner.handle} has ${runner.ip}.`);
-            await tx.runner.update({ where: { id: runnerId }, data: { ip: runner.ip - cost, roleRanks: { ...ranks, [input.role]: to } } });
-            await tx.ipEntry.create({ data: { runnerId, amount: -cost, kind: 'role', note: rank ? `${input.role} ${rank} → ${to}` : `${input.role} ${to}, bought outright`, createdBy: user.id } });
+            await tx.runner.update({ where: { id: runnerId }, data: { ip: runner.ip - cost, roleRanks: { ...ranks, [input.role]: to }, ...(added && { extraRoles: [...extraRoles, input.role] }) } });
+            await tx.ipEntry.create({ data: { runnerId, amount: -cost, kind: 'role', note: rank ? `${input.role} ${rank} → ${to}` : added ? `${input.role} ${to}, a new role` : `${input.role} ${to}, bought outright`, createdBy: user.id } });
         });
     }
 

@@ -52,7 +52,7 @@ describe('ImprovementService', () => {
         assert.deepEqual(await now(), { ip: 100, earned: 400, ranks: { Solo: 5 } });
         await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Solo' }), /Solo 6 costs 360 IP. Ace has 100/);
         await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Medtech' }), /Pick the Medtech rank/);
-        await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Netrunner' }), /isn't a Netrunner/);
+        await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Netrunner' }), /Pick the Netrunner rank/);
         await prisma.runner.update({ where: { id: runnerId }, data: { roleRanks: { Solo: 10 }, ip: 1000, ipEarned: 1000 } });
         await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Solo' }), /Solo 10 already/);
         const view = await ipView(prisma, await prisma.runner.findUniqueOrThrow({ where: { id: runnerId } }));
@@ -67,6 +67,17 @@ describe('ImprovementService', () => {
         await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Solo', rank: 6 }), /Solo 6 already/);
         await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Solo', rank: 3 }), /Solo 6 already/);
         await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Solo', rank: 8 }), /Solo 8 costs 480 IP. Ace has 400/);
+    });
+
+    it('buys a new role outright at any rank, not Fixer and not one the board lacks', async () => {
+        await ip.set(a, runnerId, { current: 1000 });
+        await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Fixer', rank: 2 }), /fixer profile/);
+        await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Wizard', rank: 2 }), /isn't one of the board's roles/);
+        await ip.spend(a, runnerId, { kind: 'role', role: 'Netrunner', rank: 10 });
+        const row = await prisma.runner.findUniqueOrThrow({ where: { id: runnerId } });
+        assert.deepEqual([row.ip, row.extraRoles, row.roleRanks], [400, ['Medtech', 'Netrunner'], { Solo: 4, Netrunner: 10 }]);
+        const view = await ipView(prisma, row);
+        assert.deepEqual(view.entries[0], { ...view.entries[0], kind: 'role', amount: -600, note: 'Netrunner 10, a new role' });
     });
 
     it('buys any rank outright for a role with no rank yet', async () => {

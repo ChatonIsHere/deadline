@@ -28,7 +28,7 @@ export function EbMark({ className }: { className?: string }) {
         </>
     );
     return (
-        <svg viewBox="0 0 128 128" fill="none" strokeLinecap="square" strokeLinejoin="miter" aria-hidden className={cn('inline-block size-4 shrink-0 align-[-3px]', className)}>
+        <svg viewBox="0 0 128 128" fill="none" strokeLinecap="square" strokeLinejoin="miter" aria-hidden className={cn('inline-block size-4 shrink-0 align-[-3px] text-primary', className)}>
             <g opacity="0.75" transform="translate(-5 4)" stroke="#ff2a6d">
                 {glyph}
             </g>
@@ -49,14 +49,15 @@ export function Money({ amount, className, roll }: { amount: number; className?:
 }
 
 /**
- * An amount in a line of text: the eb symbol and the number, in the money font, keeping the
- * colour around it (green for money in, red for out...). `signed`: a + or − in front.
+ * An amount in a line of text: the eb symbol and the number, in the money font. The number keeps
+ * the colour around it (green for money in, red for out...); the symbol is yellow, or red with a
+ * negative amount. `signed`: a + or − in front.
  */
 export function Eb({ amount, signed, className }: { amount: number; signed?: boolean; className?: string }) {
     return (
         <span className={cn('inline-flex items-baseline gap-0.5 font-semibold whitespace-nowrap tabular-nums', className)}>
             {signed && amount !== 0 && (amount > 0 ? '+' : '−')}
-            <EbMark className="size-[1em] self-center" />
+            <EbMark className={cn('size-[1em] self-center', amount < 0 && 'text-current')} />
             {(signed ? Math.abs(amount) : amount).toLocaleString('en-GB')}
         </span>
     );

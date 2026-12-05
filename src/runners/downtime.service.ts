@@ -433,8 +433,8 @@ export class DowntimeService {
     async humanityView(r: Runner, now = Date.now()): Promise<HumanityView> {
         const month = await this.period(this.prisma, r.ownerId!, now);
         const monthly = await this.prisma.downtimeEntry.findFirst({ where: { runnerId: r.id, month, kind: 'monthly' } });
-        // Cyberware going in and out isn't history: the card shows how many pieces there are now
-        const entries = await this.prisma.humanityEntry.findMany({ where: { runnerId: r.id, kind: { not: 'cyberware' } }, orderBy: { createdAt: 'desc' }, take: 15 });
+        // The latest three; the rest are in the history (humanityHistory)
+        const entries = await this.prisma.humanityEntry.findMany({ where: { runnerId: r.id, kind: { not: 'cyberware' } }, orderBy: { createdAt: 'desc' }, take: 4 });
         const choice = choiceOf(r, perksFor(await perksOf(this.prisma, [r]), r.id).crewHome);
         const dice = monthly?.restoreDice ?? null;
         return {
@@ -446,8 +446,20 @@ export class DowntimeService {
             restore: dice && monthly?.restore === null ? { dice, max: restoreMax(dice) } : null,
             restored: monthly?.restore ?? null,
             pending: r.humanity !== null && monthly && !monthly.note && monthly.humanity && !(await this.prisma.humanityEntry.count({ where: { runnerId: r.id, month, kind: 'monthly' } })) ? monthly.humanity : null,
-            entries: entries.map((e) => ({ id: e.id, amount: e.amount, kind: e.kind, note: e.note, at: e.createdAt.getTime() })),
+            entries: entries.slice(0, 3).map(humanityEntryView),
+            more: entries.length > 3,
         };
+    }
+
+    /** Every change to their Humanity, newest first, for the history window. Their player or an admin. */
+    async humanityHistory(user: Pick<Me, 'id' | 'isAdmin'>, runnerId: string): Promise<HumanityView['entries']> {
+        const runner = await this.prisma.runner.findUnique({ where: { id: runnerId }, select: { ownerId: true } });
+        if (!runner) throw new NotFoundException('No such runner.');
+        if (!runner.ownerId) throw new BadRequestException('NPCs have no Humanity.');
+        if (!user.isAdmin && runner.ownerId !== user.id) throw new ForbiddenException();
+        // Cyberware going in and out isn't history: the card shows how many pieces there are now
+        const entries = await this.prisma.humanityEntry.findMany({ where: { runnerId, kind: { not: 'cyberware' } }, orderBy: { createdAt: 'desc' }, take: 500 });
+        return entries.map(humanityEntryView);
     }
 
     /**
@@ -564,3 +576,12 @@ export class DowntimeService {
         });
     }
 }
+
+/** A change to a runner's Humanity, as the card and its history show it. Cyberware lines are left out before this. */
+const humanityEntryView = (e: { id: string; amount: number; kind: string; note: string | null; createdAt: Date }): HumanityView['entries'][number] => ({
+    id: e.id,
+    amount: e.amount,
+    kind: e.kind as HumanityView['entries'][number]['kind'],
+    note: e.note,
+    at: e.createdAt.getTime(),
+});

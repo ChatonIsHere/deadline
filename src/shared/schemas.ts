@@ -738,8 +738,10 @@ export interface HumanityView {
     base: number | null;
     /** Pieces of cyberware in them (the character sheet has the list) */
     cyberware: number;
-    /** The latest changes, newest first */
+    /** The latest three changes, newest first */
     entries: { id: string; amount: number; kind: 'monthly' | 'crew' | 'change' | 'set' | 'cyberware'; note: string | null; at: number }[];
+    /** There are older ones, in the history (GET /api/runners/:id/humanity/history) */
+    more: boolean;
 }
 
 export interface Review {

@@ -156,6 +156,12 @@ export class RunnersController {
         return this.downtime.dismissMonthHumanity(user, id);
     }
 
+    /** Every change to their Humanity, newest first. Their player or an admin. */
+    @Get('runners/:id/humanity/history')
+    humanityHistory(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
+        return this.downtime.humanityHistory(user, id);
+    }
+
     /** What this month's crew Morale Boost roll came to. */
     @Post('runners/:id/humanity/restore')
     @HttpCode(204)

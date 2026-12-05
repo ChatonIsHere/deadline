@@ -8,6 +8,8 @@ export interface SelectOption {
     label: string;
     /** Shown on the right, muted. */
     hint?: string;
+    /** A second line under the label, muted: the dropdown widens past the field for it. */
+    detail?: string;
     /** A colour swatch, e.g. a Discord role colour. */
     color?: string;
 }
@@ -41,6 +43,7 @@ export function Select({
     className?: string;
 }) {
     const hasEmpty = options.some((o) => o.value === '');
+    const detailed = options.some((o) => o.detail);
     return (
         <S.Root value={value === '' && !hasEmpty ? '' : toItem(value)} onValueChange={(v) => onChange(v === NONE ? '' : v)} disabled={disabled}>
             <S.Trigger id={id} className={cn(fieldClass, 'flex h-9 cursor-pointer items-center justify-between gap-2 text-left disabled:cursor-default disabled:opacity-60', className)}>
@@ -52,13 +55,21 @@ export function Select({
                 </S.Icon>
             </S.Trigger>
             <S.Portal>
-                <S.Content position="popper" sideOffset={4} className="z-50 w-(--radix-select-trigger-width)">
+                <S.Content position="popper" sideOffset={4} collisionPadding={8} className={cn('z-50', detailed ? 'w-max max-w-[min(38rem,calc(100vw-1rem))] min-w-(--radix-select-trigger-width)' : 'w-(--radix-select-trigger-width)')}>
                     <div className={panelClass}>
-                        <S.Viewport className="max-h-72">
+                        {/* Ten single-line options before it scrolls */}
+                        <S.Viewport className="max-h-[min(20.5rem,var(--radix-select-content-available-height))]">
                             {options.map((o) => (
                                 <S.Item key={o.value} value={toItem(o.value)} className={cn(optionClass, 'data-[state=checked]:font-bold data-[state=checked]:text-primary')}>
                                     {o.color && <span className="size-2.5 shrink-0" style={{ background: o.color }} />}
-                                    <S.ItemText>{o.label}</S.ItemText>
+                                    {o.detail ? (
+                                        <span className="min-w-0 py-0.5">
+                                            <S.ItemText>{o.label}</S.ItemText>
+                                            <span className="block text-xs text-muted-foreground group-data-highlighted:text-primary-foreground/70 group-aria-selected:text-primary-foreground/70">{o.detail}</span>
+                                        </span>
+                                    ) : (
+                                        <S.ItemText>{o.label}</S.ItemText>
+                                    )}
                                     {o.hint && <span className="ml-auto text-xs tracking-wider text-muted-foreground uppercase group-data-highlighted:text-primary-foreground/70">{o.hint}</span>}
                                 </S.Item>
                             ))}

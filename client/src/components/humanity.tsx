@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label, stepButtonClass } from '@/components/ui/input';
-import { api, useAction } from '@/lib/api';
+import { api, useAction, useHumanityHistory } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
@@ -26,10 +26,9 @@ const KIND_LABEL: Record<HumanityView['entries'][number]['kind'], string> = { mo
  * Morale Boost roll to record, and changes recorded by hand. Only their player and admins get it.
  */
 export function HumanityCard({ runner }: { runner: RunnerView }) {
-    const tz = useTimeZone();
     const h = runner.humanity;
     // Correcting it, or recording a change, in a window so the card doesn't change shape
-    const [panel, setPanel] = useState<'correct' | 'change' | null>(null);
+    const [panel, setPanel] = useState<'correct' | 'change' | 'log' | null>(null);
     if (!h) return null;
     const url = `/api/runners/${runner.id}/humanity`;
     const tracked = h.current !== null && h.max !== null;
@@ -59,7 +58,7 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
             ) : (
                 // Thirds: Humanity now of its maximum, the cyberware count, and the EMP it leaves. Each
                 // has the same number row and label row, so the three numbers sit on one line.
-                <div className="grid grid-cols-[1fr_auto_1fr] divide-x divide-border py-2 text-center">
+                <div className="grid grid-cols-[1fr_auto_1fr] py-2 text-center">
                     <div className={third}>
                         <span className={cn(bigNumber, 'text-primary')}>{h.current}</span>
                         <span className={underNumber}>out of {h.max}</span>
@@ -90,23 +89,57 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
             {tracked && h.restore && <RestoreForm url={url} dice={h.restore.dice} max={h.restore.max} />}
             {h.restored !== null && <p className="text-sm">This month's crew Morale Boost roll: {h.restored}.</p>}
 
+            {/* The latest three; the whole history in a window */}
             {h.entries.length > 0 && (
-                <ul className="space-y-2 border-t border-border pt-3">
-                    {h.entries.map((e) => (
-                        <li key={e.id} className="flex items-start gap-3 text-sm">
-                            <span className={cn('w-10 shrink-0 text-right font-display', e.amount < 0 ? 'text-destructive' : 'text-primary')}>{signed(e.amount)}</span>
-                            <span className="min-w-0 flex-1">
-                                <span className="break-words">{e.note ?? KIND_LABEL[e.kind]}</span>
-                                <span className="block text-xs text-muted-foreground">
-                                    {KIND_LABEL[e.kind]} · {new Date(e.at).toLocaleDateString('en-GB', { timeZone: tz })}
-                                </span>
-                            </span>
-                        </li>
-                    ))}
-                </ul>
+                <section className="space-y-2 border-t border-border pt-3">
+                    <div className="flex items-center gap-2">
+                        <h3 className="mr-auto font-display text-xs tracking-widest text-accent uppercase">Latest</h3>
+                        {h.more && (
+                            <Button variant="outline" size="sm" onClick={() => setPanel('log')}>
+                                History
+                            </Button>
+                        )}
+                    </div>
+                    <EntryList entries={h.entries} />
+                </section>
             )}
+            <Dialog open={panel === 'log'} onOpenChange={(open) => setPanel(open ? 'log' : null)}>
+                <DialogContent className="max-w-2xl">
+                    <DialogTitle>Humanity history</DialogTitle>
+                    <DialogDescription className="text-sm">every change, newest first.</DialogDescription>
+                    <div className="mt-4">{panel === 'log' && <History runnerId={runner.id} />}</div>
+                </DialogContent>
+            </Dialog>
         </Card>
     );
+}
+
+/** Changes to Humanity, newest first. */
+function EntryList({ entries }: { entries: HumanityView['entries'] }) {
+    const tz = useTimeZone();
+    return (
+        <ul className="space-y-2">
+            {entries.map((e) => (
+                <li key={e.id} className="flex items-start gap-3 text-sm">
+                    <span className={cn('w-10 shrink-0 text-right font-display', e.amount < 0 ? 'text-destructive' : 'text-primary')}>{signed(e.amount)}</span>
+                    <span className="min-w-0 flex-1">
+                        <span className="break-words">{e.note ?? KIND_LABEL[e.kind]}</span>
+                        <span className="block text-xs text-muted-foreground">
+                            {KIND_LABEL[e.kind]} · {new Date(e.at).toLocaleDateString('en-GB', { timeZone: tz })}
+                        </span>
+                    </span>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+/** The whole history, for the window. */
+function History({ runnerId }: { runnerId: string }) {
+    const { data, isError } = useHumanityHistory(runnerId);
+    if (isError) return <Say>couldn't pull the history.</Say>;
+    if (!data) return <Say>pulling the history...</Say>;
+    return <EntryList entries={data} />;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { signed } from '@shared/downtime';
 import { MAX_IP, roleCost, skillCost } from '@shared/ip';
-import type { IpKind, IpView, RunnerView } from '@shared/schemas';
+import { FIXER_ROLE, type IpKind, type IpView, type RunnerView } from '@shared/schemas';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { SteadyPanels, SteadyTabsContent, Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { api, useAction, useUser } from '@/lib/api';
+import { api, useAction, useRoles, useUser } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
@@ -225,10 +225,14 @@ function SkillSpend({ url, current }: { url: string; current: number }) {
 }
 
 function RoleSpend({ url, runner, current }: { url: string; runner: RunnerView; current: number }) {
-    const roles = [runner.role, ...runner.extraRoles];
-    const [role, setRole] = useState(roles[0]);
-    // No rank yet (runners from before ranks): any rank, bought outright. The cost is the rank's alone either way.
+    const held = [runner.role, ...runner.extraRoles];
+    // A role they don't have can be bought outright too (not Fixer: that comes with a fixer profile, on their edit page)
+    const boardRoles = useRoles().data ?? [];
+    const others = held.length < 10 ? boardRoles.filter((r) => !held.includes(r) && r !== FIXER_ROLE) : [];
+    const [role, setRole] = useState(held[0]);
+    // No rank yet, or a new role: any rank, bought outright. The cost is the rank's alone either way.
     const rank = runner.ranks[role] ?? 0;
+    const isNew = !held.includes(role);
     // Any rank above, for that rank's cost alone (house rule); the next one to start with, or none picked with no rank
     const [picked, setPicked] = useState<number | null>(null);
     const to = rank >= 10 ? null : rank ? Math.max(picked ?? rank + 1, rank + 1) : picked;
@@ -236,7 +240,15 @@ function RoleSpend({ url, runner, current }: { url: string; runner: RunnerView; 
     const spend = useAction(() => api(`${url}/spend`, 'POST', { kind: 'role', role, rank: to }), () => `${role} ${to}: ${cost} IP spent.`, () => setPicked(null));
     return (
         <div className="space-y-2">
-            {roles.length > 1 && <Select value={role} onChange={(r) => { setRole(r); setPicked(null); }} options={roles.map((r) => ({ value: r, label: r, hint: runner.ranks[r] ? `rank ${runner.ranks[r]}` : 'no rank' }))} aria-label="Role" />}
+            <Select
+                value={role}
+                onChange={(r) => {
+                    setRole(r);
+                    setPicked(null);
+                }}
+                options={[...held.map((r) => ({ value: r, label: r, hint: runner.ranks[r] ? `rank ${runner.ranks[r]}` : 'no rank' })), ...others.map((r) => ({ value: r, label: r, hint: 'new role' }))]}
+                aria-label="Role"
+            />
             {rank >= 10 ? (
                 <p className="text-sm text-muted-foreground">
                     {role} 10: as high as it goes.
@@ -244,7 +256,7 @@ function RoleSpend({ url, runner, current }: { url: string; runner: RunnerView; 
             ) : (
                 <div className="flex flex-wrap items-end gap-2">
                     <div className="w-40">
-                        <Label htmlFor="ip-rank" help={rank ? 'any rank above this one, for 60 × that rank alone. the rank goes up with it.' : 'no rank set yet: buy the rank they have, for 60 × that rank.'}>
+                        <Label htmlFor="ip-rank" help={rank ? 'any rank above this one, for 60 × that rank alone. the rank goes up with it.' : isNew ? `a new role for ${runner.handle}, at any rank, for 60 × that rank.` : 'no rank set yet: buy the rank they have, for 60 × that rank.'}>
                             {rank ? `${role} ${rank} to` : `${role} rank`}
                         </Label>
                         <Select
