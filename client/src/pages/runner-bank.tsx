@@ -992,14 +992,14 @@ function OpenAccount({ runnerId, first, count = 0 }: { runnerId: string; first: 
                     </div>
                 )}
                 <div className="flex gap-2">
-                    <Button type="submit" className="flex-1" disabled={!valid || save.isPending}>
-                        {first ? 'Opt in and open' : 'Open'}
-                    </Button>
                     {!first && (
-                        <Button type="button" variant="outline" onClick={() => setShown(false)}>
+                        <Button type="button" variant="ghost" onClick={() => setShown(false)}>
                             Cancel
                         </Button>
                     )}
+                    <Button type="submit" className="flex-1" disabled={!valid || save.isPending}>
+                        {first ? 'Opt in and open' : 'Open'}
+                    </Button>
                 </div>
             </form>
     );

@@ -257,8 +257,8 @@ export type IpSetInput = z.infer<typeof ipSetInput>;
 /** Spending IP: on anything, with what it was for, or on raising a role's rank by one (its cost worked out). */
 export const ipSpendInput = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('spend'), amount: z.number().int().min(1).max(MAX_IP), note: text(200) }),
-    /** Up to `rank` (any above what it is now; the next one if not given) */
-    z.object({ kind: z.literal('role'), role: z.string().trim().min(1).max(40), rank: z.number().int().min(2).max(10).optional() }),
+    /** Up to `rank` (any above what it is now; the next one if not given). A role with no rank yet: any rank, bought outright. */
+    z.object({ kind: z.literal('role'), role: z.string().trim().min(1).max(40), rank: z.number().int().min(1).max(10).optional() }),
 ]);
 export type IpSpendInput = z.infer<typeof ipSpendInput>;
 

@@ -37,9 +37,6 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                 help="only you and the admins can see this. it resets at noon on the 1st, your time."
                 actions={
                     <>
-                        <Button size="sm" onClick={() => setPanel('spend')}>
-                            Spend DT
-                        </Button>
                         <MoreMenu
                             items={[
                                 d.canSkip && { key: 'skip', label: 'Skip this month', hint: 'no game last month: no DT, nothing owed', onSelect: () => setPanel('skip') },
@@ -47,6 +44,9 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                                 me.isAdmin && { key: 'add', label: 'Add DT (admin)', onSelect: () => setPanel('add') },
                             ]}
                         />
+                        <Button size="sm" onClick={() => setPanel('spend')}>
+                            Spend DT
+                        </Button>
                     </>
                 }
             >

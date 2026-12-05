@@ -55,7 +55,11 @@ export class ImprovementService {
         });
     }
 
-    /** Spending: never more than they have. Raising a role's rank, to any rank above, costs 60 × the new rank, and the rank goes up. */
+    /**
+     * Spending: never more than they have. Raising a role's rank, to any rank above, costs 60 × the
+     * new rank, and the rank goes up. A role with no rank set yet (runners from before ranks) can
+     * have any rank bought outright, for the same: the cost is the rank's alone.
+     */
     async spend(user: Actor, runnerId: string, input: IpSpendInput) {
         await this.prisma.$transaction(async (tx) => {
             const runner = await this.lock(tx, user, runnerId);
@@ -70,14 +74,14 @@ export class ImprovementService {
             if (!roles.includes(input.role)) throw new BadRequestException(`${runner.handle} isn't a ${input.role}.`);
             const ranks = rankMap(runner.roleRanks);
             const rank = ranks[input.role];
-            if (!rank) throw new BadRequestException(`Set ${runner.handle}'s ${input.role} rank on their edit page first.`);
+            if (!rank && !input.rank) throw new BadRequestException(`Pick the ${input.role} rank to buy.`);
             if (rank >= 10) throw new BadRequestException(`${runner.handle} is ${input.role} 10 already.`);
             const to = input.rank ?? rank + 1;
-            if (to <= rank) throw new BadRequestException(`${runner.handle} is ${input.role} ${rank} already.`);
+            if (rank && to <= rank) throw new BadRequestException(`${runner.handle} is ${input.role} ${rank} already.`);
             const cost = roleCost(to);
             if (cost > runner.ip) throw new BadRequestException(`${input.role} ${to} costs ${cost} IP. ${runner.handle} has ${runner.ip}.`);
             await tx.runner.update({ where: { id: runnerId }, data: { ip: runner.ip - cost, roleRanks: { ...ranks, [input.role]: to } } });
-            await tx.ipEntry.create({ data: { runnerId, amount: -cost, kind: 'role', note: `${input.role} ${rank} → ${to}`, createdBy: user.id } });
+            await tx.ipEntry.create({ data: { runnerId, amount: -cost, kind: 'role', note: rank ? `${input.role} ${rank} → ${to}` : `${input.role} ${to}, bought outright`, createdBy: user.id } });
         });
     }
 

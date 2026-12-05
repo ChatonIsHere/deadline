@@ -227,45 +227,39 @@ function SkillSpend({ url, current }: { url: string; current: number }) {
 function RoleSpend({ url, runner, current }: { url: string; runner: RunnerView; current: number }) {
     const roles = [runner.role, ...runner.extraRoles];
     const [role, setRole] = useState(roles[0]);
-    const rank = runner.ranks[role];
-    // Any rank above, for that rank's cost alone (house rule); the next one to start with
+    // No rank yet (runners from before ranks): any rank, bought outright. The cost is the rank's alone either way.
+    const rank = runner.ranks[role] ?? 0;
+    // Any rank above, for that rank's cost alone (house rule); the next one to start with, or none picked with no rank
     const [picked, setPicked] = useState<number | null>(null);
-    const to = rank && rank < 10 ? Math.max(picked ?? rank + 1, rank + 1) : null;
+    const to = rank >= 10 ? null : rank ? Math.max(picked ?? rank + 1, rank + 1) : picked;
     const cost = to ? roleCost(to) : null;
     const spend = useAction(() => api(`${url}/spend`, 'POST', { kind: 'role', role, rank: to }), () => `${role} ${to}: ${cost} IP spent.`, () => setPicked(null));
     return (
         <div className="space-y-2">
             {roles.length > 1 && <Select value={role} onChange={(r) => { setRole(r); setPicked(null); }} options={roles.map((r) => ({ value: r, label: r, hint: runner.ranks[r] ? `rank ${runner.ranks[r]}` : 'no rank' }))} aria-label="Role" />}
-            {!rank ? (
-                <p className="text-sm text-muted-foreground">
-                    set {runner.handle}'s {role} rank on{' '}
-                    <Link to={`/runners/${runner.slug}/edit`} className="text-accent hover:underline">
-                        their edit page
-                    </Link>{' '}
-                    first.
-                </p>
-            ) : rank >= 10 ? (
+            {rank >= 10 ? (
                 <p className="text-sm text-muted-foreground">
                     {role} 10: as high as it goes.
                 </p>
             ) : (
                 <div className="flex flex-wrap items-end gap-2">
                     <div className="w-40">
-                        <Label htmlFor="ip-rank" help="any rank above this one, for 60 × that rank alone. the rank goes up with it.">
-                            {role} {rank} to
+                        <Label htmlFor="ip-rank" help={rank ? 'any rank above this one, for 60 × that rank alone. the rank goes up with it.' : 'no rank set yet: buy the rank they have, for 60 × that rank.'}>
+                            {rank ? `${role} ${rank} to` : `${role} rank`}
                         </Label>
                         <Select
                             id="ip-rank"
-                            value={String(to)}
+                            value={to ? String(to) : ''}
                             onChange={(v) => setPicked(Number(v))}
+                            placeholder="Rank..."
                             options={Array.from({ length: 10 - rank }, (_, i) => rank + 1 + i).map((r) => ({ value: String(r), label: `Rank ${r}`, hint: `${roleCost(r)} IP` }))}
                         />
                     </div>
-                    <p className={cn('mb-2 flex-1 text-sm', cost! > current ? 'text-destructive' : 'text-muted-foreground')}>
-                        costs {cost} IP{cost! > current ? `: they have ${current}.` : '.'}
+                    <p className={cn('mb-2 flex-1 text-sm', cost && cost > current ? 'text-destructive' : 'text-muted-foreground')}>
+                        {cost === null ? 'pick the rank.' : `costs ${cost} IP${cost > current ? `: they have ${current}.` : '.'}`}
                     </p>
-                    <Button size="sm" className="mb-1" disabled={cost! > current || spend.isPending} onClick={() => spend.mutate()}>
-                        Spend {cost}
+                    <Button size="sm" className="mb-1" disabled={!cost || cost > current || spend.isPending} onClick={() => spend.mutate()}>
+                        Spend{cost ? ` ${cost}` : ''}
                     </Button>
                 </div>
             )}

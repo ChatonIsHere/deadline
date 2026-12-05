@@ -203,20 +203,20 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
                 <div className="flex flex-wrap gap-2">
                     {article?.published ? (
                         <>
-                            <Button type="submit" className="flex-1" disabled={save.isPending}>
-                                Save changes
-                            </Button>
                             <Button type="button" variant="outline" disabled={save.isPending} onClick={() => submit(false)}>
                                 Unpublish
+                            </Button>
+                            <Button type="submit" className="flex-1" disabled={save.isPending}>
+                                Save changes
                             </Button>
                         </>
                     ) : (
                         <>
-                            <Button type="button" className="flex-1" disabled={save.isPending} onClick={() => submit(true)}>
-                                Publish
-                            </Button>
                             <Button type="submit" variant="outline" disabled={save.isPending}>
                                 Save draft
+                            </Button>
+                            <Button type="button" className="flex-1" disabled={save.isPending} onClick={() => submit(true)}>
+                                Publish
                             </Button>
                         </>
                     )}

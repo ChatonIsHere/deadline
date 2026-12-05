@@ -131,14 +131,14 @@ function DiscountForm({ target, value, removable = false, onSaved }: { target: T
                         <PercentInput id={`lifestyle-${id}`} value={lifestyle} onChange={setLifestyle} />
                     </div>
                 )}
-                <Button type="submit" size="sm" className="mb-0.5" disabled={!valid || (!changed && !onSaved) || save.isPending}>
-                    Save
-                </Button>
                 {removable && (
                     <Button type="button" size="sm" variant="danger" className="mb-0.5" onClick={() => remove.mutate()} disabled={remove.isPending}>
                         Remove
                     </Button>
                 )}
+                <Button type="submit" size="sm" className="mb-0.5" disabled={!valid || (!changed && !onSaved) || save.isPending}>
+                    Save
+                </Button>
             </div>
             <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                 <input

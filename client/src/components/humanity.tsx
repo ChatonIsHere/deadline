@@ -14,6 +14,11 @@ import { api, useAction } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
+/** The card's thirds: a number row and a label row of the same heights in each */
+const third = 'grid grid-rows-[3rem_1.5rem] items-center justify-items-center px-2 sm:px-4';
+const bigNumber = 'font-display text-4xl leading-none';
+const underNumber = 'flex items-center whitespace-nowrap text-xs text-muted-foreground [&>div]:mb-0';
+
 const KIND_LABEL: Record<HumanityView['entries'][number]['kind'], string> = { monthly: 'Month start', crew: 'Crew', change: 'Recorded', set: 'Set', cyberware: 'Cyberware' };
 
 /**
@@ -36,11 +41,11 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
                 actions={
                     tracked && (
                         <>
-                            <Button size="sm" onClick={() => setPanel('change')}>
-                                Record a change
-                            </Button>
                             <Button variant="outline" size="sm" onClick={() => setPanel('correct')}>
                                 Edit
+                            </Button>
+                            <Button size="sm" onClick={() => setPanel('change')}>
+                                Record a change
                             </Button>
                         </>
                     )
@@ -52,17 +57,18 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
             {!tracked ? (
                 <HumanityForm url={url} h={h} button="Start tracking" onDone={() => undefined} />
             ) : (
-                // Thirds: Humanity now of its maximum, the cyberware count, and the EMP it leaves
-                <div className="grid grid-cols-[1fr_auto_1fr] items-center divide-x divide-border text-center">
-                    <p className="px-2">
-                        <span className="font-display text-4xl text-primary">{h.current}</span>
-                        <span className="block text-xs text-muted-foreground">out of {h.max}</span>
-                    </p>
+                // Thirds: Humanity now of its maximum, the cyberware count, and the EMP it leaves. Each
+                // has the same number row and label row, so the three numbers sit on one line.
+                <div className="grid grid-cols-[1fr_auto_1fr] divide-x divide-border py-2 text-center">
+                    <div className={third}>
+                        <span className={cn(bigNumber, 'text-primary')}>{h.current}</span>
+                        <span className={underNumber}>out of {h.max}</span>
+                    </div>
                     <CyberwareCounter runnerId={runner.id} h={h} />
-                    <p className="px-2">
-                        <span className="font-display text-4xl">{empFromHumanity(h.current!)}</span>
-                        <span className="block text-xs tracking-wider text-muted-foreground uppercase">EMP</span>
-                    </p>
+                    <div className={third}>
+                        <span className={bigNumber}>{empFromHumanity(h.current!)}</span>
+                        <span className={cn(underNumber, 'tracking-wider uppercase')}>EMP</span>
+                    </div>
                 </div>
             )}
             <Dialog open={panel === 'correct'} onOpenChange={(open) => setPanel(open ? 'correct' : null)}>
@@ -133,19 +139,21 @@ function CyberwareCounter({ runnerId, h }: { runnerId: string; h: HumanityView }
         },
     });
     return (
-        <div className="grid justify-items-center gap-1 px-2">
+        <div className={third}>
             <div className="flex h-10 items-stretch gap-1">
                 <button type="button" className={stepButtonClass} aria-label="One piece out" title="One piece out" disabled={!h.cyberware} onClick={() => step.mutate(-1)}>
                     <Minus className="size-3.5" aria-hidden />
                 </button>
-                <span className="grid min-w-10 place-items-center font-display text-3xl leading-none">{h.cyberware}</span>
+                <span className={cn(bigNumber, 'grid min-w-12 place-items-center')}>{h.cyberware}</span>
                 <button type="button" className={stepButtonClass} aria-label="One piece in" title="One piece in" disabled={h.cyberware >= MAX_CYBERWARE} onClick={() => step.mutate(1)}>
                     <Plus className="size-3.5" aria-hidden />
                 </button>
             </div>
-            <Label help="pieces of cyberware with Humanity Loss (the character sheet has the list), each 2 off the maximum. + for one going in (record the Humanity Loss you rolled with Record a change), − for one coming out. medical-grade chrome and a starting Neuroport don't count.">
-                Cyberware
-            </Label>
+            <div className={underNumber}>
+                <Label help="pieces of cyberware with Humanity Loss (the character sheet has the list), each 2 off the maximum. + for one going in (record the Humanity Loss you rolled with Record a change), − for one coming out. medical-grade chrome and a starting Neuroport don't count.">
+                    Cyberware
+                </Label>
+            </div>
         </div>
     );
 }

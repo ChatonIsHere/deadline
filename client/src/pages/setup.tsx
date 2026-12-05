@@ -89,11 +89,11 @@ export function SetupPage() {
                         <Button variant="outline" disabled={finish.isPending} onClick={() => setStep(1)}>
                             Back
                         </Button>
-                        <Button disabled={finish.isPending} onClick={() => finish.mutate(true)}>
-                            Yes, DM me
-                        </Button>
                         <Button variant="outline" disabled={finish.isPending} onClick={() => finish.mutate(false)}>
                             No thanks
+                        </Button>
+                        <Button disabled={finish.isPending} onClick={() => finish.mutate(true)}>
+                            Yes, DM me
                         </Button>
                     </div>
                 </Card>

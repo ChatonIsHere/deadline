@@ -404,6 +404,11 @@ function InviteRunner({ crew, isAdmin, onInvite }: { crew: CrewView; isAdmin: bo
                     options={options.map((r) => ({ key: String(r.id), label: r.handle, kind: r.owner?.name ?? '' }))}
                 />
             </div>
+            {isAdmin && (
+                <Button variant="outline" disabled={!runnerId || add.isPending} title="Admins only: no invite needed" onClick={() => add.mutate()}>
+                    Add now
+                </Button>
+            )}
             <Button
                 disabled={!runnerId}
                 onClick={() => {
@@ -413,11 +418,6 @@ function InviteRunner({ crew, isAdmin, onInvite }: { crew: CrewView; isAdmin: bo
             >
                 Invite
             </Button>
-            {isAdmin && (
-                <Button variant="outline" disabled={!runnerId || add.isPending} title="Admins only: no invite needed" onClick={() => add.mutate()}>
-                    Add now
-                </Button>
-            )}
         </div>
     );
 }

@@ -51,7 +51,7 @@ describe('ImprovementService', () => {
         await ip.spend(a, runnerId, { kind: 'role', role: 'Solo' });
         assert.deepEqual(await now(), { ip: 100, earned: 400, ranks: { Solo: 5 } });
         await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Solo' }), /Solo 6 costs 360 IP. Ace has 100/);
-        await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Medtech' }), /Set Ace's Medtech rank/);
+        await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Medtech' }), /Pick the Medtech rank/);
         await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Netrunner' }), /isn't a Netrunner/);
         await prisma.runner.update({ where: { id: runnerId }, data: { roleRanks: { Solo: 10 }, ip: 1000, ipEarned: 1000 } });
         await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Solo' }), /Solo 10 already/);
@@ -67,5 +67,14 @@ describe('ImprovementService', () => {
         await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Solo', rank: 6 }), /Solo 6 already/);
         await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Solo', rank: 3 }), /Solo 6 already/);
         await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Solo', rank: 8 }), /Solo 8 costs 480 IP. Ace has 400/);
+    });
+
+    it('buys any rank outright for a role with no rank yet', async () => {
+        await ip.set(a, runnerId, { current: 400 });
+        await assert.rejects(ip.spend(a, runnerId, { kind: 'role', role: 'Medtech', rank: 7 }), /Medtech 7 costs 420 IP. Ace has 400/);
+        await ip.spend(a, runnerId, { kind: 'role', role: 'Medtech', rank: 3 });
+        assert.deepEqual(await now(), { ip: 220, earned: 400, ranks: { Solo: 4, Medtech: 3 } });
+        const view = await ipView(prisma, await prisma.runner.findUniqueOrThrow({ where: { id: runnerId } }));
+        assert.deepEqual(view.entries[0], { ...view.entries[0], kind: 'role', amount: -180, note: 'Medtech 3, bought outright' });
     });
 });
