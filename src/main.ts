@@ -26,7 +26,8 @@ async function bootstrap() {
                 directives: {
                     defaultSrc: ["'self'"],
                     // Pictures come straight from the bucket. blob: is the crop tool's preview of a picked file.
-                    imgSrc: ["'self'", 'data:', 'blob:', 'https://cdn.discordapp.com', ...(config.S3_ENDPOINT ? [new URL(config.S3_ENDPOINT).origin] : [])],
+                    // Discord: avatars and emoji (cdn), stickers (media). GIPHY: the GIF keyboard (media0-4.giphy.com).
+                    imgSrc: ["'self'", 'data:', 'blob:', 'https://cdn.discordapp.com', 'https://media.discordapp.net', 'https://*.giphy.com', ...(config.S3_ENDPOINT ? [new URL(config.S3_ENDPOINT).origin] : [])],
                     styleSrc: ["'self'", "'unsafe-inline'"],
                 },
             },

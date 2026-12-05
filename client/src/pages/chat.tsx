@@ -1046,7 +1046,7 @@ function Composer({ chat }: { chat: ChatSummary }) {
                                 <ComposerMenu
                                     actions={[
                                         { label: 'Pictures', icon: ImagePlus, disabled: !canAttach, run: () => file.current?.click() },
-                                        { label: 'Gig, runner or fixer', icon: Link2, disabled: !canCard, run: () => setPicking(true) },
+                                        { label: 'Attach record', icon: Link2, disabled: !canCard, run: () => setPicking(true) },
                                         ...(chat.kind === 'direct' ? [{ label: 'Send eb', icon: Banknote, disabled: !speaking, run: () => setPaying(true) }] : []),
                                         ...(canAsk ? [{ label: 'Ask for eb', icon: HandCoins, disabled: !speaking || ooc, run: () => setAsking(true) }] : []),
                                         ...(hasExpressions ? [{ label: 'Emoji and stickers', icon: Smile, run: () => setExpressing(true), keepFocus: true }] : []),
@@ -1061,7 +1061,7 @@ function Composer({ chat }: { chat: ChatSummary }) {
                         <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Attach pictures" title="Attach pictures" disabled={!canAttach} onClick={() => file.current?.click()}>
                             <ImagePlus className="size-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Attach a gig, runner or fixer" title="Attach a gig, runner or fixer" disabled={!canCard} onClick={() => setPicking(true)}>
+                        <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Attach record" title="Attach record: a gig, runner, fixer or news story" disabled={!canCard} onClick={() => setPicking(true)}>
                             <Link2 className="size-4" />
                         </Button>
                         {chat.kind === 'direct' && (

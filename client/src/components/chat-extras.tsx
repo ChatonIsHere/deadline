@@ -47,7 +47,7 @@ export function CardPicker({ open, onOpenChange, onPick, picked }: { open: boole
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-lg">
-                <DialogTitle>Attach a card</DialogTitle>
+                <DialogTitle>Attach record</DialogTitle>
                 <DialogDescription>it shows in the chat, here and on Discord, as it is now. up to {MAX_CHAT_CARDS} a message.</DialogDescription>
                 <div className="mt-4 flex gap-1" role="tablist">
                     {CHAT_CARD_KINDS.map((k) => (
