@@ -313,7 +313,7 @@ describe('DowntimeService', () => {
             await downtime.changeHumanity(a, r.id, { amount: -45, note: 'Full borg' }, DEC);
             await downtime.changeHumanity(admin, r.id, { amount: 70, note: 'Therapy' }, DEC);
             const v = await hview(r.id);
-            assert.deepEqual([v.current, kinds(v.entries)], [50, ['change -40 Full borg', 'change 50 Therapy', 'set 0 Set to 40 of 50 (EMP 5)']]);
+            assert.deepEqual([v.current, kinds(v.entries)], [50, ['change -40 Full borg', 'change 50 Therapy', 'set 0 Set to 40 of 50 (original 50)']]);
         });
 
         it('counts cyberware, 2 off the maximum a piece: Humanity Loss off Humanity going in, the maximum back coming out', async () => {
@@ -325,7 +325,7 @@ describe('DowntimeService', () => {
             await downtime.installCyberware(a, r.id, { humanityLoss: 7, note: 'Mantis Blades' }, DEC);
             let v = await hview(r.id);
             assert.deepEqual([v.current, v.max, v.base, v.cyberware], [43, 54, 60, 3]);
-            assert.ok(kinds(v.entries).includes('cyberware -7 Installed Mantis Blades: 7 Humanity Loss, maximum −2'));
+            assert.ok(kinds(v.entries).includes('change -7 Mantis Blades: 7 Humanity Loss'));
             await downtime.removeCyberware(a, r.id, { note: '' }, DEC);
             v = await hview(r.id);
             assert.deepEqual([v.current, v.max, v.cyberware], [43, 56, 2]);
@@ -333,8 +333,8 @@ describe('DowntimeService', () => {
             await downtime.installCyberware(a, r.id, cyberwareInstallInput.parse({}), DEC);
             v = await hview(r.id);
             assert.deepEqual([v.current, v.max, v.cyberware], [43, 54, 3]);
-            assert.ok(kinds(v.entries).includes('cyberware 0 Installed cyberware: maximum −2'));
-            assert.ok(kinds(v.entries).includes('set 0 Set to 50 of 56 (EMP 6, less 2 pieces of cyberware)'));
+            // Pieces going in and out aren't history: only the Humanity Loss and the setting
+            assert.deepEqual(kinds(v.entries), ['change -7 Mantis Blades: 7 Humanity Loss', 'set 0 Set to 50 of 56 (original 60, less 2 pieces of cyberware)']);
             await downtime.removeCyberware(a, r.id, { note: '' }, DEC);
             // Fewer pieces on a correction can't leave Humanity above the maximum; more pull the maximum down
             await assert.rejects(downtime.setHumanity(a, r.id, { current: 55, base: 60, cyberware: 3 }, DEC), /above its maximum \(54\)/);

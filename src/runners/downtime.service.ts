@@ -15,7 +15,7 @@ import { perksFor, perksOf, type RunnerPerks } from '../crews/hq-perks';
 import { type Discount, FREE_START, hasLiving, LIFESTYLES, NO_DISCOUNT, periodAt, periodName, previousPeriod, signed, totals } from '../shared/downtime';
 import { DiscountsService } from '../settings/discounts.service';
 import { moraleRestore } from '../shared/hq';
-import { applyHumanity, CYBERWARE_MAX_LOSS, humanityMaxFrom, MAX_CYBERWARE, restoreMax } from '../shared/humanity';
+import { applyHumanity, humanityMaxFrom, MAX_CYBERWARE, restoreMax } from '../shared/humanity';
 import { activitiesFor } from './activities.service';
 import { choiceOf, discountsOf, monthlyDue } from './living';
 import type { CyberwareInstallInput, CyberwareRemoveInput, DowntimeEntryView, DowntimeInput, DowntimeMonthView, DowntimeStart, DowntimeView, HumanityChangeInput, HumanitySetInput, HumanityView, Me, PayBillInput } from '../shared/schemas';
@@ -433,7 +433,8 @@ export class DowntimeService {
     async humanityView(r: Runner, now = Date.now()): Promise<HumanityView> {
         const month = await this.period(this.prisma, r.ownerId!, now);
         const monthly = await this.prisma.downtimeEntry.findFirst({ where: { runnerId: r.id, month, kind: 'monthly' } });
-        const entries = await this.prisma.humanityEntry.findMany({ where: { runnerId: r.id }, orderBy: { createdAt: 'desc' }, take: 15 });
+        // Cyberware going in and out isn't history: the card shows how many pieces there are now
+        const entries = await this.prisma.humanityEntry.findMany({ where: { runnerId: r.id, kind: { not: 'cyberware' } }, orderBy: { createdAt: 'desc' }, take: 15 });
         const choice = choiceOf(r, perksFor(await perksOf(this.prisma, [r]), r.id).crewHome);
         const dice = monthly?.restoreDice ?? null;
         return {
@@ -503,16 +504,15 @@ export class DowntimeService {
             if (current > max) throw new BadRequestException(`Humanity can't be above its maximum (${max}).`);
             if (runner.humanity === current && runner.humanityBase === base && runner.cyberware === cyberware && runner.humanityMax === max) return;
             await tx.runner.update({ where: { id: runnerId }, data: { humanity: current, humanityBase: base, cyberware, humanityMax: max } });
-            // EMP × 10 is how it's usually set; anything else (from before EMP was asked) says the number
-            const start = base % 10 === 0 ? `EMP ${base / 10}` : `${base}`;
-            const chrome = ` (${start}${cyberware ? `, less ${cyberware} piece${cyberware === 1 ? '' : 's'} of cyberware` : ''})`;
+            const chrome = ` (original ${base}${cyberware ? `, less ${cyberware} piece${cyberware === 1 ? '' : 's'} of cyberware` : ''})`;
             await tx.humanityEntry.create({ data: { runnerId, amount: current - (runner.humanity ?? current), kind: 'set', note: `Set to ${current} of ${max}${chrome}`, createdBy: user.id } });
         });
     }
 
-    // Cyberware: counted (the character sheet has the list), 2 off the maximum a piece
+    // Cyberware: counted (the character sheet has the list), 2 off the maximum a piece. Not kept in
+    // the history: the card shows how many there are now. Humanity Loss rolled for a piece is.
 
-    /** A piece going in: its Humanity Loss comes off their Humanity, and 2 off their maximum. */
+    /** A piece going in: 2 off their maximum, and any Humanity Loss off their Humanity (a line in the history). */
     async installCyberware(user: Me, runnerId: string, { humanityLoss, note }: CyberwareInstallInput, now = Date.now()) {
         await this.prisma.$transaction(async (tx) => {
             const { runner } = await this.open(tx, user, runnerId, now);
@@ -522,19 +522,18 @@ export class DowntimeService {
             const max = humanityMaxFrom(runner.humanityBase, cyberware);
             const next = applyHumanity(runner.humanity, max, -humanityLoss);
             await tx.runner.update({ where: { id: runnerId }, data: { humanity: next, humanityMax: max, cyberware } });
-            await tx.humanityEntry.create({ data: { runnerId, amount: next - runner.humanity, kind: 'cyberware', note: `Installed ${note || 'cyberware'}: ${humanityLoss ? `${humanityLoss} Humanity Loss, ` : ''}maximum −${CYBERWARE_MAX_LOSS}`, createdBy: user.id } });
+            if (humanityLoss) await tx.humanityEntry.create({ data: { runnerId, amount: next - runner.humanity, kind: 'change', note: `${note || 'Cyberware'}: ${humanityLoss} Humanity Loss`, createdBy: user.id } });
         });
     }
 
     /** A piece coming out: 2 back on their maximum. The Humanity it cost doesn't come back. */
-    async removeCyberware(user: Me, runnerId: string, { note }: CyberwareRemoveInput, now = Date.now()) {
+    async removeCyberware(user: Me, runnerId: string, _input: CyberwareRemoveInput, now = Date.now()) {
         await this.prisma.$transaction(async (tx) => {
             const { runner } = await this.open(tx, user, runnerId, now);
             if (runner.humanity === null || runner.humanityBase === null) throw new BadRequestException('Set their Humanity first.');
             if (!runner.cyberware) throw new BadRequestException('No cyberware counted.');
             const cyberware = runner.cyberware - 1;
             await tx.runner.update({ where: { id: runnerId }, data: { humanityMax: humanityMaxFrom(runner.humanityBase, cyberware), cyberware } });
-            await tx.humanityEntry.create({ data: { runnerId, amount: 0, kind: 'cyberware', note: `Removed ${note || 'cyberware'}: maximum +${CYBERWARE_MAX_LOSS}`, createdBy: user.id } });
         });
     }
 
