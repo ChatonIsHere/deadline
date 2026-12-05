@@ -187,6 +187,38 @@ describe('LoansService', () => {
         assert.deepEqual((await loans.forRunner(b, ids.b)).pools, []);
     });
 
+    it("lets the lender count money the borrower sent in a chat as a payment, once, moving it into the lending account", async () => {
+        await loans.setPool(a, acct.lend, ids.a, terms());
+        await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 600, note: '' });
+        const { id } = await only('b');
+        await loans.approve(a, id, ids.a);
+        // b sends a 250eb in their chat: it lands in a's primary
+        const sent = async (from: string, amount: number) => {
+            const chat = await prisma.chat.create({ data: { kind: 'group' } });
+            const m = await prisma.chatMessage.create({ data: { chatId: chat.id, runnerId: ids[from], sentBy: from, body: '' } });
+            await bank.adjust(admin, acct[from], { amount: -amount, note: 'Sent' }, ids[from]);
+            await bank.adjust(admin, acct.a, { amount, note: 'Got' }, ids.a);
+            return (await prisma.bankTransfer.create({ data: { fromRunnerId: ids[from], toRunnerId: ids.a, amount, note: 'for you', fromAccountId: acct[from], toAccountId: acct.a, chatMessageId: m.id, byUserId: from } })).id;
+        };
+        const transferId = await sent('b', 250);
+        assert.equal(await balance(acct.a), 350);
+        await assert.rejects(loans.towards(c, id, { runnerId: ids.c, transferId }), /holders/);
+        told = [];
+        await loans.towards(a, id, { runnerId: ids.a, transferId });
+        const loan = await only('b');
+        assert.deepEqual([loan.owed, loan.status], [350, 'active']);
+        assert.equal(await balance(acct.a), 100);
+        assert.equal(await balance(acct.lend), 650);
+        assert.equal((await prisma.bankTransfer.findUniqueOrThrow({ where: { id: transferId } })).loanId, id);
+        assert.deepEqual(told.map((t) => t.users), [['b']]);
+        await assert.rejects(loans.towards(a, id, { runnerId: ids.a, transferId }), /already/);
+        // Only money from the borrower; and no more than is owed, the rest staying the lender's
+        await assert.rejects(loans.towards(a, id, { runnerId: ids.a, transferId: await sent('c', 50) }), /isn't money b sent/);
+        await bank.adjust(admin, acct.b, { amount: 500, note: 'Pay' }, ids.b);
+        await loans.towards(a, id, { runnerId: ids.a, transferId: await sent('b', 500) });
+        assert.deepEqual([(await only('b')).status, await balance(acct.a), await balance(acct.lend)], ['repaid', 300, 1000]);
+    });
+
     describe('payment plans', () => {
         /** a sells b something from a's Main account: 1,000eb, 100 down, 10% a week over two weeks */
         const offer = (patch: Partial<PlanOfferInput> = {}) =>

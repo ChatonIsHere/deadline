@@ -1,9 +1,9 @@
 import { type ChatSticker, emojiUrl, stickerUrl } from '@shared/chat-text';
-import { cardPath, type ChatCardRef, type ChatMoneyView, type ChatRunner, type ChatTransferView } from '@shared/schemas';
-import { Eb, Money } from '@/components/common';
+import { cardPath, type ChatCardRef, type ChatMoneyView, type ChatRunner, type ChatTransferView, type LoanView } from '@shared/schemas';
+import { ConfirmButton, Eb, Money } from '@/components/common';
 import { Fragment, type ReactNode, useMemo } from 'react';
 import { Link } from 'react-router';
-import { useChatCard, useRunners } from '@/lib/api';
+import { api, useAction, useChatCard, useRunnerLoans, useRunners, useUser } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 // A chat message's words on the web: Discord's custom emoji as pictures, mentions of characters
@@ -198,7 +198,9 @@ function AttachedCard({ card: ref }: { card: ChatCardRef }) {
 }
 
 /** Money sent in a message: how much, to whom, and what for. Which accounts it moved between stays on the bank pages. */
-export function TransferCard({ transfer: t }: { transfer: ChatTransferView }) {
+export function TransferCard({ transfer: t, members }: { transfer: ChatTransferView; /** The chat's characters: whoever got it can count it towards a loan to the sender */ members?: ChatRunner[] }) {
+    const me = useUser();
+    const received = !!members?.some((r) => r.id === t.to.id && r.ownerId === me.id);
     return (
         <div className="cut-frame my-2 max-w-md space-y-2 px-4 py-3 [--cut:10px] [--frame:var(--color-primary)]">
             <p className="flex flex-wrap items-baseline gap-x-2">
@@ -207,7 +209,41 @@ export function TransferCard({ transfer: t }: { transfer: ChatTransferView }) {
                 <span className="text-sm text-muted-foreground">to {t.to.handle}</span>
             </p>
             {t.note && <p className="text-sm break-words">{t.note}</p>}
+            {t.loanId && <p className="text-xs text-muted-foreground">counted as a payment on what they owe {t.to.handle}</p>}
+            {received && !t.loanId && t.deposited && <TowardsLoan transfer={t} />}
         </div>
+    );
+}
+
+/** Money from someone who owes the recipient (a loan from an account they hold, or a payment plan): a button to count it as a payment. */
+function TowardsLoan({ transfer: t }: { transfer: ChatTransferView }) {
+    const { data } = useRunnerLoans(t.to.id);
+    const owing = (data?.loans ?? []).filter((l) => l.side === 'lender' && l.status === 'active' && l.borrower.id === t.fromRunnerId);
+    if (!owing.length) return null;
+    return (
+        <div className="flex flex-wrap gap-2">
+            {owing.map((l) => (
+                <TowardsButton key={l.id} transfer={t} loan={l} several={owing.length > 1} />
+            ))}
+        </div>
+    );
+}
+
+function TowardsButton({ transfer: t, loan: l, several }: { transfer: ChatTransferView; loan: LoanView; several: boolean }) {
+    const paid = Math.min(t.amount, l.owed);
+    const what = l.kind === 'plan' ? `the plan for "${l.note}"` : `${l.account.name}'s loan`;
+    const count = useAction(() => api(`/api/loans/${l.id}/towards`, 'POST', { runnerId: t.to.id, transferId: t.id }), 'counted as a payment.');
+    const where = l.account.name;
+    return (
+        <ConfirmButton
+            size="sm"
+            variant="accent"
+            disabled={count.isPending}
+            label={several ? `Put towards ${l.kind === 'plan' ? `"${l.note}"` : `${l.account.name}'s loan`}` : l.kind === 'plan' ? 'Put towards their plan' : 'Put towards their loan'}
+            title={`Count ${paid.toLocaleString('en-GB')}eb as a payment on ${what}?`}
+            description={`It comes off the ${l.owed.toLocaleString('en-GB')}eb they owe${paid < t.amount ? ' (the rest of what they sent stays yours)' : ''}, as if they'd paid it on the board, and moves into ${where} if it isn't there already.`}
+            onConfirm={() => count.mutate()}
+        />
     );
 }
 

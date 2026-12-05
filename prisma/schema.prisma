@@ -1336,12 +1336,15 @@ model BankTransfer {
   chatMessageId String   @unique @map("chat_message_id") @db.Uuid
   byUserId      String   @map("by_user_id")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Sent by a borrower: the loan or plan the lender counted it towards
+  loanId        String?  @map("loan_id") @db.Uuid
 
   from        Runner       @relation("TransferFrom", fields: [fromRunnerId], references: [id], onDelete: Cascade)
   to          Runner       @relation("TransferTo", fields: [toRunnerId], references: [id], onDelete: Cascade)
   fromAccount BankAccount? @relation("TransferFromAccount", fields: [fromAccountId], references: [id], onDelete: SetNull)
   toAccount   BankAccount? @relation("TransferToAccount", fields: [toAccountId], references: [id], onDelete: SetNull)
   message     ChatMessage  @relation(fields: [chatMessageId], references: [id], onDelete: Cascade)
+  loan        Loan?        @relation(fields: [loanId], references: [id], onDelete: SetNull)
   entries     BankEntry[]
 
   @@index([fromRunnerId])
@@ -1581,6 +1584,8 @@ model Loan {
   borrower Runner      @relation("LoanBorrower", fields: [borrowerId], references: [id], onDelete: Cascade)
   lender   Runner?     @relation("LoanLender", fields: [lenderRunnerId], references: [id], onDelete: SetNull)
   entries  LoanEntry[]
+  /// Money the borrower sent in a chat that the lender counted as payments
+  transfers BankTransfer[]
 
   @@index([accountId])
   @@index([borrowerId])

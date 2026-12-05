@@ -154,7 +154,7 @@ export const toMessageView = (m: MessageRow): ChatMessageView => ({
     cards: m.deletedAt ? [] : cardsOf(m.cards),
     // Money that moved stays on the record, even if the words go
     transfer: m.transfer
-        ? { amount: m.transfer.amount, note: m.transfer.note, to: m.transfer.to, tracked: !!m.transfer.fromAccountId || !m.runner || isNpc(m.runner), deposited: !!m.transfer.toAccountId }
+        ? { id: m.transfer.id, amount: m.transfer.amount, note: m.transfer.note, fromRunnerId: m.transfer.fromRunnerId, to: m.transfer.to, loanId: m.transfer.loanId, tracked: !!m.transfer.fromAccountId || !m.runner || isNpc(m.runner), deposited: !!m.transfer.toAccountId }
         : null,
     money: moneyOf(m.money),
     // What was asked for stays on the record too

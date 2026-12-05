@@ -1208,6 +1208,9 @@ export type LoanCounterInput = z.infer<typeof loanCounterInput>;
 /** Which of the player's runners is acting: the borrower, or a holder of the lending account */
 export const loanActInput = z.object({ runnerId: id });
 export type LoanActInput = z.infer<typeof loanActInput>;
+/** A lender counting money the borrower sent them in a chat as a payment on the loan */
+export const loanTowardsInput = z.object({ runnerId: id, transferId: id });
+export type LoanTowardsInput = z.infer<typeof loanTowardsInput>;
 export const loanRepayInput = z.object({ runnerId: id, accountId: id, amount: z.number().int().min(1).max(MAX_BANK_AMOUNT) });
 export type LoanRepayInput = z.infer<typeof loanRepayInput>;
 /**
@@ -1689,9 +1692,13 @@ export const OOC_HIDE_MS = 24 * 60 * 60_000;
 
 /** Money sent in a chat. Which accounts isn't said, only whether the money moved on each side. */
 export interface ChatTransferView {
+    id: string;
     amount: number;
     note: string;
+    fromRunnerId: string;
     to: { id: string; handle: string };
+    /** The recipient lent to the sender (or sold them something on a plan) and counted it as a payment on that */
+    loanId: string | null;
     /** It came out of one of the sender's accounts (or an NPC fixer sent it) */
     tracked: boolean;
     /** It went into the recipient's primary account */

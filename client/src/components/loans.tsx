@@ -451,13 +451,13 @@ function RepayForm({ loan, bank, onDone }: { loan: LoanView; bank: RunnerBankVie
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex gap-2">
                     {loan.next && loan.next.amount !== loan.owed && (
-                        <button type="button" className="cursor-pointer text-xs text-accent hover:underline" onClick={() => setAmount(String(loan.next!.amount))}>
-                            this payment (<Eb amount={loan.next.amount} />)
-                        </button>
+                        <Button type="button" size="sm" variant="outline" onClick={() => setAmount(String(loan.next!.amount))}>
+                            This payment (<Eb amount={loan.next.amount} />)
+                        </Button>
                     )}
-                    <button type="button" className="cursor-pointer text-xs text-accent hover:underline" onClick={() => setAmount(String(loan.owed))}>
-                        all of it (<Eb amount={loan.owed} />)
-                    </button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setAmount(String(loan.owed))}>
+                        All of it (<Eb amount={loan.owed} />)
+                    </Button>
                 </div>
                 <div className="flex gap-2">
                     <Button type="button" size="sm" variant="ghost" onClick={onDone}>

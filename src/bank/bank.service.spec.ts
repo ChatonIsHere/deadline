@@ -375,7 +375,7 @@ describe('BankService', () => {
             await assert.rejects(send(a, chatId, 'a', 100), /Pick which account/);
             await assert.rejects(send(a, chatId, 'a', 2000, mine), /Main has 1,000eb/);
             const m = await send(a, chatId, 'a', 400, mine);
-            assert.deepEqual(m.transfer, { amount: 400, note: 'For the job', to: { id: ids.b, handle: 'b' }, tracked: true, deposited: true });
+            assert.deepEqual({ ...m.transfer, id: undefined }, { id: undefined, amount: 400, note: 'For the job', fromRunnerId: ids.a, to: { id: ids.b, handle: 'b' }, loanId: null, tracked: true, deposited: true });
             assert.equal(await balanceOf(mine), 600);
             assert.equal(await balanceOf(theirs), 400);
             assert.deepEqual(dms, [{ kind: 'bank', users: ['b'] }]);

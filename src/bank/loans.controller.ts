@@ -17,6 +17,8 @@ import {
     type LoanPoolSave,
     loanRepayInput,
     type LoanRepayInput,
+    loanTowardsInput,
+    type LoanTowardsInput,
     loanRequestInput,
     type LoanRequestInput,
     type Me,
@@ -77,6 +79,13 @@ export class LoansController {
     @HttpCode(204)
     repay(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(loanRepayInput)) body: LoanRepayInput) {
         return this.loans.repay(user, id, body);
+    }
+
+    /** The lender counts money the borrower sent in a chat as a payment on it. */
+    @Post('loans/:id/towards')
+    @HttpCode(204)
+    towards(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(loanTowardsInput)) body: LoanTowardsInput) {
+        return this.loans.towards(user, id, body);
     }
 
     @Post('loans/:id/forgive')

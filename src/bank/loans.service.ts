@@ -10,7 +10,7 @@ import { type Tone, voice } from '../discord/voice';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { DEFAULT_TZ } from '../shared/downtime';
 import { reminderKey, reminderStage, standing, weeksPassed } from '../shared/loans';
-import type { DepositRefundInput, LoanCounterInput, LoanPoolInput, LoanPoolView, LoanRepayInput, LoanRequestInput, LoanView, Me, PlanAcceptInput, PlanCallOffInput, PlanOfferInput, RunnerLoansView } from '../shared/schemas';
+import type { DepositRefundInput, LoanCounterInput, LoanPoolInput, LoanPoolView, LoanRepayInput, LoanRequestInput, LoanTowardsInput, LoanView, Me, PlanAcceptInput, PlanCallOffInput, PlanOfferInput, RunnerLoansView } from '../shared/schemas';
 import { BankService, eb, toCard } from './bank.service';
 
 type Actor = Pick<Me, 'id' | 'isAdmin'> & { name?: string };
@@ -263,6 +263,42 @@ export class LoansService {
     }
 
     /** A holder of the lending account lets the borrower off what's left. */
+    /**
+     * The lender counts money the borrower sent them in a chat as a payment (as much of it as is
+     * still owed). It landed in the lender's primary; if the loan's account is another, it moves
+     * there, as a payment would have gone. Once per transfer.
+     */
+    async towards(user: Actor, loanId: string, input: LoanTowardsInput): Promise<void> {
+        const loan = await this.loan(loanId);
+        const lender = await this.lenderOf(user, loan, input.runnerId);
+        if (loan.status !== 'active') throw new BadRequestException(this.gone(loan));
+        const transfer = await this.prisma.bankTransfer.findUnique({ where: { id: input.transferId } });
+        if (!transfer || transfer.toRunnerId !== lender.id || transfer.fromRunnerId !== loan.borrowerId) throw new BadRequestException(`That isn't money ${loan.borrower.handle} sent ${lender.handle}.`);
+        if (!transfer.toAccountId) throw new BadRequestException("That money didn't go into an account.");
+        if (transfer.loanId) throw new BadRequestException("It's counted as a payment already.");
+        const { paid, owed } = await this.prisma.$transaction(async (tx) => {
+            await this.lockLoan(tx, loan.id);
+            const now = await tx.loan.findUniqueOrThrow({ where: { id: loan.id }, include: { entries: true, account: true } });
+            if (now.status !== 'active') throw new BadRequestException(this.gone(now));
+            const { count } = await tx.bankTransfer.updateMany({ where: { id: transfer.id, loanId: null }, data: { loanId: loan.id } });
+            if (!count) throw new BadRequestException("It's counted as a payment already.");
+            const owed = owedOf(now);
+            const paid = Math.min(transfer.amount, owed);
+            // Into the loan's account, as a payment would have gone (a closed one's payments go to a holder's primary anyway)
+            if (transfer.toAccountId !== now.accountId && !now.account.closedAt) {
+                const who = { runnerId: lender.id, byName: lender.handle, byUserId: user.id };
+                await this.bank.debit(tx, transfer.toAccountId!, paid, { kind: 'repayment', note: `${loan.borrower.handle}'s payment, sent in a chat, to ${now.account.name}`, ...who });
+                await tx.bankEntry.create({ data: { accountId: now.accountId, amount: paid, kind: 'repayment', note: now.kind === 'plan' ? `${loan.borrower.handle}'s payment plan: ${now.note}` : `${loan.borrower.handle} paying back their loan`, ...who } });
+            }
+            await tx.loanEntry.create({ data: { loanId: loan.id, kind: 'repayment', amount: -paid, accountId: transfer.fromAccountId, byUserId: user.id } });
+            if (paid === owed) await tx.loan.update({ where: { id: loan.id }, data: { status: 'repaid' } });
+            return { paid, owed: owed - paid };
+        });
+        const what = loan.kind === 'plan' ? `the payment plan for "${loan.note}"` : `${n(loan.account.name)}'s loan`;
+        this.tell(loan, 'borrower', `${n(lender.handle)} counted ${eb(paid)} of what ${n(loan.borrower.handle)} sent as a payment on ${what}. ${owed ? `${eb(owed)} still owed.` : 'Nothing left owed.'}`, 'good', user.id);
+        await this.refresh(loan.accountId, [user.id], [transfer.toAccountId]);
+    }
+
     async forgive(user: Actor, loanId: string, runnerId: string): Promise<void> {
         const loan = await this.loan(loanId);
         await this.lenderOf(user, loan, runnerId);
