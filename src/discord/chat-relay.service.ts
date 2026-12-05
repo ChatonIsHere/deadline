@@ -320,8 +320,9 @@ export class ChatRelayService implements ChatRelay {
             const words = [content, ...stickers.names.map((n) => `*${n}*`)].filter(Boolean).join('\n');
             const sent = await webhook.send({
                 threadId: thread.id,
-                username: hookName(senderHandle(message)),
-                avatarURL: message.runner?.imageId ? this.storage.url(thumbFile(message.runner.imageId)) : undefined,
+                // Out of character: the player, under their own name and picture
+                username: hookName(senderHandle(message, this.members)),
+                avatarURL: message.ooc && message.runner ? (this.members.member(message.sentBy).avatar ?? undefined) : message.runner?.imageId ? this.storage.url(thumbFile(message.runner.imageId)) : undefined,
                 content: words || undefined,
                 embeds,
                 files: [...files, ...stickers.files],

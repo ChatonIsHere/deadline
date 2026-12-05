@@ -66,7 +66,9 @@ export const DEADLINE_USER = 'deadline';
 
 /** Who sent a message, by name: their character, or DEADLINE. */
 /** Who a message is from, by name: the character, "(OOC)" when it's their player talking. */
-export const senderHandle = (m: { runner: Pick<Runner, 'handle'> | null; ooc?: boolean }) => `${m.runner?.handle ?? DEADLINE_SENDER.handle}${m.ooc ? ' (OOC)' : ''}`;
+/** Who a message is from, as words: the character, or for an OOC message the player (with `players`; the character without), marked (OOC). */
+export const senderHandle = (m: { runner: Pick<Runner, 'handle'> | null; ooc?: boolean; sentBy?: string }, players?: Pick<MembersService, 'member'>) =>
+    m.ooc && m.runner && m.sentBy && players ? `${players.member(m.sentBy).name} (OOC)` : `${m.runner?.handle ?? DEADLINE_SENDER.handle}${m.ooc ? ' (OOC)' : ''}`;
 
 /**
  * What the Discord side does when a chat changes. ChatRelayService registers itself here, so
@@ -142,7 +144,8 @@ export const toChatRunner = (r: Runner): ChatRunner => ({
     fixerSlug: r.fixerSlug,
 });
 
-export const toMessageView = (m: MessageRow): ChatMessageView => ({
+/** `players`: names and pictures, for out-of-character messages (shown as the player). */
+export const toMessageView = (m: MessageRow, players?: Pick<MembersService, 'member'>): ChatMessageView => ({
     id: m.id,
     chatId: m.chatId,
     runner: m.runner ? { id: m.runner.id, slug: m.runner.slug, handle: m.runner.handle, imageId: m.runner.imageId, isNpc: isNpc(m.runner) } : DEADLINE_SENDER,
@@ -163,6 +166,7 @@ export const toMessageView = (m: MessageRow): ChatMessageView => ({
     editedAt: m.editedAt?.getTime() ?? null,
     deleted: !!m.deletedAt,
     ooc: m.ooc,
+    player: m.ooc && m.runner && players ? (({ name, avatar }) => ({ name, avatar }))(players.member(m.sentBy)) : null,
 });
 
 /** A message row's stickers. */
@@ -300,7 +304,7 @@ export class ChatsService {
         });
         const more = rows.length > PAGE;
         const page = rows.slice(0, PAGE).reverse();
-        return { messages: page.map(toMessageView), before: more ? page[0].id : null };
+        return { messages: page.map((m) => toMessageView(m, this.members)), before: more ? page[0].id : null };
     }
 
     /** Marks everything in the chat read, for this person. Their other open pages hear. */
@@ -494,7 +498,7 @@ export class ChatsService {
             if (got) bank.told(to, transfer.amount, got.name, as.handle, transfer.note, user.id);
         }
 
-        const view = toMessageView(message);
+        const view = toMessageView(message, this.members);
         const latest = as.ownerId !== user.id && !chat.staff.some((s) => s.userId === user.id) ? await this.row(chatId) : chat;
         const title = this.title(latest, user);
         this.live.toUsers(await this.audience(latest), 'chat', { chatId, message: view, title } satisfies ChatEvent);
@@ -526,7 +530,7 @@ export class ChatsService {
             await tx.chatHidden.deleteMany({ where: { chatId } });
             return tx.chatMessage.findUniqueOrThrow({ where: { id: m.id }, include: MESSAGE_INCLUDE });
         });
-        const view = toMessageView(message);
+        const view = toMessageView(message, this.members);
         const latest = await this.row(chatId);
         const title = this.title(latest, { id: DEADLINE_USER, isAdmin: false });
         this.live.toUsers(await this.audience(latest), 'chat', { chatId, message: view, title } satisfies ChatEvent);
@@ -556,7 +560,7 @@ export class ChatsService {
         const message = await this.prisma.chatMessage.findUnique({ where: { id: messageId }, include: MESSAGE_INCLUDE });
         const chat = message && (await this.find(message.chatId));
         if (!message || !chat) return null;
-        const view = toMessageView(message);
+        const view = toMessageView(message, this.members);
         this.live.toUsers(await this.audience(chat), 'chat', { chatId: chat.id, message: view } satisfies ChatEvent);
         this.background(`update message ${messageId}`, () => this.relayed(chat)?.edited(chat, message));
         return view;
@@ -580,7 +584,7 @@ export class ChatsService {
             }
             return tx.chatMessage.update({ where: { id: messageId }, data: { body, editedAt: new Date() }, include: MESSAGE_INCLUDE });
         });
-        const view = toMessageView(updated);
+        const view = toMessageView(updated, this.members);
         this.live.toUsers(await this.audience(chat), 'chat', { chatId, message: view } satisfies ChatEvent);
         this.background(`edit message ${messageId}`, () => this.relayed(chat)?.edited(chat, updated));
         return view;
@@ -593,7 +597,7 @@ export class ChatsService {
         if (message.sentBy !== user.id && !user.isAdmin) throw new ForbiddenException('Only your own messages.');
         if (message.transfer) throw new BadRequestException("Money that's been sent stays on the record. Ask for it back.");
         if (message.request?.status === 'paid') throw new BadRequestException("Money that's been paid stays on the record.");
-        if (message.deletedAt) return toMessageView(message);
+        if (message.deletedAt) return toMessageView(message, this.members);
         return this.erase(chat, message);
     }
 
@@ -614,7 +618,7 @@ export class ChatsService {
             return tx.chatMessage.update({ where: { id: messageId }, data: { body: '', stickers: [], cards: [], deletedAt: new Date() }, include: MESSAGE_INCLUDE });
         });
         if (imageIds.length) await this.library.refreshUsage(imageIds);
-        const view = toMessageView(updated);
+        const view = toMessageView(updated, this.members);
         this.live.toUsers(await this.audience(chat), 'chat', { chatId, message: view } satisfies ChatEvent);
         this.background(`delete message ${messageId}`, () => this.relayed(chat)?.removed(chat, message));
         return view;
@@ -896,7 +900,7 @@ export class ChatsService {
             titled.set(theirs, [...(titled.get(theirs) ?? []), userId]);
         }
         const body = previewOf({ ...message, stickers: stickersOf(message.stickers), cards: cardsOf(message.cards) }, await this.handles(message.body, chat));
-        for (const [heading, userIds] of titled) await this.push.notify(userIds, { title: heading, body: `${senderHandle(message)}: ${body}`, url: `/messages/${chat.id}`, tag: `chat-${chat.id}` });
+        for (const [heading, userIds] of titled) await this.push.notify(userIds, { title: heading, body: `${senderHandle(message, this.members)}: ${body}`, url: `/messages/${chat.id}`, tag: `chat-${chat.id}` });
     }
 
     /** Handles for the characters a message mentions: the chat's from what's loaded, anyone else's looked up. */
@@ -923,9 +927,9 @@ export class ChatsService {
         const ids = rows.map((c) => c.id);
         const [lasts, unread, notify, hidden] = await Promise.all([
             this.prisma.$queryRaw<
-                { chat_id: string; handle: string; body: string; stickers: Prisma.JsonValue; cards: Prisma.JsonValue; money: Prisma.JsonValue | null; deleted_at: Date | null; created_at: Date; images: number; amount: number | null; note: string | null }[]
+                { chat_id: string; handle: string; ooc_by: string | null; body: string; stickers: Prisma.JsonValue; cards: Prisma.JsonValue; money: Prisma.JsonValue | null; deleted_at: Date | null; created_at: Date; images: number; amount: number | null; note: string | null }[]
             >`
-                SELECT DISTINCT ON (m.chat_id) m.chat_id, COALESCE(r.handle, ${DEADLINE_SENDER.handle}) || CASE WHEN m.ooc THEN ' (OOC)' ELSE '' END AS handle, m.body, m.stickers, m.cards, m.money, m.deleted_at, m.created_at, t.amount, t.note,
+                SELECT DISTINCT ON (m.chat_id) m.chat_id, COALESCE(r.handle, ${DEADLINE_SENDER.handle}) || CASE WHEN m.ooc THEN ' (OOC)' ELSE '' END AS handle, CASE WHEN m.ooc AND m.runner_id IS NOT NULL THEN m.sent_by END AS ooc_by, m.body, m.stickers, m.cards, m.money, m.deleted_at, m.created_at, t.amount, t.note,
                     (SELECT count(*)::int FROM chat_message_images i WHERE i.message_id = m.id) AS images
                 FROM chat_messages m LEFT JOIN runners r ON r.id = m.runner_id LEFT JOIN bank_transfers t ON t.chat_message_id = m.id
                 WHERE m.chat_id = ANY(${ids}::uuid[])
@@ -965,7 +969,7 @@ export class ChatsService {
                 gigId: chat.gigId,
                 directWith: other?.runnerId ?? null,
                 members: chat.members.map((m) => toChatRunner(m.runner)),
-                last: last ? { handle: last.handle, body: previewOf({ body: last.body, deletedAt: last.deleted_at, images: new Array(last.images), stickers: stickersOf(last.stickers), cards: cardsOf(last.cards), money: last.money, transfer: last.amount === null ? null : { amount: last.amount, note: last.note ?? '' } }, handleOf), at: last.created_at.getTime() } : null,
+                last: last ? { handle: last.ooc_by ? `${this.members.member(last.ooc_by).name} (OOC)` : last.handle, body: previewOf({ body: last.body, deletedAt: last.deleted_at, images: new Array(last.images), stickers: stickersOf(last.stickers), cards: cardsOf(last.cards), money: last.money, transfer: last.amount === null ? null : { amount: last.amount, note: last.note ?? '' } }, handleOf), at: last.created_at.getTime() } : null,
                 lastMessageAt: chat.lastMessageAt.getTime(),
                 // Gig chats an admin only watches don't count as unread for them until they've spoken there
                 unread: counts ? (unreadBy.get(chat.id) ?? 0) : 0,

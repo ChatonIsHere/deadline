@@ -264,15 +264,18 @@ describe('ChatsService', () => {
             assert.deepEqual((await chats.notifying(b)).map((n) => n.id), [chat.id]);
         });
 
-        it('sends OOC messages, marked in the list and the push, never with money', async () => {
-            const chat = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b], name: null });
+        it('sends OOC messages as the player, marked in the list and the push, never with money', async () => {
+            // Player a playing Sho: out of character it's a talking
+            await addRunner('a', 'Sho');
+            const chat = await chats.create(a, { asRunnerId: ids.Sho, recipientIds: [ids.b], name: null });
             await chats.setNotify(b, chat.id, true);
-            const sent = await chats.send(a, chat.id, { asRunnerId: ids.a, body: 'brb', imageIds: [], stickerIds: [], ooc: true });
-            assert.equal(sent.ooc, true);
+            const sent = await chats.send(a, chat.id, { asRunnerId: ids.Sho, body: 'brb', imageIds: [], stickerIds: [], ooc: true });
+            assert.deepEqual([sent.ooc, sent.player], [true, { name: 'a', avatar: null }]);
             await settle();
             assert.equal(pushed[0].payload.body, 'a (OOC): brb');
             assert.equal((await chats.get(b, chat.id)).last?.handle, 'a (OOC)');
-            assert.equal((await chats.messages(b, chat.id)).messages[0].ooc, true);
+            assert.deepEqual((await chats.messages(b, chat.id)).messages.map((m) => [m.ooc, m.player?.name ?? null, m.runner.handle]), [[true, 'a', 'Sho']]);
+            assert.equal((await say(a, chat.id, 'Sho')).player, null);
             await assert.rejects(chats.send(a, chat.id, { asRunnerId: ids.a, body: '', imageIds: [], stickerIds: [], ooc: true, transfer: { amount: 5, note: 'x', fromAccountId: null } }), /OOC/);
         });
 

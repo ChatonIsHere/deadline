@@ -541,6 +541,15 @@ function PeopleDialog({ chat, open, onOpenChange }: { chat: ChatSummary; open: b
 }
 
 /** One message, under its character's name and picture unless it follows on from theirs. */
+/** A player's Discord picture (or their initial), for out-of-character messages. */
+function PlayerAvatar({ player }: { player: { name: string; avatar: string | null } }) {
+    return player.avatar ? (
+        <img src={player.avatar} alt="" className="cut size-9 object-cover [--cut:6px]" />
+    ) : (
+        <span className="cut grid size-9 place-items-center bg-muted font-display text-sm text-muted-foreground not-italic [--cut:6px]">{player.name.slice(0, 1).toUpperCase()}</span>
+    );
+}
+
 function Message({ message: m, runner, grouped, chat, onChange }: { message: ChatMessageView; runner?: ChatRunner; grouped: boolean; chat: ChatSummary; onChange: (m: ChatMessageView) => void }) {
     const me = useUser();
     const handleOf = useHandleOf(chat.members);
@@ -586,6 +595,9 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
                 {!grouped &&
                     (m.system ? (
                         <DeadlineMark className="size-9 [--cut:6px]" />
+                    ) : m.player ? (
+                        // Out of character: the player, not the character
+                        <PlayerAvatar player={m.player} />
                     ) : (
                         <Link to={profilePath(who)}>
                             <RunnerAvatar runner={m.runner} className="size-9 [--cut:6px]" />
@@ -597,6 +609,10 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
                     <p className="flex items-baseline gap-2">
                         {m.system ? (
                             <span className="font-display font-semibold text-primary">{m.runner.handle}</span>
+                        ) : m.player ? (
+                            <span className={cn('font-display font-semibold not-italic', mine ? 'text-primary' : 'text-accent')} title={`${m.player.name}, out of character (playing ${m.runner.handle})`}>
+                                {m.player.name}
+                            </span>
                         ) : (
                             <Link to={profilePath(who)} className={cn('font-display font-semibold hover:underline', mine ? 'text-primary' : 'text-accent')}>
                                 {m.runner.handle}

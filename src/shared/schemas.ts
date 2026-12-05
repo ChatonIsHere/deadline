@@ -1685,6 +1685,8 @@ export interface ChatMessageView {
     deleted: boolean;
     /** Out of character: the player talking. The web hides these once they're a day old, until you ask to see them (OOC_HIDE_MS). */
     ooc: boolean;
+    /** OOC messages: the player who wrote it (their Discord name and picture), shown in place of the character */
+    player: { name: string; avatar: string | null } | null;
 }
 
 /** OOC messages older than this are tucked away on the web. */
