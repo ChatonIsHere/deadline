@@ -21,7 +21,7 @@ import { CharCount, Input, Label, Textarea } from '@/components/ui/input';
 import { optionClass, panelClass, Select } from '@/components/ui/select';
 import { api, artPreviewUrl, artUrl, uploadImage, useChat, useChatCharacters, useChatExpressions, useChatMessages, useUser } from '@/lib/api';
 import { sendTyping, upsertMessage, useLiveEvent, useViewing } from '@/lib/live';
-import { useMediaQuery, usePhone, useVisualViewport } from '@/lib/media';
+import { isTouchKeyboard, useMediaQuery, usePhone, useTouchKeyboard, useVisualViewport } from '@/lib/media';
 import { useOffline } from '@/lib/offline';
 import { discard, type QueuedMessage, retry, sendMessage, useQueued } from '@/lib/outbox';
 import { enablePush, needsHomeScreen, pushState } from '@/lib/push';
@@ -620,7 +620,8 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
                             autoFocus
                             onChange={(e) => setDraft(e.target.value)}
                             onKeyDown={(e) => {
-                                if (e.key === 'Enter' && !e.shiftKey) {
+                                // A phone's Enter is a new line: Save is the button
+                                if (e.key === 'Enter' && !e.shiftKey && !isTouchKeyboard()) {
                                     e.preventDefault();
                                     if (canSave) void save();
                                 } else if (e.key === 'Escape') setEditing(false);
@@ -793,11 +794,12 @@ export function SpeakingAs({ chat, className }: { chat: ChatSummary; className?:
 }
 
 /**
- * Where you type. Enter sends, Shift+Enter is a new line. With more than one character you
+ * Where you type. Enter sends, Shift+Enter is a new line; on a touch screen's keyboard Enter is a new line and the button sends. With more than one character you
  * can speak as here, the one speaking is picked in the chat's header (and remembered for this chat).
  */
 function Composer({ chat }: { chat: ChatSummary }) {
     const me = useUser();
+    const touch = useTouchKeyboard();
     const queryClient = useQueryClient();
     const { options, speaking } = useSpeakingAs(chat);
     // What's typed and not sent is kept for this tab's session, so clicking away from the side panel (or another page) doesn't lose it
@@ -931,7 +933,8 @@ function Composer({ chat }: { chat: ChatSummary }) {
                 return;
             }
         }
-        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+        // On a phone or tablet's on-screen keyboard Enter is a new line, and the button sends
+        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !touch) {
             e.preventDefault();
             send();
         }
@@ -1047,6 +1050,7 @@ function Composer({ chat }: { chat: ChatSummary }) {
                         }
                     }}
                     onKeyDown={onKeyDown}
+                    enterKeyHint={touch ? 'enter' : 'send'}
                     onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
                     onBlur={() => setDismissed(at?.start ?? null)}
                     onFocus={() => setDismissed(null)}

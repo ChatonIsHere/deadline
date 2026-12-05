@@ -13,6 +13,12 @@ export function useMediaQuery(query: string): boolean {
     return matches;
 }
 
+/** A touch screen with no mouse (phones, tablets): its on-screen keyboard's Enter is for new lines, and Send is a button. */
+const TOUCH = '(hover: none) and (pointer: coarse)';
+export const useTouchKeyboard = () => useMediaQuery(TOUCH);
+/** The same, checked at the moment (in a key handler). */
+export const isTouchKeyboard = () => window.matchMedia(TOUCH).matches;
+
 /** Phones and small tablets: below Tailwind's md breakpoint. */
 export const usePhone = () => useMediaQuery('(max-width: 767.98px)');
 
