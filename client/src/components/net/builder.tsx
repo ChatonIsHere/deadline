@@ -4,7 +4,7 @@ import { Copy, ImageDown, Link2 } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { ConfirmButton } from '@/components/common';
+import { ConfirmButton, Eb } from '@/components/common';
 import { NetDiagram } from '@/components/net/diagram';
 import { NetEditor } from '@/components/net/editor';
 import { canCopyImage, copyNetImage, drawNet, saveNetImage } from '@/components/net/export-image';
@@ -141,7 +141,7 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
                 {canEdit && (
                     <>
                         <Button disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
-                            Save{dirty && delta !== 0 && <span className="tabular-nums opacity-80"> · {delta > 0 ? '+' : '−'}{eb(Math.abs(delta))}</span>}
+                            Save{dirty && delta !== 0 && <span className="tabular-nums opacity-80"> · {delta > 0 ? '+' : '−'}<Eb amount={Math.abs(delta)} /></span>}
                         </Button>
                         <Button variant="ghost" size="sm" disabled={!dirty} onClick={() => setShowChanges(true)}>
                             What changed

@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { ChatLink } from '@/components/chat';
-import { ConfirmButton, Icon, Live, liveKey, Loading, Money, Say } from '@/components/common';
+import { ConfirmButton, Eb, Icon, Live, liveKey, Loading, Money, Say } from '@/components/common';
 import { RoleIcon, RunnerAvatar, RunnerChip, RunnerTile } from '@/components/runner';
 import { FramePicker } from '@/components/frame-picker';
 import { UploadButton } from '@/components/upload-button';
@@ -76,7 +76,7 @@ export function Crew() {
                 { to: `/crews/${crew.slug}`, label: 'Members', extra: crew.members.length, active: tab === 'members' },
                 { to: at('membership'), label: 'Membership', active: tab === 'membership' },
                 { to: at('overview'), label: 'Headquarters', active: tab === 'overview' },
-                { to: at('bank'), label: 'Banking', extra: hq ? eb(hq.fund.balance) : undefined, waiting: hq && !hq.rentPaid && canManage ? [`rent due: ${eb(hq.rent.due)}`] : undefined, active: tab === 'bank' },
+                { to: at('bank'), label: 'Banking', extra: hq ? <Eb amount={hq.fund.balance} className="font-normal" /> : undefined, waiting: hq && !hq.rentPaid && canManage ? [`rent due: ${eb(hq.rent.due)}`] : undefined, active: tab === 'bank' },
                 ...(hq
                     ? [
                           { to: at('improvements'), label: 'Improvements', extra: hq.improvements.length, active: tab === 'improvements' },

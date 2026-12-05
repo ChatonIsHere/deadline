@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Loading, Say } from '@/components/common';
+import { Eb, Loading, Say } from '@/components/common';
 import { NetBuilder, NetSharing } from '@/components/net/builder';
-import { eb, netTitle } from '@/components/net/net-list';
+import { netTitle } from '@/components/net/net-list';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -66,7 +66,7 @@ export function NetListPage() {
                                 {n.bought ? <Badge variant="success">Bought</Badge> : !n.valid && <Badge variant="destructive">Fails checks</Badge>}
                             </div>
                             <p className="text-sm text-muted-foreground">
-                                {n.floors} floors · {eb(n.total)} · changed {timeAgo(n.updatedAt)}
+                                {n.floors} floors · <Eb amount={n.total} /> · changed {timeAgo(n.updatedAt)}
                             </p>
                         </Link>
                     ))}

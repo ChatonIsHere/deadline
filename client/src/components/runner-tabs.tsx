@@ -1,6 +1,7 @@
 import { periodName, signed } from '@shared/downtime';
 import type { RunnerView } from '@shared/schemas';
 import type { ReactNode } from 'react';
+import { Eb } from '@/components/common';
 import { PageFrame, PageHeader, PageNav } from '@/components/page-nav';
 import { RunnerAvatar } from '@/components/runner';
 import { PrivateMark } from '@/components/ui/card';
@@ -73,7 +74,7 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
     const tabs: { tab: RunnerTab; label: string; extra?: ReactNode }[] = [
         { tab: 'profile', label: 'Public profile' },
         { tab: 'downtime', label: 'Lifestyle', extra: `${runner.downtime!.balance} DT` },
-        { tab: 'bank', label: 'Banking', extra: open.length ? `${total.toLocaleString('en-GB')}eb` : undefined },
+        { tab: 'bank', label: 'Banking', extra: open.length ? <Eb amount={total} className="font-normal" /> : undefined },
         ...(canEdit ? [{ tab: 'edit' as const, label: 'Edit public profile' }] : []),
     ];
     return (

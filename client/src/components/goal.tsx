@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { Eb } from '@/components/common';
 
 const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
@@ -12,7 +13,7 @@ export function Goal({ balance, goal, className }: { balance: number; goal: numb
     return (
         <span className={cn('block', className)}>
             <span className="flex justify-between gap-2 text-xs text-muted-foreground">
-                <span className="truncate">of {eb(goal)}</span>
+                <span className="truncate">of <Eb amount={goal} /></span>
                 <span className="shrink-0">{part >= 1 ? 'reached' : `${percent}%`}</span>
             </span>
             <span className="mt-1 block h-1 bg-border" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label={`${percent}% of the way to ${eb(goal)}`}>

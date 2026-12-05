@@ -25,6 +25,20 @@ export function Money({ amount, className, roll }: { amount: number; className?:
     );
 }
 
+/**
+ * An amount in a line of text: the eb symbol and the number, in the money font, keeping the
+ * colour around it (green for money in, red for out...). `signed`: a + or − in front.
+ */
+export function Eb({ amount, signed, className }: { amount: number; signed?: boolean; className?: string }) {
+    return (
+        <span className={cn('inline-flex items-baseline gap-0.5 font-semibold whitespace-nowrap tabular-nums', className)}>
+            {signed && amount !== 0 && (amount > 0 ? '+' : '−')}
+            <Icon name="eb" className="size-[1em] self-center" />
+            {(signed ? Math.abs(amount) : amount).toLocaleString('en-GB')}
+        </span>
+    );
+}
+
 /** Rolls a number from its last value to the new one in 200ms, and says which way it went (for a moment after). */
 function useRolling(value: number, enabled: boolean): { shown: number; moved: 'up' | 'down' | null } {
     const [shown, setShown] = useState(value);

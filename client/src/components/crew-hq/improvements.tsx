@@ -4,7 +4,7 @@ import type { CrewHqView, CrewImprovementView, CrewView } from '@shared/schemas'
 import { Check, Lock } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
-import { ConfirmButton, Help, Say } from '@/components/common';
+import { ConfirmButton, Eb, Help, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -14,7 +14,6 @@ import { ServerRoomNet } from '@/components/net/net-list';
 import { api, artPreviewUrl, useAction, useUser } from '@/lib/api';
 import { useMediaQuery } from '@/lib/media';
 import { cn } from '@/lib/utils';
-import { eb } from './record';
 
 const base = (crew: CrewView) => `/api/crews/${crew.id}/hq`;
 const days = (since: number) => Math.floor((Date.now() - since) / 86_400_000);
@@ -195,7 +194,7 @@ function Extras({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
         case 'rent-reduction':
             return (
                 <p className="text-sm">
-                    Rent {eb(hq.rent.due)} instead of {eb(hq.rent.base)}. {hq.beds !== null && `${hq.beds} beds.`}
+                    Rent <Eb amount={hq.rent.due} /> instead of <Eb amount={hq.rent.base} />. {hq.beds !== null && `${hq.beds} beds.`}
                 </p>
             );
         case 'server-room':
@@ -203,7 +202,7 @@ function Extras({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
                 <div className="cut space-y-1 border border-dashed border-border p-3 text-sm [--cut:8px]">
                     <p className="flex items-center gap-2">
                         <span>
-                            <span className="font-display text-primary">{eb(SERVER_ROOM_BUDGET)}</span> for the HQ's NET Architecture
+                            <span className="font-display text-primary"><Eb amount={SERVER_ROOM_BUDGET} /></span> for the HQ's NET Architecture
                         </span>
                         <Help>to build it and its security with Home Security 2045 (CP:R p.217). nothing bought can be resold, and leftovers are lost.</Help>
                     </p>

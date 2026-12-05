@@ -3,7 +3,7 @@ import { MAX_BEQUESTS, MAX_WILL_NOTE, readWill } from '@shared/will';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Say } from '@/components/common';
+import { Eb, Say } from '@/components/common';
 import { Markdown, MarkdownEditor } from '@/components/markdown';
 import { RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,6 @@ import { api, useAction, useCrews, useRunners, useRunnerWill } from '@/lib/api';
 import { useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 /** runner:id, crew:id (its primary account) or crew:id:accountId */
 const heirKey = (h: WillHeir) => (h.kind === 'runner' ? `runner:${h.runner.id}` : `crew:${h.crew.id}${h.account ? `:${h.account.id}` : ''}`);
 const heirName = (h: WillHeir) => (h.kind === 'runner' ? h.runner.handle : h.account ? `${h.crew.name} · ${h.account.name}` : h.crew.name);
@@ -151,18 +150,18 @@ function WillForm({ bank, will, onSaved }: { bank: RunnerBankView; will: WillVie
                 )}
                 {counted.length > 0 && (
                     <div className="space-y-1 border-t border-border pt-3 text-sm">
-                        <p className="text-xs text-muted-foreground">with what's in their accounts now ({eb(estate)}):</p>
+                        <p className="text-xs text-muted-foreground">with what's in their accounts now (<Eb amount={estate} />):</p>
                         <ul className="space-y-0.5">
                             {counted.map((r, i) => (
                                 <li key={i} className="flex justify-between gap-2">
                                     <span className="truncate">{label(r.heir)}</span>
-                                    <span className="tabular-nums">{eb(preview[i])}</span>
+                                    <span className="tabular-nums"><Eb amount={preview[i]} /></span>
                                 </li>
                             ))}
                             {left > 0 && (
                                 <li className="flex justify-between gap-2 text-muted-foreground">
                                     <span>stays in their accounts</span>
-                                    <span className="tabular-nums">{eb(left)}</span>
+                                    <span className="tabular-nums"><Eb amount={left} /></span>
                                 </li>
                             )}
                         </ul>
@@ -203,9 +202,9 @@ function WillRead({ will, className }: { will: WillView; className?: string }) {
                                 </span>
                             )}
                             <span className="text-muted-foreground tabular-nums">
-                                {b.paid !== null ? <span className="text-primary">{eb(b.paid)}</span> : null}
+                                {b.paid !== null ? <span className="text-primary"><Eb amount={b.paid} /></span> : null}
                                 {b.paid !== null ? ' · ' : ''}
-                                {b.kind === 'fixed' ? eb(b.amount) : `${b.amount}% of the rest`}
+                                {b.kind === 'fixed' ? <Eb amount={b.amount} /> : `${b.amount}% of the rest`}
                             </span>
                         </li>
                     ))}

@@ -1,6 +1,6 @@
 import { type BankAccountView, LOAN_INTEREST_STYLES, LOAN_REPAYMENTS, type LoanInterestStyle, type LoanPoolInput, type LoanPoolView, type LoanRepayment, type LoanView, MAX_BANK_AMOUNT, MAX_BANK_NOTE, type RunnerBankView, type RunnerCard } from '@shared/schemas';
 import { useState } from 'react';
-import { ConfirmButton, Help, Money } from '@/components/common';
+import { ConfirmButton, Eb, Help, Money } from '@/components/common';
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -69,7 +69,7 @@ export function LendSettings({ account, runner }: { account: BankAccountView; ru
                 <p className="text-xs text-muted-foreground">
                     {pool ? (
                         <>
-                            lends up to {eb(pool.max)}
+                            lends up to <Eb amount={pool.max} />
                             {pool.autoMax ? `, ${eb(pool.autoMax)} without asking` : ''} · {terms(pool)}
                         </>
                     ) : (
@@ -205,7 +205,7 @@ export function LoansCard({ bank, className }: { bank: RunnerBankView; className
                             {past.map((l) => (
                                 <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs text-muted-foreground">
                                     <span>
-                                        {l.kind === 'plan' ? `plan: "${l.note}", ${l.side === 'borrower' ? `from ${sellers(l)}` : `to ${l.borrower.handle}`}` : l.side === 'borrower' ? `from ${l.account.name}` : `${l.borrower.handle}, from ${l.account.name}`} · {eb(l.amount)}
+                                        {l.kind === 'plan' ? `plan: "${l.note}", ${l.side === 'borrower' ? `from ${sellers(l)}` : `to ${l.borrower.handle}`}` : l.side === 'borrower' ? `from ${l.account.name}` : `${l.borrower.handle}, from ${l.account.name}`} · <Eb amount={l.amount} />
                                     </span>
                                     <span>{STATUS_LABEL[l.status]}</span>
                                 </li>
@@ -284,7 +284,7 @@ function LoanItem({ loan: l, bank }: { loan: LoanView; bank: RunnerBankView }) {
                     </div>
                     {l.next && (
                         <p className={cn('text-right text-xs', l.overdue ? 'text-destructive' : 'text-muted-foreground')}>
-                            {l.overdue ? 'was due' : 'next'}: {eb(l.next.amount)} by {day(l.next.at, tz)}
+                            {l.overdue ? 'was due' : 'next'}: <Eb amount={l.next.amount} /> by {day(l.next.at, tz)}
                             <br />
                             {l.overdue ? 'payment late' : l.next.at <= Date.now() ? 'due today' : daysAway(l.next.at, tz)} · payment {l.next.n} of {l.termMonths}
                         </p>
@@ -292,7 +292,7 @@ function LoanItem({ loan: l, bank }: { loan: LoanView; bank: RunnerBankView }) {
                 </div>
             )}
 
-            {active && short && <p className="text-right text-xs text-destructive">{l.account.name} has {eb(lendable)}: top it up to approve, or send new terms.</p>}
+            {active && short && <p className="text-right text-xs text-destructive">{l.account.name} has <Eb amount={lendable} />: top it up to approve, or send new terms.</p>}
             {active && (
                 <div className="flex flex-wrap justify-end gap-2">
                     {lender && l.status === 'requested' && (
@@ -409,7 +409,7 @@ function CounterForm({ loan, runnerId, lendable, onDone }: { loan: LoanView; run
                 </div>
             </div>
             <Input value={form.note} maxLength={200} placeholder="Why (optional)" aria-label="Note" onChange={(e) => set({ note: e.target.value })} />
-            {over && <p className="text-xs text-destructive">{loan.account.name} has {eb(lendable)}: top it up or offer less.</p>}
+            {over && <p className="text-xs text-destructive">{loan.account.name} has <Eb amount={lendable} />: top it up or offer less.</p>}
             <div className="flex justify-end gap-2">
                 <Button type="button" size="sm" variant="ghost" onClick={onDone}>
                     Cancel
@@ -451,11 +451,11 @@ function RepayForm({ loan, bank, onDone }: { loan: LoanView; bank: RunnerBankVie
                 <div className="flex gap-2">
                     {loan.next && loan.next.amount !== loan.owed && (
                         <button type="button" className="cursor-pointer text-xs text-accent hover:underline" onClick={() => setAmount(String(loan.next!.amount))}>
-                            this payment ({eb(loan.next.amount)})
+                            this payment (<Eb amount={loan.next.amount} />)
                         </button>
                     )}
                     <button type="button" className="cursor-pointer text-xs text-accent hover:underline" onClick={() => setAmount(String(loan.owed))}>
-                        all of it ({eb(loan.owed)})
+                        all of it (<Eb amount={loan.owed} />)
                     </button>
                 </div>
                 <div className="flex gap-2">
@@ -520,7 +520,7 @@ function RequestForm({ bank, pools, onDone }: { bank: RunnerBankView; pools: Loa
                         >
                             <span className="flex flex-wrap items-baseline justify-between gap-2">
                                 <span className="text-sm text-accent">{p.name}</span>
-                                <span className="text-xs text-muted-foreground">up to {eb(p.available)}</span>
+                                <span className="text-xs text-muted-foreground">up to <Eb amount={p.available} /></span>
                             </span>
                             <span className="flex flex-wrap gap-2">
                                 {p.holders.map((h) => (
@@ -545,8 +545,8 @@ function RequestForm({ bank, pools, onDone }: { bank: RunnerBankView; pools: Loa
                     <Input id="loan-note" value={note} maxLength={MAX_BANK_NOTE} placeholder="Optional" onChange={(e) => setNote(e.target.value)} />
                 </div>
             </div>
-            {pool && whole(amount) && Number(amount) > pool.max && <p className="text-xs text-destructive">{pool.name} lends {eb(pool.max)} at most.</p>}
-            {pool && pool.fee > 0 && whole(amount) && <p className="text-xs text-muted-foreground">with their {pool.fee}% fee, {eb(Number(amount) + feeOn(Number(amount), pool.fee))} is owed straight away, even if it's paid back the next day.</p>}
+            {pool && whole(amount) && Number(amount) > pool.max && <p className="text-xs text-destructive">{pool.name} lends <Eb amount={pool.max} /> at most.</p>}
+            {pool && pool.fee > 0 && whole(amount) && <p className="text-xs text-muted-foreground">with their {pool.fee}% fee, <Eb amount={Number(amount) + feeOn(Number(amount), pool.fee)} /> is owed straight away, even if it's paid back the next day.</p>}
             <div className="flex justify-end gap-2">
                 <Button type="button" variant="ghost" size="sm" onClick={onDone}>
                     Cancel
@@ -577,7 +577,7 @@ function TakePlanForm({ loan, bank, onDone }: { loan: LoanView; bank: RunnerBank
             }}
         >
             <p className="text-xs text-muted-foreground">
-                {eb(loan.deposit)} down now, then {eb(loan.amount - loan.deposit)} {loan.onDelivery ? 'once it is delivered' : 'from now'}: {terms(loan)}.
+                <Eb amount={loan.deposit} /> down now, then <Eb amount={loan.amount - loan.deposit} /> {loan.onDelivery ? 'once it is delivered' : 'from now'}: {terms(loan)}.
             </p>
             <div>
                 <Label htmlFor={`tfrom-${loan.id}`}>Deposit from</Label>
@@ -589,7 +589,7 @@ function TakePlanForm({ loan, bank, onDone }: { loan: LoanView; bank: RunnerBank
                     Cancel
                 </Button>
                 <Button type="submit" size="sm" variant="accent" disabled={short || !from || take.isPending}>
-                    Pay {eb(loan.deposit)} and accept
+                    Pay <Eb amount={loan.deposit} /> and accept
                 </Button>
             </div>
         </form>
@@ -624,7 +624,7 @@ function CallOffForm({ loan, bank, onDone }: { loan: LoanView; bank: RunnerBankV
                 <div className="grid grid-cols-2 gap-3">
                     <div>
                         <Label htmlFor={`corefund-${loan.id}`} help="how much of the deposit goes back to the buyer's primary account. 0 keeps it.">
-                            Give back (of {eb(loan.deposit)})
+                            Give back (of <Eb amount={loan.deposit} />)
                         </Label>
                         <Input id={`corefund-${loan.id}`} type="number" min={0} max={loan.deposit} value={refund} onChange={(e) => setRefund(e.target.value)} />
                     </div>
@@ -636,7 +636,7 @@ function CallOffForm({ loan, bank, onDone }: { loan: LoanView; bank: RunnerBankV
                     )}
                 </div>
             )}
-            {!seller && loan.deposit > 0 && <p className="text-xs text-muted-foreground">the seller decides whether the {eb(loan.deposit)} deposit comes back.</p>}
+            {!seller && loan.deposit > 0 && <p className="text-xs text-muted-foreground">the seller decides whether the <Eb amount={loan.deposit} /> deposit comes back.</p>}
             {r > balance && <p className="text-xs text-destructive">not that much in it.</p>}
             <div className="flex justify-end gap-2">
                 <Button type="button" size="sm" variant="ghost" onClick={onDone}>
@@ -661,7 +661,7 @@ function DepositForm({ loan, bank }: { loan: LoanView; bank: RunnerBankView }) {
     const valid = whole(amount) && n <= loan.deposit && n <= balance;
     return (
         <div className="space-y-3 border-t border-border pt-3">
-            <p className="text-xs">the deposit was {eb(loan.deposit)}: keep it, or give some or all of it back.</p>
+            <p className="text-xs">the deposit was <Eb amount={loan.deposit} />: keep it, or give some or all of it back.</p>
             <div className="grid grid-cols-2 gap-3">
                 <div>
                     <Label htmlFor={`damount-${loan.id}`}>Give back</Label>
@@ -794,7 +794,7 @@ function OfferPlanForm({ bank, onDone }: { bank: RunnerBankView; onDone: () => v
             {priceOk && depositOk && (
                 <p className="text-xs text-muted-foreground">
                     {deposit ? `${eb(deposit)} down, then ` : ''}
-                    {eb(Number(form.amount) - deposit)} over {form.termMonths || '?'} month{form.termMonths === '1' ? '' : 's'}
+                    <Eb amount={Number(form.amount) - deposit} /> over {form.termMonths || '?'} month{form.termMonths === '1' ? '' : 's'}
                     {form.onDelivery ? ', once delivered' : ''}.
                 </p>
             )}

@@ -3,7 +3,7 @@ import type { DowntimeEntryView, DowntimeStart, DowntimeView, RunnerActivity, Ru
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
-import { ConfirmDialog, Money, Say } from '@/components/common';
+import { ConfirmDialog, Eb, Money, Say } from '@/components/common';
 import { MoreMenu } from '@/components/ui/menu';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -342,7 +342,7 @@ function StartLine({ start, past }: { start: DowntimeStart; past?: boolean }) {
                     {start.bill?.paidFrom && <span className="text-muted-foreground">paid from {start.bill.paidFrom}</span>}
                     <span>humanity {signed(start.humanity)}</span>
                     {start.found && <span className="text-muted-foreground">found resources: {lifestyleName(start.found)}, no lifestyle cost</span>}
-                    {start.moraleSaved > 0 && <span className="text-muted-foreground">crew Morale Boost: {start.moraleSaved}eb off Lifestyle</span>}
+                    {start.moraleSaved > 0 && <span className="text-muted-foreground">crew Morale Boost: <Eb amount={start.moraleSaved} /> off Lifestyle</span>}
                     {start.restore && !past && <span className="text-muted-foreground">crew Morale Boost: roll {start.restore} and record it under Humanity</span>}
                 </>
             )}

@@ -3,7 +3,7 @@ import { canDesignNet } from '@shared/permissions';
 import type { CrewHqView, CrewView } from '@shared/schemas';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Say } from '@/components/common';
+import { Eb, Say } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -50,7 +50,7 @@ export function NetList({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                                 {n.bought ? <Badge variant="success">Bought</Badge> : <Badge variant={n.valid ? 'accent' : 'destructive'}>{n.valid ? 'Passes' : 'Fails checks'}</Badge>}
                             </div>
                             <p className="text-sm text-muted-foreground">
-                                {n.floors} floors · {eb(n.total)}
+                                {n.floors} floors · <Eb amount={n.total} />
                                 {n.bought && ` · bought by ${n.bought.by ?? 'someone'}`}
                             </p>
                         </Link>
@@ -111,7 +111,7 @@ export function ServerRoomNet({ crew, budget }: { crew: CrewView; budget: number
                 <Link to={netUrl(crew, net.id)} className="font-display text-primary hover:underline">
                     {netTitle(net)}
                 </Link>
-                : set up with {eb(net.bought.budget)} of {eb(budget)}. Changes since are the crew's to pay.
+                : set up with <Eb amount={net.bought.budget} /> of <Eb amount={budget} />. Changes since are the crew's to pay.
             </p>
         );
     const left = budget - net.total;
@@ -120,7 +120,7 @@ export function ServerRoomNet({ crew, budget }: { crew: CrewView; budget: number
             <Link to={netUrl(crew, net.id)} className="font-display text-primary hover:underline">
                 {netTitle(net)}
             </Link>
-            : {eb(net.total)} of {eb(budget)},{' '}
+            : <Eb amount={net.total} /> of <Eb amount={budget} />,{' '}
             <span className={left < 0 ? 'text-destructive' : 'text-muted-foreground'}>{left < 0 ? `${eb(-left)} over` : `${eb(left)} left`}</span>
         </p>
     );

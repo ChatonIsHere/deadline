@@ -1,13 +1,13 @@
 import { Maximize2, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router';
-import { ChatAs, chatPath, ChatIcon } from '@/components/chat';
+import { chatPath, ChatIcon } from '@/components/chat';
 import { Loading, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { closeChatFlyout, useChatFlyout } from '@/lib/chat-flyout';
 import { useChat } from '@/lib/api';
 import { useMediaQuery } from '@/lib/media';
-import { MiniChatView, OocToggle } from '@/pages/chat';
+import { MiniChatView, OocToggle, SpeakingAs } from '@/pages/chat';
 
 /** Pop-ups a chat opens outside its panel (menus, the emoji picker, dialogs) and toasts: clicks in them aren't clicks away. */
 const LAYERS = '[data-radix-popper-content-wrapper], [role="dialog"], [role="alertdialog"], [data-sonner-toaster]';
@@ -66,7 +66,7 @@ function Panel({ id }: { id: string }) {
             <div className="flex h-12 shrink-0 items-center gap-2 border-b-2 border-primary/40 pr-2 pl-4">
                 {chat && <ChatIcon chat={chat} />}
                 <span className="min-w-0 flex-1 truncate font-display text-sm tracking-wider text-primary">{title}</span>
-                {chat && <ChatAs chat={chat} className="max-w-[40%]" />}
+                {chat && <SpeakingAs chat={chat} className="max-w-[45%]" />}
                 <OocToggle />
                 <Button asChild variant="ghost" size="icon">
                     <Link to={chatPath(id)} aria-label={`Open ${title} on the Messages page`} title="Open on the Messages page">

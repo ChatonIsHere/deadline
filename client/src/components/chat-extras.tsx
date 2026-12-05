@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
-import { Money } from '@/components/common';
+import { Eb, Money } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -294,7 +294,7 @@ export function RequestCard({ request: r, asker, askedBy, onChange }: { request:
                                 Decline
                             </Button>
                             <Button size="sm" variant="accent" disabled={busy} onClick={() => setPaying(true)}>
-                                Pay {eb(r.amount)}
+                                Pay <Eb amount={r.amount} />
                             </Button>
                         </>
                     )}
@@ -347,7 +347,7 @@ function PayRequestDialog({ open, onOpenChange, request: r, asker, onPaid }: { o
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogTitle>
-                    Pay {asker} {eb(r.amount)}
+                    Pay {asker} <Eb amount={r.amount} />
                 </DialogTitle>
                 <DialogDescription>
                     {r.note}
@@ -360,14 +360,14 @@ function PayRequestDialog({ open, onOpenChange, request: r, asker, onPaid }: { o
                             <Select id="pay-from" value={account.id} onChange={setPicked} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
                         </div>
                     )}
-                    {short && account && <p className="text-xs text-destructive">{account.name} has {eb(account.balance)}.</p>}
+                    {short && account && <p className="text-xs text-destructive">{account.name} has <Eb amount={account.balance} />.</p>}
                     {r.crew && hq && !accounts.length && <p className="text-xs text-destructive">{r.crew.name} has no open accounts.</p>}
                     <div className="flex justify-end gap-2">
                         <Button variant="ghost" onClick={() => onOpenChange(false)}>
                             Cancel
                         </Button>
                         <Button variant="accent" disabled={!ready || busy} onClick={() => void pay()}>
-                            Pay {eb(r.amount)}
+                            Pay <Eb amount={r.amount} />
                         </Button>
                     </div>
                 </div>

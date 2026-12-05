@@ -4,7 +4,7 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { Navigate, useParams } from 'react-router';
-import { ConfirmButton, Help, Loading, Money, Say } from '@/components/common';
+import { ConfirmButton, Eb, Help, Loading, Money, Say } from '@/components/common';
 import { Goal } from '@/components/goal';
 import { LendSettings, LoansCard, OfferPlanDialog, RequestLoanDialog } from '@/components/loans';
 import { WillButton } from '@/components/will';
@@ -42,8 +42,6 @@ const KIND_LABEL: Record<BankHistoryEntry['kind'], string> = {
     inheritance: 'Inheritance',
 };
 
-/** Signed, with thousands: +1,200eb, −300eb */
-const money = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(n).toLocaleString('en-GB')}eb`;
 const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const whole = (s: string) => Number.isInteger(Number(s)) && Number(s) > 0;
 /** "account:<id>" or "crew:<id>", as the pickers hold them, to what the server takes */
@@ -299,7 +297,7 @@ function History({ bank, picked, onPick, className }: { bank: RunnerBankView; pi
                     {data.entries.map((e) => (
                         <li key={e.id} className="live-in flex items-start gap-3 text-sm">
                             {/* Phones: the amount on the right, so the words get the width */}
-                            <span className={cn('order-last shrink-0 text-right font-display sm:order-none sm:w-24', e.amount < 0 ? 'text-destructive' : 'text-primary')}>{money(e.amount)}</span>
+                            <span className={cn('order-last shrink-0 text-right font-display sm:order-none sm:w-24', e.amount < 0 ? 'text-destructive' : 'text-primary')}><Eb amount={e.amount} signed /></span>
                             <span className="min-w-0 flex-1">
                                 <span className="break-words">{e.note ?? KIND_LABEL[e.kind]}</span>
                                 <span className="block text-xs text-muted-foreground">
@@ -466,7 +464,7 @@ function ManageAccount({ account: a, runner, onlyOne }: { account: BankAccountVi
                     </p>
                     <Money roll amount={a.balance} className="text-xl" />
                     {a.goal ? <Goal balance={a.balance} goal={a.goal} className="mt-1 w-40" /> : null}
-                    {a.goalFrom === 'bills' && <p className="mt-1 text-xs text-muted-foreground">its goal follows living costs: {eb(a.goal ?? 0)} a month</p>}
+                    {a.goalFrom === 'bills' && <p className="mt-1 text-xs text-muted-foreground">its goal follows living costs: <Eb amount={a.goal ?? 0} /> a month</p>}
                 </div>
                 {active && (
                     <div className="flex flex-wrap gap-2">
@@ -738,7 +736,7 @@ function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcco
                 </div>
                 <Input type="number" min={1} max={source.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Transfer: amount" />
                 <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Reference" aria-label="Transfer: reference (optional)" />
-                {short && <p className="text-xs text-destructive">{source.label} only has {eb(source.balance)}.</p>}
+                {short && <p className="text-xs text-destructive">{source.label} only has <Eb amount={source.balance} />.</p>}
                 <Button type="submit" className="w-full" disabled={!valid || save.isPending}>
                     Transfer
                 </Button>
@@ -804,7 +802,7 @@ function Send({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountV
                 )}
                 <Input type="number" min={1} max={from.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Send: amount" />
                 <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Payment reference" aria-label="Send: payment reference" />
-                {short && <p className="text-xs text-destructive">{from.name} only has {eb(from.balance)}.</p>}
+                {short && <p className="text-xs text-destructive">{from.name} only has <Eb amount={from.balance} />.</p>}
                 <Button type="submit" className="w-full" disabled={!valid || save.isPending}>
                     Send
                 </Button>
@@ -864,7 +862,7 @@ function Spend({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccount
                 )}
                 <Combobox id="spend-on" value={note} onChange={pickNote} suggestions={suggestions} maxLength={MAX_BANK_NOTE} placeholder="What on? Search the books" openEmpty={false} />
                 <Input type="number" min={1} max={account.balance} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Spend: amount" placeholder="eb" />
-                {short && <p className="text-xs text-destructive">{account.name} only has {eb(account.balance)}.</p>}
+                {short && <p className="text-xs text-destructive">{account.name} only has <Eb amount={account.balance} />.</p>}
                 <Button type="submit" variant="outline" className="w-full" disabled={!valid || save.isPending}>
                     Record
                 </Button>
@@ -906,7 +904,7 @@ function OwedBills({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcc
             ) : (
                 bank.owed.some((b) => b.amount > from.balance) && (
                     <p className="text-xs text-muted-foreground">
-                        {from.name} has {eb(from.balance)}.
+                        {from.name} has <Eb amount={from.balance} />.
                     </p>
                 )
             )}

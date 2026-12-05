@@ -4,7 +4,7 @@ import { MAX_BANK_NOTE, MAX_CHAT_CARDS, MAX_CHAT_IMAGES, MAX_CHAT_NAME, MAX_MESS
 import { useQueryClient } from '@tanstack/react-query';
 import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, HandCoins, BellOff, ImagePlus, Link2, type LucideIcon, MessageSquareDashed, MessageSquareText, Pencil, Plus, RotateCw, SendHorizontal, Smile, Trash2, Users, X } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
-import { createContext, type KeyboardEvent, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, type KeyboardEvent, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ChatIcon, DeadlineMark, KIND_LABEL } from '@/components/chat';
@@ -319,15 +319,11 @@ function ChatHeader({ chat, back }: { chat: ChatSummary; back: string }) {
                 <p className="truncate text-xs text-muted-foreground">
                     <span className="tracking-wider uppercase">{KIND_LABEL[chat.kind]}</span>
                     {chat.archived && <Badge variant="muted" className="ml-2">archived</Badge>}
-                    {chat.as.length > 0 && (
-                        <>
-                            {' · '}you're <span className="text-primary">{chat.as.join(', ')}</span>
-                        </>
-                    )}
                     {handles && ` · ${handles}`}
                 </p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
+                <SpeakingAs chat={chat} className="mr-1 max-w-40" />
                 <OocToggle />
                 {!chat.archived && !chat.overseen && <NotifyToggle chat={chat} />}
                 {chat.discordUrl && (
@@ -736,20 +732,61 @@ function ComposerMenu({ actions }: { actions: ComposerAction[] }) {
     );
 }
 
+/** Who's speaking in each chat, remembered on this device: the header's picker and the composer share it. */
+const speakingListeners = new Set<() => void>();
+const onSpeaking = (listener: () => void) => {
+    speakingListeners.add(listener);
+    return () => void speakingListeners.delete(listener);
+};
+
+/** The characters you can speak as in a chat, which one is speaking, and picking another. */
+export function useSpeakingAs(chat: ChatSummary) {
+    const key = `chat-as:${chat.id}`;
+    const saved = useSyncExternalStore(onSpeaking, () => localStorage.getItem(key));
+    const options = chat.speakable.map((id) => chat.members.find((m) => m.id === id)).filter((m): m is ChatRunner => !!m);
+    const speaking = saved && chat.speakable.includes(saved) ? saved : (chat.speakable[0] ?? '');
+    const pick = (runnerId: string) => {
+        localStorage.setItem(key, runnerId);
+        speakingListeners.forEach((l) => l());
+    };
+    return { options, speaking, pick };
+}
+
+/**
+ * "as Cass" in a chat's header (the panel's, the Messages page's), for players with more than one
+ * character, in any kind of chat. With more than one of theirs who can speak there, it's a picker,
+ * and the composer speaks as whoever's picked.
+ */
+export function SpeakingAs({ chat, className }: { chat: ChatSummary; className?: string }) {
+    const me = useUser();
+    const { data: mine } = useChatCharacters('as');
+    const { options, speaking, pick } = useSpeakingAs(chat);
+    if (options.length > 1) {
+        return (
+            <span className={cn('flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground', className)}>
+                as
+                <Select value={speaking} onChange={pick} className="h-7 w-auto min-w-28 text-xs" options={options.map((o) => ({ value: o.id, label: o.handle, hint: o.ownerId === me.id ? undefined : 'GM' }))} />
+            </span>
+        );
+    }
+    // One of theirs here: named only when they've others it could have been
+    const names = options.length ? options.map((o) => o.handle) : chat.as;
+    if (!names.length || (mine && mine.length < 2 && !chat.as.length)) return null;
+    return (
+        <span className={cn('min-w-0 shrink-0 truncate text-xs text-muted-foreground', className)} title={`You're ${names.join(', ')} here`}>
+            as <span className="text-primary/80">{names.join(', ')}</span>
+        </span>
+    );
+}
+
 /**
  * Where you type. Enter sends, Shift+Enter is a new line. With more than one character you
- * can speak as here, the one speaking is picked under the box (and remembered for this chat).
+ * can speak as here, the one speaking is picked in the chat's header (and remembered for this chat).
  */
 function Composer({ chat }: { chat: ChatSummary }) {
     const me = useUser();
     const queryClient = useQueryClient();
-    const storageKey = `chat-as:${chat.id}`;
-    const options = chat.speakable.map((id) => chat.members.find((m) => m.id === id)).filter((m): m is ChatRunner => !!m);
-    const [as, setAs] = useState(() => {
-        const saved = localStorage.getItem(storageKey);
-        return saved && chat.speakable.includes(saved) ? saved : (chat.speakable[0] ?? '');
-    });
-    const speaking = chat.speakable.includes(as) ? as : (chat.speakable[0] ?? '');
+    const { options, speaking } = useSpeakingAs(chat);
     // What's typed and not sent is kept for this tab's session, so clicking away from the side panel (or another page) doesn't lose it
     const draftKey = `chat-draft:${chat.id}`;
     const [body, setBody] = useState(() => sessionStorage.getItem(draftKey) ?? '');
@@ -805,10 +842,6 @@ function Composer({ chat }: { chat: ChatSummary }) {
         el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
     }, [body]);
 
-    const pick = (runnerId: string) => {
-        setAs(runnerId);
-        localStorage.setItem(storageKey, runnerId);
-    };
 
     const attach = async (files: FileList | null) => {
         const list = [...(files ?? [])].slice(0, MAX_CHAT_IMAGES - images.length);
@@ -1029,19 +1062,8 @@ function Composer({ chat }: { chat: ChatSummary }) {
             <CardPicker open={picking} onOpenChange={setPicking} picked={cards} onPick={(c) => setCards((now) => [...now, c])} />
             {chat.kind === 'direct' && <SendMoneyDialog open={paying} onOpenChange={setPaying} chat={chat} as={options.find((o) => o.id === speaking)} />}
             {canAsk && <RequestMoneyDialog open={asking} onOpenChange={setAsking} chat={chat} as={options.find((o) => o.id === speaking)} />}
-            {(options.length > 1 || body.length > MAX_MESSAGE * 0.9) && (
+            {body.length > MAX_MESSAGE * 0.9 && (
                 <div className="flex items-center gap-2">
-                    {options.length > 1 && (
-                        <>
-                            <span className="text-xs tracking-widest text-muted-foreground uppercase">As</span>
-                            <Select
-                                value={speaking}
-                                onChange={pick}
-                                className="h-7 w-auto min-w-40 text-xs"
-                                options={options.map((o) => ({ value: o.id, label: o.handle, hint: o.ownerId === me.id ? undefined : 'GM' }))}
-                            />
-                        </>
-                    )}
                     <CharCount length={body.length} max={MAX_MESSAGE} className="ml-auto" />
                 </div>
             )}

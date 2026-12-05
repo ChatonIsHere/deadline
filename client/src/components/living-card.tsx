@@ -2,7 +2,7 @@ import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, type CustomLiving, type Disc
 import { MORALE_SAVING } from '@shared/hq';
 import type { RunnerHqPerks } from '@shared/schemas';
 import { type ReactNode, useState } from 'react';
-import { Choice } from '@/components/common';
+import { Choice, Eb } from '@/components/common';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -113,8 +113,8 @@ export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT
 
             {anything && (
                 <p className="text-sm">
-                    {t.dtMonth} DT a month, {t.dtGig} per gig, {eb(t.due - moraleSaved)} due{off && ` (${off})`}, humanity {signed(t.humanity)}
-                    {moraleSaved > 0 && <span className="block text-xs text-muted-foreground">crew Morale Boost: {moraleSaved}eb off Lifestyle</span>}
+                    {t.dtMonth} DT a month, {t.dtGig} per gig, <Eb amount={t.due - moraleSaved} /> due{off && ` (${off})`}, humanity {signed(t.humanity)}
+                    {moraleSaved > 0 && <span className="block text-xs text-muted-foreground">crew Morale Boost: <Eb amount={moraleSaved} /> off Lifestyle</span>}
                 </p>
             )}
             {starting && start && (

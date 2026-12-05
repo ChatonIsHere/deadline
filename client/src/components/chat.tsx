@@ -86,16 +86,6 @@ export function usePinnedChats(chats: ChatSummary[] | undefined): { pinned: Chat
     return { pinned: [], start: null };
 }
 
-/** Which of your characters a chat is with ("as Sho"), when you've several. */
-export function ChatAs({ chat, className }: { chat: Pick<ChatSummary, 'as'>; className?: string }) {
-    if (!chat.as.length) return null;
-    return (
-        <span className={cn('shrink-0 truncate text-xs text-muted-foreground', className)} title={`You're ${chat.as.join(', ')} here`}>
-            as <span className="text-primary/80">{chat.as.join(', ')}</span>
-        </span>
-    );
-}
-
 /** A chat's name with which of your characters it's to, for notices: "Gato → Sho". */
 export const chatHeading = (chat: Pick<ChatSummary, 'title' | 'as'>) => (chat.as.length ? `${chat.title} → ${chat.as.join(', ')}` : chat.title);
 
@@ -128,6 +118,28 @@ function TabRow({ chat, open }: { chat: ChatSummary; open: boolean }) {
 const RECENT_EACH = 10;
 
 /**
+ * Chats under each of your characters in them, whatever kind of chat (a chat's `as` only names
+ * them for direct and group chats), and NPCs you speak as; a chat several of yours are in goes under
+ * each. In the order the chats come (newest first), so the character with the newest is first.
+ * Chats with none of yours (ones an admin watches) go under ''. `each`: at most this many apiece.
+ */
+export function byCharacter(chats: ChatSummary[], meId: string, each = Infinity): [string, ChatSummary[]][] {
+    const groups = new Map<string, ChatSummary[]>();
+    for (const c of chats) {
+        const yours = c.members.filter((m) => m.ownerId === meId || c.speakable.includes(m.id)).map((m) => m.handle);
+        for (const who of yours.length ? yours : ['']) {
+            const list = groups.get(who) ?? [];
+            if (list.length < each) list.push(c);
+            groups.set(who, list);
+        }
+    }
+    return [...groups];
+}
+
+/** "Cass Okoye" → "CASS", for a section heading */
+export const firstName = (handle: string) => handle.split(' ')[0].toUpperCase();
+
+/**
  * Desktop: your latest chats, in a tab on the right edge that mirrors the channel tab on the
  * left: the one for the page you're on pinned at the top, then the last 10 for each of your
  * characters under their first name ("// RECENT CASS"), the character with the newest first. A
@@ -145,18 +157,7 @@ export function ChatTab() {
     if (pathname.startsWith('/messages') || pathname.startsWith('/admin/chats')) return null;
 
     const pinnedIds = new Set(pinned.map((c) => c.id));
-    // Newest first already: each character's section in the order its newest chat comes
-    const groups = new Map<string, ChatSummary[]>();
-    for (const c of chats ?? []) {
-        if (pinnedIds.has(c.id) || c.watching) continue;
-        // Your characters in it, whatever kind of chat (a chat's `as` only names them for direct and group chats), and NPCs you speak as
-        const yours = c.members.filter((m) => m.ownerId === me.id || c.speakable.includes(m.id)).map((m) => m.handle);
-        for (const who of yours.length ? yours : ['']) {
-            const list = groups.get(who) ?? [];
-            if (list.length < RECENT_EACH) list.push(c);
-            groups.set(who, list);
-        }
-    }
+    const groups = byCharacter((chats ?? []).filter((c) => !pinnedIds.has(c.id) && !c.watching), me.id, RECENT_EACH);
 
     return (
         <aside data-chat-tab className="tab-frame-right fixed top-[calc(50%-1.5rem)] right-0 z-30 hidden w-52 -translate-y-1/2 flex-col pb-3 [--cut:16px] [--frame:color-mix(in_oklab,var(--color-primary)_40%,transparent)] xl:flex">
@@ -192,9 +193,9 @@ export function ChatTab() {
 
             {/* Several characters' lists can outgrow the window: they scroll */}
             <div className="max-h-[calc(100vh-14rem)] overflow-y-auto [scrollbar-width:thin]">
-                {[...groups].map(([who, list]) => (
+                {groups.map(([who, list]) => (
                     <section key={who}>
-                        <p className="truncate px-4 pt-4 pb-1 text-xs tracking-widest text-muted-foreground uppercase">// RECENT{who && ` ${who.split(' ')[0]}`}</p>
+                        <p className="truncate px-4 pt-4 pb-1 text-xs tracking-widest text-muted-foreground uppercase">// RECENT{who && ` ${firstName(who)}`}</p>
                         <nav className="flex flex-col">
                             {list.map((c) => (
                                 <TabRow key={c.id} chat={c} open={flyout === c.id} />

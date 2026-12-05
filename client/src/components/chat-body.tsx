@@ -1,6 +1,6 @@
 import { type ChatSticker, emojiUrl, stickerUrl } from '@shared/chat-text';
 import { cardPath, type ChatCardRef, type ChatMoneyView, type ChatRunner, type ChatTransferView } from '@shared/schemas';
-import { Money } from '@/components/common';
+import { Eb, Money } from '@/components/common';
 import { Fragment, type ReactNode, useMemo } from 'react';
 import { Link } from 'react-router';
 import { useChatCard, useRunners } from '@/lib/api';
@@ -226,7 +226,7 @@ export function MoneyCard({ money: m }: { money: ChatMoneyView }) {
             {m.note && <p className="text-sm break-words">{m.note}</p>}
             {m.balance && (
                 <p className="text-xs text-muted-foreground">
-                    {m.balance.account}: {m.balance.amount.toLocaleString('en-GB')}eb now
+                    {m.balance.account}: <Eb amount={m.balance.amount} /> now
                 </p>
             )}
         </div>

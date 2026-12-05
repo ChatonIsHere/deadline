@@ -4,7 +4,7 @@ import { bedsEntered, HQ_LISTINGS, HQ_PLACES, type HqLocation, placeOf } from '@
 import { type CrewAccountView, type CrewHqView, type CrewView, MAX_FUND_DONATION } from '@shared/schemas';
 import { TriangleAlert } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import { ConfirmButton, Help, Money, Say } from '@/components/common';
+import { ConfirmButton, Eb, Help, Money, Say } from '@/components/common';
 import { Goal } from '@/components/goal';
 import { UploadButton } from '@/components/upload-button';
 import { Button } from '@/components/ui/button';
@@ -39,7 +39,7 @@ export function RentWarning({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
         <div role="alert" className="cut flex flex-wrap items-center gap-x-4 gap-y-2 bg-destructive px-5 py-4 text-destructive-foreground [--cut:14px]">
             <TriangleAlert className="size-8 shrink-0" />
             <div className="min-w-64 flex-1">
-                <p className="font-display text-xl tracking-wider uppercase">Rent due: {eb(hq.rent.due)}</p>
+                <p className="font-display text-xl tracking-wider uppercase">Rent due: <Eb amount={hq.rent.due} /></p>
                 <p className="text-sm">
                     {periodName(hq.rentMonth)}'s isn't paid.{bills && ` ${bills.name} has ${eb(bills.balance)}.`}
                 </p>
@@ -122,7 +122,7 @@ export function HqRecord({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                 <Fact label="Rent">
                     {hq.rent.due !== hq.rent.base ? (
                         <>
-                            {eb(hq.rent.due)} <s className="text-muted-foreground">{eb(hq.rent.base)}</s>
+                            <Eb amount={hq.rent.due} /> <s className="text-muted-foreground"><Eb amount={hq.rent.base} /></s>
                         </>
                     ) : (
                         eb(hq.rent.due)
@@ -150,7 +150,7 @@ function Listing({ place }: { place: HqLocation | null }) {
                 <span className="text-primary" aria-label={`${place.stars} out of 5`}>
                     {stars(place.stars ?? 0)}
                 </span>
-                <span className="ml-auto text-xs text-muted-foreground">{eb(place.price)} to buy</span>
+                <span className="ml-auto text-xs text-muted-foreground"><Eb amount={place.price} /> to buy</span>
             </p>
             {place.blurb && <p className="text-muted-foreground italic">{place.blurb}</p>}
             <ul className="flex flex-wrap gap-x-4 gap-y-1">
@@ -276,7 +276,7 @@ export function RentCard({ hq }: { hq: CrewHqView }) {
         <Card className="space-y-3">
             <CardTitle help="at noon on the 1st (Night City time) the rent comes out of the crew's bills account if there's enough (nothing comes out of the others), and founders get a DM either way. otherwise a founder pays it on the HQ page, from any account.">Rent</CardTitle>
             <p className="flex items-baseline gap-2">
-                <span className="font-display text-3xl leading-none text-primary">{eb(hq.rent.due)}</span>
+                <span className="font-display text-3xl leading-none text-primary"><Eb amount={hq.rent.due} /></span>
                 <span className="text-xs text-muted-foreground uppercase">a month</span>
             </p>
             {hq.payments.length ? (
@@ -284,7 +284,7 @@ export function RentCard({ hq }: { hq: CrewHqView }) {
                     {hq.payments.map((p) => (
                         <li key={p.period} className="flex gap-3">
                             <span className="w-24 shrink-0 font-display">{periodName(p.period)} {p.period.slice(0, 4)}</span>
-                            <span>{eb(p.amount)}</span>
+                            <span><Eb amount={p.amount} /></span>
                             <span className="ml-auto text-xs text-muted-foreground">{[p.by, new Date(p.at).toLocaleDateString('en-GB', { timeZone: tz })].filter(Boolean).join(' · ')}</span>
                         </li>
                     ))}
@@ -344,7 +344,7 @@ export function CrewHistory({ crew, hq, className }: { crew: CrewView; hq: CrewH
                         <li key={e.id} className="flex items-start gap-3">
                             <span className={e.amount > 0 ? 'w-24 shrink-0 font-display text-success' : 'w-24 shrink-0 font-display text-destructive'}>
                                 {e.amount > 0 ? '+' : '−'}
-                                {eb(Math.abs(e.amount))}
+                                <Eb amount={Math.abs(e.amount)} />
                             </span>
                             <span className="min-w-0 flex-1">
                                 <span className="block break-words">{e.note ?? e.by ?? 'Money in'}</span>
@@ -483,7 +483,7 @@ function PutIn({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                 </div>
             )}
             <Input type="number" inputMode="numeric" min={1} max={MAX_FUND_DONATION} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Put in: amount" />
-            {short && <p className="text-xs text-destructive">{account!.name} only has {eb(account!.balance)}.</p>}
+            {short && <p className="text-xs text-destructive">{account!.name} only has <Eb amount={account!.balance} />.</p>}
             <Button type="submit" className="w-full" disabled={!valid || donate.isPending}>
                 Put in
             </Button>
@@ -530,7 +530,7 @@ function MoveBetween({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
             </div>
             <Input type="number" min={1} max={from.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Move: amount" />
             <Input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Reference" aria-label="Move: reference (optional)" />
-            {short && <p className="text-xs text-destructive">{from.name} only has {eb(from.balance)}.</p>}
+            {short && <p className="text-xs text-destructive">{from.name} only has <Eb amount={from.balance} />.</p>}
             <Button type="submit" className="w-full" disabled={!valid || move.isPending}>
                 Move
             </Button>
@@ -577,7 +577,7 @@ function Withdraw({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
             </div>
             <Input type="number" inputMode="numeric" min={1} max={from.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Take out: amount" />
             <Input value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} placeholder="What for" aria-label="Take out: what for" />
-            {short && <p className="text-xs text-destructive">{from.name} only has {eb(from.balance)}.</p>}
+            {short && <p className="text-xs text-destructive">{from.name} only has <Eb amount={from.balance} />.</p>}
             <ConfirmButton
                 variant="default"
                 label="Take out"

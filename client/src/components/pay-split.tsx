@@ -2,7 +2,7 @@ import { splitGigPay } from '@shared/pay';
 import { type BankAccountView, type CrewAccountView, MAX_SPLITS, type RunnerBankView, type SplitTarget } from '@shared/schemas';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
-import { Say } from '@/components/common';
+import { Eb, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
@@ -264,14 +264,14 @@ function PaySplitForm({ bank, onSaved }: { bank: RunnerBankView; onSaved: () => 
                             <li key={p.key} className="flex items-center gap-2">
                                 <Swatch colour={place.colour} crew={place.crew} />
                                 <span className="flex-1 truncate">{place.name}</span>
-                                <span className="tabular-nums">{eb(p.amount)}</span>
+                                <span className="tabular-nums"><Eb amount={p.amount} /></span>
                             </li>
                         );
                     })}
                     <li className="flex items-center gap-2">
                         <Swatch colour={primary.colour} />
                         <span className="flex-1 truncate">{primary.name} (primary)</span>
-                        <span className="tabular-nums">{eb(preview.primary)}</span>
+                        <span className="tabular-nums"><Eb amount={preview.primary} /></span>
                     </li>
                 </ul>
             </section>

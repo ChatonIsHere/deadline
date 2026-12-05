@@ -4,7 +4,7 @@ import { ArchiveRestore, Bell, MessageSquarePlus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useState } from 'react';
 import { Link, Outlet, useMatch } from 'react-router';
-import { ChatAs, ChatIcon, chatPath, KIND_LABEL, NewChatDialog, UnreadBadge } from '@/components/chat';
+import { byCharacter, ChatIcon, chatPath, firstName, KIND_LABEL, NewChatDialog, UnreadBadge } from '@/components/chat';
 import { Loading, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { api, useChats, useUser } from '@/lib/api';
@@ -42,6 +42,7 @@ export function MessagesPage() {
         if (c.watching) return false;
         return filter === 'all' || c.kind === filter;
     });
+    const groups = byCharacter(shown, me.id);
     const filters: { value: Filter; label: string }[] = [
         { value: 'all', label: 'All' },
         { value: 'direct', label: 'Direct' },
@@ -77,13 +78,21 @@ export function MessagesPage() {
             {live.isPending ? (
                 <Loading>opening channels...</Loading>
             ) : shown.length ? (
-                <ul className="-mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto px-1">
-                    {shown.map((c) => (
-                        <li key={c.id}>
-                            <ChatRow chat={c} active={open?.params.id === c.id} closable />
-                        </li>
+                // Under each of your characters, like the side tab: the one with the newest chat first
+                <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1">
+                    {groups.map(([who, list]) => (
+                        <section key={who} className="space-y-1">
+                            {(who || groups.length > 1) && <p className="truncate pb-1 text-xs tracking-widest text-muted-foreground">// {who ? firstName(who) : 'OTHERS'}</p>}
+                            <ul className="space-y-1">
+                                {list.map((c) => (
+                                    <li key={c.id}>
+                                        <ChatRow chat={c} active={open?.params.id === c.id} closable />
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
                     ))}
-                </ul>
+                </div>
             ) : (
                 <Say>{filter === 'all' ? 'no chats yet. message someone from their page, or start one here.' : filter === 'closed' ? "nothing closed. close a direct or group chat to tidy it away until someone says something." : 'nothing here.'}</Say>
             )}
@@ -113,7 +122,6 @@ export function ChatRow({ chat, active, to = chatPath(chat.id), closable }: { ch
             <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                     <span className={cn('min-w-0 flex-1 truncate', chat.unread ? 'font-semibold text-foreground' : 'text-foreground/90')}>{chat.title}</span>
-                    <ChatAs chat={chat} className="max-w-[40%]" />
                     {chat.notify && <Bell className="size-3 shrink-0 text-accent" aria-label="Notifications on" />}
                     {chat.last && <span className="shrink-0 text-xs text-muted-foreground">{shortTime(chat.last.at)}</span>}
                 </span>

@@ -6,6 +6,7 @@ import { Select } from '@/components/ui/select';
 import { useRunner } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { eb } from './net-list';
+import { Eb } from '@/components/common';
 
 function Fact({ label, children, bad }: { label: string; children: React.ReactNode; bad?: boolean }) {
     return (
@@ -46,28 +47,26 @@ export function NetSummaryCard({ report, budget, bought }: { report: NetReport; 
                     {report.demons} <span className="text-xs text-muted-foreground">/ {report.maxDemons}</span>
                 </Fact>
                 <Fact label="Portable">{report.portable ? 'Yes' : 'No'}</Fact>
-                <Fact label="Purchase">{eb(report.purchase)}</Fact>
-                <Fact label="Materials">{eb(report.materials)}</Fact>
-                <Fact label="Total">{eb(report.total)}</Fact>
+                <Fact label="Purchase"><Eb amount={report.purchase} /></Fact>
+                <Fact label="Materials"><Eb amount={report.materials} /></Fact>
+                <Fact label="Total"><Eb amount={report.total} /></Fact>
                 <Fact label="Crafting time">{formatDays(report.days)}</Fact>
             </dl>
             {bought && (
                 <p className="text-sm">
                     {bought.budget !== null ? `Set up with ${eb(bought.budget)} of the Server Room's budget${bought.total > 0 ? ` and ${eb(bought.total)} from the crew` : ''}` : `Bought for ${eb(bought.total)}`}
                     {bought.by && ` by ${bought.by}`}.{' '}
-                    {report.sinceBought ? <span className="text-primary">{eb(report.sinceBought)} added since.</span> : <span className="text-muted-foreground">Nothing added since.</span>}
+                    {report.sinceBought ? <span className="text-primary"><Eb amount={report.sinceBought} /> added since.</span> : <span className="text-muted-foreground">Nothing added since.</span>}
                 </p>
             )}
             {budget !== null && (
                 <p className={cn('text-sm', report.total > budget ? 'text-destructive' : 'text-muted-foreground')}>
-                    Initial setup, from the Server Room's budget: {eb(report.total)} of {eb(budget)}, {report.total > budget ? `${eb(report.total - budget)} over, for the crew to pay` : `${eb(budget - report.total)} left (lost once it's set up)`}. After setup, changes are priced as normal.
+                    Initial setup, from the Server Room's budget: <Eb amount={report.total} /> of <Eb amount={budget} />, {report.total > budget ? `${eb(report.total - budget)} over, for the crew to pay` : `${eb(budget - report.total)} left (lost once it's set up)`}. After setup, changes are priced as normal.
                 </p>
             )}
         </Card>
     );
 }
-
-const signedEb = (n: number) => (n > 0 ? `+${eb(n)}` : n < 0 ? `−${eb(-n)}` : '0eb');
 const signedDays = (d: number) => (d > 0 ? `+${formatDays(d)}` : d < 0 ? `−${formatDays(-d)}` : '');
 
 /** Before saving: what's changed since the last save, line by line, and what it all comes to. */
@@ -77,9 +76,9 @@ export function NetChanges({ lines, notes, before, after }: { lines: NetChange[]
     return (
         <div className="space-y-3">
             <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                <span className="font-display text-2xl leading-none text-primary">{signedEb(cost)}</span>
+                <span className="font-display text-2xl leading-none text-primary"><Eb amount={cost} signed /></span>
                 <span className="text-xs text-muted-foreground uppercase">
-                    purchase {signedEb(after.purchase - before.purchase)} · materials {signedEb(after.materials - before.materials)}
+                    purchase <Eb amount={after.purchase - before.purchase} signed /> · materials <Eb amount={after.materials - before.materials} signed />
                     {days !== 0 && ` · crafting ${signedDays(days)}`}
                 </span>
             </p>
@@ -91,7 +90,7 @@ export function NetChanges({ lines, notes, before, after }: { lines: NetChange[]
                             <span className="text-xs text-muted-foreground">{c.floor === 'spare' ? 'spare' : `floor ${c.floor}`}</span>
                             <span className={cn(c.kind === 'removed' && 'line-through opacity-70')}>{c.was ? `${c.was} → ${c.label}` : c.label}</span>
                             <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                                {signedEb(c.cost)}
+                                <Eb amount={c.cost} signed />
                                 {c.days ? ` · ${signedDays(c.days)}` : ''}
                             </span>
                         </li>
@@ -131,7 +130,7 @@ export function NetCosts({ report }: { report: NetReport }) {
                                 <td className="py-1 pr-3 font-display text-primary">{l.floor}</td>
                                 <td className="py-1 pr-3">{l.label}</td>
                                 <td className="py-1 pr-3 text-muted-foreground">{l.how === 'free' ? 'House rule' : l.how === 'buy' ? 'Buy' : 'Craft'}</td>
-                                <td className="py-1 pr-3 text-right tabular-nums">{eb(l.cost)}</td>
+                                <td className="py-1 pr-3 text-right tabular-nums"><Eb amount={l.cost} /></td>
                                 <td className="py-1 text-muted-foreground">{l.craft ? formatDays(l.craft.days) : '—'}</td>
                             </tr>
                         ))}
@@ -139,7 +138,7 @@ export function NetCosts({ report }: { report: NetReport }) {
                             <td className="py-1.5 pr-3" colSpan={3}>
                                 Total
                             </td>
-                            <td className="py-1.5 pr-3 text-right text-primary tabular-nums">{eb(report.total)}</td>
+                            <td className="py-1.5 pr-3 text-right text-primary tabular-nums"><Eb amount={report.total} /></td>
                             <td className="py-1.5 text-primary">{formatDays(report.days)}</td>
                         </tr>
                     </tbody>
@@ -193,7 +192,7 @@ export function NetCrafting({ report, crafter, crafterName, runners, canEdit, bu
                                     <td className="py-1 pr-3 text-muted-foreground">{l.craft!.category}</td>
                                     <td className="py-1 pr-3 font-display text-primary">{l.craft!.dv}</td>
                                     <td className="py-1 pr-3">{formatDays(l.craft!.days)}</td>
-                                    <td className="py-1 text-right tabular-nums">{eb(l.cost)}</td>
+                                    <td className="py-1 text-right tabular-nums"><Eb amount={l.cost} /></td>
                                 </tr>
                             ))}
                             <tr className="border-t-2 border-border font-display">
@@ -201,7 +200,7 @@ export function NetCrafting({ report, crafter, crafterName, runners, canEdit, bu
                                     Total
                                 </td>
                                 <td className="py-1.5 pr-3 text-primary">{formatDays(report.days)}</td>
-                                <td className="py-1.5 text-right text-primary tabular-nums">{eb(report.materials)}</td>
+                                <td className="py-1.5 text-right text-primary tabular-nums"><Eb amount={report.materials} /></td>
                             </tr>
                         </tbody>
                     </table>

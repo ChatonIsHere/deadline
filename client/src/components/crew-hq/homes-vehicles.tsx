@@ -6,7 +6,7 @@ import { MAX_VEHICLE_PHOTOS, narrativeSpeed, VEHICLE_TYPE_NAMES, VEHICLE_TYPES, 
 import { Pencil, X } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { ArtField, ArtGallery } from '@/components/art';
-import { ConfirmButton, Say } from '@/components/common';
+import { ConfirmButton, Eb, Say } from '@/components/common';
 import { RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -48,7 +48,7 @@ export function Homes({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                                 <span className="font-display text-primary">{place.label}</span>
                                 <span className="text-xs text-muted-foreground">
                                     {h.claimedBy.length}/{place.occupants ?? '?'} claimed · {place.dtMonth} DT a month, +{place.dtGig} a gig, humanity {place.humanity >= 0 ? '+' : ''}
-                                    {place.humanity} · {eb(h.paid)} paid
+                                    {place.humanity} · <Eb amount={h.paid} /> paid
                                 </span>
                             </div>
                             {h.claimedBy.length > 0 && (
