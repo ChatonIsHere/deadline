@@ -24,11 +24,12 @@ type LoanRow = Prisma.LoanGetPayload<{ include: typeof LOAN_INCLUDE }>;
 
 const n = (name: string) => `**${name.replace(/\*/g, '')}**`;
 const owedOf = (loan: Pick<LoanRow, 'entries'>) => loan.entries.reduce((sum, e) => sum + e.amount, 0);
-const termsText = (t: { fee: number; interest: number; interestStyle: string; termMonths: number; repayment: string }) =>
-    `${t.fee ? `${t.fee}% up front, ` : ''}${t.interest}% a month${t.interest ? (t.interestStyle === 'simple' ? ' (simple)' : ' (compounding)') : ''}, ${t.termMonths} month${t.termMonths === 1 ? '' : 's'}, ${t.repayment === 'monthly' ? 'paid back monthly' : 'all due at the end'}`;
+/** A plan's fee is a month's interest owed from the start (the seller ticks it), so it says so. */
+const termsText = (t: { kind?: string; fee: number; interest: number; interestStyle: string; termMonths: number; repayment: string }) =>
+    `${t.fee ? (t.kind === 'plan' ? 'interest from the start, ' : `${t.fee}% up front, `) : ''}${t.interest}% a month${t.interest ? (t.interestStyle === 'simple' ? ' (simple)' : ' (compounding)') : ''}, ${t.termMonths} month${t.termMonths === 1 ? '' : 's'}, ${t.repayment === 'monthly' ? 'paid back monthly' : 'all due at the end'}`;
 /** What a loan lends, or a plan leaves to pay after its deposit */
 const financed = (loan: { amount: number; deposit: number }) => loan.amount - loan.deposit;
-const planText = (p: { amount: number; deposit: number; onDelivery: boolean; fee: number; interest: number; interestStyle: string; termMonths: number; repayment: string }) =>
+const planText = (p: { kind?: string; amount: number; deposit: number; onDelivery: boolean; fee: number; interest: number; interestStyle: string; termMonths: number; repayment: string }) =>
     `${eb(p.amount)}${p.deposit ? ` (${eb(p.deposit)} down)` : ''}, ${termsText(p)}${p.onDelivery ? ', starting once delivered' : ''}`;
 /** The interest a month adds: on everything owed when it compounds, on what's left of the loan itself when it's simple (payments clear fees and interest first). */
 export const monthlyInterest = (loan: { amount: number; interest: number; interestStyle: string }, owed: number) =>

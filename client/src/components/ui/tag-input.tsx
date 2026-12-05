@@ -31,7 +31,7 @@ function match(options: Tag[], typed: string): Tag[] {
  * Picked things as chips in a text box. Typing (three characters or more) lists matches to add;
  * Backspace in an empty box takes the last chip off.
  */
-export function TagInput({ id, options, value, onChange, placeholder }: { id: string; options: Tag[]; value: string[]; onChange: (keys: string[]) => void; placeholder?: string }) {
+export function TagInput({ id, options, value, onChange, placeholder, single }: { id: string; options: Tag[]; value: string[]; onChange: (keys: string[]) => void; placeholder?: string; /** One thing only: once it's picked the box takes no more until it's taken off */ single?: boolean }) {
     const [typed, setTyped] = useState('');
     const [open, setOpen] = useState(false);
     const [active, setActive] = useState(0);
@@ -39,14 +39,17 @@ export function TagInput({ id, options, value, onChange, placeholder }: { id: st
 
     const byKey = new Map(options.map((o) => [o.key, o]));
     const picked = value.map((k) => byKey.get(k)).filter((t): t is Tag => !!t);
-    const matches = match(
-        options.filter((o) => !value.includes(o.key)),
-        typed,
-    );
+    const full = !!single && value.length > 0;
+    const matches = full
+        ? []
+        : match(
+              options.filter((o) => !value.includes(o.key)),
+              typed,
+          );
     const show = open && matches.length > 0;
 
     const add = (tag: Tag) => {
-        onChange([...value, tag.key]);
+        onChange(single ? [tag.key] : [...value, tag.key]);
         setTyped('');
         setActive(0);
     };
@@ -101,7 +104,8 @@ export function TagInput({ id, options, value, onChange, placeholder }: { id: st
                         aria-expanded={show}
                         aria-controls={`${id}-list`}
                         aria-autocomplete="list"
-                        className="h-6 min-w-24 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
+                        readOnly={full}
+                        className={cn('h-6 flex-1 bg-transparent outline-none placeholder:text-muted-foreground', full ? 'w-0 min-w-0' : 'min-w-24')}
                         onChange={(e) => {
                             setTyped(e.target.value);
                             setOpen(true);

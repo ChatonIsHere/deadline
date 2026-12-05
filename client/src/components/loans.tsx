@@ -21,8 +21,9 @@ const STYLE_LABEL: Record<LoanInterestStyle, string> = { compound: 'Compounding'
 const STYLE_OPTIONS = LOAN_INTEREST_STYLES.map((v) => ({ value: v, label: STYLE_LABEL[v], hint: v === 'compound' ? 'on everything owed' : 'on what is left of the loan' }));
 const STYLE_HELP =
     "added at noon on the 1st, on the borrower's clock. compounding: a percent of everything owed, fee and interest too. simple: a percent of what's left of the loan itself (payments clear the fee and interest first).";
-const terms = (t: { fee: number; interest: number; interestStyle: LoanInterestStyle; termMonths: number; repayment: LoanRepayment }) =>
-    `${t.fee ? `${t.fee}% up front · ` : ''}${t.interest}% a month${t.interest ? ` ${t.interestStyle === 'simple' ? 'simple' : 'compounding'}` : ''} · ${t.termMonths} month${t.termMonths === 1 ? '' : 's'} · ${t.repayment === 'monthly' ? 'monthly instalments' : 'all at the end'}`;
+/** A plan's fee is a month's interest owed from the start (Interest from the start), so it says so. */
+const terms = (t: { kind?: 'loan' | 'plan'; fee: number; interest: number; interestStyle: LoanInterestStyle; termMonths: number; repayment: LoanRepayment }) =>
+    `${t.fee ? (t.kind === 'plan' ? 'interest from the start · ' : `${t.fee}% up front · `) : ''}${t.interest}% a month${t.interest ? ` ${t.interestStyle === 'simple' ? 'simple' : 'compounding'}` : ''} · ${t.termMonths} month${t.termMonths === 1 ? '' : 's'} · ${t.repayment === 'monthly' ? 'monthly instalments' : 'all at the end'}`;
 /** What the fee comes to on a loan of `amount` */
 const feeOn = (amount: number, fee: number) => Math.round((amount * fee) / 100);
 const pct = (s: string) => whole(s, 0) && Number(s) <= 100;
@@ -271,7 +272,7 @@ function LoanItem({ loan: l, bank }: { loan: LoanView; bank: RunnerBankView }) {
             {l.status === 'building' && <p className="text-xs text-muted-foreground">agreed{l.deposit ? `, ${eb(l.deposit)} paid down` : ''}. nothing is due until {lender ? 'you mark it' : "it's"} delivered; until then either side can call it off.</p>}
             {l.status === 'calledOff' && (
                 <p className="text-xs text-muted-foreground">
-                    called off by {l.calledOffBy === l.side ? 'you' : l.calledOffBy === 'lender' ? 'the seller' : 'the buyer'}
+                    called off by {l.calledOffBy === l.side ? 'you' : l.calledOffBy === 'lender' ? 'the seller' : l.borrower.handle}
                     {l.callOffNote && `: "${l.callOffNote}"`}. nothing more owed{depositWord(l) ? `; ${depositWord(l)}` : ''}.
                 </p>
             )}
@@ -623,7 +624,7 @@ function CallOffForm({ loan, bank, onDone }: { loan: LoanView; bank: RunnerBankV
             {seller && loan.deposit > 0 && (
                 <div className="grid grid-cols-2 gap-3">
                     <div>
-                        <Label htmlFor={`corefund-${loan.id}`} help="how much of the deposit goes back to the buyer's primary account. 0 keeps it.">
+                        <Label htmlFor={`corefund-${loan.id}`} help={`how much of the deposit goes back to ${loan.borrower.handle}'s primary account. 0 keeps it.`}>
                             Give back (of <Eb amount={loan.deposit} />)
                         </Label>
                         <Input id={`corefund-${loan.id}`} type="number" min={0} max={loan.deposit} value={refund} onChange={(e) => setRefund(e.target.value)} />
@@ -693,7 +694,7 @@ export function OfferPlanDialog({ bank, open, onOpenChange }: { bank: RunnerBank
             <DialogContent className="max-w-xl" aria-describedby={undefined}>
                 <DialogTitle className="flex items-center gap-2">
                     Offer a payment plan
-                    <Help>for something you sell or make: the buyer pays it off over time. no money moves but the deposit, when they accept. after that it's owed like a loan: due dates, interest and reminders.</Help>
+                    <Help>for something you sell or make: another runner pays it off over time. no money moves but the deposit, when they accept. after that it's owed like a loan: due dates, interest and reminders.</Help>
                 </DialogTitle>
                 {open && <OfferPlanForm bank={bank} onDone={() => onOpenChange(false)} />}
             </DialogContent>
@@ -705,7 +706,7 @@ function OfferPlanForm({ bank, onDone }: { bank: RunnerBankView; onDone: () => v
     const me = useUser();
     const { data: people } = useChatCharacters('to');
     const accounts = bank.accounts.filter((a) => !a.closed);
-    const [form, setForm] = useState({ buyer: [] as string[], accountId: accounts.find((a) => a.primary)?.id ?? accounts[0]?.id ?? '', note: '', amount: '', deposit: '', interest: '0', termMonths: '3', repayment: 'monthly' as LoanRepayment, onDelivery: false });
+    const [form, setForm] = useState({ buyer: [] as string[], accountId: accounts.find((a) => a.primary)?.id ?? accounts[0]?.id ?? '', note: '', amount: '', deposit: '', interest: '0', termMonths: '3', repayment: 'monthly' as LoanRepayment, onDelivery: false, interestNow: false });
     const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
     useUnsavedChanges(!!form.note.trim() || !!form.amount || form.buyer.length > 0);
     const options: Tag[] = (people ?? [])
@@ -713,6 +714,7 @@ function OfferPlanForm({ bank, onDone }: { bank: RunnerBankView; onDone: () => v
         .map((r) => ({ key: r.id, label: r.handle, kind: 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> }));
     const buyer = options.find((o) => o.key === form.buyer[0]);
     const deposit = form.deposit === '' ? 0 : Number(form.deposit);
+    const interestNow = form.interestNow && pct(form.interest) && Number(form.interest) > 0;
     const send = useAction(
         () =>
             api('/api/plans', 'POST', {
@@ -723,6 +725,8 @@ function OfferPlanForm({ bank, onDone }: { bank: RunnerBankView; onDone: () => v
                 amount: Number(form.amount),
                 deposit,
                 interest: Number(form.interest),
+                // A month's interest owed the moment it starts: the same percent, as the up-front fee
+                fee: interestNow ? Number(form.interest) : 0,
                 termMonths: Number(form.termMonths),
                 repayment: form.repayment,
                 onDelivery: form.onDelivery,
@@ -743,8 +747,10 @@ function OfferPlanForm({ bank, onDone }: { bank: RunnerBankView; onDone: () => v
         >
             <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                    <Label htmlFor="plan-buyer">Buyer</Label>
-                    <TagInput id="plan-buyer" options={options} value={form.buyer} onChange={(keys) => set({ buyer: keys.slice(-1) })} placeholder="Runner" />
+                    <Label htmlFor="plan-buyer" help="the runner who pays it off.">
+                        Paid off by
+                    </Label>
+                    <TagInput id="plan-buyer" options={options} value={form.buyer} onChange={(keys) => set({ buyer: keys })} placeholder="Runner" single />
                 </div>
                 <div>
                     <Label htmlFor="plan-account" help="the payments, and the deposit, go into it.">
@@ -784,6 +790,13 @@ function OfferPlanForm({ bank, onDone }: { bank: RunnerBankView; onDone: () => v
                 </div>
             </div>
             <div className="flex items-center gap-2">
+                <label className={cn('flex items-center gap-2 text-sm', Number(form.interest) > 0 ? 'cursor-pointer' : 'opacity-50')}>
+                    <input type="checkbox" checked={interestNow} disabled={!(Number(form.interest) > 0)} onChange={(e) => set({ interestNow: e.target.checked })} className="accent-primary" />
+                    Interest from the start
+                </label>
+                <Help>a month's interest is owed as soon as it starts (when they accept, or on delivery), as well as each month after.</Help>
+            </div>
+            <div className="flex items-center gap-2">
                 <label className="flex cursor-pointer items-center gap-2 text-sm">
                     <input type="checkbox" checked={form.onDelivery} onChange={(e) => set({ onDelivery: e.target.checked })} className="accent-primary" />
                     Starts on delivery
@@ -795,7 +808,13 @@ function OfferPlanForm({ bank, onDone }: { bank: RunnerBankView; onDone: () => v
                 <p className="text-xs text-muted-foreground">
                     {deposit ? `${eb(deposit)} down, then ` : ''}
                     <Eb amount={Number(form.amount) - deposit} /> over {form.termMonths || '?'} month{form.termMonths === '1' ? '' : 's'}
-                    {form.onDelivery ? ', once delivered' : ''}.
+                    {form.onDelivery ? ', once delivered' : ''}
+                    {interestNow && (
+                        <>
+                            , with <Eb amount={feeOn(Number(form.amount) - deposit, Number(form.interest))} /> interest owed from the start
+                        </>
+                    )}
+                    .
                 </p>
             )}
             <div className="flex justify-end gap-2">

@@ -662,7 +662,7 @@ function RequestMoneyDialog({ bank, open, onOpenChange }: { bank: RunnerBankView
                         <Label htmlFor="ask-from" help="a runner or fixer is asked in your chat with them; a crew in its chat, for a founder to pay from a crew account. it lands in your primary account, and you can take it back until they answer.">
                             From
                         </Label>
-                        <TagInput id="ask-from" options={options} value={to} onChange={(keys) => setTo(keys.slice(-1))} placeholder="Runner, fixer or crew" />
+                        <TagInput id="ask-from" options={options} value={to} onChange={setTo} single placeholder="Runner, fixer or crew" />
                     </div>
                     <div className="grid grid-cols-[8rem_1fr] gap-3">
                         <div>
@@ -792,7 +792,7 @@ function Send({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountV
             >
                 <div>
                     <Label htmlFor="send-to">To</Label>
-                    <TagInput id="send-to" options={options} value={to} onChange={(keys) => setTo(keys.slice(-1))} placeholder="Runner, fixer or crew" />
+                    <TagInput id="send-to" options={options} value={to} onChange={setTo} single placeholder="Runner, fixer or crew" />
                 </div>
                 {accounts.length > 1 && (
                     <div>

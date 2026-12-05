@@ -214,6 +214,13 @@ describe('LoansService', () => {
             assert.equal((await plan()).owed, 495);
         });
 
+        it('owes a month of interest from the start when the seller ticks it (sent as the fee)', async () => {
+            await offer({ fee: 10 });
+            const p = await plan();
+            await loans.acceptPlan(b, p.id, { runnerId: ids.b, accountId: acct.b });
+            assert.equal((await plan()).owed, 990);
+        });
+
         it("can't be sold to a holder of the account, and is taken back or declined before it's agreed", async () => {
             await assert.rejects(loans.offerPlan(a, { runnerId: ids.a, accountId: acct.a, buyerId: ids.a, amount: 100, deposit: 0, fee: 0, interest: 0, interestStyle: 'compound', termMonths: 1, repayment: 'end', onDelivery: false, note: 'x' }), /holds Main/);
             await assert.rejects(loans.offerPlan(b, { runnerId: ids.a, accountId: acct.a, buyerId: ids.b, amount: 100, deposit: 0, fee: 0, interest: 0, interestStyle: 'compound', termMonths: 1, repayment: 'end', onDelivery: false, note: 'x' }), /Forbidden/);
