@@ -111,7 +111,6 @@ function TabRow({ chat, open }: { chat: ChatSummary; open: boolean }) {
                 toggleChatFlyout(chat.id);
             }}
             aria-current={open ? 'true' : undefined}
-            title={chat.as.length ? `You're ${chat.as.join(', ')} here` : undefined}
             className={cn(
                 'flex items-center gap-2 border-r-3 px-3 py-1.5 text-sm',
                 open ? 'border-primary bg-primary/20 text-primary' : 'border-transparent text-muted-foreground hover:border-primary/60 hover:bg-muted hover:text-foreground',
@@ -137,6 +136,7 @@ const RECENT_EACH = 10;
  */
 export function ChatTab() {
     const { pathname } = useLocation();
+    const me = useUser();
     const { data: chats } = useChats();
     const { pinned, start } = usePinnedChats(chats);
     const [newChat, setNewChat] = useState<{ open: boolean; recipient?: string }>({ open: false });
@@ -149,7 +149,9 @@ export function ChatTab() {
     const groups = new Map<string, ChatSummary[]>();
     for (const c of chats ?? []) {
         if (pinnedIds.has(c.id) || c.watching) continue;
-        for (const who of c.as.length ? c.as : ['']) {
+        // Your characters in it, whatever kind of chat (a chat's `as` only names them for direct and group chats), and NPCs you speak as
+        const yours = c.members.filter((m) => m.ownerId === me.id || c.speakable.includes(m.id)).map((m) => m.handle);
+        for (const who of yours.length ? yours : ['']) {
             const list = groups.get(who) ?? [];
             if (list.length < RECENT_EACH) list.push(c);
             groups.set(who, list);
