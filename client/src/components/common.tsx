@@ -14,12 +14,35 @@ export function Icon({ name, className }: { name: string; className?: string }) 
     return <img src={`/emoji/${name}.svg`} alt="" className={cn('inline-block size-4 shrink-0 align-[-3px]', className)} />;
 }
 
+/**
+ * The eb symbol, drawn inline so it takes the colour of the text around it (yellow, or red and
+ * green for money out and in), with its pink offset shadow behind.
+ */
+export function EbMark({ className }: { className?: string }) {
+    const glyph = (
+        <>
+            <path strokeWidth="11" d="M60 30H32L20 42V86L32 98H60" />
+            <path strokeWidth="9" d="M8 56H46M8 72H46" />
+            <path strokeWidth="11" d="M114 36H82L72 46V56L80 64H106L114 72V88L104 98H70" />
+            <path strokeWidth="9" d="M92 16V32M92 102V118" />
+        </>
+    );
+    return (
+        <svg viewBox="0 0 128 128" fill="none" strokeLinecap="square" strokeLinejoin="miter" aria-hidden className={cn('inline-block size-4 shrink-0 align-[-3px]', className)}>
+            <g opacity="0.75" transform="translate(-5 4)" stroke="#ff2a6d">
+                {glyph}
+            </g>
+            <g stroke="currentColor">{glyph}</g>
+        </svg>
+    );
+}
+
 /** An amount in eddies. `roll`: a change counts up (or down) to the new amount, flashing green or red. */
 export function Money({ amount, className, roll }: { amount: number; className?: string; roll?: boolean }) {
     const { shown, moved } = useRolling(amount, !!roll);
     return (
         <span className={cn('inline-flex items-center gap-1 font-semibold text-primary tabular-nums transition-colors duration-300', moved === 'up' && 'text-success', moved === 'down' && 'text-destructive', className)}>
-            <Icon name="eb" />
+            <EbMark />
             {shown.toLocaleString('en-GB')}
         </span>
     );
@@ -33,7 +56,7 @@ export function Eb({ amount, signed, className }: { amount: number; signed?: boo
     return (
         <span className={cn('inline-flex items-baseline gap-0.5 font-semibold whitespace-nowrap tabular-nums', className)}>
             {signed && amount !== 0 && (amount > 0 ? '+' : '−')}
-            <Icon name="eb" className="size-[1em] self-center" />
+            <EbMark className="size-[1em] self-center" />
             {(signed ? Math.abs(amount) : amount).toLocaleString('en-GB')}
         </span>
     );
@@ -105,7 +128,7 @@ export function Pay({ gig, compact, className }: { gig: Parameters<typeof payRan
     return (
         <span className={cn('inline-flex flex-wrap items-center gap-x-1 font-semibold text-primary', className)}>
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                <Icon name="eb" />
+                <EbMark />
                 {min.toLocaleString('en-GB')}
                 {max > min && ` – ${max.toLocaleString('en-GB')}`}
                 {open && '+'}

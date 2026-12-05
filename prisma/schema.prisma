@@ -94,6 +94,8 @@ model Settings {
   dmChannelId      String? @map("dm_channel_id")
   /// How long a breaking news story stays in the ticker after it's published. 0 is until it's unticked.
   breakingHours    Int     @default(24) @map("breaking_hours")
+  /// The GIPHY API key for the chat's GIF keyboard. Never sent to the browser.
+  giphyKey         String? @map("giphy_key")
 
   @@map("settings")
 }
@@ -116,6 +118,8 @@ model UserPrefs {
    * Lists keep loading as they scroll, in place of page buttons
    */
   infiniteScroll Boolean   @default(false) @map("infinite_scroll")
+  /// A GIF button by the chat's message box
+  gifs           Boolean   @default(false)
 
   @@map("user_prefs")
 }
@@ -1055,6 +1059,8 @@ model ChatMessage {
   stickers         Json      @default("[]")
   /// Gig, runner and fixer cards attached to it: [{ kind, ref }]. Shown live, from what they are now.
   cards            Json      @default("[]")
+  /// A GIF from GIPHY: { id, title, url, width, height } (ChatGif)
+  gif              Json?
   /// Money put in or taken out of a crew's account, shown as a money card: { amount, from, to, note, balance } (ChatMoneyView)
   money            Json?
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)

@@ -163,7 +163,7 @@ export function Stickers({ stickers }: { stickers: ChatSticker[] }) {
     );
 }
 
-const CARD_KIND: Record<ChatCardRef['kind'], string> = { gig: 'GIG', runner: 'RUNNER', fixer: 'FIXER' };
+const CARD_KIND: Record<ChatCardRef['kind'], string> = { gig: 'GIG', runner: 'RUNNER', fixer: 'FIXER', news: 'NIGHT CITY TODAY' };
 
 /** Gigs, runners and fixers attached to a message (or shared with /gig, /runner and /fixer in Discord), as they are now. */
 export function AttachedCards({ cards }: { cards: ChatCardRef[] }) {
@@ -181,7 +181,7 @@ function AttachedCard({ card: ref }: { card: ChatCardRef }) {
     const { data: card, isPending } = useChatCard(cardPath(ref));
     if (isPending) return <div className="cut-frame h-24 max-w-md animate-pulse [--cut:10px]" />;
     if (!card) return <p className="text-xs text-muted-foreground italic">that {ref.kind} isn't on the board any more.</p>;
-    const wide = ref.kind === 'gig' && card.image;
+    const wide = (ref.kind === 'gig' || ref.kind === 'news') && card.image;
     return (
         <Link
             to={card.path}

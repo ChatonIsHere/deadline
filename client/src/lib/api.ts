@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NetSummary, NetView } from '@shared/net';
-import type { DowntimeMonthView, BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, RunnerLoansView, WillView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
+import type { GifResults, DowntimeMonthView, BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, RunnerLoansView, WillView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
 import { toast } from 'sonner';
 import { forgetSavedData, markOffline, markOnline, waitForLink } from '@/lib/offline';
@@ -182,6 +182,17 @@ export const useChatMessages = (id: string, poll = false) =>
         refetchInterval: poll ? 10_000 : false,
     });
 /** The Discord server's emoji and stickers, for the composer. */
+/** The GIF keyboard: trending with no words, or a search of 3 characters or more, a page at a time. */
+export const useGifSearch = (q: string, enabled: boolean) =>
+    useInfiniteQuery({
+        queryKey: ['gifs', q],
+        queryFn: ({ pageParam }) => api<GifResults>(`/api/gifs?${new URLSearchParams({ q, offset: String(pageParam) })}`),
+        initialPageParam: 0,
+        getNextPageParam: (last) => last.next ?? undefined,
+        enabled,
+        staleTime: 5 * 60_000,
+        retry: false,
+    });
 export const useChatExpressions = () => useQuery({ queryKey: ['chat-expressions'], queryFn: () => api<ChatExpressions>('/api/chats/expressions'), staleTime: 10 * 60_000 });
 /** The card for a link to a runner, fixer, crew or gig in a message. Null for anything else. */
 export const useChatCard = (path: string) =>

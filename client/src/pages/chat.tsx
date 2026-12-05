@@ -1,16 +1,16 @@
 import { type ChatEmoji, type ChatSticker, decodeText, encodeText, oocText, stickerUrl } from '@shared/chat-text';
-import type { ChatMessageView, ChatRunner, ChatSummary, TypingEvent } from '@shared/schemas';
+import type { ChatGif, ChatMessageView, ChatRunner, ChatSummary, TypingEvent } from '@shared/schemas';
 import { MAX_BANK_NOTE, MAX_CHAT_CARDS, MAX_CHAT_IMAGES, MAX_CHAT_NAME, MAX_MESSAGE } from '@shared/schemas';
 import { isUuid } from '@shared/slug';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, HandCoins, BellOff, ImagePlus, Link2, type LucideIcon, MessageSquareDashed, MessageSquareText, Pencil, Plus, RotateCw, SendHorizontal, Smile, Trash2, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, Film, HandCoins, BellOff, ImagePlus, Link2, type LucideIcon, MessageSquareDashed, MessageSquareText, Pencil, Plus, RotateCw, SendHorizontal, Smile, Trash2, Users, X } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { createContext, type KeyboardEvent, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ChatIcon, DeadlineMark, KIND_LABEL } from '@/components/chat';
 import { AttachedCards, MessageBody, profilePath, MoneyCard, Stickers, TransferCard, useHandleOf } from '@/components/chat-body';
-import { ExpressionPicker, type Suggestion, SuggestionList, useSuggestions } from '@/components/chat-compose';
+import { ExpressionPicker, GifPicker, type Suggestion, SuggestionList, useSuggestions } from '@/components/chat-compose';
 import { CardPicker, type PickedCard, RequestCard, RequestMoneyDialog, SendMoneyDialog } from '@/components/chat-extras';
 import { ConfirmButton, DiscordIcon, Loading, Say } from '@/components/common';
 import { RunnerAvatar } from '@/components/runner';
@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { CharCount, Input, Label, Textarea } from '@/components/ui/input';
 import { optionClass, panelClass, Select } from '@/components/ui/select';
-import { api, artPreviewUrl, artUrl, uploadImage, useChat, useChatCharacters, useChatExpressions, useChatMessages, useUser } from '@/lib/api';
+import { api, artPreviewUrl, artUrl, uploadImage, useChat, useChatCharacters, useChatExpressions, useChatMessages, usePrefs, useUser } from '@/lib/api';
 import { sendTyping, upsertMessage, useLiveEvent, useViewing } from '@/lib/live';
 import { isTouchKeyboard, useMediaQuery, usePhone, useTouchKeyboard, useVisualViewport } from '@/lib/media';
 import { useOffline } from '@/lib/offline';
@@ -541,6 +541,11 @@ function PeopleDialog({ chat, open, onOpenChange }: { chat: ChatSummary; open: b
 }
 
 /** One message, under its character's name and picture unless it follows on from theirs. */
+/** A GIF in a message, at its own shape, no wider than a picture. */
+function GifImage({ gif }: { gif: ChatGif }) {
+    return <img src={gif.url} alt={gif.title} title={gif.title} loading="lazy" width={gif.width} height={gif.height} className="cut mt-1 h-auto max-h-64 w-auto max-w-[min(20rem,100%)] object-contain [--cut:8px]" />;
+}
+
 /** A player's Discord picture (or their initial), for out-of-character messages. */
 function PlayerAvatar({ player }: { player: { name: string; avatar: string | null } }) {
     return player.avatar ? (
@@ -564,7 +569,7 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
     // Money that's been sent stays on the record
     const canDelete = (mine || me.isAdmin) && !m.deleted && !m.transfer && m.request?.status !== 'paid';
     // A message with nothing but money or cards can have no words
-    const wordsOptional = !!m.transfer || !!m.money || !!m.request || m.cards.length > 0 || m.imageIds.length > 0 || m.stickers.length > 0;
+    const wordsOptional = !!m.transfer || !!m.money || !!m.request || m.cards.length > 0 || m.imageIds.length > 0 || m.stickers.length > 0 || !!m.gif;
     const canSave = (!!draft.trim() || wordsOptional) && (!m.transfer || !!note.trim());
     const who = runner ?? { ...m.runner, fixerSlug: null };
 
@@ -666,6 +671,7 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
                         {m.request && <RequestCard request={m.request} asker={m.runner.handle} askedBy={m.sentBy} onChange={onChange} />}
                         <MessageBody body={m.body} members={chat.members} after={m.editedAt && <span className="ml-1 text-[10px] tracking-wider text-muted-foreground uppercase">(edited)</span>} />
                         <Stickers stickers={m.stickers} />
+                        {m.gif && <GifImage gif={m.gif} />}
                         <AttachedCards cards={m.cards} />
                         {m.imageIds.length > 0 && (
                             <div className="mt-1 flex flex-wrap gap-2">
@@ -834,6 +840,8 @@ function Composer({ chat }: { chat: ChatSummary }) {
     const typedOoc = oocText(body);
     const [images, setImages] = useState<{ id: string; preview: string }[]>([]);
     const [sticker, setSticker] = useState<ChatSticker | null>(null);
+    const [gif, setGif] = useState<ChatGif | null>(null);
+    const [gifPicking, setGifPicking] = useState(false);
     const [cards, setCards] = useState<PickedCard[]>([]);
     const [picking, setPicking] = useState(false);
     const [paying, setPaying] = useState(false);
@@ -893,7 +901,7 @@ function Composer({ chat }: { chat: ChatSummary }) {
     /** Shows at once and goes in the background, or when the link is back (lib/outbox.ts). */
     const send = () => {
         const text = body.trim();
-        if (((typedOoc ?? text) === '' && !images.length && !sticker && !cards.length) || uploading || !speaking) return;
+        if (((typedOoc ?? text) === '' && !images.length && !sticker && !cards.length && !gif) || uploading || !speaking) return;
         sendMessage(queryClient, {
             userId: me.id,
             chatId: chat.id,
@@ -904,14 +912,16 @@ function Composer({ chat }: { chat: ChatSummary }) {
                 imageIds: images.map((i) => i.id),
                 stickerIds: sticker ? [sticker.id] : [],
                 cards: cards.map(({ kind, id }) => ({ kind, id })),
+                gifId: gif?.id ?? null,
             },
             stickers: sticker ? [sticker] : [],
-            cardLabels: cards.map((c) => `${c.kind}: ${c.label}`),
+            cardLabels: [...cards.map((c) => `${c.kind}: ${c.label}`), ...(gif ? ['GIF'] : [])],
         });
         setBody('');
         setOoc(false);
         setImages([]);
         setSticker(null);
+        setGif(null);
         setCards([]);
         setDismissed(null);
         box.current?.focus();
@@ -921,6 +931,8 @@ function Composer({ chat }: { chat: ChatSummary }) {
     const phone = usePhone() || compact;
     const [expressing, setExpressing] = useState(false);
     const hasExpressions = !!(expressions?.emojis.length || expressions?.stickers.length);
+    // The GIF keyboard: for players who turned it on (Me page), once an admin has added a GIPHY key
+    const gifsOn = !!usePrefs().data?.gifs && !!expressions?.gifs;
     const canAttach = images.length + uploading < MAX_CHAT_IMAGES;
     const canCard = cards.length < MAX_CHAT_CARDS;
     // Money can be asked for of the other character in a direct chat, or of the crew in its chat
@@ -971,8 +983,21 @@ function Composer({ chat }: { chat: ChatSummary }) {
                     ))}
                 </div>
             )}
-            {(images.length > 0 || uploading > 0 || sticker) && (
+            {(images.length > 0 || uploading > 0 || sticker || gif) && (
                 <div className="flex flex-wrap gap-2">
+                    {gif && (
+                        <span className="relative">
+                            <img src={gif.url} alt={gif.title} title={gif.title} className="h-16 w-auto max-w-32 object-contain" />
+                            <button
+                                type="button"
+                                aria-label="Remove GIF"
+                                onClick={() => setGif(null)}
+                                className="absolute -top-1 -right-1 grid size-5 cursor-pointer place-items-center bg-destructive text-destructive-foreground"
+                            >
+                                <X className="size-3" />
+                            </button>
+                        </span>
+                    )}
                     {sticker && (
                         <span className="relative">
                             {stickerUrl(sticker) ? (
@@ -1025,6 +1050,7 @@ function Composer({ chat }: { chat: ChatSummary }) {
                                         ...(chat.kind === 'direct' ? [{ label: 'Send eb', icon: Banknote, disabled: !speaking, run: () => setPaying(true) }] : []),
                                         ...(canAsk ? [{ label: 'Ask for eb', icon: HandCoins, disabled: !speaking || ooc, run: () => setAsking(true) }] : []),
                                         ...(hasExpressions ? [{ label: 'Emoji and stickers', icon: Smile, run: () => setExpressing(true), keepFocus: true }] : []),
+                                        ...(gifsOn ? [{ label: 'GIFs', icon: Film, run: () => setGifPicking(true) }] : []),
                                     ]}
                                 />
                             </span>
@@ -1049,8 +1075,10 @@ function Composer({ chat }: { chat: ChatSummary }) {
                             </Button>
                         )}
                         <ExpressionPicker onEmoji={onEmoji} onSticker={onSticker} />
+                        {gifsOn && <GifPicker button onPick={setGif} />}
                     </>
                 )}
+                {phone && gifsOn && <GifPicker open={gifPicking} onOpenChange={setGifPicking} onPick={setGif} />}
                 <textarea
                     ref={box}
                     rows={1}
@@ -1088,7 +1116,7 @@ function Composer({ chat }: { chat: ChatSummary }) {
                 >
                     OOC
                 </Button>
-                <Button size="icon" className="mb-0.5 shrink-0" aria-label="Send" title="Send (Enter)" disabled={uploading > 0 || (!body.trim() && !images.length && !sticker && !cards.length)} onClick={send}>
+                <Button size="icon" className="mb-0.5 shrink-0" aria-label="Send" title="Send (Enter)" disabled={uploading > 0 || (!body.trim() && !images.length && !sticker && !cards.length && !gif)} onClick={send}>
                     <SendHorizontal className="size-4" />
                 </Button>
             </div>

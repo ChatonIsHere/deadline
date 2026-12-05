@@ -2,7 +2,7 @@ import { gigDraftInput, type GigDraftInput, gigInput, type GigInput, type GigVie
 import { Eye, EyeOff, Plus, Shuffle, X } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Icon, Loading, Pay, Say } from '@/components/common';
+import { EbMark, Loading, Pay, Say } from '@/components/common';
 import { MarkdownEditor } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -240,7 +240,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                                 {form.splitPay ? 'Overall' : 'Per head'}
                             </Button>
                             <div className="w-40">
-                                <Input before={<Icon name="eb" />} type="number" min={1} value={form.pay} onChange={(e) => set({ pay: e.target.value })} placeholder="Pay" aria-label="Pay" />
+                                <Input before={<EbMark className="text-primary" />} type="number" min={1} value={form.pay} onChange={(e) => set({ pay: e.target.value })} placeholder="Pay" aria-label="Pay" />
                             </div>
                         </div>
                     </div>
@@ -256,7 +256,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                             </div>
                             <div className="flex-1 sm:w-40 sm:flex-none">
                                 <Input
-                                    before={<Icon name="eb" />}
+                                    before={<EbMark className="text-primary" />}
                                     type="number"
                                     min={1}
                                     value={o.bonus}

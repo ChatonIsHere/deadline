@@ -1,7 +1,7 @@
 import { type BotProfile, FIXER_ROLE, type GuildOptions, type Option, type Settings, type SettingsView, settingsInput } from '@shared/schemas';
 import { useQuery } from '@tanstack/react-query';
 import { type ComponentProps, type FormEvent, useState } from 'react';
-import { Loading, Say } from '@/components/common';
+import { ConfirmButton, Loading, Say } from '@/components/common';
 import { AdminTabs } from '@/components/admin-tabs';
 import { Button } from '@/components/ui/button';
 import { BalancedColumns } from '@/components/balanced-columns';
@@ -32,7 +32,10 @@ export function SettingsPage() {
             {data ? (
                 <div className="grid items-start gap-5 xl:my-auto xl:grid-cols-3">
                     <ConfigForm view={data} isOwner={me.isOwner} />
-                    <BotProfileCard />
+                    <div className="flex flex-col gap-5">
+                        <BotProfileCard />
+                        <GifsCard />
+                    </div>
                 </div>
             ) : (
                 <Loading>loading config...</Loading>
@@ -294,6 +297,33 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
 const toOptions = (list: Option[]): SelectOption[] => list.map((o) => ({ value: o.id, label: o.name, color: o.color }));
 
 /** The bot's Discord banner (a library picture, framed) and About me. Saved straight to Discord. */
+/** The GIPHY key for the chat's GIF keyboard. Saved after GIPHY accepts it; never shown again. */
+function GifsCard() {
+    const { data } = useQuery({ queryKey: ['settings-gifs'], queryFn: () => api<{ configured: boolean }>('/api/settings/gifs') });
+    const [key, setKey] = useState('');
+    const save = useAction((next: string | null) => api('/api/settings/gifs', 'PUT', { key: next }), (r) => ((r as { configured: boolean }).configured ? 'GIPHY key saved.' : 'GIPHY key removed.'), () => setKey(''));
+    useUnsavedChanges(!!key.trim());
+    return (
+        <Card className="space-y-3">
+            <CardTitle help="players turn GIFs on for themselves on the Me page. get a key at developers.giphy.com (create an app, API). searches go through the board, so the key stays on the server.">GIFs</CardTitle>
+            <p className="text-sm">{data?.configured ? 'GIPHY key set: the GIF keyboard works.' : 'No GIPHY key: the GIF keyboard is off.'}</p>
+            <form
+                className="flex gap-2"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    if (key.trim()) save.mutate(key.trim());
+                }}
+            >
+                <Input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={data?.configured ? 'New key' : 'GIPHY API key'} aria-label="GIPHY API key" maxLength={100} />
+                <Button type="submit" size="sm" disabled={!key.trim() || save.isPending}>
+                    Save
+                </Button>
+            </form>
+            {data?.configured && <ConfirmButton size="sm" label="Remove key" title="Remove the GIPHY key?" description="The GIF keyboard goes off for everyone. GIFs already sent stay." onConfirm={() => save.mutate(null)} />}
+        </Card>
+    );
+}
+
 function BotProfileCard() {
     const { data: profile } = useQuery({ queryKey: ['bot-profile'], queryFn: () => api<BotProfile>('/api/settings/bot-profile') });
     const library = useLibrary().data;

@@ -4,7 +4,7 @@ import { completeInput, type CompleteInput, fixerCutOf, type GigCrew, type GigVi
 import { CalendarClock, Minus, Plus } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { Icon, Loading, Money, Pay, Say } from '@/components/common';
+import { EbMark, Icon, Loading, Money, Pay, Say } from '@/components/common';
 import { Markdown, MarkdownEditor } from '@/components/markdown';
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
@@ -363,7 +363,7 @@ function Amount({ id, label, value, onChange, icon }: { id: string; label: strin
     return (
         <div>
             <Label htmlFor={id}>{label}</Label>
-            <Input id={id} before={icon ? <Icon name="eb" /> : undefined} type="number" min={0} value={value} onChange={(e) => onChange(e.target.value)} />
+            <Input id={id} before={icon ? <EbMark className="text-primary" /> : undefined} type="number" min={0} value={value} onChange={(e) => onChange(e.target.value)} />
         </div>
     );
 }

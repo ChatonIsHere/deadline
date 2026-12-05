@@ -10,14 +10,14 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { api, thumbUrl, useBankChoices, useCrew, useCrewHq, useFixers, useGigs, useRunners, useUser } from '@/lib/api';
+import { api, thumbUrl, useBankChoices, useCrew, useCrewHq, useFixers, useGigs, useNews, useRunners, useUser } from '@/lib/api';
 import { upsertMessage } from '@/lib/live';
 import { cn, searchable } from '@/lib/utils';
 
 /** A card picked to send, with what to call it until it's sent. */
 export type PickedCard = ChatCardRef & { label: string };
 
-const KIND_NAME: Record<ChatCardKind, string> = { gig: 'Gig', runner: 'Runner', fixer: 'Fixer' };
+const KIND_NAME: Record<ChatCardKind, string> = { gig: 'Gig', runner: 'Runner', fixer: 'Fixer', news: 'News' };
 /** Gigs anyone can see: posted ones */
 const POSTED = new Set(['open', 'closed', 'completed', 'cancelled']);
 
@@ -28,17 +28,20 @@ export function CardPicker({ open, onOpenChange, onPick, picked }: { open: boole
     const { data: gigs } = useGigs();
     const { data: runners } = useRunners();
     const { data: fixers } = useFixers();
+    const { data: news } = useNews();
     const items = useMemo(() => {
         const all =
             kind === 'gig'
                 ? (gigs ?? []).filter((g) => POSTED.has(g.status)).map((g) => ({ id: g.id, label: g.name, hint: g.status, imageId: g.imageId }))
                 : kind === 'runner'
                   ? (runners ?? []).map((r) => ({ id: r.id, label: r.handle, hint: [r.role, ...r.extraRoles].join(', '), imageId: r.imageId }))
-                  : (fixers ?? []).map((f) => ({ id: f.id, label: f.fixerName, hint: f.ownerId ? 'Fixer' : 'NPC fixer', imageId: f.imageId }));
+                  : kind === 'fixer'
+                    ? (fixers ?? []).map((f) => ({ id: f.id, label: f.fixerName, hint: f.ownerId ? 'Fixer' : 'NPC fixer', imageId: f.imageId }))
+                    : (news ?? []).filter((a) => a.published).map((a) => ({ id: a.id, label: a.headline, hint: a.desk || 'News', imageId: a.imageId }));
         const q = searchable(typed);
         const taken = new Set(picked.filter((p) => p.kind === kind).map((p) => p.id));
         return all.filter((i) => !taken.has(i.id) && (!q || searchable(i.label).includes(q))).slice(0, 30);
-    }, [kind, typed, gigs, runners, fixers, picked]);
+    }, [kind, typed, gigs, runners, fixers, news, picked]);
     const full = picked.length >= MAX_CHAT_CARDS;
 
     return (
@@ -53,7 +56,7 @@ export function CardPicker({ open, onOpenChange, onPick, picked }: { open: boole
                         </Button>
                     ))}
                 </div>
-                <Input className="mt-3" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={`Search ${KIND_NAME[kind].toLowerCase()}s`} aria-label="Search" autoFocus />
+                <Input className="mt-3" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={kind === 'news' ? 'Search headlines' : `Search ${KIND_NAME[kind].toLowerCase()}s`} aria-label="Search" autoFocus />
                 <ul className="mt-2 max-h-72 space-y-0.5 overflow-y-auto">
                     {items.map((i) => (
                         <li key={i.id}>

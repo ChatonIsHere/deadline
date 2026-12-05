@@ -491,6 +491,23 @@ describe('BankService', () => {
             await prisma.gig.update({ where: { id: gig.id }, data: { status: 'pending' } });
             await assert.rejects(chats.send(a, chatId, { asRunnerId: ids.a, body: '', imageIds: [], stickerIds: [], cards: [{ kind: 'gig', id: gig.id }] }), /isn't on the board/);
             await assert.rejects(chats.send(a, chatId, { asRunnerId: ids.a, body: '', imageIds: [], stickerIds: [], cards: [{ kind: 'fixer', id: ids.c }] }), /isn't a fixer/);
+            // News: published stories only
+            const story = await prisma.newsArticle.create({ data: { headline: 'Cyberpsycho in Watson', createdBy: 'admin' } });
+            await assert.rejects(chats.send(a, chatId, { asRunnerId: ids.a, body: '', imageIds: [], stickerIds: [], cards: [{ kind: 'news', id: story.id }] }), /isn't published/);
+            await prisma.newsArticle.update({ where: { id: story.id }, data: { publishedAt: new Date() } });
+            const news = await chats.send(a, chatId, { asRunnerId: ids.a, body: '', imageIds: [], stickerIds: [], cards: [{ kind: 'news', id: story.id }] });
+            assert.deepEqual(news.cards, [{ kind: 'news', id: story.id }]);
+        });
+
+        it('sends a GIF from the keyboard, looked up again by its ID, and says when GIFs are not set up', async () => {
+            const chatId = (await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b], name: null })).id;
+            await assert.rejects(chats.send(a, chatId, { asRunnerId: ids.a, body: '', imageIds: [], stickerIds: [], gifId: 'abc' }), /aren't set up/);
+            const wave = { id: 'abc', title: 'Wave', url: 'https://media2.giphy.com/media/abc/giphy-downsized.gif', width: 480, height: 360 };
+            const withGifs = new ChatsService(prisma, live, members, settings, library, undefined, bank, { get: async (id: string) => ({ ...wave, id }) } as never);
+            const m = await withGifs.send(a, chatId, { asRunnerId: ids.a, body: '', imageIds: [], stickerIds: [], gifId: 'abc' });
+            assert.deepEqual(m.gif, wave);
+            assert.equal((await withGifs.get(b, chatId)).last?.body, '🎞️ GIF');
+            assert.deepEqual((await withGifs.messages(b, chatId)).messages.map((x) => x.gif?.id), ['abc']);
         });
 
         it('closes a chat for one player until someone says something', async () => {

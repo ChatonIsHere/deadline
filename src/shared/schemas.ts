@@ -383,6 +383,8 @@ export const prefsInput = z
         timezone,
         /** Lists keep loading as they scroll, in place of page buttons */
         infiniteScroll: z.boolean(),
+        /** A GIF button by the chat's message box */
+        gifs: z.boolean(),
     })
     .partial();
 export type PrefsInput = z.infer<typeof prefsInput>;
@@ -393,6 +395,7 @@ export interface Prefs {
     playerView: boolean;
     timezone: string | null;
     infiniteScroll: boolean;
+    gifs: boolean;
 }
 
 /** The end of first-time setup. They need a runner first (admins can skip that). */
@@ -1560,14 +1563,14 @@ export const newChatInput = z.object({
 export type NewChatInput = z.infer<typeof newChatInput>;
 
 /** What a card in a message can show: a gig, a runner, or a fixer's profile */
-export const CHAT_CARD_KINDS = ['gig', 'runner', 'fixer'] as const;
+export const CHAT_CARD_KINDS = ['gig', 'runner', 'fixer', 'news'] as const;
 export type ChatCardKind = (typeof CHAT_CARD_KINDS)[number];
 export const MAX_CHAT_CARDS = 3;
 /** A card attached to a message, by the gig's or runner's ID. Shown as it is now, not as it was. */
 export const chatCardRef = z.object({ kind: z.enum(CHAT_CARD_KINDS), id });
 export type ChatCardRef = z.infer<typeof chatCardRef>;
 /** The page a card shows */
-export const cardPath = (c: ChatCardRef) => `/${c.kind}s/${c.id}`;
+export const cardPath = (c: ChatCardRef) => (c.kind === 'news' ? `/news/${c.id}` : `/${c.kind}s/${c.id}`);
 
 export const chatMessageInput = z
     .object({
@@ -1583,8 +1586,10 @@ export const chatMessageInput = z
         request: moneyRequestInput.nullable().default(null),
         /** Out of character: the player talking, not the character. No money. */
         ooc: z.boolean().optional(),
+        /** A GIF from the GIF keyboard, by its GIPHY ID */
+        gifId: z.string().regex(/^\w{1,40}$/).nullable().optional(),
     })
-    .refine((m) => m.body || m.imageIds.length || m.stickerIds.length || m.cards.length || m.transfer || m.request, 'Say something.')
+    .refine((m) => m.body || m.imageIds.length || m.stickerIds.length || m.cards.length || m.transfer || m.request || m.gifId, 'Say something.')
     .refine((m) => !(m.transfer && m.request), 'Send money or ask for it, not both.');
 export type ChatMessageInput = z.infer<typeof chatMessageInput>;
 
@@ -1687,6 +1692,7 @@ export interface ChatMessageView {
     ooc: boolean;
     /** OOC messages: the player who wrote it (their Discord name and picture), shown in place of the character */
     player: { name: string; avatar: string | null } | null;
+    gif: ChatGif | null;
 }
 
 /** OOC messages older than this are tucked away on the web. */
@@ -1734,7 +1740,24 @@ export interface ChatMoneyView {
 export interface ChatExpressions {
     emojis: ChatEmoji[];
     stickers: ChatSticker[];
+    /** The board has a GIPHY key, so the GIF keyboard works (for players who turn it on) */
+    gifs?: boolean;
 }
+
+/** A GIF from GIPHY, as a message keeps it */
+export interface ChatGif {
+    id: string;
+    title: string;
+    url: string;
+    width: number;
+    height: number;
+}
+/** A page of the GIF keyboard: each with a smaller picture for the grid. `next`: the offset for more. */
+export interface GifResults {
+    results: (ChatGif & { preview: ChatGif })[];
+    next: number | null;
+}
+export const giphyKeyInput = z.object({ key: z.string().trim().max(100).nullable() });
 
 /** A card for a link to a runner, fixer, crew or gig in a message. What Discord's preview of the link shows. */
 export interface ChatLinkCard {

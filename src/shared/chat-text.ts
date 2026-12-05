@@ -69,7 +69,7 @@ export const mentionedIds = (body: string) => [...new Set([...body.matchAll(MENT
 export function boardLinks(body: string, boardUrl: string, max = 3): string[] {
     const base = escape(boardUrl.replace(/\/$/, ''));
     // A page itself, not one under it ("/runners/rook/edit")
-    const re = new RegExp(`${base}(/(?:runners|fixers|crews|gigs)/[\\w%-]+)(?![\\w%/-])`, 'gi');
+    const re = new RegExp(`${base}(/(?:runners|fixers|crews|gigs|news)/[\\w%-]+)(?![\\w%/-])`, 'gi');
     return [...new Set([...body.matchAll(re)].map((m) => m[1]))].slice(0, max);
 }
 

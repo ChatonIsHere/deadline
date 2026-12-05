@@ -52,6 +52,18 @@ export class CardEmbeds {
             if (isUnposted(gig.status)) return null;
             return gigCard(gig, this.emoji.get, config.PUBLIC_URL, this.picture(gig.imageId)).embeds[0].toJSON();
         }
+        if (card.kind === 'news') {
+            const shown = await this.previews.card(cardPath(card));
+            if (!shown) return null;
+            return {
+                color: SITE.red,
+                author: { name: '// NIGHT CITY TODAY' },
+                title: shown.title,
+                url: `${config.PUBLIC_URL}${cardPath(card)}`,
+                description: shown.description.split('\n').slice(1).join('\n') || undefined,
+                ...(shown.image ? { image: { url: shown.image } } : {}),
+            };
+        }
         const runner = await this.runners.get(PUBLIC, card.id);
         const shown = await this.previews.card(cardPath(card));
         if (!shown) return null;

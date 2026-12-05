@@ -1,13 +1,14 @@
 import { type ChatEmoji, type ChatSticker, emojiUrl, stickerUrl } from '@shared/chat-text';
-import type { ChatRunner } from '@shared/schemas';
+import type { ChatGif, ChatRunner } from '@shared/schemas';
 import { Smile } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { RunnerAvatar } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { panelClass } from '@/components/ui/select';
-import { artPreviewUrl, useChatExpressions, useCrews, useFixers, useGigs, useRunners } from '@/lib/api';
+import { artPreviewUrl, useChatExpressions, useCrews, useFixers, useGifSearch, useGigs, useRunners } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 // Typing helpers for the chat composer. "@" suggests the chat's characters, ":" the server's
@@ -230,5 +231,89 @@ export function ExpressionPicker({
                 </Popover.Content>
             </Popover.Portal>
         </Popover.Root>
+    );
+}
+
+/**
+ * The GIF keyboard, from GIPHY: what's trending, or a search once three characters are typed.
+ * Picking one puts it above the message box, like a sticker, to go with the next message.
+ * Desktop: a GIF button opening it over the box. Phones (no button: `open` from the + menu): a window.
+ */
+export function GifPicker({ onPick, open: openProp, onOpenChange, button }: { onPick: (gif: ChatGif) => void; open?: boolean; onOpenChange?: (open: boolean) => void; button?: boolean }) {
+    const [openState, setOpenState] = useState(false);
+    const open = openProp ?? openState;
+    const setOpen = (next: boolean) => {
+        setOpenState(next);
+        onOpenChange?.(next);
+    };
+    const pick = (gif: ChatGif) => {
+        onPick(gif);
+        setOpen(false);
+    };
+    if (!button)
+        return (
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent className="max-w-md" aria-describedby={undefined}>
+                    <DialogTitle>GIFs</DialogTitle>
+                    {open && <GifGrid onPick={pick} className="mt-3 max-h-[60vh]" />}
+                </DialogContent>
+            </Dialog>
+        );
+    return (
+        <Popover.Root open={open} onOpenChange={setOpen}>
+            <Popover.Trigger asChild>
+                <Button variant="ghost" size="icon" className="mb-0.5 shrink-0 font-display text-[11px] font-bold tracking-wider" aria-label="GIFs" title="GIFs">
+                    GIF
+                </Button>
+            </Popover.Trigger>
+            <Popover.Portal>
+                <Popover.Content side="top" align="start" sideOffset={6} className={cn(panelClass, 'z-50 w-[min(24rem,calc(100vw-1.5rem))] bg-card px-2')}>
+                    {open && <GifGrid onPick={pick} className="max-h-80" />}
+                </Popover.Content>
+            </Popover.Portal>
+        </Popover.Root>
+    );
+}
+
+function GifGrid({ onPick, className }: { onPick: (gif: ChatGif) => void; className?: string }) {
+    const [typed, setTyped] = useState('');
+    const [q, setQ] = useState('');
+    // Searches once typing stops for a moment, and only from three characters
+    useEffect(() => {
+        const t = setTimeout(() => setQ(typed.trim().length >= 3 ? typed.trim().toLowerCase() : ''), 400);
+        return () => clearTimeout(t);
+    }, [typed]);
+    const { data, isPending, isError, error, hasNextPage, fetchNextPage, isFetchingNextPage } = useGifSearch(q, true);
+    const gifs = data?.pages.flatMap((p) => p.results) ?? [];
+    return (
+        <div className="space-y-2">
+            <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search GIPHY" aria-label="Search GIFs" autoFocus className="h-8 text-sm" />
+            <p className="text-[10px] tracking-widest text-muted-foreground uppercase">{q ? `// ${q}` : '// trending'}</p>
+            <div className={cn('overflow-y-auto', className)}>
+                {isPending ? (
+                    <p className="py-6 text-center text-xs text-muted-foreground">loading...</p>
+                ) : isError ? (
+                    <p className="py-6 text-center text-xs text-destructive">{(error as Error).message}</p>
+                ) : !gifs.length ? (
+                    <p className="py-6 text-center text-xs text-muted-foreground">no GIFs for that.</p>
+                ) : (
+                    <>
+                        <div className="columns-2 gap-1.5">
+                            {gifs.map((g) => (
+                                <button key={g.id} type="button" title={g.title} aria-label={g.title} onClick={() => onPick(g)} className="mb-1.5 block w-full cursor-pointer break-inside-avoid outline-2 outline-transparent hover:outline-primary">
+                                    <img src={g.preview.url} alt="" loading="lazy" width={g.preview.width} height={g.preview.height} className="h-auto w-full bg-muted" />
+                                </button>
+                            ))}
+                        </div>
+                        {hasNextPage && (
+                            <Button type="button" variant="outline" size="sm" className="mt-1 w-full" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
+                                More
+                            </Button>
+                        )}
+                    </>
+                )}
+            </div>
+            <p className="text-right text-[10px] tracking-wider text-muted-foreground">Powered by GIPHY</p>
+        </div>
     );
 }

@@ -4,7 +4,8 @@ import { BotProfileService } from '../discord/bot-profile.service';
 import { GigPostService } from '../discord/gig-post.service';
 import { MembersService } from '../discord/members.service';
 import { config } from '../config';
-import { botProfileInput, type BotProfileInput, discountInput, type DiscountInput, type DiscountsView, type Me, type Settings, settingsInput, type SettingsView } from '../shared/schemas';
+import { botProfileInput, type BotProfileInput, discountInput, type DiscountInput, type DiscountsView, giphyKeyInput, type Me, type Settings, settingsInput, type SettingsView } from '../shared/schemas';
+import { GifsService } from '../chats/gifs.service';
 import { ZodPipe } from '../zod.pipe';
 import { DiscountsService } from './discounts.service';
 import { SettingsService } from './settings.service';
@@ -18,7 +19,25 @@ export class SettingsController {
         private readonly posts: GigPostService,
         private readonly botProfiles: BotProfileService,
         private readonly discounts: DiscountsService,
+        private readonly gifs: GifsService,
     ) {}
+
+    /** Whether the GIF keyboard has a GIPHY key. The key itself is never sent back. */
+    @Get('gifs')
+    gifsView(@CurrentUser() user: Me): { configured: boolean } {
+        if (!user.isAdmin) throw new ForbiddenException();
+        return { configured: this.gifs.ready() };
+    }
+
+    /** Sets the GIPHY key (checked with GIPHY first), or with null removes it. */
+    @Put('gifs')
+    async setGifs(@CurrentUser() user: Me, @Body(new ZodPipe(giphyKeyInput)) body: { key: string | null }): Promise<{ configured: boolean }> {
+        if (!user.isAdmin) throw new ForbiddenException();
+        const key = body.key || null;
+        if (key && !(await this.gifs.check(key))) throw new BadRequestException("GIPHY didn't accept that key.");
+        await this.settings.setGiphyKey(user, key);
+        return { configured: !!key };
+    }
 
     /** Discounts on living costs: everyone's, and players' and crews' own. */
     @Get('discounts')

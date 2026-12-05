@@ -10,6 +10,7 @@ import { webFile } from '../shared/images';
 import { isUnposted } from '../shared/permissions';
 import { StorageService } from '../storage/storage.service';
 import { type LinkPreview, plainText } from './tags';
+import { gigRefPrefix, isUuid } from '../shared/slug';
 
 /** The site's own preview, for any page that isn't a record's: who DEADLINE is, in Night City. Discord shows about four lines. */
 const TITLE = 'DEADLINE // Decentralised Edgerunner Utility';
@@ -43,7 +44,7 @@ export class LinkPreviewService {
     async forPath(path: string): Promise<LinkPreview> {
         const url = `${config.PUBLIC_URL}${path}`;
         const site = { title: TITLE, description: DESCRIPTION, image: `${config.PUBLIC_URL}/logo.png`, url };
-        const [, kind, ref] = /^\/(gigs|runners|fixers|crews)\/([^/]+)\/?$/.exec(path) ?? [];
+        const [, kind, ref] = /^\/(gigs|runners|fixers|crews|news)\/([^/]+)\/?$/.exec(path) ?? [];
         if (!kind) return site;
         try {
             const found = await this.find(kind, decodeURIComponent(ref));
@@ -60,7 +61,7 @@ export class LinkPreviewService {
      * other path or one that can't be shown. Chats show these as cards, on the web and Discord.
      */
     async card(path: string): Promise<(Found & { kind: string }) | null> {
-        const [, kind, ref] = /^\/(gigs|runners|fixers|crews)\/([^/]+)\/?$/.exec(path) ?? [];
+        const [, kind, ref] = /^\/(gigs|runners|fixers|crews|news)\/([^/]+)\/?$/.exec(path) ?? [];
         if (!kind) return null;
         try {
             const found = await this.find(kind, decodeURIComponent(ref));
@@ -74,6 +75,7 @@ export class LinkPreviewService {
     private find(kind: string, ref: string): Promise<Found | null> {
         if (kind === 'gigs') return this.gig(ref);
         if (kind === 'crews') return this.crew(ref);
+        if (kind === 'news') return this.news(ref);
         return kind === 'fixers' ? this.fixer(ref) : this.runner(ref);
     }
 
@@ -115,6 +117,16 @@ export class LinkPreviewService {
         });
         if (!r || !this.members.isFixerRunner({ role: r.role, extraRoles: stringList(r.extraRoles), ownerId: r.ownerId })) return null;
         return { title: r.fixerAlias || r.handle, description: ['Fixer', r.tagline, r.specialties].filter(Boolean).join('\n'), image: this.picture(r.imageId) };
+    }
+
+    /** A published Night City Today story: headline, the line under it, and its picture. Drafts have none. */
+    private async news(ref: string): Promise<Found | null> {
+        const prefix = gigRefPrefix(ref) ?? (isUuid(ref) ? ref.slice(0, 8).toLowerCase() : null);
+        if (!prefix) return null;
+        const [row] = await this.prisma.$queryRaw<{ id: string }[]>`SELECT id FROM news_articles WHERE id::text LIKE ${`${prefix}%`} AND published_at IS NOT NULL LIMIT 1`;
+        const article = row && (await this.prisma.newsArticle.findUnique({ where: { id: row.id }, select: { headline: true, subheadline: true, desk: true, imageId: true } }));
+        if (!article) return null;
+        return { title: article.headline, description: [article.desk ? `NIGHT CITY TODAY · ${article.desk}` : 'NIGHT CITY TODAY', article.subheadline].filter(Boolean).join('\n'), image: this.picture(article.imageId), large: !!article.imageId };
     }
 
     private async crew(ref: string): Promise<Found | null> {

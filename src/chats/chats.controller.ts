@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Optional, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import {
     chatMessageInput,
@@ -16,6 +16,7 @@ import { ChatRelayService } from '../discord/chat-relay.service';
 import { config } from '../config';
 import { ZodPipe } from '../zod.pipe';
 import { ChatsService } from './chats.service';
+import { GifsService } from './gifs.service';
 
 @Controller('api/chats')
 @UseGuards(AuthGuard)
@@ -23,12 +24,13 @@ export class ChatsController {
     constructor(
         private readonly chats: ChatsService,
         private readonly relay: ChatRelayService,
+        @Optional() private readonly gifs?: GifsService,
     ) {}
 
     /** The Discord server's own emoji and stickers, for the composer's pickers. */
     @Get('expressions')
-    expressions() {
-        return this.relay.expressions();
+    async expressions() {
+        return { ...(await this.relay.expressions()), gifs: !!this.gifs?.ready() };
     }
 
     /** Cards for links to runners, fixers, crews and gigs in a message: ?path=/runners/rook */

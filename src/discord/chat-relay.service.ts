@@ -19,7 +19,7 @@ import { Context, type ContextOf, On, Once } from 'necord';
 import { CacheService } from '../cache/cache.service';
 import { config } from '../config';
 import { eb } from '../bank/bank.service';
-import { type Actor, cardsOf, type ChatRelay, type ChatRow, ChatsService, type MessageRow, moneyOf, senderHandle, speakable, stickersOf } from '../chats/chats.service';
+import { type Actor, cardsOf, type ChatRelay, type ChatRow, ChatsService, gifOf, type MessageRow, moneyOf, senderHandle, speakable, stickersOf } from '../chats/chats.service';
 import type { ChatMoneyView } from '../shared/schemas';
 import { LibraryService } from '../library/library.service';
 import { LinkPreviewService } from '../link-preview/link-preview.service';
@@ -531,7 +531,7 @@ export class ChatRelayService implements ChatRelay {
      * else is just named, so nobody gets pulled into a private thread. Links to runners, fixers,
      * crews and gigs get cards in place of Discord's own previews.
      */
-    private async toDiscord(chat: ChatRow, message: Pick<MessageRow, 'body' | 'cards' | 'transfer' | 'money' | 'request' | 'runner'>) {
+    private async toDiscord(chat: ChatRow, message: Pick<MessageRow, 'body' | 'cards' | 'transfer' | 'money' | 'request' | 'runner' | 'gif'>) {
         const body = message.body;
         const handleOf = await this.chats.handles(body, chat);
         const owners = new Map(chat.members.map((m) => [m.runnerId, m.runner.ownerId]));
@@ -551,7 +551,7 @@ export class ChatRelayService implements ChatRelay {
             // The card does the showing, so Discord's own preview of the link stays off
             content = content.split(`<${url}>`).join(url).split(url).join(`<${url}>`);
             embeds.push({
-                color: card.kind === 'fixers' ? SITE.cyan : card.kind === 'crews' ? SITE.red : SITE.yellow,
+                color: card.kind === 'fixers' ? SITE.cyan : card.kind === 'crews' || card.kind === 'news' ? SITE.red : SITE.yellow,
                 title: card.title,
                 url,
                 description: card.description || undefined,
@@ -564,6 +564,9 @@ export class ChatRelayService implements ChatRelay {
         if (message.request) embeds.unshift(requestEmbed(message.request, message.runner?.handle ?? 'Someone'));
         const money = moneyOf(message.money);
         if (money) embeds.unshift(moneyEmbed(money));
+        // A GIF: its link, which Discord shows as the GIF itself
+        const gif = gifOf(message.gif);
+        if (gif) content = [content, gif.url].filter(Boolean).join('\n');
         // Discord takes 10 embeds a message
         return { content, users: [...users], embeds: embeds.slice(0, 10) };
     }

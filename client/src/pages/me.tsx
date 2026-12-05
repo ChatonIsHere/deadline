@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { BalancedColumns } from '@/components/balanced-columns';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { api, useAction, useCrewInvites, useMyAvailability, usePrefs, useUser } from '@/lib/api';
+import { api, useAction, useChatExpressions, useCrewInvites, useMyAvailability, usePrefs, useUser } from '@/lib/api';
 import { install, useInstallState } from '@/lib/install';
 import { setSound, useSoundSetting } from '@/lib/sound';
 import { usePhone } from '@/lib/media';
@@ -22,6 +22,7 @@ import { RunnerChip } from '@/components/runner';
 import { Link } from 'react-router';
 
 export function MePage() {
+    const gifsReady = !!useChatExpressions().data?.gifs;
     const me = useUser();
     const { data: prefs } = usePrefs();
     const save = useAction((next: PrefsInput) => api('/api/prefs', 'PUT', next), 'preferences saved.');
@@ -65,6 +66,12 @@ export function MePage() {
                             hint="lists of gigs, runners and fixers keep loading as you scroll down, in place of page buttons."
                             on={prefs.infiniteScroll}
                             onChange={(infiniteScroll) => save.mutate({ infiniteScroll })}
+                        />
+                        <Toggle
+                            title="GIF keyboard"
+                            hint={gifsReady ? 'a GIF button by the chat message box, searching GIPHY.' : "a GIF button by the chat message box, searching GIPHY. it shows once an admin adds a GIPHY key in Settings."}
+                            on={prefs.gifs}
+                            onChange={(gifs) => save.mutate({ gifs })}
                         />
                     </Card>
                 )}

@@ -29,6 +29,8 @@ const EMPTY: Settings = {
 @Injectable()
 export class SettingsService implements OnModuleInit {
     private cached: Settings = EMPTY;
+    /** GIPHY's key: kept apart from the settings, which go to the browser */
+    private giphy: string | null = null;
     /** Told after each save (the chat relay picks up a new DM channel). */
     private readonly listeners: ((next: Settings, before: Settings) => void)[] = [];
 
@@ -41,13 +43,26 @@ export class SettingsService implements OnModuleInit {
     async onModuleInit() {
         const row = await this.prisma.settings.findUnique({ where: { id: 1 } });
         if (row) {
-            const { id: _, runnerRoles, ...rest } = row;
+            const { id: _, runnerRoles, giphyKey, ...rest } = row;
             this.cached = { ...rest, runnerRoles: roleList.parse(runnerRoles) };
+            this.giphy = giphyKey;
         }
     }
 
     get(): Settings {
         return this.cached;
+    }
+
+    /** The GIPHY key for the GIF keyboard, if an admin has set one */
+    giphyKey(): string | null {
+        return this.giphy;
+    }
+
+    /** Sets (or with null, removes) the GIPHY key. Admins only; checked with GIPHY first by the caller. */
+    async setGiphyKey(user: Me, key: string | null) {
+        if (!user.isAdmin) throw new ForbiddenException();
+        await this.prisma.settings.upsert({ where: { id: 1 }, create: { id: 1, ...this.cached, giphyKey: key }, update: { giphyKey: key } });
+        this.giphy = key;
     }
 
     onSave(listener: (next: Settings, before: Settings) => void) {
