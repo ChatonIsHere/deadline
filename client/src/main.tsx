@@ -105,7 +105,7 @@ const router = createBrowserRouter(
                 <Route path="news/new" element={<NewsEdit />} />
                 <Route path="news/:id/edit" element={<NewsEdit />} />
                 <Route path="messages" element={<MessagesPage />}>
-                    <Route path=":id" element={<ChatPage />} />
+                    <Route path="*" element={<ChatPage />} />
                 </Route>
                 {/* Admin: settings, the picture library, everyone's availability and every chat, as tabs */}
                 <Route path="admin" element={<Navigate to="/admin/settings" replace />} />

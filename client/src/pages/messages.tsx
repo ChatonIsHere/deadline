@@ -3,10 +3,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArchiveRestore, Bell, MessageSquarePlus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useState } from 'react';
-import { Link, Outlet, useMatch } from 'react-router';
+import { Link, Outlet, useLocation } from 'react-router';
 import { byCharacter, ChatIcon, chatPath, firstName, KIND_LABEL, NewChatDialog, UnreadBadge } from '@/components/chat';
 import { Loading, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
 import { api, useChats, useUser } from '@/lib/api';
 import { useMediaQuery } from '@/lib/media';
 import { cn } from '@/lib/utils';
@@ -28,7 +29,8 @@ export function shortTime(ms: number) {
  */
 export function MessagesPage() {
     const me = useUser();
-    const open = useMatch('/messages/:id');
+    const { pathname } = useLocation();
+    const open = pathname.replace(/\/+$/, '') !== '/messages';
     const desktop = useMediaQuery('(min-width: 1280px)');
     const [filter, setFilter] = useState<Filter>('all');
     const [newChat, setNewChat] = useState(false);
@@ -62,19 +64,10 @@ export function MessagesPage() {
                     <MessageSquarePlus className="size-4" /> New chat
                 </Button>
             </div>
-            <div className="flex flex-wrap gap-1">
-                {filters.map((f) => (
-                    <button
-                        key={f.value}
-                        type="button"
-                        aria-pressed={filter === f.value}
-                        onClick={() => setFilter(f.value)}
-                        className={cn('cut cursor-pointer px-2 py-0.5 text-xs tracking-wider uppercase [--cut:4px]', filter === f.value ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}
-                    >
-                        {f.label}
-                    </button>
-                ))}
-            </div>
+            <label htmlFor="chat-filter" className="sr-only">
+                Show
+            </label>
+            <Select id="chat-filter" value={filter} onChange={(v) => setFilter(v as Filter)} options={filters} />
             {live.isPending ? (
                 <Loading>opening channels...</Loading>
             ) : shown.length ? (
@@ -86,7 +79,7 @@ export function MessagesPage() {
                             <ul className="space-y-1">
                                 {list.map((c) => (
                                     <li key={c.id}>
-                                        <ChatRow chat={c} active={open?.params.id === c.id} closable />
+                                        <ChatRow chat={c} active={pathname === c.path || pathname === chatPath(c.id)} closable />
                                     </li>
                                 ))}
                             </ul>
@@ -109,7 +102,7 @@ export function MessagesPage() {
     );
 }
 
-export function ChatRow({ chat, active, to = chatPath(chat.id), closable }: { chat: ChatSummary; active: boolean; to?: string; /** Shows close (or reopen) for direct and group chats */ closable?: boolean }) {
+export function ChatRow({ chat, active, to = chatPath(chat), closable }: { chat: ChatSummary; active: boolean; to?: string; /** Shows close (or reopen) for direct and group chats */ closable?: boolean }) {
     const row = (
         <Link
             to={to}

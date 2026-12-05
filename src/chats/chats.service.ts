@@ -25,12 +25,13 @@ import {
     type MoneyRequestInput,
 } from '../shared/schemas';
 import { stringList } from '../prisma/json';
+import { gigRef, gigRefPrefix, isUuid } from '../shared/slug';
 import { isUnposted } from '../shared/permissions';
 
 export const CHAT_INCLUDE = {
     members: { include: { runner: true }, orderBy: [{ joinedAt: 'asc' }, { runner: { handle: 'asc' } }] },
     staff: true,
-    crew: { select: { name: true, imageId: true } },
+    crew: { select: { name: true, slug: true, imageId: true } },
     gig: { select: { name: true, imageId: true, fixerRunnerId: true, status: true } },
 } as const satisfies Prisma.ChatInclude;
 export type ChatRow = Prisma.ChatGetPayload<{ include: typeof CHAT_INCLUDE }>;
@@ -246,6 +247,41 @@ export class ChatsService {
     async get(user: Actor, id: string): Promise<ChatSummary> {
         const [summary] = await this.summaries(user, [await this.readable(user, id)]);
         return summary;
+    }
+
+    /** A chat from its address after /messages/ (see ChatSummary.path): crew/<slug>, gig/<ref>, group/<ref>, <runner>/<runner>, deadline or its ID. */
+    async at(user: Actor, path: string): Promise<ChatSummary> {
+        const id = await this.idAt(user, path.split('/').filter(Boolean));
+        if (!id) throw new NotFoundException('No such chat.');
+        return this.get(user, id);
+    }
+
+    private async idAt(user: Actor, parts: string[]): Promise<string | null> {
+        const [a, b] = parts.map((p) => p.toLowerCase());
+        if (parts.length === 1) {
+            if (isUuid(a)) return a;
+            if (a === 'deadline') return (await this.prisma.chat.findUnique({ where: { userId: user.id }, select: { id: true } }))?.id ?? null;
+            return null;
+        }
+        if (parts.length !== 2) return null;
+        if (a === 'crew') {
+            const chat = await this.prisma.chat.findFirst({ where: { crew: { slug: b } }, select: { id: true } });
+            if (chat) return chat.id;
+        }
+        if (a === 'gig' || a === 'group') {
+            const prefix = gigRefPrefix(b);
+            if (prefix) {
+                const [chat] = await this.prisma.$queryRaw<{ id: string }[]>`
+                    SELECT c.id FROM chats c ${a === 'gig' ? Prisma.sql`JOIN gigs g ON g.id = c.gig_id WHERE g.id::text LIKE ${`${prefix}%`}` : Prisma.sql`WHERE c.kind = 'group' AND c.id::text LIKE ${`${prefix}%`}`}
+                    LIMIT 1`;
+                if (chat) return chat.id;
+            }
+        }
+        // Two characters: their direct chat (a runner could be called crew or gig, so this comes last)
+        const runners = await this.prisma.runner.findMany({ where: { slug: { in: [a, b] } }, select: { id: true } });
+        if (runners.length !== 2) return null;
+        const chat = await this.prisma.chat.findUnique({ where: { directKey: runners.map((r) => r.id).sort().join(':') }, select: { id: true } });
+        return chat?.id ?? null;
     }
 
     /** Newest last. `before` is a message ID from an earlier page. */
@@ -921,6 +957,7 @@ export class ChatsService {
             return {
                 id: chat.id,
                 kind: chat.kind,
+                path: pathOf(user, chat, other?.runnerId),
                 title: this.title(chat, user),
                 name: chat.kind === 'group' ? chat.name : null,
                 imageId: chat.kind === 'crew' ? (chat.crew?.imageId ?? null) : chat.kind === 'gig' ? (chat.gig?.imageId ?? null) : (other?.runner.imageId ?? null),
@@ -951,4 +988,18 @@ export class ChatsService {
         if (chat.staff.some((s) => s.userId === user.id)) return true;
         return user.isAdmin && chat.kind !== 'gig' && hasNpc(chat);
     }
+}
+
+/** A chat's address from someone's side (see ChatSummary.path). `other`: in a direct chat, the character that isn't theirs. */
+function pathOf(user: Actor, chat: ChatRow, other?: string): string {
+    if (chat.kind === 'crew' && chat.crew) return `/messages/crew/${chat.crew.slug}`;
+    if (chat.kind === 'gig' && chat.gig && chat.gigId) return `/messages/gig/${gigRef({ id: chat.gigId, name: chat.gig.name })}`;
+    if (chat.kind === 'group') return `/messages/group/${gigRef({ id: chat.id, name: chat.name ?? '' })}`;
+    if (chat.kind === 'system' && chat.userId === user.id) return '/messages/deadline';
+    if (chat.kind === 'direct' && chat.members.length === 2) {
+        const theirs = chat.members.find((m) => m.runnerId === other) ?? chat.members[1];
+        const yours = chat.members.find((m) => m !== theirs)!;
+        return `/messages/${yours.runner.slug}/${theirs.runner.slug}`;
+    }
+    return `/messages/${chat.id}`;
 }

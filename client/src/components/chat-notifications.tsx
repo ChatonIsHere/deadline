@@ -72,7 +72,7 @@ export function ChatNotificationsCard() {
                     {chats.map((c) => (
                         <li key={c.id} className="flex items-center gap-3">
                             <ChatIcon chat={c} className="size-7 [--cut:5px]" />
-                            <Link to={chatPath(c.id)} className="min-w-0 flex-1 truncate text-accent hover:underline">
+                            <Link to={chatPath(c)} className="min-w-0 flex-1 truncate text-accent hover:underline">
                                 {c.title} <span className="text-xs tracking-wider text-muted-foreground uppercase">{KIND_LABEL[c.kind]}</span>
                             </Link>
                             <Button size="sm" variant="ghost" onClick={() => void off(c.id)} aria-label={`Turn off notifications for ${c.title}`}>

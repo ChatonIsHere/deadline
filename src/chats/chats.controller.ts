@@ -56,6 +56,12 @@ export class ChatsController {
         return this.chats.notifying(user);
     }
 
+    /** A chat from its web address after /messages/ (?path=crew/static-wolves). */
+    @Get('find')
+    find(@CurrentUser() user: Me, @Query('path') path?: string) {
+        return this.chats.at(user, (path ?? '').slice(0, 300));
+    }
+
     /** Who you can start chats as (?side=as) or message (?side=to). */
     @Get('characters')
     characters(@CurrentUser() user: Me, @Query('side') side?: string) {

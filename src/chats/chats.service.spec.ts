@@ -290,6 +290,27 @@ describe('ChatsService', () => {
         });
     });
 
+    describe('addresses', () => {
+        it('gives each chat a readable address from your side, and finds it again', async () => {
+            const direct = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b], name: null });
+            assert.equal(direct.path, '/messages/a/b');
+            assert.equal((await chats.get(b, direct.id)).path, '/messages/b/a');
+            assert.equal((await chats.at(b, 'a/b')).id, direct.id);
+            const group = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b, ids.c], name: 'Night Shift' });
+            assert.equal(group.path, `/messages/group/${group.id.slice(0, 8)}-night-shift`);
+            assert.equal((await chats.at(c, `group/${group.id.slice(0, 8)}-old-name`)).id, group.id);
+            const crew = await crews.create(a, { name: 'Moxes', tagline: '', runnerId: ids.a });
+            const crewChat = await chats.at(a, 'crew/moxes');
+            assert.equal(crewChat.crewId, crew.id);
+            assert.equal(crewChat.path, '/messages/crew/moxes');
+            assert.equal((await chats.at(a, direct.id)).id, direct.id);
+            // Not yours to read, or not there: the same answer
+            await assert.rejects(chats.at(c, 'a/b'), /No such chat/);
+            await assert.rejects(chats.at(a, 'crew/nobody'), /No such chat/);
+            await assert.rejects(chats.at(a, 'a/b/c'), /No such chat/);
+        });
+    });
+
     describe('crew chats', () => {
         it('follows the roster and keeps its archive when the crew goes', async () => {
             const crew = await crews.create(a, { name: 'Moxes', tagline: '', runnerId: ids.a });

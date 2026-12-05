@@ -1613,6 +1613,12 @@ export interface ChatRunner {
 export interface ChatSummary {
     id: string;
     kind: ChatKind;
+    /**
+     * Its address on the web, from the viewer's side: /messages/crew/static-wolves,
+     * /messages/gig/3f2a9c1b-overzealous-squanch, /messages/group/1a2b3c4d-night-shift,
+     * /messages/cass/gato (yours first), /messages/deadline. /messages/<id> also works.
+     */
+    path: string;
     title: string;
     /** A group's own name, if it has one */
     name: string | null;

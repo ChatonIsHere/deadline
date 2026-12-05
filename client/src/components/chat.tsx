@@ -18,7 +18,8 @@ import { useMediaQuery } from '@/lib/media';
 import { openChatFlyout, toggleChatFlyout, useChatFlyout } from '@/lib/chat-flyout';
 import { cn } from '@/lib/utils';
 
-export const chatPath = (id: string) => `/messages/${id}`;
+/** A chat's address: its readable one from its summary (/messages/crew/static-wolves), or /messages/<id>, which the chat page swaps for it. */
+export const chatPath = (chat: string | Pick<ChatSummary, 'path'>) => (typeof chat === 'string' ? `/messages/${chat}` : chat.path);
 
 /** DEADLINE's own mark, for its messages and its chat. */
 export function DeadlineMark({ className }: { className?: string }) {
@@ -93,7 +94,7 @@ export const chatHeading = (chat: Pick<ChatSummary, 'title' | 'as'>) => (chat.as
 function TabRow({ chat, open }: { chat: ChatSummary; open: boolean }) {
     return (
         <NavLink
-            to={chatPath(chat.id)}
+            to={chatPath(chat)}
             // A plain click opens it in the panel beside the tab (or closes it again); a middle or modified click still goes to the Messages page
             onClick={(e) => {
                 if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -223,7 +224,7 @@ function useStartChat(onDone?: () => void, onStarted?: (chat: ChatSummary) => vo
             const chat = await api<ChatSummary>('/api/chats', 'POST', { asRunnerId, recipientIds, name });
             onDone?.();
             if (onStarted) onStarted(chat);
-            else navigate(chatPath(chat.id));
+            else navigate(chatPath(chat));
         } catch (err) {
             toast.error((err as Error).message);
         } finally {
@@ -333,7 +334,7 @@ export function ChatLink({ crewId, gigId, label, size = 'action' }: { crewId?: s
     if (!chat || chat.watching) return null;
     return (
         <Button asChild variant="outline" size={size}>
-            <Link to={chatPath(chat.id)}>
+            <Link to={chatPath(chat)}>
                 {label}
                 {chat.unread > 0 && <UnreadBadge count={chat.unread} />}
             </Link>
@@ -355,13 +356,13 @@ export function useChatToasts() {
         const m = event.message;
         // New messages only, from someone else, in a chat you're not looking at
         if (!m || !event.title || m.editedAt || m.deleted || m.sentBy === me.id || desktop) return;
-        if (pathname === chatPath(event.chatId)) return;
-        if (chats?.find((c) => c.id === event.chatId)?.watching) return;
         const summary = chats?.find((c) => c.id === event.chatId);
+        if (pathname === chatPath(event.chatId) || pathname === summary?.path) return;
+        if (summary?.watching) return;
         // Titled from your side when the chat's loaded (the event's is from the sender's)
         toast(summary ? chatHeading(summary) : event.title, {
             description: `${m.runner.handle}: ${decodeText(m.body, (id) => chats?.flatMap((c) => c.members).find((r) => r.id === id)?.handle).trim() || (m.stickers.length ? `🏷️ ${m.stickers[0].name}` : '📷 picture')}`.slice(0, 160),
-            action: { label: 'Open', onClick: () => navigate(chatPath(event.chatId)) },
+            action: { label: 'Open', onClick: () => navigate(chatPath(summary ?? event.chatId)) },
         });
     });
 }

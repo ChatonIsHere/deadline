@@ -1,11 +1,12 @@
 import { type ChatEmoji, type ChatSticker, decodeText, encodeText, oocText, stickerUrl } from '@shared/chat-text';
 import type { ChatMessageView, ChatRunner, ChatSummary, TypingEvent } from '@shared/schemas';
 import { MAX_BANK_NOTE, MAX_CHAT_CARDS, MAX_CHAT_IMAGES, MAX_CHAT_NAME, MAX_MESSAGE } from '@shared/schemas';
-import { useQueryClient } from '@tanstack/react-query';
+import { isUuid } from '@shared/slug';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, HandCoins, BellOff, ImagePlus, Link2, type LucideIcon, MessageSquareDashed, MessageSquareText, Pencil, Plus, RotateCw, SendHorizontal, Smile, Trash2, Users, X } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { createContext, type KeyboardEvent, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ChatIcon, DeadlineMark, KIND_LABEL } from '@/components/chat';
 import { AttachedCards, MessageBody, profilePath, MoneyCard, Stickers, TransferCard, useHandleOf } from '@/components/chat-body';
@@ -50,8 +51,20 @@ function useVisible() {
  * above the keyboard when it's up); on desktop it's the right-hand side of the Messages page.
  */
 export function ChatPage({ back = '/messages' }: { back?: string }) {
-    const { id } = useParams();
-    const { data: chat, isError } = useChat(id);
+    const params = useParams();
+    // /messages/<readable address> (see ChatSummary.path) or an ID: /admin/chats/<id>, old links, notifications
+    const at = params.id ?? params['*'] ?? '';
+    const byId = isUuid(at);
+    const found = useQuery({ queryKey: ['chats', 'at', at], queryFn: () => api<ChatSummary>(`/api/chats/find?path=${encodeURIComponent(at)}`), enabled: !!at && !byId, retry: false });
+    const id = byId ? at : found.data?.id;
+    const { data: chat, isError: missing } = useChat(id);
+    const isError = missing || found.isError;
+    const navigate = useNavigate();
+    const { pathname } = useLocation();
+    // On the Messages page, the readable address in place of an ID (or an old name)
+    useEffect(() => {
+        if (chat && pathname.startsWith('/messages/') && pathname !== chat.path) void navigate(chat.path, { replace: true });
+    }, [chat, pathname, navigate]);
     const desktop = useMediaQuery('(min-width: 1280px)');
     const box = useVisualViewport();
     const keyboard = box ? Math.max(0, window.innerHeight - box.height - box.offsetTop) : 0;

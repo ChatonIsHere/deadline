@@ -69,7 +69,7 @@ function Panel({ id }: { id: string }) {
                 {chat && <SpeakingAs chat={chat} className="max-w-[45%]" />}
                 <OocToggle />
                 <Button asChild variant="ghost" size="icon">
-                    <Link to={chatPath(id)} aria-label={`Open ${title} on the Messages page`} title="Open on the Messages page">
+                    <Link to={chatPath(chat ?? id)} aria-label={`Open ${title} on the Messages page`} title="Open on the Messages page">
                         <Maximize2 className="size-4" />
                     </Link>
                 </Button>
