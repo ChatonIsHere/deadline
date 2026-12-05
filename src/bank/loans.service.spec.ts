@@ -13,7 +13,7 @@ const admin = person('admin', { isAdmin: true, isEdgerunner: false });
 const [a, b, c] = [person('a'), person('b'), person('c')];
 const live = { toUsers: () => {}, isViewing: () => false, changed: () => {} } as unknown as LiveService;
 const utc = (s: string) => Date.parse(`${s}Z`);
-const terms = (patch: Partial<LoanPoolInput> = {}): LoanPoolInput => ({ fee: 0, interest: 10, interestStyle: 'compound', termMonths: 2, repayment: 'monthly', max: 1000, autoMax: null, note: '', ...patch });
+const terms = (patch: Partial<LoanPoolInput> = {}): LoanPoolInput => ({ fee: 0, interest: 10, interestStyle: 'compound', termWeeks: 2, repayment: 'weekly', max: 1000, autoMax: null, note: '', ...patch });
 
 describe('LoansService', () => {
     let bank: BankService;
@@ -104,9 +104,9 @@ describe('LoansService', () => {
         const { id } = await only('b');
         await assert.rejects(loans.approve(b, id, ids.b), /Only Lend's holders/);
         await assert.rejects(loans.accept(b, id, ids.b), /requested now/);
-        await loans.counter(a, id, { runnerId: ids.a, amount: 500, fee: 5, interest: 20, interestStyle: 'simple', termMonths: 3, repayment: 'end', note: 'Half' });
+        await loans.counter(a, id, { runnerId: ids.a, amount: 500, fee: 5, interest: 20, interestStyle: 'simple', termWeeks: 3, repayment: 'end', note: 'Half' });
         let loan = await only('b');
-        assert.deepEqual([loan.status, loan.turn, loan.amount, loan.interest, loan.termMonths, loan.repayment, loan.counterNote], ['countered', 'borrower', 500, 20, 3, 'end', 'Half']);
+        assert.deepEqual([loan.status, loan.turn, loan.amount, loan.interest, loan.termWeeks, loan.repayment, loan.counterNote], ['countered', 'borrower', 500, 20, 3, 'end', 'Half']);
         await assert.rejects(loans.approve(a, id, ids.a), /countered now/);
         await assert.rejects(loans.accept(a, id, ids.a), /Only b's player/);
         await loans.accept(b, id, ids.b);
@@ -125,8 +125,8 @@ describe('LoansService', () => {
         assert.equal('autoMax' in (await loans.forRunner(b, ids.b)).pools[0], false);
         await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 900, note: '' });
         const { id } = await only('b');
-        await assert.rejects(loans.counter(a, id, { runnerId: ids.a, amount: 1200, fee: 0, interest: 5, interestStyle: 'compound', termMonths: 3, repayment: 'monthly', note: '' }), /Lend has 1,000eb/);
-        await loans.counter(a, id, { runnerId: ids.a, amount: 800, fee: 0, interest: 5, interestStyle: 'compound', termMonths: 3, repayment: 'monthly', note: '' });
+        await assert.rejects(loans.counter(a, id, { runnerId: ids.a, amount: 1200, fee: 0, interest: 5, interestStyle: 'compound', termWeeks: 3, repayment: 'weekly', note: '' }), /Lend has 1,000eb/);
+        await loans.counter(a, id, { runnerId: ids.a, amount: 800, fee: 0, interest: 5, interestStyle: 'compound', termWeeks: 3, repayment: 'weekly', note: '' });
         // The account runs short before the borrower takes the terms: they don't see its balance, the lender hears
         await bank.adjust(admin, acct.lend, { amount: -500, note: 'Gone' }, ids.a);
         told = [];
@@ -188,9 +188,9 @@ describe('LoansService', () => {
     });
 
     describe('payment plans', () => {
-        /** a sells b something from a's Main account: 1,000eb, 100 down, 10% a month over two months */
+        /** a sells b something from a's Main account: 1,000eb, 100 down, 10% a week over two weeks */
         const offer = (patch: Partial<PlanOfferInput> = {}) =>
-            loans.offerPlan(a, { runnerId: ids.a, accountId: acct.a, buyerId: ids.b, amount: 1000, deposit: 100, fee: 0, interest: 10, interestStyle: 'compound', termMonths: 2, repayment: 'monthly', onDelivery: false, note: 'Custom Malorian', ...patch });
+            loans.offerPlan(a, { runnerId: ids.a, accountId: acct.a, buyerId: ids.b, amount: 1000, deposit: 100, fee: 0, interest: 10, interestStyle: 'compound', termWeeks: 2, repayment: 'weekly', onDelivery: false, note: 'Custom Malorian', ...patch });
         const plan = async () => (await loans.forRunner(admin, ids.b)).loans.find((l) => l.status !== 'cancelled' && l.status !== 'declined')!;
 
         it("moves only the deposit when the buyer agrees, then is owed and paid back like a loan, into the seller's account", async () => {
@@ -209,12 +209,12 @@ describe('LoansService', () => {
             assert.equal(await balance(acct.a), 650);
             assert.equal((await plan()).owed, 450);
             // Interest is on what's left to pay, not the whole price
-            await prisma.loan.update({ where: { id: p.id }, data: { interestFor: '2000-01' } });
-            await loans.run();
+            // A week on, a week's interest
+            await loans.run(Date.now() + 8 * 86_400_000);
             assert.equal((await plan()).owed, 495);
         });
 
-        it('owes a month of interest from the start when the seller ticks it (sent as the fee)', async () => {
+        it('owes a week of interest from the start when the seller ticks it (sent as the fee)', async () => {
             await offer({ fee: 10 });
             const p = await plan();
             await loans.acceptPlan(b, p.id, { runnerId: ids.b, accountId: acct.b });
@@ -222,8 +222,8 @@ describe('LoansService', () => {
         });
 
         it("can't be sold to a holder of the account, and is taken back or declined before it's agreed", async () => {
-            await assert.rejects(loans.offerPlan(a, { runnerId: ids.a, accountId: acct.a, buyerId: ids.a, amount: 100, deposit: 0, fee: 0, interest: 0, interestStyle: 'compound', termMonths: 1, repayment: 'end', onDelivery: false, note: 'x' }), /holds Main/);
-            await assert.rejects(loans.offerPlan(b, { runnerId: ids.a, accountId: acct.a, buyerId: ids.b, amount: 100, deposit: 0, fee: 0, interest: 0, interestStyle: 'compound', termMonths: 1, repayment: 'end', onDelivery: false, note: 'x' }), /Forbidden/);
+            await assert.rejects(loans.offerPlan(a, { runnerId: ids.a, accountId: acct.a, buyerId: ids.a, amount: 100, deposit: 0, fee: 0, interest: 0, interestStyle: 'compound', termWeeks: 1, repayment: 'end', onDelivery: false, note: 'x' }), /holds Main/);
+            await assert.rejects(loans.offerPlan(b, { runnerId: ids.a, accountId: acct.a, buyerId: ids.b, amount: 100, deposit: 0, fee: 0, interest: 0, interestStyle: 'compound', termWeeks: 1, repayment: 'end', onDelivery: false, note: 'x' }), /Forbidden/);
             await offer();
             await loans.decline(a, (await plan()).id, ids.a);
             assert.equal((await loans.forRunner(admin, ids.b)).loans[0].status, 'cancelled');
@@ -274,7 +274,7 @@ describe('LoansService', () => {
         });
     });
 
-    describe('each month', () => {
+    describe('each week', () => {
         /** b borrows 1,000eb from Lend, started 10 January 2027 at 15:00 UTC */
         const borrow = async (patch: Partial<LoanPoolInput> = {}) => {
             await bank.adjust(admin, acct.lend, { amount: 1000, note: 'More' }, ids.a);
@@ -282,20 +282,20 @@ describe('LoansService', () => {
             await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 1000, note: '' });
             const { id } = await only('b');
             await loans.approve(a, id, ids.a);
-            await prisma.loan.update({ where: { id }, data: { startedAt: new Date(utc('2027-01-10T15:00:00')), interestFor: '2027-01' } });
+            await prisma.loan.update({ where: { id }, data: { startedAt: new Date(utc('2027-01-10T15:00:00')), interestWeeks: 0 } });
             told = [];
             return id;
         };
 
-        it('adds interest at noon on the 1st, once, on what is owed, so it compounds', async () => {
+        it('adds interest each week at noon on the day it started, once, on what is owed, so it compounds', async () => {
             const id = await borrow();
-            await loans.run(utc('2027-02-01T11:59:00'));
+            await loans.run(utc('2027-01-17T11:59:00'));
             assert.equal((await only('b')).owed, 1000);
-            await loans.run(utc('2027-02-01T12:00:00'));
-            await loans.run(utc('2027-02-01T12:05:00'));
+            await loans.run(utc('2027-01-17T12:00:00'));
+            await loans.run(utc('2027-01-17T12:05:00'));
             assert.equal((await only('b')).owed, 1100);
             await loans.repay(b, id, { runnerId: ids.b, accountId: acct.b, amount: 100 });
-            await loans.run(utc('2027-03-01T12:00:00'));
+            await loans.run(utc('2027-01-24T12:00:00'));
             assert.equal((await only('b')).owed, 1100);
             assert.deepEqual((await only('b')).entries.map((e) => [e.kind, e.amount]), [['principal', 1000], ['interest', 100], ['repayment', -100], ['interest', 100]]);
         });
@@ -314,59 +314,68 @@ describe('LoansService', () => {
             assert.deepEqual([loan.status, loan.owed], ['repaid', 0]);
         });
 
+        it('adds every week missed while the board was down', async () => {
+            await borrow();
+            await loans.run(utc('2027-01-31T12:00:00'));
+            assert.equal((await only('b')).owed, 1331);
+            assert.deepEqual((await prisma.loanEntry.findMany({ where: { kind: 'interest' }, orderBy: { period: 'asc' } })).map((e) => e.period), ['w001', 'w002', 'w003']);
+        });
+
         it('compounds on everything owed, or (simple) adds a percent of what is left of the loan itself', async () => {
             await borrow({ fee: 10, interest: 10 });
-            await loans.run(utc('2027-02-01T12:00:00'));
-            await loans.run(utc('2027-03-01T12:00:00'));
+            await loans.run(utc('2027-01-17T12:00:00'));
+            await loans.run(utc('2027-01-24T12:00:00'));
             assert.equal((await only('b')).owed, 1331);
             await prisma.loan.updateMany({ data: { status: 'repaid' } });
             await prisma.loanPool.update({ where: { accountId: acct.lend }, data: { interestStyle: 'simple' } });
             const id = await borrow({ fee: 10, interest: 10, interestStyle: 'simple' });
-            await loans.run(utc('2027-02-01T12:00:00'));
-            await loans.run(utc('2027-03-01T12:00:00'));
+            await loans.run(utc('2027-01-17T12:00:00'));
+            await loans.run(utc('2027-01-24T12:00:00'));
             assert.equal((await only('b')).owed, 1300);
-            // Payments clear the fee and interest first: with 700 paid, 600 is left, all of it the loan, so 60 a month
+            // Payments clear the fee and interest first: with 700 paid, 600 is left, all of it the loan, so 60 a week
             await loans.repay(b, id, { runnerId: ids.b, accountId: acct.b, amount: 700 });
-            await loans.run(utc('2027-04-01T12:00:00'));
+            await loans.run(utc('2027-01-31T12:00:00'));
             assert.equal((await only('b')).owed, 660);
         });
 
         it("adds none while the borrower isn't active, and runs on the borrower's clock", async () => {
             await borrow();
             await prisma.userPrefs.update({ where: { userId: 'b' }, data: { timezone: 'Asia/Tokyo' } });
-            // Noon in Tokyo is 03:00 UTC
-            await loans.run(utc('2027-02-01T03:00:00'));
+            // It started on Monday 11 January in Tokyo, where noon is 03:00 UTC
+            await loans.run(utc('2027-01-17T12:00:00'));
+            assert.equal((await only('b')).owed, 1000);
+            await loans.run(utc('2027-01-18T03:00:00'));
             assert.equal((await only('b')).owed, 1100);
             await prisma.runner.update({ where: { id: ids.b }, data: { status: 'retired' } });
-            await loans.run(utc('2027-03-01T03:00:00'));
+            await loans.run(utc('2027-01-25T03:00:00'));
             assert.equal((await only('b')).owed, 1100);
         });
 
-        it('reminds a week before and on the day, once each, and both sides hear when it is late', async () => {
+        it('reminds the day before and on the day, once each, and both sides hear when it is late', async () => {
             await borrow({ interest: 0 });
             const notes = () => told.map((t) => t.users.join());
-            await loans.run(utc('2027-02-02T12:00:00'));
+            await loans.run(utc('2027-01-15T12:00:00'));
             assert.deepEqual(notes(), []);
-            await loans.run(utc('2027-02-03T12:00:00'));
-            await loans.run(utc('2027-02-04T12:00:00'));
+            await loans.run(utc('2027-01-16T12:00:00'));
+            await loans.run(utc('2027-01-16T18:00:00'));
             assert.deepEqual(notes(), ['b']);
-            await loans.run(utc('2027-02-10T12:00:00'));
+            await loans.run(utc('2027-01-17T12:00:00'));
             assert.deepEqual(notes(), ['b', 'b']);
-            assert.equal((await loans.forRunner(a, ids.a, utc('2027-02-11T12:00:00'))).loans[0].overdue, false);
-            await loans.run(utc('2027-02-11T12:01:00'));
-            await loans.run(utc('2027-02-12T12:00:00'));
+            assert.equal((await loans.forRunner(a, ids.a, utc('2027-01-18T12:00:00'))).loans[0].overdue, false);
+            await loans.run(utc('2027-01-18T12:01:00'));
+            await loans.run(utc('2027-01-19T12:00:00'));
             assert.deepEqual(notes(), ['b', 'b', 'b', 'a']);
             // Late in both views
-            const now = utc('2027-02-12T12:00:00');
+            const now = utc('2027-01-19T12:00:00');
             assert.equal((await loans.forRunner(a, ids.a, now)).loans[0].overdue, true);
             assert.equal((await loans.forRunner(b, ids.b, now)).loans[0].overdue, true);
-            // Paying it moves on to the next payment, and nothing more is said until its week
+            // Paying it moves on to the next payment, and nothing more is said until the day before it
             await loans.repay(b, (await only('b')).id, { runnerId: ids.b, accountId: acct.b, amount: 500 });
             told = [];
-            await loans.run(utc('2027-02-13T12:00:00'));
+            await loans.run(utc('2027-01-20T12:00:00'));
             assert.deepEqual(notes(), []);
             assert.equal((await loans.forRunner(b, ids.b, now)).loans[0].overdue, false);
-            await loans.run(utc('2027-03-03T12:00:00'));
+            await loans.run(utc('2027-01-23T12:00:00'));
             assert.deepEqual(notes(), ['b']);
         });
 
@@ -374,7 +383,7 @@ describe('LoansService', () => {
             const id = await borrow({ interest: 0 });
             await loans.repay(b, id, { runnerId: ids.b, accountId: acct.b, amount: 1000 });
             told = [];
-            await loans.run(utc('2027-02-10T12:00:00'));
+            await loans.run(utc('2027-01-17T12:00:00'));
             assert.deepEqual(told, []);
         });
     });

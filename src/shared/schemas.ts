@@ -1172,17 +1172,19 @@ export interface PaySplitView {
 }
 // Loans between runners
 
-export const LOAN_REPAYMENTS = ['monthly', 'end'] as const;
+/** The longest a loan or payment plan runs: two years */
+export const MAX_LOAN_WEEKS = 104;
+export const LOAN_REPAYMENTS = ['weekly', 'end'] as const;
 export type LoanRepayment = (typeof LOAN_REPAYMENTS)[number];
-/** compound: interest a month on everything owed. simple: on what's left of the loan itself. */
+/** compound: interest a week on everything owed. simple: on what's left of the loan itself. */
 export const LOAN_INTEREST_STYLES = ['compound', 'simple'] as const;
 export type LoanInterestStyle = (typeof LOAN_INTEREST_STYLES)[number];
-/** A loan's terms: a fee when it starts and interest a month (whole percents, the interest compounding or simple), months, and how it's paid back */
+/** A loan's terms: a fee when it starts and interest a week (whole percents, the interest compounding or simple), weeks, and how it's paid back */
 const loanTerms = {
     fee: z.number().int().min(0).max(100).default(0),
     interest: z.number().int().min(0).max(100),
     interestStyle: z.enum(LOAN_INTEREST_STYLES).default('compound'),
-    termMonths: z.number().int().min(1).max(60),
+    termWeeks: z.number().int().min(1).max(MAX_LOAN_WEEKS),
     repayment: z.enum(LOAN_REPAYMENTS),
 };
 /** An account lending: the lender's terms, the most one loan can be, and up to what loans go through without asking */
@@ -1251,7 +1253,7 @@ export interface LoanPoolView {
     fee: number;
     interest: number;
     interestStyle: LoanInterestStyle;
-    termMonths: number;
+    termWeeks: number;
     repayment: LoanRepayment;
     max: number;
     note: string;
@@ -1281,7 +1283,7 @@ export interface LoanView {
     fee: number;
     interest: number;
     interestStyle: LoanInterestStyle;
-    termMonths: number;
+    termWeeks: number;
     repayment: LoanRepayment;
     note: string;
     counterNote: string | null;

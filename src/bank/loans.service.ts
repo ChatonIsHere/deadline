@@ -8,8 +8,8 @@ import { config } from '../config';
 import { linked, NotifyService } from '../discord/notify.service';
 import { type Tone, voice } from '../discord/voice';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
-import { DEFAULT_TZ, periodAt } from '../shared/downtime';
-import { reminderKey, reminderStage, standing } from '../shared/loans';
+import { DEFAULT_TZ } from '../shared/downtime';
+import { reminderKey, reminderStage, standing, weeksPassed } from '../shared/loans';
 import type { DepositRefundInput, LoanCounterInput, LoanPoolInput, LoanPoolView, LoanRepayInput, LoanRequestInput, LoanView, Me, PlanAcceptInput, PlanCallOffInput, PlanOfferInput, RunnerLoansView } from '../shared/schemas';
 import { BankService, eb, toCard } from './bank.service';
 
@@ -24,15 +24,15 @@ type LoanRow = Prisma.LoanGetPayload<{ include: typeof LOAN_INCLUDE }>;
 
 const n = (name: string) => `**${name.replace(/\*/g, '')}**`;
 const owedOf = (loan: Pick<LoanRow, 'entries'>) => loan.entries.reduce((sum, e) => sum + e.amount, 0);
-/** A plan's fee is a month's interest owed from the start (the seller ticks it), so it says so. */
-const termsText = (t: { kind?: string; fee: number; interest: number; interestStyle: string; termMonths: number; repayment: string }) =>
-    `${t.fee ? (t.kind === 'plan' ? 'interest from the start, ' : `${t.fee}% up front, `) : ''}${t.interest}% a month${t.interest ? (t.interestStyle === 'simple' ? ' (simple)' : ' (compounding)') : ''}, ${t.termMonths} month${t.termMonths === 1 ? '' : 's'}, ${t.repayment === 'monthly' ? 'paid back monthly' : 'all due at the end'}`;
+/** A plan's fee is a week's interest owed from the start (the seller ticks it), so it says so. */
+const termsText = (t: { kind?: string; fee: number; interest: number; interestStyle: string; termWeeks: number; repayment: string }) =>
+    `${t.fee ? (t.kind === 'plan' ? 'interest from the start, ' : `${t.fee}% up front, `) : ''}${t.interest}% a week${t.interest ? (t.interestStyle === 'simple' ? ' (simple)' : ' (compounding)') : ''}, ${t.termWeeks} week${t.termWeeks === 1 ? '' : 's'}, ${t.repayment === 'weekly' ? 'paid back weekly' : 'all due at the end'}`;
 /** What a loan lends, or a plan leaves to pay after its deposit */
 const financed = (loan: { amount: number; deposit: number }) => loan.amount - loan.deposit;
-const planText = (p: { kind?: string; amount: number; deposit: number; onDelivery: boolean; fee: number; interest: number; interestStyle: string; termMonths: number; repayment: string }) =>
+const planText = (p: { kind?: string; amount: number; deposit: number; onDelivery: boolean; fee: number; interest: number; interestStyle: string; termWeeks: number; repayment: string }) =>
     `${eb(p.amount)}${p.deposit ? ` (${eb(p.deposit)} down)` : ''}, ${termsText(p)}${p.onDelivery ? ', starting once delivered' : ''}`;
-/** The interest a month adds: on everything owed when it compounds, on what's left of the loan itself when it's simple (payments clear fees and interest first). */
-export const monthlyInterest = (loan: { amount: number; interest: number; interestStyle: string }, owed: number) =>
+/** The interest a week adds: on everything owed when it compounds, on what's left of the loan itself when it's simple (payments clear fees and interest first). */
+export const weeklyInterest = (loan: { amount: number; interest: number; interestStyle: string }, owed: number) =>
     Math.round(((loan.interestStyle === 'simple' ? Math.min(loan.amount, owed) : owed) * loan.interest) / 100);
 
 /**
@@ -81,7 +81,7 @@ export class LoansService {
                 fee: p.fee,
                 interest: p.interest,
                 interestStyle: p.interestStyle,
-                termMonths: p.termMonths,
+                termWeeks: p.termWeeks,
                 repayment: p.repayment,
                 max: p.max,
                 note: p.note,
@@ -128,7 +128,7 @@ export class LoansService {
         let loan: LoanRow;
         try {
             loan = await this.prisma.loan.create({
-                data: { accountId: pool.accountId, borrowerId: borrower.id, amount: input.amount, fee: pool.fee, interest: pool.interest, interestStyle: pool.interestStyle, termMonths: pool.termMonths, repayment: pool.repayment, note: input.note },
+                data: { accountId: pool.accountId, borrowerId: borrower.id, amount: input.amount, fee: pool.fee, interest: pool.interest, interestStyle: pool.interestStyle, termWeeks: pool.termWeeks, repayment: pool.repayment, note: input.note },
                 include: LOAN_INCLUDE,
             });
         } catch (err) {
@@ -174,7 +174,7 @@ export class LoansService {
         if (input.amount > balance) throw new BadRequestException(`${loan.account.name} has ${eb(balance)}: top it up or offer less.`);
         const { count } = await this.prisma.loan.updateMany({
             where: { id: loan.id, status: loan.status },
-            data: { status: 'countered', amount: input.amount, fee: input.fee, interest: input.interest, interestStyle: input.interestStyle, termMonths: input.termMonths, repayment: input.repayment, counterNote: input.note || null, lenderRunnerId: lender.id },
+            data: { status: 'countered', amount: input.amount, fee: input.fee, interest: input.interest, interestStyle: input.interestStyle, termWeeks: input.termWeeks, repayment: input.repayment, counterNote: input.note || null, lenderRunnerId: lender.id },
         });
         if (!count) throw new BadRequestException('Someone else answered it first.');
         this.tell(loan, 'borrower', `${n(loan.account.name)} sent back new terms for ${n(loan.borrower.handle)}'s loan: ${eb(input.amount)}, ${termsText(input)}.${input.note ? ` "${input.note}"` : ''} Say yes or no on the board.`, 'act', user.id);
@@ -307,7 +307,7 @@ export class LoansService {
                 fee: input.fee,
                 interest: input.interest,
                 interestStyle: input.interestStyle,
-                termMonths: input.termMonths,
+                termWeeks: input.termWeeks,
                 repayment: input.repayment,
                 onDelivery: input.onDelivery,
                 note: input.note,
@@ -347,7 +347,7 @@ export class LoansService {
         await this.refresh(loan.accountId, [user.id], from ? [from.id] : []);
     }
 
-    /** The seller says it's delivered: the plan starts, the first payment a month from now. */
+    /** The seller says it's delivered: the plan starts, the first payment a week from now. */
     async deliver(user: Actor, loanId: string, runnerId: string): Promise<void> {
         const loan = await this.loan(loanId);
         await this.lenderOf(user, loan, runnerId);
@@ -420,7 +420,7 @@ export class LoansService {
         return refunded === 0 ? `The seller keeps the ${eb(deposit)} deposit.` : refunded === deposit ? `The ${eb(deposit)} deposit is back in their primary account.` : `${eb(refunded)} of the ${eb(deposit)} deposit is back in their primary account.`;
     }
 
-    // Each month and each due date
+    // Each week and each due date
 
     /** Interest at noon on the 1st and reminders around due dates, on borrowers' clocks, so it's checked often. Waits for Discord. */
     @Cron('*/5 * * * *')
@@ -434,9 +434,10 @@ export class LoansService {
     }
 
     /**
-     * Each active loan: interest once its borrower's month turns over (a percent of what's owed,
-     * rounded, so it compounds; none while they're retired or dead), then the next payment's
-     * reminder if one's due: a week before and on the day to the borrower, late to both sides.
+     * Each active loan: interest each week it has run, at noon on the borrower's clock on the day
+     * of the week it started (a percent of what's owed, rounded, so it compounds; none while they're
+     * retired or dead; weeks missed while the board was down all added), then the next payment's
+     * reminder if one's due: the day before and on the day to the borrower, late to both sides.
      * Each goes once, and after a gap only the latest.
      */
     async run(now = Date.now()) {
@@ -444,14 +445,19 @@ export class LoansService {
         const zones = await zonesOf(this.prisma, loans.map((l) => l.borrower.ownerId));
         for (const loan of loans) {
             const tz = zones.get(loan.borrower.ownerId ?? '') ?? DEFAULT_TZ;
-            const period = periodAt(now, tz);
-            if (loan.interestFor && period > loan.interestFor) {
+            const weeks = loan.startedAt ? weeksPassed(loan.startedAt.getTime(), now, tz) : 0;
+            if (weeks > loan.interestWeeks) {
                 await this.prisma.$transaction(async (tx) => {
-                    const { count } = await tx.loan.updateMany({ where: { id: loan.id, status: 'active', interestFor: loan.interestFor }, data: { interestFor: period } });
+                    const { count } = await tx.loan.updateMany({ where: { id: loan.id, status: 'active', interestWeeks: loan.interestWeeks }, data: { interestWeeks: weeks } });
                     if (!count || !loan.interest || loan.borrower.status !== 'active') return;
                     const { _sum } = await tx.loanEntry.aggregate({ where: { loanId: loan.id }, _sum: { amount: true } });
-                    const add = monthlyInterest({ ...loan, amount: financed(loan) }, _sum.amount ?? 0);
-                    if (add > 0) await tx.loanEntry.create({ data: { loanId: loan.id, kind: 'interest', amount: add, period } });
+                    let owed = _sum.amount ?? 0;
+                    for (let week = loan.interestWeeks + 1; week <= weeks; week++) {
+                        const add = weeklyInterest({ ...loan, amount: financed(loan) }, owed);
+                        if (add <= 0) continue;
+                        await tx.loanEntry.create({ data: { loanId: loan.id, kind: 'interest', amount: add, period: `w${String(week).padStart(3, '0')}` } });
+                        owed += add;
+                    }
                 });
             }
             const fresh = await this.loan(loan.id);
@@ -464,7 +470,7 @@ export class LoansService {
             const { count } = await this.prisma.loan.updateMany({ where: { id: fresh.id, reminded: fresh.reminded }, data: { reminded: key } });
             if (!count) continue;
             const payment = `${eb(next.amount)} on ${n(fresh.account.name)}'s loan to ${n(fresh.borrower.handle)}`;
-            if (stage === 'week') this.tell(fresh, 'borrower', `A payment of ${payment} is due in a week. Pay it from the bank page.`, 'info');
+            if (stage === 'soon') this.tell(fresh, 'borrower', `A payment of ${payment} is due tomorrow. Pay it from the bank page.`, 'info');
             else if (stage === 'day') this.tell(fresh, 'borrower', `A payment of ${payment} is due today. Pay it from the bank page.`, 'act');
             else this.tell(fresh, 'both', `Late: a payment of ${payment} was due and hasn't been paid.`, 'bad');
         }
@@ -498,15 +504,14 @@ export class LoansService {
         // The fee is owed on top from the start
         const fee = Math.round((principal * loan.fee) / 100);
         if (fee > 0) await tx.loanEntry.create({ data: { loanId: loan.id, kind: 'fee', amount: fee, byUserId: user.id } });
-        const tz = (await zonesOf(tx, [loan.borrower.ownerId])).get(loan.borrower.ownerId ?? '') ?? DEFAULT_TZ;
-        const now = Date.now();
-        await tx.loan.update({ where: { id: loan.id }, data: { decidedAt: new Date(now), ...data, status: 'active', startedAt: new Date(now), interestFor: periodAt(now, tz) } });
+        const now = new Date();
+        await tx.loan.update({ where: { id: loan.id }, data: { decidedAt: now, ...data, status: 'active', startedAt: now, interestWeeks: 0 } });
     }
 
     private facts(loan: LoanRow, tz: string) {
         return {
             amount: financed(loan),
-            termMonths: loan.termMonths,
+            termWeeks: loan.termWeeks,
             repayment: loan.repayment,
             startedAt: loan.startedAt?.getTime() ?? 0,
             tz,
@@ -537,7 +542,7 @@ export class LoansService {
             fee: loan.fee,
             interest: loan.interest,
             interestStyle: loan.interestStyle,
-            termMonths: loan.termMonths,
+            termWeeks: loan.termWeeks,
             repayment: loan.repayment,
             note: loan.note,
             counterNote: loan.counterNote,

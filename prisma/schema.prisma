@@ -1459,9 +1459,9 @@ model DowntimeActivityPlayer {
   @@map("downtime_activity_players")
 }
 
-/// How a loan is paid back: a part each month, or all at the end of the term
+/// How a loan is paid back: a part each week, or all at the end of the term
 enum LoanRepayment {
-  monthly
+  weekly
   end
 
   @@map("loan_repayment")
@@ -1517,13 +1517,13 @@ enum LoanInterest {
 /// An account that lends, and the lender's terms. Closing the pool (open false) keeps it for loans already out.
 model LoanPool {
   accountId     String        @id @map("account_id") @db.Uuid
-  /// Whole percent a month, added on the 1st at noon on the borrower's clock
+  /// Whole percent a week, added each week from the day the loan started, at noon on the borrower's clock
   interest      Int           @default(0)
   interestStyle LoanInterest  @default(compound) @map("interest_style")
   /// Whole percent of the loan, owed on top as soon as it starts
   fee           Int           @default(0)
-  termMonths    Int           @default(3) @map("term_months")
-  repayment     LoanRepayment @default(monthly)
+  termWeeks     Int           @default(4) @map("term_weeks")
+  repayment     LoanRepayment @default(weekly)
   /// The most one loan can be
   max           Int
   /// Loans up to this go through without asking, if the account has the money
@@ -1539,7 +1539,7 @@ model LoanPool {
 
 /**
  * A loan from an account (its pool) to a runner, from asking to paid back. What's owed is its
- * entries added up. Due dates fall monthly from when it started, at noon on the borrower's clock.
+ * entries added up. Due dates fall weekly from when it started, at noon on the borrower's clock.
  */
 model Loan {
   id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1552,15 +1552,15 @@ model Loan {
   interest        Int
   interestStyle   LoanInterest  @default(compound) @map("interest_style")
   fee             Int           @default(0)
-  termMonths      Int           @map("term_months")
+  termWeeks       Int           @map("term_weeks")
   repayment       LoanRepayment
   /// What the borrower wants it for
   note            String        @default("")
   /// The lender's word with new terms
   counterNote     String?       @map("counter_note")
   startedAt       DateTime?     @map("started_at") @db.Timestamptz(3)
-  /// The last month ("2026-12") interest was added for
-  interestFor     String?       @map("interest_for")
+  /// How many weeks of interest it has had since it started (see LoansService.run)
+  interestWeeks   Int           @default(0) @map("interest_weeks")
   /// The last reminder sent: "<due number>:<stage>" (see loans.service)
   reminded        String?
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -1594,7 +1594,7 @@ model LoanEntry {
   kind      LoanEntryKind
   /// Positive for principal and interest, negative for repayments and forgiving
   amount    Int
-  /// Interest: the month it was for
+  /// Interest: the week it was for ("w003"; months like "2026-12" before loans ran weekly)
   period    String?
   /// Repayments: the account it came from
   accountId String?       @map("account_id") @db.Uuid
