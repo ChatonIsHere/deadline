@@ -215,7 +215,8 @@ function HumanityForm({ url, h, button, onDone }: { url: string; h: HumanityView
     return (
         <form onSubmit={submit} className="space-y-3">
             {h.current === null && <Say>set it up once from the character sheet. after that the board keeps it.</Say>}
-            <div className="grid gap-3 sm:grid-cols-3">
+            {/* Bottoms lined up, so a label that wraps (Original Humanity) doesn't push its counter down */}
+            <div className="grid items-end gap-3 sm:grid-cols-3">
                 <div>
                     <Label htmlFor="humanity-original" help="Humanity before any chrome: ten times their starting EMP.">
                         Original Humanity
