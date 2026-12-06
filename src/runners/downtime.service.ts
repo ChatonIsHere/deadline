@@ -16,6 +16,8 @@ import { type Discount, FREE_START, hasLiving, LIFESTYLES, NO_DISCOUNT, periodAt
 import { DiscountsService } from '../settings/discounts.service';
 import { moraleRestore } from '../shared/hq';
 import { applyHumanity, chromeRoom, humanityMaxFrom, MAX_CYBERWARE, restoreMax } from '../shared/humanity';
+import { bandPay, type EntryRoll, hustlePay, hustleTwice, type QuinnRoll } from '../shared/dice';
+import { type DiceRoller, QuinnService } from '../dice/quinn.service';
 import { activitiesFor } from './activities.service';
 import { choiceOf, discountsOf, monthlyDue } from './living';
 import type { CyberwareInstallInput, CyberwareRemoveInput, DowntimeEntryView, DowntimeInput, DowntimeMonthView, DowntimeStart, DowntimeView, HumanityChangeInput, HumanitySetInput, HumanityView, Me, PayBillInput } from '../shared/schemas';
@@ -33,7 +35,20 @@ const billNote = (month: string, first = false) => `${first ? "First month's ren
 const lifestyleLabel = (key: string | null) => (key ? (LIFESTYLES.find((l) => l.key === key)?.label ?? key) : null);
 
 /** A log line as the web shows it. */
-const entryView = (e: DowntimeEntry): DowntimeEntryView => ({ id: e.id, amount: e.amount, kind: e.kind, note: e.first ? "First month's rent" : e.note, at: e.createdAt.getTime() });
+const entryView = (e: DowntimeEntry): DowntimeEntryView => {
+    const roll = entryRoll(e.roll);
+    return {
+        id: e.id,
+        amount: e.amount,
+        kind: e.kind,
+        note: e.first ? "First month's rent" : e.note,
+        at: e.createdAt.getTime(),
+        ...(roll && { roll: { dice: roll.dice, use: roll.use, total: roll.total ?? null, result: roll.result ?? null, pay: roll.pay ?? null, humanity: roll.humanity ?? null, banked: !!e.bankedAt } }),
+    };
+};
+
+/** An entry's activity roll, as stored */
+const entryRoll = (value: DowntimeEntry['roll']): EntryRoll | null => (value && typeof value === 'object' && !Array.isArray(value) && typeof (value as { dice?: unknown }).dice === 'string' ? (value as unknown as EntryRoll) : null);
 
 /**
  * Downtime: what characters earn from where and how they live, on completing a gig and at the
@@ -51,6 +66,8 @@ export class DowntimeService {
         @Inject(Client) private readonly client: Client,
         private readonly bank: BankService,
         @Optional() private readonly discounts?: DiscountsService,
+        /** Roll with Quinn, for players who switch it on */
+        @Optional() @Inject(QuinnService) private readonly dice?: DiceRoller,
     ) {}
 
     /** Each runner's discount on its living costs, from its player's and its crews' (see DiscountsService). */
@@ -186,7 +203,7 @@ export class DowntimeService {
             const t = totals(choice, discount);
             const { dtMonth, humanity } = t;
             const { due, moraleSaved } = monthlyDue(t, perks.morale);
-            // The board doesn't roll dice: it says what to roll, and the player rolls it
+            // The board doesn't roll dice: it says what to roll, and the player rolls it (or Quinn does, rollRestore)
             const restore = perks.morale === null ? null : moraleRestore(perks.morale);
             const skippable = r.lastGigMonth !== previousPeriod(period);
             // A runner who banks pays it from their bills account (or primary), when that covers it
@@ -367,11 +384,15 @@ export class DowntimeService {
     }
 
     /** A player recording what they spent DT on. Their player or an admin. Can't go below 0. */
-    async spend(user: Me, runnerId: string, { amount, note }: DowntimeInput, now = Date.now()) {
+    async spend(user: Me, runnerId: string, { amount, note, activityId }: DowntimeInput, now = Date.now()) {
         await this.prisma.$transaction(async (tx) => {
-            const { month, balance } = await this.open(tx, user, runnerId, now);
+            const { runner, month, balance } = await this.open(tx, user, runnerId, now);
             if (amount > balance) throw new BadRequestException(voice.notEnoughDt(balance));
-            await tx.downtimeEntry.create({ data: { runnerId, month, amount: -amount, kind: 'spend', note, createdBy: user.id } });
+            // On an activity from the list: one they can pick, and the roll it makes, for Roll with Quinn
+            const activity = activityId ? (await activitiesFor(tx, runner)).find((a) => a.id === activityId) : null;
+            if (activityId && !activity) throw new BadRequestException('No such activity.');
+            const roll: EntryRoll | null = activity?.dice ? { dice: activity.dice, use: activity.rollUse, band: activity.band } : null;
+            await tx.downtimeEntry.create({ data: { runnerId, month, amount: -amount, kind: 'spend', note, activityId: activity?.id ?? null, ...(roll && { roll: roll as object }), createdBy: user.id } });
         });
     }
 
@@ -531,8 +552,22 @@ export class DowntimeService {
     // Cyberware: counted (the character sheet has the list), 2 off the maximum a piece. Not kept in
     // the history: the card shows how many there are now. Humanity Loss rolled for a piece is.
 
-    /** A piece going in: 2 off their maximum, and any Humanity Loss off their Humanity (a line in the history). */
-    async installCyberware(user: Me, runnerId: string, { humanityLoss, note, borg }: CyberwareInstallInput, now = Date.now()) {
+    /**
+     * A piece going in: 2 off their maximum, and any Humanity Loss off their Humanity (a line in the
+     * history). With `roll`, Quinn rolls the Humanity Loss first (Roll with Quinn), checked for room
+     * before it rolls; what it rolled comes back.
+     */
+    async installCyberware(user: Me, runnerId: string, { humanityLoss: typed, note, borg, roll: dice }: CyberwareInstallInput, now = Date.now()): Promise<QuinnRoll | null> {
+        let rolled: QuinnRoll | null = null;
+        if (dice) {
+            const runner = await this.rollerRunner(user, runnerId);
+            if (runner.humanity === null || runner.humanityBase === null) throw new BadRequestException('Set their Humanity first.');
+            if (borg && !runner.borgwareOn) throw new BadRequestException('Turn borgware on under Edit first.');
+            if (chromeRoom(runner.humanityBase, runner.cyberware + (borg ? 0 : 1), runner.borgware + (borg ? 1 : 0)) < 0) throw new BadRequestException('Their maximum Humanity has no room for another piece.');
+            rolled = await this.dice!.roll(user.id, dice, `${runner.handle}: Humanity Loss for ${note || (borg ? 'borgware' : 'cyberware')}`);
+        }
+        const humanityLoss = rolled ? rolled.total : typed;
+        const how = rolled ? ` (rolled on ${rolled.dice} with Quinn)` : '';
         await this.prisma.$transaction(async (tx) => {
             const { runner } = await this.open(tx, user, runnerId, now);
             if (runner.humanity === null || runner.humanityBase === null) throw new BadRequestException('Set their Humanity first.');
@@ -543,8 +578,9 @@ export class DowntimeService {
             const max = humanityMaxFrom(runner.humanityBase, cyberware, borgware);
             const next = applyHumanity(runner.humanity, max, -humanityLoss);
             await tx.runner.update({ where: { id: runnerId }, data: { humanity: next, humanityMax: max, cyberware, borgware } });
-            if (humanityLoss) await tx.humanityEntry.create({ data: { runnerId, amount: next - runner.humanity, kind: 'change', note: `${note || (borg ? 'Borgware' : 'Cyberware')}: ${humanityLoss} Humanity Loss`, createdBy: user.id } });
+            if (humanityLoss) await tx.humanityEntry.create({ data: { runnerId, amount: next - runner.humanity, kind: 'change', note: `${note || (borg ? 'Borgware' : 'Cyberware')}: ${humanityLoss} Humanity Loss${how}`, createdBy: user.id } });
         });
+        return rolled;
     }
 
     /** A piece coming out: 2 back on their maximum. The Humanity it cost doesn't come back. */
@@ -570,7 +606,7 @@ export class DowntimeService {
     }
 
     /** What this month's crew Morale Boost roll came to: once a month, up to their maximum. */
-    async restoreHumanity(user: Me, runnerId: string, amount: number, now = Date.now()) {
+    async restoreHumanity(user: Me, runnerId: string, amount: number, now = Date.now(), how = '') {
         await this.prisma.$transaction(async (tx) => {
             const { runner, month } = await this.open(tx, user, runnerId, now);
             if (runner.humanity === null || runner.humanityMax === null) throw new BadRequestException('Set their Humanity first.');
@@ -581,8 +617,92 @@ export class DowntimeService {
             const next = applyHumanity(runner.humanity, runner.humanityMax, amount);
             await tx.downtimeEntry.update({ where: { id: monthly.id }, data: { restore: amount } });
             await tx.runner.update({ where: { id: runnerId }, data: { humanity: next } });
-            await tx.humanityEntry.create({ data: { runnerId, amount: next - runner.humanity, kind: 'crew', month, note: `Crew Morale Boost: rolled ${amount} on ${monthly.restoreDice}`, createdBy: user.id } });
+            await tx.humanityEntry.create({ data: { runnerId, amount: next - runner.humanity, kind: 'crew', month, note: `Crew Morale Boost: rolled ${amount} on ${monthly.restoreDice}${how}`, createdBy: user.id } });
         });
+    }
+
+    // Roll with Quinn: the board rolls for players who switch it on (QuinnService), and records
+    // what it came to. Only their own player, since Quinn posts the roll in their name. Each roll is
+    // claimed first (rolledAt), so it's made once however many times it's asked for.
+
+    /** This month's crew Morale Boost roll, made by Quinn and recorded. */
+    async rollRestore(user: Me, runnerId: string, now = Date.now()): Promise<QuinnRoll> {
+        const runner = await this.rollerRunner(user, runnerId);
+        const month = await this.period(this.prisma, runner.ownerId!, now);
+        const monthly = await this.prisma.downtimeEntry.findFirst({ where: { runnerId, month, kind: 'monthly' } });
+        if (!monthly?.restoreDice) throw new BadRequestException('No crew Morale Boost roll this month.');
+        if (monthly.restore !== null) throw new ConflictException(`This month's crew roll is already recorded: ${monthly.restore}.`);
+        const rolled = await this.claimed(monthly.id, () => this.dice!.roll(user.id, monthly.restoreDice!, `${runner.handle}: crew Morale Boost, Humanity back`));
+        await this.restoreHumanity(user, runnerId, Math.min(rolled.total, restoreMax(monthly.restoreDice)), now, ' (Quinn)');
+        return rolled;
+    }
+
+    /**
+     * An activity's roll, made by Quinn: Humanity back (up to the maximum), or a hustle's pay from
+     * the band for their rank (a crew Morale Boost at 6 rolls twice and takes the better; at 8, both).
+     */
+    async rollEntry(user: Me, runnerId: string, entryId: string, now = Date.now()): Promise<QuinnRoll> {
+        const runner = await this.rollerRunner(user, runnerId);
+        const entry = await this.prisma.downtimeEntry.findUnique({ where: { id: entryId } });
+        if (!entry || entry.runnerId !== runnerId) throw new NotFoundException('No such log entry.');
+        const plan = entryRoll(entry.roll);
+        if (!plan) throw new BadRequestException('Nothing to roll for that.');
+        if (plan.total !== undefined) throw new ConflictException(`Already rolled: ${plan.total}.`);
+        const pay = plan.use === 'pay' ? bandPay(plan.band) : null;
+        const morale = pay ? perksFor(await perksOf(this.prisma, [runner]), runner.id).morale : null;
+        const dice = pay && plan.dice === '1d6' && hustleTwice(morale) ? '2d6' : plan.dice;
+        const rolled = await this.claimed(entry.id, () => this.dice!.roll(user.id, dice, `${runner.handle}: ${entry.note ?? 'downtime'}`));
+        await this.prisma.$transaction(async (tx) => {
+            const { runner: locked } = await this.open(tx, user, runnerId, now);
+            const done: EntryRoll = { ...plan, dice, total: rolled.total, result: rolled.result, faces: rolled.faces };
+            if (pay) done.pay = hustlePay(dice === '2d6' ? rolled.faces : [rolled.total], pay, morale);
+            if (plan.use === 'humanity' && locked.humanity !== null && locked.humanityMax !== null) {
+                const next = applyHumanity(locked.humanity, locked.humanityMax, rolled.total);
+                done.humanity = next - locked.humanity;
+                await tx.runner.update({ where: { id: runnerId }, data: { humanity: next } });
+                await tx.humanityEntry.create({ data: { runnerId, amount: done.humanity, kind: 'change', note: `${entry.note ?? 'Downtime'}: rolled ${rolled.total} on ${dice} (Quinn)`, createdBy: user.id } });
+            }
+            await tx.downtimeEntry.update({ where: { id: entry.id }, data: { roll: done as object } });
+        });
+        return rolled;
+    }
+
+    /** The pay an activity's roll came to, into their primary account. Once. */
+    async bankEntry(user: Me, runnerId: string, entryId: string): Promise<{ account: string; amount: number }> {
+        return this.prisma.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT id FROM downtime_entries WHERE id = ${entryId}::uuid FOR UPDATE`;
+            const entry = await tx.downtimeEntry.findUnique({ where: { id: entryId }, include: { runner: true } });
+            if (!entry || entry.runnerId !== runnerId) throw new NotFoundException('No such log entry.');
+            if (!user.isAdmin && entry.runner.ownerId !== user.id) throw new ForbiddenException();
+            const pay = entryRoll(entry.roll)?.pay;
+            if (!pay) throw new BadRequestException('No pay to bank for that.');
+            if (entry.bankedAt) throw new ConflictException('Already banked.');
+            const into = await this.bank.depositPrimary(tx, runnerId, pay, { kind: 'downtime', note: entry.note, runnerId, byName: entry.runner.handle, byUserId: user.id });
+            if (!into) throw new BadRequestException(`${entry.runner.handle} has no bank account to put it in.`);
+            await tx.downtimeEntry.update({ where: { id: entry.id }, data: { bankedAt: new Date() } });
+            return { account: into.name, amount: pay };
+        });
+    }
+
+    /** The runner, for a roll with Quinn: their own player's, with Roll with Quinn on. */
+    private async rollerRunner(user: Pick<Me, 'id'>, runnerId: string): Promise<Runner> {
+        const runner = await this.prisma.runner.findUnique({ where: { id: runnerId } });
+        if (!runner) throw new NotFoundException('No such runner.');
+        if (runner.ownerId !== user.id) throw new ForbiddenException('Only their player can roll for them with Quinn.');
+        if (!this.dice) throw new BadRequestException("Roll with Quinn isn't set up on this board.");
+        return runner;
+    }
+
+    /** `roll()` once for a log entry: claimed first, and let go again if Quinn couldn't roll. */
+    private async claimed(entryId: string, roll: () => Promise<QuinnRoll>): Promise<QuinnRoll> {
+        const { count } = await this.prisma.downtimeEntry.updateMany({ where: { id: entryId, rolledAt: null }, data: { rolledAt: new Date() } });
+        if (!count) throw new ConflictException('Quinn is already rolling that.');
+        try {
+            return await roll();
+        } catch (err) {
+            await this.prisma.downtimeEntry.update({ where: { id: entryId }, data: { rolledAt: null } });
+            throw err;
+        }
     }
 }
 

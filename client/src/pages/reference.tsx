@@ -1,5 +1,9 @@
 import { createContext, memo, type ReactNode, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useParams, useSearchParams } from 'react-router';
+import { useMutation } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { DICE_IN_TEXT, type QuinnRoll } from '@shared/dice';
+import { api, useQuinnOn } from '@/lib/api';
 import { LinkCard, Say } from '@/components/common';
 import { Input } from '@/components/ui/input';
 import { cn, searchable } from '@/lib/utils';
@@ -12,6 +16,39 @@ const LINK = 'text-primary underline underline-offset-2';
 
 /** In search results, the page a block came from: its links to a section go to that page, not this one. */
 const ResultPage = createContext<string | null>(null);
+
+/** Roll with Quinn is on for them: what the rolls are for (the page), or null to leave dice as text */
+const DiceFor = createContext<string | null>(null);
+
+/** Dice in a `roll`, for Quinn to roll: posted to the table's Dox Box campaign, nothing kept here. */
+function DiceChip({ dice }: { dice: string }) {
+    const where = useContext(DiceFor);
+    const roll = useMutation({
+        mutationFn: () => api<QuinnRoll>('/api/dice/roll', 'POST', { dice, description: where ?? '' }),
+        onSuccess: (r) => toast.success(`${dice}: ${r.total}`, { description: `${r.result}${r.posted ? ' · posted to Discord' : ''}` }),
+        onError: (err) => toast.error(err.message),
+    });
+    return (
+        <button type="button" title={`Roll ${dice} with Quinn`} disabled={roll.isPending} onClick={() => roll.mutate()} className="cut cursor-pointer bg-primary px-1 text-primary-foreground [--cut:3px] hover:brightness-110 disabled:opacity-60">
+            {dice}
+        </button>
+    );
+}
+
+/** A `roll`'s text, its dice as chips to roll when Roll with Quinn is on. */
+function RollText({ text }: { text: string }) {
+    const on = useContext(DiceFor) !== null;
+    if (!on) return <>{text}</>;
+    const parts: ReactNode[] = [];
+    let last = 0;
+    for (const m of text.matchAll(DICE_IN_TEXT)) {
+        if (m.index > last) parts.push(text.slice(last, m.index));
+        parts.push(<DiceChip key={m.index} dice={m[0]} />);
+        last = m.index + m[0].length;
+    }
+    if (last < text.length) parts.push(text.slice(last));
+    return <>{parts}</>;
+}
 
 /** A title without its tags, for links and the section list. */
 const bareTitle = (t: RefText) => t.replace(/\s*\{[^}]*\}/g, '');
@@ -41,7 +78,12 @@ function Text({ children }: { children: RefText }) {
         if (m.index > last) parts.push(children.slice(last, m.index));
         const t = m[0];
         const key = m.index;
-        if (m[1]) parts.push(<code key={key} className="bg-muted px-1.5 py-0.5 font-mono text-[0.85em] text-primary [box-decoration-break:clone]">{t.slice(1, -1)}</code>);
+        if (m[1])
+            parts.push(
+                <code key={key} className="bg-muted px-1.5 py-0.5 font-mono text-[0.85em] text-primary [box-decoration-break:clone]">
+                    <RollText text={t.slice(1, -1)} />
+                </code>,
+            );
         else if (m[2]) parts.push(<strong key={key} className="font-semibold text-foreground"><Text>{t.slice(2, -2)}</Text></strong>);
         else if (m[3]) parts.push(<em key={key}>{t.slice(1, -1)}</em>);
         else if (m[4]) {
@@ -294,6 +336,7 @@ const MAX_RESULTS = 25;
 
 /** /reference: search every page as you type; with nothing typed, the pages there are. */
 export function ReferenceIndexPage() {
+    const quinnOn = useQuinnOn();
     const { text, setText, deferred, query } = useUrlSearch();
     const results = useMemo(() => (query.length ? REFERENCE_PAGES.flatMap((page) => matchingSections(page, query).map((m) => ({ page, ...m }))) : []), [query]);
 
@@ -319,7 +362,9 @@ export function ReferenceIndexPage() {
                                     <span className="font-display text-lg text-primary group-hover:underline">{bareTitle(s.title)}</span>
                                 </Link>
                                 <ResultPage.Provider value={page.slug}>
-                                    <Blocks blocks={blocks} />
+                                    <DiceFor.Provider value={quinnOn ? page.title : null}>
+                                        <Blocks blocks={blocks} />
+                                    </DiceFor.Provider>
                                 </ResultPage.Provider>
                             </section>
                         ))}
@@ -361,8 +406,13 @@ function Contents() {
 export function ReferencePage() {
     const { page: slug } = useParams();
     const page = REFERENCE_PAGES.find((p) => p.slug === slug);
+    const quinnOn = useQuinnOn();
     if (!page) return <Say>no quick reference by that name.</Say>;
-    return <RefPageView key={page.slug} page={page} />;
+    return (
+        <DiceFor.Provider value={quinnOn ? page.title : null}>
+            <RefPageView key={page.slug} page={page} />
+        </DiceFor.Provider>
+    );
 }
 
 function RefPageView({ page }: { page: RefPage }) {

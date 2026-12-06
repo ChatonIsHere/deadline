@@ -31,6 +31,8 @@ export class SettingsService implements OnModuleInit {
     private cached: Settings = EMPTY;
     /** GIPHY's key: kept apart from the settings, which go to the browser */
     private giphy: string | null = null;
+    /** The Dox Box campaign for Roll with Quinn: also kept apart, it has its own page section */
+    private quinnCampaign: string | null = null;
     /** Told after each save (the chat relay picks up a new DM channel). */
     private readonly listeners: ((next: Settings, before: Settings) => void)[] = [];
 
@@ -43,9 +45,10 @@ export class SettingsService implements OnModuleInit {
     async onModuleInit() {
         const row = await this.prisma.settings.findUnique({ where: { id: 1 } });
         if (row) {
-            const { id: _, runnerRoles, giphyKey, ...rest } = row;
+            const { id: _, runnerRoles, giphyKey, quinnCampaignId, ...rest } = row;
             this.cached = { ...rest, runnerRoles: roleList.parse(runnerRoles) };
             this.giphy = giphyKey;
+            this.quinnCampaign = quinnCampaignId;
         }
     }
 
@@ -63,6 +66,18 @@ export class SettingsService implements OnModuleInit {
         if (!user.isAdmin) throw new ForbiddenException();
         await this.prisma.settings.upsert({ where: { id: 1 }, create: { id: 1, ...this.cached, giphyKey: key }, update: { giphyKey: key } });
         this.giphy = key;
+    }
+
+    /** The Dox Box campaign Roll with Quinn files rolls under, if an admin has picked one */
+    quinnCampaignId(): string | null {
+        return this.quinnCampaign;
+    }
+
+    /** Sets (or with null, clears) the Dox Box campaign. Admins only; checked with Dox Box first by the caller. */
+    async setQuinnCampaign(user: Me, campaignId: string | null) {
+        if (!user.isAdmin) throw new ForbiddenException();
+        await this.prisma.settings.upsert({ where: { id: 1 }, create: { id: 1, ...this.cached, quinnCampaignId: campaignId }, update: { quinnCampaignId: campaignId } });
+        this.quinnCampaign = campaignId;
     }
 
     onSave(listener: (next: Settings, before: Settings) => void) {

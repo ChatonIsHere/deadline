@@ -96,6 +96,8 @@ model Settings {
   breakingHours    Int     @default(24) @map("breaking_hours")
   /// The GIPHY API key for the chat's GIF keyboard. Never sent to the browser.
   giphyKey         String? @map("giphy_key")
+  /// The Dox Box campaign Roll with Quinn rolls are filed under, and posted to its Quinn channels (for its members)
+  quinnCampaignId  String? @map("quinn_campaign_id")
 
   @@map("settings")
 }
@@ -120,6 +122,8 @@ model UserPrefs {
   infiniteScroll Boolean   @default(false) @map("infinite_scroll")
   /// A GIF button by the chat's message box
   gifs           Boolean   @default(false)
+  /// Roll with Quinn: the board rolls for them through Quinn, the Dox Box dice bot
+  quinnDice      Boolean   @default(false) @map("quinn_dice")
 
   @@map("user_prefs")
 }
@@ -892,10 +896,19 @@ model DowntimeEntry {
   /// The account it was paid from, and when. Unpaid while billed and null.
   paidAccountId String?      @map("paid_account_id") @db.Uuid
   paidAt        DateTime?    @map("paid_at") @db.Timestamptz(3)
+  /// Spent on an activity from the list
+  activityId    String?      @map("activity_id") @db.Uuid
+  /// An activity's roll for Roll with Quinn: the dice, what it's for and the band, then what it came to (EntryRoll)
+  roll          Json?
+  /// When Quinn was asked to roll it (an activity's, or a month start's Morale Boost roll): only once
+  rolledAt      DateTime?    @map("rolled_at") @db.Timestamptz(3)
+  /// When the pay it rolled went into the bank: only once
+  bankedAt      DateTime?    @map("banked_at") @db.Timestamptz(3)
   createdBy     String?      @map("created_by")
   createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  runner Runner @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  runner   Runner            @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  activity DowntimeActivity? @relation(fields: [activityId], references: [id], onDelete: SetNull)
 
   @@index([runnerId, month])
   @@map("downtime_entries")
@@ -1300,6 +1313,8 @@ enum BankEntryKind {
   repayment
   /// Left in a will: out of the dead runner's accounts, into an heir's
   inheritance
+  /// Pay rolled for a downtime activity (a hustle), banked from the downtime log
+  downtime
 
   @@map("bank_entry_kind")
 }
@@ -1419,6 +1434,15 @@ enum ActivityAudience {
   @@map("activity_audience")
 }
 
+/// What an activity's roll does, for Roll with Quinn: nothing but show it, Humanity back, or pay from the band's table
+enum ActivityRollUse {
+  none
+  humanity
+  pay
+
+  @@map("activity_roll_use")
+}
+
 /**
  * Something to spend downtime on, picked from a list on the downtime panel: spending it records
  * its DT with the note filled in. With a role, only runners with that role see it, with what their
@@ -1438,12 +1462,16 @@ model DowntimeActivity {
   bandMid     String?          @map("band_mid")
   bandHigh    String?          @map("band_high")
   audience    ActivityAudience @default(everyone)
+  /// Roll with Quinn: what it rolls ("1d6") and what the roll does
+  dice        String?
+  rollUse     ActivityRollUse  @default(none) @map("roll_use")
   builtIn     Boolean          @default(false) @map("built_in")
   position    Int              @default(0)
   createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
   crews   DowntimeActivityCrew[]
   players DowntimeActivityPlayer[]
+  entries DowntimeEntry[]
 
   @@map("downtime_activities")
 }
@@ -1590,10 +1618,10 @@ model Loan {
   /// Plans called off: how much of the deposit the seller gave back (0: kept it; null: not said)
   depositRefunded Int?          @map("deposit_refunded")
 
-  account  BankAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  borrower Runner      @relation("LoanBorrower", fields: [borrowerId], references: [id], onDelete: Cascade)
-  lender   Runner?     @relation("LoanLender", fields: [lenderRunnerId], references: [id], onDelete: SetNull)
-  entries  LoanEntry[]
+  account   BankAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  borrower  Runner         @relation("LoanBorrower", fields: [borrowerId], references: [id], onDelete: Cascade)
+  lender    Runner?        @relation("LoanLender", fields: [lenderRunnerId], references: [id], onDelete: SetNull)
+  entries   LoanEntry[]
   /// Money the borrower sent in a chat that the lender counted as payments
   transfers BankTransfer[]
 

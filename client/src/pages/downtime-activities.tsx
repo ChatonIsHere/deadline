@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ACTIVITY_AUDIENCES, type ActivityAudience, type ActivityInput, type DowntimeActivityView } from '@shared/schemas';
+import { bandPay, DICE_NOTATION, ROLL_USES, type RollUse } from '@shared/dice';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useState } from 'react';
 import { Navigate } from 'react-router';
@@ -14,9 +15,10 @@ import { useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 
 const AUDIENCE_LABEL: Record<ActivityAudience, string> = { everyone: 'Everyone', crews: 'Players in some crews', players: 'Some players' };
+const ROLL_USE_LABEL: Record<RollUse, string> = { none: 'Just shows it', humanity: 'Humanity back', pay: 'Pay from the band' };
 
-const blank = (): ActivityInput => ({ name: '', description: '', dt: 7, note: '', role: null, bands: { low: null, mid: null, high: null }, audience: 'everyone', crewIds: [], playerIds: [] });
-const inputOf = (a: DowntimeActivityView): ActivityInput => ({ name: a.name, description: a.description, dt: a.dt, note: a.note, role: a.role, bands: a.bands, audience: a.audience, crewIds: a.crewIds, playerIds: a.playerIds });
+const blank = (): ActivityInput => ({ name: '', description: '', dt: 7, note: '', role: null, bands: { low: null, mid: null, high: null }, audience: 'everyone', crewIds: [], playerIds: [], dice: null, rollUse: 'none' });
+const inputOf = (a: DowntimeActivityView): ActivityInput => ({ name: a.name, description: a.description, dt: a.dt, note: a.note, role: a.role, bands: a.bands, audience: a.audience, crewIds: a.crewIds, playerIds: a.playerIds, dice: a.dice, rollUse: a.rollUse });
 
 /**
  * Admins' downtime activities: what players pick from on their downtime panel to spend DT with
@@ -57,6 +59,7 @@ export function DowntimeActivitiesPage() {
                                             </span>
                                             <span className="block text-xs text-muted-foreground">
                                                 {a.dt} DT · {AUDIENCE_LABEL[a.audience].toLowerCase()}
+                                                {a.dice && ` · rolls ${a.dice}`}
                                                 {a.audience === 'crews' && ` (${a.crewIds.length})`}
                                                 {a.audience === 'players' && ` (${a.playerIds.length})`}
                                                 {a.builtIn && ' · built in'}
@@ -104,7 +107,10 @@ function ActivityForm({ id, value, onDone }: { id?: string; value: ActivityInput
     );
     const remove = useAction(() => api(`/api/activities/${id}`, 'DELETE'), 'activity deleted.');
     const toggle = (list: string[], item: string) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
-    const valid = form.name.trim() && form.note.trim() && form.dt >= 1 && form.dt <= 999 && (form.audience !== 'crews' || form.crewIds.length) && (form.audience !== 'players' || form.playerIds.length);
+    const diceOk = !form.dice || DICE_NOTATION.test(form.dice);
+    const bands = form.role ? [form.bands.low, form.bands.mid, form.bands.high] : [form.bands.low];
+    const payOk = !form.dice || form.rollUse !== 'pay' || bands.some((b) => bandPay(b));
+    const valid = form.name.trim() && form.note.trim() && form.dt >= 1 && form.dt <= 999 && diceOk && payOk && (form.audience !== 'crews' || form.crewIds.length) && (form.audience !== 'players' || form.playerIds.length);
     const f = id ?? 'new';
 
     return (
@@ -151,6 +157,21 @@ function ActivityForm({ id, value, onDone }: { id?: string; value: ActivityInput
                         <Input value={form.bands[band] ?? ''} maxLength={200} onChange={(e) => setBand(band, e.target.value)} aria-label={label} placeholder={form.role ? 'Roll 1d6: 1: 100eb, 2: 200eb...' : ''} />
                     </div>
                 ))}
+                {form.dice && form.rollUse === 'pay' && <PayRead bands={bands} />}
+            </div>
+            <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-2">
+                <div>
+                    <Label htmlFor={`dice-${f}`} help="for players with Roll with Quinn on: Quinn rolls this from their downtime log after they spend on it, like 1d6 or 2d6. leave empty for no roll.">
+                        Dice
+                    </Label>
+                    <Input id={`dice-${f}`} value={form.dice ?? ''} maxLength={12} placeholder="1d6" aria-invalid={!diceOk} onChange={(e) => set({ dice: e.target.value.trim().toLowerCase() || null })} />
+                </div>
+                <div>
+                    <Label htmlFor={`use-${f}`} help="humanity back: what it rolls is added to their Humanity, up to the maximum. pay from the band: the face rolled picks the pay from the band for their rank (1: 200eb, 2: 0eb...), to put in the bank.">
+                        What the roll does
+                    </Label>
+                    <Select id={`use-${f}`} value={form.dice ? form.rollUse : 'none'} disabled={!form.dice} onChange={(rollUse) => set({ rollUse: rollUse as RollUse })} options={ROLL_USES.map((u) => ({ value: u, label: ROLL_USE_LABEL[u] }))} />
+                </div>
             </div>
             <div className="space-y-2">
                 <Label htmlFor={`audience-${f}`}>Who sees it</Label>
@@ -169,6 +190,18 @@ function ActivityForm({ id, value, onDone }: { id?: string; value: ActivityInput
                 </Button>
             </div>
         </form>
+    );
+}
+
+/** What pay the bands give by face, as Quinn's roll will read it. */
+function PayRead({ bands }: { bands: (string | null)[] }) {
+    const read = bands.map(bandPay);
+    if (!read.some(Boolean)) return <p className="text-xs text-destructive">no pay in the bands: write it like 1: 200eb, 2: 0eb.</p>;
+    return (
+        <p className="text-xs text-muted-foreground">
+            reads{' '}
+            {read.map((pay, i) => (pay ? `${Object.keys(pay).length} faces` : 'nothing')).join(' · ')}
+        </p>
     );
 }
 

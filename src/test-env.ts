@@ -7,4 +7,7 @@ Object.assign(process.env, {
     // In-memory cache and a temp folder for pictures
     REDIS_URL: '',
     S3_ENDPOINT: '',
+    // Roll with Quinn, against a fake Dox Box (quinn.service.spec.ts swaps fetch)
+    DOXBOX_API_URL: 'http://doxbox.test/v2',
+    DOXBOX_DEADLINE_SECRET: 'test-secret-that-is-long-enough-000',
 });

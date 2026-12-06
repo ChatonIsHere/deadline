@@ -1,6 +1,8 @@
 import { signed } from '@shared/downtime';
 import { BORGWARE_MAX_LOSS, chromeRoom, CYBERWARE_MAX_LOSS, empFromHumanity, humanityMaxFrom, MAX_CYBERWARE, MAX_HUMANITY } from '@shared/humanity';
 import type { HumanityView, RunnerView } from '@shared/schemas';
+import { HUMANITY_LOSS_DICE, type HumanityLossDice, type QuinnRoll } from '@shared/dice';
+import { DropdownMenu as M } from 'radix-ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { toast } from 'sonner';
@@ -10,7 +12,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label, stepButtonClass } from '@/components/ui/input';
-import { api, useAction, useHumanityHistory } from '@/lib/api';
+import { optionClass, panelClass } from '@/components/ui/select';
+import { api, useAction, useHumanityHistory, useQuinnOn, useUser } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
@@ -27,6 +30,10 @@ const KIND_LABEL: Record<HumanityView['entries'][number]['kind'], string> = { mo
  */
 export function HumanityCard({ runner }: { runner: RunnerView }) {
     const h = runner.humanity;
+    // Roll with Quinn on, and their own runner: Quinn rolls in their name
+    const me = useUser();
+    const quinnOn = useQuinnOn();
+    const canRoll = quinnOn && runner.ownerId === me.id;
     // Correcting it, or recording a change, in a window so the card doesn't change shape
     const [panel, setPanel] = useState<'correct' | 'change' | 'log' | null>(null);
     if (!h) return null;
@@ -49,7 +56,7 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
                         </>
                     )
                 }
-                help="only you and the admins can see this. set it up once from the character sheet: original Humanity, cyberware (and borgware, if they have any) and Humanity now. living and lifestyle change it at noon on the 1st, your time, never past the maximum (original Humanity, less 2 for each piece of cyberware and 4 for each of borgware). EMP is a tenth of Humanity now. the board never rolls: you roll and record what you got.">
+                help="only you and the admins can see this. set it up once from the character sheet: original Humanity, cyberware (and borgware, if they have any) and Humanity now. living and lifestyle change it at noon on the 1st, your time, never past the maximum (original Humanity, less 2 for each piece of cyberware and 4 for each of borgware). EMP is a tenth of Humanity now. you roll and record what you got, or switch on Roll with Quinn on the Me page and Quinn rolls for you.">
                 Humanity
             </CardTitle>
 
@@ -66,8 +73,8 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
                         <span className={cn(bigNumber, 'text-primary')}>{h.current}</span>
                         <span className={underNumber}>out of {h.max}</span>
                     </div>
-                    <CyberwareCounter runnerId={runner.id} h={h} />
-                    {h.borgwareOn && <CyberwareCounter runnerId={runner.id} h={h} borg />}
+                    <CyberwareCounter runnerId={runner.id} h={h} canRoll={canRoll} />
+                    {h.borgwareOn && <CyberwareCounter runnerId={runner.id} h={h} borg canRoll={canRoll} />}
                     <div className={third}>
                         <span className={bigNumber}>{empFromHumanity(h.current!)}</span>
                         <span className={cn(underNumber, 'tracking-wider uppercase')}>EMP</span>
@@ -91,7 +98,7 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
             </Dialog>
 
             {tracked && h.pending !== null && <ApplyMonthly url={url} change={h.pending} />}
-            {tracked && h.restore && <RestoreForm url={url} dice={h.restore.dice} max={h.restore.max} />}
+            {tracked && h.restore && <RestoreForm url={url} dice={h.restore.dice} max={h.restore.max} canRoll={canRoll} />}
             {h.restored !== null && <p className="text-sm">This month's crew Morale Boost roll: {h.restored}.</p>}
 
             {/* The latest three; the whole history in a window */}
@@ -152,7 +159,7 @@ function History({ runnerId }: { runnerId: string }) {
  * `borg` of borgware, each 4. − and + change the numbers at once and save behind; anything
  * refused puts back what the server has.
  */
-function CyberwareCounter({ runnerId, h, borg = false }: { runnerId: string; h: HumanityView; borg?: boolean }) {
+function CyberwareCounter({ runnerId, h, borg = false, canRoll = false }: { runnerId: string; h: HumanityView; borg?: boolean; canRoll?: boolean }) {
     const queryClient = useQueryClient();
     // One key for both counters, so what the server has comes back once the last click of either has saved
     const key = ['cyberware', runnerId];
@@ -182,6 +189,14 @@ function CyberwareCounter({ runnerId, h, borg = false }: { runnerId: string; h: 
             if (queryClient.isMutating({ mutationKey: key }) === 1) void queryClient.invalidateQueries();
         },
     });
+    // Roll with Quinn: + asks for the piece's Humanity Loss dice, and Quinn rolls them as it goes in
+    const rollIn = useAction(
+        (dice: HumanityLossDice) => api<{ roll: QuinnRoll | null }>(`/api/runners/${runnerId}/cyberware`, 'POST', { borg, roll: dice }),
+        (r) => (r.roll ? `rolled ${r.roll.total} on ${r.roll.dice}: ${r.roll.total} Humanity Loss.` : 'piece in.'),
+    );
+    const plusDisabled = count >= MAX_CYBERWARE || !room || rollIn.isPending;
+    const plusLabel = borg ? 'One piece of borgware in' : 'One piece in';
+    const plusTitle = room ? 'One piece in' : 'No room on their maximum for another piece';
     return (
         <div className={third}>
             <div className="flex h-10 items-stretch gap-1">
@@ -189,15 +204,40 @@ function CyberwareCounter({ runnerId, h, borg = false }: { runnerId: string; h: 
                     <Minus className="size-3.5" aria-hidden />
                 </button>
                 <span className={cn(bigNumber, 'grid min-w-12 place-items-center')}>{count}</span>
-                <button type="button" className={stepButtonClass} aria-label={borg ? 'One piece of borgware in' : 'One piece in'} title={room ? 'One piece in' : 'No room on their maximum for another piece'} disabled={count >= MAX_CYBERWARE || !room} onClick={() => step.mutate(1)}>
-                    <Plus className="size-3.5" aria-hidden />
-                </button>
+                {canRoll ? (
+                    <M.Root modal={false}>
+                        <M.Trigger asChild>
+                            <button type="button" className={stepButtonClass} aria-label={plusLabel} title={plusTitle} disabled={plusDisabled}>
+                                <Plus className="size-3.5" aria-hidden />
+                            </button>
+                        </M.Trigger>
+                        <M.Portal>
+                            <M.Content align="center" sideOffset={4} className="z-50 min-w-44">
+                                <div className={panelClass}>
+                                    <M.Label className="px-2 pb-1 font-display text-xs tracking-widest text-accent uppercase">Humanity Loss</M.Label>
+                                    {HUMANITY_LOSS_DICE.map((d) => (
+                                        <M.Item key={d} onSelect={() => rollIn.mutate(d)} className={optionClass}>
+                                            Roll {d}
+                                        </M.Item>
+                                    ))}
+                                    <M.Item onSelect={() => step.mutate(1)} className={optionClass}>
+                                        None
+                                    </M.Item>
+                                </div>
+                            </M.Content>
+                        </M.Portal>
+                    </M.Root>
+                ) : (
+                    <button type="button" className={stepButtonClass} aria-label={plusLabel} title={plusTitle} disabled={plusDisabled} onClick={() => step.mutate(1)}>
+                        <Plus className="size-3.5" aria-hidden />
+                    </button>
+                )}
             </div>
             <div className={underNumber}>
                 {borg ? (
-                    <Label help="pieces of borgware (the character sheet has the list), each 4 off the maximum. + for one going in (record the Humanity Loss you rolled with Record a change), − for one coming out.">Borgware</Label>
+                    <Label help={`pieces of borgware (the character sheet has the list), each 4 off the maximum. + for one going in (${canRoll ? 'pick its Humanity Loss dice and Quinn rolls them' : 'record the Humanity Loss you rolled with Record a change'}), − for one coming out.`}>Borgware</Label>
                 ) : (
-                    <Label help="pieces of cyberware with Humanity Loss (the character sheet has the list), each 2 off the maximum. + for one going in (record the Humanity Loss you rolled with Record a change), − for one coming out. medical-grade chrome and a starting Neuroport don't count.">
+                    <Label help={`pieces of cyberware with Humanity Loss (the character sheet has the list), each 2 off the maximum. + for one going in (${canRoll ? 'pick its Humanity Loss dice and Quinn rolls them' : 'record the Humanity Loss you rolled with Record a change'}), − for one coming out. medical-grade chrome and a starting Neuroport don't count.`}>
                         Cyberware
                     </Label>
                 )}
@@ -318,11 +358,12 @@ function ApplyMonthly({ url, change }: { url: string; change: number }) {
 }
 
 /** What this month's crew Morale Boost roll came to. */
-function RestoreForm({ url, dice, max }: { url: string; dice: string; max: number }) {
+function RestoreForm({ url, dice, max, canRoll }: { url: string; dice: string; max: number; canRoll: boolean }) {
     const [amount, setAmount] = useState('');
     const n = Number(amount);
     const valid = Number.isInteger(n) && n >= 1 && n <= max;
     const save = useAction(() => api(`${url}/restore`, 'POST', { amount: n }), () => `${n} Humanity restored.`);
+    const roll = useAction(() => api<QuinnRoll>(`${url}/restore/roll`, 'POST'), (r) => `rolled ${r.total} on ${dice}: ${r.total} Humanity restored.`);
     const submit = (e: FormEvent) => {
         e.preventDefault();
         if (valid) save.mutate();
@@ -331,13 +372,18 @@ function RestoreForm({ url, dice, max }: { url: string; dice: string; max: numbe
         // Blue: waiting on them
         <form onSubmit={submit} className="cut-frame space-y-2 px-4 py-3 [--cut:8px] [--frame:var(--color-accent)]">
             <p className="text-sm">
-                <span className="font-display tracking-wider text-accent uppercase">Crew Morale Boost</span> · roll {dice} and record what you got. It restores that much Humanity, up to your maximum.
+                <span className="font-display tracking-wider text-accent uppercase">Crew Morale Boost</span> · {canRoll ? `roll ${dice} with Quinn, or record what you rolled.` : `roll ${dice} and record what you got.`} It restores that much Humanity, up to your maximum.
             </p>
             <div className="flex gap-2">
                 <Input className="w-32" type="number" inputMode="numeric" min={1} max={max} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={`What ${dice} came to`} placeholder={`1–${max}`} />
-                <Button type="submit" variant="accent" className="mt-0.5" disabled={!valid || save.isPending}>
+                <Button type="submit" variant={canRoll ? 'outline' : 'accent'} className="mt-0.5" disabled={!valid || save.isPending}>
                     Record
                 </Button>
+                {canRoll && (
+                    <Button type="button" className="mt-0.5 ml-auto" disabled={roll.isPending || save.isPending} onClick={() => roll.mutate()}>
+                        Roll with Quinn
+                    </Button>
+                )}
             </div>
         </form>
     );

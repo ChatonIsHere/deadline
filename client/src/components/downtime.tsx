@@ -1,7 +1,8 @@
 import { LIFESTYLES, periodName, signed } from '@shared/downtime';
 import type { DowntimeEntryView, DowntimeStart, DowntimeView, RunnerActivity, RunnerView } from '@shared/schemas';
+import type { QuinnRoll } from '@shared/dice';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { createContext, type FormEvent, useContext, useState } from 'react';
 import { Link } from 'react-router';
 import { ConfirmDialog, Eb, Money, Say } from '@/components/common';
 import { MoreMenu } from '@/components/ui/menu';
@@ -10,12 +11,15 @@ import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { api, useAction, useDowntimeMonth, useUser } from '@/lib/api';
+import { api, useAction, useDowntimeMonth, useQuinnOn, useUser } from '@/lib/api';
 import { useTimeZone } from '@/lib/time';
 import { useDraft, useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 
 const LOG_LABEL: Record<DowntimeEntryView['kind'], string> = { monthly: 'Month start', gig: 'Gig', spend: 'Spent', admin: 'Added by an admin' };
+
+/** Roll with Quinn is on and it's their own runner, so Quinn can roll for them (it posts in their name) */
+const CanRoll = createContext(false);
 
 /**
  * A runner's downtime: what they have and the controls, with activities and found resources in
@@ -27,111 +31,114 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
     const url = `/api/runners/${runner.id}/downtime`;
     const skip = useAction(() => api(`${url}/skip`, 'POST'), 'month skipped. nothing due.');
     const [panel, setPanel] = useState<'spend' | 'skip' | 'found' | 'add' | 'log' | null>(null);
+    const canRoll = useQuinnOn() && runner.ownerId === me.id;
     if (!d) return null;
 
     return (
-        <Card className="space-y-4">
-            {/* One main thing (Spend DT, activities inside it), the rest under More */}
-            <CardTitle
-                private
-                help="only you and the admins can see this. it resets at noon on the 1st, your time."
-                actions={
-                    <>
-                        <MoreMenu
-                            items={[
-                                d.canSkip && { key: 'skip', label: 'Skip this month', hint: 'no game last month: no DT, nothing owed', onSelect: () => setPanel('skip') },
-                                !!(d.living || d.lifestyle) && { key: 'found', label: d.found ? `Found resources: ${lifestyleName(d.found)}` : 'Found resources', hint: 'came by a lifestyle for a month', onSelect: () => setPanel('found') },
-                                me.isAdmin && { key: 'add', label: 'Add DT (admin)', onSelect: () => setPanel('add') },
-                            ]}
-                        />
-                        <Button size="sm" onClick={() => setPanel('spend')}>
-                            Spend DT
-                        </Button>
-                    </>
-                }
-            >
-                Downtime
-            </CardTitle>
+        <CanRoll.Provider value={canRoll}>
+            <Card className="space-y-4">
+                {/* One main thing (Spend DT, activities inside it), the rest under More */}
+                <CardTitle
+                    private
+                    help="only you and the admins can see this. it resets at noon on the 1st, your time."
+                    actions={
+                        <>
+                            <MoreMenu
+                                items={[
+                                    d.canSkip && { key: 'skip', label: 'Skip this month', hint: 'no game last month: no DT, nothing owed', onSelect: () => setPanel('skip') },
+                                    !!(d.living || d.lifestyle) && { key: 'found', label: d.found ? `Found resources: ${lifestyleName(d.found)}` : 'Found resources', hint: 'came by a lifestyle for a month', onSelect: () => setPanel('found') },
+                                    me.isAdmin && { key: 'add', label: 'Add DT (admin)', onSelect: () => setPanel('add') },
+                                ]}
+                            />
+                            <Button size="sm" onClick={() => setPanel('spend')}>
+                                Spend DT
+                            </Button>
+                        </>
+                    }
+                >
+                    Downtime
+                </CardTitle>
 
-            <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
-                <p>
-                    <span className="font-display text-4xl text-primary">{d.balance}</span> <span className="text-muted-foreground">DT left for {periodName(d.month)}</span>
-                </p>
-                {/* Only what Living doesn't already say: this month going differently */}
-                {d.thisMonth?.skipped && <span className="text-sm text-muted-foreground">month skipped</span>}
-                {d.thisMonth?.first && <span className="text-sm text-muted-foreground">first month: DT starts next month</span>}
-                {d.thisMonth?.found && <span className="text-sm text-muted-foreground">found resources: {lifestyleName(d.thisMonth.found)}</span>}
-            </div>
-
-            {d.owed.length > 0 && (
-                <Link to={`/runners/${runner.slug}/bank`} role="alert" className="cut block bg-accent px-4 py-2 font-display text-sm tracking-wider text-accent-foreground uppercase [--cut:10px] hover:bg-accent/85">
-                    Living costs due for {d.owed.map((b) => periodName(b.month)).join(', ')}. Pay from the bank →
-                </Link>
-            )}
-
-            {!d.living && !d.lifestyle ? (
-                <Say>
-                    no living situation or lifestyle set, so no DT.{' '}
-                    <a href="#living" className="text-accent hover:underline">
-                        set them
-                    </a>
-                </Say>
-            ) : null}
-
-            {/* The latest few, whatever month; the whole log month by month in a window */}
-            <section className="space-y-2 border-t border-border pt-3">
-                <div className="flex items-center gap-2">
-                    <h3 className="mr-auto font-display text-xs tracking-widest text-accent uppercase">Latest</h3>
-                    <Button variant="outline" size="sm" onClick={() => setPanel('log')}>
-                        Month by month
-                    </Button>
+                <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
+                    <p>
+                        <span className="font-display text-4xl text-primary">{d.balance}</span> <span className="text-muted-foreground">DT left for {periodName(d.month)}</span>
+                    </p>
+                    {/* Only what Living doesn't already say: this month going differently */}
+                    {d.thisMonth?.skipped && <span className="text-sm text-muted-foreground">month skipped</span>}
+                    {d.thisMonth?.first && <span className="text-sm text-muted-foreground">first month: DT starts next month</span>}
+                    {d.thisMonth?.found && <span className="text-sm text-muted-foreground">found resources: {lifestyleName(d.thisMonth.found)}</span>}
                 </div>
-                {d.recent.length ? (
-                    <ul className="space-y-2">
-                        {d.recent.map((e) => (
-                            <LogRow key={e.id} entry={e} month={e.month === d.month ? undefined : e.month} />
-                        ))}
-                    </ul>
-                ) : (
-                    <Say>nothing in the log yet.</Say>
-                )}
-            </section>
-            <Dialog open={panel === 'log'} onOpenChange={(open) => setPanel(open ? 'log' : null)}>
-                <DialogContent className="max-w-2xl">
-                    <DialogTitle>DT log</DialogTitle>
-                    <DialogDescription className="text-sm">what's come in and gone out, newest first. DT starts over each month: the arrows go back through earlier months.</DialogDescription>
-                    <div className="mt-4">{panel === 'log' && <DowntimeLog runnerId={runner.id} current={d} />}</div>
-                </DialogContent>
-            </Dialog>
 
-            <SpendDialog open={panel === 'spend'} onOpenChange={(open) => setPanel(open ? 'spend' : null)} url={url} balance={d.balance} activities={d.activities} editUrl={`/runners/${runner.slug}/edit`} />
-            <ConfirmDialog
-                open={panel === 'skip'}
-                onOpenChange={(open) => setPanel(open ? 'skip' : null)}
-                variant="default"
-                title="Skip this month?"
-                description={`No game last month, so you can. You lose this month's DT and humanity change, and owe nothing.${d.thisMonth?.bill?.paidFrom ? ` What came out of ${d.thisMonth.bill.paidFrom} for it goes back.` : ''}`}
-                onConfirm={() => skip.mutate()}
-            />
-            <Dialog open={panel === 'found'} onOpenChange={(open) => setPanel(open ? 'found' : null)}>
-                <DialogContent className="max-w-lg">
-                    <DialogTitle>Found resources</DialogTitle>
-                    <DialogDescription className="text-sm">
-                        came by a lifestyle for a month (a gig's perk, a friend's place)? the next month start gives its DT and humanity and charges no lifestyle. rent is still due. then it's back to your own.
-                    </DialogDescription>
-                    <div className="mt-4">{panel === 'found' && <FoundResources url={url} found={d.found} onDone={() => setPanel(null)} />}</div>
-                </DialogContent>
-            </Dialog>
-            {me.isAdmin && (
-                <Dialog open={panel === 'add'} onOpenChange={(open) => setPanel(open ? 'add' : null)}>
-                    <DialogContent className="max-w-lg">
-                        <DialogTitle>Add DT</DialogTitle>
-                        <DialogDescription className="text-sm">admins only: DT on top of what living and gigs give, with why.</DialogDescription>
-                        <div className="mt-4">{panel === 'add' && <AmountForm url={`${url}/add`} label="Add DT" button="Add" notePlaceholder="Why?" done="DT added." onDone={() => setPanel(null)} />}</div>
+                {d.owed.length > 0 && (
+                    <Link to={`/runners/${runner.slug}/bank`} role="alert" className="cut block bg-accent px-4 py-2 font-display text-sm tracking-wider text-accent-foreground uppercase [--cut:10px] hover:bg-accent/85">
+                        Living costs due for {d.owed.map((b) => periodName(b.month)).join(', ')}. Pay from the bank →
+                    </Link>
+                )}
+
+                {!d.living && !d.lifestyle ? (
+                    <Say>
+                        no living situation or lifestyle set, so no DT.{' '}
+                        <a href="#living" className="text-accent hover:underline">
+                            set them
+                        </a>
+                    </Say>
+                ) : null}
+
+                {/* The latest few, whatever month; the whole log month by month in a window */}
+                <section className="space-y-2 border-t border-border pt-3">
+                    <div className="flex items-center gap-2">
+                        <h3 className="mr-auto font-display text-xs tracking-widest text-accent uppercase">Latest</h3>
+                        <Button variant="outline" size="sm" onClick={() => setPanel('log')}>
+                            Month by month
+                        </Button>
+                    </div>
+                    {d.recent.length ? (
+                        <ul className="space-y-2">
+                            {d.recent.map((e) => (
+                                <LogRow key={e.id} url={url} entry={e} month={e.month === d.month ? undefined : e.month} />
+                            ))}
+                        </ul>
+                    ) : (
+                        <Say>nothing in the log yet.</Say>
+                    )}
+                </section>
+                <Dialog open={panel === 'log'} onOpenChange={(open) => setPanel(open ? 'log' : null)}>
+                    <DialogContent className="max-w-2xl">
+                        <DialogTitle>DT log</DialogTitle>
+                        <DialogDescription className="text-sm">what's come in and gone out, newest first. DT starts over each month: the arrows go back through earlier months.</DialogDescription>
+                        <div className="mt-4">{panel === 'log' && <DowntimeLog runnerId={runner.id} current={d} />}</div>
                     </DialogContent>
                 </Dialog>
-            )}
-        </Card>
+
+                <SpendDialog open={panel === 'spend'} onOpenChange={(open) => setPanel(open ? 'spend' : null)} url={url} balance={d.balance} activities={d.activities} editUrl={`/runners/${runner.slug}/edit`} />
+                <ConfirmDialog
+                    open={panel === 'skip'}
+                    onOpenChange={(open) => setPanel(open ? 'skip' : null)}
+                    variant="default"
+                    title="Skip this month?"
+                    description={`No game last month, so you can. You lose this month's DT and humanity change, and owe nothing.${d.thisMonth?.bill?.paidFrom ? ` What came out of ${d.thisMonth.bill.paidFrom} for it goes back.` : ''}`}
+                    onConfirm={() => skip.mutate()}
+                />
+                <Dialog open={panel === 'found'} onOpenChange={(open) => setPanel(open ? 'found' : null)}>
+                    <DialogContent className="max-w-lg">
+                        <DialogTitle>Found resources</DialogTitle>
+                        <DialogDescription className="text-sm">
+                            came by a lifestyle for a month (a gig's perk, a friend's place)? the next month start gives its DT and humanity and charges no lifestyle. rent is still due. then it's back to your own.
+                        </DialogDescription>
+                        <div className="mt-4">{panel === 'found' && <FoundResources url={url} found={d.found} onDone={() => setPanel(null)} />}</div>
+                    </DialogContent>
+                </Dialog>
+                {me.isAdmin && (
+                    <Dialog open={panel === 'add'} onOpenChange={(open) => setPanel(open ? 'add' : null)}>
+                        <DialogContent className="max-w-lg">
+                            <DialogTitle>Add DT</DialogTitle>
+                            <DialogDescription className="text-sm">admins only: DT on top of what living and gigs give, with why.</DialogDescription>
+                            <div className="mt-4">{panel === 'add' && <AmountForm url={`${url}/add`} label="Add DT" button="Add" notePlaceholder="Why?" done="DT added." onDone={() => setPanel(null)} />}</div>
+                        </DialogContent>
+                    </Dialog>
+                )}
+            </Card>
+        </CanRoll.Provider>
     );
 }
 
@@ -141,6 +148,7 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
  */
 function SpendDialog({ open, onOpenChange, url, balance, activities, editUrl }: { open: boolean; onOpenChange: (open: boolean) => void; url: string; balance: number; activities: RunnerActivity[]; editUrl: string }) {
     const [picked, setPicked] = useState<RunnerActivity | null>(null);
+    const canRoll = useContext(CanRoll);
     const close = (next: boolean) => {
         onOpenChange(next);
         if (!next) setPicked(null);
@@ -159,7 +167,7 @@ function SpendDialog({ open, onOpenChange, url, balance, activities, editUrl }: 
                         {activities.length > 0 && (
                             <section className="mt-5 space-y-2 border-t border-border pt-4">
                                 <h3 className="font-display text-xs tracking-widest text-accent uppercase">Or an activity</h3>
-                                <p className="text-xs text-muted-foreground">pick one to see it in full: its DT, with the note filled in. roll anything it says to roll yourself.</p>
+                                <p className="text-xs text-muted-foreground">pick one to see it in full: its DT, with the note filled in. {canRoll ? 'Quinn rolls its dice from the log once it is spent.' : 'roll anything it says to roll yourself.'}</p>
                                 <Activities activities={activities} balance={balance} onPick={setPicked} />
                             </section>
                         )}
@@ -171,7 +179,7 @@ function SpendDialog({ open, onOpenChange, url, balance, activities, editUrl }: 
 }
 
 /** A line in the log: the DT in or out, what it was, and when (and which month, when `month` isn't this one). */
-function LogRow({ entry: e, month }: { entry: DowntimeEntryView; month?: string }) {
+function LogRow({ url, entry: e, month }: { url: string; entry: DowntimeEntryView; month?: string }) {
     const tz = useTimeZone();
     return (
         <li className="live-in flex items-start gap-3 text-sm">
@@ -184,7 +192,43 @@ function LogRow({ entry: e, month }: { entry: DowntimeEntryView; month?: string 
                     {month && ` · ${periodName(month)}`}
                 </span>
             </span>
+            {e.roll && <EntryRoll url={`${url}/entries/${e.id}`} roll={e.roll} />}
         </li>
+    );
+}
+
+/**
+ * An activity's roll on its log line: Roll with Quinn makes it once, then what it came to, and a
+ * hustle's pay to put in the bank. Without Roll with Quinn there's nothing here: they roll themselves.
+ */
+function EntryRoll({ url, roll }: { url: string; roll: NonNullable<DowntimeEntryView['roll']> }) {
+    const canRoll = useContext(CanRoll);
+    const rolled = useAction(() => api<QuinnRoll>(`${url}/roll`, 'POST'), (r) => `rolled ${r.total}${r.faces.length > 1 ? ` (${r.result})` : ''}${r.posted ? ', posted to Discord' : ''}.`);
+    const bank = useAction(() => api<{ account: string; amount: number }>(`${url}/bank`, 'POST'), (r) => `${r.amount.toLocaleString('en-GB')}eb into ${r.account}.`);
+    if (roll.total === null) {
+        if (!canRoll) return null;
+        return (
+            <Button size="sm" className="shrink-0" disabled={rolled.isPending} onClick={() => rolled.mutate()}>
+                Roll {roll.dice}
+            </Button>
+        );
+    }
+    return (
+        <span className="flex shrink-0 items-center gap-2 text-xs">
+            <span className="text-muted-foreground">
+                rolled <span className="text-foreground">{roll.result && roll.dice === '2d6' && roll.use === 'pay' ? roll.result : roll.total}</span>
+                {roll.humanity !== null && `, humanity ${signed(roll.humanity)}`}
+            </span>
+            {roll.pay !== null &&
+                (roll.pay > 0 && !roll.banked ? (
+                    <Button size="sm" disabled={bank.isPending} onClick={() => bank.mutate()}>
+                        {/* The symbol in the button's own colour: yellow on yellow is lost */}
+                        Bank <Eb amount={roll.pay} className="[&>svg]:text-current" />
+                    </Button>
+                ) : (
+                    <Eb amount={roll.pay} className="text-muted-foreground" />
+                ))}
+        </span>
     );
 }
 
@@ -225,7 +269,8 @@ function Activities({ activities, balance, onPick }: { activities: RunnerActivit
 
 function SpendActivity({ url, activity: a, balance, editUrl, onDone, onBack }: { url: string; activity: RunnerActivity; balance: number; editUrl: string; onDone: () => void; onBack: () => void }) {
     const [note, setNote] = useState(a.note);
-    const spend = useAction(() => api(`${url}/spend`, 'POST', { amount: a.dt, note: note.trim() }), `${a.dt} DT spent.`, onDone);
+    const canRoll = useContext(CanRoll);
+    const spend = useAction(() => api(`${url}/spend`, 'POST', { amount: a.dt, note: note.trim(), activityId: a.id }), a.dice && canRoll ? `${a.dt} DT spent. roll ${a.dice} from the log.` : `${a.dt} DT spent.`, onDone);
     const noRank = a.needsRank;
     const short = a.dt > balance;
     return (
@@ -396,7 +441,7 @@ function DowntimeLog({ runnerId, current }: { runnerId: string; current: Downtim
                     {shown.entries.length ? (
                         <ul className="space-y-2">
                             {shown.entries.map((e) => (
-                                <LogRow key={e.id} entry={e} />
+                                <LogRow key={e.id} url={`/api/runners/${runnerId}/downtime`} entry={e} />
                             ))}
                         </ul>
                     ) : (

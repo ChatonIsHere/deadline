@@ -16,6 +16,8 @@ import { MoneyService } from './bank/money.service';
 import { ChatsController } from './chats/chats.controller';
 import { GifsController } from './chats/gifs.controller';
 import { GifsService } from './chats/gifs.service';
+import { DiceController } from './dice/dice.controller';
+import { QuinnService } from './dice/quinn.service';
 import { ChatsService } from './chats/chats.service';
 import { CrewsController } from './crews/crews.controller';
 import { CrewsService } from './crews/crews.service';
@@ -70,9 +72,10 @@ import { NewsService } from './news/news.service';
         // Messages, their text and typing are for chats' threads (see botIntents)
         NecordModule.forRootAsync({ useFactory: async () => ({ token: config.DISCORD_TOKEN, intents: await botIntents() }) }),
     ],
-    controllers: [AuthController, AvailabilityController, GigsController, CrewsController, HqController, NetController, OwnNetController, SettingsController, LibraryController, RunnersController, ActivitiesController, ImagesController, ConfigController, ChatsController, GifsController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
+    controllers: [AuthController, AvailabilityController, GigsController, CrewsController, HqController, NetController, OwnNetController, SettingsController, LibraryController, RunnersController, ActivitiesController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
     providers: [
         GifsService,
+        QuinnService,
         LiveService,
         LiveGateway,
         PrismaService,

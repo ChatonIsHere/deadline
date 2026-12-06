@@ -59,7 +59,7 @@ export const crew: RefContent = {
             title: 'Morale Boost',
             source: NPLH,
             blocks: [
-                { p: `Bought, it takes **${eb(MORALE_SAVING)}** off each member's monthly Lifestyle. Each Upgrade adds the next level; some replace an earlier one. The board never rolls: it tells you what to roll for Humanity.` },
+                { p: `Bought, it takes **${eb(MORALE_SAVING)}** off each member's monthly Lifestyle. Each Upgrade adds the next level; some replace an earlier one. The board tells you what to roll for Humanity (or Quinn rolls it, with Roll with Quinn on).` },
                 {
                     table: {
                         head: ['Upgrade', 'Benefit', 'Replaces'],

@@ -2,6 +2,7 @@ import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get,
 import { MembersService } from '../discord/members.service';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import { cyberwareInstallInput, type CyberwareInstallInput, cyberwareRemoveInput, type CyberwareRemoveInput, DOWNTIME_MONTH, downtimeInput, type DowntimeInput, humanityChangeInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, fixerCutInput, type FixerCutInput, foundInput, ipSetInput, type IpSetInput, ipSpendInput, type IpSpendInput, type FoundInput, livingInput, type LivingInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
+import type { QuinnRoll } from '../shared/dice';
 import { ZodPipe } from '../zod.pipe';
 import { HqService } from '../crews/hq.service';
 import { DowntimeService } from './downtime.service';
@@ -121,11 +122,11 @@ export class RunnersController {
         return this.runners.setFixerCut(user, id, body.percent);
     }
 
-    /** A piece of cyberware going in: its Humanity Loss, and 2 off the maximum. Their player or an admin. */
+    /** A piece of cyberware going in: its Humanity Loss, and 2 off the maximum. Their player or an admin. `roll`: Quinn rolls the loss (their player), and what it rolled comes back. */
     @Post('runners/:id/cyberware')
-    @HttpCode(204)
-    installCyberware(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(cyberwareInstallInput)) body: CyberwareInstallInput) {
-        return this.downtime.installCyberware(user, id, body);
+    @HttpCode(200)
+    async installCyberware(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(cyberwareInstallInput)) body: CyberwareInstallInput): Promise<{ roll: QuinnRoll | null }> {
+        return { roll: await this.downtime.installCyberware(user, id, body) };
     }
 
     /** A piece of cyberware coming out: 2 back on the maximum. */
@@ -160,6 +161,27 @@ export class RunnersController {
     @Get('runners/:id/humanity/history')
     humanityHistory(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
         return this.downtime.humanityHistory(user, id);
+    }
+
+    /** Roll with Quinn: Quinn makes this month's crew Morale Boost roll, and it's recorded. Their player. */
+    @Post('runners/:id/humanity/restore/roll')
+    @HttpCode(200)
+    rollRestore(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string): Promise<QuinnRoll> {
+        return this.downtime.rollRestore(user, id);
+    }
+
+    /** Roll with Quinn: an activity's roll from the downtime log, made and recorded. Their player. */
+    @Post('runners/:id/downtime/entries/:entryId/roll')
+    @HttpCode(200)
+    rollEntry(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('entryId', ParseUUIDPipe) entryId: string): Promise<QuinnRoll> {
+        return this.downtime.rollEntry(user, id, entryId);
+    }
+
+    /** The pay an activity's roll came to, into their primary account. Once; their player or an admin. */
+    @Post('runners/:id/downtime/entries/:entryId/bank')
+    @HttpCode(200)
+    bankEntry(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('entryId', ParseUUIDPipe) entryId: string): Promise<{ account: string; amount: number }> {
+        return this.downtime.bankEntry(user, id, entryId);
     }
 
     /** What this month's crew Morale Boost roll came to. */

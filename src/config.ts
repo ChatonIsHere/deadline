@@ -55,6 +55,10 @@ const schema = z.object({
     VAPID_PRIVATE_KEY: optional,
     // Who push services can contact about us: mailto: or https: URL. Defaults to PUBLIC_URL.
     VAPID_SUBJECT: optional,
+    // Roll with Quinn: the Dox Box API, and the secret it shares with the board
+    // (DEADLINE_INTERNAL_SECRET there). Without the secret, Roll with Quinn is hidden.
+    DOXBOX_API_URL: z.url().default('http://api:3000/v2').transform((url) => url.replace(/\/$/, '')),
+    DOXBOX_DEADLINE_SECRET: optional,
     DISCORD_TOKEN: z.string().min(1),
     DISCORD_CLIENT_SECRET: z.string().min(1),
 });

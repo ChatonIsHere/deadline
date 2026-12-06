@@ -4,7 +4,9 @@ import { BotProfileService } from '../discord/bot-profile.service';
 import { GigPostService } from '../discord/gig-post.service';
 import { MembersService } from '../discord/members.service';
 import { config } from '../config';
-import { botProfileInput, type BotProfileInput, discountInput, type DiscountInput, type DiscountsView, giphyKeyInput, type Me, type Settings, settingsInput, type SettingsView } from '../shared/schemas';
+import { botProfileInput, type BotProfileInput, discountInput, type DiscountInput, type DiscountsView, giphyKeyInput, type Me, quinnCampaignInput, type Settings, settingsInput, type SettingsView } from '../shared/schemas';
+import type { QuinnSettingsView } from '../shared/dice';
+import { QuinnService } from '../dice/quinn.service';
 import { GifsService } from '../chats/gifs.service';
 import { ZodPipe } from '../zod.pipe';
 import { DiscountsService } from './discounts.service';
@@ -20,7 +22,26 @@ export class SettingsController {
         private readonly botProfiles: BotProfileService,
         private readonly discounts: DiscountsService,
         private readonly gifs: GifsService,
+        private readonly quinn: QuinnService,
     ) {}
+
+    /** Roll with Quinn: whether the board has the Dox Box secret, and the campaign rolls are filed under. */
+    @Get('quinn')
+    async quinnView(@CurrentUser() user: Me): Promise<QuinnSettingsView> {
+        if (!user.isAdmin) throw new ForbiddenException();
+        const campaignId = this.settings.quinnCampaignId();
+        const available = this.quinn.available();
+        return { available, campaignId, campaign: available && campaignId ? await this.quinn.campaign(campaignId).catch(() => null) : null };
+    }
+
+    /** Sets the Dox Box campaign (checked with Dox Box first), or with null clears it. */
+    @Put('quinn')
+    async setQuinn(@CurrentUser() user: Me, @Body(new ZodPipe(quinnCampaignInput)) { campaignId }: { campaignId: string | null }): Promise<QuinnSettingsView> {
+        if (!user.isAdmin) throw new ForbiddenException();
+        const campaign = campaignId ? await this.quinn.campaign(campaignId) : null;
+        await this.settings.setQuinnCampaign(user, campaignId);
+        return { available: this.quinn.available(), campaignId, campaign };
+    }
 
     /** Whether the GIF keyboard has a GIPHY key. The key itself is never sent back. */
     @Get('gifs')

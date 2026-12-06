@@ -1,4 +1,5 @@
 import { type BotProfile, FIXER_ROLE, type GuildOptions, type Option, type Settings, type SettingsView, settingsInput } from '@shared/schemas';
+import type { QuinnSettingsView } from '@shared/dice';
 import { useQuery } from '@tanstack/react-query';
 import { type ComponentProps, type FormEvent, useState } from 'react';
 import { ConfirmButton, Loading, Say } from '@/components/common';
@@ -35,6 +36,7 @@ export function SettingsPage() {
                     <div className="flex flex-col gap-5">
                         <BotProfileCard />
                         <GifsCard />
+                        <QuinnCard />
                     </div>
                 </div>
             ) : (
@@ -320,6 +322,39 @@ function GifsCard() {
                 </Button>
             </form>
             {data?.configured && <ConfirmButton size="sm" label="Remove key" title="Remove the GIPHY key?" description="The GIF keyboard goes off for everyone. GIFs already sent stay." onConfirm={() => save.mutate(null)} />}
+        </Card>
+    );
+}
+
+/** Roll with Quinn: the Dox Box campaign its rolls go under, checked with Dox Box first. Hidden until the board has its Dox Box secret. */
+function QuinnCard() {
+    const { data } = useQuery({ queryKey: ['settings-quinn'], queryFn: () => api<QuinnSettingsView>('/api/settings/quinn') });
+    const [id, setId] = useState('');
+    const save = useAction((campaignId: string | null) => api<QuinnSettingsView>('/api/settings/quinn', 'PUT', { campaignId }), (r) => (r.campaign ? `linked to ${r.campaign.name}.` : 'campaign cleared.'), () => setId(''));
+    useUnsavedChanges(!!id.trim());
+    if (!data?.available) return null;
+    const c = data.campaign;
+    return (
+        <Card className="space-y-3">
+            <CardTitle help="players switch Roll with Quinn on for themselves on the Me page. Quinn files their rolls under this Dox Box campaign and posts them to its channels with notifications on, for players who are in it. the ID is in the campaign's address in the Dox Box Portal.">
+                Roll with Quinn
+            </CardTitle>
+            <p className="text-sm">
+                {!data.campaignId ? 'No campaign: rolls are made but not posted.' : c ? `${c.name}: rolls post to ${c.channels} channel${c.channels === 1 ? '' : 's'}.` : "Campaign set. Dox Box can't say which right now."}
+            </p>
+            <form
+                className="flex gap-2"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    if (id.trim()) save.mutate(id.trim());
+                }}
+            >
+                <Input value={id} onChange={(e) => setId(e.target.value)} placeholder={data.campaignId ? 'Another campaign ID' : 'Dox Box campaign ID'} aria-label="Dox Box campaign ID" maxLength={36} />
+                <Button type="submit" size="sm" disabled={!id.trim() || save.isPending}>
+                    Save
+                </Button>
+            </form>
+            {data.campaignId && <ConfirmButton size="sm" label="Clear campaign" title="Clear the Dox Box campaign?" description="Rolls with Quinn are still made, but no longer posted to Discord." onConfirm={() => save.mutate(null)} />}
         </Card>
     );
 }

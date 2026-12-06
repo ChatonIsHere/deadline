@@ -1,5 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NetSummary, NetView } from '@shared/net';
+import type { DiceAccount, DiceStatus } from '@shared/dice';
 import type { GifResults, DowntimeMonthView, HumanityView, BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, RunnerLoansView, WillView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
 import { toast } from 'sonner';
@@ -121,6 +122,12 @@ export const useMySignups = () => useQuery({ queryKey: ['gigs', 'my-signups'], q
 export const useGigTypes = () => useQuery({ queryKey: ['gig-types'], queryFn: () => api<string[]>('/api/gigs/types') });
 
 export const usePrefs = () => useQuery({ queryKey: ['prefs'], queryFn: () => api<Prefs>('/api/prefs') });
+/** Roll with Quinn: set up on the board, and on for them. Every place that rolls asks. */
+export const useDice = () => useQuery({ queryKey: ['dice'], queryFn: () => api<DiceStatus>('/api/dice'), staleTime: 10 * 60_000 });
+/** Whether the board rolls for them through Quinn */
+export const useQuinnOn = () => !!useDice().data?.on;
+/** Their Dox Box side of Roll with Quinn, for the Me page. Null when Dox Box can't say. */
+export const useDiceAccount = (enabled: boolean) => useQuery({ queryKey: ['dice', 'account'], queryFn: () => api<DiceAccount | null>('/api/dice/account'), enabled });
 export const useMyAvailability = () => useQuery({ queryKey: ['availability', 'mine'], queryFn: () => api<MyAvailability>('/api/availability/mine') });
 /** Everyone's week, for the heatmap. Admins only. */
 export const useAvailability = (enabled: boolean) => useQuery({ queryKey: ['availability'], queryFn: () => api<PlayerAvailability[]>('/api/availability'), enabled });

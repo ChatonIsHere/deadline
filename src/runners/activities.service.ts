@@ -20,6 +20,8 @@ const view = (a: Row): DowntimeActivityView => ({
     crewIds: a.crews.map((c) => c.crewId),
     playerIds: a.players.map((p) => p.userId),
     builtIn: a.builtIn,
+    dice: a.dice,
+    rollUse: a.rollUse,
 });
 
 /** What a rank in a role gives: the band for 1-4, 5-7 or 8-10. */
@@ -47,7 +49,7 @@ export async function activitiesFor(db: Db, r: Pick<Runner, 'id' | 'ownerId' | '
     return rows.map((a) => {
         const rank = a.role ? (ranks[a.role] ?? null) : null;
         const banded = !!(a.bandLow || a.bandMid || a.bandHigh);
-        return { id: a.id, name: a.name, description: a.description, dt: a.dt, note: a.note, role: a.role, rank, band: a.role ? bandFor(a, rank) : a.bandLow, needsRank: !!a.role && banded && rank === null };
+        return { id: a.id, name: a.name, description: a.description, dt: a.dt, note: a.note, role: a.role, rank, band: a.role ? bandFor(a, rank) : a.bandLow, needsRank: !!a.role && banded && rank === null, dice: a.dice, rollUse: a.rollUse };
     });
 }
 
@@ -93,7 +95,7 @@ export class ActivitiesService {
     }
 
     private fields(input: ActivityInput) {
-        return { name: input.name, description: input.description, dt: input.dt, note: input.note, role: input.role || null, bandLow: input.bands.low, bandMid: input.bands.mid, bandHigh: input.bands.high, audience: input.audience };
+        return { name: input.name, description: input.description, dt: input.dt, note: input.note, role: input.role || null, bandLow: input.bands.low, bandMid: input.bands.mid, bandHigh: input.bands.high, audience: input.audience, dice: input.dice, rollUse: input.rollUse };
     }
 
     /** The crews or players it's for, when it isn't for everyone */

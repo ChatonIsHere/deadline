@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { type MyAvailability, NEW_GIG_SCOPES, NOTIFY_DEFAULTS, NOTIFY_KINDS, type NotifySettings, type Prefs, type PrefsInput, type SetupInput } from '../shared/schemas';
 
-const DEFAULTS: Prefs = { reminders: true, notify: NOTIFY_DEFAULTS, playerView: false, timezone: null, infiniteScroll: false, gifs: false };
+const DEFAULTS: Prefs = { reminders: true, notify: NOTIFY_DEFAULTS, playerView: false, timezone: null, infiniteScroll: false, gifs: false, quinnDice: false };
 
 /** Stored notification settings over the defaults. Anything unknown or the wrong type is dropped. */
 export function notifySettings(value: Prisma.JsonValue): NotifySettings {
@@ -25,7 +25,7 @@ export class PrefsService {
 
     async get(userId: string): Promise<Prefs> {
         const row = await this.prisma.userPrefs.findUnique({ where: { userId } });
-        return row ? { reminders: row.reminders, notify: notifySettings(row.notify), playerView: row.playerView, timezone: row.timezone, infiniteScroll: row.infiniteScroll, gifs: row.gifs } : DEFAULTS;
+        return row ? { reminders: row.reminders, notify: notifySettings(row.notify), playerView: row.playerView, timezone: row.timezone, infiniteScroll: row.infiniteScroll, gifs: row.gifs, quinnDice: row.quinnDice } : DEFAULTS;
     }
 
     /** Notification settings for several people at once. People without a row get the defaults. */
@@ -45,6 +45,16 @@ export class PrefsService {
     async set(userId: string, { notify, ...prefs }: PrefsInput) {
         const data = { ...prefs, ...(notify && { notify: { ...notifySettings((await this.prisma.userPrefs.findUnique({ where: { userId }, select: { notify: true } }))?.notify ?? {}), ...notify } }) };
         await this.prisma.userPrefs.upsert({ where: { userId }, create: { userId, ...data }, update: data });
+    }
+
+    /** Roll with Quinn on or off. Through DiceController, which tells Dox Box first. */
+    async setQuinnDice(userId: string, on: boolean) {
+        await this.prisma.userPrefs.upsert({ where: { userId }, create: { userId, quinnDice: on }, update: { quinnDice: on } });
+    }
+
+    /** Whether they switched Roll with Quinn on */
+    async quinnDice(userId: string): Promise<boolean> {
+        return !!(await this.prisma.userPrefs.findUnique({ where: { userId }, select: { quinnDice: true } }))?.quinnDice;
     }
 
     /** Whether they've been through first-time setup. */

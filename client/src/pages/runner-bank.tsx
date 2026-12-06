@@ -40,6 +40,7 @@ const KIND_LABEL: Record<BankHistoryEntry['kind'], string> = {
     loan: 'Loan',
     repayment: 'Loan or plan payment',
     inheritance: 'Inheritance',
+    downtime: 'Downtime pay',
 };
 
 const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;

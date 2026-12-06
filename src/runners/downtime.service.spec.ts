@@ -585,6 +585,121 @@ describe('DowntimeService', () => {
         });
     });
 
+    describe('Roll with Quinn', () => {
+        // Quinn as a fake: hands out the next faces given, and remembers what it was asked
+        let faces: number[][] = [];
+        let asked: { userId: string; dice: string; description: string }[] = [];
+        let down = false;
+        const quinn = {
+            roll: async (userId: string, dice: string, description: string) => {
+                if (down) throw new Error("Quinn couldn't roll just now");
+                asked.push({ userId, dice, description });
+                const f = faces.shift() ?? [3];
+                return { dice, total: f.reduce((x, y) => x + y, 0), result: `[${f.join(', ')}]`, faces: f, posted: true };
+            },
+        };
+        const humanityOf = async (id: string) => (await prisma.runner.findUniqueOrThrow({ where: { id } })).humanity;
+        const hustle = () =>
+            prisma.downtimeActivity.create({
+                data: { name: 'Hustle', dt: 7, note: 'Hustle (Solo)', role: 'Solo', bandLow: 'Roll 1d6: 1: 100eb, 2: 200eb, 3: 200eb, 4: 100eb, 5: 0eb, 6: 1,100eb', dice: '1d6', rollUse: 'pay' },
+            });
+        const therapy = () => prisma.downtimeActivity.create({ data: { name: 'Therapy', dt: 7, note: 'Therapy', dice: '2d6', rollUse: 'humanity' } });
+        const latest = async (runnerId: string) => (await downtime.view(await prisma.runner.findUniqueOrThrow({ where: { id: runnerId } }), DEC)).recent[0];
+
+        beforeEach(() => {
+            faces = [];
+            asked = [];
+            down = false;
+            downtime = new DowntimeService(prisma, notify, emoji, { isReady: () => true } as unknown as Client, bank, undefined, quinn);
+        });
+
+        it("makes the month's crew Morale Boost roll once, in the player's name", async () => {
+            const r = await runner('a', { humanity: 30, humanityMax: 50 });
+            await downtime.run(DEC);
+            await prisma.downtimeEntry.updateMany({ where: { runnerId: r.id, kind: 'monthly' }, data: { restoreDice: '1d6' } });
+            faces = [[5]];
+            await assert.rejects(downtime.rollRestore(admin, r.id, DEC), /Only their player/);
+            const rolled = await downtime.rollRestore(a, r.id, DEC);
+            assert.equal(rolled.total, 5);
+            assert.deepEqual(asked, [{ userId: 'a', dice: '1d6', description: `${r.handle}: crew Morale Boost, Humanity back` }]);
+            assert.equal(await humanityOf(r.id), 35);
+            await assert.rejects(downtime.rollRestore(a, r.id, DEC), /already recorded: 5/);
+            await assert.rejects(downtime.restoreHumanity(a, r.id, 2, DEC), /already recorded/);
+            assert.equal(asked.length, 1);
+        });
+
+        it("lets the roll go again when Quinn can't roll, and hand entry still works", async () => {
+            const r = await runner('a', { humanity: 30, humanityMax: 50 });
+            await downtime.run(DEC);
+            await prisma.downtimeEntry.updateMany({ where: { runnerId: r.id, kind: 'monthly' }, data: { restoreDice: '1d6' } });
+            down = true;
+            await assert.rejects(downtime.rollRestore(a, r.id, DEC), /couldn't roll/);
+            down = false;
+            faces = [[2]];
+            await downtime.rollRestore(a, r.id, DEC);
+            assert.equal(await humanityOf(r.id), 32);
+        });
+
+        it('rolls the Humanity Loss for chrome going in, and rolls nothing without room', async () => {
+            const r = await runner('a', { humanity: 40, humanityBase: 40, humanityMax: 40 });
+            faces = [[4, 3]];
+            const rolled = await downtime.installCyberware(a, r.id, cyberwareInstallInput.parse({ roll: '2d6', note: 'Cyberarm' }), DEC);
+            assert.equal(rolled?.total, 7);
+            const after = await prisma.runner.findUniqueOrThrow({ where: { id: r.id } });
+            assert.deepEqual([after.humanity, after.humanityMax, after.cyberware], [33, 38, 1]);
+            const line = await prisma.humanityEntry.findFirstOrThrow({ where: { runnerId: r.id, kind: 'change' } });
+            assert.equal(line.note, 'Cyberarm: 7 Humanity Loss (rolled on 2d6 with Quinn)');
+            const full = await runner('a', { humanity: 1, humanityBase: 2, humanityMax: 0, cyberware: 1 });
+            await assert.rejects(downtime.installCyberware(a, full.id, cyberwareInstallInput.parse({ roll: '1d6' }), DEC), /no room/);
+            assert.equal(asked.length, 1);
+        });
+
+        it("rolls a hustle once for the pay at the player's rank, and banks it once", async () => {
+            const r = await runner('a', { roleRanks: { Solo: 3 } });
+            await downtime.run(DEC);
+            const act = await hustle();
+            await downtime.spend(a, r.id, { amount: 7, note: 'Hustle (Solo)', activityId: act.id }, DEC);
+            let e = await latest(r.id);
+            assert.deepEqual(e.roll, { dice: '1d6', use: 'pay', total: null, result: null, pay: null, humanity: null, banked: false });
+            faces = [[6]];
+            await downtime.rollEntry(a, r.id, e.id, DEC);
+            await assert.rejects(downtime.rollEntry(a, r.id, e.id, DEC), /Already rolled: 6/);
+            e = await latest(r.id);
+            assert.deepEqual([e.roll?.total, e.roll?.pay, e.roll?.banked], [6, 1100, false]);
+            const main = (await bank.open(a, { runnerId: r.id, name: 'Main', opening: 0 })).accounts[0].id;
+            assert.deepEqual(await downtime.bankEntry(a, r.id, e.id), { account: 'Main', amount: 1100 });
+            await assert.rejects(downtime.bankEntry(a, r.id, e.id), /Already banked/);
+            assert.equal(await bank.balance(main), 1100);
+            assert.equal((await latest(r.id)).roll?.banked, true);
+        });
+
+        it('gives therapy Humanity back up to the maximum', async () => {
+            const r = await runner('a', { humanity: 45, humanityMax: 50 });
+            await downtime.run(DEC);
+            const act = await therapy();
+            await downtime.spend(a, r.id, { amount: 7, note: 'Therapy', activityId: act.id }, DEC);
+            const e = await latest(r.id);
+            faces = [[6, 4]];
+            await downtime.rollEntry(a, r.id, e.id, DEC);
+            assert.equal(await humanityOf(r.id), 50);
+            assert.deepEqual([(await latest(r.id)).roll?.total, (await latest(r.id)).roll?.humanity], [10, 5]);
+            const line = await prisma.humanityEntry.findFirstOrThrow({ where: { runnerId: r.id, kind: 'change' } });
+            assert.deepEqual([line.amount, line.note], [5, 'Therapy: rolled 10 on 2d6 (Quinn)']);
+        });
+
+        it("won't spend on an activity they can't pick, and an activity with no dice has nothing to roll", async () => {
+            const r = await runner('a');
+            await downtime.run(DEC);
+            const netrunner = await prisma.downtimeActivity.create({ data: { name: 'Hustle', dt: 7, note: 'Hustle (Netrunner)', role: 'Netrunner', dice: '1d6', rollUse: 'pay' } });
+            await assert.rejects(downtime.spend(a, r.id, { amount: 7, note: 'Hustle', activityId: netrunner.id }, DEC), /No such activity/);
+            const rest = await prisma.downtimeActivity.create({ data: { name: 'Rest', dt: 1, note: 'Rest' } });
+            await downtime.spend(a, r.id, { amount: 1, note: 'Rest', activityId: rest.id }, DEC);
+            const e = await latest(r.id);
+            assert.equal(e.roll, undefined);
+            await assert.rejects(downtime.rollEntry(a, r.id, e.id, DEC), /Nothing to roll/);
+        });
+    });
+
     describe('month end warning', () => {
         /** Noon on 31 December in the default zone, a day before January turns over, and just before. */
         const LAST = new Date('2027-01-01T20:00:00Z').getTime() - 24 * 3_600_000;

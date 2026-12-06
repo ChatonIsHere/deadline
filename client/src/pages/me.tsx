@@ -2,7 +2,7 @@ import type { PrefsInput } from '@shared/schemas';
 import { Download, LogOut, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { isPickedZone, TimezonePicker, WeekGrid } from '@/components/availability';
-import { Avatar, Loading } from '@/components/common';
+import { Avatar, Loading, Say } from '@/components/common';
 import { logout } from '@/components/layout';
 import { ChatNotificationsCard } from '@/components/chat-notifications';
 import { NotificationsCard, Toggle } from '@/components/notifications';
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { BalancedColumns } from '@/components/balanced-columns';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { api, useAction, useChatExpressions, useCrewInvites, useMyAvailability, usePrefs, useUser } from '@/lib/api';
+import { api, useAction, useChatExpressions, useCrewInvites, useDice, useDiceAccount, useMyAvailability, usePrefs, useUser } from '@/lib/api';
 import { install, useInstallState } from '@/lib/install';
 import { setSound, useSoundSetting } from '@/lib/sound';
 import { usePhone } from '@/lib/media';
@@ -20,6 +20,37 @@ import { browserTimeZone } from '@/lib/time';
 import { useUnsavedChanges } from '@/lib/unsaved';
 import { RunnerChip } from '@/components/runner';
 import { Link } from 'react-router';
+
+/**
+ * Roll with Quinn: the board rolls for them through Quinn, the Dox Box dice bot, which posts the
+ * rolls to the table's Dox Box campaign. Only shown when the board has it set up. Switching on
+ * needs a Dox Box account with its terms accepted; this says so, with the way there.
+ */
+function DiceCard() {
+    const { data: dice } = useDice();
+    const { data: account } = useDiceAccount(!!dice?.available);
+    const toggle = useAction((on: boolean) => api('/api/dice', 'PUT', { on }), 'dice preferences saved.');
+    if (!dice?.available) return null;
+    return (
+        <Card className="space-y-3">
+            <CardTitle help="the rolls the board asks for: a crew Morale Boost, Humanity Loss for chrome going in, activities like therapy and hustles, and dice on the reference pages. Quinn rolls them in your name and posts them to the table's Dox Box campaign, if you're in it. the board tells Dox Box your Discord ID and the roll, nothing else. you can still type in what you rolled yourself.">
+                Dice
+            </CardTitle>
+            <Toggle title="Roll with Quinn" hint="the board rolls through Quinn, the Dox Box dice bot, instead of asking you to roll." on={dice.on} onChange={(on) => toggle.mutate(on)} />
+            {account && !account.accepted && (
+                <div className="flex flex-wrap items-center gap-3">
+                    <Say className="mr-auto">{account.exists ? 'accept the Dox Box terms first.' : 'you need a Dox Box account first.'}</Say>
+                    <Button asChild size="sm">
+                        <a href={account.consentUrl} target="_blank" rel="noreferrer">
+                            Open Dox Box
+                        </a>
+                    </Button>
+                </div>
+            )}
+            {dice.on && account?.accepted && account.campaign && !account.member && <Say>your rolls won't show in Discord: you're not in the table's Dox Box campaign yet.</Say>}
+        </Card>
+    );
+}
 
 export function MePage() {
     const gifsReady = !!useChatExpressions().data?.gifs;
@@ -75,6 +106,8 @@ export function MePage() {
                         />
                     </Card>
                 )}
+
+                <DiceCard />
 
                 <NotificationsCard prefs={prefs} />
 

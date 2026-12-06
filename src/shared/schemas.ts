@@ -3,6 +3,7 @@ import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, type Discount, LIFESTYLES, L
 import { HQ_PLACES, type ImprovementKey } from './hq';
 import type { ChatEmoji, ChatSticker } from './chat-text';
 import { MAX_CYBERWARE, MAX_HUMANITY, MAX_HUMANITY_LOSS } from './humanity';
+import { bandPay, DICE_NOTATION, HUMANITY_LOSS_DICE, ROLL_USES, type RollUse } from './dice';
 import { MAX_IP } from './ip';
 import { MAX_BEQUESTS, MAX_WILL_NOTE } from './will';
 import { MAX_ART } from './images';
@@ -220,7 +221,7 @@ export const livingInput = z
 export type LivingInput = z.infer<typeof livingInput>;
 
 /** Recording downtime spent, or an admin adding some. */
-export const downtimeInput = z.object({ amount: z.number().int().min(1).max(999), note: text(200) });
+export const downtimeInput = z.object({ amount: z.number().int().min(1).max(999), note: text(200), /** Spent on this activity from the list */ activityId: id.optional() });
 export type DowntimeInput = z.infer<typeof downtimeInput>;
 
 /** Setting or correcting a runner's Humanity, their starting Humanity (EMP × 10) and how many pieces of cyberware they have: the maximum is the start less 2 a piece. */
@@ -238,7 +239,13 @@ export type HumanitySetInput = z.infer<typeof humanitySetInput>;
 
 /** A piece of cyberware going in: the Humanity Loss rolled (or the fixed number) comes off Humanity, and 2 off the maximum. */
 /** A piece going in: 2 off the maximum, and any Humanity Loss rolled for it off Humanity (left out, none: the + on the card records that separately). */
-export const cyberwareInstallInput = z.object({ humanityLoss: z.number().int().min(0).max(MAX_HUMANITY_LOSS).default(0), note: z.string().trim().max(200).default(''), borg: z.boolean().default(false) });
+export const cyberwareInstallInput = z.object({
+    humanityLoss: z.number().int().min(0).max(MAX_HUMANITY_LOSS).default(0),
+    note: z.string().trim().max(200).default(''),
+    borg: z.boolean().default(false),
+    /** Roll with Quinn: the Humanity Loss dice to roll for it, in place of humanityLoss */
+    roll: z.enum(HUMANITY_LOSS_DICE).optional(),
+});
 export type CyberwareInstallInput = z.infer<typeof cyberwareInstallInput>;
 /** A piece coming out: 2 back on the maximum. */
 export const cyberwareRemoveInput = z.object({ note: z.string().trim().max(200).default(''), borg: z.boolean().default(false) });
@@ -400,6 +407,8 @@ export interface Prefs {
     timezone: string | null;
     infiniteScroll: boolean;
     gifs: boolean;
+    /** Roll with Quinn (switched through PUT /api/dice, which tells Dox Box) */
+    quinnDice: boolean;
 }
 
 /** The end of first-time setup. They need a runner first (admins can skip that). */
@@ -619,7 +628,12 @@ export const activityInput = z
         audience: z.enum(ACTIVITY_AUDIENCES).default('everyone'),
         crewIds: z.array(id).max(50).default([]),
         playerIds: z.array(z.string().min(1).max(30)).max(100).default([]),
+        /** Roll with Quinn: what it rolls ("1d6"), and what the roll does */
+        dice: z.string().trim().toLowerCase().regex(DICE_NOTATION, 'Dice like 1d6, 2d6 or 1d10+2.').nullable().default(null),
+        rollUse: z.enum(ROLL_USES).default('none'),
     })
+    .transform((a) => (a.dice ? a : { ...a, rollUse: 'none' as const }))
+    .refine((a) => a.rollUse !== 'pay' || [a.bands.low, a.bands.mid, a.bands.high].some((b) => bandPay(b)), 'Pay from the roll needs a band with the pay for each face, like 1: 200eb, 2: 0eb.')
     .refine((a) => a.audience !== 'crews' || a.crewIds.length > 0, 'Pick at least one crew.')
     .refine((a) => a.audience !== 'players' || a.playerIds.length > 0, 'Pick at least one player.');
 export type ActivityInput = z.infer<typeof activityInput>;
@@ -636,6 +650,8 @@ export interface DowntimeActivityView {
     crewIds: string[];
     playerIds: string[];
     builtIn: boolean;
+    dice: string | null;
+    rollUse: RollUse;
 }
 /** An activity a runner can pick, with what their rank in its role gives */
 export interface RunnerActivity {
@@ -651,6 +667,9 @@ export interface RunnerActivity {
     band: string | null;
     /** What it gives goes by rank in its role, and they have none set */
     needsRank: boolean;
+    /** Roll with Quinn: what it rolls, and what for */
+    dice: string | null;
+    rollUse: RollUse;
 }
 
 /** Found resources: the lifestyle (key) a runner came by for next month, or null to take it back */
@@ -670,7 +689,15 @@ export interface DowntimeStart {
     bill: { paidFrom: string | null } | null;
 }
 
-export type DowntimeEntryView = { id: string; amount: number; kind: 'monthly' | 'gig' | 'spend' | 'admin'; note: string | null; at: number };
+export type DowntimeEntryView = {
+    id: string;
+    amount: number;
+    kind: 'monthly' | 'gig' | 'spend' | 'admin';
+    note: string | null;
+    at: number;
+    /** Spent on an activity that rolls: the roll to make with Quinn, then what it came to */
+    roll?: { dice: string; use: RollUse; total: number | null; result: string | null; pay: number | null; humanity: number | null; banked: boolean };
+};
 
 /** One past month's downtime, from the runner's log: how it started, what came and went, what was left when it ended. */
 export interface DowntimeMonthView {
@@ -1138,7 +1165,7 @@ export const MAX_ACCOUNTS = 7;
 /** Runners sharing one account */
 export const MAX_HOLDERS = 10;
 
-export const BANK_ENTRY_KINDS = ['opening', 'gig', 'transferIn', 'transferOut', 'spend', 'crewDonation', 'crewWithdrawal', 'rent', 'admin', 'bills', 'loan', 'repayment', 'inheritance'] as const;
+export const BANK_ENTRY_KINDS = ['opening', 'gig', 'transferIn', 'transferOut', 'spend', 'crewDonation', 'crewWithdrawal', 'rent', 'admin', 'bills', 'loan', 'repayment', 'inheritance', 'downtime'] as const;
 export type BankEntryKind = (typeof BANK_ENTRY_KINDS)[number];
 
 const bankAmount = z.number().int().min(1).max(MAX_BANK_AMOUNT);
@@ -1769,6 +1796,14 @@ export interface GifResults {
     next: number | null;
 }
 export const giphyKeyInput = z.object({ key: z.string().trim().max(100).nullable() });
+
+/** Roll with Quinn on or off for them */
+export const diceSwitchInput = z.object({ on: z.boolean() });
+/** A roll from a reference page: dice notation and what it's for */
+export const diceRollInput = z.object({ dice: z.string().trim().toLowerCase().regex(DICE_NOTATION, 'Dice like 2d6 or 1d10.'), description: z.string().trim().max(100).default('') });
+export type DiceRollInput = z.infer<typeof diceRollInput>;
+/** The Dox Box campaign Roll with Quinn files rolls under, or null for none */
+export const quinnCampaignInput = z.object({ campaignId: z.uuid().nullable() });
 
 /** A card for a link to a runner, fixer, crew or gig in a message. What Discord's preview of the link shows. */
 export interface ChatLinkCard {

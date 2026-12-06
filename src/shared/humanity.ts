@@ -1,5 +1,5 @@
 // A runner's Humanity: what it is now, kept between 0 and their maximum (EMP × 10, less what
-// cyberware took). The board never rolls: players roll, and it records what they got.
+// cyberware took). Players roll (or Quinn rolls for them, with Roll with Quinn on), and it records what they got.
 
 /** The most a maximum can be set to. */
 export const MAX_HUMANITY = 200;
