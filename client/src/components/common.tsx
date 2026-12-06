@@ -197,6 +197,29 @@ export function Say({ children, className }: { children: ReactNode; className?: 
     );
 }
 
+/** What's wrong with a field or a form, under it (or beside its buttons). */
+export function FieldError({ children, className }: { children: ReactNode; className?: string }) {
+    if (!children) return null;
+    return (
+        <p role="alert" className={cn('text-xs text-destructive', className)}>
+            {children}
+        </p>
+    );
+}
+
+/**
+ * A card's big number (DT left, IP, Humanity 38/48) with what it is beside it on the baseline,
+ * the same size and treatment on every card.
+ */
+export function Stat({ value, label, className, valueClassName }: { value: ReactNode; label?: ReactNode; className?: string; valueClassName?: string }) {
+    return (
+        <p className={cn('flex flex-wrap items-baseline gap-x-2', className)}>
+            <span className={cn('font-display text-4xl leading-none text-primary tabular-nums', valueClassName)}>{value}</span>
+            {label && <span className="text-sm text-muted-foreground">{label}</span>}
+        </p>
+    );
+}
+
 /** A loading line, only once loading has taken a moment, so pages that load fast don't flash it. */
 export function Loading({ children, className }: { children: ReactNode; className?: string }) {
     const [late, setLate] = useState(false);

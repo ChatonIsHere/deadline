@@ -34,6 +34,9 @@ export function Toaster() {
                         "after:ml-1 after:inline-block after:h-[1em] after:w-[0.5em] after:translate-y-[0.15em] after:bg-accent after:content-[''] motion-safe:after:blink",
                     ),
                     description: '!text-muted-foreground',
+                    // Its buttons (Open, Sound on) look like the board's: outline, and the yellow one for the main one
+                    actionButton: '!cut !h-7 !rounded-none !bg-primary !px-3 !font-display !text-xs !font-semibold !tracking-wider !text-primary-foreground !uppercase hover:!bg-primary/80',
+                    cancelButton: '!cut !h-7 !rounded-none !bg-muted !px-3 !font-display !text-xs !font-semibold !tracking-wider !text-foreground !uppercase hover:!bg-muted/70',
                     error: '[--frame:var(--color-destructive)]',
                     success: '[--frame:var(--color-primary)]',
                 },

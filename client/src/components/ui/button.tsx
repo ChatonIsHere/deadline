@@ -16,7 +16,8 @@ import { cn } from '@/lib/utils';
  * bottom right.
  */
 const buttonVariants = cva(
-    'cut inline-flex h-9 cursor-pointer outline-none items-center justify-center gap-2 px-4 font-display text-sm font-semibold tracking-wider whitespace-nowrap uppercase transition-[color,background-color,box-shadow,translate] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-40',
+    // An icon in it is size-4 (size-3.5 in a small one) unless it says otherwise
+    'cut inline-flex h-9 cursor-pointer outline-none items-center justify-center gap-2 px-4 [&_svg:not([class*=size-])]:size-4 font-display text-sm font-semibold tracking-wider whitespace-nowrap uppercase transition-[color,background-color,box-shadow,translate] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-40',
     {
         variants: {
             variant: {
@@ -30,11 +31,13 @@ const buttonVariants = cva(
             },
             size: {
                 default: '',
-                sm: 'h-7 px-3 text-xs [--cut:6px]',
+                sm: 'h-7 px-3 text-xs [--cut:6px] [&_svg:not([class*=size-])]:size-3.5',
                 // Profile actions: big enough for a thumb on phones, a little over sm on wider screens.
                 // In a narrow column a long one (Downtime 12 DT · Humanity 42/48) wraps instead of spilling out
                 action: 'h-auto min-h-10 max-w-full flex-wrap gap-x-2 gap-y-0 px-4 py-1 text-sm [--cut:8px] sm:min-h-8 sm:px-3 sm:text-xs sm:[--cut:6px]',
                 icon: 'size-8 px-0 [--cut:6px]',
+                // Beside small buttons and in tight rows (a chat's tools, a list's remove)
+                'icon-sm': 'size-7 px-0 [--cut:5px] [&_svg:not([class*=size-])]:size-3.5',
             },
         },
         defaultVariants: { variant: 'default', size: 'default' },

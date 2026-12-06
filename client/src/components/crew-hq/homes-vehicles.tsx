@@ -289,7 +289,7 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
                 )}
                 <div className="flex gap-2">
                     <div className="flex-1">
-                        <Combobox id="vehicle-upgrade" value={adding} onChange={setAdding} suggestions={upgrades} maxLength={80} placeholder="e.g. Bulletproof Glass" openEmpty={false} />
+                        <Combobox id="vehicle-upgrade" value={adding} onChange={setAdding} suggestions={upgrades} maxLength={80} placeholder="e.g. Bulletproof Glass" />
                     </div>
                     <Button type="button" variant="outline" size="sm" className="mt-1" disabled={!adding.trim() || form.upgrades.length >= 20} onClick={addUpgrade}>
                         Fit

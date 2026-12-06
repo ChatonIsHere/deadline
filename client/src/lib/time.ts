@@ -17,6 +17,9 @@ export const zoneOffset = (tz: string, at = Date.now()) =>
     new Intl.DateTimeFormat('en-GB', { timeZone: tz, timeZoneName: 'shortOffset' }).formatToParts(at).find((p) => p.type === 'timeZoneName')?.value ?? '';
 
 /** "14:05" in a zone. */
+/** A day as the board writes it everywhere (06/12/2026), in their time zone. */
+export const formatDay = (ms: number, tz: string) => new Date(ms).toLocaleDateString('en-GB', { timeZone: tz });
+
 export const clock = (ms: number, tz: string) => new Date(ms).toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
 
 /** "Fri 3 Jan, 20:00" in a zone. */

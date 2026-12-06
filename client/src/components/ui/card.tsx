@@ -3,15 +3,20 @@ import type { ComponentProps, ReactNode } from 'react';
 import { Help } from '@/components/common';
 import { cn } from '@/lib/utils';
 
+/** A section's heading inside a card or page: small caps in cyan. CardTitle is the same, for a card's own title. */
+export const headingClass = 'font-display text-xs tracking-widest text-accent uppercase';
+/** A small-caps label over a value or group (like a field's Label): muted, so headings stay the cyan ones. */
+export const overlineClass = 'font-display text-xs tracking-widest text-muted-foreground uppercase';
+
 export function Card({ className, ...props }: ComponentProps<'div'>) {
     return <div className={cn('cut-frame p-5', className)} {...props} />;
 }
 
 /**
  * A card's heading. `help` adds a "?" with an explanation next to it. `private` adds a lock: only
- * the runner's player and the admins see it. `actions`, the card's buttons (its yellow main one
- * first), sit at the right-hand edge of the same row, in the same place on every card whatever
- * is under them.
+ * the runner's player and the admins see it. `actions`, the card's buttons, sit at the right-hand
+ * edge of the same row, in the same place on every card whatever is under them: the yellow main
+ * one last, against the edge, with More and the rest before it.
  */
 export function CardTitle({ className, help, private: secret, actions, ...props }: ComponentProps<'h2'> & { help?: string; private?: boolean; actions?: ReactNode }) {
     const extras = help || secret || actions;

@@ -861,7 +861,7 @@ function Spend({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccount
                         <Select id="spend-from" value={account.id} onChange={setPicked} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
                     </div>
                 )}
-                <Combobox id="spend-on" value={note} onChange={pickNote} suggestions={suggestions} maxLength={MAX_BANK_NOTE} placeholder="What on? Search the books" openEmpty={false} />
+                <Combobox id="spend-on" value={note} onChange={pickNote} suggestions={suggestions} maxLength={MAX_BANK_NOTE} placeholder="What on? Search the books" />
                 <Input type="number" min={1} max={account.balance} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Spend: amount" placeholder="eb" />
                 {short && <p className="text-xs text-destructive">{account.name} only has <Eb amount={account.balance} />.</p>}
                 <Button type="submit" variant="outline" className="w-full" disabled={!valid || save.isPending}>

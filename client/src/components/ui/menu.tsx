@@ -35,7 +35,7 @@ export function MoreMenu({ items, label = 'More', size = 'sm', className }: { it
                 <M.Content align="end" sideOffset={4} className="z-50 min-w-48 max-w-72">
                     <div className={panelClass}>
                         {shown.map((i) => (
-                            <M.Item key={i.key} disabled={i.disabled} onSelect={i.onSelect} className={cn(optionClass, 'flex-col items-start gap-0 data-disabled:opacity-40', i.danger && 'text-destructive')}>
+                            <M.Item key={i.key} disabled={i.disabled} onSelect={i.onSelect} className={cn(optionClass, 'flex-col items-start gap-0 data-disabled:opacity-40', i.danger && 'text-destructive data-highlighted:bg-destructive data-highlighted:text-destructive-foreground!')}>
                                 <span>{i.label}</span>
                                 {i.hint && <span className="text-xs text-muted-foreground normal-case group-data-highlighted:text-primary-foreground/70">{i.hint}</span>}
                             </M.Item>

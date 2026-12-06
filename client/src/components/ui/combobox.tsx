@@ -2,6 +2,7 @@ import { Popover } from 'radix-ui';
 import { type KeyboardEvent, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { optionClass, panelClass } from '@/components/ui/select';
+import { MIN_SEARCH } from '@/components/ui/tag-input';
 import { searchable as plain } from '@/lib/utils';
 
 export interface Suggestion {
@@ -12,15 +13,15 @@ export interface Suggestion {
 
 const MAX_SHOWN = 8;
 
-
 /**
  * Filters suggestions by what's typed: every word of it, in any order ("pistol ap" finds
  * "Heavy Pistol (Armor-Piercing)"). Names starting with it come first, then names with a word
- * starting with it, then the rest, then those it only matched by hint.
+ * starting with it, then the rest, then those it only matched by hint. Nothing until
+ * MIN_SEARCH characters are typed, like every picker on the board.
  */
 function match(suggestions: Suggestion[], typed: string): Suggestion[] {
     const q = plain(typed);
-    if (!q) return suggestions.slice(0, MAX_SHOWN);
+    if (q.length < MIN_SEARCH) return [];
     const words = q.split(' ');
     const ranked: { s: Suggestion; rank: number }[] = [];
     for (const s of suggestions) {
@@ -48,7 +49,6 @@ export function Combobox({
     suggestions,
     maxLength,
     placeholder,
-    openEmpty = true,
 }: {
     id: string;
     value: string;
@@ -56,13 +56,11 @@ export function Combobox({
     suggestions: Suggestion[];
     maxLength?: number;
     placeholder?: string;
-    /** Whether the list shows before anything is typed */
-    openEmpty?: boolean;
 }) {
     const [open, setOpen] = useState(false);
     const [active, setActive] = useState(0);
 
-    const matches = openEmpty || value.trim() ? match(suggestions, value) : [];
+    const matches = match(suggestions, value);
     const exact = matches.length === 1 && matches[0].value.toLowerCase() === value.trim().toLowerCase();
     const show = open && matches.length > 0 && !exact;
 

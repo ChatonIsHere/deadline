@@ -205,7 +205,7 @@ function ItemFields({
             <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
                 <div>
                     <Label htmlFor={`${idPrefix}-name`}>Item</Label>
-                    <Combobox id={`${idPrefix}-name`} value={name} onChange={(name) => onChange({ name })} suggestions={suggestions} maxLength={80} placeholder="e.g. Heavy Pistol" openEmpty={false} />
+                    <Combobox id={`${idPrefix}-name`} value={name} onChange={(name) => onChange({ name })} suggestions={suggestions} maxLength={80} placeholder="e.g. Heavy Pistol" />
                 </div>
                 <div>
                     <Label htmlFor={`${idPrefix}-quantity`}>How many</Label>

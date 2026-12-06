@@ -18,6 +18,9 @@
 @theme {
     /* Where the card lists have room for another column at their usual card size */
     --breakpoint-3xl: 110rem;
+    /* The smallest text: tags and counters (NEW, unread). Everything else is text-xs and up. */
+    --text-2xs: 0.625rem;
+    --text-2xs--line-height: 1rem;
     --color-background: #0a0a12;
     --color-foreground: #e6e6f0;
     --color-card: #11111c;
@@ -353,20 +356,20 @@
     :is(.grid, [class*='space-y-']) > :nth-child(4) { --d: 105ms; }
     :is(.grid, [class*='space-y-']) > :nth-child(5) { --d: 140ms; }
     :is(.grid, [class*='space-y-']) > :nth-child(6) { --d: 175ms; }
-    :is(.grid, [class*='space-y-']) > :nth-child(7) { --d: 210ms; }
-    :is(.grid, [class*='space-y-']) > :nth-child(n + 8) { --d: 245ms; }
+    :is(.grid, [class*='space-y-']) > :nth-child(n + 7) { --d: 175ms; }
 
     /* Not notifications: Sonner measures their height as they appear, and a squashed frame
        measured as nothing, which piled them on top of each other. They slide in instead. */
     /* .enter: anything else that should open like a panel, such as a form's save button */
-    .cut-frame:not([data-sonner-toast]),
-    .enter {
-        animation: power-on 240ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    /* Not buttons, or menus, lists and popovers (anything Radix places): those are there the
+       moment they're asked for, so a menu can be read and picked from straight away */
+    :is(.cut-frame:not([data-sonner-toast]), .enter):not(button, [data-radix-popper-content-wrapper] *) {
+        animation: power-on 200ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
         animation-delay: var(--d, 0ms);
     }
-    .cut-frame > * {
-        animation: fade-in 150ms ease-out backwards;
-        animation-delay: calc(var(--d, 0ms) + 170ms);
+    .cut-frame:not(button, [data-radix-popper-content-wrapper] *) > * {
+        animation: fade-in 120ms ease-out backwards;
+        animation-delay: calc(var(--d, 0ms) + 110ms);
     }
 
     :is(h1, h2, h3, label) {
