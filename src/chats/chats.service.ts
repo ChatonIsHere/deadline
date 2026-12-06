@@ -949,11 +949,12 @@ export class ChatsService {
             this.prisma.$queryRaw<
                 { chat_id: string; handle: string; ooc_by: string | null; gif: boolean; body: string; stickers: Prisma.JsonValue; cards: Prisma.JsonValue; money: Prisma.JsonValue | null; deleted_at: Date | null; created_at: Date; images: number; amount: number | null; note: string | null }[]
             >`
-                SELECT DISTINCT ON (m.chat_id) m.chat_id, COALESCE(r.handle, ${DEADLINE_SENDER.handle}) || CASE WHEN m.ooc THEN ' (OOC)' ELSE '' END AS handle, CASE WHEN m.ooc AND m.runner_id IS NOT NULL THEN m.sent_by END AS ooc_by, m.gif IS NOT NULL AS gif, m.body, m.stickers, m.cards, m.money, m.deleted_at, m.created_at, t.amount, t.note,
+                SELECT m.chat_id, COALESCE(r.handle, ${DEADLINE_SENDER.handle}) || CASE WHEN m.ooc THEN ' (OOC)' ELSE '' END AS handle, CASE WHEN m.ooc AND m.runner_id IS NOT NULL THEN m.sent_by END AS ooc_by, m.gif IS NOT NULL AS gif, m.body, m.stickers, m.cards, m.money, m.deleted_at, m.created_at, t.amount, t.note,
                     (SELECT count(*)::int FROM chat_message_images i WHERE i.message_id = m.id) AS images
-                FROM chat_messages m LEFT JOIN runners r ON r.id = m.runner_id LEFT JOIN bank_transfers t ON t.chat_message_id = m.id
-                WHERE m.chat_id = ANY(${ids}::uuid[])
-                ORDER BY m.chat_id, m.created_at DESC, m.id DESC`,
+                FROM unnest(${ids}::uuid[]) AS c(id)
+                -- Each chat's newest message alone, off the (chat_id, created_at) index, rather than sorting every message of every chat
+                CROSS JOIN LATERAL (SELECT * FROM chat_messages x WHERE x.chat_id = c.id ORDER BY x.created_at DESC, x.id DESC LIMIT 1) m
+                LEFT JOIN runners r ON r.id = m.runner_id LEFT JOIN bank_transfers t ON t.chat_message_id = m.id`,
             this.prisma.$queryRaw<{ chat_id: string; count: number }[]>`
                 SELECT m.chat_id, count(*)::int AS count
                 FROM chat_messages m LEFT JOIN chat_reads r ON r.chat_id = m.chat_id AND r.user_id = ${user.id}

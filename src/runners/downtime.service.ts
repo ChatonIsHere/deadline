@@ -50,6 +50,9 @@ const entryView = (e: DowntimeEntry): DowntimeEntryView => {
 /** An entry's activity roll, as stored */
 const entryRoll = (value: DowntimeEntry['roll']): EntryRoll | null => (value && typeof value === 'object' && !Array.isArray(value) && typeof (value as { dice?: unknown }).dice === 'string' ? (value as unknown as EntryRoll) : null);
 
+/** What the DT and Humanity panels both need, worked out once for a runner's profile */
+type PanelContext = { month: string; perks: RunnerPerks };
+
 /**
  * Downtime: what characters earn from where and how they live, on completing a gig and at the
  * start of each month, and what they've spent. A month's balance is just its entries added up,
@@ -291,15 +294,36 @@ export class DowntimeService {
         return earned;
     }
 
+    /**
+     * Both private panels on a runner's profile (DT and Humanity), sharing what they both need
+     * (their month, their crew's perks). Only call for their player or an admin.
+     */
+    async panels(r: Runner, now = Date.now()): Promise<{ downtime: DowntimeView; humanity: HumanityView }> {
+        const shared = await this.panelContext(r, now);
+        const [downtime, humanity] = await Promise.all([this.view(r, now, shared), this.humanityView(r, now, shared)]);
+        return { downtime, humanity };
+    }
+
+    /** What both panels need: the runner's DT month and their crew's perks. */
+    private async panelContext(r: Runner, now: number): Promise<PanelContext> {
+        const [month, perks] = await Promise.all([this.period(this.prisma, r.ownerId!, now), perksOf(this.prisma, [r])]);
+        return { month, perks: perksFor(perks, r.id) };
+    }
+
     /** The private panel on a runner's profile. Only call for their player or an admin. */
-    async view(r: Runner, now = Date.now()): Promise<DowntimeView> {
-        const month = await this.period(this.prisma, r.ownerId!, now);
-        const entries = await this.prisma.downtimeEntry.findMany({ where: { runnerId: r.id, month }, orderBy: { createdAt: 'desc' } });
+    async view(r: Runner, now = Date.now(), shared?: PanelContext): Promise<DowntimeView> {
+        const { month, perks } = shared ?? (await this.panelContext(r, now));
+        const [entries, discounts, past, owed, recent, activities] = await Promise.all([
+            this.prisma.downtimeEntry.findMany({ where: { runnerId: r.id, month }, orderBy: { createdAt: 'desc' } }),
+            this.discountsOf(this.prisma, [r]),
+            this.prisma.downtimeEntry.groupBy({ by: ['month'], where: { runnerId: r.id, month: { lt: month } }, orderBy: { month: 'desc' } }),
+            owedBills(this.prisma, r.id),
+            this.prisma.downtimeEntry.findMany({ where: { runnerId: r.id }, orderBy: { createdAt: 'desc' }, take: RECENT_ENTRIES }),
+            activitiesFor(this.prisma, r),
+        ]);
         const monthly = entries.find((e) => e.kind === 'monthly');
-        const perks = perksFor(await perksOf(this.prisma, [r]), r.id);
         const choice = choiceOf(r, perks.crewHome);
-        const discount = (await this.discountsOf(this.prisma, [r])).get(r.id) ?? NO_DISCOUNT;
-        const past = await this.prisma.downtimeEntry.groupBy({ by: ['month'], where: { runnerId: r.id, month: { lt: month } }, orderBy: { month: 'desc' } });
+        const discount = discounts.get(r.id) ?? NO_DISCOUNT;
         return {
             month,
             ...choice,
@@ -311,12 +335,12 @@ export class DowntimeService {
             morale: perks.morale !== null,
             balance: entries.reduce((sum, e) => sum + e.amount, 0),
             thisMonth: await this.start(monthly),
-            owed: await owedBills(this.prisma, r.id),
+            owed,
             canSkip: !!monthly?.skippable && !entries.some((e) => e.kind === 'spend'),
             entries: entries.map(entryView),
-            recent: (await this.prisma.downtimeEntry.findMany({ where: { runnerId: r.id }, orderBy: { createdAt: 'desc' }, take: RECENT_ENTRIES })).map((e) => ({ ...entryView(e), month: e.month })),
+            recent: recent.map((e) => ({ ...entryView(e), month: e.month })),
             pastMonths: past.map((p) => p.month),
-            activities: await activitiesFor(this.prisma, r),
+            activities,
         };
     }
 
@@ -451,12 +475,15 @@ export class DowntimeService {
     // Humanity: their player sets it and records changes; living moves it each month
 
     /** Their Humanity panel. Only call for their player or an admin. */
-    async humanityView(r: Runner, now = Date.now()): Promise<HumanityView> {
-        const month = await this.period(this.prisma, r.ownerId!, now);
-        const monthly = await this.prisma.downtimeEntry.findFirst({ where: { runnerId: r.id, month, kind: 'monthly' } });
-        // The latest three; the rest are in the history (humanityHistory)
-        const entries = await this.prisma.humanityEntry.findMany({ where: { runnerId: r.id, kind: { not: 'cyberware' } }, orderBy: { createdAt: 'desc' }, take: 4 });
-        const choice = choiceOf(r, perksFor(await perksOf(this.prisma, [r]), r.id).crewHome);
+    async humanityView(r: Runner, now = Date.now(), shared?: PanelContext): Promise<HumanityView> {
+        const { month, perks } = shared ?? (await this.panelContext(r, now));
+        const [monthly, entries, applied] = await Promise.all([
+            this.prisma.downtimeEntry.findFirst({ where: { runnerId: r.id, month, kind: 'monthly' } }),
+            // The latest three; the rest are in the history (humanityHistory)
+            this.prisma.humanityEntry.findMany({ where: { runnerId: r.id, kind: { not: 'cyberware' } }, orderBy: { createdAt: 'desc' }, take: 4 }),
+            this.prisma.humanityEntry.count({ where: { runnerId: r.id, month, kind: 'monthly' } }),
+        ]);
+        const choice = choiceOf(r, perks.crewHome);
         const dice = monthly?.restoreDice ?? null;
         return {
             current: r.humanity,
@@ -468,7 +495,7 @@ export class DowntimeService {
             monthly: totals(choice).humanity,
             restore: dice && monthly?.restore === null ? { dice, max: restoreMax(dice) } : null,
             restored: monthly?.restore ?? null,
-            pending: r.humanity !== null && monthly && !monthly.note && monthly.humanity && !(await this.prisma.humanityEntry.count({ where: { runnerId: r.id, month, kind: 'monthly' } })) ? monthly.humanity : null,
+            pending: r.humanity !== null && monthly && !monthly.note && monthly.humanity && !applied ? monthly.humanity : null,
             entries: entries.slice(0, 3).map(humanityEntryView),
             more: entries.length > 3,
         };

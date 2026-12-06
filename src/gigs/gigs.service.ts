@@ -33,18 +33,36 @@ const confirmedNow = () => ({ state: 'confirmed' as const, confirmedAt: new Date
 /** A slot's fields once its runner is gone. */
 const emptied = { userId: null, runnerId: null, state: 'interested' as const, askedAt: null, nudged: false, confirmedAt: null };
 
+/** A runner's fields a card needs (toCard), so a list of gigs doesn't carry whole runner rows. */
+export const CARD_SELECT = {
+    id: true,
+    slug: true,
+    handle: true,
+    role: true,
+    extraRoles: true,
+    roleOrder: true,
+    roleRanks: true,
+    imageId: true,
+    tagline: true,
+    ownerId: true,
+    status: true,
+} as const satisfies Prisma.RunnerSelect;
+type CardRunner = Pick<Runner, keyof typeof CARD_SELECT>;
+
 /** Everything a gig's view needs, in one query. */
 const GIG_INCLUDE = {
     objectives: { orderBy: { position: 'asc' } },
-    slots: { include: { crew: true, runner: true }, orderBy: { position: 'asc' } },
-    reserves: { include: { runner: true }, orderBy: { joinedAt: 'asc' } },
-    rewards: { include: { runner: true } },
-    crewHq: { include: { crew: true }, orderBy: { createdAt: 'asc' } },
-    fixerRunner: true,
+    slots: { include: { crew: { select: { id: true, name: true } }, runner: { select: CARD_SELECT } }, orderBy: { position: 'asc' } },
+    reserves: { include: { runner: { select: CARD_SELECT } }, orderBy: { joinedAt: 'asc' } },
+    rewards: { include: { runner: { select: CARD_SELECT } } },
+    crewHq: { include: { crew: { select: { id: true, slug: true, name: true, imageId: true } } }, orderBy: { createdAt: 'asc' } },
+    fixerRunner: { select: { handle: true, fixerAlias: true, imageId: true, ownerId: true, fixerCut: true } },
 } as const satisfies Prisma.GigInclude;
 type GigRow = Prisma.GigGetPayload<{ include: typeof GIG_INCLUDE }>;
+/** A viewer's ratings of gigs' fixers, by gig, fetched once for a list */
+type Ratings = Map<string, { stars: number; comment: string | null }>;
 
-export const toCard = (r: Runner): RunnerCard => ({
+export const toCard = (r: CardRunner): RunnerCard => ({
     id: r.id,
     slug: r.slug,
     handle: r.handle,
@@ -87,7 +105,8 @@ export class GigsService {
     async list(user: Me): Promise<GigView[]> {
         const rows = await this.prisma.gig.findMany({ include: GIG_INCLUDE, orderBy: { createdAt: 'desc' } });
         const visible = rows.filter((g) => canSeeGig(user, g));
-        return Promise.all(visible.map((g) => this.toView(g, user)));
+        const ratings = await this.ratingsOf(user.id, visible);
+        return Promise.all(visible.map((g) => this.toView(g, user, ratings)));
     }
 
     /**
@@ -731,7 +750,8 @@ export class GigsService {
             where: { status: { in: ACTIVE }, OR: [{ slots: { some: { userId } } }, { reserves: { some: { userId } } }] },
             include: GIG_INCLUDE,
         });
-        const views = await Promise.all(rows.map((g) => this.toView(g, userId)));
+        const ratings = await this.ratingsOf(userId, rows);
+        const views = await Promise.all(rows.map((g) => this.toView(g, userId, ratings)));
         return views.sort((a, b) => (a.sessionAt ?? Infinity) - (b.sessionAt ?? Infinity));
     }
 
@@ -937,11 +957,20 @@ export class GigsService {
         return confirmDeadline(slot.askedAt.getTime(), sessionAt.getTime(), this.settings.get().confirmHours);
     }
 
-    private async toView(gig: GigRow, viewer?: Me | string): Promise<GigView> {
+    /** The viewer's fixer ratings for these gigs, in one query instead of one a gig. */
+    private async ratingsOf(userId: string, gigs: Pick<GigRow, 'id'>[]): Promise<Ratings> {
+        const ids = gigs.map((g) => g.id);
+        if (!ids.length) return new Map();
+        const rows = await this.prisma.fixerRating.findMany({ where: { userId, gigId: { in: ids } }, select: { gigId: true, stars: true, comment: true } });
+        return new Map(rows.map((r) => [r.gigId, { stars: r.stars, comment: r.comment }]));
+    }
+
+    /** `ratings`: the viewer's, fetched once for a list; left out, this looks theirs up. */
+    private async toView(gig: GigRow, viewer?: Me | string, ratings?: Ratings): Promise<GigView> {
         const userId = typeof viewer === 'string' ? viewer : viewer?.id;
         const insider = typeof viewer === 'object' && (viewer.isAdmin || viewer.id === gig.createdBy || viewer.id === gig.fixerId);
         const revealed = objectivesRevealed(gig.status);
-        const rating = userId ? await this.prisma.fixerRating.findUnique({ where: { gigId_userId: { gigId: gig.id, userId } } }) : null;
+        const rating = !userId ? null : ratings ? (ratings.get(gig.id) ?? null) : await this.prisma.fixerRating.findUnique({ where: { gigId_userId: { gigId: gig.id, userId } } });
         const done = gig.status === 'completed';
         const fixer = gig.fixerRunner;
 

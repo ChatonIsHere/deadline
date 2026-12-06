@@ -101,13 +101,20 @@ export class RunnersService {
         const link = (g: Gig): GigLink => ({ id: g.id, ref: gigRef(g), name: g.name, status: g.status, sessionAt: g.sessionAt?.getTime() ?? null, imageId: g.imageId });
         const newest = { createdAt: 'desc' } as const;
 
-        const [ran, fixed, memberOf, ratings] = await Promise.all([
+        const isFixer = this.isFixer(r);
+        const mine = !!r.ownerId && this.canManage(user, r);
+        // Everything at once: the database is on another host, so each wait costs a round trip
+        const [ran, fixed, memberOf, ratings, artIds, reviews, panels, ip, will] = await Promise.all([
             this.prisma.gig.findMany({ where: { slots: { some: { runnerId: id } } }, orderBy: newest }),
             this.prisma.gig.findMany({ where: { fixerRunnerId: id }, orderBy: newest }),
             this.prisma.crewMember.findMany({ where: { runnerId: id }, include: { crew: { select: { id: true, slug: true, name: true, imageId: true } } }, orderBy: { crew: { name: 'asc' } } }),
             this.ratings([id]),
+            this.photoIds(id),
+            isFixer ? this.reviews(id) : [],
+            mine ? this.downtime.panels(r) : null,
+            mine ? ipView(this.prisma, r) : null,
+            r.status === 'dead' ? publicWill(this.prisma, id) : null,
         ]);
-        const isFixer = this.isFixer(r);
 
         return {
             ...this.summary(r),
@@ -116,17 +123,17 @@ export class RunnersService {
             specialties: r.specialties,
             contact: r.contact,
             bio: r.bio,
-            artIds: await this.photoIds(id),
+            artIds,
             obituary: r.status === 'dead' ? r.obituary : null,
             crews: memberOf.map((m) => ({ ...m.crew, rank: m.rank })),
             gigs: ran.filter(visible).map(link),
             fixerGigs: fixed.filter(visible).map(link),
             rating: ratings.get(id) ?? { average: null, count: 0 },
-            reviews: isFixer ? await this.reviews(id) : [],
-            downtime: r.ownerId && this.canManage(user, r) ? await this.downtime.view(r) : null,
-            humanity: r.ownerId && this.canManage(user, r) ? await this.downtime.humanityView(r) : null,
-            ip: r.ownerId && this.canManage(user, r) ? await ipView(this.prisma, r) : null,
-            will: r.status === 'dead' ? await publicWill(this.prisma, id) : null,
+            reviews,
+            downtime: panels?.downtime ?? null,
+            humanity: panels?.humanity ?? null,
+            ip,
+            will,
             fixerCut: user.isAdmin && r.ownerId && isFixer ? (r.fixerCut ?? DEFAULT_FIXER_CUT) : null,
         };
     }
