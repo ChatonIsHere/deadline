@@ -27,14 +27,14 @@ function Row({ number, contents, dv, bad, tone = 'floor' }: { number: string; co
     return (
         <div className={cn('grid grid-cols-[3.5rem_minmax(0,1fr)_3rem] gap-1', bad && 'outline-2 outline-offset-2 outline-destructive')}>
             <div className={cn('cut grid place-items-center py-2 font-display text-sm [--cut:6px]', tone === 'zero' ? 'bg-accent text-accent-foreground' : 'bg-primary text-primary-foreground')}>
-                <span className="text-[0.6rem] tracking-widest uppercase opacity-80">Floor</span>
+                <span className="text-2xs tracking-widest uppercase opacity-80">Floor</span>
                 <span className="text-lg leading-none">{number}</span>
             </div>
             <div className="cut-frame flex min-h-14 flex-col justify-center px-3 py-1.5 text-sm [--cut:6px]">{contents}</div>
             <div className="cut grid place-items-center bg-muted font-display [--cut:6px]">
                 {dv !== null ? (
                     <>
-                        <span className="text-[0.6rem] tracking-widest text-muted-foreground uppercase">DV</span>
+                        <span className="text-2xs tracking-widest text-muted-foreground uppercase">DV</span>
                         <span className="leading-none text-primary">{dv}</span>
                     </>
                 ) : (

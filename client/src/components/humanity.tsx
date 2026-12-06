@@ -9,12 +9,13 @@ import { toast } from 'sonner';
 import { Help, Say } from '@/components/common';
 import { Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Card, CardTitle, headingClass } from '@/components/ui/card';
+import { MoreMenu } from '@/components/ui/menu';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label, stepButtonClass } from '@/components/ui/input';
 import { optionClass, panelClass } from '@/components/ui/select';
 import { api, useAction, useHumanityHistory, useQuinnOn, useUser } from '@/lib/api';
-import { useTimeZone } from '@/lib/time';
+import { formatDay, useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
 /** The card's thirds: a number row and a label row of the same heights in each */
@@ -47,6 +48,8 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
                 actions={
                     tracked && (
                         <>
+                            {/* The whole history under More, as on Downtime; Edit, then the main thing (recording a change) at the edge */}
+                            {h.more && <MoreMenu items={[{ key: 'log', label: 'History', hint: 'every change, newest first', onSelect: () => setPanel('log') }]} />}
                             <Button variant="outline" size="sm" onClick={() => setPanel('correct')}>
                                 Edit
                             </Button>
@@ -56,7 +59,7 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
                         </>
                     )
                 }
-                help="only you and the admins can see this. set it up once from the character sheet: original Humanity, cyberware (and borgware, if they have any) and Humanity now. living and lifestyle change it at noon on the 1st, your time, never past the maximum (original Humanity, less 2 for each piece of cyberware and 4 for each of borgware). EMP is a tenth of Humanity now. you roll and record what you got, or switch on Roll with Quinn on the Me page and Quinn rolls for you.">
+                help="set it up once from the character sheet: original Humanity, cyberware (and borgware, if they have any) and Humanity now. living and lifestyle change it at noon on the 1st, your time, never past the maximum (original Humanity, less 2 for each piece of cyberware and 4 for each of borgware). EMP is a tenth of Humanity now. you roll and record what you got, or switch on Roll with Quinn on the Me page and Quinn rolls for you.">
                 Humanity
             </CardTitle>
 
@@ -68,31 +71,29 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
                 // Columns of one width, so the numbers are evenly spaced. Four in a narrow card don't fit:
                 // two by two until the card has room for a row
                 <div className="@container">
-                <div className={cn('grid py-2 text-center', h.borgwareOn ? 'grid-cols-2 gap-y-4 @md:grid-cols-4 @md:gap-y-0' : 'grid-cols-3')}>
-                    <div className={third}>
-                        <span className={cn(bigNumber, 'text-primary')}>{h.current}</span>
-                        <span className={underNumber}>out of {h.max}</span>
+                    <div className={cn('grid py-2 text-center', h.borgwareOn ? 'grid-cols-2 gap-y-4 @md:grid-cols-4 @md:gap-y-0' : 'grid-cols-3')}>
+                        <div className={third}>
+                            <span className={cn(bigNumber, 'text-primary')}>{h.current}</span>
+                            <span className={underNumber}>out of {h.max}</span>
+                        </div>
+                        <CyberwareCounter runnerId={runner.id} h={h} canRoll={canRoll} />
+                        {h.borgwareOn && <CyberwareCounter runnerId={runner.id} h={h} borg canRoll={canRoll} />}
+                        <div className={third}>
+                            <span className={bigNumber}>{empFromHumanity(h.current!)}</span>
+                            <span className={underNumber}>EMP</span>
+                        </div>
                     </div>
-                    <CyberwareCounter runnerId={runner.id} h={h} canRoll={canRoll} />
-                    {h.borgwareOn && <CyberwareCounter runnerId={runner.id} h={h} borg canRoll={canRoll} />}
-                    <div className={third}>
-                        <span className={bigNumber}>{empFromHumanity(h.current!)}</span>
-                        <span className={cn(underNumber, 'tracking-wider uppercase')}>EMP</span>
-                    </div>
-                </div>
                 </div>
             )}
             <Dialog open={panel === 'correct'} onOpenChange={(open) => setPanel(open ? 'correct' : null)}>
-                <DialogContent className="max-w-2xl">
-                    <DialogTitle>Edit Humanity</DialogTitle>
-                    <DialogDescription className="text-sm">from the character sheet: original Humanity, cyberware (and borgware) with Humanity Loss, and Humanity now.</DialogDescription>
+                <DialogContent className="max-w-2xl" aria-describedby={undefined}>
+                    <DialogTitle help="from the character sheet: original Humanity, cyberware (and borgware) with Humanity Loss, and Humanity now.">Edit Humanity</DialogTitle>
                     <div className="mt-4">{panel === 'correct' && <HumanityForm url={url} h={h} button="Save" onDone={() => setPanel(null)} />}</div>
                 </DialogContent>
             </Dialog>
             <Dialog open={panel === 'change'} onOpenChange={(open) => setPanel(open ? 'change' : null)}>
-                <DialogContent>
-                    <DialogTitle>Record a Humanity change</DialogTitle>
-                    <DialogDescription className="text-sm">negative for a loss (trauma, a new piece of cyberware's Humanity Loss), positive for a gain (therapy).</DialogDescription>
+                <DialogContent aria-describedby={undefined}>
+                    <DialogTitle help="negative for a loss (trauma, a new piece of cyberware's Humanity Loss), positive for a gain (therapy).">Record a Humanity change</DialogTitle>
                     <div className="mt-4">{panel === 'change' && <ChangeForm url={url} current={h.current ?? 0} max={h.max ?? 0} onDone={() => setPanel(null)} />}</div>
                 </DialogContent>
             </Dialog>
@@ -104,21 +105,13 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
             {/* The latest three; the whole history in a window */}
             {h.entries.length > 0 && (
                 <section className="space-y-2 border-t border-border pt-3">
-                    <div className="flex items-center gap-2">
-                        <h3 className="mr-auto font-display text-xs tracking-widest text-accent uppercase">Latest</h3>
-                        {h.more && (
-                            <Button variant="outline" size="sm" onClick={() => setPanel('log')}>
-                                History
-                            </Button>
-                        )}
-                    </div>
+                    <h3 className={headingClass}>Latest</h3>
                     <EntryList entries={h.entries} />
                 </section>
             )}
             <Dialog open={panel === 'log'} onOpenChange={(open) => setPanel(open ? 'log' : null)}>
-                <DialogContent className="max-w-2xl">
-                    <DialogTitle>Humanity history</DialogTitle>
-                    <DialogDescription className="text-sm">every change, newest first.</DialogDescription>
+                <DialogContent className="max-w-2xl" aria-describedby={undefined}>
+                    <DialogTitle help="every change, newest first.">Humanity history</DialogTitle>
                     <div className="mt-4">{panel === 'log' && <History runnerId={runner.id} />}</div>
                 </DialogContent>
             </Dialog>
@@ -137,7 +130,7 @@ function EntryList({ entries }: { entries: HumanityView['entries'] }) {
                     <span className="min-w-0 flex-1">
                         <span className="break-words">{e.note ?? KIND_LABEL[e.kind]}</span>
                         <span className="block text-xs text-muted-foreground">
-                            {KIND_LABEL[e.kind]} · {new Date(e.at).toLocaleDateString('en-GB', { timeZone: tz })}
+                            {KIND_LABEL[e.kind]} · {formatDay(e.at, tz)}
                         </span>
                     </span>
                 </li>
@@ -371,16 +364,20 @@ function RestoreForm({ url, dice, max, canRoll }: { url: string; dice: string; m
     return (
         // Blue: waiting on them
         <form onSubmit={submit} className="cut-frame space-y-2 px-4 py-3 [--cut:8px] [--frame:var(--color-accent)]">
-            <p className="text-sm">
-                <span className="font-display tracking-wider text-accent uppercase">Crew Morale Boost</span> · {canRoll ? `roll ${dice} with Quinn, or record what you rolled.` : `roll ${dice} and record what you got.`} It restores that much Humanity, up to your maximum.
-            </p>
-            <div className="flex gap-2">
-                <Input className="w-32" type="number" inputMode="numeric" min={1} max={max} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={`What ${dice} came to`} placeholder={`1–${max}`} />
-                <Button type="submit" variant={canRoll ? 'outline' : 'accent'} className="mt-0.5" disabled={!valid || save.isPending}>
+            <div className="flex items-center gap-2">
+                <h3 className={headingClass}>Crew Morale Boost</h3>
+                <Help>it restores what it rolls in Humanity, up to your maximum.</Help>
+            </div>
+            <p className="text-sm">{canRoll ? `roll ${dice} with Quinn, or record what you rolled.` : `roll ${dice} and record what you got.`}</p>
+            {/* Wraps in a narrow column rather than squeezing the box under the buttons */}
+            <div className="flex flex-wrap gap-2">
+                <Input className="w-32 shrink-0" type="number" inputMode="numeric" min={1} max={max} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={`What ${dice} came to`} placeholder={`1–${max}`} />
+                <Button type="submit" variant={canRoll ? 'outline' : 'accent'} disabled={!valid || save.isPending}>
                     Record
                 </Button>
+                {/* Answering what's waiting on them (accent), at the edge; the card's yellow is Record a change */}
                 {canRoll && (
-                    <Button type="button" className="mt-0.5 ml-auto" disabled={roll.isPending || save.isPending} onClick={() => roll.mutate()}>
+                    <Button type="button" variant="accent" className="ml-auto" disabled={roll.isPending || save.isPending} onClick={() => roll.mutate()}>
                         Roll with Quinn
                     </Button>
                 )}

@@ -36,7 +36,7 @@ const byRatingThenActivity = (a: FixerSummary, b: FixerSummary) =>
 export function FixersPage() {
     const { data, isPending } = useFixers();
     const phone = usePhone();
-    if (isPending) return <Loading>pinging contacts...</Loading>;
+    if (isPending) return <Loading>pulling records...</Loading>;
     const fixers = data && [...data].sort(byRatingThenActivity);
     if (!fixers?.length) return <Say>no fixers yet. a runner with the Fixer role shows here once their player has the Discord fixer role.</Say>;
 

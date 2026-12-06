@@ -34,8 +34,8 @@ const howOptions = [
 const KIND_NAMES: Record<NetItemKind, string> = { node: 'Control Node', file: 'File', password: 'Password', ice: 'Black ICE', demon: 'Demon' };
 
 /** Craft or Buy, or just Buy when nothing can be crafted (a crew HQ's initial setup). */
-function HowField({ how, buyOnly, onChange }: { how: 'buy' | 'craft'; buyOnly: boolean; onChange: (how: 'buy' | 'craft') => void }) {
-    if (!buyOnly) return <Select value={how} onChange={(v) => onChange(v as 'buy' | 'craft')} options={howOptions} />;
+function HowField({ id, how, buyOnly, onChange }: { id?: string; how: 'buy' | 'craft'; buyOnly: boolean; onChange: (how: 'buy' | 'craft') => void }) {
+    if (!buyOnly) return <Select id={id} value={how} onChange={(v) => onChange(v as 'buy' | 'craft')} options={howOptions} />;
     return how === 'buy' ? (
         <span className="text-sm text-muted-foreground">Buy</span>
     ) : (
@@ -105,16 +105,19 @@ export function NetEditor({
                                 <Input id="net-floor0" value={design.floor0.node} maxLength={60} onChange={(e) => edit((d) => void (d.floor0!.node = e.target.value))} placeholder="What it controls" />
                             </div>
                             <div>
-                                <Label help={`${eb(DRIVE_ICE_PRICE)} each. 1, 2 or 3 copies set the breach DV to 6, 8 or 10.`}>Drive-ICE</Label>
+                                <Label htmlFor="net-floor0-ice" help={`${eb(DRIVE_ICE_PRICE)} each. 1, 2 or 3 copies set the breach DV to 6, 8 or 10.`}>
+                                    Drive-ICE
+                                </Label>
                                 <Select
+                                    id="net-floor0-ice"
                                     value={String(design.floor0.driveIce)}
                                     onChange={(v) => edit((d) => void (d.floor0!.driveIce = Number(v)))}
                                     options={Array.from({ length: DRIVE_ICE_MAX + 1 }, (_, n) => ({ value: String(n), label: n ? `×${n}` : 'None', hint: n ? `DV${driveIceDv(n)}` : undefined }))}
                                 />
                             </div>
                             <div>
-                                <Label>How</Label>
-                                <HowField how={design.floor0.how} buyOnly={buyOnly} onChange={(v) => edit((d) => void (d.floor0!.how = v))} />
+                                <Label htmlFor="net-floor0-how">How</Label>
+                                <HowField id="net-floor0-how" how={design.floor0.how} buyOnly={buyOnly} onChange={(v) => edit((d) => void (d.floor0!.how = v))} />
                             </div>
                         </div>
                     ) : (
@@ -254,7 +257,7 @@ function FloorEditor({
                     <span className="font-display text-primary">Floor {number}</span>
                     {(settings.twoNodes || floor.shared) && (
                         <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
-                            <input type="checkbox" checked={floor.shared} onChange={(e) => edit((f) => void (f.shared = e.target.checked))} className="size-3.5 cursor-pointer accent-[var(--color-primary)]" />
+                            <input type="checkbox" checked={floor.shared} onChange={(e) => edit((f) => void (f.shared = e.target.checked))} className="size-3.5 cursor-pointer accent-primary" />
                             Shared-floor upgrade (room for two Control Nodes or Files)
                         </label>
                     )}

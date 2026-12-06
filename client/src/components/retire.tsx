@@ -136,7 +136,7 @@ function RetireDialog({ runner, only, label, onSave, busy, editing }: { runner: 
                     {label}
                 </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-lg">
+            <DialogContent>
                 <DialogTitle>{runner.status === 'dead' ? `${runner.handle}'s obituary` : `${status === 'dead' ? 'Flatline' : 'Retire'} ${runner.handle}?`}</DialogTitle>
                 <DialogDescription>
                     {runner.status === 'active'
@@ -155,19 +155,14 @@ function RetireDialog({ runner, only, label, onSave, busy, editing }: { runner: 
 
                 {status === 'dead' && (
                     <div className="mt-4 space-y-1">
-                        <Label>Obituary</Label>
+                        <Label help={runner.status !== 'dead' ? "flatlining reads their will, if they bank: the money in the accounts they hold alone goes out as it says, they come off shared ones, and it's read out on their profile. money that goes out stays out, even if an admin brings them back." : undefined}>Obituary</Label>
                         <MarkdownEditor value={obituary} onChange={setObituary} max={4000} />
-                        {runner.status !== 'dead' && (
-                            <p className="pt-2 text-xs text-muted-foreground">
-                                flatlining reads their will, if they bank: the money in the accounts they hold alone goes out as it says, they come off shared ones, and it's read out on their profile. money that goes out stays out, even if an admin brings them back.
-                            </p>
-                        )}
                     </div>
                 )}
 
                 <div className="mt-6 flex justify-end gap-2">
                     <DialogClose asChild>
-                        <Button variant="ghost">Back</Button>
+                        <Button variant="ghost">Cancel</Button>
                     </DialogClose>
                     <Button variant={status === 'dead' && runner.status !== 'dead' ? 'destructive' : 'default'} disabled={busy} onClick={submit}>
                         {runner.status === 'dead' ? 'Save' : status === 'dead' ? 'Flatline' : 'Retire'}

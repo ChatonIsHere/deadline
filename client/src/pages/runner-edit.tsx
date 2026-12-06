@@ -4,7 +4,7 @@ import { MAX_ART } from '@shared/images';
 import { type FormEvent, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArtField } from '@/components/art';
-import { ConfirmButton, Loading, Say } from '@/components/common';
+import { ConfirmButton, FieldError, Loading, Say } from '@/components/common';
 import { LivingCard } from '@/components/living-card';
 import { MarkdownEditor } from '@/components/markdown';
 import { RetireControls } from '@/components/retire';
@@ -31,7 +31,7 @@ export function RunnerEdit() {
     const me = useUser();
     const { data: runner, isError } = useRunner(id);
     if (isError) return <Say>no such runner.</Say>;
-    if (id && !runner) return <Loading>loading runner...</Loading>;
+    if (id && !runner) return <Loading>pulling records...</Loading>;
     if (runner && !me.isAdmin && runner.ownerId !== me.id) return <Say>that runner isn't yours to change.</Say>;
     if (runner && !runner.ownerId) return <Navigate to={`/fixers/${runner.slug}/edit`} replace />;
     // Keyed so going from editing one runner to a new one starts a fresh form
@@ -185,9 +185,9 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
             </form>
 
             {!runner && (
-                <div className='space-y-3 lg:col-span-3'>
-                    {error && <p className='text-destructive'>{error}</p>}
-                    <Button type='submit' form='runner-form' className='w-full' disabled={save.isPending}>
+                <div className='flex flex-wrap items-center justify-end gap-3 lg:col-span-3'>
+                    <FieldError>{error}</FieldError>
+                    <Button type='submit' form='runner-form' disabled={save.isPending}>
                         Create
                     </Button>
                 </div>
@@ -202,7 +202,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
             secret={false}
             aside={
                 <div className='flex flex-wrap items-center justify-end gap-3'>
-                    {error && <p className='text-sm text-destructive'>{error}</p>}
+                    <FieldError>{error}</FieldError>
                     <Button type='submit' form='runner-form' disabled={save.isPending}>
                         Save changes
                     </Button>
@@ -212,7 +212,13 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
             {page}
         </RunnerPage>
     ) : (
-        <div className='space-y-5'>{page}</div>
+        <div className='space-y-5'>
+            <div>
+                <p className='text-xs tracking-widest text-muted-foreground'>// NEW RUNNER</p>
+                <h1 className='text-2xl text-primary'>Make a runner</h1>
+            </div>
+            {page}
+        </div>
     );
 }
 

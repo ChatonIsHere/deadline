@@ -29,7 +29,7 @@ export function EbMark({ className }: { className?: string }) {
     );
     return (
         <svg viewBox="0 0 128 128" fill="none" strokeLinecap="square" strokeLinejoin="miter" aria-hidden className={cn('inline-block size-4 shrink-0 align-[-3px] text-primary', className)}>
-            <g opacity="0.75" transform="translate(-5 4)" stroke="#ff2a6d">
+            <g opacity="0.75" transform="translate(-5 4)" stroke="var(--color-role)">
                 {glyph}
             </g>
             <g stroke="currentColor">{glyph}</g>
@@ -41,7 +41,7 @@ export function EbMark({ className }: { className?: string }) {
 export function Money({ amount, className, roll }: { amount: number; className?: string; roll?: boolean }) {
     const { shown, moved } = useRolling(amount, !!roll);
     return (
-        <span className={cn('inline-flex items-center gap-1 font-semibold text-primary tabular-nums transition-colors duration-300', moved === 'up' && 'text-success', moved === 'down' && 'text-destructive', className)}>
+        <span className={cn('inline-flex items-center gap-1 font-semibold text-primary tabular-nums transition-colors duration-200', moved === 'up' && 'text-success', moved === 'down' && 'text-destructive', className)}>
             <EbMark />
             {shown.toLocaleString('en-GB')}
         </span>
@@ -92,7 +92,7 @@ function useRolling(value: number, enabled: boolean): { shown: number; moved: 'u
 
 /** Marks something you haven't seen on this device yet (lib/seen.ts). */
 export function NewTag({ className }: { className?: string }) {
-    return <span className={cn('new-tag cut inline-block bg-accent px-1.5 py-px font-display text-[10px] leading-tight font-bold tracking-widest text-accent-foreground [--cut:4px]', className)}>NEW</span>;
+    return <span className={cn('new-tag cut inline-block bg-accent px-1.5 py-px font-display text-2xs leading-tight font-bold tracking-widest text-accent-foreground [--cut:4px]', className)}>NEW</span>;
 }
 
 /**
@@ -197,6 +197,27 @@ export function Say({ children, className }: { children: ReactNode; className?: 
     );
 }
 
+const ALERT_TONES = {
+    destructive: 'bg-destructive text-destructive-foreground',
+    accent: 'bg-accent text-accent-foreground',
+    muted: 'bg-muted text-foreground',
+} as const;
+
+/**
+ * A strip across a card or page for something that needs doing or is wrong (rent due, a lost
+ * Workstation), the same shape everywhere. `action`: its buttons, at the right-hand end.
+ */
+export function Alert({ tone = 'destructive', icon, action, className, children }: { tone?: keyof typeof ALERT_TONES; icon?: ReactNode; action?: ReactNode; className?: string; children: ReactNode }) {
+    return (
+        <div role="alert" className={cn('cut flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-sm [--cut:8px]', ALERT_TONES[tone], className)}>
+            {icon}
+            <div className="min-w-0 flex-1">{children}</div>
+            {/* Its buttons in their own colours, not the banner's text colour */}
+            {action && <div className="flex flex-wrap gap-2 text-foreground">{action}</div>}
+        </div>
+    );
+}
+
 /** What's wrong with a field or a form, under it (or beside its buttons). */
 export function FieldError({ children, className }: { children: ReactNode; className?: string }) {
     if (!children) return null;
@@ -292,21 +313,24 @@ export function ConfirmButton({
     size,
     className,
     disabled,
+    'aria-label': ariaLabel,
 }: {
     label: ReactNode;
     title: string;
     description: string;
+    /** What an icon-only one (an ×) is called, for screen readers */
+    'aria-label'?: string;
     onConfirm: () => void;
     /** destructive (the default): a red-framed button, and a solid red Confirm. accent: answering something waiting on you. */
     variant?: 'destructive' | 'default' | 'accent' | 'outline';
-    size?: 'sm' | 'icon' | 'action';
+    size?: 'sm' | 'icon' | 'icon-sm' | 'action';
     className?: string;
     disabled?: boolean;
 }) {
     const [open, setOpen] = useState(false);
     return (
         <>
-            <Button variant={variant === 'destructive' ? 'danger' : variant} size={size} className={className} disabled={disabled} onClick={() => setOpen(true)}>
+            <Button variant={variant === 'destructive' ? 'danger' : variant} size={size} className={className} disabled={disabled} aria-label={ariaLabel} onClick={() => setOpen(true)}>
                 {label}
             </Button>
             <ConfirmDialog open={open} onOpenChange={setOpen} title={title} description={description} onConfirm={onConfirm} variant={variant} />
@@ -337,7 +361,7 @@ export function ConfirmDialog({
                 <DialogDescription>{description}</DialogDescription>
                 <div className="mt-6 flex justify-end gap-2">
                     <DialogClose asChild>
-                        <Button variant="ghost">Back</Button>
+                        <Button variant="ghost">Cancel</Button>
                     </DialogClose>
                     <Button
                         variant={variant === 'outline' ? 'default' : variant}

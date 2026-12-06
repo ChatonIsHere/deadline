@@ -11,7 +11,7 @@ import { WillButton } from '@/components/will';
 import { crewEnds, PaySplitButton, SplitBar, Swatch } from '@/components/pay-split';
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { RunnerPage } from '@/components/runner-tabs';
 import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -122,7 +122,7 @@ export function RunnerBankPage() {
                                             <Swatch colour={f.colour} crew />
                                             <span className="truncate text-xs text-accent">{f.crew}</span>
                                         </span>
-                                        <span className="shrink-0 text-[10px] tracking-wider text-muted-foreground uppercase">crew</span>
+                                        <span className="shrink-0 text-2xs tracking-wider text-muted-foreground uppercase">crew</span>
                                     </span>
                                     <span className="block truncate text-xs text-muted-foreground">{f.name}</span>
                                     <Money roll amount={f.balance} className="text-xl" />
@@ -226,14 +226,18 @@ function History({ bank, picked, onPick, className }: { bank: RunnerBankView; pi
 
     return (
         <Card className={cn('space-y-4', className)}>
-            <div className="flex items-center justify-between gap-3">
-                <CardTitle className="mb-0">History</CardTitle>
-                {narrowed && (
-                    <button type="button" className="text-xs text-accent hover:underline" onClick={clear}>
-                        clear filters
-                    </button>
-                )}
-            </div>
+            <CardTitle
+                className="mb-0"
+                actions={
+                    narrowed && (
+                        <Button type="button" size="sm" variant="ghost" onClick={clear}>
+                            Clear filters
+                        </Button>
+                    )
+                }
+            >
+                History
+            </CardTitle>
             {/* The search, and the rest of the filters in a popover off it, so the list starts right under */}
             <div className="flex gap-2">
                 <Input className="min-w-0 flex-1" value={words} onChange={(e) => setWords(e.target.value)} placeholder="Search" aria-label="Search the history: what it was for, or who" />
@@ -356,7 +360,7 @@ function AccountTile({ account: a, runner, selected, onSelect, className }: { ac
 function Tags({ account: a }: { account: BankAccountView }) {
     if (!a.primary && !a.bills) return null;
     return (
-        <span className="flex shrink-0 gap-1.5 text-[10px] tracking-wider uppercase">
+        <span className="flex shrink-0 gap-1.5 text-2xs tracking-wider uppercase">
             {a.primary && <span className="text-primary">primary</span>}
             {a.bills && <span className="text-success">bills</span>}
         </span>
@@ -375,11 +379,10 @@ function ManageAccounts({ bank, className }: { bank: RunnerBankView; className?:
                 Manage accounts
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="max-w-2xl">
-                    <DialogTitle>{bank.runner.handle}'s accounts</DialogTitle>
-                    <DialogDescription className="text-sm">
-                        gig pay and money sent to {bank.runner.handle} go into the primary one. living costs come out of the bills one, or the primary if none is. an account always has someone holding it, and {bank.runner.handle} always keeps one.
-                    </DialogDescription>
+                <DialogContent className="max-w-2xl" aria-describedby={undefined}>
+                    <DialogTitle help={`gig pay and money sent to ${bank.runner.handle} go into the primary one. living costs come out of the bills one, or the primary if none is. an account always has someone holding it, and ${bank.runner.handle} always keeps one.`}>
+                        {bank.runner.handle}'s accounts
+                    </DialogTitle>
                     <div className="mt-5 space-y-4">
                         {accounts.map((a) => (
                             <ManageAccount key={a.id} account={a} runner={bank.runner} onlyOne={accounts.length === 1} />
@@ -393,7 +396,7 @@ function ManageAccounts({ bank, className }: { bank: RunnerBankView; className?:
                         {active && accounts.length > 1 && <MoneyRoles key={accounts.map((a) => `${a.id}:${a.primary}:${a.bills}`).join()} runner={bank.runner} accounts={accounts} />}
                         {closed.length > 0 && (
                             <div className="space-y-1">
-                                <p className="text-xs tracking-widest text-muted-foreground">CLOSED</p>
+                                <p className={overlineClass}>Closed</p>
                                 <p className="text-sm text-muted-foreground">{closed.map((a) => a.name).join(', ')}. their history stays on the bank page.</p>
                             </div>
                         )}
@@ -443,6 +446,7 @@ function MoneyRoles({ runner, accounts }: { runner: RunnerCard; accounts: BankAc
 /** One account in Manage accounts: who holds it, and renaming, setting a goal, closing or leaving, sharing and correcting it. */
 function ManageAccount({ account: a, runner, onlyOne }: { account: BankAccountView; runner: RunnerCard; onlyOne: boolean }) {
     const me = useUser();
+    const [correcting, setCorrecting] = useState(false);
     const url = `/api/bank/accounts/${a.id}`;
     const as = { runnerId: runner.id };
     const leave = useAction(() => api(`${url}/leave`, 'POST', as), `${runner.handle} is off ${a.name}.`);
@@ -503,8 +507,7 @@ function ManageAccount({ account: a, runner, onlyOne }: { account: BankAccountVi
                                 <ConfirmButton
                                     size="sm"
                                     variant="outline"
-                                    className="h-6 px-1.5 text-xs"
-                                    label="remove"
+                                    label="Remove"
                                     title={`Take ${h.handle} off ${a.name}?`}
                                     description={`${h.handle} loses it, and what's in it stays with the rest of you. It can't be ${h.handle}'s only account.`}
                                     onConfirm={() => remove.mutate(h.id)}
@@ -516,9 +519,9 @@ function ManageAccount({ account: a, runner, onlyOne }: { account: BankAccountVi
                         <span key={h.id} className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                             {h.handle} (asked)
                             {active && (
-                                <button type="button" className="text-accent hover:underline" onClick={() => uninvite.mutate(h.id)}>
-                                    take back
-                                </button>
+                                <Button type="button" size="sm" variant="outline" disabled={uninvite.isPending} onClick={() => uninvite.mutate(h.id)}>
+                                    Take back
+                                </Button>
                             )}
                         </span>
                     ))}
@@ -527,12 +530,16 @@ function ManageAccount({ account: a, runner, onlyOne }: { account: BankAccountVi
             {active && <Invite account={a} runnerId={runner.id} />}
             {active && <LendSettings account={a} runner={runner} />}
             {me.isAdmin && (
-                <details>
-                    <summary className="cursor-pointer text-xs text-muted-foreground">correct the balance (admin)</summary>
-                    <div className="mt-2 max-w-xs">
-                        <Adjust account={a} runnerId={runner.id} />
-                    </div>
-                </details>
+                <div>
+                    <Button type="button" size="sm" variant="ghost" aria-expanded={correcting} onClick={() => setCorrecting(!correcting)}>
+                        Correct the balance (admin)
+                    </Button>
+                    {correcting && (
+                        <div className="mt-2 max-w-xs">
+                            <Adjust account={a} runnerId={runner.id} />
+                        </div>
+                    )}
+                </div>
             )}
         </Card>
     );
@@ -550,7 +557,7 @@ function MoneyCard({ bank, accounts, transfer, send }: { bank: RunnerBankView; a
     const tabs = [transfer && 'transfer', send && 'send', 'spend'].filter((t): t is string => !!t);
     const [tab, setTab] = useState(tabs[0]);
     return (
-        <Card className="p-4">
+        <Card>
             <Tabs value={tabs.includes(tab) ? tab : tabs[0]} onValueChange={setTab}>
                 <div className="mb-4 flex items-center gap-2">
                     <TabsList className="min-w-0 flex-1">
@@ -594,7 +601,7 @@ function AskOrOffer({ bank, ask }: { bank: RunnerBankView; ask: boolean }) {
     const dialog = (which: typeof open) => ({ open: open === which, onOpenChange: (o: boolean) => setOpen(o ? which : null) });
     const canBorrow = bank.accounts.some((a) => a.primary && !a.closed);
     return (
-        <Card className="p-4">
+        <Card>
             <CardTitle help="asking someone for money goes in your chat with them (or the crew chat) for them to pay or decline. a payment plan is for something you sell or make that they pay off over time.">Ask or offer</CardTitle>
             <div className="flex flex-col gap-2">
                 {ask && (
@@ -738,9 +745,11 @@ function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcco
                 <Input type="number" min={1} max={source.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Transfer: amount" />
                 <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Reference" aria-label="Transfer: reference (optional)" />
                 {short && <p className="text-xs text-destructive">{source.label} only has <Eb amount={source.balance} />.</p>}
-                <Button type="submit" className="w-full" disabled={!valid || save.isPending}>
-                    Transfer
-                </Button>
+                <div className="flex justify-end">
+                    <Button type="submit" disabled={!valid || save.isPending}>
+                        Transfer
+                    </Button>
+                </div>
             </form>
         </div>
     );
@@ -804,9 +813,11 @@ function Send({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountV
                 <Input type="number" min={1} max={from.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Send: amount" />
                 <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Payment reference" aria-label="Send: payment reference" />
                 {short && <p className="text-xs text-destructive">{from.name} only has <Eb amount={from.balance} />.</p>}
-                <Button type="submit" className="w-full" disabled={!valid || save.isPending}>
-                    Send
-                </Button>
+                <div className="flex justify-end">
+                    <Button type="submit" disabled={!valid || save.isPending}>
+                        Send
+                    </Button>
+                </div>
             </form>
         </div>
     );
@@ -864,9 +875,11 @@ function Spend({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccount
                 <Combobox id="spend-on" value={note} onChange={pickNote} suggestions={suggestions} maxLength={MAX_BANK_NOTE} placeholder="What on? Search the books" />
                 <Input type="number" min={1} max={account.balance} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Spend: amount" placeholder="eb" />
                 {short && <p className="text-xs text-destructive">{account.name} only has <Eb amount={account.balance} />.</p>}
-                <Button type="submit" variant="outline" className="w-full" disabled={!valid || save.isPending}>
-                    Record
-                </Button>
+                <div className="flex justify-end">
+                    <Button type="submit" disabled={!valid || save.isPending}>
+                        Record
+                    </Button>
+                </div>
             </form>
         </div>
     );
@@ -928,11 +941,9 @@ function Invites({ bank }: { bank: RunnerBankView }) {
                             <span className="font-semibold">{i.by}</span> asked {bank.runner.handle} to share <span className="text-primary">{i.name}</span>, held by {i.holders.map((h) => h.handle).join(', ')}.
                         </span>
                         <div className="flex shrink-0 gap-2">
+                            <ConfirmButton size="sm" label="Decline" title={`Turn down ${i.name}?`} description={`${i.by} can ask ${bank.runner.handle} again.`} disabled={decline.isPending} onConfirm={() => decline.mutate(i.accountId)} />
                             <Button size="sm" variant="accent" onClick={() => accept.mutate(i.accountId)} disabled={accept.isPending || full} title={full ? `${bank.runner.handle} holds ${MAX_ACCOUNTS} accounts already. close one first.` : undefined}>
                                 Accept
-                            </Button>
-                            <Button size="sm" variant="danger" onClick={() => decline.mutate(i.accountId)} disabled={decline.isPending}>
-                                Decline
                             </Button>
                         </div>
                     </li>
@@ -992,13 +1003,13 @@ function OpenAccount({ runnerId, first, count = 0 }: { runnerId: string; first: 
                         <Input id="open-balance" type="number" min={0} max={MAX_BANK_AMOUNT} value={opening} onChange={(e) => setOpening(e.target.value)} placeholder="0" />
                     </div>
                 )}
-                <div className="flex gap-2">
+                <div className="flex justify-end gap-2">
                     {!first && (
                         <Button type="button" variant="ghost" onClick={() => setShown(false)}>
                             Cancel
                         </Button>
                     )}
-                    <Button type="submit" className="flex-1" disabled={!valid || save.isPending}>
+                    <Button type="submit" disabled={!valid || save.isPending}>
                         {first ? 'Opt in and open' : 'Open'}
                     </Button>
                 </div>
@@ -1098,7 +1109,7 @@ function Invite({ account, runnerId }: { account: BankAccountView; runnerId: str
     const [who, setWho] = useState('');
     const { data: others } = useChatCharacters('to');
     const taken = new Set([...account.holders, ...account.invited].map((r) => r.id));
-    const options = (others ?? []).filter((r) => !r.isNpc && !taken.has(r.id)).map((r) => ({ value: r.id, label: r.handle }));
+    const options = (others ?? []).filter((r) => !r.isNpc && !taken.has(r.id)).map((r) => ({ key: r.id, label: r.handle, kind: 'runner' }));
     const save = useAction(
         () => api(`/api/bank/accounts/${account.id}/invite`, 'POST', { asRunnerId: runnerId, runnerId: who }),
         'asked. their player says yes or no.',
@@ -1109,21 +1120,26 @@ function Invite({ account, runnerId }: { account: BankAccountView; runnerId: str
     );
     if (!open) {
         return (
-            <button type="button" className="text-left text-xs text-accent hover:underline" onClick={() => setOpen(true)}>
-                share this account with another runner
-            </button>
+            <div>
+                <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
+                    Share with a runner
+                </Button>
+            </div>
         );
     }
     return (
         <div>
-            <Label>Share with</Label>
+            <Label htmlFor={`share-${account.id}`} help="once they say yes, they can do everything you can with it.">
+                Share with
+            </Label>
             <div className="flex gap-2">
-                <Select value={who} onChange={setWho} options={options} placeholder="Pick a runner" className="min-w-0 flex-1" />
+                <div className="min-w-0 flex-1">
+                    <TagInput id={`share-${account.id}`} single options={options} value={who ? [who] : []} onChange={(keys) => setWho(keys[0] ?? '')} placeholder="Type a runner" />
+                </div>
                 <Button variant="outline" className="shrink-0" disabled={!who || save.isPending} onClick={() => save.mutate()}>
                     Ask
                 </Button>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">once they say yes, they can do everything you can with it.</p>
         </div>
     );
 }
@@ -1154,9 +1170,11 @@ function Adjust({ account, runnerId }: { account: BankAccountView; runnerId: str
             <Label>Correct (admin)</Label>
             <Input type="number" min={-account.balance} max={MAX_BANK_AMOUNT} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Correction: amount, minus to take away" placeholder="±eb" />
             <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Why?" aria-label="Correction: why" />
-            <Button type="submit" size="sm" variant="outline" className="w-full" disabled={!valid || save.isPending}>
-                Apply
-            </Button>
+            <div className="flex justify-end">
+                <Button type="submit" size="sm" variant="outline" disabled={!valid || save.isPending}>
+                    Apply
+                </Button>
+            </div>
         </form>
     );
 }

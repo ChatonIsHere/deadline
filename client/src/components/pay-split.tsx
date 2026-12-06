@@ -4,7 +4,8 @@ import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
 import { Eb, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { headingClass } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select, type SelectOption } from '@/components/ui/select';
 import { api, useAction } from '@/lib/api';
@@ -96,7 +97,7 @@ export function SplitBar({ bank, shares, legend = false, className }: { bank: Ru
     );
 }
 
-/** The small yellow button by Manage accounts, and the window it opens. */
+/** The small button by Manage accounts, and the window it opens. */
 export function PaySplitButton({ bank, className }: { bank: RunnerBankView; className?: string }) {
     const [open, setOpen] = useState(false);
     return (
@@ -105,11 +106,8 @@ export function PaySplitButton({ bank, className }: { bank: RunnerBankView; clas
                 Pay split
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="max-w-2xl">
-                    <DialogTitle>{bank.runner.handle}'s gig pay</DialogTitle>
-                    <DialogDescription className="text-sm">
-                        accounts in "fill first" get gig pay up to their goals, in order. then the shares take their percent of what's left, none past its goal, and the primary gets the rest. goals only stop gig pay: money moved in by hand can go past them.
-                    </DialogDescription>
+                <DialogContent className="max-w-2xl" aria-describedby={undefined}>
+                    <DialogTitle help={`accounts in "fill first" get gig pay up to their goals, in order. then the shares take their percent of what's left, none past its goal, and the primary gets the rest. goals only stop gig pay: money moved in by hand can go past them.`}>{bank.runner.handle}'s gig pay</DialogTitle>
                     {open && <PaySplitForm key={JSON.stringify([bank.priority, bank.splits])} bank={bank} onSaved={() => setOpen(false)} />}
                 </DialogContent>
             </Dialog>
@@ -177,7 +175,7 @@ function PaySplitForm({ bank, onSaved }: { bank: RunnerBankView; onSaved: () => 
     return (
         <div className="mt-5 space-y-6">
             <section className="space-y-2">
-                <h3 className="font-display text-xs tracking-widest text-accent uppercase">Fill first</h3>
+                <h3 className={headingClass}>Fill first</h3>
                 {first.length === 0 && <p className="text-sm text-muted-foreground">nothing yet. an account with a goal can be filled before the shares.</p>}
                 <ol className="space-y-1.5">
                     {first.map((k, i) => {
@@ -216,7 +214,7 @@ function PaySplitForm({ bank, onSaved }: { bank: RunnerBankView; onSaved: () => 
             </section>
 
             <section className="space-y-2">
-                <h3 className="font-display text-xs tracking-widest text-accent uppercase">Then split what's left</h3>
+                <h3 className={headingClass}>Then split what's left</h3>
                 <ul className="space-y-2">
                     {rows.map((r, i) => {
                         const p = places.get(r.key);
@@ -276,7 +274,10 @@ function PaySplitForm({ bank, onSaved }: { bank: RunnerBankView; onSaved: () => 
                 </ul>
             </section>
 
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={onSaved}>
+                    Cancel
+                </Button>
                 <Button type="button" disabled={!changed || !valid || save.isPending} onClick={() => save.mutate()}>
                     Save
                 </Button>

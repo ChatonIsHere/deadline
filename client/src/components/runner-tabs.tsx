@@ -1,11 +1,12 @@
 import { periodName, signed } from '@shared/downtime';
-import type { RunnerView } from '@shared/schemas';
+import type { RunnerView, WillView } from '@shared/schemas';
+import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Eb } from '@/components/common';
 import { PageFrame, PageHeader, PageNav } from '@/components/page-nav';
 import { RunnerAvatar } from '@/components/runner';
 import { PrivateMark } from '@/components/ui/card';
-import { useRunnerBank, useRunnerLoans, useUser } from '@/lib/api';
+import { api, useRunnerBank, useRunnerLoans, useUser } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 export type RunnerTab = 'profile' | 'downtime' | 'bank' | 'edit';
@@ -65,7 +66,14 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
     const alerts = useRunnerAlerts(runner);
     const mine = hasPrivatePages(runner);
     const { data: bank } = useRunnerBank(runner.id, mine);
+    const queryClient = useQueryClient();
     if (!mine) return null;
+    // The accounts and loans are already loaded for the tab's total and counts. Pointing at Banking
+    // starts on the rest: the page's code and the will (prefetchQuery skips it while it's fresh).
+    const prefetchBank = () => {
+        void import('@/pages/runner-bank').catch(() => undefined);
+        void queryClient.prefetchQuery({ queryKey: ['bank', runner.id, 'will'], queryFn: () => api<WillView>(`/api/bank/runners/${runner.id}/will`) });
+    };
     const canEdit = me.isAdmin || runner.ownerId === me.id;
     const open = bank?.accounts.filter((a) => !a.closed) ?? [];
     const total = open.reduce((sum, a) => sum + a.balance, 0);
@@ -81,7 +89,7 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
         <PageNav
             label={`${runner.handle}'s pages`}
             className={className}
-            items={tabs.map((t) => ({ to: tabLink(runner, t.tab), label: t.label, extra: t.extra, waiting: waitingOn(t.tab) }))}
+            items={tabs.map((t) => ({ to: tabLink(runner, t.tab), label: t.label, extra: t.extra, waiting: waitingOn(t.tab), prefetch: t.tab === 'bank' ? prefetchBank : undefined }))}
         />
     );
 }

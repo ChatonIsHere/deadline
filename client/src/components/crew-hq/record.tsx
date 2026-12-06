@@ -4,17 +4,17 @@ import { bedsEntered, HQ_LISTINGS, HQ_PLACES, type HqLocation, placeOf } from '@
 import { type CrewAccountView, type CrewHqView, type CrewView, MAX_FUND_DONATION, MAX_GOAL } from '@shared/schemas';
 import { TriangleAlert } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import { ConfirmButton, Eb, Help, Money, Say } from '@/components/common';
+import { Alert, ConfirmButton, Eb, FieldError, Help, Money, Say, Stat } from '@/components/common';
 import { Goal } from '@/components/goal';
 import { UploadButton } from '@/components/upload-button';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle, headingClass, overlineClass } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { SteadyPanels, SteadyTabsContent, Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, artPreviewUrl, useAction, useBankChoices, useUser } from '@/lib/api';
-import { useTimeZone } from '@/lib/time';
+import { formatDay, useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { useUnsavedChanges } from '@/lib/unsaved';
 
@@ -36,49 +36,51 @@ export function RentWarning({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const covering = hq.accounts.filter((a) => a.balance >= hq.rent.due).sort((a, b) => Number(b.bills) - Number(a.bills));
     const bills = hq.accounts.find((a) => a.bills) ?? hq.accounts[0];
     return (
-        <div role="alert" className="cut flex flex-wrap items-center gap-x-4 gap-y-2 bg-destructive px-5 py-4 text-destructive-foreground [--cut:14px]">
-            <TriangleAlert className="size-8 shrink-0" />
-            <div className="min-w-64 flex-1">
-                <p className="font-display text-xl tracking-wider uppercase">Rent due: <Eb amount={hq.rent.due} /></p>
-                <p className="text-sm">
-                    {periodName(hq.rentMonth)}'s isn't paid.{bills && ` ${bills.name} has ${eb(bills.balance)}.`}
-                </p>
-            </div>
-            {founder && (
-                <div className="flex flex-wrap gap-2">
-                    {accounts.map((a) => (
+        <Alert
+            className="px-5 py-4 [--cut:14px]"
+            icon={<TriangleAlert className="size-8 shrink-0" />}
+            action={
+                founder && (
+                    <>
+                        {accounts.map((a) => (
+                            <ConfirmButton
+                                key={a.id}
+                                variant="outline"
+                                label={`Pay from your ${a.name}`}
+                                title={`Pay ${periodName(hq.rentMonth)}'s rent from ${a.name}?`}
+                                description={`${eb(hq.rent.due)} comes out of ${crew.members.find((m) => m.id === a.runnerId)?.handle ?? 'your'}'s ${a.name} account, leaving ${eb(a.balance - hq.rent.due)}.`}
+                                onConfirm={() => fromAccount.mutate(a.id)}
+                                className="text-foreground"
+                            />
+                        ))}
+                        {covering.map((a) => (
+                            <ConfirmButton
+                                key={a.id}
+                                variant="outline"
+                                label={`Pay from ${a.name}`}
+                                title={`Pay ${periodName(hq.rentMonth)}'s rent from ${a.name}?`}
+                                description={`${eb(hq.rent.due)} comes out of the crew's ${a.name}, leaving ${eb(a.balance - hq.rent.due)}.`}
+                                onConfirm={() => pay.mutate(a.id)}
+                                className="text-foreground"
+                            />
+                        ))}
                         <ConfirmButton
-                            key={a.id}
                             variant="outline"
-                            label={`Pay from your ${a.name}`}
-                            title={`Pay ${periodName(hq.rentMonth)}'s rent from ${a.name}?`}
-                            description={`${eb(hq.rent.due)} comes out of ${crew.members.find((m) => m.id === a.runnerId)?.handle ?? 'your'}'s ${a.name} account, leaving ${eb(a.balance - hq.rent.due)}.`}
-                            onConfirm={() => fromAccount.mutate(a.id)}
+                            label="Mark paid"
+                            title={`Pay ${periodName(hq.rentMonth)}'s rent?`}
+                            description={`Marks ${eb(hq.rent.due)} paid for ${periodName(hq.rentMonth)}, paid some other way than the crew's accounts.`}
+                            onConfirm={() => mark.mutate()}
                             className="text-foreground"
                         />
-                    ))}
-                    {covering.map((a) => (
-                        <ConfirmButton
-                            key={a.id}
-                            variant="outline"
-                            label={`Pay from ${a.name}`}
-                            title={`Pay ${periodName(hq.rentMonth)}'s rent from ${a.name}?`}
-                            description={`${eb(hq.rent.due)} comes out of the crew's ${a.name}, leaving ${eb(a.balance - hq.rent.due)}.`}
-                            onConfirm={() => pay.mutate(a.id)}
-                            className="text-foreground"
-                        />
-                    ))}
-                    <ConfirmButton
-                        variant="outline"
-                        label="Mark paid"
-                        title={`Pay ${periodName(hq.rentMonth)}'s rent?`}
-                        description={`Marks ${eb(hq.rent.due)} paid for ${periodName(hq.rentMonth)}, paid some other way than the crew's accounts.`}
-                        onConfirm={() => mark.mutate()}
-                        className="text-foreground"
-                    />
-                </div>
-            )}
-        </div>
+                    </>
+                )
+            }
+        >
+            <p className="font-display text-xl tracking-wider uppercase">Rent due: <Eb amount={hq.rent.due} /></p>
+            <p>
+                {periodName(hq.rentMonth)}'s isn't paid.{bills && ` ${bills.name} has ${eb(bills.balance)}.`}
+            </p>
+        </Alert>
     );
 }
 
@@ -146,7 +148,7 @@ function Listing({ place }: { place: HqLocation | null }) {
     return (
         <div className="cut space-y-2 bg-muted px-4 py-3 text-sm [--cut:8px]">
             <p className="flex flex-wrap items-baseline gap-x-3">
-                <span className="font-display text-xs tracking-widest text-accent uppercase">HQ potential</span>
+                <span className={headingClass}>HQ potential</span>
                 <span className="text-primary" aria-label={`${place.stars} out of 5`}>
                     {stars(place.stars ?? 0)}
                 </span>
@@ -165,7 +167,7 @@ function Listing({ place }: { place: HqLocation | null }) {
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
     return (
         <div>
-            <dt className="text-xs tracking-wider text-muted-foreground uppercase">{label}</dt>
+            <dt className={overlineClass}>{label}</dt>
             <dd className="font-display text-primary">{children}</dd>
         </div>
     );
@@ -275,17 +277,14 @@ export function RentCard({ hq }: { hq: CrewHqView }) {
     return (
         <Card className="space-y-3">
             <CardTitle help="at noon on the 1st (Night City time) the rent comes out of the crew's bills account if there's enough (nothing comes out of the others), and founders get a DM either way. otherwise a founder pays it on the HQ page, from any account.">Rent</CardTitle>
-            <p className="flex items-baseline gap-2">
-                <span className="font-display text-3xl leading-none text-primary"><Eb amount={hq.rent.due} /></span>
-                <span className="text-xs text-muted-foreground uppercase">a month</span>
-            </p>
+            <Stat value={<Eb amount={hq.rent.due} />} label="a month" />
             {hq.payments.length ? (
                 <ul className="space-y-1 text-sm">
                     {hq.payments.map((p) => (
                         <li key={p.period} className="flex gap-3">
                             <span className="w-24 shrink-0 font-display">{periodName(p.period)} {p.period.slice(0, 4)}</span>
                             <span><Eb amount={p.amount} /></span>
-                            <span className="ml-auto text-xs text-muted-foreground">{[p.by, new Date(p.at).toLocaleDateString('en-GB', { timeZone: tz })].filter(Boolean).join(' · ')}</span>
+                            <span className="ml-auto text-xs text-muted-foreground">{[p.by, formatDay(p.at, tz)].filter(Boolean).join(' · ')}</span>
                         </li>
                     ))}
                 </ul>
@@ -312,7 +311,7 @@ export function CrewAccounts({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                         <span className="truncate text-accent">{a.name}</span>
                         <Tags account={a} />
                     </p>
-                    <Money roll amount={a.balance} className="text-xl" />
+                    <Money roll amount={a.balance} className="text-lg" />
                     {a.goal && <Goal balance={a.balance} goal={a.goal} className="mt-1" />}
                 </Card>
             ))}
@@ -349,7 +348,7 @@ export function CrewHistory({ crew, hq, className }: { crew: CrewView; hq: CrewH
                             <span className="min-w-0 flex-1">
                                 <span className="block break-words">{e.note ?? e.by ?? 'Money in'}</span>
                                 <span className="block text-xs text-muted-foreground">
-                                    {[hq.accounts.length > 1 && e.account, e.note && e.by, new Date(e.at).toLocaleDateString('en-GB', { timeZone: tz })].filter(Boolean).join(' · ')}
+                                    {[hq.accounts.length > 1 && e.account, e.note && e.by, formatDay(e.at, tz)].filter(Boolean).join(' · ')}
                                 </span>
                             </span>
                         </li>
@@ -366,7 +365,7 @@ export function CrewHistory({ crew, hq, className }: { crew: CrewView; hq: CrewH
 function Tags({ account: a }: { account: CrewAccountView }) {
     if (!a.primary && !a.bills) return null;
     return (
-        <span className="flex shrink-0 gap-1.5 text-[10px] tracking-wider uppercase">
+        <span className="flex shrink-0 gap-1.5 text-2xs tracking-wider uppercase">
             {a.primary && <span className="text-primary">primary</span>}
             {a.bills && <span className="text-success">rent</span>}
         </span>
@@ -483,7 +482,11 @@ function PutIn({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                 </div>
             )}
             <Input type="number" inputMode="numeric" min={1} max={MAX_FUND_DONATION} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Put in: amount" />
-            {short && <p className="text-xs text-destructive">{account!.name} only has <Eb amount={account!.balance} />.</p>}
+            {short && (
+                <FieldError>
+                    {account!.name} only has <Eb amount={account!.balance} />.
+                </FieldError>
+            )}
             <Button type="submit" className="w-full" disabled={!valid || donate.isPending}>
                 Put in
             </Button>
@@ -530,7 +533,11 @@ function MoveBetween({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
             </div>
             <Input type="number" min={1} max={from.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Move: amount" />
             <Input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Reference" aria-label="Move: reference (optional)" />
-            {short && <p className="text-xs text-destructive">{from.name} only has <Eb amount={from.balance} />.</p>}
+            {short && (
+                <FieldError>
+                    {from.name} only has <Eb amount={from.balance} />.
+                </FieldError>
+            )}
             <Button type="submit" className="w-full" disabled={!valid || move.isPending}>
                 Move
             </Button>
@@ -577,7 +584,11 @@ function Withdraw({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
             </div>
             <Input type="number" inputMode="numeric" min={1} max={from.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Take out: amount" />
             <Input value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} placeholder="What for" aria-label="Take out: what for" />
-            {short && <p className="text-xs text-destructive">{from.name} only has <Eb amount={from.balance} />.</p>}
+            {short && (
+                <FieldError>
+                    {from.name} only has <Eb amount={from.balance} />.
+                </FieldError>
+            )}
             <ConfirmButton
                 variant="default"
                 label="Take out"
@@ -631,31 +642,33 @@ function ManageCrewAccount({ crew, account: a, onlyOne }: { crew: CrewView; acco
     const closeWhy = onlyOne ? 'the crew keeps one account open.' : a.balance && !me.isAdmin ? 'only an empty account closes: move its money out first.' : null;
     return (
         <Card className="space-y-3 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <p className="flex items-baseline gap-2 text-xs text-accent">
-                        <span className="truncate">{a.name}</span>
-                        <Tags account={a} />
-                    </p>
-                    <Money amount={a.balance} className="text-xl" />
-                    {a.goal ? <Goal balance={a.balance} goal={a.goal} className="mt-1 w-40" /> : null}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="outline" onClick={() => setEditing(editing === 'name' ? null : 'name')}>
-                        Rename
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => setEditing(editing === 'goal' ? null : 'goal')}>
-                        {a.goal ? 'Goal' : 'Set a goal'}
-                    </Button>
-                    <ConfirmButton
-                        size="sm"
-                        label="Close"
-                        title={`Close ${a.name}?`}
-                        description={a.balance ? `What's in it (${eb(a.balance)}) is written off. Its history stays.` : 'It takes no more money. Its history stays.'}
-                        onConfirm={() => close.mutate()}
-                        disabled={!!closeWhy}
-                    />
-                </div>
+            <div>
+                <CardTitle
+                    className="flex min-w-0 items-baseline gap-2"
+                    actions={
+                        <>
+                            <Button size="sm" variant="outline" onClick={() => setEditing(editing === 'name' ? null : 'name')}>
+                                Rename
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => setEditing(editing === 'goal' ? null : 'goal')}>
+                                {a.goal ? 'Goal' : 'Set a goal'}
+                            </Button>
+                            <ConfirmButton
+                                size="sm"
+                                label="Close"
+                                title={`Close ${a.name}?`}
+                                description={a.balance ? `What's in it (${eb(a.balance)}) is written off. Its history stays.` : 'It takes no more money. Its history stays.'}
+                                onConfirm={() => close.mutate()}
+                                disabled={!!closeWhy}
+                            />
+                        </>
+                    }
+                >
+                    <span className="truncate">{a.name}</span>
+                    <Tags account={a} />
+                </CardTitle>
+                <Money amount={a.balance} className="text-lg" />
+                {a.goal ? <Goal balance={a.balance} goal={a.goal} className="mt-1 w-40" /> : null}
             </div>
             {closeWhy && <p className="text-xs text-muted-foreground">can't close: {closeWhy}</p>}
             {editing && (
@@ -667,11 +680,11 @@ function ManageCrewAccount({ crew, account: a, onlyOne }: { crew: CrewView; acco
                     }}
                 >
                     {editing === 'name' ? (
-                        <Input className="h-8 min-w-0 flex-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Account name" autoFocus />
+                        <Input className="min-w-0 flex-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Account name" autoFocus />
                     ) : (
-                        <Input className="h-8 min-w-0 flex-1" type="number" min={1} max={MAX_GOAL} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Saving up to (eb). Empty: no goal" aria-label="Goal (eb)" autoFocus />
+                        <Input className="min-w-0 flex-1" type="number" min={1} max={MAX_GOAL} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Saving up to (eb). Empty: no goal" aria-label="Goal (eb)" autoFocus />
                     )}
-                    <Button size="sm" type="submit" disabled={(editing === 'name' ? !name.trim() : !goalValid) || patch.isPending}>
+                    <Button type="submit" disabled={(editing === 'name' ? !name.trim() : !goalValid) || patch.isPending}>
                         Save
                     </Button>
                 </form>
@@ -707,7 +720,7 @@ function CrewMoneyRoles({ crew, accounts }: { crew: CrewView; accounts: CrewAcco
                 </div>
             </div>
             <div className="flex justify-end">
-                <Button size="sm" onClick={() => save.mutate()} disabled={!dirty || !primary || save.isPending}>
+                <Button onClick={() => save.mutate()} disabled={!dirty || !primary || save.isPending}>
                     Save
                 </Button>
             </div>
@@ -746,7 +759,7 @@ function OpenCrewAccount({ crew }: { crew: CrewView }) {
                     <Label htmlFor="crew-account-goal">Goal (eb)</Label>
                     <Input id="crew-account-goal" type="number" min={1} max={MAX_GOAL} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Optional" />
                 </div>
-                <Button type="submit" size="sm" className="mb-0.5" disabled={!name.trim() || !goalValid || save.isPending}>
+                <Button type="submit" disabled={!name.trim() || !goalValid || save.isPending}>
                     Open
                 </Button>
             </form>

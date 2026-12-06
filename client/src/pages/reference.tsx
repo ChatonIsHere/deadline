@@ -102,7 +102,7 @@ function Text({ children }: { children: RefText }) {
             );
         } else {
             const [tone, label] = t.slice(1, -1).split('|') as [keyof typeof TONES, string];
-            parts.push(<span key={key} className={cn('ml-1 inline-block border px-1.5 align-middle font-mono text-[11px] leading-4 font-normal tracking-normal whitespace-nowrap normal-case', TONES[tone])}>{label}</span>);
+            parts.push(<span key={key} className={cn('ml-1 inline-block border px-1.5 align-middle font-mono text-2xs leading-4 font-normal tracking-normal whitespace-nowrap normal-case', TONES[tone])}>{label}</span>);
         }
         last = m.index + t.length;
     }
@@ -315,7 +315,7 @@ function PageLinks() {
             </Link>
             {REFERENCE_BY_GROUP.map((g) => (
                 <div key={g.name} className="flex flex-wrap items-baseline gap-x-1">
-                    <span className="mr-1 text-[11px] tracking-widest text-muted-foreground/70 uppercase">{g.name}</span>
+                    <span className="mr-1 text-xs tracking-widest text-muted-foreground/70 uppercase">{g.name}</span>
                     {g.pages.map((p) => (
                         <NavLink
                             key={p.slug}
@@ -449,13 +449,7 @@ function RefPageView({ page }: { page: RefPage }) {
                     ))}
                     <div className="mt-3 hidden lg:block">
                         {searchBox}
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            Shows only the rows and cards with every word.{' '}
-                            <Link to={referenceUrl()} className={LINK}>
-                                Search every page
-                            </Link>
-                            .
-                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">Shows only the rows and cards with every word.</p>
                     </div>
                 </nav>
                 <div className="min-w-0 space-y-10">

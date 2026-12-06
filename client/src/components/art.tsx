@@ -17,7 +17,7 @@ export function ArtField({ value, onChange, max = MAX_ART, title = 'Gallery', ba
     const room = max - value.length;
     return (
         <Frame bare={bare}>
-            <CardTitle className={bare ? 'mb-0' : undefined} help={`up to ${max} pictures, any shape, 15 MB each. they're scaled to 2000px on the longest side and compressed. the first one shows first.`}>
+            <CardTitle help={`up to ${max} pictures, any shape, 15 MB each. they're scaled to 2000px on the longest side and compressed. the first one shows first.`}>
                 {title}
             </CardTitle>
             {value.length > 0 && (

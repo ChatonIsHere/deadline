@@ -105,23 +105,29 @@ export function ServerRoomNet({ crew, budget }: { crew: CrewView; budget: number
         ) : (
             <p className="text-xs text-muted-foreground">No NET Architecture designed yet.</p>
         );
+    // What it came to, and a button to it
+    const open = (
+        <Button asChild variant="outline" size="sm">
+            <Link to={netUrl(crew, net.id)}>Open</Link>
+        </Button>
+    );
     if (net.bought?.budget != null)
         return (
-            <p className="text-sm">
-                <Link to={netUrl(crew, net.id)} className="font-display text-primary hover:underline">
-                    {netTitle(net)}
-                </Link>
-                : set up with <Eb amount={net.bought.budget} /> of <Eb amount={budget} />. Changes since are the crew's to pay.
-            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <p className="min-w-0 flex-1 text-sm">
+                    <span className="font-display text-primary">{netTitle(net)}</span>: set up with <Eb amount={net.bought.budget} /> of <Eb amount={budget} />. Changes since are the crew's to pay.
+                </p>
+                {open}
+            </div>
         );
     const left = budget - net.total;
     return (
-        <p className="text-sm">
-            <Link to={netUrl(crew, net.id)} className="font-display text-primary hover:underline">
-                {netTitle(net)}
-            </Link>
-            : <Eb amount={net.total} /> of <Eb amount={budget} />,{' '}
-            <span className={left < 0 ? 'text-destructive' : 'text-muted-foreground'}>{left < 0 ? `${eb(-left)} over` : `${eb(left)} left`}</span>
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="min-w-0 flex-1 text-sm">
+                <span className="font-display text-primary">{netTitle(net)}</span>: <Eb amount={net.total} /> of <Eb amount={budget} />,{' '}
+                <span className={left < 0 ? 'text-destructive' : 'text-muted-foreground'}>{left < 0 ? `${eb(-left)} over` : `${eb(left)} left`}</span>
+            </p>
+            {open}
+        </div>
     );
 }

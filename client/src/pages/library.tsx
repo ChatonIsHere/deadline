@@ -4,8 +4,9 @@ import { Plus, Trash2, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { ConfirmButton, Loading, Say } from '@/components/common';
 import { AdminTabs } from '@/components/admin-tabs';
+import { PageFrame } from '@/components/page-nav';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle, headingClass } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { UploadButton } from '@/components/upload-button';
@@ -16,23 +17,26 @@ export function LibraryPage() {
     const me = useUser();
     const { data } = useLibrary();
     if (!me.isAdmin) return <Say>admins only.</Say>;
-    if (!data) return <Loading>loading library...</Loading>;
+    if (!data)
+        return (
+            <PageFrame nav={<AdminTabs />}>
+                <Loading>pulling records...</Loading>
+            </PageFrame>
+        );
 
     const districts = data.regions.filter((r) => !r.district);
     const inDistrict = (name: string) => data.regions.filter((r) => r.district === name);
     const orphans = data.regions.filter((r) => r.district && !districts.some((d) => d.name === r.district));
 
     return (
-        <div className="flex flex-col xl:flex-1">
-            <AdminTabs />
-            <div className="space-y-8 xl:my-auto">
+        <PageFrame nav={<AdminTabs />}>
                 <Say>gig pictures. a gig gets one from its region, then its district, then the general pool.</Say>
 
                 <Pictures title="General pool" ids={data.pool} region={null} />
 
             {districts.map((d) => (
                 <section key={d.id} className="space-y-3">
-                    <h2 className="text-lg text-accent">{d.name}</h2>
+                    <h2 className={headingClass}>{d.name}</h2>
                     <Pictures title={`${d.name} (whole district)`} ids={d.images} region={d} />
                     {inDistrict(d.name).map((r) => (
                         <Pictures key={r.id} title={r.name} ids={r.images} region={r} />
@@ -44,8 +48,7 @@ export function LibraryPage() {
             ))}
 
                 <NewRegion districts={districts.map((d) => d.name)} />
-            </div>
-        </div>
+        </PageFrame>
     );
 }
 
@@ -56,25 +59,28 @@ function Pictures({ title, ids, region }: { title: string; ids: string[]; region
 
     return (
         <Card className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-                <CardTitle className="mb-0 flex-1">
-                    {title} <span className="text-muted-foreground">({ids.length})</span>
-                </CardTitle>
-                <UploadButton
-                    multiple
-                    options={{ library: true, regionId: region?.id }}
-                    onUploaded={() => queryClient.invalidateQueries({ queryKey: ['library'] })}
-                />
-                {region && (
-                    <ConfirmButton
-                        size="icon"
-                        label={<Trash2 className="size-4" />}
-                        title={`Delete ${region.name}?`}
-                        description="Its pictures move to the general pool."
-                        onConfirm={() => removeRegion.mutate()}
-                    />
-                )}
-            </div>
+            <CardTitle
+                actions={
+                    <>
+                        {region && (
+                            <ConfirmButton
+                                size="icon"
+                                label={<Trash2 className="size-4" />}
+                                title={`Delete ${region.name}?`}
+                                description="Its pictures move to the general pool."
+                                onConfirm={() => removeRegion.mutate()}
+                            />
+                        )}
+                        <UploadButton
+                            multiple
+                            options={{ library: true, regionId: region?.id }}
+                            onUploaded={() => queryClient.invalidateQueries({ queryKey: ['library'] })}
+                        />
+                    </>
+                }
+            >
+                {title} <span className="text-muted-foreground">({ids.length})</span>
+            </CardTitle>
             {ids.length > 0 && (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
                     {ids.map((id) => (

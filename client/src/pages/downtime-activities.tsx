@@ -3,9 +3,9 @@ import { ACTIVITY_AUDIENCES, type ActivityAudience, type ActivityInput, type Dow
 import { bandPay, DICE_NOTATION, ROLL_USES, type RollUse } from '@shared/dice';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useState } from 'react';
-import { Navigate } from 'react-router';
 import { AdminTabs } from '@/components/admin-tabs';
-import { ConfirmButton, Loading, Say } from '@/components/common';
+import { PageFrame } from '@/components/page-nav';
+import { ConfirmButton, FieldError, Loading, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label, Textarea } from '@/components/ui/input';
@@ -30,7 +30,7 @@ export function DowntimeActivitiesPage() {
     const { data } = useQuery({ queryKey: ['activities'], queryFn: () => api<DowntimeActivityView[]>('/api/activities'), enabled: me.isAdmin });
     const [open, setOpen] = useState<string | null>(null);
     const reorder = useAction((ids: string[]) => api('/api/activities/order', 'PUT', { ids }), 'order saved.');
-    if (!me.isAdmin) return <Navigate to="/" replace />;
+    if (!me.isAdmin) return <Say>admins only.</Say>;
 
     const move = (i: number, by: number) => {
         const ids = data!.map((a) => a.id);
@@ -39,8 +39,7 @@ export function DowntimeActivitiesPage() {
     };
 
     return (
-        <div>
-            <AdminTabs />
+        <PageFrame nav={<AdminTabs />}>
             {!data ? (
                 <Loading>pulling records...</Loading>
             ) : (
@@ -83,7 +82,7 @@ export function DowntimeActivitiesPage() {
                     </Card>
                 </div>
             )}
-        </div>
+        </PageFrame>
     );
 }
 
@@ -196,7 +195,7 @@ function ActivityForm({ id, value, onDone }: { id?: string; value: ActivityInput
 /** What pay the bands give by face, as Quinn's roll will read it. */
 function PayRead({ bands }: { bands: (string | null)[] }) {
     const read = bands.map(bandPay);
-    if (!read.some(Boolean)) return <p className="text-xs text-destructive">no pay in the bands: write it like 1: 200eb, 2: 0eb.</p>;
+    if (!read.some(Boolean)) return <FieldError>no pay in the bands: write it like 1: 200eb, 2: 0eb.</FieldError>;
     return (
         <p className="text-xs text-muted-foreground">
             reads{' '}
@@ -207,7 +206,7 @@ function PayRead({ bands }: { bands: (string | null)[] }) {
 
 /** Crews or players to pick, any number, as toggles. */
 function Chips({ items, picked, onToggle, empty }: { items: { key: string; label: string }[]; picked: string[]; onToggle: (key: string) => void; empty: string }) {
-    if (!items.length) return <p className="text-sm text-muted-foreground">{empty}</p>;
+    if (!items.length) return <Say>{empty}</Say>;
     return (
         <div className="flex flex-wrap gap-1.5">
             {items.map((i) => (
@@ -216,7 +215,7 @@ function Chips({ items, picked, onToggle, empty }: { items: { key: string; label
                     type="button"
                     aria-pressed={picked.includes(i.key)}
                     onClick={() => onToggle(i.key)}
-                    className={cn('cut cursor-pointer px-2 py-1 font-display text-xs tracking-wider uppercase [--cut:5px]', picked.includes(i.key) ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}
+                    className={cn('cut cursor-pointer px-2 py-1 font-display text-xs tracking-wider uppercase [--cut:5px]', picked.includes(i.key) ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}
                 >
                     {i.label}
                 </button>

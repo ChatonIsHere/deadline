@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useRouteError } from 'react-router';
 import { Say } from '@/components/common';
+import { Button } from '@/components/ui/button';
 import { reloadKeepingDrafts } from '@/lib/unsaved';
 
 const RELOADED_AT = 'chunk-reloaded-at';
@@ -24,6 +25,12 @@ export function RouteError() {
         reloadKeepingDrafts();
     }, [retry]);
 
-    if (retry) return <Say className="p-8 text-center">// DEADLINE: loading the new build...</Say>;
-    return <Say className="p-8 text-center">// DEADLINE: this page failed to load. reload to try again.</Say>;
+    // Say adds the "// DEADLINE:" itself
+    if (retry) return <Say className="p-8 text-center">loading the new build...</Say>;
+    return (
+        <div className="flex flex-col items-center gap-4 p-8">
+            <Say className="text-center">this page failed to load.</Say>
+            <Button onClick={reloadKeepingDrafts}>Reload</Button>
+        </div>
+    );
 }

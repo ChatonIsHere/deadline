@@ -1,12 +1,12 @@
 import { type CrewView, hqInput, type HqInput, MAX_AMOUNT } from '@shared/schemas';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
-import { Say } from '@/components/common';
+import { FieldError, Say, Stat } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { api, useAction } from '@/lib/api';
-import { useTimeZone } from '@/lib/time';
+import { formatDay, useTimeZone } from '@/lib/time';
 import { cn, firstIssue } from '@/lib/utils';
 import { useDraft } from '@/lib/unsaved';
 
@@ -53,10 +53,7 @@ export function HqCard({ crew, url, canSpend, canAdd, stacked }: { crew: CrewVie
         <div className={cn('grid items-start gap-5', !stacked && 'lg:grid-cols-2')}>
             <Card className="space-y-3">
                 <CardTitle help="improvement points for the crew's headquarters. crews earn them on gigs, and founders spend them.">HQ IP</CardTitle>
-                <p className="flex items-baseline gap-2">
-                    <span className="font-display text-4xl leading-none text-primary">{crew.hqIp}</span>
-                    <span className="text-xs text-muted-foreground uppercase">to spend</span>
-                </p>
+                <Stat value={crew.hqIp} label="HQ IP to spend" />
                 {canSpend && (
                     <form onSubmit={submit(-1)} className="space-y-2">
                         <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-2">
@@ -69,7 +66,7 @@ export function HqCard({ crew, url, canSpend, canAdd, stacked }: { crew: CrewVie
                                 <Input id="hq-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="e.g. a med bay" />
                             </div>
                         </div>
-                        {error && <p className="text-sm text-destructive">{error}</p>}
+                        {error && <FieldError>{error}</FieldError>}
                         <div className="flex justify-end gap-2">
                             {canAdd && (
                                 <Button type="button" variant="outline" size="sm" disabled={save.isPending} onClick={() => submit(1)()}>
@@ -90,20 +87,20 @@ export function HqCard({ crew, url, canSpend, canAdd, stacked }: { crew: CrewVie
                     <ul className="space-y-2">
                         {entries.map((e) => (
                             <li key={e.id} className="live-in flex items-start gap-3 text-sm">
-                                <span className={cn('w-10 shrink-0 text-right font-display', e.amount > 0 ? 'text-success' : 'text-destructive')}>
+                                <span className={cn('w-10 shrink-0 text-right font-display', e.amount < 0 ? 'text-destructive' : 'text-primary')}>
                                     {e.amount > 0 ? '+' : ''}
                                     {e.amount}
                                 </span>
                                 <span className="min-w-0 flex-1">
                                     {e.gig ? (
-                                        <Link to={`/gigs/${e.gig.ref}`} className="hover:text-accent">
+                                        <Link to={`/gigs/${e.gig.ref}`} className="text-accent hover:underline">
                                             {e.gig.name}
                                         </Link>
                                     ) : (
                                         <span className="break-words">{e.note}</span>
                                     )}
                                     <span className="block text-xs text-muted-foreground">
-                                        {[e.by, new Date(e.at).toLocaleDateString('en-GB', { timeZone: tz })].filter(Boolean).join(' · ')}
+                                        {[e.by, formatDay(e.at, tz)].filter(Boolean).join(' · ')}
                                     </span>
                                 </span>
                             </li>

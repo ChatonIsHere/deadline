@@ -3,8 +3,9 @@ import { ArrowDown, ArrowUp, Download, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
-import { ConfirmButton, Loading, Say } from '@/components/common';
+import { ConfirmButton, FieldError, Help, Loading, Say } from '@/components/common';
 import { MarkdownEditor } from '@/components/markdown';
+import { PageHeader } from '@/components/page-nav';
 import { exportTabloid, SECTION_LABELS, SiteArticle, Tabloid, TABLOID_WIDTH, type PaperArticle } from '@/components/news';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -30,7 +31,7 @@ export function NewsEdit() {
     const { data: article, isError } = useNewsArticle(id);
     if (!me.isAdmin) return <Say>admins only.</Say>;
     if (isError) return <Say>no such article.</Say>;
-    if (id && !article) return <Loading>loading article...</Loading>;
+    if (id && !article) return <Loading>pulling records...</Loading>;
     return <NewsForm key={article?.id ?? 'new'} article={article} />;
 }
 
@@ -102,10 +103,20 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
     };
 
     return (
-        <form onSubmit={onSubmit} className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <form onSubmit={onSubmit} className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="xl:col-span-2">
+                {article ? (
+                    <PageHeader to={`/news/${article.id}`} picture={null} label="EDIT STORY" name={article.headline} />
+                ) : (
+                    <>
+                        <p className="text-xs tracking-widest text-muted-foreground">// NEW STORY</p>
+                        <h1 className="text-2xl text-primary">Write a story</h1>
+                    </>
+                )}
+            </div>
             <div className="min-w-0 space-y-5">
                 <Card className="space-y-4">
-                    <CardTitle help="the story as it runs on Night City Today. players see it once it's published.">{article ? 'Edit story' : 'New story'}</CardTitle>
+                    <CardTitle help="the story as it runs on Night City Today. players see it once it's published.">Story</CardTitle>
                     <div>
                         <Label htmlFor="headline">Headline</Label>
                         <Input id="headline" value={form.headline} onChange={(e) => set({ headline: e.target.value })} maxLength={120} placeholder="Cyberpsycho on the loose!" />
@@ -134,7 +145,8 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
                     </div>
                     <label className="flex cursor-pointer items-center gap-2">
                         <input type="checkbox" checked={form.breaking} onChange={(e) => set({ breaking: e.target.checked })} className="size-4 cursor-pointer accent-[var(--color-primary)]" />
-                        <span>Breaking news: runs in the ticker for a while after it's published (Settings), and the tabloid says so</span>
+                        <span>Breaking news</span>
+                        <Help>runs in the ticker for a while after it's published (Settings), and the tabloid says so.</Help>
                     </label>
                 </Card>
 
@@ -199,14 +211,19 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
                     <Input id="slogan" value={form.slogan} onChange={(e) => set({ slogan: e.target.value })} maxLength={80} placeholder={DEFAULT_SLOGAN} />
                 </Card>
 
-                {error && <p className="text-destructive">{error}</p>}
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    {article && (
+                        <div className="mr-auto">
+                            <ConfirmButton label="Delete" title="Delete this story?" description="It's gone for good, from the site and the ticker." onConfirm={() => remove.mutate()} />
+                        </div>
+                    )}
+                    <FieldError>{error}</FieldError>
                     {article?.published ? (
                         <>
                             <Button type="button" variant="outline" disabled={save.isPending} onClick={() => submit(false)}>
                                 Unpublish
                             </Button>
-                            <Button type="submit" className="flex-1" disabled={save.isPending}>
+                            <Button type="submit" disabled={save.isPending}>
                                 Save changes
                             </Button>
                         </>
@@ -215,12 +232,11 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
                             <Button type="submit" variant="outline" disabled={save.isPending}>
                                 Save draft
                             </Button>
-                            <Button type="button" className="flex-1" disabled={save.isPending} onClick={() => submit(true)}>
+                            <Button type="button" disabled={save.isPending} onClick={() => submit(true)}>
                                 Publish
                             </Button>
                         </>
                     )}
-                    {article && <ConfirmButton label="Delete" title="Delete this story?" description="It's gone for good, from the site and the ticker." onConfirm={() => remove.mutate()} />}
                 </div>
             </div>
 
@@ -228,7 +244,7 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
             <div className="min-w-0 space-y-3 xl:sticky xl:top-6">
                 <div className="flex flex-wrap items-center gap-2">
                     {(['tabloid', 'site'] as const).map((p) => (
-                        <Button key={p} type="button" size="sm" variant={preview === p ? 'default' : 'ghost'} onClick={() => setPreview(p)}>
+                        <Button key={p} type="button" size="sm" variant={preview === p ? 'accent' : 'ghost'} onClick={() => setPreview(p)}>
                             {p === 'tabloid' ? 'Tabloid' : 'Site'}
                         </Button>
                     ))}

@@ -163,8 +163,9 @@ export function NetCrafting({ report, crafter, crafterName, runners, canEdit, bu
         <Card className="space-y-4">
             <CardTitle help="a netrunner crafts NET software with TECH + Electronics/Security Tech + Interface + 1d10, beating the DV. failing halfway means starting again: half the time lost, the materials kept.">Crafting</CardTitle>
             <div className="max-w-sm">
-                <Label>Crafter</Label>
+                <Label htmlFor="net-crafter">Crafter</Label>
                 <Select
+                    id="net-crafter"
                     value={crafter.runnerId ?? ''}
                     onChange={(v) => onChange({ runnerId: v || null })}
                     disabled={!canEdit}

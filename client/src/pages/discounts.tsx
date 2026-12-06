@@ -2,13 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import type { Discount } from '@shared/downtime';
 import type { DiscountInput, DiscountsView } from '@shared/schemas';
 import { type ReactNode, useState } from 'react';
-import { Navigate } from 'react-router';
 import { AdminTabs } from '@/components/admin-tabs';
-import { Avatar, Loading, Say } from '@/components/common';
+import { PageFrame } from '@/components/page-nav';
+import { Avatar, ConfirmButton, Loading, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
+import { TagInput } from '@/components/ui/tag-input';
 import { api, useAction, useUser } from '@/lib/api';
 
 type Target = DiscountInput['target'];
@@ -21,11 +21,10 @@ type Target = DiscountInput['target'];
 export function DiscountsPage() {
     const me = useUser();
     const { data } = useQuery({ queryKey: ['discounts'], queryFn: () => api<DiscountsView>('/api/settings/discounts'), enabled: me.isAdmin });
-    if (!me.isAdmin) return <Navigate to="/" replace />;
+    if (!me.isAdmin) return <Say>admins only.</Say>;
 
     return (
-        <div>
-            <AdminTabs />
+        <PageFrame nav={<AdminTabs />}>
             {!data ? (
                 <Loading>pulling records...</Loading>
             ) : (
@@ -50,7 +49,7 @@ export function DiscountsPage() {
                     />
                 </div>
             )}
-        </div>
+        </PageFrame>
     );
 }
 
@@ -67,6 +66,7 @@ function Overrides({ title, help, rows, target, everyone }: { title: string; hel
     const own = rows.filter((r) => r.discount);
     const rest = rows.filter((r) => !r.discount);
     const added = rows.find((r) => r.key === adding);
+    const kindOf = title === 'Crews' ? 'crew' : 'player';
     return (
         <Card className="space-y-4">
             <CardTitle help={help}>{title}</CardTitle>
@@ -88,7 +88,14 @@ function Overrides({ title, help, rows, target, everyone }: { title: string; hel
             {rest.length > 0 && (
                 <div className="space-y-2 border-t border-border pt-3">
                     <Label htmlFor={`add-${title}`}>Give one their own</Label>
-                    <Select id={`add-${title}`} value={adding} onChange={setAdding} options={rest.map((r) => ({ value: r.key, label: r.label }))} placeholder="Pick one" />
+                    <TagInput
+                        id={`add-${title}`}
+                        single
+                        options={rest.map((r) => ({ key: r.key, label: r.label, kind: kindOf, icon: r.icon }))}
+                        value={adding ? [adding] : []}
+                        onChange={(keys) => setAdding(keys[0] ?? '')}
+                        placeholder={`Type a ${kindOf}`}
+                    />
                     {added && <DiscountForm key={added.key} target={target(added.key)} value={everyone} onSaved={() => setAdding('')} />}
                 </div>
             )}
@@ -132,9 +139,7 @@ function DiscountForm({ target, value, removable = false, onSaved }: { target: T
                     </div>
                 )}
                 {removable && (
-                    <Button type="button" size="sm" variant="danger" className="mb-0.5" onClick={() => remove.mutate()} disabled={remove.isPending}>
-                        Remove
-                    </Button>
+                    <ConfirmButton size="sm" className="mb-0.5" label="Remove" title="Remove their own discount?" description="Everyone's discount applies to them instead." disabled={remove.isPending} onConfirm={() => remove.mutate()} />
                 )}
                 <Button type="submit" size="sm" className="mb-0.5" disabled={!valid || (!changed && !onSaved) || save.isPending}>
                     Save
@@ -143,6 +148,7 @@ function DiscountForm({ target, value, removable = false, onSaved }: { target: T
             <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                 <input
                     type="checkbox"
+                    className="size-4 accent-primary"
                     checked={split}
                     onChange={(e) => {
                         setSplit(e.target.checked);

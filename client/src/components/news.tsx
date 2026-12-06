@@ -63,6 +63,9 @@ export function NewsMarkdown({ text, className }: { text: string; className?: st
     return <div className={cn('news-md', className)} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
+/** The tabloid's paper: off-white, a little uneven. Its picture is drawn on it too. */
+const NEWSPRINT = '#e8e7e3';
+
 /**
  * The paper's name, leaning forward: NIGHT CITY then TODAY in red. `chrome` is the site's
  * brushed metal, `white` and `ink` plain colours for the tabloid (a gradient clipped to text
@@ -152,7 +155,7 @@ export function SiteArticle({ article }: { article: PaperArticle }) {
                 </p>
             )}
             <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-white/10 pb-4 font-paper text-sm text-neutral-400">
-                <span className="grid size-6 place-items-center rounded-full bg-news font-headline text-[10px] text-white">NC</span>
+                <span className="grid size-6 place-items-center rounded-full bg-news font-headline text-2xs text-white">NC</span>
                 <span className="text-neutral-200">By {article.byline || 'Night City Today Staff'}</span>
                 <span className="text-white/20">|</span>
                 <span>Night City Today News</span>
@@ -296,7 +299,7 @@ export function Tabloid({ article }: { article: PaperArticle }) {
                 width: TABLOID_WIDTH,
                 minHeight: TABLOID_MIN_HEIGHT,
                 // Newsprint: off-white, a little uneven
-                backgroundColor: '#e8e7e3',
+                backgroundColor: NEWSPRINT,
                 backgroundImage:
                     'radial-gradient(circle at 20% 15%, rgb(255 255 255 / 0.55), transparent 45%), radial-gradient(circle at 85% 70%, rgb(0 0 0 / 0.05), transparent 50%), radial-gradient(circle at 50% 100%, rgb(0 0 0 / 0.06), transparent 60%)',
             }}
@@ -373,7 +376,7 @@ export function Tabloid({ article }: { article: PaperArticle }) {
 
             {/* Short articles push the footer to the bottom of the poster */}
             <div className="min-h-6 flex-1" />
-            <footer className="flex items-center gap-6 border-2 border-news/70 bg-[#0d0d10] px-6 py-4" style={{ boxShadow: 'inset 0 0 28px rgb(227 20 27 / 0.35)' }}>
+            <footer className="flex items-center gap-6 border-2 border-news/70 bg-[#0d0d10] px-6 py-4" style={{ boxShadow: 'inset 0 0 28px color-mix(in oklab, var(--color-news) 35%, transparent)' }}>
                 <p className="flex-1 text-center font-label text-[27px] leading-tight font-semibold tracking-[0.12em] text-news uppercase italic">{article.slogan || DEFAULT_SLOGAN}</p>
                 <span className="border border-white/20 px-3 py-1.5">
                     <Wordmark tone="white" className="text-[20px]" />
@@ -413,7 +416,7 @@ export async function exportTabloid(article: PaperArticle) {
         const page = host.firstElementChild as HTMLElement;
         // Only fetched when someone exports
         const { domToBlob } = await import('modern-screenshot');
-        const blob = await domToBlob(page, { scale: 2, type: 'image/png', backgroundColor: '#e8e7e3' });
+        const blob = await domToBlob(page, { scale: 2, type: 'image/png', backgroundColor: NEWSPRINT });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
         link.download = `night-city-today-${article.ref ?? 'draft'}.png`;

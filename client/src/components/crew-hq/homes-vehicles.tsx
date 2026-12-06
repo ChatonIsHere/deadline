@@ -6,7 +6,7 @@ import { MAX_VEHICLE_PHOTOS, narrativeSpeed, VEHICLE_TYPE_NAMES, VEHICLE_TYPES, 
 import { Pencil, X } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { ArtField, ArtGallery } from '@/components/art';
-import { ConfirmButton, Eb, Say } from '@/components/common';
+import { ConfirmButton, Eb, FieldError, Say } from '@/components/common';
 import { RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -15,7 +15,7 @@ import { Input, Label, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useUser } from '@/lib/api';
 import { itemFacts, useItemCatalog } from '@/lib/items';
-import { firstIssue } from '@/lib/utils';
+import { cn, firstIssue } from '@/lib/utils';
 import { eb } from './record';
 
 const base = (crew: CrewView) => `/api/crews/${crew.id}/hq`;
@@ -65,7 +65,7 @@ export function Homes({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
             </ul>
             {founder && (
                 <div className="space-y-2 border-t border-border pt-3">
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <Select
                             className="min-w-48 flex-1"
                             value={living}
@@ -96,7 +96,7 @@ function UpgradeHome({ crew, home, onRemove }: { crew: CrewView; home: CrewHqVie
     const to = better.find((l) => l.key === living);
     const upgrade = useAction(() => api(`${base(crew)}/homes/${home.id}`, 'PATCH', { living }), 'accommodation upgraded.', () => setLiving(''));
     return (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
             {better.length > 0 && (
                 <>
                     <Select className="min-w-48 flex-1" value={living} onChange={setLiving} placeholder="Upgrade to..." options={better.map((l) => ({ value: l.key, label: l.label, hint: eb(upgradeCost(from, l)) }))} />
@@ -126,14 +126,25 @@ export function Vehicles({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
 
     return (
         <Card className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-                <CardTitle help="vehicles the crew keeps. the Garage comes with a Compact Groundcar, which goes with the Garage.">Vehicles</CardTitle>
-                {hq.parking !== null && (
-                    <span className={full ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
-                        {hq.vehicles.length}/{hq.parking} parking
+            <CardTitle
+                help="vehicles the crew keeps. the Garage comes with a Compact Groundcar, which goes with the Garage."
+                actions={
+                    <span className="flex items-center gap-3">
+                        {hq.parking !== null && (
+                            <span className={cn('text-xs', full ? 'text-destructive' : 'text-muted-foreground')}>
+                                {hq.vehicles.length}/{hq.parking} parking
+                            </span>
+                        )}
+                        {keep && editing !== 'new' && (
+                            <Button variant="outline" size="sm" onClick={() => setEditing('new')}>
+                                Add a vehicle
+                            </Button>
+                        )}
                     </span>
-                )}
-            </div>
+                }
+            >
+                Vehicles
+            </CardTitle>
             {!hq.vehicles.length && <Say>no vehicles.</Say>}
             <ul className="grid gap-4 md:grid-cols-2">
                 {hq.vehicles.map((v) =>
@@ -155,12 +166,21 @@ export function Vehicles({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                                 {keep && (
                                     <>
                                         <Button variant="ghost" size="icon" title="Edit" aria-label={`Edit ${v.nickname || v.name}`} onClick={() => setEditing(v.id)}>
-                                            <Pencil className="size-4" />
+                                            <Pencil />
                                         </Button>
                                         {!v.garage && (
-                                            <Button variant="ghost" size="icon" title="Remove" aria-label={`Remove ${v.nickname || v.name}`} onClick={() => remove.mutate(v.id)}>
-                                                <X className="size-4" />
-                                            </Button>
+                                            <ConfirmButton
+                                                size="icon"
+                                                label={
+                                                    <>
+                                                        <X aria-hidden />
+                                                        <span className="sr-only">Remove {v.nickname || v.name}</span>
+                                                    </>
+                                                }
+                                                title={`Remove ${v.nickname || v.name}?`}
+                                                description="It comes off the crew's vehicles, with its pictures and notes."
+                                                onConfirm={() => remove.mutate(v.id)}
+                                            />
                                         )}
                                     </>
                                 )}
@@ -172,11 +192,6 @@ export function Vehicles({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                     ),
                 )}
             </ul>
-            {keep && editing !== 'new' && (
-                <Button variant="outline" size="sm" onClick={() => setEditing('new')}>
-                    Add a vehicle
-                </Button>
-            )}
             {keep && editing === 'new' && <VehicleForm crew={crew} onDone={() => setEditing(null)} />}
         </Card>
     );
@@ -287,11 +302,11 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
                         ))}
                     </div>
                 )}
-                <div className="flex gap-2">
+                <div className="flex items-center gap-2">
                     <div className="flex-1">
                         <Combobox id="vehicle-upgrade" value={adding} onChange={setAdding} suggestions={upgrades} maxLength={80} placeholder="e.g. Bulletproof Glass" />
                     </div>
-                    <Button type="button" variant="outline" size="sm" className="mt-1" disabled={!adding.trim() || form.upgrades.length >= 20} onClick={addUpgrade}>
+                    <Button type="button" variant="outline" size="sm" disabled={!adding.trim() || form.upgrades.length >= 20} onClick={addUpgrade}>
                         Fit
                     </Button>
                 </div>
@@ -301,17 +316,15 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
                 <Textarea id="vehicle-note" rows={2} value={form.note} onChange={(e) => set({ note: e.target.value })} maxLength={500} />
             </div>
             <ArtField value={form.photoIds} onChange={(photoIds) => set({ photoIds })} max={MAX_VEHICLE_PHOTOS} title="Pictures" bare />
-            <div className="flex flex-wrap items-center gap-2">
-                <span className="ml-auto flex gap-2">
-                    <Button type="button" variant="ghost" size="sm" onClick={onDone}>
-                        Cancel
-                    </Button>
-                    <Button type="submit" size="sm" disabled={save.isPending || !form.name.trim()}>
-                        Save
-                    </Button>
-                </span>
+            {error && <FieldError>{error}</FieldError>}
+            <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+                    Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={save.isPending || !form.name.trim()}>
+                    Save
+                </Button>
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
         </form>
     );
 }

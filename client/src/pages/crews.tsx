@@ -6,7 +6,7 @@ import { Icon, LinkCard, liveKey, Loading, Say } from '@/components/common';
 import { RunnerAvatar } from '@/components/runner';
 import { StaggeredImage } from '@/components/staggered-image';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { TagInput } from '@/components/ui/tag-input';
@@ -24,7 +24,7 @@ export function Crews() {
     const phone = usePhone();
     const { data: crews, isPending } = useCrews();
 
-    if (isPending) return <Loading>scanning...</Loading>;
+    if (isPending) return <Loading>pulling records...</Loading>;
     if (!crews?.length) return <Say>no crews registered yet.</Say>;
     const isMine = (c: CrewView) => c.members.some((m) => m.ownerId === me.id);
     const sorted = [...crews.filter(isMine), ...crews.filter((c) => !isMine(c))];
@@ -41,7 +41,11 @@ export function NewCrewPage() {
     const me = useUser();
     if (!canCreateCrew(me)) return <Say>you need the edgerunner role to register a crew.</Say>;
     return (
-        <div className="mx-auto max-w-xl">
+        <div className="mx-auto max-w-2xl space-y-5">
+            <div>
+                <p className="text-xs tracking-widest text-muted-foreground">// NEW CREW</p>
+                <h1 className="text-2xl text-primary">Register a crew</h1>
+            </div>
             <NewCrew />
         </div>
     );
@@ -185,7 +189,6 @@ function NewCrew() {
 
     return (
         <Card className="h-fit">
-            <CardTitle>Register a crew</CardTitle>
             <form onSubmit={submit} className="space-y-4">
                 <div>
                     <Label htmlFor="crew-name">Name</Label>
@@ -198,21 +201,26 @@ function NewCrew() {
                 <div>
                     <Label htmlFor="crew-founder">Founder</Label>
                     {loading ? (
-                        <p className="text-sm text-muted-foreground">Loading runners...</p>
+                        <Loading>pulling records...</Loading>
                     ) : me.isAdmin ? (
                         // Everyone's runners: found by name, three letters or more
                         <TagInput id="crew-founder" value={runnerId ? [runnerId] : []} onChange={(keys) => setPicked(keys.at(-1) ?? '')} placeholder="Runner" options={everyone.map((r) => ({ key: String(r.id), label: r.handle, kind: r.owner?.name ?? '' }))} />
                     ) : choices.length ? (
                         <Select id="crew-founder" value={runnerId} onChange={setPicked} placeholder="Which runner founds it?" options={choices} />
                     ) : (
-                        <p className="text-sm text-muted-foreground">
-                            Make a runner first. <Link to="/runners/new" className="text-accent hover:underline">New runner</Link>
-                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <Say>make a runner first.</Say>
+                            <Button asChild variant="outline" size="sm">
+                                <Link to="/runners/new">New runner</Link>
+                            </Button>
+                        </div>
                     )}
                 </div>
-                <Button type="submit" className="w-full" disabled={create.isPending || !name.trim() || !runnerId}>
-                    Register
-                </Button>
+                <div className="flex justify-end">
+                    <Button type="submit" disabled={create.isPending || !name.trim() || !runnerId}>
+                        Register
+                    </Button>
+                </div>
             </form>
         </Card>
     );

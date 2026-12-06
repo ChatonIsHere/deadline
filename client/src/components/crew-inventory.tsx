@@ -4,16 +4,16 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Minus, Pencil, Plus, X } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { liveKey, Loading, Say } from '@/components/common';
+import { ConfirmButton, FieldError, liveKey, Loading, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle, headingClass } from '@/components/ui/card';
 import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, crewInventoryKey, useAction, useCrewInventory, useUser } from '@/lib/api';
 import { type Catalog, itemFacts, itemKey, type ItemKind, KINDS, useItemCatalog } from '@/lib/items';
-import { useTimeZone } from '@/lib/time';
-import { firstIssue } from '@/lib/utils';
+import { formatDay, useTimeZone } from '@/lib/time';
+import { cn, firstIssue } from '@/lib/utils';
 import { useDraft } from '@/lib/unsaved';
 
 /** Past this many things, a search box shows. */
@@ -54,12 +54,9 @@ export function CrewInventory({ crew }: { crew: CrewView }) {
 
     return (
         <Card className="space-y-4">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <CardTitle help="what the crew keeps at its hideout. only the crew's players can see it. founders keep it, and can let one more rank keep it with them.">
-                    Hideout inventory
-                </CardTitle>
-                <KeptBy crew={crew} />
-            </div>
+            <CardTitle help="what the crew keeps at its hideout. only the crew's players can see it. founders keep it, and can let one more rank keep it with them." actions={<KeptBy crew={crew} />}>
+                Hideout inventory
+            </CardTitle>
 
             {canKeep && <AddItem crew={crew} url={url} items={items ?? []} />}
 
@@ -75,10 +72,7 @@ export function CrewInventory({ crew }: { crew: CrewView }) {
                     {!groups.length && <Say>nothing like that in the hideout.</Say>}
                     {groups.map((g) => (
                         <section key={g.kind} className="space-y-2">
-                            <h3 className="flex items-center gap-3 font-display text-xs tracking-widest text-accent uppercase">
-                                <span>{KINDS[g.kind].many}</span>
-                                <span className="h-0.5 flex-1 bg-border" />
-                            </h3>
+                            <h3 className={cn('border-t border-border pt-3', headingClass)}>{KINDS[g.kind].many}</h3>
                             <ul className="grid gap-x-6 gap-y-3 md:grid-cols-2">
                                 {g.items.map((item) =>
                                     editing === item.id ? (
@@ -115,7 +109,7 @@ function KeptBy({ crew }: { crew: CrewView }) {
         return <p className="text-xs text-muted-foreground">kept by {crew.inventoryRank ? `${founder} and ${crew.inventoryRank}` : founder}</p>;
     }
     return (
-        <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
             Kept by
             <Select
                 className="w-48"
@@ -142,22 +136,31 @@ function ItemRow({ item, catalog, canKeep, onCount, onEdit, onRemove }: { item: 
                     {item.name}
                 </p>
                 {item.description && <p className="text-sm break-words whitespace-pre-line text-muted-foreground">{item.description}</p>}
-                <p className="text-xs text-muted-foreground">{[item.by, new Date(item.at).toLocaleDateString('en-GB', { timeZone: tz })].filter(Boolean).join(' · ')}</p>
+                <p className="text-xs text-muted-foreground">{[item.by, formatDay(item.at, tz)].filter(Boolean).join(' · ')}</p>
             </div>
             {canKeep && (
                 <span className="flex shrink-0 items-center">
                     <Button variant="ghost" size="icon" title="Take one out" aria-label={`Take one ${item.name} out`} disabled={item.quantity <= 1} onClick={() => onCount(-1)}>
-                        <Minus className="size-4" />
+                        <Minus />
                     </Button>
                     <Button variant="ghost" size="icon" title="Put one more in" aria-label={`Put one more ${item.name} in`} disabled={item.quantity >= MAX_ITEM_QUANTITY} onClick={() => onCount(1)}>
-                        <Plus className="size-4" />
+                        <Plus />
                     </Button>
                     <Button variant="ghost" size="icon" title="Edit" aria-label={`Edit ${item.name}`} onClick={onEdit}>
-                        <Pencil className="size-4" />
+                        <Pencil />
                     </Button>
-                    <Button variant="ghost" size="icon" title="Take it all out" aria-label={`Take ${item.name} out`} onClick={onRemove}>
-                        <X className="size-4" />
-                    </Button>
+                    <ConfirmButton
+                        size="icon"
+                        label={
+                            <>
+                                <X aria-hidden />
+                                <span className="sr-only">Take {item.name} out</span>
+                            </>
+                        }
+                        title={`Take ${item.name} out?`}
+                        description="All of them come out of the hideout's inventory."
+                        onConfirm={onRemove}
+                    />
                 </span>
             )}
         </li>
@@ -274,10 +277,10 @@ function AddItem({ crew, url, items }: { crew: CrewView; url: string; items: Cre
                     if (p.description !== undefined) setDescription(p.description);
                 }}
             />
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && <FieldError>{error}</FieldError>}
             <div className="flex justify-end">
                 <Button type="submit" size="sm" disabled={add.isPending || !name.trim()}>
-                    <Plus className="size-4" /> Stash it
+                    <Plus /> Stash it
                 </Button>
             </div>
         </form>
@@ -301,7 +304,7 @@ function EditItem({ url, item, items, onDone }: { url: string; item: CrewItem; i
     return (
         <form onSubmit={submit} className="cut-frame space-y-2 p-3 [--cut:8px] [--frame:var(--color-primary)]">
             <ItemFields idPrefix={`edit-${item.id}`} {...form} suggestions={suggestions} onChange={(p) => setForm({ ...form, ...p })} />
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && <FieldError>{error}</FieldError>}
             <div className="flex justify-end gap-2">
                 <Button type="button" variant="ghost" size="sm" onClick={onDone}>
                     Cancel

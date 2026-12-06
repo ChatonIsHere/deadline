@@ -2,7 +2,7 @@ import type { NewGigScope, NotifyKind, NotifySettings, Prefs, PrefsInput } from 
 import { Lock } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Loading } from '@/components/common';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useFixers, useUser } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -29,7 +29,7 @@ export function NotificationsCard({ prefs }: { prefs: Prefs | undefined }) {
         return (
             <Card>
                 <CardTitle>Notifications</CardTitle>
-                <Loading>loading...</Loading>
+                <Loading>pulling records...</Loading>
             </Card>
         );
     }
@@ -92,7 +92,7 @@ export function NotificationsCard({ prefs }: { prefs: Prefs | undefined }) {
 function Group({ title, children }: { title: string; children: ReactNode }) {
     return (
         <section className="space-y-2">
-            <h3 className="font-display text-xs tracking-widest text-muted-foreground uppercase">{title}</h3>
+            <h3 className={overlineClass}>{title}</h3>
             <div className="space-y-2">{children}</div>
         </section>
     );
@@ -117,9 +117,10 @@ export function Toggle({ title, hint, on, onChange, locked }: { title: string; h
                     aria-checked={on}
                     aria-label={title}
                     onClick={() => onChange?.(!on)}
-                    className={cn('cut relative h-6 w-11 shrink-0 cursor-pointer transition-colors [--cut:5px]', on ? 'bg-primary' : 'bg-muted')}
+                    // Focus drawn inside, so the cut corners don't clip it
+                    className={cn('cut relative h-6 w-11 shrink-0 cursor-pointer outline-none transition-colors [--cut:5px] focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]', on ? 'bg-primary' : 'bg-muted')}
                 >
-                    <span className={cn('cut absolute top-1 size-4 transition-[left] [--cut:3px]', on ? 'left-6 bg-primary-foreground' : 'left-1 bg-muted-foreground')} />
+                    <span className={cn('cut absolute top-1 left-1 size-4 transition-transform duration-150 [--cut:3px]', on ? 'translate-x-5 bg-primary-foreground' : 'bg-muted-foreground')} />
                 </button>
             )}
         </label>
@@ -142,7 +143,8 @@ function FixerPicker({ picked, onChange }: { picked: string[]; onChange: (ids: s
                         aria-pressed={on}
                         onClick={() => onChange(on ? picked.filter((id) => id !== f.id) : [...picked, f.id])}
                         className={cn(
-                            'cut cursor-pointer px-2 py-1 font-display text-xs tracking-wider uppercase [--cut:5px]',
+                            // The board's toggle chip (the emoji picker's tabs are the same)
+                            'cut cursor-pointer px-2 py-1 font-display text-xs tracking-wider uppercase outline-none [--cut:5px] focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]',
                             on ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground',
                         )}
                     >

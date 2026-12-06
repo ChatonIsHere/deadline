@@ -1,6 +1,6 @@
 import { IMPROVEMENTS, isFor } from '@shared/hq';
 import type { CrewView } from '@shared/schemas';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle, headingClass } from '@/components/ui/card';
 import { useCrewHq, useUser } from '@/lib/api';
 
 /**
@@ -32,7 +32,7 @@ export function RoleBonuses({ crew }: { crew: CrewView }) {
             {groups.map(({ runner, bonuses }) => (
                 <section key={runner.id} className="space-y-1.5">
                     {groups.length > 1 && (
-                        <h3 className="font-display text-xs tracking-widest text-accent uppercase">
+                        <h3 className={headingClass}>
                             {runner.handle} · {[runner.role, ...runner.extraRoles].join(', ')}
                         </h3>
                     )}

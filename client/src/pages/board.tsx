@@ -24,7 +24,7 @@ export function Board() {
     const me = useUser();
     const { data: gigs, isPending } = useGigs();
     const fresh = useNewMarkers(me.id, 'gigs', gigs?.filter((g) => isLive(g.status)).map((g) => g.id));
-    if (isPending) return <Loading>pulling contracts...</Loading>;
+    if (isPending) return <Loading>pulling records...</Loading>;
 
     return (
         <PageTabs

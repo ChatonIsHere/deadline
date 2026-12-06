@@ -5,10 +5,11 @@ import { Money, Say } from '@/components/common';
 import { Markdown } from '@/components/markdown';
 import { RunnerAvatar, RunnerChip, StarPicker } from '@/components/runner';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/input';
 import { api, useAction } from '@/lib/api';
 import { useDraft } from '@/lib/unsaved';
+import { cn } from '@/lib/utils';
 
 /** A finished gig's summary and rewards. */
 export function DebriefCard({ gig }: { gig: GigView }) {
@@ -19,7 +20,7 @@ export function DebriefCard({ gig }: { gig: GigView }) {
             <CardTitle help="the GM's wrap-up. everyone on the gig got their cut by DM.">Debrief</CardTitle>
             {gig.summary ? <Markdown text={gig.summary} /> : <Say>no summary filed.</Say>}
             <div>
-                <p className="mb-1 font-display text-xs tracking-widest text-muted-foreground uppercase">Crew rewards</p>
+                <p className={cn('mb-1', overlineClass)}>Crew rewards</p>
                 <RewardLine rewards={crew} hqIp={crew.hqIp} />
                 {gig.splitPay && !!crew.eb && <p className="mt-1 text-xs text-muted-foreground">split between {gig.slots.filter((s) => s.runner).length} runners</p>}
             </div>
@@ -36,15 +37,15 @@ export function DebriefCard({ gig }: { gig: GigView }) {
             )}
             {gig.crewHqIp.length > 0 && (
                 <div>
-                    <p className="mb-1 font-display text-xs tracking-widest text-muted-foreground uppercase">HQ IP</p>
+                    <p className={cn('mb-1', overlineClass)}>HQ IP</p>
                     <ul className="space-y-1">
                         {gig.crewHqIp.map((c) => (
                             <li key={c.crew.id} className="flex items-center gap-2">
-                                <Link to={`/crews/${c.crew.slug}`} className="flex min-w-0 items-center gap-2 hover:text-accent">
+                                <Link to={`/crews/${c.crew.slug}`} className="flex min-w-0 items-center gap-2 text-accent hover:underline">
                                     <RunnerAvatar runner={{ handle: c.crew.name, imageId: c.crew.imageId }} />
                                     <span className="truncate">{c.crew.name}</span>
                                 </Link>
-                                <span className="text-success">+{c.hqIp}</span>
+                                <span className="font-display text-primary">+{c.hqIp}</span>
                             </li>
                         ))}
                     </ul>
@@ -52,7 +53,7 @@ export function DebriefCard({ gig }: { gig: GigView }) {
             )}
             {gig.fixerCut && (
                 <div>
-                    <p className="mb-1 font-display text-xs tracking-widest text-muted-foreground uppercase">Fixer's cut</p>
+                    <p className={cn('mb-1', overlineClass)}>Fixer's cut</p>
                     <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span>{gig.fixerName}</span>
                         <span className="inline-flex items-center gap-1">
@@ -94,14 +95,13 @@ export function RateFixer({ gig }: { gig: GigView }) {
     const changed = stars !== (gig.myRating?.stars ?? null) || comment.trim() !== (gig.myRating?.comment ?? '');
     return (
         <Card className="space-y-3">
-            <CardTitle help={`anyone who had a runner on the gig can review it. the latest reviews show on ${gig.fixerName}'s fixer profile.`}>Review the gig</CardTitle>
+            <CardTitle help={`anyone who had a runner on the gig can review it: stars for the gig and ${gig.fixerName}. the latest reviews show on ${gig.fixerName}'s fixer profile. you can change yours any time.`}>Review the gig</CardTitle>
             <StarPicker value={stars} onPick={setStars} disabled={rate.isPending} />
-            <Textarea value={comment} onChange={(e) => setComment(e.target.value)} maxLength={300} placeholder={`How did the job and ${gig.fixerName} treat you? (optional)`} />
-            <div className="flex items-center gap-3">
+            <Textarea aria-label="Your review" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={300} placeholder={`How did the job and ${gig.fixerName} treat you? (optional)`} />
+            <div className="flex justify-end">
                 <Button size="sm" disabled={!stars || !changed || rate.isPending} onClick={() => rate.mutate()}>
                     {gig.myRating ? 'Update review' : 'Post review'}
                 </Button>
-                <p className="text-xs text-muted-foreground">{gig.myRating ? 'You can change it any time.' : `Stars for the gig and ${gig.fixerName}.`}</p>
             </div>
         </Card>
     );

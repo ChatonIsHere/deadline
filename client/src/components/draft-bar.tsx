@@ -3,7 +3,7 @@ import { CalendarClock } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { api, useAction, useUser } from '@/lib/api';
 import { daysAway, formatSession, fromInput, toInput, useTimeZone, zoneOffset } from '@/lib/time';
@@ -77,12 +77,13 @@ function ScheduleButton({ gig }: { gig: GigView }) {
                 <CalendarClock className="size-4" /> {gig.scheduled ? 'Reschedule' : 'Schedule'}
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent>
+                <DialogContent aria-describedby={undefined}>
                     <DialogTitle>Schedule the post</DialogTitle>
-                    <DialogDescription>It posts to Discord by itself at this time, as you, and the usual new gig heads-ups go out. It has to be ready to post now.</DialogDescription>
                     <form onSubmit={submit} className="mt-4 space-y-4">
                         <div>
-                            <Label htmlFor="post-at">Post at</Label>
+                            <Label htmlFor="post-at" help="it posts to Discord by itself at this time, as you, and the usual new gig heads-ups go out. it has to be ready to post now.">
+                                Post at
+                            </Label>
                             <Input id="post-at" type="datetime-local" value={value} onChange={(e) => setValue(e.target.value)} />
                             <p className={valid || !value ? 'mt-1 text-xs text-muted-foreground' : 'mt-1 text-xs text-destructive'}>
                                 {valid ? `${formatSession(at, tz)}, ${daysAway(at, tz)}. Your time (${tz}, ${zoneOffset(tz)}).` : value ? "That's already gone. Pick a time in the future." : 'Pick a day and time.'}

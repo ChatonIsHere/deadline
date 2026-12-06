@@ -3,12 +3,12 @@ import { MAX_BEQUESTS, MAX_WILL_NOTE, readWill } from '@shared/will';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Eb, Say } from '@/components/common';
+import { Eb, FieldError, Say } from '@/components/common';
 import { Markdown, MarkdownEditor } from '@/components/markdown';
 import { RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useCrews, useRunners, useRunnerWill } from '@/lib/api';
@@ -37,11 +37,12 @@ export function WillButton({ bank, className }: { bank: RunnerBankView; classNam
                 Will{parts ? ` · ${parts} heir${parts === 1 ? '' : 's'}` : will?.note ? '' : ': none'}
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="max-w-2xl">
-                    <DialogTitle>{bank.runner.handle}'s will</DialogTitle>
-                    <DialogDescription className="text-sm">
-                        read when {bank.runner.handle} flatlines. fixed sums go out first, in this order, as far as the money goes; then the shares take their percent of what's left. money left to one of their crews goes into the account you pick; other crews get it in their main account. it's the money in the accounts they hold alone: shared ones stay with the others. anything not left to anyone stays in their accounts. once they're dead, everyone can read it on their profile.
-                    </DialogDescription>
+                <DialogContent className="max-w-2xl" aria-describedby={undefined}>
+                    <DialogTitle
+                        help={`read when ${bank.runner.handle} flatlines. fixed sums go out first, in this order, as far as the money goes; then the shares take their percent of what's left. money left to one of their crews goes into the account you pick; other crews get it in their main account. it's the money in the accounts they hold alone: shared ones stay with the others. anything not left to anyone stays in their accounts. once they're dead, everyone can read it on their profile.`}
+                    >
+                        {bank.runner.handle}'s will
+                    </DialogTitle>
                     {open && will && <WillForm key={JSON.stringify(will)} bank={bank} will={will} onSaved={() => setOpen(false)} />}
                 </DialogContent>
             </Dialog>
@@ -142,7 +143,7 @@ function WillForm({ bank, will, onSaved }: { bank: RunnerBankView; will: WillVie
                         </li>
                     ))}
                 </ol>
-                {shares > 100 && <p className="text-sm text-destructive">the shares come to {shares}%: more than all of what's left.</p>}
+                {shares > 100 && <FieldError>the shares come to {shares}%: more than all of what's left.</FieldError>}
                 {rows.length < MAX_BEQUESTS && (
                     <Button type="button" size="sm" variant="outline" onClick={() => setRows((now) => [...now, { heir: '', kind: 'percent', amount: '' }])}>
                         Leave money to someone
@@ -174,8 +175,11 @@ function WillForm({ bank, will, onSaved }: { bank: RunnerBankView; will: WillVie
                 <MarkdownEditor value={note} onChange={setNote} max={MAX_WILL_NOTE} />
             </section>
 
-            <div className="flex justify-end">
-                <Button type="submit" size="sm" disabled={!valid || !changed || save.isPending}>
+            <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={onSaved}>
+                    Cancel
+                </Button>
+                <Button type="submit" disabled={!valid || !changed || save.isPending}>
                     Save
                 </Button>
             </div>

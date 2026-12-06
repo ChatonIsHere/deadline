@@ -2,12 +2,13 @@ import { isLive, type PlayerAvailability } from '@shared/schemas';
 import { DAYS, heatmap, wallTime } from '@shared/time';
 import { PinOff } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { Heatmap } from '@/components/availability';
 import { AdminTabs } from '@/components/admin-tabs';
+import { PageFrame } from '@/components/page-nav';
 import { Avatar, Loading, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { type Tag, TagInput } from '@/components/ui/tag-input';
 import { useAvailability, useCrews, useGigs, useUser } from '@/lib/api';
 import { daysAway, formatSession, useTimeZone, zoneOffset } from '@/lib/time';
@@ -94,15 +95,13 @@ export function AvailabilityPage() {
     const cells = useMemo(() => heatmap(placed, tz), [placed, tz]);
     const cell = picked === null ? null : cells[picked];
 
-    if (!me.isAdmin) return <Navigate to="/gigs" replace />;
+    if (!me.isAdmin) return <Say>admins only.</Say>;
 
     const free = cell ? cell.free.map((i) => placed[i]) : [];
     const busy = cell ? placed.filter((_, i) => !cell.free.includes(i)) : [];
 
     return (
-        <div className="flex flex-col xl:flex-1">
-            <AdminTabs />
-            <div className="space-y-5 xl:my-auto">
+        <PageFrame nav={<AdminTabs />}>
                 <TagInput id="availability-filter" options={tags} value={selected} onChange={setSelected} placeholder="Everyone. Type a crew, gig or player to narrow it..." />
 
                 <div className="grid gap-5 lg:grid-cols-[1fr_18rem] 3xl:grid-cols-[1fr_24rem]">
@@ -134,7 +133,7 @@ export function AvailabilityPage() {
                                         )}
                                     </div>
                                     {pinned !== null && (
-                                        <Button variant="ghost" size="icon" className="size-7 shrink-0" title="Let go (Esc)" aria-label="Unpin this hour" onClick={() => setPinned(null)}>
+                                        <Button variant="ghost" size="icon-sm" className="shrink-0" title="Let go (Esc)" aria-label="Unpin this hour" onClick={() => setPinned(null)}>
                                             <PinOff className="size-4" />
                                         </Button>
                                     )}
@@ -172,8 +171,7 @@ export function AvailabilityPage() {
                         </div>
                     </div>
                 </div>
-            </div>
-        </div>
+        </PageFrame>
     );
 }
 
@@ -182,7 +180,7 @@ function People({ title, people, at, muted }: { title: string; people: Placed[];
     if (!people.length) return null;
     return (
         <div className="space-y-2">
-            <p className="text-xs tracking-widest text-muted-foreground uppercase">{title}</p>
+            <p className={overlineClass}>{title}</p>
             <ul className="space-y-2">
                 {people.map((p) => {
                     const w = wallTime(at, p.timezone);

@@ -183,7 +183,7 @@ export function Heatmap({
                                 // Striped: the clocks jump over this hour this week
                                 style={cell.skipped ? undefined : { background: `color-mix(in oklab, var(--color-primary) ${Math.round(share * 100)}%, var(--color-muted))` }}
                                 className={cn(
-                                    'h-(--cell) cursor-pointer text-center text-[10px] leading-(--cell) tabular-nums outline-none lg:text-xs',
+                                    'h-(--cell) cursor-pointer text-center text-2xs leading-(--cell) tabular-nums outline-none lg:text-xs',
                                     cell.skipped && 'bg-[repeating-linear-gradient(45deg,var(--color-muted)_0_3px,transparent_3px_6px)]',
                                     share > 0.5 ? 'text-primary-foreground' : 'text-muted-foreground',
                                     everyone && 'shadow-[inset_0_0_0_2px_var(--color-accent)]',

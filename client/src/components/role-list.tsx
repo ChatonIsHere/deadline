@@ -1,15 +1,16 @@
-import { orderedRoles } from '@shared/roles';
-import { FIXER_ROLE, type RunnerInput } from '@shared/schemas';
-import { GripVertical, Star, X } from 'lucide-react';
-import { type PointerEvent, useRef, useState } from 'react';
-import { Label } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
-import { cn } from '@/lib/utils';
+import { orderedRoles } from "@shared/roles";
+import { FIXER_ROLE, type RunnerInput } from "@shared/schemas";
+import { GripVertical, Star, X } from "lucide-react";
+import { type PointerEvent, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 
 /** A role's rank, 1 to 10. One without a rank is 1, and saves as 1. */
 const RANK_OPTIONS = Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: `Rank ${i + 1}` }));
 
-type Roles = Pick<RunnerInput, 'role' | 'extraRoles' | 'roleOrder' | 'roleRanks'>;
+type Roles = Pick<RunnerInput, "role" | "extraRoles" | "roleOrder" | "roleRanks">;
 
 /**
  * A runner's roles: a row each (at least one, each role once), in the order they show on their
@@ -18,13 +19,13 @@ type Roles = Pick<RunnerInput, 'role' | 'extraRoles' | 'roleOrder' | 'roleRanks'
  */
 export function RoleList({ value, onChange, options }: { value: Roles; onChange: (patch: Partial<Roles>) => void; options: string[] }) {
     const list = orderedRoles(value);
-    const main = list.includes(value.role) ? value.role : (list[0] ?? '');
+    const main = list.includes(value.role) ? value.role : (list[0] ?? "");
     const ranks = value.roleRanks ?? {};
     const rows = useRef<(HTMLLIElement | null)[]>([]);
     const [dragging, setDragging] = useState<string | null>(null);
 
     const commit = (next: string[], star = main) => {
-        const role = next.includes(star) ? star : (next[0] ?? '');
+        const role = next.includes(star) ? star : (next[0] ?? "");
         onChange({ roleOrder: next, role, extraRoles: next.filter((r) => r !== role) });
     };
     const move = (from: number, to: number) => {
@@ -58,21 +59,21 @@ export function RoleList({ value, onChange, options }: { value: Roles; onChange:
     const unused = options.filter((r) => !list.includes(r));
     return (
         <div>
-            <Label help={`their roles, in the order they show on their profile: drag the handle to move one. the star is their main role, shown as their profession. ranks are 1 to 10.${list.includes(FIXER_ROLE) ? '' : ' Fixer gives them a fixer profile.'}`}>Roles</Label>
-            <ul className='space-y-1.5'>
+            <Label help={`their roles, in the order they show on their profile: drag the handle to move one. the star is their main role, shown as their profession. ranks are 1 to 10.${list.includes(FIXER_ROLE) ? "" : " Fixer gives them a fixer profile."}`}>Roles</Label>
+            <ul className="space-y-1.5">
                 {list.map((role, i) => (
                     <li
                         key={role}
                         ref={(row) => {
                             rows.current[i] = row;
                         }}
-                        className={cn('flex items-center gap-1.5', dragging === role && 'opacity-60')}
+                        className={cn("flex items-center gap-1.5", dragging === role && "opacity-60")}
                     >
                         <button
-                            type='button'
+                            type="button"
                             aria-label={`Move ${role} (arrow keys)`}
-                            title='drag to move'
-                            className='grid h-9 w-6 shrink-0 cursor-grab touch-none place-items-center text-muted-foreground hover:text-foreground active:cursor-grabbing'
+                            title="drag to move"
+                            className="grid h-9 w-6 shrink-0 cursor-grab touch-none place-items-center text-muted-foreground hover:text-foreground active:cursor-grabbing"
                             onPointerDown={(e) => {
                                 e.currentTarget.setPointerCapture(e.pointerId);
                                 setDragging(role);
@@ -81,43 +82,45 @@ export function RoleList({ value, onChange, options }: { value: Roles; onChange:
                             onPointerUp={() => setDragging(null)}
                             onPointerCancel={() => setDragging(null)}
                             onKeyDown={(e) => {
-                                if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                                if (e.key === "ArrowUp" || e.key === "ArrowDown") {
                                     e.preventDefault();
-                                    move(i, i + (e.key === 'ArrowUp' ? -1 : 1));
+                                    move(i, i + (e.key === "ArrowUp" ? -1 : 1));
                                 }
                             }}
                         >
-                            <GripVertical className='size-4' aria-hidden />
+                            <GripVertical className="size-4" aria-hidden />
                         </button>
-                        <Select className='min-w-0 flex-[2]' value={role} onChange={(r) => swap(role, r)} options={[role, ...unused].map((r) => ({ value: r, label: r }))} />
-                        <Select className='min-w-0 flex-1' value={String(ranks[role] ?? 1)} onChange={(rank) => setRank(role, rank)} options={RANK_OPTIONS} />
-                        <button
-                            type='button'
+                        <Select className="min-w-0 flex-[2]" value={role} onChange={(r) => swap(role, r)} options={[role, ...unused].map((r) => ({ value: r, label: r }))} />
+                        <Select className="min-w-0 flex-1" value={String(ranks[role] ?? 1)} onChange={(rank) => setRank(role, rank)} options={RANK_OPTIONS} />
+                        <Button
+                            variant="ghost"
+                            size="icon"
                             aria-pressed={role === main}
                             aria-label={role === main ? `${role} is their main role` : `Make ${role} their main role`}
-                            title={role === main ? 'main role: shown as their profession' : 'make this their main role'}
+                            title={role === main ? "main role: shown as their profession" : "make this their main role"}
                             onClick={() => commit(list, role)}
-                            className={cn('grid size-8 shrink-0 cursor-pointer place-items-center', role === main ? 'text-primary' : 'text-muted-foreground/50 hover:text-primary')}
+                            className={cn("shrink-0", role === main ? "text-primary hover:text-primary" : "text-muted-foreground/50 hover:text-primary")}
                         >
-                            <Star className={cn('size-4', role === main && 'fill-current')} aria-hidden />
-                        </button>
-                        <button
-                            type='button'
+                            <Star className={cn(role === main && "fill-current")} aria-hidden />
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            size="icon"
                             aria-label={`Remove ${role}`}
-                            title={list.length > 1 ? 'remove' : 'they need at least one role'}
+                            title={list.length > 1 ? "remove" : "they need at least one role"}
                             disabled={list.length <= 1}
                             onClick={() => commit(list.filter((r) => r !== role))}
-                            className='grid size-8 shrink-0 cursor-pointer place-items-center text-muted-foreground hover:text-destructive disabled:cursor-default disabled:opacity-30 disabled:hover:text-muted-foreground'
+                            className="shrink-0 hover:text-destructive"
                         >
-                            <X className='size-4' aria-hidden />
-                        </button>
+                            <X aria-hidden />
+                        </Button>
                     </li>
                 ))}
             </ul>
             {unused.length > 0 && (
                 // The new one goes at the end; a runner's first is their main one
-                <div className='mt-1.5 flex items-center gap-1.5 pl-7.5'>
-                    <Select className='flex-1' value='' placeholder={list.length ? 'Add a role' : 'Pick a role'} onChange={(r) => r && commit([...list, r], main || r)} options={unused.map((r) => ({ value: r, label: r }))} />
+                <div className="mt-1.5 flex items-center gap-1.5 pl-7.5">
+                    <Select className="flex-1" value="" placeholder={list.length ? "Add a role" : "Pick a role"} onChange={(r) => r && commit([...list, r], main || r)} options={unused.map((r) => ({ value: r, label: r }))} />
                 </div>
             )}
         </div>

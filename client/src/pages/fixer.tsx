@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { api, useAction, useFixerTakings, useRunner, useUser } from '@/lib/api';
-import { useTimeZone } from '@/lib/time';
+import { formatDay, useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { GigList, GigTiles } from '@/pages/runner';
 
@@ -47,7 +47,7 @@ export function FixerPage() {
     ].filter((f) => f.value);
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-5">
             <Live value={[fixer.fixerName, fixer.tagline, fixer.imageId, fixer.rating, fixer.fixerGigs.length, fields, fixer.owner]}>
                 <div className="cut-frame grid gap-6 p-5 [--cut:20px] [--frame:var(--color-accent)] sm:grid-cols-[12rem_minmax(0,1fr)] sm:p-6">
                     <RunnerAvatar runner={{ handle: fixer.fixerName, imageId: fixer.imageId }} framed className="aspect-square h-auto w-40 text-5xl sm:w-full" />
@@ -98,14 +98,14 @@ export function FixerPage() {
                 </div>
             </Live>
             {(hasArt || fixer.bio || fixer.reviews.length > 0) && (
-                <div className={cn('grid items-start gap-6', hasArt && 'lg:grid-cols-[minmax(0,1fr)_22rem] 3xl:grid-cols-[minmax(0,1fr)_28rem]')}>
+                <div className={cn('grid items-start gap-5', hasArt && 'lg:grid-cols-[minmax(0,1fr)_22rem] 3xl:grid-cols-[minmax(0,1fr)_28rem]')}>
                     {/* Comes first so phones get it under their name. Wider, it's the right-hand column. */}
                     {hasArt && (
                         <div className="lg:col-start-2 lg:row-start-1">
                             <ArtGallery artIds={fixer.artIds} name={fixer.fixerName} />
                         </div>
                     )}
-                    <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1">
+                    <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-1">
                         {fixer.bio && (
                             <Live value={fixer.bio}>
                                 <Card>
@@ -120,7 +120,7 @@ export function FixerPage() {
                 </div>
             )}
             {/* Two thirds for what's on now, a third for what's done */}
-            <div className="grid gap-6 lg:grid-cols-3">
+            <div className="grid gap-5 lg:grid-cols-3">
                 <div className="min-w-0 lg:col-span-2">
                     <GigTiles title="Live gigs" gigs={live} empty="nothing on right now." large />
                 </div>
@@ -155,7 +155,7 @@ function FixerCutSetting({ runnerId, name, percent }: { runnerId: string; name: 
                     <Label htmlFor="fixer-cut">{name}'s usual cut</Label>
                     <Input id="fixer-cut" type="number" min={0} max={100} after="%" value={value} onChange={(e) => setValue(e.target.value)} />
                 </div>
-                <Button type="submit" variant="outline" disabled={!valid || n === percent || save.isPending}>
+                <Button type="submit" disabled={!valid || n === percent || save.isPending}>
                     Save
                 </Button>
             </form>
@@ -183,7 +183,7 @@ function Takings({ runnerId, name }: { runnerId: string; name: string }) {
                                 <span className="min-w-0 flex-1">
                                     <span className="break-words">{t.note}</span>
                                     <span className="block text-xs text-muted-foreground">
-                                        from {t.from.handle} · {new Date(t.at).toLocaleDateString('en-GB', { timeZone: tz })} ·{' '}
+                                        from {t.from.handle} · {formatDay(t.at, tz)} ·{' '}
                                         <Link to={`/messages/${t.chatId}`} className="text-accent hover:underline">
                                             the chat
                                         </Link>
@@ -211,11 +211,11 @@ function Reviews({ reviews }: { reviews: Review[] }) {
                     <li key={liveKey(r.gig.id + (r.by?.handle ?? ''), r)} className="live-in space-y-1">
                         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
                             <Stars value={r.stars} />
-                            <Link to={`/gigs/${r.gig.ref}`} className="hover:text-accent">
+                            <Link to={`/gigs/${r.gig.ref}`} className="text-accent hover:underline">
                                 {r.gig.name}
                             </Link>
                             {r.by && <RunnerChip runner={r.by} />}
-                            {r.at && <span className="ml-auto text-xs text-muted-foreground">{new Date(r.at).toLocaleDateString('en-GB', { timeZone: tz })}</span>}
+                            {r.at && <span className="ml-auto text-xs text-muted-foreground">{formatDay(r.at, tz)}</span>}
                         </p>
                         {r.comment && <p className="border-l-3 border-accent pl-3 text-muted-foreground italic">{r.comment}</p>}
                     </li>

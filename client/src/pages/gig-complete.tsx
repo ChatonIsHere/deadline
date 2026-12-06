@@ -4,16 +4,17 @@ import { completeInput, type CompleteInput, fixerCutOf, type GigCrew, type GigVi
 import { CalendarClock, Minus, Plus } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { EbMark, Icon, Loading, Money, Pay, Say } from '@/components/common';
+import { EbMark, FieldError, Icon, Loading, Money, Pay, Say } from '@/components/common';
+import { PageHeader } from '@/components/page-nav';
 import { Markdown, MarkdownEditor } from '@/components/markdown';
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { api, useAction, useGig, useGigCrews, useUser } from '@/lib/api';
 import { useDraft, useUnsavedForm } from '@/lib/unsaved';
 import { useFormatSessionRange } from '@/lib/time';
-import { firstIssue } from '@/lib/utils';
+import { cn, firstIssue } from '@/lib/utils';
 
 // Amounts are strings while typing so boxes can be empty
 type Amounts = { eb: string; ip: string; text: string };
@@ -27,7 +28,7 @@ export function GigComplete() {
     const { data: gig, isError } = useGig(id);
     if (!me.isAdmin) return <Say>admins only.</Say>;
     if (isError) return <Say>no such contract.</Say>;
-    if (!gig) return <Loading>decrypting...</Loading>;
+    if (!gig) return <Loading>pulling records...</Loading>;
     if (!isLive(gig.status)) return <Say>that gig isn't live.</Say>;
     return <DebriefForm gig={gig} />;
 }
@@ -108,8 +109,8 @@ function DebriefForm({ gig }: { gig: GigView }) {
 
     return (
         <form onSubmit={submit} className="space-y-5">
-            <div>
-                <h1 className="text-3xl text-primary">{gig.name}</h1>
+            <div className="space-y-1">
+                <PageHeader to={`/gigs/${gig.id}`} picture={null} label="COMPLETE GIG" name={gig.name} />
                 <Say>completing locks the post. everyone on the gig gets a DM with their payout and a way to rate the fixer.</Say>
             </div>
 
@@ -176,10 +177,12 @@ function DebriefForm({ gig }: { gig: GigView }) {
 
                     {gig.fixerCutDefault !== null && <FixerCut name={gig.fixerName} value={cut} onChange={setCut} crewPay={crewPay} />}
 
-                    {error && <p className="text-destructive">{error}</p>}
-                    <Button type="submit" className="w-full" disabled={complete.isPending}>
-                        Complete the gig
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-end gap-3">
+                        <FieldError>{error}</FieldError>
+                        <Button type="submit" disabled={complete.isPending}>
+                            Complete the gig
+                        </Button>
+                    </div>
                 </div>
             </div>
         </form>
@@ -281,7 +284,7 @@ function Objectives({ gig, done, onChange }: { gig: GigView; done: Done; onChang
         <Card className="space-y-4">
             <CardTitle help="tick what the crew pulled off. per-each bonuses take a count. it all adds up to the crew's pay.">Objectives</CardTitle>
             <div>
-                <p className="mb-1 flex items-center gap-2 text-xs text-muted-foreground uppercase">
+                <p className={cn('mb-1 flex items-center gap-2', overlineClass)}>
                     <Icon name="objective" /> Primary objective
                 </p>
                 <label className="flex cursor-pointer items-start gap-3">
@@ -298,7 +301,7 @@ function Objectives({ gig, done, onChange }: { gig: GigView; done: Done; onChang
             </div>
             {gig.objectives.length > 0 && (
                 <div>
-                    <p className="mb-1 flex items-center gap-2 text-xs text-muted-foreground uppercase">
+                    <p className={cn('mb-1 flex items-center gap-2', overlineClass)}>
                         <Icon name="bonus" /> Secondary objectives
                     </p>
                     <ul className="space-y-2">
@@ -346,13 +349,13 @@ function Tick({ checked, onChange }: { checked: boolean; onChange: (checked: boo
 function Counter({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
     return (
         <span className="flex shrink-0 items-center">
-            <Button type="button" variant="ghost" size="icon" className="size-6" aria-label={`One fewer: ${label}`} disabled={value === 0} onClick={() => onChange(value - 1)}>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={`One fewer: ${label}`} disabled={value === 0} onClick={() => onChange(value - 1)}>
                 <Minus className="size-3.5" />
             </Button>
             <span className="w-6 text-center tabular-nums" aria-live="polite">
                 {value}
             </span>
-            <Button type="button" variant="ghost" size="icon" className="size-6" aria-label={`One more: ${label}`} onClick={() => onChange(value + 1)}>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={`One more: ${label}`} onClick={() => onChange(value + 1)}>
                 <Plus className="size-3.5" />
             </Button>
         </span>

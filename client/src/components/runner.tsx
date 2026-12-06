@@ -93,7 +93,7 @@ export function RoleIcon({ role, className }: { role: string; className?: string
 export function RoleTag({ role, rank, small, className }: { role: string; rank?: number; small?: boolean; className?: string }) {
     const label = rank ? `${role} ${rank}` : role;
     return (
-        <Badge variant="role" className={cn('gap-1', small && 'min-w-0 px-1.5 py-0 text-[10px] leading-4 [--cut:4px]', className)} title={rank ? `${role}, rank ${rank}` : undefined}>
+        <Badge variant="role" className={cn('gap-1', small && 'min-w-0 px-1.5 py-0 text-2xs leading-4 [--cut:4px]', className)} title={rank ? `${role}, rank ${rank}` : undefined}>
             <RoleIcon role={role} className={small ? 'size-3 shrink-0' : 'size-3.5 align-[-2px]'} />
             {small ? <span className="truncate">{label}</span> : label}
         </Badge>

@@ -3,14 +3,15 @@ import { MAX_IP, roleCost, skillCost } from '@shared/ip';
 import { FIXER_ROLE, type IpKind, type IpView, type RunnerView } from '@shared/schemas';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
+import { FieldError, Stat } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { SteadyPanels, SteadyTabsContent, Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, useAction, useRoles, useUser } from '@/lib/api';
-import { useTimeZone } from '@/lib/time';
+import { formatDay, useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
 const KIND_LABEL: Record<IpKind, string> = { set: 'Started', gig: 'Gig', spend: 'Spent', role: 'Role rank', correct: 'Corrected' };
@@ -41,7 +42,7 @@ export function ImprovementCard({ runner }: { runner: RunnerView }) {
                         </Button>
                     )
                 }
-                help="only you and the admins can see this. completed gigs add their IP here once it's tracked. the board never decides what you raise: spend it here as you do on your sheet.">
+                help="completed gigs add their IP here once it's tracked. the board never decides what you raise: spend it here as you do on your sheet.">
                 Improvement Points
             </CardTitle>
 
@@ -49,20 +50,17 @@ export function ImprovementCard({ runner }: { runner: RunnerView }) {
                 <StartIp url={url} />
             ) : (
                 <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
-                    <p>
-                        <span className="font-display text-4xl text-primary">{ip.current}</span> <span className="text-muted-foreground">IP to spend</span>
-                    </p>
+                    <Stat value={ip.current} label="IP to spend" />
                     <p className="text-sm text-muted-foreground">{ip.earned} earned in all</p>
+                </div>
+            )}
             {/* In a window, so the card doesn't change shape */}
             <Dialog open={correcting} onOpenChange={setCorrecting}>
-                <DialogContent className="max-w-lg">
-                    <DialogTitle>Edit IP</DialogTitle>
-                    <DialogDescription className="text-sm">admins only: what they have to spend, and all they've earned.</DialogDescription>
+                <DialogContent aria-describedby={undefined}>
+                    <DialogTitle help="admins only: what they have to spend, and all they've earned.">Edit IP</DialogTitle>
                     <div className="mt-4">{correcting && <CorrectIp url={url} ip={ip} onDone={() => setCorrecting(false)} />}</div>
                 </DialogContent>
             </Dialog>
-                </div>
-            )}
 
             {tracked && runner.status === 'active' && <SpendIp url={url} runner={runner} current={ip.current!} />}
 
@@ -70,7 +68,7 @@ export function ImprovementCard({ runner }: { runner: RunnerView }) {
                 <ul className="space-y-2 border-t border-border pt-3">
                     {ip.entries.map((e) => (
                         <li key={e.id} className="flex items-start gap-3 text-sm">
-                            <span className={cn('w-12 shrink-0 text-right font-display', e.amount < 0 ? 'text-destructive' : 'text-primary')}>{e.kind === 'set' ? e.amount : signed(e.amount)}</span>
+                            <span className={cn('w-10 shrink-0 text-right font-display', e.amount < 0 ? 'text-destructive' : 'text-primary')}>{e.kind === 'set' ? e.amount : signed(e.amount)}</span>
                             <span className="min-w-0 flex-1">
                                 {e.gig ? (
                                     <Link to={`/gigs/${e.gig.id}`} className="break-words text-accent hover:underline">
@@ -80,7 +78,7 @@ export function ImprovementCard({ runner }: { runner: RunnerView }) {
                                     <span className="break-words">{e.note ?? KIND_LABEL[e.kind]}</span>
                                 )}
                                 <span className="block text-xs text-muted-foreground">
-                                    {KIND_LABEL[e.kind]} · {new Date(e.at).toLocaleDateString('en-GB', { timeZone: tz })}
+                                    {KIND_LABEL[e.kind]} · {formatDay(e.at, tz)}
                                 </span>
                             </span>
                         </li>
@@ -108,7 +106,7 @@ function StartIp({ url }: { url: string }) {
                     </Label>
                     <Input id="ip-now" type="number" inputMode="numeric" min={0} max={MAX_IP} value={current} onChange={(e) => setCurrent(e.target.value)} />
                 </div>
-                <Button type="submit" variant="outline" className="mb-0.5" disabled={!whole(current) || save.isPending}>
+                <Button type="submit" disabled={!whole(current) || save.isPending}>
                     Start tracking
                 </Button>
             </div>
@@ -137,14 +135,16 @@ function CorrectIp({ url, ip, onDone }: { url: string; ip: IpView; onDone: () =>
                     <Label htmlFor="ip-earned">Earned in all</Label>
                     <Input id="ip-earned" type="number" inputMode="numeric" min={0} max={MAX_IP} value={earned} onChange={(e) => setEarned(e.target.value)} />
                 </div>
-                <Button type="submit" variant="outline" className="mb-0.5" disabled={!valid || save.isPending}>
-                    Save
-                </Button>
-                <Button type="button" variant="ghost" className="mb-0.5" onClick={onDone}>
+            </div>
+            {whole(current) && whole(earned) && Number(current) > Number(earned) && <FieldError>they can't have more than they've earned.</FieldError>}
+            <div className="mt-6 flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={onDone}>
                     Cancel
                 </Button>
+                <Button type="submit" disabled={!valid || save.isPending}>
+                    Save
+                </Button>
             </div>
-            {whole(current) && whole(earned) && Number(current) > Number(earned) && <p className="text-xs text-destructive">they can't have more than they've earned.</p>}
         </form>
     );
 }
@@ -254,7 +254,7 @@ function RoleSpend({ url, runner, current }: { url: string; runner: RunnerView; 
                     {role} 10: as high as it goes.
                 </p>
             ) : (
-                <div className="flex flex-wrap items-end gap-2">
+                <div className="space-y-2">
                     <div className="w-40">
                         <Label htmlFor="ip-rank" help={rank ? 'any rank above this one, for 60 × that rank alone. the rank goes up with it.' : isNew ? `a new role for ${runner.handle}, at any rank, for 60 × that rank.` : 'no rank set yet: buy the rank they have, for 60 × that rank.'}>
                             {rank ? `${role} ${rank} to` : `${role} rank`}
@@ -267,12 +267,14 @@ function RoleSpend({ url, runner, current }: { url: string; runner: RunnerView; 
                             options={Array.from({ length: 10 - rank }, (_, i) => rank + 1 + i).map((r) => ({ value: String(r), label: `Rank ${r}`, hint: `${roleCost(r)} IP` }))}
                         />
                     </div>
-                    <p className={cn('mb-2 flex-1 text-sm', cost && cost > current ? 'text-destructive' : 'text-muted-foreground')}>
-                        {cost === null ? 'pick the rank.' : `costs ${cost} IP${cost > current ? `: they have ${current}.` : '.'}`}
-                    </p>
-                    <Button size="sm" className="mb-1" disabled={!cost || cost > current || spend.isPending} onClick={() => spend.mutate()}>
-                        Spend{cost ? ` ${cost}` : ''}
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className={cn('text-sm', cost && cost > current ? 'text-destructive' : 'text-muted-foreground')}>
+                            {cost === null ? 'pick the rank.' : `costs ${cost} IP${cost > current ? `: they have ${current}.` : '.'}`}
+                        </p>
+                        <Button size="sm" disabled={!cost || cost > current || spend.isPending} onClick={() => spend.mutate()}>
+                            Spend{cost ? ` ${cost}` : ''}
+                        </Button>
+                    </div>
                 </div>
             )}
         </div>
@@ -299,14 +301,22 @@ function OtherSpend({ url, current }: { url: string; current: number }) {
                 if (valid) spend.mutate();
             }}
         >
-            <div className="flex gap-2">
-                <Input className="w-32 shrink-0" type="number" inputMode="numeric" min={1} max={current} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="IP" aria-label="IP spent" />
-                <Input className="min-w-0 flex-1" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="What on?" aria-label="What it was spent on" />
-                <Button type="submit" size="sm" className="mt-0.5 shrink-0" disabled={!valid || spend.isPending}>
+            <div className="flex flex-wrap items-end gap-2">
+                <div className="w-32 shrink-0">
+                    <Label htmlFor="ip-other-amount">IP</Label>
+                    <Input id="ip-other-amount" type="number" inputMode="numeric" min={1} max={current} value={amount} onChange={(e) => setAmount(e.target.value)} />
+                </div>
+                <div className="min-w-32 flex-1">
+                    <Label htmlFor="ip-other-note">What on</Label>
+                    <Input id="ip-other-note" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
+                </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <FieldError>{whole(amount, 1) && Number(amount) > current ? `they have ${current} IP.` : null}</FieldError>
+                <Button type="submit" size="sm" className="ml-auto" disabled={!valid || spend.isPending}>
                     Spend
                 </Button>
             </div>
-            {whole(amount, 1) && Number(amount) > current && <p className="text-xs text-destructive">they have {current} IP.</p>}
         </form>
     );
 }

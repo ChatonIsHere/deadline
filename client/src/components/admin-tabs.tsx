@@ -12,8 +12,8 @@ const TABS = [
 /**
  * The tabs along the top of the Admin pages, pinned to the top as the page scrolls like other
  * pages' tabs. Put it straight in the page's outermost box: inside a smaller one it only stays
- * pinned while that box is on screen.
+ * pinned while that box is on screen: pass it to PageFrame as `nav`, which also puts the gap under it.
  */
 export function AdminTabs() {
-    return <PageNav label="Admin" items={TABS} className="mb-5" />;
+    return <PageNav label="Admin" items={TABS} />;
 }

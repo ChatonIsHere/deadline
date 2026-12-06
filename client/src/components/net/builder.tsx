@@ -1,10 +1,10 @@
 import { analyse, buyEverything, changesBetween, NET_HOUSE, type NetCrafter, type NetDesign, type NetView } from '@shared/net';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Copy, ImageDown, Link2 } from 'lucide-react';
+import { ChevronLeft, Copy, ImageDown, Link2 } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { ConfirmButton, Eb } from '@/components/common';
+import { ConfirmButton, ConfirmDialog, Eb, Help } from '@/components/common';
 import { NetDiagram } from '@/components/net/diagram';
 import { NetEditor } from '@/components/net/editor';
 import { canCopyImage, copyNetImage, drawNet, saveNetImage } from '@/components/net/export-image';
@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { MoreMenu } from '@/components/ui/menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, useAction } from '@/lib/api';
 import { useUnsavedChanges } from '@/lib/unsaved';
@@ -92,6 +93,7 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
     );
 
     const [showChanges, setShowChanges] = useState(false);
+    const [confirming, setConfirming] = useState<'unbought' | 'delete' | null>(null);
     // A crew HQ's first setup comes out of the Server Room's budget, bought, not crafted; after that, costs are as normal
     const setup = !!place.budget && !net.bought;
     const report = useMemo(() => analyse(draft.design, NET_HOUSE, { vehicle: net.forVehicle, bought: net.boughtDesign, buyOnly: setup }), [draft, net.forVehicle, net.boughtDesign, setup]);
@@ -123,9 +125,11 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
         <div className="space-y-5">
             <div className="flex flex-wrap items-end gap-3">
                 <div className="min-w-0 flex-1">
-                    <Link to={place.back.to} className="text-xs tracking-widest text-muted-foreground hover:underline">
-                        // {place.back.label}
-                    </Link>
+                    <Button asChild variant="ghost" size="sm" className="-ml-3">
+                        <Link to={place.back.to}>
+                            <ChevronLeft /> {place.back.label}
+                        </Link>
+                    </Button>
                     {canEdit ? (
                         <Input value={draft.name} maxLength={80} onChange={(e) => set({ name: e.target.value })} placeholder={netTitle({ ...net, name: '' })} aria-label="Name" className="mt-1 max-w-lg font-display text-lg" />
                     ) : (
@@ -174,8 +178,30 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
                 )}
                 {canEdit && (
                     <>
+                        {/* Now and then, and they lose something: under More, each asking first */}
+                        <MoreMenu
+                            items={[
+                                net.bought && { key: 'unbought', label: 'Not bought', hint: 'for a mistaken mark', danger: true, onSelect: () => setConfirming('unbought') },
+                                { key: 'delete', label: 'Delete', danger: true, onSelect: () => setConfirming('delete') },
+                            ]}
+                        />
+                        <ConfirmDialog
+                            open={confirming === 'unbought'}
+                            onOpenChange={(open) => setConfirming(open ? 'unbought' : null)}
+                            title="Forget it was bought?"
+                            description="For a mistaken mark: what was bought is forgotten, so everything is priced as new again."
+                            onConfirm={() => clearBought.mutate()}
+                        />
+                        <ConfirmDialog
+                            open={confirming === 'delete'}
+                            onOpenChange={(open) => setConfirming(open ? 'delete' : null)}
+                            title={`Delete ${netTitle(net)}?`}
+                            description="The whole design goes, and any link to it stops working. It can't be undone."
+                            onConfirm={() => remove.mutate()}
+                        />
+                        {/* Yellow is Save's: this one records what's done */}
                         <ConfirmButton
-                            variant="default"
+                            variant="accent"
                             size="sm"
                             label={setup ? 'Finish initial setup' : net.bought ? 'Mark additions bought' : 'Mark bought'}
                             title={setup ? "Finish the HQ's initial setup?" : net.bought ? 'Mark what was added as bought?' : `Mark it bought for ${eb(report.total)}?`}
@@ -189,10 +215,6 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
                             onConfirm={() => markBought.mutate()}
                             disabled={dirty || report.issues.length > 0 || (!!net.bought && !report.sinceBought)}
                         />
-                        {net.bought && (
-                            <ConfirmButton size="sm" label="Not bought" title="Forget it was bought?" description="For a mistaken mark: what was bought is forgotten, so everything is priced as new again." onConfirm={() => clearBought.mutate()} />
-                        )}
-                        <ConfirmButton size="sm" label="Delete" title={`Delete ${netTitle(net)}?`} description="The whole design goes, and any link to it stops working. It can't be undone." onConfirm={() => remove.mutate()} />
                     </>
                 )}
             </div>
@@ -272,7 +294,10 @@ export function NetSharing({ net }: { net: NetView }) {
                 </>
             ) : (
                 <>
-                    <p className="flex-1 text-sm text-muted-foreground">Only you can see this. A view-only link lets anyone signed in to the board look at it and save a copy.</p>
+                    <p className="flex flex-1 items-center gap-2 text-sm text-muted-foreground">
+                        Only you can see this.
+                        <Help>a view-only link lets anyone signed in to the board look at it and save a copy.</Help>
+                    </p>
                     <Button size="sm" variant="outline" disabled={share.isPending} onClick={() => share.mutate()}>
                         Share view-only
                     </Button>

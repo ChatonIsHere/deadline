@@ -96,7 +96,7 @@ export function UploadButton({
     return (
         <>
             <Button type="button" variant={variant} size="sm" className={cn(className)} disabled={uploading} onClick={() => input.current?.click()}>
-                <Upload className="size-4" /> {uploading ? 'Uploading' : label}
+                <Upload /> {uploading ? 'Uploading' : label}
             </Button>
             <input ref={input} type="file" accept="image/*" multiple={multiple} hidden onChange={pick} />
             <CropDialog

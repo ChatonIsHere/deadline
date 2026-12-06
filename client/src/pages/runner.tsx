@@ -77,7 +77,7 @@ export function RunnerPage() {
                                     // RUNNER
                                     {gone && <span className={runner.status === 'dead' ? 'text-destructive' : undefined}>{runner.status === 'dead' ? ' · FLATLINED' : ' · RETIRED'}</span>}
                                 </p>
-                                <h1 className={cn('text-2xl break-words sm:text-3xl', gone ? 'text-muted-foreground' : 'text-primary')}>{runner.handle}</h1>
+                                <h1 className={cn('text-3xl break-words', gone ? 'text-muted-foreground' : 'text-primary')}>{runner.handle}</h1>
                                 {runner.tagline && <p className="text-accent italic">{runner.tagline}</p>}
                                 <Roles runner={runner} />
                                 <div className="hidden space-y-3 sm:block">{details}</div>
@@ -128,7 +128,7 @@ export function RunnerPage() {
 }
 
 /** The right-hand column, for crews up top and the gallery under them: wide enough for a crew's name. */
-const SIDE_COLUMN = 'lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_28rem] 3xl:grid-cols-[minmax(0,1fr)_34rem]';
+const SIDE_COLUMN = 'lg:grid-cols-[minmax(0,1fr)_22rem] 3xl:grid-cols-[minmax(0,1fr)_28rem]';
 
 /** Gigs still to come (or waiting on approval), for "Up next". */
 const UPCOMING = new Set<GigStatus>(['pending', 'open', 'closed']);

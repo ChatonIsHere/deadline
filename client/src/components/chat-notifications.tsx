@@ -66,14 +66,17 @@ export function ChatNotificationsCard() {
                 </div>
             )}
             {isPending ? (
-                <Loading>loading...</Loading>
+                <Loading>pulling records...</Loading>
             ) : chats?.length ? (
                 <ul className="space-y-2">
                     {chats.map((c) => (
                         <li key={c.id} className="flex items-center gap-3">
-                            <ChatIcon chat={c} className="size-7 [--cut:5px]" />
-                            <Link to={chatPath(c)} className="min-w-0 flex-1 truncate text-accent hover:underline">
-                                {c.title} <span className="text-xs tracking-wider text-muted-foreground uppercase">{KIND_LABEL[c.kind]}</span>
+                            {/* The whole row opens the chat */}
+                            <Link to={chatPath(c)} className="-mx-2 flex min-w-0 flex-1 items-center gap-3 px-2 py-1 outline-none hover:bg-muted focus-visible:bg-muted">
+                                <ChatIcon chat={c} className="size-7 [--cut:5px]" />
+                                <span className="min-w-0 flex-1 truncate">
+                                    {c.title} <span className="text-xs tracking-wider text-muted-foreground uppercase">{KIND_LABEL[c.kind]}</span>
+                                </span>
                             </Link>
                             <Button size="sm" variant="ghost" onClick={() => void off(c.id)} aria-label={`Turn off notifications for ${c.title}`}>
                                 <BellOff className="size-3.5" /> Off

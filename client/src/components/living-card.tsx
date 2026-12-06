@@ -49,7 +49,7 @@ export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT
     return (
         // Clear of the pinned tabs when a link jumps here
         <Card id={id} className="scroll-mt-16 space-y-4">
-            <CardTitle private help="only you and the admins can see this. it sets the downtime they get each month and per gig, and what's due on the 1st. use Custom for a shared or owned place.">Living</CardTitle>
+            <CardTitle private help="it sets the downtime they get each month and per gig, and what's due on the 1st. use Custom for a shared or owned place.">Living</CardTitle>
             {starting && (
                 <div className="space-y-2">
                     <p className="text-sm">Where do they start out?</p>

@@ -18,9 +18,9 @@ export function CrewNetPage() {
     const { data: hq } = useCrewHq(crew?.id ?? '', inside);
 
     if (noCrew || isError) return <Say>no such NET Architecture.</Say>;
-    if (!crew) return <Loading>scanning...</Loading>;
+    if (!crew) return <Loading>pulling records...</Loading>;
     if (!inside) return <Say>only the crew can see its NET Architectures.</Say>;
-    if (!net) return <Loading>jacking in...</Loading>;
+    if (!net) return <Loading>pulling records...</Loading>;
 
     const serverRoom = hq?.improvements.some((i) => i.key === 'server-room');
     return (

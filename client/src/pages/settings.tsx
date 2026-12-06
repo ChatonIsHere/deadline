@@ -2,8 +2,9 @@ import { type BotProfile, FIXER_ROLE, type GuildOptions, type Option, type Setti
 import type { QuinnSettingsView } from '@shared/dice';
 import { useQuery } from '@tanstack/react-query';
 import { type ComponentProps, type FormEvent, useState } from 'react';
-import { ConfirmButton, Loading, Say } from '@/components/common';
+import { ConfirmButton, FieldError, Loading, Say } from '@/components/common';
 import { AdminTabs } from '@/components/admin-tabs';
+import { PageFrame } from '@/components/page-nav';
 import { Button } from '@/components/ui/button';
 import { BalancedColumns } from '@/components/balanced-columns';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -28,10 +29,9 @@ export function SettingsPage() {
     const { data } = useSettings(me.isAdmin);
     if (!me.isAdmin) return <Say>admins only.</Say>;
     return (
-        <div className="flex flex-col xl:flex-1">
-            <AdminTabs />
+        <PageFrame nav={<AdminTabs />}>
             {data ? (
-                <div className="grid items-start gap-5 xl:my-auto xl:grid-cols-3">
+                <div className="grid items-start gap-5 xl:grid-cols-3">
                     <ConfigForm view={data} isOwner={me.isOwner} />
                     <div className="flex flex-col gap-5">
                         <BotProfileCard />
@@ -40,9 +40,9 @@ export function SettingsPage() {
                     </div>
                 </div>
             ) : (
-                <Loading>loading config...</Loading>
+                <Loading>pulling records...</Loading>
             )}
-        </div>
+        </PageFrame>
     );
 }
 
@@ -80,12 +80,13 @@ function useConfig(view: SettingsView) {
  * Grey until something changes, dim red while a change is invalid (the field is marked red too),
  * then the usual colour once it can be saved.
  */
-function SaveButton({ pending, changed, invalid, label = 'Save config', ...props }: ComponentProps<'button'> & { pending: boolean; changed: boolean; invalid: boolean; label?: string }) {
+function SaveButton({ pending, changed, invalid, label = 'Save config', size, ...props }: ComponentProps<'button'> & { pending: boolean; changed: boolean; invalid: boolean; label?: string; size?: 'sm' }) {
     return (
         <Button
             type="submit"
+            size={size}
             {...props}
-            className="enter w-full disabled:opacity-100 data-[state=clean]:bg-muted data-[state=clean]:text-muted-foreground data-[state=invalid]:bg-destructive/20 data-[state=invalid]:text-destructive/80"
+            className="enter disabled:opacity-100 data-[state=clean]:bg-muted data-[state=clean]:text-muted-foreground data-[state=invalid]:bg-destructive/20 data-[state=invalid]:text-destructive/80"
             data-state={!changed ? 'clean' : invalid ? 'invalid' : 'ready'}
             title={!changed ? 'Nothing to save yet' : invalid ? 'Fix the fields marked in red first' : undefined}
             disabled={pending || !changed || invalid}
@@ -133,12 +134,14 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                     ) : (
                         <Say>the bot isn't in any server yet.</Say>
                     )}
-                    <p className="text-xs text-muted-foreground">
-                        {isOwner ? 'Changing this orphans existing gig posts. ' : 'Only the bot owner can change this. '}
-                        <a href={view.inviteUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
-                            Invite the bot to a server
-                        </a>
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs text-muted-foreground">{isOwner ? 'Changing this orphans existing gig posts.' : 'Only the bot owner can change this.'}</p>
+                        <Button asChild variant="outline" size="sm">
+                            <a href={view.inviteUrl} target="_blank" rel="noreferrer">
+                                Invite the bot
+                            </a>
+                        </Button>
+                    </div>
                 </Card>
 
                 {form.guildId && !options && <Loading>scanning server...</Loading>}
@@ -168,7 +171,9 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                 <Card className="space-y-4">
                     <CardTitle>Gig scheduling</CardTitle>
                     <div>
-                        <Label htmlFor="reminder-hours">Day-of reminder (hours before)</Label>
+                        <Label htmlFor="reminder-hours" help="a second one goes out 30 minutes before.">
+                            Day-of reminder (hours before)
+                        </Label>
                         <Input
                             id="reminder-hours"
                             type="number"
@@ -178,11 +183,12 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                             aria-invalid={invalid.has('reminderHours') || undefined}
                             onChange={(e) => set({ reminderHours: Number(e.target.value) })}
                         />
-                        {invalid.has('reminderHours') && <p className="mt-1 text-xs text-destructive">Whole hours, 1 to 72.</p>}
-                        <p className="mt-1 text-xs text-muted-foreground">A second one goes out 30 minutes before.</p>
+                        {invalid.has('reminderHours') && <FieldError className="mt-1">Whole hours, 1 to 72.</FieldError>}
                     </div>
                     <div>
-                        <Label htmlFor="confirm-hours">Time to confirm (hours)</Label>
+                        <Label htmlFor="confirm-hours" help="ends an hour before the session if that's sooner. one nudge with 12 hours left, then the slot goes to the reserves.">
+                            Time to confirm (hours)
+                        </Label>
                         <Input
                             id="confirm-hours"
                             type="number"
@@ -192,11 +198,15 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                             aria-invalid={invalid.has('confirmHours') || undefined}
                             onChange={(e) => set({ confirmHours: Number(e.target.value) })}
                         />
-                        {invalid.has('confirmHours') && <p className="mt-1 text-xs text-destructive">Whole hours, 1 to 168.</p>}
-                        <p className="mt-1 text-xs text-muted-foreground">Ends an hour before the session if that's sooner. One nudge with 12 hours left, then the slot goes to the reserves.</p>
+                        {invalid.has('confirmHours') && <FieldError className="mt-1">Whole hours, 1 to 168.</FieldError>}
                     </div>
                     <div>
-                        <Label htmlFor="max-signups">Most live gigs per player</Label>
+                        <Label
+                            htmlFor="max-signups"
+                            help={`across all of a player's runners, reserves included. 0 uses the server's default (${view.defaultMaxSignups ? view.defaultMaxSignups : 'no limit'}, set by MAX_SIGNUPS). admins adding someone can go over it.`}
+                        >
+                            Most live gigs per player
+                        </Label>
                         <Input
                             id="max-signups"
                             type="number"
@@ -206,17 +216,16 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                             aria-invalid={invalid.has('maxSignups') || undefined}
                             onChange={(e) => set({ maxSignups: Number(e.target.value) })}
                         />
-                        {invalid.has('maxSignups') && <p className="mt-1 text-xs text-destructive">Whole number, 0 to 50.</p>}
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            Across all of a player's runners, reserves included. 0 uses the server's default ({view.defaultMaxSignups ? view.defaultMaxSignups : 'no limit'}, set by MAX_SIGNUPS). Admins adding someone can go over it.
-                        </p>
+                        {invalid.has('maxSignups') && <FieldError className="mt-1">Whole number, 0 to 50.</FieldError>}
                     </div>
                 </Card>
 
                 <Card className="space-y-4">
                     <CardTitle>News</CardTitle>
                     <div>
-                        <Label htmlFor="breaking-hours">Breaking news stays in the ticker (hours)</Label>
+                        <Label htmlFor="breaking-hours" help="counted from when the story was published. it stays marked breaking on the tabloid. 0 keeps it there until it's unticked.">
+                            Breaking news stays in the ticker (hours)
+                        </Label>
                         <Input
                             id="breaking-hours"
                             type="number"
@@ -226,16 +235,12 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                             aria-invalid={invalid.has('breakingHours') || undefined}
                             onChange={(e) => set({ breakingHours: Number(e.target.value) })}
                         />
-                        {invalid.has('breakingHours') && <p className="mt-1 text-xs text-destructive">Whole hours, 0 to 720.</p>}
-                        <p className="mt-1 text-xs text-muted-foreground">Counted from when the story was published. It stays marked breaking on the tabloid. 0 keeps it there until it's unticked.</p>
+                        {invalid.has('breakingHours') && <FieldError className="mt-1">Whole hours, 0 to 720.</FieldError>}
                     </div>
                 </Card>
                 {options && (
                     <Card className="space-y-4">
-                        <div>
-                            <CardTitle className="mb-1">Roles</CardTitle>
-                            <p className="text-xs text-muted-foreground">Anyone with Manage Server counts as an admin too. @everyone works for edgerunners.</p>
-                        </div>
+                        <CardTitle help="anyone with Manage Server counts as an admin too. @everyone works for edgerunners.">Roles</CardTitle>
                         {ROLES.map((r) => (
                             <div key={r.key}>
                                 <Label htmlFor={r.key}>{r.label}</Label>
@@ -251,10 +256,7 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                 )}
 
                 <Card className="space-y-3">
-                    <div>
-                        <CardTitle className="mb-1">Runner roles</CardTitle>
-                        <p className="text-xs text-muted-foreground">Fixer can't be removed: it's what puts a runner on the Fixers tab.</p>
-                    </div>
+                    <CardTitle help="fixer can't be removed: it's what puts a runner on the Fixers tab.">Runner roles</CardTitle>
                     <div className="flex flex-wrap gap-1.5">
                         {roles.map((r) => (
                             <span key={r} className="cut inline-flex items-center gap-1 bg-muted py-1 pr-1 pl-2 font-display text-xs tracking-wider uppercase [--cut:5px]">
@@ -284,21 +286,22 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                             placeholder="Add a role"
                             maxLength={30}
                         />
-                        <Button type="button" variant="outline" className="mt-0.5" disabled={!adding.trim()} onClick={addRole}>
+                        <Button type="button" variant="outline" disabled={!adding.trim()} onClick={addRole}>
                             Add
                         </Button>
                     </div>
                 </Card>
             </BalancedColumns>
 
-            <SaveButton pending={save.isPending} changed={changed} invalid={invalid.size > 0} />
+            <div className="flex justify-end">
+                <SaveButton pending={save.isPending} changed={changed} invalid={invalid.size > 0} />
+            </div>
         </form>
     );
 }
 
 const toOptions = (list: Option[]): SelectOption[] => list.map((o) => ({ value: o.id, label: o.name, color: o.color }));
 
-/** The bot's Discord banner (a library picture, framed) and About me. Saved straight to Discord. */
 /** The GIPHY key for the chat's GIF keyboard. Saved after GIPHY accepts it; never shown again. */
 function GifsCard() {
     const { data } = useQuery({ queryKey: ['settings-gifs'], queryFn: () => api<{ configured: boolean }>('/api/settings/gifs') });
@@ -359,6 +362,7 @@ function QuinnCard() {
     );
 }
 
+/** The bot's Discord banner (a library picture, framed) and About me. Saved straight to Discord. */
 function BotProfileCard() {
     const { data: profile } = useQuery({ queryKey: ['bot-profile'], queryFn: () => api<BotProfile>('/api/settings/bot-profile') });
     const library = useLibrary().data;
@@ -395,7 +399,9 @@ function BotProfileCard() {
                 <Label htmlFor="about">About me</Label>
                 <Input id="about" value={about ?? profile?.about ?? ''} onChange={(e) => setAbout(e.target.value)} maxLength={400} />
             </div>
-            <SaveButton type="button" label="Update bot profile" pending={save.isPending} changed={changed} invalid={false} onClick={() => save.mutate()} />
+            <div className="flex justify-end">
+                <SaveButton type="button" size="sm" label="Update bot profile" pending={save.isPending} changed={changed} invalid={false} onClick={() => save.mutate()} />
+            </div>
         </Card>
     );
 }

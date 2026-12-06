@@ -217,9 +217,9 @@ function Thumb({ id, size, className }: { id: string | null; size: 'thumb' | 'pr
     return <img src={src} alt="" className={cn('object-cover', className)} />;
 }
 
-const DraftTag = () => <span className="mr-2 inline-block bg-primary px-1.5 align-middle font-mono text-[10px] font-bold text-primary-foreground">DRAFT</span>;
+const DraftTag = () => <span className="mr-2 inline-block bg-primary px-1.5 align-middle font-label text-2xs font-bold tracking-widest text-primary-foreground">DRAFT</span>;
 /** A story this device hasn't shown you yet (lib/seen.ts), in the paper's red. */
-const NewStoryTag = () => <span className="new-tag mr-2 inline-block bg-news px-1.5 align-middle font-label text-[11px] font-bold tracking-widest text-white">NEW</span>;
+const NewStoryTag = () => <span className="new-tag mr-2 inline-block bg-news px-1.5 align-middle font-label text-2xs font-bold tracking-widest text-white">NEW</span>;
 
 /** When it went out, or that it hasn't. */
 const when = (a: NewsSummary) => (a.publishedAt ? timeAgo(a.publishedAt) : 'not published');
@@ -277,7 +277,7 @@ export function NewsFront() {
     const [params] = useSearchParams();
     const section = params.get('section');
     const fresh = useNewMarkers(me.id, 'news', data?.filter((a) => a.published).map((a) => a.id));
-    if (isPending) return <Loading>loading the news...</Loading>;
+    if (isPending) return <Loading className="p-5 md:p-8">loading the news...</Loading>;
     const all = data ?? [];
     const list = section ? all.filter((a) => a.section === section) : all;
     const [lead, ...rest] = list;
@@ -363,7 +363,7 @@ export function NewsArticlePage() {
             </div>
         );
     }
-    if (!article) return <Loading>loading the story...</Loading>;
+    if (!article) return <Loading className="p-5 md:p-8">loading the story...</Loading>;
 
     return (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">

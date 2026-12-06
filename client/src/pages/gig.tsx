@@ -42,7 +42,7 @@ export function Gig() {
     const remove = useAction(() => api(url, 'DELETE'), 'contract deleted.', () => navigate('/gigs'));
 
     if (isError) return <Say>no such contract.</Say>;
-    if (!gig) return <Loading>decrypting...</Loading>;
+    if (!gig) return <Loading>pulling records...</Loading>;
 
     const owner = { createdBy: gig.createdBy.id, status: gig.status };
     const nextStatuses = me.isAdmin ? NEXT_STATUSES[gig.status] : [];
@@ -50,7 +50,7 @@ export function Gig() {
     const active = isLive(gig.status);
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-5">
             {/* The status on the left, the gig's buttons pulled right on the same row, the name under both */}
             <div>
                 <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -94,10 +94,10 @@ export function Gig() {
                     </Say>
                     {me.isAdmin && (
                         <>
+                            <ConfirmButton label="Reject" title="Reject this gig?" description="The fixer will see it was rejected." onConfirm={() => reject.mutate()} />
                             <Button variant="accent" onClick={() => approve.mutate()}>
                                 Approve
                             </Button>
-                            <ConfirmButton label="Reject" title="Reject this gig?" description="The fixer will see it was rejected." onConfirm={() => reject.mutate()} />
                         </>
                     )}
                 </div>
@@ -230,7 +230,7 @@ export function Gig() {
                         {me.isAdmin && gig.status === 'open' && <AssignRunner gig={gig} />}
                         {/* Your own place on it, and signing up, under the list */}
                         {me.isEdgerunner && active ? (
-                            <div className="mt-4 border-t-2 border-border pt-4">
+                            <div className="mt-4 border-t border-border pt-3">
                                 <SignUp gig={gig} userId={me.id} />
                             </div>
                         ) : (
@@ -239,10 +239,9 @@ export function Gig() {
                     </Card>
 
                     {(nextStatuses.length > 0 || canDelete) && (
-                        <Card className="flex flex-wrap gap-2">
-                            <CardTitle className="w-full" help="status changes are posted in the gig's thread. completing or cancelling locks the post.">
-                                Manage
-                            </CardTitle>
+                        <Card>
+                            <CardTitle help="status changes are posted in the gig's thread. completing or cancelling locks the post.">Manage</CardTitle>
+                            <div className="flex flex-wrap gap-2">
                             {nextStatuses.map((status) => {
                                 const action = STATUS_ACTIONS[status];
                                 // Completing has its own form for the debrief and rewards
@@ -272,6 +271,7 @@ export function Gig() {
                             {canDelete && (
                                 <ConfirmButton size="sm" label="Delete" title="Delete this gig?" description="It's gone for good." onConfirm={() => remove.mutate()} />
                             )}
+                            </div>
                         </Card>
                     )}
                 </div>

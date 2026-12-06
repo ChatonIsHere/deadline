@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { Icon } from '@/components/common';
 import { RunnerAvatar } from '@/components/runner';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { TagInput } from '@/components/ui/tag-input';
@@ -59,7 +59,7 @@ export function useUnreadCount(): number {
 export function UnreadBadge({ count, className }: { count: number; className?: string }) {
     if (!count) return null;
     // Keyed on the count, so a new message makes it pop
-    return <span key={count} className={cn('pop cut inline-grid h-4 min-w-4 place-items-center bg-primary px-1 font-mono text-[10px] leading-none font-bold text-primary-foreground [--cut:3px]', className)}>{count > 99 ? '99+' : count}</span>;
+    return <span key={count} className={cn('pop cut inline-grid h-4 min-w-4 place-items-center bg-primary px-1 font-mono text-2xs leading-none font-bold text-primary-foreground [--cut:3px]', className)}>{count > 99 ? '99+' : count}</span>;
 }
 
 /**
@@ -163,9 +163,9 @@ export function ChatTab() {
     return (
         <aside data-chat-tab className="tab-frame-right fixed top-[calc(50%-1.5rem)] right-0 z-30 hidden w-52 -translate-y-1/2 flex-col pb-3 [--cut:16px] [--frame:color-mix(in_oklab,var(--color-primary)_40%,transparent)] xl:flex">
             <div className="flex h-12 items-center justify-between border-b-2 border-primary/40 pr-2 pl-4">
-                <Link to="/messages" className="font-display text-sm font-bold tracking-[0.2em] text-primary hover:underline">
-                    MESSAGES
-                </Link>
+                <Button asChild variant="ghost" size="sm" className="-ml-3 text-sm tracking-[0.2em] text-primary hover:text-primary">
+                    <Link to="/messages">Messages</Link>
+                </Button>
                 <Button variant="ghost" size="icon" aria-label="New chat" title="New chat" onClick={() => setNewChat({ open: true })}>
                     <MessageSquarePlus className="size-4" />
                 </Button>
@@ -182,9 +182,9 @@ export function ChatTab() {
                             <button
                                 type="button"
                                 onClick={() => setNewChat({ open: true, recipient: start.id })}
-                                className="flex cursor-pointer items-center gap-2 border-r-3 border-transparent px-3 py-1.5 text-left text-sm text-accent hover:border-primary/60 hover:bg-muted"
+                                className="flex cursor-pointer items-center gap-2 border-r-3 border-transparent px-3 py-1.5 text-left text-sm text-muted-foreground outline-none hover:border-primary/60 hover:bg-muted hover:text-foreground focus-visible:border-accent focus-visible:bg-muted focus-visible:text-foreground"
                             >
-                                <MessageSquarePlus className="size-4 shrink-0" />
+                                <MessageSquarePlus className="size-4 shrink-0 text-accent" />
                                 <span className="min-w-0 flex-1 truncate">Message {start.handle}</span>
                             </button>
                         )}
@@ -206,9 +206,9 @@ export function ChatTab() {
                 ))}
             </div>
             {chats && !chats.length && <p className="px-4 py-1 text-xs text-muted-foreground">no chats yet.</p>}
-            <Link to="/messages" className="mt-2 px-4 text-xs tracking-widest text-accent hover:underline">
-                ALL →
-            </Link>
+            <Button asChild variant="outline" size="sm" className="mx-4 mt-3 self-start">
+                <Link to="/messages">All chats</Link>
+            </Button>
             <NewChatDialog open={newChat.open} recipient={newChat.recipient} onOpenChange={(open) => setNewChat({ open })} onStarted={(chat) => openChatFlyout(chat.id)} />
         </aside>
     );
@@ -264,9 +264,8 @@ export function NewChatDialog({ open, onOpenChange, recipient, onStarted }: { op
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
+            <DialogContent aria-describedby={undefined}>
                 <DialogTitle>New chat</DialogTitle>
-                <DialogDescription>one person opens your chat with them. more starts a group.</DialogDescription>
                 {mine && !own.length ? (
                     <p className="mt-4 text-sm text-muted-foreground">you need an active character to chat as. make one on the Runners page.</p>
                 ) : (
@@ -284,7 +283,9 @@ export function NewChatDialog({ open, onOpenChange, recipient, onStarted }: { op
                             </div>
                         )}
                         <div>
-                            <Label htmlFor="chat-to">To</Label>
+                            <Label htmlFor="chat-to" help="one person opens your chat with them. more starts a group.">
+                                To
+                            </Label>
                             <TagInput id="chat-to" options={options} value={to} onChange={(keys) => setTo(keys.slice(0, MAX_CHAT_RECIPIENTS))} placeholder="Start typing a handle" />
                         </div>
                         {group && (

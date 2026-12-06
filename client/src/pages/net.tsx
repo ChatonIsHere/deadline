@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
-import { Eb, Loading, Say } from '@/components/common';
+import { useNavigate, useParams } from 'react-router';
+import { Eb, LinkCard, Loading, Say } from '@/components/common';
 import { NetBuilder, NetSharing } from '@/components/net/builder';
 import { netTitle } from '@/components/net/net-list';
 import { Badge } from '@/components/ui/badge';
@@ -29,10 +29,9 @@ export function NetListPage() {
             <div>
                 <p className="text-xs tracking-widest text-muted-foreground">// NET</p>
                 <h1 className="text-2xl text-primary">NET Architectures</h1>
-                <p className="text-sm text-muted-foreground">Design them floor by floor: the board prices them, checks them against the rules and lists what to craft. Yours are only yours until you share a view-only link.</p>
             </div>
             <Card className="space-y-3">
-                <CardTitle>Start one</CardTitle>
+                <CardTitle help="design them floor by floor: the board prices them, checks them against the rules and lists what to craft. yours are only yours until you share a view-only link.">Start one</CardTitle>
                 <form
                     className="flex flex-wrap items-end gap-3"
                     onSubmit={(e) => {
@@ -58,7 +57,7 @@ export function NetListPage() {
             ) : nets.length ? (
                 <div className="grid gap-3 md:grid-cols-2">
                     {nets.map((n) => (
-                        <Link key={n.id} to={`/net/${n.id}`} className="cut-frame block space-y-2 p-4 hover:[--frame:var(--color-primary)]">
+                        <LinkCard key={n.id} to={`/net/${n.id}`} className="space-y-2">
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className="font-display text-primary">{netTitle(n)}</span>
                                 {n.forVehicle && <Badge variant="muted">Vehicle</Badge>}
@@ -68,7 +67,7 @@ export function NetListPage() {
                             <p className="text-sm text-muted-foreground">
                                 {n.floors} floors · <Eb amount={n.total} /> · changed {timeAgo(n.updatedAt)}
                             </p>
-                        </Link>
+                        </LinkCard>
                     ))}
                 </div>
             ) : (
@@ -84,7 +83,7 @@ export function OwnNetPage() {
     const { data: net, isError } = useOwnNet(netId);
     const runners = useMyRunners().data ?? [];
     if (isError) return <Say>no such NET Architecture.</Say>;
-    if (!net) return <Loading>jacking in...</Loading>;
+    if (!net) return <Loading>pulling records...</Loading>;
     return (
         <NetBuilder
             net={net}
@@ -113,7 +112,7 @@ export function SharedNetPage() {
     }, [mine, net?.id, navigate]);
 
     if (isError) return <Say>that link doesn't work any more. Ask for a new one.</Say>;
-    if (!net || mine) return <Loading>jacking in...</Loading>;
+    if (!net || mine) return <Loading>pulling records...</Loading>;
     return (
         <NetBuilder
             net={{ ...net, canEdit: false }}

@@ -1,6 +1,8 @@
 import { Link } from 'react-router';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Alert } from '@/components/common';
+import { Card, CardTitle, headingClass } from '@/components/ui/card';
 import { useRunnerHq } from '@/lib/api';
+import { cn } from '@/lib/utils';
 
 /**
  * What a runner gets from their crews' HQs: benefits for anyone in the crew or for their roles,
@@ -14,17 +16,16 @@ export function RunnerHqCard({ runnerId }: { runnerId: string }) {
 
     return (
         <Card className="space-y-4">
-            <CardTitle private help="what their crews' HQs do for them: for everyone in the crew, or for their roles. only you and the admins can see this.">From the crew HQ</CardTitle>
+            <CardTitle private help="what their crews' HQs do for them: for everyone in the crew, or for their roles.">From the crew HQ</CardTitle>
             {crews.map((c) => (
                 <section key={c.crew.id} className="space-y-2">
-                    <h3 className="flex flex-wrap items-center gap-3 font-display text-xs tracking-widest text-accent uppercase">
-                        <Link to={`/crews/${c.crew.slug}/improvements`} className="hover:underline">
+                    <h3 className={cn('flex flex-wrap items-center gap-3 border-t border-border pt-3', headingClass)}>
+                        <Link to={`/crews/${c.crew.slug}/improvements`} className="text-accent hover:underline">
                             {c.crew.name}
                         </Link>
                         {c.luck > 0 && <span className="text-primary">+{c.luck} LUCK</span>}
-                        <span className="h-0.5 flex-1 bg-border" />
                     </h3>
-                    {!c.rentPaid && <p className="cut bg-destructive px-3 py-1.5 text-sm text-destructive-foreground [--cut:6px]">The HQ's rent isn't paid this month.</p>}
+                    {!c.rentPaid && <Alert>The HQ's rent isn't paid this month.</Alert>}
                     <ul className="space-y-1.5 text-sm">
                         {c.benefits.map((b, i) => (
                             <li key={i}>

@@ -70,12 +70,12 @@ export function ShareButton({ card, name, path, size }: { card: ChatCardRef; nam
         >
             <DialogTrigger asChild>
                 <Button variant="outline" size={size} className={size ? undefined : 'max-sm:px-3'} title="Share" aria-label="Share">
-                    <Share2 className="size-4" />
+                    <Share2 />
                     <span className={size ? undefined : 'max-sm:hidden'}>Share</span>
                 </Button>
             </DialogTrigger>
             {/* Nothing focused on opening: the keyboard would come up over the chats on a phone */}
-            <DialogContent className="max-w-lg" onOpenAutoFocus={(e) => e.preventDefault()}>
+            <DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
                 <DialogTitle>Share {name}</DialogTitle>
                 <DialogDescription>Drop it into a chat as a card.</DialogDescription>
                 <div className="mt-4 space-y-3">
@@ -98,10 +98,10 @@ export function ShareButton({ card, name, path, size }: { card: ChatCardRef; nam
                                             <span className="block truncate">{chat.title}</span>
                                             {as && <span className="block truncate text-xs text-muted-foreground">as {as.handle}</span>}
                                         </span>
-                                        <Button key={String(done)} size="sm" variant={done ? 'ghost' : 'default'} disabled={done} className={done ? 'pop' : undefined} onClick={() => share(chat)}>
+                                        <Button key={String(done)} size="sm" variant={done ? 'ghost' : 'outline'} disabled={done} className={done ? 'pop' : undefined} onClick={() => share(chat)}>
                                             {done ? (
                                                 <>
-                                                    <Check className="size-3.5" /> Sent
+                                                    <Check /> Sent
                                                 </>
                                             ) : (
                                                 'Send'
@@ -115,10 +115,10 @@ export function ShareButton({ card, name, path, size }: { card: ChatCardRef; nam
                         <Say>{term ? 'no chat by that name.' : 'no chats to share into yet.'}</Say>
                     )}
                 </div>
-                <div className="mt-5 flex flex-wrap justify-end gap-2 border-t-2 border-border pt-4">
+                <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-border pt-4">
                     <Button
                         key={String(copied)}
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
                         className={copied ? 'pop' : undefined}
                         onClick={() =>
@@ -128,11 +128,11 @@ export function ShareButton({ card, name, path, size }: { card: ChatCardRef; nam
                             )
                         }
                     >
-                        {copied ? <Check className="size-3.5" /> : <Link2 className="size-3.5" />} {copied ? 'Copied' : 'Copy link'}
+                        {copied ? <Check /> : <Link2 />} {copied ? 'Copied' : 'Copy link'}
                     </Button>
                     {'share' in navigator && (
-                        <Button variant="ghost" size="sm" onClick={() => void navigator.share({ title: name, url }).catch(() => undefined)}>
-                            <Upload className="size-3.5" /> Elsewhere
+                        <Button variant="outline" size="sm" onClick={() => void navigator.share({ title: name, url }).catch(() => undefined)}>
+                            <Upload /> Elsewhere
                         </Button>
                     )}
                 </div>

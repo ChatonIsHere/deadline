@@ -5,7 +5,7 @@ import { isUuid } from '@shared/slug';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, Film, HandCoins, BellOff, ImagePlus, Link2, type LucideIcon, MessageSquareDashed, MessageSquareText, Pencil, Plus, RotateCw, SendHorizontal, Smile, Trash2, Users, X } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
-import { createContext, type KeyboardEvent, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, type KeyboardEvent, memo, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ChatIcon, DeadlineMark, KIND_LABEL } from '@/components/chat';
@@ -17,8 +17,9 @@ import { RunnerAvatar } from '@/components/runner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { CharCount, Input, Label, Textarea } from '@/components/ui/input';
+import { CharCount, fieldClass, Input, Label, Textarea } from '@/components/ui/input';
 import { optionClass, panelClass, Select } from '@/components/ui/select';
+import { TagInput } from '@/components/ui/tag-input';
 import { api, artPreviewUrl, artUrl, uploadImage, useChat, useChatCharacters, useChatExpressions, useChatMessages, usePrefs, useUser } from '@/lib/api';
 import { sendTyping, upsertMessage, useLiveEvent, useViewing } from '@/lib/live';
 import { isTouchKeyboard, useMediaQuery, usePhone, useTouchKeyboard, useVisualViewport } from '@/lib/media';
@@ -107,28 +108,14 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
     const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isPending } = useChatMessages(chat.id, chat.overseen);
     const messages = useMemo(() => (data ? [...data.pages].reverse().flatMap((p) => p.messages) : []), [data]);
     const byId = useMemo(() => new Map(chat.members.map((m) => [m.id, m])), [chat.members]);
-    const [typing, setTyping] = useState<Record<string, { handle: string; until: number }>>({});
+    // Stable, so a message that hasn't changed doesn't render again
+    const onChange = useCallback((next: ChatMessageView) => upsertMessage(queryClient, next), [queryClient]);
 
     // This chat's open: no notifications for it, and it's read
     useViewing(chat.id, visible);
     useEffect(() => {
         if (visible && chat.unread > 0) void api(`/api/chats/${chat.id}/read`, 'POST').catch(() => undefined);
     }, [chat.id, chat.unread, visible]);
-
-    useLiveEvent<TypingEvent>('typing', (t) => {
-        if (t.chatId !== chat.id) return;
-        setTyping((now) => ({ ...now, [t.runnerId]: { handle: t.handle, until: Date.now() + TYPING_SHOW_MS } }));
-    });
-    // Whoever just said something has stopped typing
-    const lastRunner = messages.at(-1)?.runner.id;
-    useEffect(() => {
-        if (lastRunner) setTyping(({ [lastRunner]: _, ...rest }) => rest);
-    }, [lastRunner, messages.length]);
-    useEffect(() => {
-        if (!Object.keys(typing).length) return;
-        const timer = setInterval(() => setTyping((now) => Object.fromEntries(Object.entries(now).filter(([, t]) => t.until > Date.now()))), 1000);
-        return () => clearInterval(timer);
-    }, [typing]);
 
     // Scrolling: start at the newest, follow new ones while you're at the bottom, and keep your place when older ones load in above
     const scroller = useRef<HTMLDivElement>(null);
@@ -176,10 +163,6 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
         return rows;
     }, [messages, showOoc, now]);
 
-    const typingNames = Object.entries(typing)
-        .filter(([, t]) => t.until > Date.now())
-        .map(([, t]) => t.handle);
-
     return (
         <>
             {!compact && <ChatHeader chat={chat} back={back} />}
@@ -222,16 +205,14 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
                         return (
                             <li key={m.id}>
                                 {newDay && <DayLine at={m.createdAt} />}
-                                <Message message={m} runner={byId.get(m.runner.id)} grouped={grouped && !newDay} chat={chat} onChange={(next) => upsertMessage(queryClient, next)} />
+                                <Message message={m} runner={byId.get(m.runner.id)} grouped={grouped && !newDay} chat={chat} onChange={onChange} />
                             </li>
                         );
                     })}
                 </ol>
                 <Queued messages={queued} chat={chat} />
             </div>
-            <p className="h-5 truncate text-xs text-accent" aria-live="polite">
-                {typingNames.length ? `${typingNames.join(', ')} ${typingNames.length === 1 ? 'is' : 'are'} typing...` : ''}
-            </p>
+            <TypingLine chatId={chat.id} lastRunner={messages.at(-1)?.runner.id} count={messages.length} />
             {chat.overseen ? (
                 <Say className="border-t-2 border-primary/40 py-3">admin view: the players' own chat. you can read it and delete messages; they can't see you here.</Say>
             ) : chat.readOnly ? (
@@ -250,6 +231,39 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
                 <Say className="border-t-2 border-primary/40 py-3">you're watching this one. none of your characters are in it.</Say>
             )}
         </>
+    );
+}
+
+/**
+ * Who's typing, under the messages. It keeps its own state and its once-a-second tidy, so
+ * someone typing doesn't render the whole chat again.
+ */
+function TypingLine({ chatId, lastRunner, count }: { chatId: string; lastRunner?: string; count: number }) {
+    const [typing, setTyping] = useState<Record<string, { handle: string; until: number }>>({});
+    useLiveEvent<TypingEvent>('typing', (t) => {
+        if (t.chatId !== chatId) return;
+        setTyping((now) => ({ ...now, [t.runnerId]: { handle: t.handle, until: Date.now() + TYPING_SHOW_MS } }));
+    });
+    // Whoever just said something has stopped typing
+    useEffect(() => {
+        if (lastRunner) setTyping(({ [lastRunner]: _, ...rest }) => rest);
+    }, [lastRunner, count]);
+    const any = Object.keys(typing).length > 0;
+    useEffect(() => {
+        if (!any) return;
+        const timer = setInterval(() => setTyping((now) => {
+            const left = Object.entries(now).filter(([, t]) => t.until > Date.now());
+            return left.length === Object.keys(now).length ? now : Object.fromEntries(left);
+        }), 1000);
+        return () => clearInterval(timer);
+    }, [any]);
+    const names = Object.values(typing)
+        .filter((t) => t.until > Date.now())
+        .map((t) => t.handle);
+    return (
+        <p className="h-5 truncate text-xs text-accent" aria-live="polite">
+            {names.length ? `${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} typing...` : ''}
+        </p>
     );
 }
 
@@ -291,11 +305,11 @@ function Queued({ messages, chat }: { messages: QueuedMessage[]; chat: ChatSumma
                         </div>
                         <div className="flex shrink-0 items-start gap-1">
                             {m.error && (
-                                <Button variant="ghost" size="icon" className="size-7" aria-label="Try again" title="Try again" onClick={() => retry(m.id, queryClient, me.id)}>
+                                <Button variant="ghost" size="icon-sm" aria-label="Try again" title="Try again" onClick={() => retry(m.id, queryClient, me.id)}>
                                     <RotateCw className="size-3.5" />
                                 </Button>
                             )}
-                            <Button variant="ghost" size="icon" className="size-7" aria-label="Don't send" title="Don't send" onClick={() => discard(m.id)}>
+                            <Button variant="ghost" size="icon-sm" aria-label="Don't send" title="Don't send" onClick={() => discard(m.id)}>
                                 <X className="size-3.5" />
                             </Button>
                         </div>
@@ -496,9 +510,9 @@ function PeopleDialog({ chat, open, onOpenChange }: { chat: ChatSummary; open: b
                         const mine = m.ownerId === me.id || (me.isAdmin && m.isNpc);
                         return (
                             <li key={m.id} className="flex items-center gap-3">
-                                <RunnerAvatar runner={m} className={cn('size-8 [--cut:5px]', m.status !== 'active' && 'opacity-60 grayscale')} />
-                                <Link to={profilePath(m)} className="min-w-0 flex-1 truncate text-accent hover:underline" onClick={() => onOpenChange(false)}>
-                                    {m.handle}
+                                <Link to={profilePath(m)} className="-mx-2 flex min-w-0 flex-1 items-center gap-3 px-2 py-1 outline-none hover:bg-muted focus-visible:bg-muted" onClick={() => onOpenChange(false)}>
+                                    <RunnerAvatar runner={m} className={cn('size-8 [--cut:5px]', m.status !== 'active' && 'opacity-60 grayscale')} />
+                                    <span className="truncate">{m.handle}</span>
                                 </Link>
                                 {m.isNpc && <Badge variant="muted">npc</Badge>}
                                 {m.status !== 'active' && <Badge variant="muted">{m.status}</Badge>}
@@ -519,7 +533,14 @@ function PeopleDialog({ chat, open, onOpenChange }: { chat: ChatSummary; open: b
                     <div className="mt-4 flex items-end gap-2">
                         <div className="flex-1">
                             <Label htmlFor="chat-add">Bring someone in</Label>
-                            <Select id="chat-add" value={adding} onChange={setAdding} placeholder="Pick a character" options={addable.map((r) => ({ value: r.id, label: r.handle, hint: r.isNpc ? 'npc' : undefined }))} />
+                            <TagInput
+                                id="chat-add"
+                                single
+                                value={adding ? [adding] : []}
+                                onChange={(keys) => setAdding(keys[0] ?? '')}
+                                placeholder="Start typing a handle"
+                                options={addable.map((r) => ({ key: r.id, label: r.handle, kind: r.isNpc ? 'npc' : 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> }))}
+                            />
                         </div>
                         <Button
                             variant="outline"
@@ -540,7 +561,6 @@ function PeopleDialog({ chat, open, onOpenChange }: { chat: ChatSummary; open: b
     );
 }
 
-/** One message, under its character's name and picture unless it follows on from theirs. */
 /** A GIF in a message, at its own shape, no wider than a picture. */
 function GifImage({ gif }: { gif: ChatGif }) {
     return <img src={gif.url} alt={gif.title} title={gif.title} loading="lazy" width={gif.width} height={gif.height} className="cut mt-1 h-auto max-h-64 w-auto max-w-[min(20rem,100%)] object-contain [--cut:8px]" />;
@@ -555,7 +575,8 @@ function PlayerAvatar({ player }: { player: { name: string; avatar: string | nul
     );
 }
 
-function Message({ message: m, runner, grouped, chat, onChange }: { message: ChatMessageView; runner?: ChatRunner; grouped: boolean; chat: ChatSummary; onChange: (m: ChatMessageView) => void }) {
+/** One message, under its character's name and picture unless it follows on from theirs. Memoised: a new message, a typing line or the minute ticking over doesn't render every other one again. */
+const Message = memo(function Message({ message: m, runner, grouped, chat, onChange }: { message: ChatMessageView; runner?: ChatRunner; grouped: boolean; chat: ChatSummary; onChange: (m: ChatMessageView) => void }) {
     const me = useUser();
     const handleOf = useHandleOf(chat.members);
     const { data: expressions } = useChatExpressions();
@@ -650,12 +671,12 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
                             className="min-h-16"
                         />
                         {m.transfer && <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} aria-label="What the money was for" placeholder="What it's for" />}
-                        <div className="flex gap-2">
-                            <Button size="sm" disabled={!canSave} onClick={() => void save()}>
-                                Save
-                            </Button>
+                        <div className="flex justify-end gap-2">
                             <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
                                 Cancel
+                            </Button>
+                            <Button size="sm" disabled={!canSave} onClick={() => void save()}>
+                                Save
                             </Button>
                         </div>
                     </div>
@@ -669,7 +690,7 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
                         {m.transfer && <TransferCard transfer={m.transfer} members={chat.members} />}
                         {m.money && <MoneyCard money={m.money} />}
                         {m.request && <RequestCard request={m.request} asker={m.runner.handle} askedBy={m.sentBy} onChange={onChange} />}
-                        <MessageBody body={m.body} members={chat.members} after={m.editedAt && <span className="ml-1 text-[10px] tracking-wider text-muted-foreground uppercase">(edited)</span>} />
+                        <MessageBody body={m.body} members={chat.members} after={m.editedAt && <span className="ml-1 text-2xs tracking-wider text-muted-foreground uppercase">(edited)</span>} />
                         <Stickers stickers={m.stickers} />
                         {m.gif && <GifImage gif={m.gif} />}
                         <AttachedCards cards={m.cards} />
@@ -690,8 +711,7 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
                     {canEdit && (
                         <Button
                             variant="ghost"
-                            size="icon"
-                            className="size-7"
+                            size="icon-sm"
                             aria-label="Edit"
                             title="Edit"
                             onClick={() => {
@@ -705,9 +725,9 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
                     )}
                     {canDelete && (
                         <ConfirmButton
-                            size="icon"
-                            className="size-7"
-                            label={<Trash2 className="size-3.5" />}
+                            size="icon-sm"
+                            aria-label="Delete message"
+                            label={<Trash2 />}
                             title="Delete this message?"
                             description="It goes here and on Discord. Everyone sees that a message was deleted."
                             onConfirm={() => void remove()}
@@ -717,7 +737,7 @@ function Message({ message: m, runner, grouped, chat, onChange }: { message: Cha
             )}
         </div>
     );
-}
+});
 
 interface ComposerAction {
     label: string;
@@ -1099,14 +1119,15 @@ function Composer({ chat }: { chat: ChatSummary }) {
                     onBlur={() => setDismissed(at?.start ?? null)}
                     onFocus={() => setDismissed(null)}
                     className={cn(
-                        'cut max-h-50 min-h-9 w-full resize-none border-b-3 border-input bg-muted px-3 py-2 text-sm outline-none [--cut:8px] placeholder:text-muted-foreground focus:border-primary',
+                        fieldClass,
+                        'max-h-50 min-h-9 resize-none py-2',
                         (ooc || typedOoc !== null) && 'border-dashed border-accent italic focus:border-accent',
                     )}
                 />
                 <Button
                     variant={ooc ? 'default' : 'ghost'}
                     size="sm"
-                    className={cn('mb-0.5 h-8 shrink-0 px-2 font-display text-xs tracking-wider', !ooc && 'text-muted-foreground')}
+                    className={cn('mb-0.5 h-8 shrink-0 px-2', !ooc && 'text-muted-foreground')}
                     aria-pressed={ooc}
                     title={ooc ? 'Back in character' : 'Send the next message out of character (or type ((like this)))'}
                     onClick={() => {

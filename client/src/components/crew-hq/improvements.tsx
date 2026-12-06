@@ -4,9 +4,10 @@ import type { CrewHqView, CrewImprovementView, CrewView } from '@shared/schemas'
 import { Check, Lock } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
-import { ConfirmButton, Eb, Help, Say } from '@/components/common';
+import { Alert, ConfirmButton, Eb, Help, Say } from '@/components/common';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -36,7 +37,7 @@ export function Improvements({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const hidden = ORDERED.filter((rule) => !shown.includes(rule));
     return (
         <div className="space-y-4">
-            {lost && <p className="cut bg-destructive px-4 py-2 text-sm text-destructive-foreground [--cut:8px]">The Workstation is lost: restore it to buy anything else.</p>}
+            {lost && <Alert>The Workstation is lost: restore it to buy anything else.</Alert>}
             {/* Two stacks, not a grid: cards differ a lot in height, and rows left gaps. Dealt left and
                 right in turn, so what helps the whole crew heads both. */}
             <div className="flex items-start gap-4">
@@ -65,24 +66,31 @@ function ImprovementCard({ crew, hq, rule, roles, have, blocked }: { crew: CrewV
     const level = have ? have.upgrades : -1;
     // A benefit for a role nobody in the crew has isn't listed
     const benefits = rule.benefits.filter((b) => isFor(b, roles));
+    const canBuy = founder && level < max && (level < 0 || canUseUpgrade(rule, roles));
 
     return (
         <Card className={cn('space-y-3', !have && 'opacity-80')}>
-            <div className="flex items-start gap-3">
-                <div className="min-w-0 flex-1">
-                    <h3 className="font-display text-lg text-primary">{rule.name}</h3>
-                    <p className="text-xs text-muted-foreground">{rule.blurb}</p>
-                </div>
-                <Status have={have} max={max} rule={rule} />
-            </div>
+            <CardTitle
+                actions={
+                    <span className="flex items-center gap-2">
+                        <Status have={have} max={max} rule={rule} />
+                        {canBuy && <BuyButton crew={crew} rule={rule} level={level + 1} blocked={blocked} />}
+                    </span>
+                }
+            >
+                {rule.name}
+            </CardTitle>
+            <p className="text-xs text-muted-foreground">{rule.blurb}</p>
             {have?.imageId && <img src={artPreviewUrl(have.imageId)} alt="" className="cut aspect-video w-full object-cover [--cut:10px]" />}
             <ul className="space-y-1.5 text-sm">
                 {benefits.map((b, i) => (
                     <li key={i} className={cn('flex gap-2', b.level > level && 'text-muted-foreground')}>
                         {b.level <= level ? <Check className="mt-0.5 size-4 shrink-0 text-success" /> : <Lock className="mt-0.5 size-4 shrink-0" />}
                         <span>
-                            <span className="text-xs tracking-wider uppercase opacity-70">{b.level ? 'Upgrade' : 'Improvement'}
-                            {b.for !== 'all' && ` · ${b.for.join(', ')}`}</span>
+                            <span className={overlineClass}>
+                                {b.level ? 'Upgrade' : 'Improvement'}
+                                {b.for !== 'all' && ` · ${b.for.join(', ')}`}
+                            </span>
                             <br />
                             {b.text}
                         </span>
@@ -92,19 +100,16 @@ function ImprovementCard({ crew, hq, rule, roles, have, blocked }: { crew: CrewV
             {!benefits.length && <p className="text-sm text-muted-foreground">Nobody in the crew can use it at the moment: it's for {whoFor(rule, false)}.</p>}
             {rule.key === 'morale-boost' && <MoraleTable crew={crew} have={have} founder={founder} />}
             {have && <Extras crew={crew} hq={hq} have={have} />}
-            <div className="flex flex-wrap items-center justify-end gap-2">
-                {founder && level < max && (level < 0 || canUseUpgrade(rule, roles)) && <BuyButton crew={crew} rule={rule} level={level + 1} blocked={blocked} />}
-            </div>
         </Card>
     );
 }
 
 function Status({ have, max, rule }: { have?: CrewImprovementView; max: number; rule: ImprovementRule }) {
-    if (!have) return <span className="text-xs tracking-wider text-muted-foreground uppercase">Not bought</span>;
+    if (!have) return <span className={overlineClass}>Not bought</span>;
     const counted = rule.upgrades > 1 || rule.key === 'rent-reduction';
     if (!have.upgrades) return null;
     const text = counted ? `Upgraded ${have.upgrades}/${max}` : 'Upgraded';
-    return <span className="cut bg-primary px-2 py-0.5 text-xs tracking-wider text-primary-foreground uppercase [--cut:4px]">{text}</span>;
+    return <Badge>{text}</Badge>;
 }
 
 /** Buying, with a confirmation that says what it costs and what's left. The Workstation asks who it's for. */
@@ -140,7 +145,7 @@ function BuyButton({ crew, rule, level, blocked }: { crew: CrewView; rule: Impro
                 )}
                 <div className="mt-6 flex justify-end gap-2">
                     <DialogClose asChild>
-                        <Button variant="ghost">Back</Button>
+                        <Button variant="ghost">Cancel</Button>
                     </DialogClose>
                     <Button disabled={buy.isPending} onClick={() => buy.mutate()}>
                         Confirm
@@ -159,7 +164,7 @@ function MoraleTable({ crew, have, founder }: { crew: CrewView; have?: CrewImpro
     const save = useAction(() => api(`${base(crew)}/improvements/morale-boost`, 'PATCH', { note: own }), 'saved.');
     return (
         <div className="space-y-1.5">
-            <p className="text-xs tracking-wider text-muted-foreground uppercase">Upgrades</p>
+            <p className={overlineClass}>Upgrades</p>
             <ol className="space-y-1 text-sm">
                 {MORALE_LEVELS.map((m) => (
                     <li key={m.level} className={cn('flex gap-2', !active.has(m.level) && 'text-muted-foreground', m.level <= upgrades && !active.has(m.level) && 'line-through')}>
@@ -317,7 +322,7 @@ function Lockup({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
     };
     return (
         <div className="space-y-2">
-            <p className="text-xs tracking-wider text-muted-foreground uppercase">
+            <p className={overlineClass}>
                 Cells {hq.prisoners.length}/{cells}
             </p>
             {!hq.prisoners.length && <Say>the cells are empty.</Say>}
@@ -410,7 +415,7 @@ function Studio({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                             <span className="font-display">{p.runner.handle}</span>: "{p.name}" · {p.weeks} week{p.weeks === 1 ? '' : 's'}, <span className="text-primary">+{p.weeks * 2}</span>
                         </p>
                         {(own || founder) && (
-                            <div className="flex flex-wrap gap-1">
+                            <div className="flex flex-wrap gap-2">
                                 {own && (
                                     <ConfirmButton
                                         variant="outline"

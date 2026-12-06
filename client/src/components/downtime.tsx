@@ -4,15 +4,15 @@ import type { QuinnRoll } from '@shared/dice';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { createContext, type FormEvent, useContext, useState } from 'react';
 import { Link } from 'react-router';
-import { ConfirmDialog, Eb, Money, Say } from '@/components/common';
+import { Alert, ConfirmDialog, Eb, FieldError, Help, Money, Say, Stat } from '@/components/common';
 import { MoreMenu } from '@/components/ui/menu';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle, headingClass, overlineClass } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useDowntimeMonth, useQuinnOn, useUser } from '@/lib/api';
-import { useTimeZone } from '@/lib/time';
+import { formatDay, useTimeZone } from '@/lib/time';
 import { useDraft, useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 
@@ -40,7 +40,7 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                 {/* One main thing (Spend DT, activities inside it), the rest under More */}
                 <CardTitle
                     private
-                    help="only you and the admins can see this. it resets at noon on the 1st, your time."
+                    help="DT resets at noon on the 1st, your time."
                     actions={
                         <>
                             <MoreMenu
@@ -61,9 +61,7 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                 </CardTitle>
 
                 <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
-                    <p>
-                        <span className="font-display text-4xl text-primary">{d.balance}</span> <span className="text-muted-foreground">DT left for {periodName(d.month)}</span>
-                    </p>
+                    <Stat value={d.balance} label={`DT left for ${periodName(d.month)}`} />
                     {/* Only what Living doesn't already say: this month going differently */}
                     {d.thisMonth?.skipped && <span className="text-sm text-muted-foreground">month skipped</span>}
                     {d.thisMonth?.first && <span className="text-sm text-muted-foreground">first month: DT starts next month</span>}
@@ -71,23 +69,25 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                 </div>
 
                 {d.owed.length > 0 && (
-                    <Link to={`/runners/${runner.slug}/bank`} role="alert" className="cut block bg-accent px-4 py-2 font-display text-sm tracking-wider text-accent-foreground uppercase [--cut:10px] hover:bg-accent/85">
-                        Living costs due for {d.owed.map((b) => periodName(b.month)).join(', ')}. Pay from the bank →
-                    </Link>
+                    <Alert
+                        tone="accent"
+                        action={
+                            <Button asChild variant="outline" size="sm">
+                                <Link to={`/runners/${runner.slug}/bank`}>Pay from the bank</Link>
+                            </Button>
+                        }
+                    >
+                        Living costs due for {d.owed.map((b) => periodName(b.month)).join(', ')}.
+                    </Alert>
                 )}
 
                 {!d.living && !d.lifestyle ? (
-                    <Say>
-                        no living situation or lifestyle set, so no DT.{' '}
-                        <a href="#living" className="text-accent hover:underline">
-                            set them
-                        </a>
-                    </Say>
+                    <Say>no living situation or lifestyle set, so no DT. set them under Living.</Say>
                 ) : null}
 
                 {/* The latest few, whatever month; the whole log month by month in a window, from More */}
                 <section className="space-y-2 border-t border-border pt-3">
-                    <h3 className="font-display text-xs tracking-widest text-accent uppercase">Latest</h3>
+                    <h3 className={headingClass}>Latest</h3>
                     {d.recent.length ? (
                         <ul className="space-y-2">
                             {d.recent.map((e) => (
@@ -99,9 +99,8 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                     )}
                 </section>
                 <Dialog open={panel === 'log'} onOpenChange={(open) => setPanel(open ? 'log' : null)}>
-                    <DialogContent className="max-w-2xl">
-                        <DialogTitle>DT log</DialogTitle>
-                        <DialogDescription className="text-sm">what's come in and gone out, newest first. DT starts over each month: the arrows go back through earlier months.</DialogDescription>
+                    <DialogContent className="max-w-2xl" aria-describedby={undefined}>
+                        <DialogTitle help="what's come in and gone out, newest first. DT starts over each month: the arrows go back through earlier months.">DT log</DialogTitle>
                         <div className="mt-4">{panel === 'log' && <DowntimeLog runnerId={runner.id} current={d} />}</div>
                     </DialogContent>
                 </Dialog>
@@ -116,19 +115,15 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                     onConfirm={() => skip.mutate()}
                 />
                 <Dialog open={panel === 'found'} onOpenChange={(open) => setPanel(open ? 'found' : null)}>
-                    <DialogContent className="max-w-lg">
-                        <DialogTitle>Found resources</DialogTitle>
-                        <DialogDescription className="text-sm">
-                            came by a lifestyle for a month (a gig's perk, a friend's place)? the next month start gives its DT and humanity and charges no lifestyle. rent is still due. then it's back to your own.
-                        </DialogDescription>
+                    <DialogContent aria-describedby={undefined}>
+                        <DialogTitle help="came by a lifestyle for a month (a gig's perk, a friend's place)? the next month start gives its DT and humanity and charges no lifestyle. rent is still due. then it's back to your own.">Found resources</DialogTitle>
                         <div className="mt-4">{panel === 'found' && <FoundResources url={url} found={d.found} onDone={() => setPanel(null)} />}</div>
                     </DialogContent>
                 </Dialog>
                 {me.isAdmin && (
                     <Dialog open={panel === 'add'} onOpenChange={(open) => setPanel(open ? 'add' : null)}>
-                        <DialogContent className="max-w-lg">
-                            <DialogTitle>Add DT</DialogTitle>
-                            <DialogDescription className="text-sm">admins only: DT on top of what living and gigs give, with why.</DialogDescription>
+                        <DialogContent aria-describedby={undefined}>
+                            <DialogTitle help="admins only: DT on top of what living and gigs give, with why.">Add DT</DialogTitle>
                             <div className="mt-4">{panel === 'add' && <AmountForm url={`${url}/add`} label="Add DT" button="Add" notePlaceholder="Why?" done="DT added." onDone={() => setPanel(null)} />}</div>
                         </DialogContent>
                     </Dialog>
@@ -157,13 +152,15 @@ function SpendDialog({ open, onOpenChange, url, balance, activities, editUrl }: 
                     <SpendActivity key={picked.id} url={url} activity={picked} balance={balance} editUrl={editUrl} onDone={() => close(false)} onBack={() => setPicked(null)} />
                 ) : (
                     <>
-                        <DialogTitle>Spend DT</DialogTitle>
-                        <DialogDescription className="text-sm">{balance} DT left. what it went on, as you'd note it on your sheet.</DialogDescription>
+                        <DialogTitle help="what it went on, as you'd note it on your sheet.">Spend DT</DialogTitle>
+                        <DialogDescription>{balance} DT left.</DialogDescription>
                         <div className="mt-4">{open && <AmountForm url={`${url}/spend`} label="Spend DT" button="Record" notePlaceholder="What on?" done="spend recorded." max={balance} onDone={() => close(false)} />}</div>
                         {activities.length > 0 && (
                             <section className="mt-5 space-y-2 border-t border-border pt-4">
-                                <h3 className="font-display text-xs tracking-widest text-accent uppercase">Or an activity</h3>
-                                <p className="text-xs text-muted-foreground">pick one to see it in full: its DT, with the note filled in. {canRoll ? 'Quinn rolls its dice from the log once it is spent.' : 'roll anything it says to roll yourself.'}</p>
+                                <div className="flex items-center gap-2">
+                                    <h3 className={headingClass}>Or an activity</h3>
+                                    <Help>{`pick one to see it in full: its DT, with the note filled in. ${canRoll ? 'Quinn rolls its dice from the log once it is spent.' : 'roll anything it says to roll yourself.'}`}</Help>
+                                </div>
                                 <Activities activities={activities} balance={balance} onPick={setPicked} />
                             </section>
                         )}
@@ -184,7 +181,7 @@ function LogRow({ url, entry: e, month }: { url: string; entry: DowntimeEntryVie
                 <span className="break-words">{e.note ?? LOG_LABEL[e.kind]}</span>
                 <span className="block text-xs text-muted-foreground">
                     {e.note ? `${LOG_LABEL[e.kind]} · ` : ''}
-                    {new Date(e.at).toLocaleDateString('en-GB', { timeZone: tz })}
+                    {formatDay(e.at, tz)}
                     {month && ` · ${periodName(month)}`}
                 </span>
             </span>
@@ -204,7 +201,7 @@ function EntryRoll({ url, roll }: { url: string; roll: NonNullable<DowntimeEntry
     if (roll.total === null) {
         if (!canRoll) return null;
         return (
-            <Button size="sm" className="shrink-0" disabled={rolled.isPending} onClick={() => rolled.mutate()}>
+            <Button size="sm" variant="accent" className="shrink-0" disabled={rolled.isPending} onClick={() => rolled.mutate()}>
                 Roll {roll.dice}
             </Button>
         );
@@ -217,8 +214,8 @@ function EntryRoll({ url, roll }: { url: string; roll: NonNullable<DowntimeEntry
             </span>
             {roll.pay !== null &&
                 (roll.pay > 0 && !roll.banked ? (
-                    <Button size="sm" disabled={bank.isPending} onClick={() => bank.mutate()}>
-                        {/* The symbol in the button's own colour: yellow on yellow is lost */}
+                    <Button size="sm" variant="accent" disabled={bank.isPending} onClick={() => bank.mutate()}>
+                        {/* The symbol in the button's own colour: yellow on cyan is lost */}
                         Bank <Eb amount={roll.pay} className="[&>svg]:text-current" />
                     </Button>
                 ) : (
@@ -241,12 +238,12 @@ function Activities({ activities, balance, onPick }: { activities: RunnerActivit
         <div className="mt-3 space-y-4">
             {groups.map((g) => (
                 <div key={g.key} className="space-y-1.5">
-                    <p className="text-[10px] tracking-widest text-muted-foreground uppercase">{g.role ? `${g.title} hustle` : g.title}</p>
+                    <p className={overlineClass}>{g.role ? `${g.title} hustle` : g.title}</p>
                     {/* Names whole, wrapping if they need to; the rows in a pair grow to the taller */}
                     <ul className="grid gap-2 sm:grid-cols-2">
                         {g.items.map((a) => (
                             <li key={a.id}>
-                                <button type="button" onClick={() => onPick(a)} className="cut-frame flex h-full w-full cursor-pointer flex-col gap-1 px-3 py-2.5 text-left [--cut:6px] hover:[--frame:var(--color-primary)]">
+                                <button type="button" onClick={() => onPick(a)} className="cut-frame flex h-full w-full cursor-pointer flex-col gap-1 px-3 py-2.5 text-left [--cut:6px] [--frame:var(--color-border)] hover:[--frame:var(--color-primary)] focus-visible:[--frame:var(--color-accent)]">
                                     <span className="flex items-start justify-between gap-3">
                                         <span className="text-sm leading-snug">{a.name}</span>
                                         <span className={cn('shrink-0 pt-0.5 font-display text-xs', a.dt > balance ? 'text-muted-foreground' : 'text-primary')}>{a.dt} DT</span>
@@ -281,19 +278,19 @@ function SpendActivity({ url, activity: a, balance, editUrl, onDone, onBack }: {
                     </p>
                 )}
                 {noRank && (
-                    <Say>
-                        set {a.role} rank first: what it gives depends on it.{' '}
-                        <Link to={editUrl} className="text-accent hover:underline">
-                            edit the runner
-                        </Link>
-                    </Say>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <Say>set {a.role} rank first: what it gives depends on it.</Say>
+                        <Button asChild variant="outline" size="sm">
+                            <Link to={editUrl}>Edit the runner</Link>
+                        </Button>
+                    </div>
                 )}
                 <div>
                     <Label htmlFor="activity-note">Note for the log</Label>
                     <Input id="activity-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-3">
-                    {short && <span className="text-sm text-destructive">{balance} DT left: not enough.</span>}
+                    {short && <FieldError>{balance} DT left: not enough.</FieldError>}
                     <Button variant="ghost" onClick={onBack}>
                         Back
                     </Button>
@@ -332,14 +329,9 @@ function FoundResources({ url, found, onDone }: { url: string; found: string | n
                     placeholder="Pick the lifestyle found"
                     options={LIFESTYLES.map((l) => ({ value: l.key, label: l.label, hint: `${l.dtMonth} DT a month` }))}
                 />
-                <Button size="sm" variant="outline" className="h-9" disabled={!picked || picked === found || save.isPending} onClick={() => save.mutate(picked)}>
-                    Set
-                </Button>
                 {found && (
                     <Button
-                        size="sm"
                         variant="ghost"
-                        className="h-9"
                         disabled={save.isPending}
                         onClick={() => {
                             setPicked('');
@@ -349,6 +341,9 @@ function FoundResources({ url, found, onDone }: { url: string; found: string | n
                         Take back
                     </Button>
                 )}
+                <Button disabled={!picked || picked === found || save.isPending} onClick={() => save.mutate(picked)}>
+                    Set
+                </Button>
             </div>
         </div>
     );
@@ -408,13 +403,13 @@ function DowntimeLog({ runnerId, current }: { runnerId: string; current: Downtim
     return (
         <div className="space-y-3">
             <div className="flex items-center gap-2">
-                <h3 className="mr-auto font-display text-sm tracking-widest text-accent uppercase">{past ? monthLabel(month) : periodName(month)}</h3>
+                <h3 className={cn('mr-auto', headingClass)}>{past ? monthLabel(month) : periodName(month)}</h3>
                 {months.length > 1 && (
                     <div className="-mt-1 flex shrink-0 items-center">
-                        <Button variant="ghost" size="icon" className="size-8" aria-label="Earlier month" title={at < months.length - 1 ? monthLabel(months[at + 1]) : undefined} disabled={at >= months.length - 1} onClick={() => setPicked(at + 1)}>
+                        <Button variant="ghost" size="icon" aria-label="Earlier month" title={at < months.length - 1 ? monthLabel(months[at + 1]) : undefined} disabled={at >= months.length - 1} onClick={() => setPicked(at + 1)}>
                             <ChevronLeft className="size-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="size-8" aria-label="Later month" title={past ? monthLabel(months[at - 1]) : undefined} disabled={!past} onClick={() => setPicked(at - 1)}>
+                        <Button variant="ghost" size="icon" aria-label="Later month" title={past ? monthLabel(months[at - 1]) : undefined} disabled={!past} onClick={() => setPicked(at - 1)}>
                             <ChevronRight className="size-4" />
                         </Button>
                     </div>
@@ -478,7 +473,7 @@ function AmountForm({ url, label, button, notePlaceholder, done, max, onDone }: 
                 <Label htmlFor={`${label}-note`}>{notePlaceholder.replace(/\?$/, '')}</Label>
                 <Input id={`${label}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder={label === 'Spend DT' ? 'e.g. a week healing up' : undefined} />
             </div>
-            <Button type="submit" className="mb-0.5 shrink-0" disabled={!valid || save.isPending}>
+            <Button type="submit" className="shrink-0" disabled={!valid || save.isPending}>
                 {button}
             </Button>
         </form>

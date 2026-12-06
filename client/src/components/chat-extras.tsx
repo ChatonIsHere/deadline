@@ -1,15 +1,17 @@
 import { canManageCrew } from '@shared/permissions';
 import { CHAT_CARD_KINDS, type ChatCardKind, type ChatCardRef, type ChatMessageView, type ChatRequestView, type ChatRunner, type ChatSummary, MAX_BANK_AMOUNT, MAX_BANK_NOTE, MAX_CHAT_CARDS } from '@shared/schemas';
 import { useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
-import { Eb, Money } from '@/components/common';
+import { ConfirmButton, Eb, Money } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
+import { optionClass, Select } from '@/components/ui/select';
+import { MIN_SEARCH } from '@/components/ui/tag-input';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, thumbUrl, useBankChoices, useCrew, useCrewHq, useFixers, useGigs, useNews, useRunners, useUser } from '@/lib/api';
 import { upsertMessage } from '@/lib/live';
 import { cn, searchable } from '@/lib/utils';
@@ -39,43 +41,77 @@ export function CardPicker({ open, onOpenChange, onPick, picked }: { open: boole
                     ? (fixers ?? []).map((f) => ({ id: f.id, label: f.fixerName, hint: f.ownerId ? 'Fixer' : 'NPC fixer', imageId: f.imageId }))
                     : (news ?? []).filter((a) => a.published).map((a) => ({ id: a.id, label: a.headline, hint: a.desk || 'News', imageId: a.imageId }));
         const q = searchable(typed);
+        // Nothing until MIN_SEARCH characters, like every picker on the board
+        if (q.length < MIN_SEARCH) return [];
         const taken = new Set(picked.filter((p) => p.kind === kind).map((p) => p.id));
-        return all.filter((i) => !taken.has(i.id) && (!q || searchable(i.label).includes(q))).slice(0, 30);
+        return all.filter((i) => !taken.has(i.id) && searchable(i.label).includes(q)).slice(0, 30);
     }, [kind, typed, gigs, runners, fixers, news, picked]);
     const full = picked.length >= MAX_CHAT_CARDS;
+    const [active, setActive] = useState(0);
+    const choose = (i: (typeof items)[number]) => {
+        onPick({ kind, id: i.id, label: i.label });
+        onOpenChange(false);
+    };
+    // Up and down through the list from the search box, Enter to attach
+    const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+        if (!items.length) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            setActive((n) => (n + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length);
+        } else if (e.key === 'Enter' && !full) {
+            e.preventDefault();
+            choose(items[Math.min(active, items.length - 1)]);
+        }
+    };
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-lg">
-                <DialogTitle>Attach record</DialogTitle>
-                <DialogDescription>it shows in the chat, here and on Discord, as it is now. up to {MAX_CHAT_CARDS} a message.</DialogDescription>
-                <div className="mt-4 flex gap-1" role="tablist">
-                    {CHAT_CARD_KINDS.map((k) => (
-                        <Button key={k} size="sm" role="tab" aria-selected={kind === k} variant={kind === k ? 'default' : 'ghost'} onClick={() => setKind(k)}>
-                            {KIND_NAME[k]}
-                        </Button>
-                    ))}
-                </div>
-                <Input className="mt-3" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={kind === 'news' ? 'Search headlines' : `Search ${KIND_NAME[kind].toLowerCase()}s`} aria-label="Search" autoFocus />
-                <ul className="mt-2 max-h-72 space-y-0.5 overflow-y-auto">
-                    {items.map((i) => (
-                        <li key={i.id}>
-                            <button
-                                type="button"
-                                disabled={full}
-                                className="flex w-full cursor-pointer items-center gap-3 px-2 py-1.5 text-left hover:bg-muted disabled:cursor-default disabled:opacity-50"
-                                onClick={() => {
-                                    onPick({ kind, id: i.id, label: i.label });
-                                    onOpenChange(false);
-                                }}
-                            >
-                                {i.imageId ? <img src={thumbUrl(i.imageId)} alt="" className="cut size-8 shrink-0 object-cover [--cut:4px]" /> : <span className="cut grid size-8 shrink-0 place-items-center bg-muted font-display text-primary [--cut:4px]">{i.label[0]}</span>}
-                                <span className="min-w-0 flex-1 truncate">{i.label}</span>
-                                <span className="shrink-0 text-xs text-muted-foreground">{i.hint}</span>
-                            </button>
+            <DialogContent aria-describedby={undefined}>
+                <DialogTitle help={`it shows in the chat, here and on Discord, as it is now. up to ${MAX_CHAT_CARDS} a message.`}>Attach record</DialogTitle>
+                <Tabs
+                    value={kind}
+                    onValueChange={(k) => {
+                        setKind(k as ChatCardKind);
+                        setActive(0);
+                    }}
+                >
+                    <TabsList className="mt-4 mb-0">
+                        {CHAT_CARD_KINDS.map((k) => (
+                            <TabsTrigger key={k} value={k}>
+                                {KIND_NAME[k]}
+                            </TabsTrigger>
+                        ))}
+                    </TabsList>
+                </Tabs>
+                <Input
+                    className="mt-3"
+                    value={typed}
+                    onChange={(e) => {
+                        setTyped(e.target.value);
+                        setActive(0);
+                    }}
+                    onKeyDown={onKeyDown}
+                    placeholder={kind === 'news' ? 'Search headlines' : `Search ${KIND_NAME[kind].toLowerCase()}s`}
+                    aria-label="Search"
+                    autoFocus
+                />
+                <ul role="listbox" aria-label="Records" className="mt-2 max-h-72 space-y-0.5 overflow-y-auto">
+                    {items.map((i, n) => (
+                        <li
+                            key={i.id}
+                            role="option"
+                            aria-selected={n === active}
+                            aria-disabled={full || undefined}
+                            onMouseEnter={() => setActive(n)}
+                            onClick={() => !full && choose(i)}
+                            className={cn(optionClass, 'gap-3 px-2', full && 'cursor-default opacity-50')}
+                        >
+                            {i.imageId ? <img src={thumbUrl(i.imageId)} alt="" className="cut size-8 shrink-0 object-cover [--cut:4px]" /> : <span className="cut grid size-8 shrink-0 place-items-center bg-muted font-display text-primary [--cut:4px]">{i.label[0]}</span>}
+                            <span className="min-w-0 flex-1 truncate">{i.label}</span>
+                            <span className="shrink-0 text-xs text-muted-foreground group-aria-selected:text-primary-foreground/70">{i.hint}</span>
                         </li>
                     ))}
-                    {!items.length && <li className="px-2 py-1.5 text-sm text-muted-foreground">nothing by that name.</li>}
+                    {!items.length && searchable(typed).length >= MIN_SEARCH && <li className="px-2 py-1.5 text-sm text-muted-foreground">nothing by that name.</li>}
                 </ul>
             </DialogContent>
         </Dialog>
@@ -129,15 +165,18 @@ export function SendMoneyDialog({ open, onOpenChange, chat, as }: { open: boolea
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
-                <DialogTitle>Send eb to {to?.handle ?? '...'}</DialogTitle>
-                <DialogDescription>
-                    {as?.isNpc
-                        ? `as ${as.handle}. it comes from the GMs, and lands in ${to?.handle}'s account if they bank.`
-                        : accounts.length
-                          ? `from ${as?.handle}'s account. it lands in ${to?.handle}'s primary account if they bank.`
-                          : `${as?.handle ?? 'your character'} doesn't bank, so nothing comes out of an account: the message says you sent it. it lands in ${to?.handle}'s account if they bank.`}
-                </DialogDescription>
+            <DialogContent aria-describedby={undefined}>
+                <DialogTitle
+                    help={`${
+                        as?.isNpc
+                            ? `as ${as.handle}. it comes from the GMs, and lands in ${to?.handle}'s account if they bank.`
+                            : accounts.length
+                              ? `from ${as?.handle}'s account. it lands in ${to?.handle}'s primary account if they bank.`
+                              : `${as?.handle ?? 'your character'} doesn't bank, so nothing comes out of an account: the message says you sent it. it lands in ${to?.handle}'s account if they bank.`
+                    } money that's been sent stays on the record: if it's wrong, ask for it back.`}
+                >
+                    Send eb to {to?.handle ?? '...'}
+                </DialogTitle>
                 <form className="mt-4 space-y-3" onSubmit={(e) => void submit(e)}>
                     {accounts.length > 0 && account && (
                         <div>
@@ -156,16 +195,19 @@ export function SendMoneyDialog({ open, onOpenChange, chat, as }: { open: boolea
                         </div>
                     </div>
                     {account && (
-                        <p className={cn('text-xs', short ? 'text-destructive' : 'text-muted-foreground')}>
-                            {account.name} has <Money amount={account.balance} className={cn('text-xs', short && 'text-destructive')} />.{' '}
+                        <div className="flex flex-wrap items-center gap-2">
+                            <p className={cn('flex-1 text-xs', short ? 'text-destructive' : 'text-muted-foreground')}>
+                                {account.name} has <Money amount={account.balance} className={cn('text-xs', short && 'text-destructive')} />.
+                            </p>
                             {as && !as.isNpc && (
-                                <Link to={`/runners/${as.slug}/bank`} className="text-accent hover:underline" onClick={() => onOpenChange(false)}>
-                                    bank page
-                                </Link>
+                                <Button asChild variant="outline" size="sm">
+                                    <Link to={`/runners/${as.slug}/bank`} onClick={() => onOpenChange(false)}>
+                                        Bank
+                                    </Link>
+                                </Button>
                             )}
-                        </p>
+                        </div>
                     )}
-                    <p className="text-xs text-muted-foreground">money that's been sent stays on the record. if it's wrong, ask for it back.</p>
                     <div className="flex justify-end">
                         <Button type="submit" disabled={!valid || busy}>
                             Send{valid ? ` ${n.toLocaleString('en-GB')}eb` : ''}
@@ -293,9 +335,7 @@ export function RequestCard({ request: r, asker, askedBy, onChange }: { request:
                     )}
                     {payer && (
                         <>
-                            <Button size="sm" variant="outline" disabled={busy} onClick={() => void answer('decline')}>
-                                Decline
-                            </Button>
+                            <ConfirmButton size="sm" disabled={busy} label="Decline" title={`Decline ${asker}'s request?`} description={`${eb(r.amount)}${r.note ? ` for ${r.note}` : ''}. ${asker} can ask again.`} onConfirm={() => void answer('decline')} />
                             <Button size="sm" variant="accent" disabled={busy} onClick={() => setPaying(true)}>
                                 Pay <Eb amount={r.amount} />
                             </Button>

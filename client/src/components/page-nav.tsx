@@ -11,6 +11,8 @@ export interface PageNavItem {
     waiting?: string[];
     /** Whether it's the open tab. Left out, it's open when the address is exactly `to`. */
     active?: boolean;
+    /** Called when the tab is pointed at or focused, to start loading what it opens before the click. */
+    prefetch?: () => void;
 }
 
 const tabClass = (active: boolean) =>
@@ -33,7 +35,7 @@ export function PageNav({ label, items, className }: { label: string; items: Pag
                         {t.extra !== undefined && t.extra !== null && <span className="text-xs tracking-normal normal-case opacity-70">{t.extra}</span>}
                         {/* Blue: something there is waiting on you */}
                         {!!t.waiting?.length && (
-                            <span className="cut grid h-4 min-w-4 self-center place-items-center bg-accent px-1 font-display text-[10px] leading-none tracking-normal text-accent-foreground [--cut:3px]" title={t.waiting.join('\n')}>
+                            <span className="cut grid h-4 min-w-4 self-center place-items-center bg-accent px-1 font-display text-2xs leading-none tracking-normal text-accent-foreground [--cut:3px]" title={t.waiting.join('\n')}>
                                 {t.waiting.length}
                                 <span className="sr-only"> waiting on you</span>
                             </span>
@@ -41,11 +43,11 @@ export function PageNav({ label, items, className }: { label: string; items: Pag
                     </>
                 );
                 return t.active === undefined ? (
-                    <NavLink key={t.to} to={t.to} end className={({ isActive }) => tabClass(isActive)}>
+                    <NavLink key={t.to} to={t.to} end className={({ isActive }) => tabClass(isActive)} onPointerEnter={t.prefetch} onFocus={t.prefetch}>
                         {inner}
                     </NavLink>
                 ) : (
-                    <Link key={t.to} to={t.to} aria-current={t.active ? 'page' : undefined} className={tabClass(t.active)}>
+                    <Link key={t.to} to={t.to} aria-current={t.active ? 'page' : undefined} className={tabClass(t.active)} onPointerEnter={t.prefetch} onFocus={t.prefetch}>
                         {inner}
                     </Link>
                 );

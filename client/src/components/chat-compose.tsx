@@ -7,7 +7,8 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { RunnerAvatar } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { panelClass } from '@/components/ui/select';
+import { optionClass, panelClass } from '@/components/ui/select';
+import { MIN_SEARCH } from '@/components/ui/tag-input';
 import { artPreviewUrl, useChatExpressions, useCrews, useFixers, useGifSearch, useGigs, useRunners } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
@@ -98,7 +99,7 @@ export function useSuggestions(text: string, caret: number, members: ChatRunner[
 export function SuggestionList({ items, active, onPick, onHover }: { items: Suggestion[]; active: number; onPick: (s: Suggestion) => void; onHover: (i: number) => void }) {
     if (!items.length) return null;
     return (
-        <ul role="listbox" aria-label="Suggestions" className={cn(panelClass, 'absolute inset-x-0 bottom-full z-30 mb-2 max-h-72 overflow-y-auto bg-card')}>
+        <ul role="listbox" aria-label="Suggestions" className={cn(panelClass, 'absolute inset-x-0 bottom-full z-30 mb-2 max-h-72 overflow-y-auto')}>
             {items.map((s, i) => (
                 <li
                     key={s.key}
@@ -110,7 +111,7 @@ export function SuggestionList({ items, active, onPick, onHover }: { items: Sugg
                         onPick(s);
                     }}
                     onMouseEnter={() => onHover(i)}
-                    className={cn('flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm', i === active && 'bg-primary text-primary-foreground')}
+                    className={cn(optionClass, 'text-sm')}
                 >
                     {s.runner ? (
                         <RunnerAvatar runner={s.runner} className="size-6 [--cut:4px]" />
@@ -120,7 +121,7 @@ export function SuggestionList({ items, active, onPick, onHover }: { items: Sugg
                         <span className="size-6 shrink-0" />
                     )}
                     <span className="min-w-0 flex-1 truncate">{s.label}</span>
-                    {s.hint && <span className={cn('text-xs tracking-wider uppercase', i === active ? 'opacity-80' : 'text-muted-foreground')}>{s.hint}</span>}
+                    {s.hint && <span className="text-xs tracking-wider text-muted-foreground uppercase group-aria-selected:text-primary-foreground/70">{s.hint}</span>}
                 </li>
             ))}
         </ul>
@@ -173,7 +174,7 @@ export function ExpressionPicker({
                 </Popover.Trigger>
             )}
             <Popover.Portal>
-                <Popover.Content side="top" align="start" sideOffset={6} className={cn(panelClass, 'z-50 w-[min(22rem,calc(100vw-1.5rem))] bg-card px-2')}>
+                <Popover.Content side="top" align="start" sideOffset={6} className={cn(panelClass, 'z-50 w-[min(22rem,calc(100vw-1.5rem))] px-2')}>
                     <div className="mb-2 flex items-center gap-1">
                         {emojis.length > 0 && stickers.length > 0 &&
                             (['emoji', 'stickers'] as const).map((t) => (
@@ -182,7 +183,11 @@ export function ExpressionPicker({
                                     type="button"
                                     aria-pressed={showing === t}
                                     onClick={() => setTab(t)}
-                                    className={cn('cut cursor-pointer px-2 py-0.5 text-xs tracking-wider uppercase [--cut:4px]', showing === t ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}
+                                    // The board's toggle chip, as for picking fixers on the Me page
+                                    className={cn(
+                                        'cut cursor-pointer px-2 py-1 font-display text-xs tracking-wider uppercase outline-none [--cut:5px] focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]',
+                                        showing === t ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground',
+                                    )}
                                 >
                                     {t}
                                 </button>
@@ -262,12 +267,12 @@ export function GifPicker({ onPick, open: openProp, onOpenChange, button }: { on
     return (
         <Popover.Root open={open} onOpenChange={setOpen}>
             <Popover.Trigger asChild>
-                <Button variant="ghost" size="icon" className="mb-0.5 shrink-0 font-display text-[11px] font-bold tracking-wider" aria-label="GIFs" title="GIFs">
+                <Button variant="ghost" size="icon" className="mb-0.5 shrink-0 text-xs font-bold tracking-wider" aria-label="GIFs" title="GIFs">
                     GIF
                 </Button>
             </Popover.Trigger>
             <Popover.Portal>
-                <Popover.Content side="top" align="start" sideOffset={6} className={cn(panelClass, 'z-50 w-[min(24rem,calc(100vw-1.5rem))] bg-card px-2')}>
+                <Popover.Content side="top" align="start" sideOffset={6} className={cn(panelClass, 'z-50 w-[min(24rem,calc(100vw-1.5rem))] px-2')}>
                     {open && <GifGrid onPick={pick} className="max-h-80" />}
                 </Popover.Content>
             </Popover.Portal>
@@ -278,17 +283,17 @@ export function GifPicker({ onPick, open: openProp, onOpenChange, button }: { on
 function GifGrid({ onPick, className }: { onPick: (gif: ChatGif) => void; className?: string }) {
     const [typed, setTyped] = useState('');
     const [q, setQ] = useState('');
-    // Searches once typing stops for a moment, and only from three characters
+    // Searches once typing stops for a moment, and only from MIN_SEARCH characters
     useEffect(() => {
-        const t = setTimeout(() => setQ(typed.trim().length >= 3 ? typed.trim().toLowerCase() : ''), 400);
+        const t = setTimeout(() => setQ(typed.trim().length >= MIN_SEARCH ? typed.trim().toLowerCase() : ''), 400);
         return () => clearTimeout(t);
     }, [typed]);
     const { data, isPending, isError, error, hasNextPage, fetchNextPage, isFetchingNextPage } = useGifSearch(q, true);
     const gifs = data?.pages.flatMap((p) => p.results) ?? [];
     return (
         <div className="space-y-2">
-            <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search GIPHY" aria-label="Search GIFs" autoFocus className="h-8 text-sm" />
-            <p className="text-[10px] tracking-widest text-muted-foreground uppercase">{q ? `// ${q}` : '// trending'}</p>
+            <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search GIPHY" aria-label="Search GIFs" autoFocus />
+            <p className="text-2xs tracking-widest text-muted-foreground uppercase">{q ? `// ${q}` : '// trending'}</p>
             <div className={cn('overflow-y-auto', className)}>
                 {isPending ? (
                     <p className="py-6 text-center text-xs text-muted-foreground">loading...</p>
@@ -313,7 +318,7 @@ function GifGrid({ onPick, className }: { onPick: (gif: ChatGif) => void; classN
                     </>
                 )}
             </div>
-            <p className="text-right text-[10px] tracking-wider text-muted-foreground">Powered by GIPHY</p>
+            <p className="text-right text-2xs tracking-wider text-muted-foreground">Powered by GIPHY</p>
         </div>
     );
 }

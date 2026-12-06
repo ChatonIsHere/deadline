@@ -2,6 +2,7 @@ import type { GigView } from '@shared/schemas';
 import { slotCount } from '@shared/slots';
 import { GigStamp, Icon, LinkCard, NewTag, Pay, StatusBadge } from '@/components/common';
 import { StaggeredImage } from '@/components/staggered-image';
+import { overlineClass } from '@/components/ui/card';
 import { useFormatSession } from '@/lib/time';
 import { mediumUrl } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -21,7 +22,7 @@ export function GigCard({ gig, isNew }: { gig: GigView; isNew?: boolean }) {
                 <div className="mb-2 flex items-center gap-2">
                     <StatusBadge status={gig.status} />
                     {isNew && <NewTag />}
-                    {gig.type && <span className="text-xs text-muted-foreground uppercase">{gig.type}</span>}
+                    {gig.type && <span className={overlineClass}>{gig.type}</span>}
                 </div>
                 <h3 className="mb-2 text-lg leading-tight">{gig.name}</h3>
                 <p className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">

@@ -9,7 +9,7 @@ import { RoleIcon, RunnerAvatar, RunnerChip, RunnerTile } from '@/components/run
 import { FramePicker } from '@/components/frame-picker';
 import { UploadButton } from '@/components/upload-button';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { TagInput } from '@/components/ui/tag-input';
@@ -42,7 +42,7 @@ export function Crew() {
     const { data: hq } = useCrewHq(crew?.id ?? '', inside);
 
     if (isError) return <Say>no such crew.</Say>;
-    if (!crew) return <Loading>scanning...</Loading>;
+    if (!crew) return <Loading>pulling records...</Loading>;
 
     const canManage = canManageCrew(me, crew);
     // Tabs of their own for what bought Improvements keep track of: prisoners, practice, projects.
@@ -177,13 +177,13 @@ function Members({ crew, side }: { crew: CrewView; side?: ReactNode }) {
     const done = crew.gigs.filter((g) => g.status === 'completed').length;
     return (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] 3xl:grid-cols-[minmax(0,1fr)_28rem]">
-            <div className="space-y-6">
+            <div className="space-y-5">
                 <Live value={[crew.name, crew.tagline, crew.imageId, crew.members.length, crew.gigs.length, crew.hqIp]}>
                     <div className="flex items-start gap-4 sm:gap-5">
                         <CrewLogo crew={crew} framed className="aspect-square h-auto w-24 shrink-0 text-3xl sm:w-32 lg:hidden [--cut:10px]" />
                         <div className="min-w-0 flex-1 space-y-2">
                             <p className="text-xs tracking-widest text-muted-foreground">// CREW</p>
-                            <h1 className="text-3xl break-words text-primary sm:text-5xl">{crew.name}</h1>
+                            <h1 className="text-3xl break-words text-primary">{crew.name}</h1>
                             {crew.tagline && <p className="text-accent italic">"{crew.tagline}"</p>}
                             <p className="text-xs tracking-widest text-muted-foreground uppercase">
                                 {crew.members.length} runner{crew.members.length === 1 ? '' : 's'} · {done} gig{done === 1 ? '' : 's'} · <span className="text-primary">{crew.hqIp} HQ IP</span>
@@ -259,7 +259,7 @@ function Membership({ crew }: { crew: CrewView }) {
                 <div className="space-y-5">
                     <EditCrew key={crew.ranks.join()} crew={crew} />
                     <Card className="space-y-3">
-                        <CardTitle help="gig slots reserved for this crew open up to anyone.">Disband the crew</CardTitle>
+                        <CardTitle>Disband the crew</CardTitle>
                         <ConfirmButton label="Disband crew" title={`Disband ${crew.name}?`} description="Gig slots reserved for this crew open up to anyone." onConfirm={() => disband.mutate()} />
                     </Card>
                 </div>
@@ -314,7 +314,7 @@ function Membership({ crew }: { crew: CrewView }) {
                         <InviteRunner crew={crew} isAdmin={me.isAdmin} onInvite={(runnerId) => invite.mutate(runnerId)} />
                         {crew.invites.length > 0 && (
                             <div className="space-y-1">
-                                <p className="text-xs tracking-widest text-muted-foreground uppercase">waiting on an answer</p>
+                                <p className={overlineClass}>waiting on an answer</p>
                                 <ul className="space-y-1">
                                     {crew.invites.map((r) => (
                                         <RunnerRow key={liveKey(r.id, r)} runner={r}>
@@ -490,7 +490,7 @@ function EditCrew({ crew }: { crew: CrewView }) {
                     </div>
                     {imageId && (
                         <div className="mt-3 space-y-1.5">
-                            <p className="text-xs text-muted-foreground">Frame</p>
+                            <p className={overlineClass}>Frame</p>
                             <FramePicker imageId={imageId} copy={copyInFrame} onChange={setImageId} disabled={save.isPending} />
                         </div>
                     )}
@@ -527,9 +527,11 @@ function EditCrew({ crew }: { crew: CrewView }) {
                         <Plus className="size-4" /> Add rank
                     </Button>
                 </div>
-                <Button type="submit" className="w-full" disabled={save.isPending || !name.trim() || ranks.some((r) => !r.name.trim())}>
-                    Save
-                </Button>
+                <div className="flex justify-end">
+                    <Button type="submit" disabled={save.isPending || !name.trim() || ranks.some((r) => !r.name.trim())}>
+                        Save
+                    </Button>
+                </div>
             </form>
         </Card>
     );

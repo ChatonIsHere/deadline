@@ -189,7 +189,7 @@ function AttachedCard({ card: ref }: { card: ChatCardRef }) {
         >
             {card.image && <img src={card.image} alt="" loading="lazy" className={cn('cut shrink-0 object-cover [--cut:6px]', wide ? 'aspect-[1.91] w-full' : 'size-20')} />}
             <span className="min-w-0">
-                <span className="block text-[10px] tracking-widest text-muted-foreground">// {CARD_KIND[ref.kind]}</span>
+                <span className="block text-2xs tracking-widest text-muted-foreground">// {CARD_KIND[ref.kind]}</span>
                 <span className="block truncate font-display text-lg text-primary">{card.title}</span>
                 {card.description && <span className="line-clamp-4 text-xs whitespace-pre-line text-muted-foreground">{card.description}</span>}
             </span>

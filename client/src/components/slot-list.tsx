@@ -5,7 +5,9 @@ import { Icon, liveKey } from '@/components/common';
 import { RoleTag, RunnerChip } from '@/components/runner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { overlineClass } from '@/components/ui/card';
 import { useFormatSession } from '@/lib/time';
+import { cn } from '@/lib/utils';
 
 /** Who's on the gig, grouped by crew, then the reserves, each with their role on the right. Pass the remove handlers to show admin buttons. */
 export function SlotList({
@@ -34,16 +36,11 @@ export function SlotList({
             {groupSlots(gig.slots).map((group) => (
                 <div key={group.crew?.id ?? 'any'}>
                     <div className="mb-1 flex items-center gap-2">
-                        <p className="font-display text-xs tracking-widest text-muted-foreground uppercase">{group.crew ? group.crew.name : 'Freelance'}</p>
+                        <p className={overlineClass}>{group.crew ? group.crew.name : 'Freelance'}</p>
                         {group.crew && onOpenCrew && (
-                            <button
-                                type="button"
-                                className="ml-auto cursor-pointer text-xs text-accent hover:underline"
-                                title="Open these slots to freelancers"
-                                onClick={() => onOpenCrew(group.crew!.id)}
-                            >
-                                open to anyone
-                            </button>
+                            <Button variant="outline" size="sm" className="ml-auto" title="Open these slots to freelancers" onClick={() => onOpenCrew(group.crew!.id)}>
+                                Open to anyone
+                            </Button>
                         )}
                     </div>
                     <ul className="space-y-1">
@@ -67,7 +64,7 @@ export function SlotList({
 
             {gig.reserves.length > 0 && (
                 <div>
-                    <p className="mb-1 font-display text-xs tracking-widest text-muted-foreground uppercase">Reserves</p>
+                    <p className={cn('mb-1', overlineClass)}>Reserves</p>
                     <ol className="space-y-1">
                         {gig.reserves.map((r, i) => (
                             <li key={liveKey(r.ownerId ?? r.id, r)} className="live-in flex min-h-8 items-center gap-2">

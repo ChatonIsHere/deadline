@@ -1,7 +1,7 @@
 import { type LivingInput, livingInput, type RunnerView } from '@shared/schemas';
 import { useState } from 'react';
 import { LivingCard } from '@/components/living-card';
-import { Say } from '@/components/common';
+import { FieldError, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { api, useAction, useRunnerHq } from '@/lib/api';
 import { useUnsavedChanges } from '@/lib/unsaved';
@@ -39,10 +39,10 @@ function LivingEditor({ runner, saved }: { runner: RunnerView; saved: LivingInpu
     return (
         <LivingCard id="living" value={value} onChange={(patch) => setValue((v) => ({ ...v, ...(patch as Partial<LivingInput>) }))} homes={homes} discount={d.discount} morale={d.morale} starting={d.starting}>
             {!saved.living && !saved.lifestyle && <Say>pick where they live and how to start getting DT.</Say>}
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            <FieldError>{error}</FieldError>
             <div className="flex justify-end gap-2">
                 <Button
-                    variant="outline"
+                    variant="ghost"
                     disabled={!dirty}
                     onClick={() => {
                         setValue(saved);

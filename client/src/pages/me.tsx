@@ -2,7 +2,8 @@ import type { PrefsInput } from '@shared/schemas';
 import { Download, LogOut, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { isPickedZone, TimezonePicker, WeekGrid } from '@/components/availability';
-import { Avatar, Loading, Say } from '@/components/common';
+import { Avatar, ConfirmButton, Loading, Say } from '@/components/common';
+import { PageHeader } from '@/components/page-nav';
 import { logout } from '@/components/layout';
 import { ChatNotificationsCard } from '@/components/chat-notifications';
 import { NotificationsCard, Toggle } from '@/components/notifications';
@@ -63,25 +64,23 @@ export function MePage() {
     return (
         // Desktop: two columns, the availability grid on its own on the right
         <div className="mx-auto max-w-2xl space-y-5 lg:max-w-6xl">
-            <div className="flex items-center gap-3">
-                <Avatar member={me} className="size-12 [--cut:8px]" />
-                <div>
-                    <h1 className="text-3xl text-primary">{me.name}</h1>
-                    <p className="text-muted-foreground">{roles}</p>
-                </div>
-            </div>
+            <PageHeader to="/me" picture={<Avatar member={me} className="size-12 [--cut:8px]" />} label={(roles || 'Player').toUpperCase()} name={me.name} />
 
             {/* Two columns that end level, split when the page loads (BalancedColumns) */}
             <BalancedColumns>
                 {me.isOwner && prefs && (
                     <Card className="space-y-3 [--frame:var(--color-accent)]">
-                        <CardTitle help="as the bot owner you're always an admin. player view hides that, so the board and the bot treat you like any player with your Discord roles. turn it back off here or from Ctrl+K.">
+                        <CardTitle
+                            help="as the bot owner you're always an admin. player view hides that, so the board and the bot treat you like any player with your Discord roles. turn it back off here or from Ctrl+K."
+                            actions={
+                                <Button size="sm" variant={prefs.playerView ? 'default' : 'outline'} disabled={save.isPending} onClick={() => save.mutate({ playerView: !prefs.playerView })}>
+                                    {prefs.playerView ? 'Back to admin' : 'View as a player'}
+                                </Button>
+                            }
+                        >
                             Player view
                         </CardTitle>
                         <p>{prefs.playerView ? 'On. Admin tools are hidden.' : 'Off. You have full admin powers.'}</p>
-                        <Button variant={prefs.playerView ? 'default' : 'outline'} disabled={save.isPending} onClick={() => save.mutate({ playerView: !prefs.playerView })}>
-                            {prefs.playerView ? 'Back to admin' : 'View as a player'}
-                        </Button>
                     </Card>
                 )}
 
@@ -138,15 +137,19 @@ function AppCard() {
     const mb = saved === null ? null : saved / 1024 / 1024;
     return (
         <Card className="space-y-3">
-            <CardTitle help="installed, deadline opens in its own window from your home screen or taskbar. installed or not, pages you've opened stay readable offline, and chat messages you send offline go out when you're back. press ? anywhere for the keyboard shortcuts.">
+            <CardTitle
+                help="installed, deadline opens in its own window from your home screen or taskbar. installed or not, pages you've opened stay readable offline, and chat messages you send offline go out when you're back. press ? anywhere for the keyboard shortcuts."
+                actions={
+                    state === 'ready' && (
+                        <Button size="sm" onClick={() => void install()}>
+                            <Download /> Install Deadline
+                        </Button>
+                    )
+                }
+            >
                 App
             </CardTitle>
             {state === 'installed' && <p>Running as the installed app.</p>}
-            {state === 'ready' && (
-                <Button className="w-full" onClick={() => void install()}>
-                    <Download className="size-4" /> Install Deadline
-                </Button>
-            )}
             {state === 'ios' && (
                 <p>
                     To install: tap <span className="text-primary">Share</span>, then <span className="text-primary">Add to Home Screen</span>. Notifications on iPhone need this too.
@@ -154,7 +157,7 @@ function AppCard() {
             )}
             {state === 'unavailable' && <p className="text-muted-foreground">This browser doesn't offer installing. Chrome and Edge do, and Safari on iPhone.</p>}
             <Toggle title="Sound" hint="on this device: key clicks on the boot screen, a blip for new messages, stamps and the odd heart monitor." on={sound === 'on'} onChange={setSound} />
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t-2 border-border pt-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-3">
                 <span className="flex-1 text-xs text-muted-foreground">{mb === null ? 'Saved for offline on this device.' : `Saved for offline on this device: ${mb < 1 ? '<1' : Math.round(mb)} MB.`}</span>
                 <Button
                     size="sm"
@@ -195,11 +198,9 @@ function CrewInvites() {
                             </span>
                             <span className="text-xs text-muted-foreground">from {i.invitedBy.name}</span>
                             <span className="ml-auto flex gap-2">
+                                <ConfirmButton size="sm" label="Decline" title={`Decline ${i.crew.name}?`} description={`${i.runner.handle} won't join. The crew can invite them again.`} disabled={decline.isPending} onConfirm={() => decline.mutate(ids)} />
                                 <Button size="sm" variant="accent" disabled={accept.isPending} onClick={() => accept.mutate(ids)}>
                                     Join
-                                </Button>
-                                <Button size="sm" variant="danger" disabled={decline.isPending} onClick={() => decline.mutate(ids)}>
-                                    Decline
                                 </Button>
                             </span>
                         </li>
@@ -219,9 +220,11 @@ function TimezoneCard({ current }: { current: string | null }) {
         <Card className="space-y-3">
             <CardTitle help="session times on the board show in this zone, and so does your availability.">Timezone</CardTitle>
             <TimezonePicker id="timezone" value={tz} onChange={setTz} />
-            <Button size="sm" disabled={!isPickedZone(tz) || tz === current || save.isPending} onClick={() => save.mutate()}>
-                Save
-            </Button>
+            <div className="flex justify-end">
+                <Button size="sm" disabled={!isPickedZone(tz) || tz === current || save.isPending} onClick={() => save.mutate()}>
+                    Save
+                </Button>
+            </div>
         </Card>
     );
 }
@@ -248,7 +251,7 @@ function AvailabilityCard() {
         return (
             <Card id="availability">
                 <CardTitle help={title}>Availability</CardTitle>
-                <Loading>loading...</Loading>
+                <Loading>pulling records...</Loading>
             </Card>
         );
     }
@@ -257,18 +260,18 @@ function AvailabilityCard() {
         <>
             <p className="text-xs text-muted-foreground">Your usual week, in {data.timezone ?? `${browserTimeZone()} (your browser's zone, until you save one)`}.</p>
             <WeekGrid hours={hours} onChange={setHours} />
-            <div className="flex flex-wrap gap-2">
-                <Button size="sm" disabled={!changed || save.isPending} onClick={() => save.mutate(hours)}>
-                    Save
-                </Button>
-                <Button size="sm" variant="outline" disabled={!hours.length} onClick={() => setHours([])}>
-                    Clear
-                </Button>
+            <div className="flex flex-wrap justify-end gap-2">
                 {changed && (
                     <Button size="sm" variant="ghost" onClick={() => setHours(data.hours)}>
                         Undo changes
                     </Button>
                 )}
+                <Button size="sm" variant="outline" disabled={!hours.length} onClick={() => setHours([])}>
+                    Clear
+                </Button>
+                <Button size="sm" disabled={!changed || save.isPending} onClick={() => save.mutate(hours)}>
+                    Save
+                </Button>
             </div>
         </>
     );
@@ -286,7 +289,7 @@ function AvailabilityCard() {
         <Card id="availability" className="space-y-3">
             <CardTitle help={title}>Availability</CardTitle>
             <p>{data.hours.length ? `${data.hours.length} hour${data.hours.length === 1 ? '' : 's'} a week marked.` : 'Nothing marked yet.'}</p>
-            <Button variant="outline" className="w-full" onClick={() => setOpen(true)}>
+            <Button variant="outline" onClick={() => setOpen(true)}>
                 Edit availability
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
@@ -294,7 +297,7 @@ function AvailabilityCard() {
                     <div className="flex items-start justify-between gap-3">
                         <div>
                             <DialogTitle>Availability</DialogTitle>
-                            <DialogDescription className="text-xs">Tap or drag across the hours you can usually play.</DialogDescription>
+                            <DialogDescription>Tap or drag across the hours you can usually play.</DialogDescription>
                         </div>
                         <DialogClose asChild>
                             <Button variant="ghost" size="icon" title="Close" aria-label="Close">

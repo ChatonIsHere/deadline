@@ -58,8 +58,11 @@ export function MessagesPage() {
 
     const list = (
         <div className="flex min-h-0 flex-col gap-3">
-            <div className="flex items-center gap-2">
-                <h1 className="flex-1 text-2xl text-primary">Messages</h1>
+            <div className="flex items-end gap-2">
+                <div className="flex-1">
+                    <p className="text-xs tracking-widest text-muted-foreground">// COMMS</p>
+                    <h1 className="text-2xl text-primary">Messages</h1>
+                </div>
                 <Button size="sm" onClick={() => setNewChat(true)}>
                     <MessageSquarePlus className="size-4" /> New chat
                 </Button>

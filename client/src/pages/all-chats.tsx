@@ -2,6 +2,7 @@ import type { ChatKind } from '@shared/schemas';
 import { useState } from 'react';
 import { Outlet, useMatch } from 'react-router';
 import { AdminTabs } from '@/components/admin-tabs';
+import { PageFrame } from '@/components/page-nav';
 import { Loading, Say } from '@/components/common';
 import { Input } from '@/components/ui/input';
 import { useAllChats, useUser } from '@/lib/api';
@@ -53,7 +54,7 @@ export function AllChatsPage() {
                         type="button"
                         aria-pressed={filter === f.value}
                         onClick={() => setFilter(f.value)}
-                        className={cn('cut cursor-pointer px-2 py-0.5 text-xs tracking-wider uppercase [--cut:4px]', filter === f.value ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}
+                        className={cn('cut cursor-pointer px-2 py-1 font-display text-xs tracking-wider uppercase [--cut:5px]', filter === f.value ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}
                     >
                         {f.label}
                     </button>
@@ -79,13 +80,10 @@ export function AllChatsPage() {
         return open ? (
             <Outlet />
         ) : (
-            <div>
-                <AdminTabs />
-                {list}
-            </div>
+            <PageFrame nav={<AdminTabs />}>{list}</PageFrame>
         );
     return (
-        <div className="flex h-[calc(100dvh-7.5rem)] min-h-[28rem] flex-col">
+        <div className="flex h-[calc(100dvh-7.5rem)] min-h-[28rem] flex-col gap-5">
             <AdminTabs />
             <div className="grid min-h-0 flex-1 grid-cols-[18rem_minmax(0,1fr)] gap-6 3xl:grid-cols-[22rem_minmax(0,1fr)]">
                 {list}

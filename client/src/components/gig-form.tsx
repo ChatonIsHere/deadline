@@ -2,7 +2,7 @@ import { gigDraftInput, type GigDraftInput, gigInput, type GigInput, type GigVie
 import { Eye, EyeOff, Plus, Shuffle, X } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { EbMark, Loading, Pay, Say } from '@/components/common';
+import { EbMark, FieldError, Loading, Pay, Say } from '@/components/common';
 import { MarkdownEditor } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -197,7 +197,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                 <Card className="space-y-3">
                     <CardTitle help="what the crew has to pull off to get paid. split it into parts if it has several, it still pays once.">Primary objective</CardTitle>
                     {form.primaryObjective.map((part, i) => (
-                        <div key={i} className="flex items-end gap-2">
+                        <div key={i} className="flex items-center gap-2">
                             <div className="flex-1">
                                 <MarkdownEditor
                                     singleLine
@@ -211,11 +211,10 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                                     type="button"
                                     variant="ghost"
                                     size="icon"
-                                    className="mb-0.5"
                                     aria-label="Remove part"
                                     onClick={() => set({ primaryObjective: form.primaryObjective.filter((_, j) => j !== i) })}
                                 >
-                                    <X className="size-4" />
+                                    <X />
                                 </Button>
                             )}
                         </div>
@@ -223,7 +222,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         {form.primaryObjective.length < 8 ? (
                             <Button type="button" variant="outline" size="sm" onClick={() => set({ primaryObjective: [...form.primaryObjective, ''] })}>
-                                <Plus className="size-4" /> Add part
+                                <Plus /> Add part
                             </Button>
                         ) : (
                             <span />
@@ -232,7 +231,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                             <Button
                                 type="button"
                                 variant={form.splitPay ? 'accent' : 'outline'}
-                                className="mb-0.5 w-24"
+                                className="w-24"
                                 aria-pressed={form.splitPay}
                                 title={form.splitPay ? 'One pot, divided between the runners on the gig' : 'Every runner gets this much'}
                                 onClick={() => set({ splitPay: !form.splitPay })}
@@ -250,7 +249,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                     <CardTitle help="optional extras, one line each. a bonus is paid once when the crew pulls it off, or for each time with Each.">Secondary objectives</CardTitle>
                     {form.objectives.map((o, i) => (
                         // Text on its own line on phones, bonus beside it on wider screens
-                        <div key={i} className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
+                        <div key={i} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                             <div className="w-full sm:w-auto sm:flex-1">
                                 <MarkdownEditor singleLine max={150} value={o.text} onChange={(text) => setRow('objectives', i, { text })} />
                             </div>
@@ -267,8 +266,8 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                             </div>
                             <Button
                                 type="button"
-                                variant={o.each ? 'default' : 'outline'}
-                                className="mb-0.5 w-16"
+                                variant={o.each ? 'accent' : 'outline'}
+                                className="w-16"
                                 aria-pressed={o.each}
                                 title={o.each ? 'Paid for each time it is done' : 'Paid once, on completion'}
                                 onClick={() => setRow('objectives', i, { each: !o.each })}
@@ -279,21 +278,20 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                                 type="button"
                                 variant={o.hidden ? 'accent' : 'outline'}
                                 size="icon"
-                                className="mb-0.5"
                                 aria-pressed={o.hidden}
                                 title={o.hidden ? 'Not disclosed to players until sign-ups lock' : 'Shown to players'}
                                 onClick={() => setRow('objectives', i, { hidden: !o.hidden })}
                             >
-                                {o.hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                                {o.hidden ? <EyeOff /> : <Eye />}
                             </Button>
-                            <Button type="button" variant="ghost" size="icon" className="mb-0.5" onClick={() => removeRow('objectives', i)}>
-                                <X className="size-4" />
+                            <Button type="button" variant="ghost" size="icon" aria-label="Remove objective" onClick={() => removeRow('objectives', i)}>
+                                <X />
                             </Button>
                         </div>
                     ))}
                     {form.objectives.length < 8 && (
                         <Button type="button" variant="outline" size="sm" onClick={() => set({ objectives: [...form.objectives, { text: '', bonus: '', each: false, hidden: false }] })}>
-                            <Plus className="size-4" /> Add objective
+                            <Plus /> Add objective
                         </Button>
                     )}
                 </Card>
@@ -318,7 +316,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                             disabled={!pictures?.ids.length}
                             onClick={() => pictures && set({ imageId: randomFrom(pictures.ids, form.imageId), imageAuto: true })}
                         >
-                            <Shuffle className="size-4" /> Shuffle
+                            <Shuffle /> Shuffle
                         </Button>
                         <UploadButton onUploaded={([imageId]) => set({ imageId, imageAuto: false })} />
                     </div>
@@ -358,12 +356,12 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                         ) : fixerQuery.isPending ? (
                             <Loading>checking your fixers...</Loading>
                         ) : (
-                            <Say>
-                                you need a fixer character first: a runner with the Fixer role.{' '}
-                                <Link to="/runners/new" className="text-accent hover:underline">
-                                    make one
-                                </Link>
-                            </Say>
+                            <div className="space-y-2">
+                                <Say>you need a fixer character first: a runner with the Fixer role.</Say>
+                                <Button asChild variant="outline" size="sm">
+                                    <Link to="/runners/new">Make one</Link>
+                                </Button>
+                            </div>
                         )}
                         {me.isAdmin && form.fixerRunnerId && <p className="mt-1 text-xs text-accent">Linked to their fixer profile.</p>}
                     </div>
@@ -394,24 +392,24 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                         {!noLimit && totalSlots >= MAX_SLOTS && <span className={cn(totalSlots > MAX_SLOTS && 'text-destructive')}> / {MAX_SLOTS} max</span>}
                     </CardTitle>
                     {form.slots.map((s, i) => (
-                        <div key={i} className="flex gap-2">
+                        <div key={i} className="flex items-center gap-2">
                             <Select
                                 value={s.crewId}
                                 onChange={(crewId) => setRow('slots', i, { crewId })}
                                 options={[{ value: '', label: 'Freelance' }, ...crews.map((c) => ({ value: String(c.id), label: c.name, hint: 'Crew' }))]}
                             />
                             <Input className="w-32 shrink-0" type="number" min={0} max={MAX_SLOTS} value={s.count} onChange={(e) => setRow('slots', i, { count: e.target.value })} />
-                            <Button type="button" variant="ghost" size="icon" className="mt-0.5" onClick={() => removeRow('slots', i)}>
-                                <X className="size-4" />
+                            <Button type="button" variant="ghost" size="icon" aria-label="Remove slots" onClick={() => removeRow('slots', i)}>
+                                <X />
                             </Button>
                         </div>
                     ))}
                     <Button type="button" variant="outline" size="sm" onClick={() => set({ slots: [...form.slots, { crewId: '', count: '1' }] })}>
-                        <Plus className="size-4" /> Add slots
+                        <Plus /> Add slots
                     </Button>
                 </Card>
 
-                {error && <p className="text-destructive">{error}</p>}
+                {error && <FieldError>{error}</FieldError>}
                 <Button type="submit" className="w-full" disabled={saving || noFixer}>
                     {!unsent ? 'Save changes' : me.isAdmin ? 'Post the gig' : 'Send for approval'}
                 </Button>

@@ -2,7 +2,8 @@ import { FIXER_ROLE, runnerInput, type RunnerInput, type RunnerView } from '@sha
 import { type FormEvent, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { ArtField } from '@/components/art';
-import { Loading, Say } from '@/components/common';
+import { FieldError, Loading, Say } from '@/components/common';
+import { PageHeader } from '@/components/page-nav';
 import { MarkdownEditor } from '@/components/markdown';
 import { RunnerAvatar } from '@/components/runner';
 import { Button } from '@/components/ui/button';
@@ -24,7 +25,7 @@ export function FixerEdit() {
     const { data: fixer, isError } = useRunner(id);
     if (!me.isAdmin) return <Say>admins only.</Say>;
     if (isError) return <Say>no such fixer.</Say>;
-    if (id && !fixer) return <Loading>loading fixer...</Loading>;
+    if (id && !fixer) return <Loading>pulling records...</Loading>;
     // A player's fixer is their runner: edit it there
     if (fixer && fixer.ownerId) return <Navigate to={`/runners/${fixer.slug}/edit`} replace />;
     return <FixerForm key={fixer?.id ?? 'new'} fixer={fixer} />;
@@ -73,7 +74,20 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
     };
 
     return (
-        <form onSubmit={submit} className="mx-auto max-w-3xl space-y-5">
+        <form onSubmit={submit} className="mx-auto max-w-2xl space-y-5">
+            {fixer ? (
+                <PageHeader
+                    to={`/fixers/${fixer.id}`}
+                    picture={<RunnerAvatar runner={{ handle: fixer.handle, imageId: fixer.imageId }} className="size-12 [--cut:8px]" />}
+                    label="EDIT FIXER"
+                    name={fixer.handle}
+                />
+            ) : (
+                <div>
+                    <p className="text-xs tracking-widest text-muted-foreground">// NEW FIXER</p>
+                    <h1 className="text-2xl text-primary">Make a fixer</h1>
+                </div>
+            )}
             <div className="grid items-start gap-5 sm:grid-cols-[12rem_1fr]">
                 <div className="space-y-5">
                     <Card className="space-y-3">
@@ -120,10 +134,12 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
 
             <ArtField value={form.artIds} onChange={(artIds) => set({ artIds })} />
 
-            {error && <p className="text-destructive">{error}</p>}
-            <Button type="submit" className="w-full" disabled={save.isPending}>
-                {fixer ? 'Save changes' : 'Create'}
-            </Button>
+            <div className="flex flex-wrap items-center justify-end gap-3">
+                <FieldError>{error}</FieldError>
+                <Button type="submit" disabled={save.isPending}>
+                    {fixer ? 'Save changes' : 'Create'}
+                </Button>
+            </div>
         </form>
     );
 }
