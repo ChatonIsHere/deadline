@@ -13,6 +13,7 @@ import { optionClass, Select } from '@/components/ui/select';
 import { MIN_SEARCH } from '@/components/ui/tag-input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, thumbUrl, useBankChoices, useCrew, useCrewHq, useFixers, useGigs, useNews, useRunners, useUser } from '@/lib/api';
+import { useOldGigSearch, withOlder } from '@/lib/old-gigs';
 import { upsertMessage } from '@/lib/live';
 import { cn, searchable } from '@/lib/utils';
 
@@ -27,7 +28,10 @@ const POSTED = new Set(['open', 'closed', 'completed', 'cancelled']);
 export function CardPicker({ open, onOpenChange, onPick, picked }: { open: boolean; onOpenChange: (open: boolean) => void; onPick: (card: PickedCard) => void; picked: PickedCard[] }) {
     const [kind, setKind] = useState<ChatCardKind>('gig');
     const [typed, setTyped] = useState('');
-    const { data: gigs } = useGigs();
+    const { data: boardGigs } = useGigs();
+    // The board's list has only the newest finished gigs: older ones are searched for
+    const oldGigs = useOldGigSearch(typed, open && kind === 'gig');
+    const gigs = useMemo(() => withOlder(boardGigs, oldGigs), [boardGigs, oldGigs]);
     const { data: runners } = useRunners();
     const { data: fixers } = useFixers();
     const { data: news } = useNews();
@@ -106,7 +110,7 @@ export function CardPicker({ open, onOpenChange, onPick, picked }: { open: boole
                             onClick={() => !full && choose(i)}
                             className={cn(optionClass, 'gap-3 px-2', full && 'cursor-default opacity-50')}
                         >
-                            {i.imageId ? <img src={thumbUrl(i.imageId)} alt="" className="cut size-8 shrink-0 object-cover [--cut:4px]" /> : <span className="cut grid size-8 shrink-0 place-items-center bg-muted font-display text-primary [--cut:4px]">{i.label[0]}</span>}
+                            {i.imageId ? <img src={thumbUrl(i.imageId)} alt="" loading="lazy" decoding="async" className="cut size-8 shrink-0 object-cover [--cut:4px]" /> : <span className="cut grid size-8 shrink-0 place-items-center bg-muted font-display text-primary [--cut:4px]">{i.label[0]}</span>}
                             <span className="min-w-0 flex-1 truncate">{i.label}</span>
                             <span className="shrink-0 text-xs text-muted-foreground group-aria-selected:text-primary-foreground/70">{i.hint}</span>
                         </li>

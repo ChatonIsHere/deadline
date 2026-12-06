@@ -569,7 +569,7 @@ function GifImage({ gif }: { gif: ChatGif }) {
 /** A player's Discord picture (or their initial), for out-of-character messages. */
 function PlayerAvatar({ player }: { player: { name: string; avatar: string | null } }) {
     return player.avatar ? (
-        <img src={player.avatar} alt="" className="cut size-9 object-cover [--cut:6px]" />
+        <img src={player.avatar} alt="" loading="lazy" decoding="async" className="cut size-9 object-cover [--cut:6px]" />
     ) : (
         <span className="cut grid size-9 place-items-center bg-muted font-display text-sm text-muted-foreground not-italic [--cut:6px]">{player.name.slice(0, 1).toUpperCase()}</span>
     );
@@ -1007,7 +1007,7 @@ function Composer({ chat }: { chat: ChatSummary }) {
                 <div className="flex flex-wrap gap-2">
                     {gif && (
                         <span className="relative">
-                            <img src={gif.url} alt={gif.title} title={gif.title} className="h-16 w-auto max-w-32 object-contain" />
+                            <img src={gif.url} alt={gif.title} title={gif.title} loading="lazy" decoding="async" className="h-16 w-auto max-w-32 object-contain" />
                             <button
                                 type="button"
                                 aria-label="Remove GIF"
@@ -1021,7 +1021,7 @@ function Composer({ chat }: { chat: ChatSummary }) {
                     {sticker && (
                         <span className="relative">
                             {stickerUrl(sticker) ? (
-                                <img src={stickerUrl(sticker)!} alt={sticker.name} title={sticker.name} className="size-16 object-contain" />
+                                <img src={stickerUrl(sticker)!} alt={sticker.name} title={sticker.name} loading="lazy" decoding="async" className="size-16 object-contain" />
                             ) : (
                                 <span className="cut grid size-16 place-items-center bg-muted p-1 text-center text-xs [--cut:6px]">{sticker.name}</span>
                             )}

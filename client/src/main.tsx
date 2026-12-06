@@ -9,6 +9,7 @@ import { preloadMarkdownEditor } from '@/components/markdown';
 import { RouteError } from '@/components/route-error';
 import { Toaster } from '@/components/ui/sonner';
 import { loadConfig } from '@/lib/api';
+import { pages, type Pages } from '@/lib/pages';
 import { warmUp } from '@/lib/boot';
 import { captureInstallPrompt } from '@/lib/install';
 import { registerServiceWorker } from '@/lib/offline';
@@ -19,38 +20,7 @@ import { ChatPage } from '@/pages/chat';
 import { Login } from '@/pages/login';
 import { MessagesPage } from '@/pages/messages';
 
-/**
- * Pages load when first opened, each its own small file, so the app starts with less to read.
- * Once the board is up they're all fetched while the browser is idle (preloadPages), so
- * opening one later is as quick as before.
- */
-const pages = {
-    'all-chats': () => import('@/pages/all-chats'),
-    'crew': () => import('@/pages/crew'),
-    'crews': () => import('@/pages/crews'),
-    'gig': () => import('@/pages/gig'),
-    'gig-complete': () => import('@/pages/gig-complete'),
-    'fixer-edit': () => import('@/pages/fixer-edit'),
-    'gig-edit': () => import('@/pages/gig-edit'),
-    'library': () => import('@/pages/library'),
-    'fixer': () => import('@/pages/fixer'),
-    'me': () => import('@/pages/me'),
-    'news': () => import('@/pages/news'),
-    'news-edit': () => import('@/pages/news-edit'),
-    'availability': () => import('@/pages/availability'),
-    'discounts': () => import('@/pages/discounts'),
-    'downtime-activities': () => import('@/pages/downtime-activities'),
-    'setup': () => import('@/pages/setup'),
-    'runner': () => import('@/pages/runner'),
-    'runner-bank': () => import('@/pages/runner-bank'),
-    'runner-downtime': () => import('@/pages/runner-downtime'),
-    'crew-net': () => import('@/pages/crew-net'),
-    'net': () => import('@/pages/net'),
-    'runner-edit': () => import('@/pages/runner-edit'),
-    'runners': () => import('@/pages/runners'),
-    'settings': () => import('@/pages/settings'),
-} as const;
-type Pages = typeof pages;
+// Pages load when first opened (lib/pages.ts), and are all fetched once the board is idle
 const page =
     <K extends keyof Pages>(file: K, name: keyof Awaited<ReturnType<Pages[K]>> & string) =>
     async () => ({ Component: ((await pages[file]()) as unknown as Record<string, ComponentType>)[name] });

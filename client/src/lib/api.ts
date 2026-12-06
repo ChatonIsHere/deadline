@@ -1,9 +1,11 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, type QueryClient, type QueryKey, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NetSummary, NetView } from '@shared/net';
 import type { DiceAccount, DiceStatus } from '@shared/dice';
 import type { GifResults, DowntimeMonthView, HumanityView, BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, RunnerLoansView, WillView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
 import { toast } from 'sonner';
+import { LIVE_TOPICS } from '@shared/schemas';
+import { liveConnected, putRecord, startSave } from '@/lib/live';
 import { forgetSavedData, markOffline, markOnline, waitForLink } from '@/lib/offline';
 import { reloadKeepingDrafts, useAllowNextNavigation } from '@/lib/unsaved';
 
@@ -105,6 +107,10 @@ export const queries = {
         queryKey: ['chats', archived ? 'archived' : 'live', closed ? 'closed' : 'open'],
         queryFn: () => api<ChatSummary[]>(`/api/chats?${archived ? 'archived=1&' : ''}${closed ? 'closed=1' : ''}`),
     }),
+    /** One runner, gig or crew, by whatever the page's address names it (slug, ref or ID). Also for fetching ahead (lib/prefetch.ts). */
+    runner: (id: string | undefined) => ({ queryKey: ['runners', id], queryFn: () => api<RunnerView>(`/api/runners/${id}`) }),
+    gig: (id: string | undefined) => ({ queryKey: ['gigs', id], queryFn: () => api<GigView>(`/api/gigs/${id}`) }),
+    crew: (id: string | undefined) => ({ queryKey: ['crews', id], queryFn: () => api<CrewView>(`/api/crews/${id}`) }),
 };
 
 export const useMe = () => useQuery({ ...queries.me, retry: false });
@@ -115,8 +121,7 @@ export const useUser = () => useMe().data!;
 /** Crews that were on a gig, for HQ IP at the debrief. Admins only. */
 export const useGigCrews = (id: string) => useQuery({ queryKey: ['gigs', id, 'crews'], queryFn: () => api<GigCrew[]>(`/api/gigs/${id}/crews`) });
 export const useGigs = () => useQuery(queries.gigs);
-export const useGig = (id: string | undefined) =>
-    useQuery({ queryKey: ['gigs', id], queryFn: () => api<GigView>(`/api/gigs/${id}`), enabled: !!id });
+export const useGig = (id: string | undefined) => useQuery({ ...queries.gig(id), enabled: !!id });
 /** How many live gigs the signed in player is on, and the limit. Under 'gigs' so it refreshes with them. */
 export const useMySignups = () => useQuery({ queryKey: ['gigs', 'my-signups'], queryFn: () => api<MySignups>('/api/gigs/my-signups') });
 export const useGigTypes = () => useQuery({ queryKey: ['gig-types'], queryFn: () => api<string[]>('/api/gigs/types') });
@@ -135,8 +140,7 @@ export const useAvailability = (enabled: boolean) => useQuery({ queryKey: ['avai
 /** Crew invites waiting on the signed in player's runners. */
 export const useCrewInvites = () => useQuery({ queryKey: ['crews', 'invites'], queryFn: () => api<CrewInvite[]>('/api/crews/invites') });
 export const useCrews = () => useQuery(queries.crews);
-export const useCrew = (id: string | undefined) =>
-    useQuery({ queryKey: ['crews', id], queryFn: () => api<CrewView>(`/api/crews/${id}`), enabled: !!id });
+export const useCrew = (id: string | undefined) => useQuery({ ...queries.crew(id), enabled: !!id });
 /** A crew's HQ: Improvements, rent, accommodation, vehicles. Only its players (and admins) can see it. */
 export const useCrewHq = (crewId: string, enabled = true) => useQuery({ queryKey: ['crews', crewId, 'hq'], queryFn: () => api<CrewHqView>(`/api/crews/${crewId}/hq`), retry: false, enabled });
 /** A crew's NET Architectures. Only its players (and admins) can see them. */
@@ -162,8 +166,7 @@ export const useLibrary = () => useQuery({ queryKey: ['library'], queryFn: () =>
 
 export const useRunners = () => useQuery(queries.runners);
 export const useMyRunners = () => useQuery(queries.myRunners);
-export const useRunner = (id: string | undefined) =>
-    useQuery({ queryKey: ['runners', id], queryFn: () => api<RunnerView>(`/api/runners/${id}`), enabled: !!id });
+export const useRunner = (id: string | undefined) => useQuery({ ...queries.runner(id), enabled: !!id });
 export const useFixers = () => useQuery(queries.fixers);
 export const useRoles = () => useQuery({ queryKey: ['roles'], queryFn: () => api<string[]>('/api/roles') });
 /** Everyone who can be given a runner. Admins only. */
@@ -282,19 +285,47 @@ export const artPreviewUrl = (id: string) => stored(artPreviewFile(id));
 export const artThumbUrl = (id: string) => stored(artThumbFile(id));
 
 /**
+ * Queries the live connection keeps fresh: it says what a save changed (for everyone, the one
+ * who saved included), so a save needn't refetch them itself. Chat messages arrive over it.
+ */
+const KEPT_LIVE = new Set<unknown>([...LIVE_TOPICS, 'chat-messages', 'gifs', 'chat-expressions']);
+
+/**
+ * After a save: what the live connection doesn't cover (your settings, bank pages, chats,
+ * NET designs...) refreshes now, if a page shows it; the rest when the server says what
+ * changed, which it does as the save is answered. With the connection down, everything.
+ * Fetches already under way carry on rather than start over.
+ */
+export function refreshAfterSave(queryClient: QueryClient) {
+    if (!liveConnected()) void queryClient.invalidateQueries(undefined, { cancelRefetch: false });
+    else void queryClient.invalidateQueries({ predicate: (query) => !KEPT_LIVE.has(query.queryKey[0]) }, { cancelRefetch: false });
+}
+
+export interface ActionOptions {
+    /** More to refresh now, under keys the live connection covers, for a save it doesn't hear about. */
+    invalidate?: QueryKey[];
+    /** The save answers with the whole runner, gig or crew: it goes straight onto the page, with nothing to fetch. */
+    put?: 'runners' | 'gigs' | 'crews';
+}
+
+/**
  * A change sent to the server. Every one says what happened, as a notification from the
  * board that stays up across pages and fades after a few seconds. `message` is that line (or
  * made from the result), `then` is anything to do after, like going to the new page.
- * Errors show as notifications too. Everything refreshes when it lands.
+ * Errors show as notifications too. What it changed refreshes when it lands (refreshAfterSave).
  */
-export function useAction<A = void, R = unknown>(fn: (arg: A) => Promise<R>, message: string | ((result: R) => string), then?: (result: R) => void) {
+export function useAction<A = void, R = unknown>(fn: (arg: A) => Promise<R>, message: string | ((result: R) => string), then?: (result: R) => void, options: ActionOptions = {}) {
     const queryClient = useQueryClient();
     const allowNavigation = useAllowNextNavigation();
     return useMutation({
         mutationFn: fn,
+        // Live word on changes waits for the answer, so nothing is fetched before the save is in
+        onMutate: () => ({ done: startSave() }),
+        onSettled: (_result, _err, _arg, context) => context?.done(),
         onSuccess: (result) => {
-            // Fetches already under way (the socket's word on the same change) carry on rather than start over
-            void queryClient.invalidateQueries(undefined, { cancelRefetch: false });
+            if (options.put && result && typeof result === 'object' && 'id' in result) putRecord(queryClient, options.put, result as { id: string });
+            for (const queryKey of options.invalidate ?? []) void queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false });
+            refreshAfterSave(queryClient);
             toast.success(typeof message === 'function' ? message(result) : message);
             // What it saved is saved, so the page it moves on to isn't blocked
             allowNavigation?.();

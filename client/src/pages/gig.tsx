@@ -33,12 +33,12 @@ export function Gig() {
 
     // The address bar holds the gig's link (or UUID); changes go to its numeric ID
     const url = `/api/gigs/${gig?.id}`;
-    const approve = useAction(() => api(`${url}/approve`, 'POST'), 'approved. posting to discord.');
-    const reject = useAction(() => api(`${url}/reject`, 'POST'), 'contract rejected.');
-    const setStatus = useAction((status: GigStatus) => api(`${url}/status`, 'POST', { status }), 'status updated.');
-    const kick = useAction((slotId: string) => api(`${url}/slots/${slotId}/runner`, 'DELETE'), 'runner removed.');
-    const unreserve = useAction((userId: string) => api(`${url}/reserves/${userId}`, 'DELETE'), 'removed from the reserves.');
-    const openCrew = useAction((crewId: string) => api(`${url}/open-slots`, 'POST', { crewId }), 'slots opened to freelancers.');
+    const approve = useAction(() => api(`${url}/approve`, 'POST'), 'approved. posting to discord.', undefined, { put: 'gigs' });
+    const reject = useAction(() => api(`${url}/reject`, 'POST'), 'contract rejected.', undefined, { put: 'gigs' });
+    const setStatus = useAction((status: GigStatus) => api(`${url}/status`, 'POST', { status }), 'status updated.', undefined, { put: 'gigs' });
+    const kick = useAction((slotId: string) => api(`${url}/slots/${slotId}/runner`, 'DELETE'), 'runner removed.', undefined, { put: 'gigs' });
+    const unreserve = useAction((userId: string) => api(`${url}/reserves/${userId}`, 'DELETE'), 'removed from the reserves.', undefined, { put: 'gigs' });
+    const openCrew = useAction((crewId: string) => api(`${url}/open-slots`, 'POST', { crewId }), 'slots opened to freelancers.', undefined, { put: 'gigs' });
     const remove = useAction(() => api(url, 'DELETE'), 'contract deleted.', () => navigate('/gigs'));
 
     if (isError) return <Say>no such contract.</Say>;
@@ -61,18 +61,18 @@ export function Gig() {
                     <div className="ml-auto flex flex-wrap justify-end gap-2">
                         {gig.threadUrl && (
                             // Just the logo on phones, so the row fits
-                            <Button asChild variant="outline" className="max-sm:px-3">
+                            <Button asChild variant="outline" size="action" className="max-sm:px-3">
                                 <a href={gig.threadUrl} target="_blank" rel="noreferrer" title="Open in Discord" aria-label="Open in Discord">
-                                    <DiscordIcon className="size-5" />
+                                    <DiscordIcon className="size-4" />
                                     <span className="max-sm:hidden">Open in Discord</span>
                                     <ExternalLink className="size-4 max-sm:hidden" />
                                 </a>
                             </Button>
                         )}
-                        <ChatLink gigId={gig.id} label="Gig chat" size="default" />
-                        <ShareButton card={{ kind: 'gig', id: gig.id }} name={gig.name} path={`/gigs/${gig.ref}`} />
+                        <ChatLink gigId={gig.id} label="Gig chat" />
+                        <ShareButton card={{ kind: 'gig', id: gig.id }} name={gig.name} path={`/gigs/${gig.ref}`} size="action" />
                         {canEditGig(me, owner) && (
-                            <Button asChild variant="outline">
+                            <Button asChild variant="outline" size="action">
                                 <Link to={`/gigs/${gig.ref}/edit`}>Edit</Link>
                             </Button>
                         )}

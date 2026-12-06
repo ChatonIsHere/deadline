@@ -20,7 +20,7 @@ import { bandPay, type EntryRoll, hustlePay, hustleTwice, type QuinnRoll } from 
 import { type DiceRoller, QuinnService } from '../dice/quinn.service';
 import { activitiesFor } from './activities.service';
 import { choiceOf, discountsOf, monthlyDue } from './living';
-import type { CyberwareInstallInput, CyberwareRemoveInput, DowntimeEntryView, DowntimeInput, DowntimeMonthView, DowntimeStart, DowntimeView, HumanityChangeInput, HumanitySetInput, HumanityView, Me, PayBillInput } from '../shared/schemas';
+import type { CyberwareInstallInput, CyberwareRemoveInput, DowntimeEntryView, DowntimeInput, DowntimeMonthView, DowntimeStart, DowntimeView, HumanityChangeInput, HumanitySetInput, HumanityView, HustleResult, Me, PayBillInput } from '../shared/schemas';
 
 /** How many of the latest log entries (any month) the downtime card shows. */
 const RECENT_ENTRIES = 3;
@@ -408,15 +408,21 @@ export class DowntimeService {
     }
 
     /** A player recording what they spent DT on. Their player or an admin. Can't go below 0. */
-    async spend(user: Me, runnerId: string, { amount, note, activityId }: DowntimeInput, now = Date.now()) {
-        await this.prisma.$transaction(async (tx) => {
+    async spend(user: Me, runnerId: string, input: DowntimeInput, now = Date.now()) {
+        await this.spent(user, runnerId, input, now);
+    }
+
+    /** spend(), giving back the log entry it made */
+    private spent(user: Me, runnerId: string, { amount, note, activityId }: DowntimeInput, now: number): Promise<string> {
+        return this.prisma.$transaction(async (tx) => {
             const { runner, month, balance } = await this.open(tx, user, runnerId, now);
             if (amount > balance) throw new BadRequestException(voice.notEnoughDt(balance));
             // On an activity from the list: one they can pick, and the roll it makes, for Roll with Quinn
             const activity = activityId ? (await activitiesFor(tx, runner)).find((a) => a.id === activityId) : null;
             if (activityId && !activity) throw new BadRequestException('No such activity.');
             const roll: EntryRoll | null = activity?.dice ? { dice: activity.dice, use: activity.rollUse, band: activity.band } : null;
-            await tx.downtimeEntry.create({ data: { runnerId, month, amount: -amount, kind: 'spend', note, activityId: activity?.id ?? null, ...(roll && { roll: roll as object }), createdBy: user.id } });
+            const entry = await tx.downtimeEntry.create({ data: { runnerId, month, amount: -amount, kind: 'spend', note, activityId: activity?.id ?? null, ...(roll && { roll: roll as object }), createdBy: user.id } });
+            return entry.id;
         });
     }
 
@@ -709,6 +715,46 @@ export class DowntimeService {
             await tx.downtimeEntry.update({ where: { id: entry.id }, data: { bankedAt: new Date() } });
             return { account: into.name, amount: pay };
         });
+    }
+
+    /**
+     * One-tap hustle, for players who switch it on (with Roll with Quinn): a hustle spent, rolled
+     * by Quinn and its pay banked, in one go. Each step is the usual one with its own guards (the
+     * DT checked under the runner's lock, the roll claimed, banked once), in order. The DT is the
+     * only step that can refuse the lot; when a later one can't be done the earlier ones stand,
+     * `problem` says so, and the log keeps that step's button.
+     */
+    async hustle(user: Me, runnerId: string, activityId: string, now = Date.now()): Promise<HustleResult> {
+        const runner = await this.rollerRunner(user, runnerId);
+        const prefs = await this.prisma.userPrefs.findUnique({ where: { userId: user.id }, select: { oneTapHustle: true, quinnDice: true } });
+        if (!prefs?.oneTapHustle) throw new BadRequestException('One-tap hustle is off: switch it on on the Me page.');
+        // Checked before any DT goes, so a board or player without Quinn doesn't spend for nothing
+        if (!prefs.quinnDice || (this.dice as Partial<QuinnService>).available?.() === false) throw new BadRequestException('One-tap hustle needs Roll with Quinn on.');
+        const activity = (await activitiesFor(this.prisma, runner)).find((a) => a.id === activityId);
+        if (!activity) throw new BadRequestException('No such activity.');
+        if (!activity.dice || activity.rollUse !== 'pay') throw new BadRequestException(`${activity.name} has no pay to roll for.`);
+        if (activity.needsRank) throw new BadRequestException(`Set ${runner.handle}'s ${activity.role} rank first: the pay depends on it.`);
+        if (!bandPay(activity.band)) throw new BadRequestException(`${activity.name} pays nothing at ${runner.handle}'s rank.`);
+
+        const entryId = await this.spent(user, runnerId, { amount: activity.dt, note: activity.note || activity.name, activityId }, now);
+        const result: HustleResult = { dt: activity.dt, roll: null, pay: null, banked: null, problem: null };
+        const why = (err: unknown) => (err instanceof Error ? err.message.replace(/\.$/, '') : 'something went wrong');
+        try {
+            const rolled = await this.rollEntry(user, runnerId, entryId, now);
+            result.roll = { total: rolled.total, result: rolled.result, posted: rolled.posted };
+        } catch (err) {
+            this.logger.warn(`One-tap hustle: spent, but Quinn didn't roll: ${why(err)}`);
+            return { ...result, problem: `${activity.dt} DT spent, but Quinn didn't roll (${why(err)}). roll it from the log.` };
+        }
+        const entry = await this.prisma.downtimeEntry.findUniqueOrThrow({ where: { id: entryId } });
+        result.pay = entryRoll(entry.roll)?.pay ?? 0;
+        if (!result.pay) return result;
+        try {
+            result.banked = await this.bankEntry(user, runnerId, entryId);
+        } catch (err) {
+            result.problem = `rolled ${result.roll.total} for ${result.pay.toLocaleString('en-GB')}eb, but the pay didn't go in the bank (${why(err)}). bank it from the log.`;
+        }
+        return result;
     }
 
     /** The runner, for a roll with Quinn: their own player's, with Roll with Quinn on. */

@@ -68,6 +68,8 @@ export function MessageBody({ body, members, after }: { body: string; members: C
                 <img
                     key={index}
                     src={emojiUrl({ id: emojiId, animated: !!animated }, jumbo ? 96 : 48)}
+                    loading="lazy"
+                    decoding="async"
                     alt={`:${name}:`}
                     title={`:${name}:`}
                     className={cn('inline-block object-contain align-bottom', jumbo ? 'size-12' : 'size-[1.375em]')}

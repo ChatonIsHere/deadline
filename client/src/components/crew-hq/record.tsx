@@ -8,6 +8,7 @@ import { Alert, ConfirmButton, Eb, FieldError, Help, Money, Say, Stat } from '@/
 import { Goal } from '@/components/goal';
 import { UploadButton } from '@/components/upload-button';
 import { Button } from '@/components/ui/button';
+import { CrewMoneyChart } from '@/components/money-chart';
 import { Card, CardTitle, headingClass, overlineClass } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label, Textarea } from '@/components/ui/input';
@@ -324,40 +325,43 @@ export function CrewAccounts({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     );
 }
 
-/** What came in and went out of the crew's accounts, newest first, and whether the rent account covers the rent. */
+/** The crew's money over time, then what came in and went out of its accounts, newest first, and whether the rent account covers the rent. */
 export function CrewHistory({ crew, hq, className }: { crew: CrewView; hq: CrewHqView; className?: string }) {
     const tz = useTimeZone();
     const bills = hq.accounts.find((a) => a.bills) ?? hq.accounts[0];
     const due = hq.rent.due;
     return (
-        <Card className={cn('space-y-4', className)}>
-            <CardTitle help="money the crew keeps together. any member puts money in; founders take it out and move it around. money sent to the crew lands in the primary one, and at noon on the 1st the HQ's rent comes out of the rent one if it covers it.">History</CardTitle>
-            {due > 0 && bills && (
-                <p className={cn('text-xs uppercase', bills.balance >= due ? 'text-muted-foreground' : 'text-destructive')}>
-                    {bills.name} {bills.balance >= due ? `covers the ${eb(due)} rent` : `is ${eb(due - bills.balance)} short of the ${eb(due)} rent`}
-                </p>
-            )}
-            {hq.fund.entries.length ? (
-                <ul className="space-y-1 text-sm">
-                    {hq.fund.entries.map((e) => (
-                        <li key={e.id} className="flex items-start gap-3">
-                            <span className={e.amount > 0 ? 'w-24 shrink-0 font-display text-success' : 'w-24 shrink-0 font-display text-destructive'}>
-                                {e.amount > 0 ? '+' : '−'}
-                                <Eb amount={Math.abs(e.amount)} />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                                <span className="block break-words">{e.note ?? e.by ?? 'Money in'}</span>
-                                <span className="block text-xs text-muted-foreground">
-                                    {[hq.accounts.length > 1 && e.account, e.note && e.by, formatDay(e.at, tz)].filter(Boolean).join(' · ')}
+        <div className={cn('space-y-5', className)}>
+            <CrewMoneyChart crewId={crew.id} />
+            <Card className="space-y-4">
+                <CardTitle help="money the crew keeps together. any member puts money in; founders take it out and move it around. money sent to the crew lands in the primary one, and at noon on the 1st the HQ's rent comes out of the rent one if it covers it.">History</CardTitle>
+                {due > 0 && bills && (
+                    <p className={cn('text-xs uppercase', bills.balance >= due ? 'text-muted-foreground' : 'text-destructive')}>
+                        {bills.name} {bills.balance >= due ? `covers the ${eb(due)} rent` : `is ${eb(due - bills.balance)} short of the ${eb(due)} rent`}
+                    </p>
+                )}
+                {hq.fund.entries.length ? (
+                    <ul className="space-y-1 text-sm">
+                        {hq.fund.entries.map((e) => (
+                            <li key={e.id} className="flex items-start gap-3">
+                                <span className={e.amount > 0 ? 'w-24 shrink-0 font-display text-success' : 'w-24 shrink-0 font-display text-destructive'}>
+                                    {e.amount > 0 ? '+' : '−'}
+                                    <Eb amount={Math.abs(e.amount)} />
                                 </span>
-                            </span>
-                        </li>
-                    ))}
-                </ul>
-            ) : (
-                <Say>nothing in them yet.</Say>
-            )}
-        </Card>
+                                <span className="min-w-0 flex-1">
+                                    <span className="block break-words">{e.note ?? e.by ?? 'Money in'}</span>
+                                    <span className="block text-xs text-muted-foreground">
+                                        {[hq.accounts.length > 1 && e.account, e.note && e.by, formatDay(e.at, tz)].filter(Boolean).join(' · ')}
+                                    </span>
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                ) : (
+                    <Say>nothing in them yet.</Say>
+                )}
+            </Card>
+        </div>
     );
 }
 

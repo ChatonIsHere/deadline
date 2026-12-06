@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import { GigPostService } from '../discord/gig-post.service';
 import { plainVoice, type Said, voice } from '../discord/voice';
@@ -49,6 +49,12 @@ export class GigsController {
     @Get('my-signups')
     mySignups(@CurrentUser() user: Me) {
         return this.gigs.mySignups(user.id);
+    }
+
+    /** Finished gigs older than ?before= (a gig's id), a page at a time; or ?q= to search them. */
+    @Get('old')
+    old(@CurrentUser() user: Me, @Query('before') before?: string, @Query('q') q?: string) {
+        return this.gigs.old(user, { before: typeof before === 'string' ? before : undefined, q: typeof q === 'string' ? q.slice(0, 100) : undefined });
     }
 
     /** By gig link or UUID. */

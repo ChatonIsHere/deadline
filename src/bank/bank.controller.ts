@@ -20,6 +20,8 @@ import {
     goalInput,
     holderInput,
     type Me,
+    moneySeriesQuery,
+    type MoneySeriesQuery,
     openAccountInput,
     type OpenAccountInput,
     paySplitsInput,
@@ -75,6 +77,18 @@ export class BankController {
     @Get('runners/:runnerId/history')
     history(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Query(new ZodPipe(bankHistoryQuery)) query: BankHistoryQuery) {
         return this.bank.history(user, id, query);
+    }
+
+    /** The runner's money at the end of each day of a range, for its chart (see BankService.runnerSeries). */
+    @Get('runners/:runnerId/series')
+    series(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Query(new ZodPipe(moneySeriesQuery)) query: MoneySeriesQuery) {
+        return this.bank.runnerSeries(user, id, query);
+    }
+
+    /** A crew's, for whoever sees inside its HQ. */
+    @Get('crews/:crewId/series')
+    crewSeries(@CurrentUser() user: Me, @Param('crewId', ParseUUIDPipe) id: string, @Query(new ZodPipe(moneySeriesQuery)) query: MoneySeriesQuery) {
+        return this.bank.crewSeries(user, id, query);
     }
 
     /** Between the runner's accounts, or in and out of a crew fund they're a founder of. */

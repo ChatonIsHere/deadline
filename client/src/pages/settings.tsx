@@ -380,8 +380,8 @@ function BotProfileCard() {
             <CardTitle>Bot profile</CardTitle>
             <div>
                 <Label>Banner</Label>
-                {profile?.bannerUrl && !bannerImageId && <img src={profile.bannerUrl} alt="" className="mb-2 aspect-[5/2] w-full object-cover" />}
-                {bannerImageId && <img src={imageUrl(bannerImageId)} alt="" className="mb-2 aspect-[5/2] w-full object-cover" />}
+                {profile?.bannerUrl && !bannerImageId && <img src={profile.bannerUrl} alt="" loading="lazy" decoding="async" className="mb-2 aspect-[5/2] w-full object-cover" />}
+                {bannerImageId && <img src={imageUrl(bannerImageId)} alt="" loading="lazy" decoding="async" className="mb-2 aspect-[5/2] w-full object-cover" />}
                 <div className="grid max-h-56 grid-cols-4 gap-1.5 overflow-y-auto sm:grid-cols-6 xl:grid-cols-4">
                     {pictures.map((id) => (
                         <button

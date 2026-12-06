@@ -19,6 +19,7 @@ import { forgetSavedData } from '@/lib/offline';
 import { toast } from 'sonner';
 import { browserTimeZone } from '@/lib/time';
 import { useUnsavedChanges } from '@/lib/unsaved';
+import { cn } from '@/lib/utils';
 import { RunnerChip } from '@/components/runner';
 import { Link } from 'react-router';
 
@@ -31,6 +32,8 @@ function DiceCard() {
     const { data: dice } = useDice();
     const { data: account } = useDiceAccount(!!dice?.available);
     const toggle = useAction((on: boolean) => api('/api/dice', 'PUT', { on }), 'dice preferences saved.');
+    const { data: prefs } = usePrefs();
+    const oneTap = useAction((oneTapHustle: boolean) => api('/api/prefs', 'PUT', { oneTapHustle } satisfies PrefsInput), 'dice preferences saved.');
     if (!dice?.available) return null;
     return (
         <Card className="space-y-3">
@@ -38,6 +41,17 @@ function DiceCard() {
                 Dice
             </CardTitle>
             <Toggle title="Roll with Quinn" hint="the board rolls through Quinn, the Dox Box dice bot, instead of asking you to roll." on={dice.on} onChange={(on) => toggle.mutate(on)} />
+            {/* Needs Quinn to make the roll: shown faded and fixed off until Roll with Quinn is on */}
+            {prefs && (
+                <div className={cn(!dice.on && 'opacity-40')}>
+                    <Toggle
+                        title="One-tap hustle"
+                        hint={dice.on ? "a Hustle button on your runner's Downtime card: one tap spends the hustle's DT, Quinn rolls it and the pay goes in their main bank account." : 'needs Roll with Quinn on: Quinn makes the roll.'}
+                        on={dice.on && prefs.oneTapHustle}
+                        onChange={dice.on ? (on) => oneTap.mutate(on) : undefined}
+                    />
+                </div>
+            )}
             {account && !account.accepted && (
                 <div className="flex flex-wrap items-center gap-3">
                     <Say className="mr-auto">{account.exists ? 'accept the Dox Box terms first.' : 'you need a Dox Box account first.'}</Say>

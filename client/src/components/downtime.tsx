@@ -1,9 +1,11 @@
 import { LIFESTYLES, periodName, signed } from '@shared/downtime';
-import type { DowntimeEntryView, DowntimeStart, DowntimeView, RunnerActivity, RunnerView } from '@shared/schemas';
+import type { DowntimeEntryView, DowntimeStart, DowntimeView, HustleResult, RunnerActivity, RunnerView } from '@shared/schemas';
 import type { QuinnRoll } from '@shared/dice';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { createContext, type FormEvent, useContext, useState } from 'react';
 import { Link } from 'react-router';
+import { toast } from 'sonner';
 import { Alert, ConfirmDialog, Eb, FieldError, Help, Money, Say, Stat } from '@/components/common';
 import { MoreMenu } from '@/components/ui/menu';
 import { Button } from '@/components/ui/button';
@@ -11,7 +13,7 @@ import { Card, CardTitle, headingClass, overlineClass } from '@/components/ui/ca
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { api, useAction, useDowntimeMonth, useQuinnOn, useUser } from '@/lib/api';
+import { api, useAction, useDowntimeMonth, usePrefs, useQuinnOn, useUser } from '@/lib/api';
 import { formatDay, useTimeZone } from '@/lib/time';
 import { useDraft, useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
@@ -32,7 +34,10 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
     const skip = useAction(() => api(`${url}/skip`, 'POST'), 'month skipped. nothing due.');
     const [panel, setPanel] = useState<'spend' | 'skip' | 'found' | 'add' | 'log' | null>(null);
     const canRoll = useQuinnOn() && runner.ownerId === me.id;
+    const { data: prefs } = usePrefs();
+    const oneTap = canRoll && !!prefs?.oneTapHustle;
     if (!d) return null;
+    const hustles = oneTap ? d.activities.filter((a) => a.dice && a.rollUse === 'pay') : [];
 
     return (
         <CanRoll.Provider value={canRoll}>
@@ -51,6 +56,7 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                                     me.isAdmin && { key: 'add', label: 'Add DT (admin)', onSelect: () => setPanel('add') },
                                 ]}
                             />
+                            {hustles.length > 0 && <HustleButton url={url} hustles={hustles} balance={d.balance} />}
                             <Button size="sm" onClick={() => setPanel('spend')}>
                                 Spend DT
                             </Button>
@@ -168,6 +174,57 @@ function SpendDialog({ open, onOpenChange, url, balance, activities, editUrl }: 
                 )}
             </DialogContent>
         </Dialog>
+    );
+}
+
+/** Why a hustle can't be had in one tap just now, if it can't */
+const hustleBlocked = (a: RunnerActivity, balance: number) => (a.needsRank ? `set ${a.role} rank first` : a.dt > balance ? `${a.dt} DT: only ${balance} left` : null);
+
+/**
+ * One-tap hustle (switched on on the Me page, with Roll with Quinn): a hustle's DT spent, Quinn's
+ * roll and the pay into the bank, all in one tap, said in one notification. If Quinn can't roll
+ * or the pay can't go in, the DT stays spent and the log keeps its Roll or Bank button. A menu
+ * when the runner has a hustle for more than one role.
+ */
+function HustleButton({ url, hustles, balance }: { url: string; hustles: RunnerActivity[]; balance: number }) {
+    const queryClient = useQueryClient();
+    const go = useMutation({
+        mutationFn: (a: RunnerActivity) => api<HustleResult>(`${url}/hustle`, 'POST', { activityId: a.id }),
+        onSuccess: (r, a) => {
+            void queryClient.invalidateQueries(undefined, { cancelRefetch: false });
+            const name = a.role ? `${a.role} hustle` : a.name;
+            if (r.problem) toast.warning(`${name}: ${r.problem}`);
+            else if (r.roll) toast.success(`${name}: rolled ${r.roll.total}, ${r.banked ? `${r.banked.amount.toLocaleString('en-GB')}eb banked to ${r.banked.account}` : 'no pay this time'}.`);
+        },
+        onError: (err) => toast.error(err.message),
+    });
+    const label = (a: RunnerActivity) => a.role ?? a.name;
+    if (hustles.length === 1) {
+        const [a] = hustles;
+        const blocked = hustleBlocked(a, balance);
+        return (
+            // Faded rather than disabled when it can't be had, so a tap on a phone still says why
+            <Button
+                size="sm"
+                variant="outline"
+                disabled={go.isPending}
+                aria-disabled={!!blocked}
+                className={cn(blocked && 'opacity-40')}
+                title={blocked ?? `${a.dt} DT: Quinn rolls it and the pay goes in the bank`}
+                onClick={() => (blocked ? toast.info(`Can't hustle yet: ${blocked}.`) : go.mutate(a))}
+            >
+                Hustle ({label(a)})
+            </Button>
+        );
+    }
+    return (
+        <MoreMenu
+            label="Hustle"
+            items={hustles.map((a) => {
+                const blocked = hustleBlocked(a, balance);
+                return { key: a.id, label: label(a), hint: blocked ?? `${a.dt} DT${a.rank ? `, rank ${a.rank}` : ''}${a.band ? `: ${a.band}` : ''}`, disabled: !!blocked || go.isPending, onSelect: () => go.mutate(a) };
+            })}
+        />
     );
 }
 

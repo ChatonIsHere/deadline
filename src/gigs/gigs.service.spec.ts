@@ -9,7 +9,7 @@ import type { MembersService } from '../discord/members.service';
 import { NotifyService } from '../discord/notify.service';
 import type { LibraryService } from '../library/library.service';
 import type { SettingsService } from '../settings/settings.service';
-import type { GigDraftInput, GigInput, Me } from '../shared/schemas';
+import { type GigDraftInput, type GigInput, type Me, OLD_GIGS_PAGE } from '../shared/schemas';
 import { toSlug } from '../shared/slug';
 import { DowntimeService } from '../runners/downtime.service';
 import { DebriefService, type Payout } from './debrief.service';
@@ -244,6 +244,51 @@ describe('GigsService', () => {
             assert.equal(await gigs.resolve(gig.id), gig.id);
             assert.equal(await gigs.resolve(`${gig.id.slice(0, 8)}-some-old-name`), gig.id);
             await assert.rejects(gigs.resolve('nothing-here'), /No such gig/);
+        });
+    });
+
+    describe('old gigs', () => {
+        it('lists every unfinished gig and the newest finished ones, the rest a page at a time', async () => {
+            const live = await gigs.create(admin, input(one, { name: 'Still on' }));
+            const total = OLD_GIGS_PAGE * 2 + 3;
+            // Made directly, one second apart, so their order is certain
+            const base = Date.now() - total * 1000;
+            await prisma.gig.createMany({
+                data: Array.from({ length: total }, (_, i) => ({
+                    name: `Done ${i}`,
+                    fixerName: 'Rogue',
+                    location: i === 5 ? 'Watson docks' : 'Heywood',
+                    brief: 'Done.',
+                    pay: 100,
+                    status: i % 2 ? ('completed' as const) : ('cancelled' as const),
+                    createdBy: 'admin',
+                    createdAt: new Date(base + i * 1000),
+                })),
+            });
+            const board = await gigs.list(people[2]);
+            assert.equal(board.length, OLD_GIGS_PAGE + 1);
+            assert.ok(board.some((g) => g.id === live.id));
+            const done = board.filter((g) => g.status !== 'open');
+            assert.equal(done[0].name, `Done ${total - 1}`);
+
+            const names: string[] = [];
+            let before = done.at(-1)!.id;
+            for (let more = true; more; ) {
+                const page = await gigs.old(people[2], { before });
+                names.push(...page.gigs.map((g) => g.name));
+                more = page.more;
+                before = page.gigs.at(-1)?.id ?? before;
+            }
+            assert.deepEqual(
+                names,
+                Array.from({ length: total - OLD_GIGS_PAGE }, (_, i) => `Done ${total - OLD_GIGS_PAGE - 1 - i}`),
+            );
+
+            const found = await gigs.old(people[2], { q: 'watson' });
+            assert.deepEqual(
+                found.gigs.map((g) => g.name),
+                ['Done 5'],
+            );
         });
     });
 

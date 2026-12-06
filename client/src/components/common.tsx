@@ -1,17 +1,19 @@
 import { type GigStatus, type Member, payRange } from '@shared/schemas';
 import { Popover } from 'radix-ui';
-import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useOffline } from '@/lib/offline';
+import { prefetchHandlers } from '@/lib/prefetch';
 import { play } from '@/lib/sound';
 import { cn } from '@/lib/utils';
 
 /** One of the bot's emoji from assets/emoji. */
 export function Icon({ name, className }: { name: string; className?: string }) {
-    return <img src={`/emoji/${name}.svg`} alt="" className={cn('inline-block size-4 shrink-0 align-[-3px]', className)} />;
+    return <img src={`/emoji/${name}.svg`} alt="" loading="lazy" decoding="async" className={cn('inline-block size-4 shrink-0 align-[-3px]', className)} />;
 }
 
 /**
@@ -141,7 +143,7 @@ export function Pay({ gig, compact, className }: { gig: Parameters<typeof payRan
 
 export function Avatar({ member, className }: { member: Member; className?: string }) {
     return member.avatar ? (
-        <img src={member.avatar} alt="" className={cn('cut size-6 shrink-0 [--cut:4px]', className)} />
+        <img src={member.avatar} alt="" loading="lazy" decoding="async" className={cn('cut size-6 shrink-0 [--cut:4px]', className)} />
     ) : (
         <span className={cn('cut grid size-6 shrink-0 place-items-center bg-muted text-xs [--cut:4px]', className)}>{member.name[0]}</span>
     );
@@ -379,9 +381,12 @@ export function ConfirmDialog({
 }
 
 /** A card that links somewhere, lighting up its frame on hover. */
-export function LinkCard({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+export function LinkCard({ to, seed, className, children }: { to: string; seed?: unknown; className?: string; children: ReactNode }) {
+    const queryClient = useQueryClient();
+    // What it opens starts loading as it's pointed at, focused or pressed (seed: what the card already has of it)
+    const prefetch = useMemo(() => prefetchHandlers(queryClient, to, seed), [queryClient, to, seed]);
     return (
-        <Link to={to} className={cn('cut-frame block p-4 outline-none motion-safe:hover:-translate-y-0.5 hover:[--fill:var(--color-muted)] hover:[--frame:var(--color-primary)] focus-visible:[--fill:var(--color-muted)] focus-visible:[--frame:var(--color-accent)]', className)}>
+        <Link to={to} {...prefetch} className={cn('cut-frame block p-4 outline-none motion-safe:hover:-translate-y-0.5 hover:[--fill:var(--color-muted)] hover:[--frame:var(--color-primary)] focus-visible:[--fill:var(--color-muted)] focus-visible:[--frame:var(--color-accent)]', className)}>
             {children}
         </Link>
     );

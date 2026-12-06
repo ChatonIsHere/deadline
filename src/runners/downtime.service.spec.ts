@@ -698,6 +698,76 @@ describe('DowntimeService', () => {
             assert.equal(e.roll, undefined);
             await assert.rejects(downtime.rollEntry(a, r.id, e.id, DEC), /Nothing to roll/);
         });
+
+        describe('one-tap hustle', () => {
+            const ready = async (prefs: { quinnDice?: boolean; oneTapHustle?: boolean } = {}) => {
+                await prisma.userPrefs.create({ data: { userId: 'a', quinnDice: true, oneTapHustle: true, ...prefs } });
+                const r = await runner('a', { roleRanks: { Solo: 3 } });
+                await downtime.run(DEC);
+                return { r, act: await hustle() };
+            };
+
+            it('spends, rolls and banks in one go, once', async () => {
+                const { r, act } = await ready();
+                const main = (await bank.open(a, { runnerId: r.id, name: 'Main', opening: 0 })).accounts[0].id;
+                faces = [[6]];
+                assert.deepEqual(await downtime.hustle(a, r.id, act.id, DEC), { dt: 7, roll: { total: 6, result: '[6]', posted: true }, pay: 1100, banked: { account: 'Main', amount: 1100 }, problem: null });
+                assert.deepEqual(asked, [{ userId: 'a', dice: '1d6', description: `${r.handle}: Hustle (Solo)` }]);
+                assert.equal(await balance(r.id, DEC), 10);
+                assert.equal(await bank.balance(main), 1100);
+                const e = await latest(r.id);
+                assert.deepEqual([e.amount, e.note, e.roll?.total, e.roll?.banked], [-7, 'Hustle (Solo)', 6, true]);
+                await assert.rejects(downtime.rollEntry(a, r.id, e.id, DEC), /Already rolled/);
+                await assert.rejects(downtime.bankEntry(a, r.id, e.id), /Already banked/);
+                // A roll that pays nothing has nothing to bank, and that's not a problem
+                faces = [[5]];
+                assert.deepEqual(await downtime.hustle(a, r.id, act.id, DEC), { dt: 7, roll: { total: 5, result: '[5]', posted: true }, pay: 0, banked: null, problem: null });
+                assert.equal(await balance(r.id, DEC), 3);
+                await assert.rejects(downtime.hustle(a, r.id, act.id, DEC), /3 DT/);
+            });
+
+            it('is refused, spending nothing, unless switched on with Roll with Quinn, by their player, on a hustle that pays', async () => {
+                const { r, act } = await ready({ oneTapHustle: false });
+                await assert.rejects(downtime.hustle(a, r.id, act.id, DEC), /One-tap hustle is off/);
+                await prisma.userPrefs.update({ where: { userId: 'a' }, data: { oneTapHustle: true, quinnDice: false } });
+                await assert.rejects(downtime.hustle(a, r.id, act.id, DEC), /needs Roll with Quinn/);
+                await prisma.userPrefs.update({ where: { userId: 'a' }, data: { quinnDice: true } });
+                await assert.rejects(downtime.hustle(admin, r.id, act.id, DEC), /Only their player/);
+                const t = await therapy();
+                await assert.rejects(downtime.hustle(a, r.id, t.id, DEC), /no pay to roll for/);
+                const unranked = await runner('a');
+                await assert.rejects(downtime.hustle(a, unranked.id, act.id, DEC), /rank first/);
+                assert.equal(await balance(r.id, DEC), 17);
+                assert.equal(asked.length, 0);
+            });
+
+            it("leaves the DT spent and the roll in the log when Quinn can't roll", async () => {
+                const { r, act } = await ready();
+                down = true;
+                const done = await downtime.hustle(a, r.id, act.id, DEC);
+                assert.deepEqual([done.roll, done.pay, done.banked], [null, null, null]);
+                assert.match(done.problem ?? '', /7 DT spent, but Quinn didn't roll.*roll it from the log/);
+                assert.equal(await balance(r.id, DEC), 10);
+                const e = await latest(r.id);
+                assert.equal(e.roll?.total, null);
+                down = false;
+                faces = [[2]];
+                await downtime.rollEntry(a, r.id, e.id, DEC);
+                assert.equal((await latest(r.id)).roll?.pay, 200);
+            });
+
+            it('leaves the pay in the log to bank when there is no account for it', async () => {
+                const { r, act } = await ready();
+                faces = [[6]];
+                const done = await downtime.hustle(a, r.id, act.id, DEC);
+                assert.deepEqual([done.roll?.total, done.pay, done.banked], [6, 1100, null]);
+                assert.match(done.problem ?? '', /rolled 6 for 1,100eb, but the pay didn't go in the bank \(.*no bank account.*\)\. bank it from the log/);
+                const e = await latest(r.id);
+                assert.deepEqual([e.roll?.pay, e.roll?.banked], [1100, false]);
+                await bank.open(a, { runnerId: r.id, name: 'Main', opening: 0 });
+                assert.deepEqual(await downtime.bankEntry(a, r.id, e.id), { account: 'Main', amount: 1100 });
+            });
+        });
     });
 
     describe('month end warning', () => {

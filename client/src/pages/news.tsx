@@ -214,7 +214,7 @@ function Thumb({ id, size, className }: { id: string | null; size: 'thumb' | 'pr
         );
     }
     const src = size === 'thumb' ? artThumbUrl(id) : size === 'preview' ? artPreviewUrl(id) : plainImageUrl(id);
-    return <img src={src} alt="" className={cn('object-cover', className)} />;
+    return <img src={src} alt="" loading="lazy" decoding="async" className={cn('object-cover', className)} />;
 }
 
 const DraftTag = () => <span className="mr-2 inline-block bg-primary px-1.5 align-middle font-label text-2xs font-bold tracking-widest text-primary-foreground">DRAFT</span>;

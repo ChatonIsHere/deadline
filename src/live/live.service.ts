@@ -1,31 +1,18 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { Injectable } from '@nestjs/common';
-import type { LiveTopic } from '../shared/schemas';
+import type { LiveChange, LiveTopic } from '../shared/schemas';
+import { type Change, whatChanged, type Write } from './changes';
 
-/** Which parts of the board show each table, so a write refreshes the right pages. Chats aren't here: they're private, and go to their own people (toUsers). */
-const MODEL_TOPICS: Record<string, LiveTopic[]> = {
-    Gig: ['gigs', 'runners', 'fixers', 'crews'],
-    GigObjective: ['gigs'],
-    GigSlot: ['gigs', 'runners', 'crews'],
-    GigReserve: ['gigs', 'runners'],
-    GigReward: ['gigs', 'runners'],
-    FixerRating: ['gigs', 'fixers', 'runners'],
-    Runner: ['runners', 'fixers', 'gigs', 'crews'],
-    DowntimeEntry: ['runners'],
-    RunnerPhoto: ['runners', 'fixers'],
-    Crew: ['crews', 'runners', 'gigs'],
-    CrewMember: ['crews', 'runners'],
-    CrewAlly: ['crews'],
-    CrewInvite: ['crews'],
-    CrewHqEntry: ['crews', 'gigs'],
-    CrewItem: ['crews'],
-    NetArchitecture: ['crews'],
-    Image: ['library'],
-    Region: ['library'],
-    Settings: ['settings'],
-    UserPrefs: ['availability'],
-    NewsArticle: ['news'],
-    NewsBox: ['news'],
-};
+/** Past this many records in one go, their whole topics refresh instead. */
+const MAX_RECORDS = 40;
+/** How long writes outside a request (Discord, scheduled jobs) gather before they go out. */
+const GATHER_MS = 150;
+
+/** A request's writes, held until it's answered (and its transaction committed). */
+interface Held {
+    changes: Change[];
+    open: boolean;
+}
 
 export const SIGNED_IN = 'signed-in';
 export const userRoom = (userId: string) => `user:${userId}`;
@@ -37,9 +24,11 @@ export interface Rooms {
 
 /**
  * Tells open pages what changed, so they fetch it again. Every database write lands here (see
- * PrismaService), whether it came from the web, a Discord button or a scheduled job. Only the
- * topics go out, never the data: each browser refetches with its own permissions, so nobody
- * sees a pending gig they shouldn't. Writes are gathered for a moment and sent together.
+ * PrismaService), whether it came from the web, a Discord button or a scheduled job. Only what
+ * changed goes out (topics, and the runners, gigs and crews by ID: see changes.ts), never the
+ * data: each browser refetches with its own permissions, so nobody sees a pending gig they
+ * shouldn't. A request's writes go out as it's answered, once anything it wrote is committed
+ * (LiveFlushInterceptor); others are gathered for a moment and sent together.
  *
  * Chats are the exception: their events (with the message itself) go only to the people in
  * them, through each person's own room.
@@ -47,8 +36,9 @@ export interface Rooms {
 @Injectable()
 export class LiveService {
     private rooms: Rooms | null = null;
-    private readonly pending = new Set<LiveTopic>();
+    private readonly pending: Change[] = [];
     private timer: NodeJS.Timeout | null = null;
+    private readonly held = new AsyncLocalStorage<Held>();
     /** The chats each open socket is showing, so nobody is notified about a chat in front of them. */
     private readonly viewing = new Map<string, { userId: string; chatIds: Set<string> }>();
 
@@ -56,15 +46,35 @@ export class LiveService {
         this.rooms = rooms;
     }
 
-    /** A table was written to. */
-    changed(model: string) {
-        const topics = MODEL_TOPICS[model];
-        if (!topics) return;
-        for (const t of topics) this.pending.add(t);
+    /** A table was written to: `write` is what it was asked and what came back, to tell which records. */
+    changed(model: string, write: Write = { operation: 'update', args: undefined, result: undefined }) {
+        const change = whatChanged(model, write);
+        if (!change) return;
+        const held = this.held.getStore();
+        if (held?.open) {
+            held.changes.push(change);
+            return;
+        }
+        this.pending.push(change);
         if (!this.timer) {
-            this.timer = setTimeout(() => this.flush(), 150);
+            this.timer = setTimeout(() => this.flush(), GATHER_MS);
             this.timer.unref();
         }
+    }
+
+    /** Runs a request's handler, holding what it writes until `release`. */
+    hold<T>(fn: () => T): { result: T; held: Held } {
+        const held: Held = { changes: [], open: true };
+        return { result: this.held.run(held, fn), held };
+    }
+
+    /** The request was answered: what it wrote goes out now. Anything it started that writes later goes the usual way. */
+    release(held: Held) {
+        held.open = false;
+        if (!held.changes.length) return;
+        this.pending.push(...held.changes);
+        held.changes = [];
+        this.flush();
     }
 
     /** Sends an event to these people's open pages, and nobody else's. */
@@ -86,9 +96,20 @@ export class LiveService {
     }
 
     private flush() {
+        if (this.timer) clearTimeout(this.timer);
         this.timer = null;
-        const topics = [...this.pending];
-        this.pending.clear();
-        if (topics.length) this.rooms?.to(SIGNED_IN).emit('changed', { topics });
+        const change = merge(this.pending.splice(0));
+        if (change) this.rooms?.to(SIGNED_IN).emit('changed', change);
     }
+}
+
+/** Changes as one, without repeats: a whole topic covers its lists and records. Null with nothing in them. */
+export function merge(changes: Change[]): LiveChange | null {
+    const topics = new Set<LiveTopic>(changes.flatMap((c) => c.topics));
+    const records = new Map<string, [LiveTopic, string]>();
+    for (const c of changes) for (const [topic, id] of c.records) if (!topics.has(topic)) records.set(`${topic} ${id}`, [topic, id]);
+    if (records.size > MAX_RECORDS) for (const [topic] of records.values()) topics.add(topic);
+    const lists = new Set(changes.flatMap((c) => c.lists).filter((t) => !topics.has(t)));
+    const out: LiveChange = { topics: [...topics], lists: [...lists], records: [...records.values()].filter(([t]) => !topics.has(t)) };
+    return out.topics.length || out.lists.length || out.records.length ? out : null;
 }

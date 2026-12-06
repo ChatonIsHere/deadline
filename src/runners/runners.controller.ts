@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { MembersService } from '../discord/members.service';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
-import { cyberwareInstallInput, type CyberwareInstallInput, cyberwareRemoveInput, type CyberwareRemoveInput, DOWNTIME_MONTH, downtimeInput, type DowntimeInput, humanityChangeInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, fixerCutInput, type FixerCutInput, foundInput, ipSetInput, type IpSetInput, ipSpendInput, type IpSpendInput, type FoundInput, livingInput, type LivingInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
+import { cyberwareInstallInput, type CyberwareInstallInput, cyberwareRemoveInput, type CyberwareRemoveInput, DOWNTIME_MONTH, downtimeInput, type DowntimeInput, humanityChangeInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, hustleInput, type HustleInput, type HustleResult, fixerCutInput, type FixerCutInput, foundInput, ipSetInput, type IpSetInput, ipSpendInput, type IpSpendInput, type FoundInput, livingInput, type LivingInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
 import type { QuinnRoll } from '../shared/dice';
 import { ZodPipe } from '../zod.pipe';
 import { HqService } from '../crews/hq.service';
@@ -175,6 +175,13 @@ export class RunnersController {
     @HttpCode(200)
     rollEntry(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('entryId', ParseUUIDPipe) entryId: string): Promise<QuinnRoll> {
         return this.downtime.rollEntry(user, id, entryId);
+    }
+
+    /** One-tap hustle: a hustle spent, rolled by Quinn and banked in one go. Their player, with it switched on. */
+    @Post('runners/:id/downtime/hustle')
+    @HttpCode(200)
+    hustle(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(hustleInput)) body: HustleInput): Promise<HustleResult> {
+        return this.downtime.hustle(user, id, body.activityId);
     }
 
     /** The pay an activity's roll came to, into their primary account. Once; their player or an admin. */

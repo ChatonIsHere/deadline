@@ -11,6 +11,7 @@ import { monthlyDues } from '../runners/living';
 import { DiscountsService } from '../settings/discounts.service';
 import { orderedRoles } from '../shared/roles';
 import { splitGigPay } from '../shared/pay';
+import { balanceSeries, dayOf, dayStart, firstDay, type SeriesEntry } from './series';
 import {
     type AdjustInput,
     BANK_ENTRY_KINDS,
@@ -21,6 +22,9 @@ import {
     type BankParties,
     type BankRolesInput,
     type CrewAccountView,
+    type MoneySeries,
+    type MoneySeriesAccount,
+    type MoneySeriesQuery,
     type FixerTakings,
     MAX_ACCOUNTS,
     MAX_HOLDERS,
@@ -239,6 +243,60 @@ export class BankService {
             this.prisma.bankEntry.count({ where }),
         ]);
         return { entries: rows.map((e) => ({ id: e.id, amount: e.amount, kind: e.kind, note: e.note, by: e.byName, account: e.account.name, at: at(e.createdAt) })), total, page: q.page, size: q.size };
+    }
+
+    /**
+     * The runner's money at the end of each day of a range: every account they hold (closed ones
+     * that still moved or held money then too), and the total. Their player and admins.
+     */
+    async runnerSeries(user: Actor, runnerId: string, q: MoneySeriesQuery, now = Date.now()): Promise<MoneySeries> {
+        await this.viewable(user, runnerId);
+        const held = await this.prisma.bankHolder.findMany({ where: { runnerId }, include: { account: { select: { name: true, closedAt: true } } }, orderBy: { addedAt: 'asc' } });
+        const accounts = held
+            .sort((a, b) => Number(!!a.account.closedAt) - Number(!!b.account.closedAt) || Number(b.primary) - Number(a.primary))
+            .map((h): MoneySeriesAccount => ({ id: h.accountId, name: h.account.name, colour: h.colour, closed: !!h.account.closedAt }));
+        const ids = accounts.map((a) => a.id);
+        return this.series(accounts, q, now, {
+            opening: async (before) => (await this.prisma.bankEntry.groupBy({ by: ['accountId'], where: { accountId: { in: ids }, createdAt: { lt: before } }, _sum: { amount: true } })).map((r) => [r.accountId, r._sum.amount ?? 0]),
+            entries: (since) => this.prisma.bankEntry.findMany({ where: { accountId: { in: ids }, ...(since !== null && { createdAt: { gte: since } }) }, select: { accountId: true, amount: true, createdAt: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+        });
+    }
+
+    /**
+     * The same for a crew's accounts, primary first. Its members' players and admins: whoever sees
+     * inside its HQ.
+     */
+    async crewSeries(user: Actor, crewId: string, q: MoneySeriesQuery, now = Date.now()): Promise<MoneySeries> {
+        const crew = await this.prisma.crew.findUnique({ where: { id: crewId }, select: { id: true } });
+        if (!crew) throw new NotFoundException('No such crew.');
+        if (!user.isAdmin && !(await this.prisma.crewMember.findFirst({ where: { crewId, runner: { ownerId: user.id } }, select: { runnerId: true } })))
+            throw new ForbiddenException('Only the crew can see inside its HQ.');
+        const rows = await this.prisma.crewAccount.findMany({ where: { crewId }, orderBy: [{ primary: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }] });
+        const accounts = rows
+            .sort((a, b) => Number(!!a.closedAt) - Number(!!b.closedAt))
+            .map((r, i): MoneySeriesAccount => ({ id: r.id, name: r.name, colour: i % 7, closed: !!r.closedAt }));
+        const ids = accounts.map((a) => a.id);
+        return this.series(accounts, q, now, {
+            opening: async (before) => (await this.prisma.crewFundEntry.groupBy({ by: ['accountId'], where: { accountId: { in: ids }, createdAt: { lt: before } }, _sum: { amount: true } })).map((r) => [r.accountId, r._sum.amount ?? 0]),
+            entries: (since) => this.prisma.crewFundEntry.findMany({ where: { accountId: { in: ids }, ...(since !== null && { createdAt: { gte: since } }) }, select: { accountId: true, amount: true, createdAt: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+        });
+    }
+
+    /** What the range held before it and moved in it (two queries), worked out day by day (see balanceSeries). */
+    private async series(
+        accounts: MoneySeriesAccount[],
+        q: MoneySeriesQuery,
+        now: number,
+        read: { opening: (before: Date) => Promise<[string, number][]>; entries: (since: Date | null) => Promise<{ accountId: string; amount: number; createdAt: Date }[]> },
+    ): Promise<MoneySeries> {
+        if (!accounts.length) return { accounts: [], days: [] };
+        const first = firstDay(q.range, q.tz, now);
+        const since = first === null ? null : new Date(dayStart(first, q.tz));
+        const [opening, rows] = await Promise.all([since ? read.opening(since) : Promise.resolve([]), read.entries(since)]);
+        const entries: SeriesEntry[] = rows.map((r) => ({ accountId: r.accountId, amount: r.amount, at: r.createdAt }));
+        // All of it starts on the day of the first entry
+        const from = first ?? (entries.length ? dayOf(entries[0].at.getTime(), q.tz) : dayOf(now, q.tz));
+        return balanceSeries(accounts, new Map(opening), entries, from, q.tz, now);
     }
 
     /** Who and what the runner's accounts have had money with: runners and fixers through chats, crews, and the kinds of entry. */

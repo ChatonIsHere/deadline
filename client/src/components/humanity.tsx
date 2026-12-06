@@ -179,7 +179,7 @@ function CyberwareCounter({ runnerId, h, borg = false, canRoll = false }: { runn
         onError: (err) => toast.error(err.message),
         // Once the last click has saved, what the server has
         onSettled: () => {
-            if (queryClient.isMutating({ mutationKey: key }) === 1) void queryClient.invalidateQueries();
+            if (queryClient.isMutating({ mutationKey: key }) === 1) void queryClient.invalidateQueries({ queryKey: ['runners', runnerId] });
         },
     });
     // Roll with Quinn: + asks for the piece's Humanity Loss dice, and Quinn rolls them as it goes in

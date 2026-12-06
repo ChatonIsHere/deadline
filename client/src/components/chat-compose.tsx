@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { optionClass, panelClass } from '@/components/ui/select';
 import { MIN_SEARCH } from '@/components/ui/tag-input';
 import { artPreviewUrl, useChatExpressions, useCrews, useFixers, useGifSearch, useGigs, useRunners } from '@/lib/api';
+import { useOldGigSearch, withOlder } from '@/lib/old-gigs';
 import { cn } from '@/lib/utils';
 
 // Typing helpers for the chat composer. "@" suggests the chat's characters, ":" the server's
@@ -61,13 +62,17 @@ export function useSuggestions(text: string, caret: number, members: ChatRunner[
     const { data: expressions } = useChatExpressions();
     const at = triggerAt(text, caret);
     const linking = at?.trigger === '#';
-    const { data: gigs } = useGigs();
+    // Finished gigs the board's list no longer carries are searched for
+    const { data: boardGigs } = useGigs();
+    const olderGigs = useOldGigSearch(at?.query ?? '', linking);
+    const gigs = useMemo(() => withOlder(boardGigs, olderGigs), [boardGigs, olderGigs]);
     const { data: runners } = useRunners();
     const { data: fixers } = useFixers();
     const { data: crews } = useCrews();
 
     const items = useMemo((): Suggestion[] => {
-        if (!at || at.start === dismissed) return [];
+        // Like every picker: nothing listed until a few letters are in
+        if (!at || at.start === dismissed || at.query.length < MIN_SEARCH) return [];
         if (at.trigger === '@') {
             return best(
                 members.map((m) => ({ key: m.id, label: m.handle, hint: m.isNpc ? 'NPC' : undefined, runner: m, insert: `@${m.handle} ` })),
@@ -116,7 +121,7 @@ export function SuggestionList({ items, active, onPick, onHover }: { items: Sugg
                     {s.runner ? (
                         <RunnerAvatar runner={s.runner} className="size-6 [--cut:4px]" />
                     ) : s.image ? (
-                        <img src={s.image.src} alt="" className="size-6 shrink-0 object-contain" />
+                        <img src={s.image.src} alt="" loading="lazy" decoding="async" className="size-6 shrink-0 object-contain" />
                     ) : (
                         <span className="size-6 shrink-0" />
                     )}

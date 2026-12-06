@@ -53,7 +53,7 @@ export function FixerPage() {
                     <RunnerAvatar runner={{ handle: fixer.fixerName, imageId: fixer.imageId }} framed className="aspect-square h-auto w-40 text-5xl sm:w-full" />
                     <div className="min-w-0 space-y-3">
                         <p className="text-xs tracking-widest text-muted-foreground">// FIXER</p>
-                        <h1 className="text-3xl break-words text-accent">{fixer.fixerName}</h1>
+                        <h1 className="text-3xl break-words text-primary">{fixer.fixerName}</h1>
                         {fixer.tagline && <p className="italic">{fixer.tagline}</p>}
                         <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
                             <RatingLine rating={fixer.rating} />

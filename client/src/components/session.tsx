@@ -21,8 +21,8 @@ export function SessionCard({ gig, canSet }: { gig: GigView; canSet: boolean }) 
     const savedEnd = gig.sessionEndAt ? clock(gig.sessionEndAt, tz) : "";
     const [value, setValue] = useState(savedStart);
     const [endValue, setEndValue] = useState(savedEnd);
-    const save = useAction((body: { sessionAt: number | null; sessionEndAt: number | null }) => api(`/api/gigs/${gig.id}/session`, "POST", body), "session time updated.");
-    const startNow = useAction(() => api(`/api/gigs/${gig.id}/start`, "POST"), "gig started. the crew's chat is open.");
+    const save = useAction((body: { sessionAt: number | null; sessionEndAt: number | null }) => api(`/api/gigs/${gig.id}/session`, "POST", body), "session time updated.", undefined, { put: "gigs" });
+    const startNow = useAction(() => api(`/api/gigs/${gig.id}/start`, "POST"), "gig started. the crew's chat is open.", undefined, { put: "gigs" });
     const started = !!gig.sessionAt && gig.sessionAt <= Date.now();
     // Against the saved times, so it's not unsaved once they're set
     useUnsavedChanges(value !== savedStart || endValue !== savedEnd);
@@ -157,9 +157,14 @@ export function SignUp({ gig, userId }: { gig: GigView; userId: string }) {
                     </Button>
                 )}
                 {(slot || reserve > 0) && (
-                    <Button size="sm" variant="danger" disabled={busy} onClick={() => leave.mutate()}>
-                        Pull out
-                    </Button>
+                    <ConfirmButton
+                        size="sm"
+                        disabled={busy}
+                        label="Pull out"
+                        title="Pull out of the gig?"
+                        description={slot ? "Your slot opens up for someone else. If the gig fills, you may not get it back." : "You leave the reserves."}
+                        onConfirm={() => leave.mutate()}
+                    />
                 )}
             </div>
         </div>
@@ -174,6 +179,7 @@ export function AssignRunner({ gig }: { gig: GigView }) {
         () => api(`/api/gigs/${gig.id}/runners`, "POST", { runnerId }),
         "runner added.",
         () => setRunnerId(""),
+        { put: "gigs" },
     );
 
     const playersOn = new Set([...gig.slots.map((s) => s.runner?.ownerId), ...gig.reserves.map((r) => r.ownerId)]);

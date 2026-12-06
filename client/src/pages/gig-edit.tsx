@@ -25,11 +25,13 @@ export function GigEdit() {
         },
         (saved) => (saved.status === 'pending' ? 'contract submitted. waiting on an admin.' : gig && !isDraft ? 'contract updated.' : 'contract posted.'),
         open,
+        { put: 'gigs' },
     );
     const draft = useAction(
         (input: GigDraftInput) => (gig ? api<GigView>(`/api/gigs/${gig.id}/draft`, 'PATCH', input) : api<GigView>('/api/gigs/draft', 'POST', input)),
         'draft saved. nothing posted.',
         open,
+        { put: 'gigs' },
     );
 
     if (isError) return <Say>no such contract.</Say>;

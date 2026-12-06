@@ -81,7 +81,7 @@ function ImprovementCard({ crew, hq, rule, roles, have, blocked }: { crew: CrewV
                 {rule.name}
             </CardTitle>
             <p className="text-xs text-muted-foreground">{rule.blurb}</p>
-            {have?.imageId && <img src={artPreviewUrl(have.imageId)} alt="" className="cut aspect-video w-full object-cover [--cut:10px]" />}
+            {have?.imageId && <img src={artPreviewUrl(have.imageId)} alt="" loading="lazy" decoding="async" className="cut aspect-video w-full object-cover [--cut:10px]" />}
             <ul className="space-y-1.5 text-sm">
                 {benefits.map((b, i) => (
                     <li key={i} className={cn('flex gap-2', b.level > level && 'text-muted-foreground')}>

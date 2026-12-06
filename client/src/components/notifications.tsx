@@ -1,7 +1,7 @@
 import type { NewGigScope, NotifyKind, NotifySettings, Prefs, PrefsInput } from '@shared/schemas';
 import { Lock } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
-import { Loading } from '@/components/common';
+import { type ReactNode, useEffect, useId, useState } from 'react';
+import { Help, Loading } from '@/components/common';
 import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useFixers, useUser } from '@/lib/api';
@@ -98,13 +98,16 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
     );
 }
 
-/** One notification: what it is, and a switch. `locked` ones are always on. */
+/** One setting: what it is, what it does behind a ?, and a switch. `locked` ones are always on. */
 export function Toggle({ title, hint, on, onChange, locked }: { title: string; hint: string; on: boolean; onChange?: (on: boolean) => void; locked?: boolean }) {
+    const id = useId();
     return (
-        <label className={cn('flex items-start gap-3', !locked && 'cursor-pointer')}>
-            <span className="min-w-0 flex-1">
-                <span className="block">{title}</span>
-                <span className="block text-xs text-muted-foreground">{hint}</span>
+        <div className="flex min-h-6 items-center gap-3">
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+                <label htmlFor={locked ? undefined : id} className={cn('min-w-0', !locked && 'cursor-pointer')}>
+                    {title}
+                </label>
+                <Help label={`About ${title}`}>{hint}</Help>
             </span>
             {locked ? (
                 <span className="flex h-6 shrink-0 items-center gap-1 text-xs text-muted-foreground uppercase" title="Always on">
@@ -112,6 +115,7 @@ export function Toggle({ title, hint, on, onChange, locked }: { title: string; h
                 </span>
             ) : (
                 <button
+                    id={id}
                     type="button"
                     role="switch"
                     aria-checked={on}
@@ -123,7 +127,7 @@ export function Toggle({ title, hint, on, onChange, locked }: { title: string; h
                     <span className={cn('cut absolute top-1 left-1 size-4 transition-transform duration-150 [--cut:3px]', on ? 'translate-x-5 bg-primary-foreground' : 'bg-muted-foreground')} />
                 </button>
             )}
-        </label>
+        </div>
     );
 }
 

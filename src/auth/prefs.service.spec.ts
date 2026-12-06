@@ -21,7 +21,7 @@ describe('PrefsService', () => {
         await prisma.runner.create({ data: { handle: 'Vex', slug: 'vex', role: 'Solo', ownerId: 'a' } });
         await prefs.finishSetup('a', false, { timezone: 'Europe/London', reminders: false });
         assert.equal(await prefs.setUp('a'), true);
-        assert.deepEqual(await prefs.get('a'), { reminders: false, playerView: false, timezone: 'Europe/London', notify: NOTIFY_DEFAULTS, infiniteScroll: false, gifs: false, quinnDice: false });
+        assert.deepEqual(await prefs.get('a'), { reminders: false, playerView: false, timezone: 'Europe/London', notify: NOTIFY_DEFAULTS, infiniteScroll: false, gifs: false, quinnDice: false, oneTapHustle: false });
 
         await prefs.finishSetup('admin', true, { timezone: 'America/New_York', reminders: true });
         assert.equal(await prefs.setUp('admin'), true);
@@ -30,10 +30,13 @@ describe('PrefsService', () => {
     it('changes only the prefs given', async () => {
         await prefs.set('a', { timezone: 'Asia/Tokyo' });
         await prefs.set('a', { reminders: false });
-        assert.deepEqual(await prefs.get('a'), { reminders: false, playerView: false, timezone: 'Asia/Tokyo', notify: NOTIFY_DEFAULTS, infiniteScroll: false, gifs: false, quinnDice: false });
+        assert.deepEqual(await prefs.get('a'), { reminders: false, playerView: false, timezone: 'Asia/Tokyo', notify: NOTIFY_DEFAULTS, infiniteScroll: false, gifs: false, quinnDice: false, oneTapHustle: false });
         // Roll with Quinn has its own switch (through Dox Box), and leaves the rest alone
         await prefs.setQuinnDice('a', true);
         assert.deepEqual([(await prefs.get('a')).quinnDice, (await prefs.get('a')).timezone, await prefs.quinnDice('a'), await prefs.quinnDice('b')], [true, 'Asia/Tokyo', true, false]);
+        // One-tap hustle is off until switched on, like any other pref
+        await prefs.set('a', { oneTapHustle: true });
+        assert.deepEqual([(await prefs.get('a')).oneTapHustle, (await prefs.get('a')).quinnDice, (await prefs.get('b')).oneTapHustle], [true, true, false]);
     });
 
     it('keeps availability as sorted, unique hours', async () => {

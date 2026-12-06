@@ -76,6 +76,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
         (input: RunnerInput) => (runner ? api<RunnerView>(`/api/runners/${runner.id}`, 'PATCH', input) : api<RunnerView>('/api/runners', 'POST', input)),
         runner ? 'runner saved.' : 'runner on file.',
         (saved) => navigate(next ?? `/runners/${saved.slug}`),
+        { put: 'runners' },
     );
 
     const isFixer = form.role === FIXER_ROLE || form.extraRoles.includes(FIXER_ROLE);

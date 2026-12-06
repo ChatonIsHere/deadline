@@ -13,7 +13,7 @@ import { rankMap, stringList } from '../prisma/json';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { orderedRoles } from '../shared/roles';
 import { canCreateGig, canDeleteGig, canEditGig, canSeeGig, NEXT_STATUSES } from '../shared/permissions';
-import { DEFAULT_FIXER_CUT, type GigDraftInput, isLive, gigInput, type GigInput, type GigStatus, type GigView, LIVE_STATUSES, type Me, type MySignups, objectivesRevealed, type RunnerCard, type RunnerState } from '../shared/schemas';
+import { DEFAULT_FIXER_CUT, type GigDraftInput, isLive, gigInput, type GigInput, type GigStatus, type GigView, LIVE_STATUSES, type Me, type MySignups, OLD_GIGS_PAGE, type OldGigs, objectivesRevealed, type RunnerCard, type RunnerState } from '../shared/schemas';
 import { gigRef, gigRefPrefix, isUuid } from '../shared/slug';
 import { SettingsService } from '../settings/settings.service';
 import { checkCount, checkEb, until } from '../limits';
@@ -21,6 +21,10 @@ import { confirmDeadline, sessionWork, tooLateToAsk } from './sessions';
 import { diffSlots, fillFromReserves, pickSlot, shiftToCrewSlots, slotGroups, spareChanges, unlimitedGroups } from './slots';
 
 export const ACTIVE = LIVE_STATUSES;
+/** Finished gigs: the board gets the newest OLD_GIGS_PAGE of them, and older ones on request. */
+const DONE_STATUSES: GigStatus[] = ['completed', 'cancelled'];
+/** Newest first, the id breaking ties so pages never overlap. */
+const GIG_ORDER = [{ createdAt: 'desc' }, { id: 'desc' }] satisfies Prisma.GigOrderByWithRelationInput[];
 const SWEEP_MS = 6 * 60 * 60 * 1000;
 /** How often reminders, nudges and no-response drops are checked. */
 const CLOCK_MS = 60 * 1000;
@@ -102,8 +106,35 @@ export class GigsService {
         @Optional() private readonly chats?: ChatsService,
     ) {}
 
+    /**
+     * The board: every gig that isn't finished, and the newest OLD_GIGS_PAGE finished ones.
+     * Older finished gigs come a page at a time from old().
+     */
     async list(user: Me): Promise<GigView[]> {
-        const rows = await this.prisma.gig.findMany({ include: GIG_INCLUDE, orderBy: { createdAt: 'desc' } });
+        const [current, done] = await Promise.all([
+            this.prisma.gig.findMany({ where: { status: { notIn: DONE_STATUSES } }, include: GIG_INCLUDE, orderBy: GIG_ORDER }),
+            this.prisma.gig.findMany({ where: { status: { in: DONE_STATUSES } }, include: GIG_INCLUDE, orderBy: GIG_ORDER, take: OLD_GIGS_PAGE }),
+        ]);
+        const rows = [...current, ...done].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1));
+        return this.views(user, rows);
+    }
+
+    /**
+     * Finished gigs older than the gig `before` (the oldest one the board has), newest first, a
+     * page at a time; or with `q`, the finished gigs whose name, fixer or location has it in.
+     */
+    async old(user: Me, { before, q }: { before?: string; q?: string }): Promise<OldGigs> {
+        const search = q?.trim();
+        const where: Prisma.GigWhereInput = {
+            status: { in: DONE_STATUSES },
+            ...(search ? { OR: (['name', 'fixerName', 'location'] as const).map((k) => ({ [k]: { contains: search, mode: 'insensitive' as const } })) } : {}),
+        };
+        const after = before && !search && isUuid(before) ? await this.prisma.gig.findUnique({ where: { id: before.toLowerCase() }, select: { id: true } }) : null;
+        const rows = await this.prisma.gig.findMany({ where, include: GIG_INCLUDE, orderBy: GIG_ORDER, take: OLD_GIGS_PAGE + 1, ...(after ? { cursor: { id: after.id }, skip: 1 } : {}) });
+        return { gigs: await this.views(user, rows.slice(0, OLD_GIGS_PAGE)), more: rows.length > OLD_GIGS_PAGE };
+    }
+
+    private async views(user: Me, rows: GigRow[]): Promise<GigView[]> {
         const visible = rows.filter((g) => canSeeGig(user, g));
         const ratings = await this.ratingsOf(user.id, visible);
         return Promise.all(visible.map((g) => this.toView(g, user, ratings)));

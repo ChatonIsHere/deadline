@@ -1,5 +1,5 @@
-import type { ChatEvent, ChatMessagePage, ChatMessageView, LiveTopic } from '@shared/schemas';
-import { type InfiniteData, type QueryClient, useQueryClient } from '@tanstack/react-query';
+import type { ChatEvent, ChatMessagePage, ChatMessageView, LiveChange } from '@shared/schemas';
+import { type InfiniteData, type Query, type QueryClient, type QueryKey, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { markOnline, probe } from '@/lib/offline';
@@ -10,6 +10,91 @@ let socket: Socket | null = null;
 const viewing = new Map<string, number>();
 const tellViewing = () => socket?.emit('viewing', { chatIds: [...viewing.keys()] });
 const listeners = new Map<string, Set<(payload: unknown) => void>>();
+
+/** Whether the live connection is up, so saves can leave refreshing to it (see useAction). */
+export const liveConnected = () => !!socket?.connected;
+
+/** Saves from this page still waiting on their answer, and changes heard meanwhile, kept until they're answered. */
+let saving = 0;
+let held: LiveChange[] = [];
+let apply: ((change: LiveChange) => void) | null = null;
+
+/**
+ * A save from this page is under way. Changes heard before it's answered wait for it, so the
+ * page doesn't fetch before the save is committed and show what was there before.
+ */
+export function startSave() {
+    saving++;
+    let done = false;
+    const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        saving--;
+        if (saving) return;
+        const changes = held;
+        held = [];
+        for (const change of changes) apply?.(change);
+    };
+    // A slow one (a roll through Quinn) doesn't keep everything else waiting
+    const timer = setTimeout(finish, 6000);
+    return finish;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The ID of the runner, gig or crew a query's second key part names (pages key them by slug, ref or ID), if it's loaded. */
+function recordId(queryClient: QueryClient, topic: unknown, part: unknown): string | undefined {
+    if (typeof part !== 'string') return undefined;
+    if (UUID.test(part)) return part;
+    const data = queryClient.getQueryData([topic, part]);
+    return data && typeof data === 'object' && !Array.isArray(data) && 'id' in data && typeof data.id === 'string' ? data.id : undefined;
+}
+
+/** Queries a save just put the server's answer into, so the live word on the same save doesn't fetch it again (see putRecord). */
+const justPut = new Map<string, number>();
+
+/**
+ * Puts a runner, gig or crew the server sent back (after a save) into every query showing it,
+ * however the page keyed it, so the page shows it without fetching it again.
+ */
+export function putRecord(queryClient: QueryClient, topic: 'runners' | 'gigs' | 'crews', view: { id: string }) {
+    for (const query of queryClient.getQueryCache().findAll({ queryKey: [topic] })) {
+        if (query.queryKey.length !== 2 || recordId(queryClient, topic, query.queryKey[1]) !== view.id) continue;
+        queryClient.setQueryData(query.queryKey, view);
+        justPut.set(query.queryHash, Date.now());
+    }
+}
+
+/** Refreshes what changed: whole topics, a topic's lists, single records and what's under them. */
+function refreshChange(queryClient: QueryClient, change: LiveChange) {
+    // A fetch already under way (after your own save, say) carries on rather than starting over
+    const refresh = (predicate: (query: Query) => boolean) => void queryClient.invalidateQueries({ predicate }, { cancelRefetch: false });
+    const topics = new Set<unknown>(change.topics);
+    const lists = new Set<unknown>(change.lists ?? []);
+    const records = new Map<unknown, Set<string>>();
+    for (const [topic, id] of change.records ?? []) {
+        if (!records.has(topic)) records.set(topic, new Set());
+        records.get(topic)!.add(id);
+    }
+    const now = Date.now();
+    refresh((query) => {
+        const [topic, part] = query.queryKey as QueryKey;
+        if (topics.has(topic)) return true;
+        const ids = records.get(topic);
+        if (!ids && !lists.has(topic)) return false;
+        const id = query.queryKey.length > 1 ? recordId(queryClient, topic, part) : undefined;
+        if (id === undefined) return lists.has(topic);
+        if (!ids?.has(id)) return false;
+        // Just put there from the save's own answer
+        const put = justPut.get(query.queryHash);
+        if (put !== undefined) {
+            justPut.delete(query.queryHash);
+            if (now - put < 3000) return false;
+        }
+        return true;
+    });
+}
 
 /**
  * Puts a new or changed message into the chat's history, where it is or at the end. The
@@ -30,8 +115,8 @@ export function upsertMessage(queryClient: QueryClient, message: ChatMessageView
 }
 
 /**
- * Keeps the board live: the server says which parts changed (gigs, runners, crews...) and
- * those queries are fetched again. Pages showing them redraw what changed (see Live in
+ * Keeps the board live: the server says which parts changed (gigs, runners, crews, or one
+ * runner, gig or crew by ID) and those queries are fetched again. Pages showing them redraw what changed (see Live in
  * common.tsx). Forms aren't touched: they keep what you've typed until you save.
  * Chats come with the message itself, which goes straight into the chat's history.
  */
@@ -41,10 +126,11 @@ export function useLiveUpdates(signedIn: boolean) {
         if (!signedIn) return;
         const s = io('/live', { withCredentials: true });
         socket = s;
-        // A fetch already under way (after your own save, say) carries on rather than starting over
         const refresh = (queryKey: string[]) => void queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false });
-        s.on('changed', ({ topics }: { topics: LiveTopic[] }) => {
-            for (const topic of topics) refresh([topic]);
+        apply = (change) => refreshChange(queryClient, change);
+        s.on('changed', (change: LiveChange) => {
+            if (saving) held.push(change);
+            else refreshChange(queryClient, change);
         });
         s.on('chat', (event: ChatEvent) => {
             if (event.message) upsertMessage(queryClient, event.message);
@@ -67,6 +153,7 @@ export function useLiveUpdates(signedIn: boolean) {
         return () => {
             s.disconnect();
             if (socket === s) socket = null;
+            apply = null;
         };
     }, [signedIn, queryClient]);
 }

@@ -8,6 +8,7 @@ import { logout } from '@/components/layout';
 import { onNotification } from '@/components/ui/dialog';
 import { MIN_SEARCH } from '@/components/ui/tag-input';
 import { api, queries, useAction, useUser } from '@/lib/api';
+import { useOldGigSearch, withOlder } from '@/lib/old-gigs';
 import { usePhone, useVisualViewport } from '@/lib/media';
 import { REFERENCE_LIST, referenceUrl } from '@/reference/list';
 
@@ -28,7 +29,9 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     const runnerQuery = useQuery({ ...queries.runners, enabled: open });
     const fixerQuery = useQuery({ ...queries.fixers, enabled: open });
     const crewQuery = useQuery({ ...queries.crews, enabled: open });
-    const gigs = gigQuery.data ?? [];
+    // The board's list has only the newest finished gigs: older ones are searched for
+    const oldGigs = useOldGigSearch(typed, open && searching);
+    const gigs = withOlder(gigQuery.data, oldGigs);
     const runners = runnerQuery.data ?? [];
     const fixers = fixerQuery.data ?? [];
     const crews = crewQuery.data ?? [];

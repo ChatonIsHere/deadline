@@ -11,14 +11,15 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     constructor(@Optional() live?: LiveService) {
         super();
         if (!live) return;
-        // Every write tells LiveService which table changed, wherever it came from, so open
-        // pages refresh. The extended client stands in for this one everywhere it's injected.
+        // Every write tells LiveService which table changed, and what it was asked and gave back
+        // (to tell which runner or gig), wherever it came from, so open pages refresh. The
+        // extended client stands in for this one everywhere it's injected.
         return this.$extends({
             query: {
                 $allModels: {
                     async $allOperations({ model, operation, args, query }) {
                         const result = await query(args);
-                        if (WRITES.has(operation)) live.changed(model);
+                        if (WRITES.has(operation)) live.changed(model, { operation, args, result });
                         return result;
                     },
                 },

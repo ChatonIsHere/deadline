@@ -124,6 +124,8 @@ model UserPrefs {
   gifs           Boolean   @default(false)
   /// Roll with Quinn: the board rolls for them through Quinn, the Dox Box dice bot
   quinnDice      Boolean   @default(false) @map("quinn_dice")
+  /// One-tap hustle: a hustle spent, rolled by Quinn and banked in one go (needs Roll with Quinn)
+  oneTapHustle   Boolean   @default(false) @map("one_tap_hustle")
 
   @@map("user_prefs")
 }

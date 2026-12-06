@@ -98,7 +98,7 @@ function SiteBox({ box }: { box: NewsBoxInput }) {
         return (
             <figure className="relative border border-news/40 bg-gradient-to-br from-[#3b0b0e] to-[#140709] p-5 pl-14">
                 <span className="absolute top-2 left-4 font-headline text-6xl leading-none text-news">“</span>
-                {box.imageId && <img src={plainImageUrl(box.imageId)} alt="" className="mb-3 max-h-64 w-full object-cover" />}
+                {box.imageId && <img src={plainImageUrl(box.imageId)} alt="" loading="lazy" decoding="async" className="mb-3 max-h-64 w-full object-cover" />}
                 <NewsMarkdown text={box.body} className="font-paper text-lg leading-snug text-white italic" />
                 {box.title && <figcaption className="mt-3 text-right font-label text-xs tracking-widest text-neutral-300 uppercase">— {box.title}</figcaption>}
             </figure>
@@ -110,7 +110,7 @@ function SiteBox({ box }: { box: NewsBoxInput }) {
             {alert && <AlertTriangle className="mt-0.5 size-10 shrink-0 text-news" strokeWidth={1.75} />}
             <div className="min-w-0 flex-1">
                 {box.title && <h3 className="font-label text-lg leading-tight font-semibold tracking-wide text-news uppercase">{box.title}</h3>}
-                {box.imageId && <img src={plainImageUrl(box.imageId)} alt="" className="mt-2 max-h-64 w-full object-cover" />}
+                {box.imageId && <img src={plainImageUrl(box.imageId)} alt="" loading="lazy" decoding="async" className="mt-2 max-h-64 w-full object-cover" />}
                 {box.body && <NewsMarkdown text={box.body} className="mt-1 font-paper text-[15px] leading-snug text-neutral-200" />}
             </div>
         </section>
@@ -241,7 +241,7 @@ function PaperBox({ box }: { box: NewsBoxInput }) {
         return (
             <figure className="relative h-full border-2 border-[#5e0d10] bg-gradient-to-br from-[#4a0c10] via-[#2a0709] to-[#120405] p-5 pl-16 text-white">
                 <span className="absolute top-1 left-4 font-headline text-[90px] leading-none text-news">“</span>
-                {box.imageId && <img src={paperPicture(box.imageId)} alt="" className="mb-3 w-full object-cover" />}
+                {box.imageId && <img src={paperPicture(box.imageId)} alt="" loading="lazy" decoding="async" className="mb-3 w-full object-cover" />}
                 <NewsMarkdown text={box.body} className="font-paper text-[21px] leading-snug italic" />
                 {box.title && <figcaption className="mt-3 text-right font-label text-[13px] font-medium tracking-[0.15em] text-white/80 uppercase">— {box.title}</figcaption>}
             </figure>
@@ -253,7 +253,7 @@ function PaperBox({ box }: { box: NewsBoxInput }) {
             {box.title && (
                 <h3 className={cn('px-3 py-1.5 font-label text-[21px] leading-tight font-semibold tracking-normal text-white uppercase', alert ? 'bg-news' : 'bg-neutral-900')}>{box.title}</h3>
             )}
-            {box.imageId && <img src={paperPicture(box.imageId)} alt="" className="w-full border-b-2 border-neutral-900 object-cover" />}
+            {box.imageId && <img src={paperPicture(box.imageId)} alt="" loading="lazy" decoding="async" className="w-full border-b-2 border-neutral-900 object-cover" />}
             {box.body && <NewsMarkdown text={box.body} className="px-3 py-2.5 font-paper text-[16px] leading-snug text-neutral-900" />}
         </section>
     );

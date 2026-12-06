@@ -24,7 +24,7 @@ export function ArtField({ value, onChange, max = MAX_ART, title = 'Gallery', ba
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-1.5">
                     {value.map((id) => (
                         <div key={id} className="relative">
-                            <img src={artThumbUrl(id)} alt="" className="aspect-square w-full object-cover" />
+                            <img src={artThumbUrl(id)} alt="" loading="lazy" decoding="async" className="aspect-square w-full object-cover" />
                             <button
                                 type="button"
                                 aria-label="Remove picture"

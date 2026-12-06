@@ -1,0 +1,35 @@
+/**
+ * The pages that load when first opened, each its own small file, so the app starts with less
+ * to read (main.tsx). Once the board is up they're all fetched while the browser is idle, and
+ * a card being pointed at fetches its page at once (lib/prefetch.ts).
+ */
+export const pages = {
+    'all-chats': () => import('@/pages/all-chats'),
+    'crew': () => import('@/pages/crew'),
+    'crews': () => import('@/pages/crews'),
+    'gig': () => import('@/pages/gig'),
+    'gig-complete': () => import('@/pages/gig-complete'),
+    'fixer-edit': () => import('@/pages/fixer-edit'),
+    'gig-edit': () => import('@/pages/gig-edit'),
+    'library': () => import('@/pages/library'),
+    'fixer': () => import('@/pages/fixer'),
+    'me': () => import('@/pages/me'),
+    'news': () => import('@/pages/news'),
+    'news-edit': () => import('@/pages/news-edit'),
+    'availability': () => import('@/pages/availability'),
+    'discounts': () => import('@/pages/discounts'),
+    'downtime-activities': () => import('@/pages/downtime-activities'),
+    'setup': () => import('@/pages/setup'),
+    'runner': () => import('@/pages/runner'),
+    'runner-bank': () => import('@/pages/runner-bank'),
+    'runner-downtime': () => import('@/pages/runner-downtime'),
+    'crew-net': () => import('@/pages/crew-net'),
+    'net': () => import('@/pages/net'),
+    'runner-edit': () => import('@/pages/runner-edit'),
+    'runners': () => import('@/pages/runners'),
+    'settings': () => import('@/pages/settings'),
+} as const;
+export type Pages = typeof pages;
+
+/** Starts fetching a page's file, if it isn't already. */
+export const preloadPage = (name: keyof Pages) => void pages[name]().catch(() => undefined);

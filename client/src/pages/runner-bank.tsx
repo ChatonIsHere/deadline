@@ -7,6 +7,7 @@ import { Navigate, useParams } from 'react-router';
 import { ConfirmButton, Eb, Help, Loading, Money, Say } from '@/components/common';
 import { Goal } from '@/components/goal';
 import { LendSettings, LoansCard, OfferPlanDialog, RequestLoanDialog } from '@/components/loans';
+import { RunnerMoneyChart } from '@/components/money-chart';
 import { WillButton } from '@/components/will';
 import { crewEnds, PaySplitButton, SplitBar, Swatch } from '@/components/pay-split';
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
@@ -100,7 +101,7 @@ export function RunnerBankPage() {
                     {active && <OpenAccount runnerId={runner.id} first />}
                 </div>
             ) : (
-                // Accounts, history and the money card, about 1 : 3 : 1, with the sides never too narrow for their tabs and tiles
+                // Accounts, money over time with the history, and the money card, about 1 : 3 : 1, with the sides never too narrow for their tabs and tiles
                 <div className="grid items-start gap-5 lg:grid-cols-[minmax(11rem,1fr)_minmax(0,3fr)_minmax(13.5rem,1fr)]">
                     <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
                         {open.map((a, n) => (
@@ -140,7 +141,10 @@ export function RunnerBankPage() {
                         </div>
                     </div>
 
-                    <History bank={bank} picked={picked} onPick={setPicked} className="order-3 lg:order-2" />
+                    <div className="order-3 space-y-5 lg:order-2">
+                        <RunnerMoneyChart runnerId={runner.id} />
+                        <History bank={bank} picked={picked} onPick={setPicked} />
+                    </div>
 
                     <div className="order-2 space-y-5 lg:order-3">
                         {active && open.length > 0 && <MoneyCard bank={bank} accounts={open} transfer={open.length + crewAccounts.length > 1} send={runner.ownerId === me.id} />}

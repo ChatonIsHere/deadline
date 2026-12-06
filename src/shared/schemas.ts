@@ -13,8 +13,18 @@ import { isTimeZone, WEEK_HOURS } from './time';
 // Shared by the server (request validation) and the client (forms).
 
 /** Parts of the board that refresh live: each is the first part of the web app's query keys. */
-export const LIVE_TOPICS = ['gigs', 'runners', 'fixers', 'crews', 'library', 'settings', 'availability', 'news'] as const;
+export const LIVE_TOPICS = ['gigs', 'runners', 'fixers', 'crews', 'library', 'settings', 'availability', 'news', 'activities', 'discounts'] as const;
 export type LiveTopic = (typeof LIVE_TOPICS)[number];
+/**
+ * What changed, as the live connection says it. `topics`: everything under them. `lists`: the
+ * topic's lists and other queries that aren't one record's. `records`: one runner, gig or crew
+ * by ID, and everything under it (its HQ, history...), however the page keyed it (slug or ID).
+ */
+export interface LiveChange {
+    topics: LiveTopic[];
+    lists: LiveTopic[];
+    records: [LiveTopic, string][];
+}
 
 export const GIG_STATUSES = ['draft', 'pending', 'open', 'closed', 'completed', 'cancelled', 'rejected'] as const;
 export type GigStatus = (typeof GIG_STATUSES)[number];
@@ -224,6 +234,25 @@ export type LivingInput = z.infer<typeof livingInput>;
 export const downtimeInput = z.object({ amount: z.number().int().min(1).max(999), note: text(200), /** Spent on this activity from the list */ activityId: id.optional() });
 export type DowntimeInput = z.infer<typeof downtimeInput>;
 
+/** One-tap hustle: which hustle, from the runner's activities */
+export const hustleInput = z.object({ activityId: id });
+export type HustleInput = z.infer<typeof hustleInput>;
+
+/**
+ * What a one-tap hustle did, step by step. The DT is always spent; a step after it that couldn't
+ * be done is null, `problem` says why, and the log keeps that step's button (Roll, or Bank).
+ */
+export interface HustleResult {
+    dt: number;
+    /** What Quinn rolled */
+    roll: { total: number; result: string; posted: boolean } | null;
+    /** What the roll paid: 0 for nothing */
+    pay: number | null;
+    /** Where the pay went */
+    banked: { account: string; amount: number } | null;
+    problem: string | null;
+}
+
 /** Setting or correcting a runner's Humanity, their starting Humanity (EMP × 10) and how many pieces of cyberware they have: the maximum is the start less 2 a piece. */
 export const humanitySetInput = z.object({
     current: z.number().int().min(0).max(MAX_HUMANITY),
@@ -396,6 +425,8 @@ export const prefsInput = z
         infiniteScroll: z.boolean(),
         /** A GIF button by the chat's message box */
         gifs: z.boolean(),
+        /** One-tap hustle: a hustle spent, rolled by Quinn and banked in one go (needs Roll with Quinn) */
+        oneTapHustle: z.boolean(),
     })
     .partial();
 export type PrefsInput = z.infer<typeof prefsInput>;
@@ -409,6 +440,8 @@ export interface Prefs {
     gifs: boolean;
     /** Roll with Quinn (switched through PUT /api/dice, which tells Dox Box) */
     quinnDice: boolean;
+    /** One-tap hustle: a hustle spent, rolled by Quinn and banked in one go (needs Roll with Quinn) */
+    oneTapHustle: boolean;
 }
 
 /** The end of first-time setup. They need a runner first (admins can skip that). */
@@ -1466,6 +1499,39 @@ export interface BankHistoryView {
     size: number;
 }
 
+/** How far back a money-over-time chart goes: the last 30, 90 or 365 days, or since the first entry */
+export const MONEY_RANGES = ['30', '90', '365', 'all'] as const;
+export type MoneyRange = (typeof MONEY_RANGES)[number];
+export const moneySeriesQuery = z.object({
+    range: z.enum(MONEY_RANGES).default('90'),
+    /** Whose days: each point is a day's end on this clock */
+    tz: timezone.default('UTC'),
+});
+export type MoneySeriesQuery = z.infer<typeof moneySeriesQuery>;
+
+export interface MoneySeriesAccount {
+    id: string;
+    name: string;
+    /** 0 to 6: its colour (ACCOUNT_COLOURS on the web): the runner's own for theirs, by order for a crew's */
+    colour: number;
+    closed: boolean;
+}
+
+export interface MoneySeriesDay {
+    /** "2026-12-06", on the asked clock */
+    day: string;
+    /** Every account's balance at the day's end, added up */
+    total: number;
+    /** Each account's, in the order of `accounts` */
+    balances: number[];
+}
+
+/** A runner's or crew's money at the end of each day, oldest first, ending today. */
+export interface MoneySeries {
+    accounts: MoneySeriesAccount[];
+    days: MoneySeriesDay[];
+}
+
 /** Who and what a runner's money has been with, to narrow the history down by */
 export interface BankParties {
     runners: { id: string; handle: string }[];
@@ -1576,6 +1642,15 @@ export const payRange = (gig: { pay: number; splitPay?: boolean; objectives: { b
 export interface MySignups {
     used: number;
     max: number;
+}
+
+/** How many finished gigs the board's list carries, and each page of older ones. */
+export const OLD_GIGS_PAGE = 24;
+
+/** A page of finished gigs (GET /api/gigs/old), and whether there are older ones still. */
+export interface OldGigs {
+    gigs: GigView[];
+    more: boolean;
 }
 
 /** Undisclosed objectives come out when sign-ups lock and the job is on. */

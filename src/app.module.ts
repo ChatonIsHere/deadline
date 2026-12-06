@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { NecordModule } from 'necord';
 import { AuthController } from './auth/auth.controller';
@@ -31,6 +32,7 @@ import { CleanupService } from './library/cleanup.service';
 import { ConfigController, ImagesController } from './library/images.controller';
 import { LiveGateway } from './live/live.gateway';
 import { LiveService } from './live/live.service';
+import { LiveFlushInterceptor } from './live/live.interceptor';
 import { PrismaService } from './prisma/prisma.service';
 import { StorageService } from './storage/storage.service';
 import { EmojiService } from './discord/emoji.service';
@@ -78,6 +80,8 @@ import { NewsService } from './news/news.service';
         QuinnService,
         LiveService,
         LiveGateway,
+        // Live updates for a request go out once it's answered, after its writes have committed
+        { provide: APP_INTERCEPTOR, useClass: LiveFlushInterceptor },
         PrismaService,
         // No arguments: they connect to REDIS_URL and S3 from the config (tests pass their own)
         { provide: CacheService, useFactory: () => new CacheService() },

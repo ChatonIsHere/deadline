@@ -28,7 +28,8 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof T.Tri
  * nothing under them. Each panel inside is a SteadyTabsContent.
  */
 export function SteadyPanels({ className, ...props }: ComponentProps<'div'>) {
-    return <div className={cn('grid *:col-start-1 *:row-start-1', className)} {...props} />;
+    // One column no wider than the space it has: a wide panel mustn't push every panel out of its card
+    return <div className={cn('grid grid-cols-[minmax(0,1fr)] *:col-start-1 *:row-start-1 *:min-w-0', className)} {...props} />;
 }
 
 /** A tab panel that keeps its room, unseen, while another tab is open: inside SteadyPanels. What's typed in it stays too. */

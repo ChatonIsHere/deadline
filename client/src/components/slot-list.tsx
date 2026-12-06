@@ -1,7 +1,7 @@
 import type { GigView, RunnerCard } from '@shared/schemas';
 import { groupSlots } from '@shared/slots';
 import { X } from 'lucide-react';
-import { Icon, liveKey } from '@/components/common';
+import { ConfirmButton, Icon, liveKey } from '@/components/common';
 import { RoleTag, RunnerChip } from '@/components/runner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,9 +38,15 @@ export function SlotList({
                     <div className="mb-1 flex items-center gap-2">
                         <p className={overlineClass}>{group.crew ? group.crew.name : 'Freelance'}</p>
                         {group.crew && onOpenCrew && (
-                            <Button variant="outline" size="sm" className="ml-auto" title="Open these slots to freelancers" onClick={() => onOpenCrew(group.crew!.id)}>
-                                Open to anyone
-                            </Button>
+                            <ConfirmButton
+                                variant="outline"
+                                size="sm"
+                                className="ml-auto"
+                                label="Open to anyone"
+                                title={`Open ${group.crew.name}'s slots to anyone?`}
+                                description="Their open slots stop being held for the crew: any runner can take them. Runners already in a slot keep it."
+                                onConfirm={() => onOpenCrew(group.crew!.id)}
+                            />
                         )}
                     </div>
                     <ul className="space-y-1">
