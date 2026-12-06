@@ -280,6 +280,10 @@ model Runner {
   humanityBase       Int?         @map("humanity_base")
   /// Pieces of cyberware in them (the character sheet has the list): each takes 2 off maximum Humanity
   cyberware          Int          @default(0)
+  /// Pieces of borgware (full-body and other heavy chrome): each takes 4 off maximum Humanity. Counted only once borgwareOn.
+  borgware           Int          @default(0)
+  /// Their player counts borgware: the Humanity card shows a Borgware counter
+  borgwareOn         Boolean      @default(false) @map("borgware_on")
   /// Improvement Points to spend, and all earned since tracking started. Null until their player sets them.
   ip                 Int?
   ipEarned           Int?         @map("ip_earned")

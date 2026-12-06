@@ -229,15 +229,19 @@ export const humanitySetInput = z.object({
     base: z.number().int().min(1).max(MAX_HUMANITY),
     /** Left out: as it was */
     cyberware: z.number().int().min(0).max(MAX_CYBERWARE).optional(),
+    /** Counting borgware (4 off the maximum a piece). Left out: as it was. Off clears the count. */
+    borgwareOn: z.boolean().optional(),
+    /** Left out: as it was */
+    borgware: z.number().int().min(0).max(MAX_CYBERWARE).optional(),
 });
 export type HumanitySetInput = z.infer<typeof humanitySetInput>;
 
 /** A piece of cyberware going in: the Humanity Loss rolled (or the fixed number) comes off Humanity, and 2 off the maximum. */
 /** A piece going in: 2 off the maximum, and any Humanity Loss rolled for it off Humanity (left out, none: the + on the card records that separately). */
-export const cyberwareInstallInput = z.object({ humanityLoss: z.number().int().min(0).max(MAX_HUMANITY_LOSS).default(0), note: z.string().trim().max(200).default('') });
+export const cyberwareInstallInput = z.object({ humanityLoss: z.number().int().min(0).max(MAX_HUMANITY_LOSS).default(0), note: z.string().trim().max(200).default(''), borg: z.boolean().default(false) });
 export type CyberwareInstallInput = z.infer<typeof cyberwareInstallInput>;
 /** A piece coming out: 2 back on the maximum. */
-export const cyberwareRemoveInput = z.object({ note: z.string().trim().max(200).default('') });
+export const cyberwareRemoveInput = z.object({ note: z.string().trim().max(200).default(''), borg: z.boolean().default(false) });
 export type CyberwareRemoveInput = z.infer<typeof cyberwareRemoveInput>;
 
 /** A Humanity change recorded by hand: lost to cyberware, gained in therapy... */
@@ -738,6 +742,9 @@ export interface HumanityView {
     base: number | null;
     /** Pieces of cyberware in them (the character sheet has the list) */
     cyberware: number;
+    /** Pieces of borgware: 4 off the maximum each. Only counted with borgwareOn. */
+    borgware: number;
+    borgwareOn: boolean;
     /** The latest three changes, newest first */
     entries: { id: string; amount: number; kind: 'monthly' | 'crew' | 'change' | 'set' | 'cyberware'; note: string | null; at: number }[];
     /** There are older ones, in the history (GET /api/runners/:id/humanity/history) */

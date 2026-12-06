@@ -7,7 +7,7 @@ import type { LiveService } from '../live/live.service';
 import type { EmojiService } from '../discord/emoji.service';
 import type { NotifyService } from '../discord/notify.service';
 import { previousPeriod } from '../shared/downtime';
-import { cyberwareInstallInput, type Me } from '../shared/schemas';
+import { cyberwareInstallInput, cyberwareRemoveInput, type Me } from '../shared/schemas';
 import { DiscountsService } from '../settings/discounts.service';
 import { DowntimeService } from './downtime.service';
 
@@ -325,15 +325,15 @@ describe('DowntimeService', () => {
 
         it('counts cyberware, 2 off the maximum a piece: Humanity Loss off Humanity going in, the maximum back coming out', async () => {
             const r = await runner('a');
-            await assert.rejects(downtime.installCyberware(a, r.id, { humanityLoss: 7, note: '' }, DEC), /Set their Humanity first/);
+            await assert.rejects(downtime.installCyberware(a, r.id, { humanityLoss: 7, note: '', borg: false }, DEC), /Set their Humanity first/);
             // Chrome they already had: counted when it's set
             await downtime.setHumanity(a, r.id, { current: 50, base: 60, cyberware: 2 }, DEC);
             await assert.rejects(downtime.setHumanity(a, r.id, { current: 58, base: 60 }, DEC), /above its maximum \(56\)/);
-            await downtime.installCyberware(a, r.id, { humanityLoss: 7, note: 'Mantis Blades' }, DEC);
+            await downtime.installCyberware(a, r.id, { humanityLoss: 7, note: 'Mantis Blades', borg: false }, DEC);
             let v = await hview(r.id);
             assert.deepEqual([v.current, v.max, v.base, v.cyberware], [43, 54, 60, 3]);
             assert.ok(kinds(v.entries).includes('change -7 Mantis Blades: 7 Humanity Loss'));
-            await downtime.removeCyberware(a, r.id, { note: '' }, DEC);
+            await downtime.removeCyberware(a, r.id, { note: '', borg: false }, DEC);
             v = await hview(r.id);
             assert.deepEqual([v.current, v.max, v.cyberware], [43, 56, 2]);
             // The card's +: a piece, no Humanity Loss (that's recorded on its own)
@@ -342,12 +342,34 @@ describe('DowntimeService', () => {
             assert.deepEqual([v.current, v.max, v.cyberware], [43, 54, 3]);
             // Pieces going in and out aren't history: only the Humanity Loss and the setting
             assert.deepEqual(kinds(v.entries), ['change -7 Mantis Blades: 7 Humanity Loss', 'set 0 Set to 50 of 56 (original 60, less 2 pieces of cyberware)']);
-            await downtime.removeCyberware(a, r.id, { note: '' }, DEC);
+            await downtime.removeCyberware(a, r.id, { note: '', borg: false }, DEC);
             // Fewer pieces on a correction can't leave Humanity above the maximum; more pull the maximum down
             await assert.rejects(downtime.setHumanity(a, r.id, { current: 55, base: 60, cyberware: 3 }, DEC), /above its maximum \(54\)/);
             await downtime.setHumanity(a, r.id, { current: 43, base: 60, cyberware: 0 }, DEC);
-            await assert.rejects(downtime.removeCyberware(a, r.id, { note: '' }, DEC), /No cyberware/);
-            await assert.rejects(downtime.installCyberware(person('b'), r.id, { humanityLoss: 1, note: '' }, DEC));
+            await assert.rejects(downtime.removeCyberware(a, r.id, { note: '', borg: false }, DEC), /No cyberware/);
+            await assert.rejects(downtime.installCyberware(person('b'), r.id, { humanityLoss: 1, note: '', borg: false }, DEC));
+        });
+
+        it('counts borgware once it is on, 4 off the maximum a piece, and turning it off clears it', async () => {
+            const r = await runner('a');
+            await downtime.setHumanity(a, r.id, { current: 40, base: 60, cyberware: 2 }, DEC);
+            await assert.rejects(downtime.installCyberware(a, r.id, cyberwareInstallInput.parse({ borg: true }), DEC), /Turn borgware on/);
+            // First set up with it on: 60 less 2 × 2 and 3 × 4
+            await downtime.setHumanity(a, r.id, { current: 40, base: 60, cyberware: 2, borgwareOn: true, borgware: 3 }, DEC);
+            let v = await hview(r.id);
+            assert.deepEqual([v.max, v.cyberware, v.borgware, v.borgwareOn], [44, 2, 3, true]);
+            assert.ok(kinds(v.entries).includes('set 0 Set to 40 of 44 (original 60, less 2 pieces of cyberware and 3 pieces of borgware)'));
+            // A piece in pulls the maximum down by 4, and Humanity with it if it was above
+            await downtime.installCyberware(a, r.id, cyberwareInstallInput.parse({ borg: true }), DEC);
+            v = await hview(r.id);
+            assert.deepEqual([v.current, v.max, v.borgware], [40, 40, 4]);
+            await downtime.removeCyberware(a, r.id, cyberwareRemoveInput.parse({ borg: true }), DEC);
+            assert.deepEqual([(await hview(r.id)).max, (await hview(r.id)).borgware, (await hview(r.id)).cyberware], [44, 3, 2]);
+            // Off: the count goes and the maximum comes back
+            await downtime.setHumanity(a, r.id, { current: 40, base: 60, borgwareOn: false }, DEC);
+            v = await hview(r.id);
+            assert.deepEqual([v.max, v.borgware, v.borgwareOn], [56, 0, false]);
+            await assert.rejects(downtime.removeCyberware(a, r.id, cyberwareRemoveInput.parse({ borg: true }), DEC), /No borgware/);
         });
     });
 

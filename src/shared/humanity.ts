@@ -18,5 +18,8 @@ export const CYBERWARE_MAX_LOSS = 2;
 export const MAX_CYBERWARE = 60;
 export const MAX_HUMANITY_LOSS = 60;
 
-/** Maximum Humanity: their starting Humanity less 2 for each piece of cyberware, never below 0. */
-export const humanityMaxFrom = (base: number, cyberware: number) => Math.max(0, base - cyberware * CYBERWARE_MAX_LOSS);
+/** What each piece of borgware takes off maximum Humanity: twice cyberware's. */
+export const BORGWARE_MAX_LOSS = 4;
+
+/** Maximum Humanity: their original Humanity less 2 for each piece of cyberware and 4 for each of borgware, never below 0. */
+export const humanityMaxFrom = (base: number, cyberware: number, borgware = 0) => Math.max(0, base - cyberware * CYBERWARE_MAX_LOSS - borgware * BORGWARE_MAX_LOSS);

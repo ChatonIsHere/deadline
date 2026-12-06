@@ -442,6 +442,8 @@ export class DowntimeService {
             max: r.humanityMax,
             base: r.humanityBase,
             cyberware: r.cyberware,
+            borgware: r.borgware,
+            borgwareOn: r.borgwareOn,
             monthly: totals(choice).humanity,
             restore: dice && monthly?.restore === null ? { dice, max: restoreMax(dice) } : null,
             restored: monthly?.restore ?? null,
@@ -512,11 +514,15 @@ export class DowntimeService {
             const { runner } = await this.open(tx, user, runnerId, now);
             const { current, base } = input;
             const cyberware = input.cyberware ?? runner.cyberware;
-            const max = humanityMaxFrom(base, cyberware);
+            const borgwareOn = input.borgwareOn ?? runner.borgwareOn;
+            const borgware = borgwareOn ? (input.borgware ?? runner.borgware) : 0;
+            const max = humanityMaxFrom(base, cyberware, borgware);
             if (current > max) throw new BadRequestException(`Humanity can't be above its maximum (${max}).`);
-            if (runner.humanity === current && runner.humanityBase === base && runner.cyberware === cyberware && runner.humanityMax === max) return;
-            await tx.runner.update({ where: { id: runnerId }, data: { humanity: current, humanityBase: base, cyberware, humanityMax: max } });
-            const chrome = ` (original ${base}${cyberware ? `, less ${cyberware} piece${cyberware === 1 ? '' : 's'} of cyberware` : ''})`;
+            if (runner.humanity === current && runner.humanityBase === base && runner.cyberware === cyberware && runner.borgware === borgware && runner.borgwareOn === borgwareOn && runner.humanityMax === max) return;
+            await tx.runner.update({ where: { id: runnerId }, data: { humanity: current, humanityBase: base, cyberware, borgware, borgwareOn, humanityMax: max } });
+            const pieces = (n: number, of: string) => `${n} piece${n === 1 ? '' : 's'} of ${of}`;
+            const less = [cyberware && pieces(cyberware, 'cyberware'), borgware && pieces(borgware, 'borgware')].filter(Boolean).join(' and ');
+            const chrome = ` (original ${base}${less ? `, less ${less}` : ''})`;
             await tx.humanityEntry.create({ data: { runnerId, amount: current - (runner.humanity ?? current), kind: 'set', note: `Set to ${current} of ${max}${chrome}`, createdBy: user.id } });
         });
     }
@@ -525,27 +531,28 @@ export class DowntimeService {
     // the history: the card shows how many there are now. Humanity Loss rolled for a piece is.
 
     /** A piece going in: 2 off their maximum, and any Humanity Loss off their Humanity (a line in the history). */
-    async installCyberware(user: Me, runnerId: string, { humanityLoss, note }: CyberwareInstallInput, now = Date.now()) {
+    async installCyberware(user: Me, runnerId: string, { humanityLoss, note, borg }: CyberwareInstallInput, now = Date.now()) {
         await this.prisma.$transaction(async (tx) => {
             const { runner } = await this.open(tx, user, runnerId, now);
             if (runner.humanity === null || runner.humanityBase === null) throw new BadRequestException('Set their Humanity first.');
-            if (runner.cyberware >= MAX_CYBERWARE) throw new BadRequestException(`${MAX_CYBERWARE} pieces at most.`);
-            const cyberware = runner.cyberware + 1;
-            const max = humanityMaxFrom(runner.humanityBase, cyberware);
+            if (borg && !runner.borgwareOn) throw new BadRequestException('Turn borgware on under Edit first.');
+            const [cyberware, borgware] = borg ? [runner.cyberware, runner.borgware + 1] : [runner.cyberware + 1, runner.borgware];
+            if (Math.max(cyberware, borgware) > MAX_CYBERWARE) throw new BadRequestException(`${MAX_CYBERWARE} pieces at most.`);
+            const max = humanityMaxFrom(runner.humanityBase, cyberware, borgware);
             const next = applyHumanity(runner.humanity, max, -humanityLoss);
-            await tx.runner.update({ where: { id: runnerId }, data: { humanity: next, humanityMax: max, cyberware } });
-            if (humanityLoss) await tx.humanityEntry.create({ data: { runnerId, amount: next - runner.humanity, kind: 'change', note: `${note || 'Cyberware'}: ${humanityLoss} Humanity Loss`, createdBy: user.id } });
+            await tx.runner.update({ where: { id: runnerId }, data: { humanity: next, humanityMax: max, cyberware, borgware } });
+            if (humanityLoss) await tx.humanityEntry.create({ data: { runnerId, amount: next - runner.humanity, kind: 'change', note: `${note || (borg ? 'Borgware' : 'Cyberware')}: ${humanityLoss} Humanity Loss`, createdBy: user.id } });
         });
     }
 
     /** A piece coming out: 2 back on their maximum. The Humanity it cost doesn't come back. */
-    async removeCyberware(user: Me, runnerId: string, _input: CyberwareRemoveInput, now = Date.now()) {
+    async removeCyberware(user: Me, runnerId: string, { borg }: CyberwareRemoveInput, now = Date.now()) {
         await this.prisma.$transaction(async (tx) => {
             const { runner } = await this.open(tx, user, runnerId, now);
             if (runner.humanity === null || runner.humanityBase === null) throw new BadRequestException('Set their Humanity first.');
-            if (!runner.cyberware) throw new BadRequestException('No cyberware counted.');
-            const cyberware = runner.cyberware - 1;
-            await tx.runner.update({ where: { id: runnerId }, data: { humanityMax: humanityMaxFrom(runner.humanityBase, cyberware), cyberware } });
+            if (!(borg ? runner.borgware : runner.cyberware)) throw new BadRequestException(borg ? 'No borgware counted.' : 'No cyberware counted.');
+            const [cyberware, borgware] = borg ? [runner.cyberware, runner.borgware - 1] : [runner.cyberware - 1, runner.borgware];
+            await tx.runner.update({ where: { id: runnerId }, data: { humanityMax: humanityMaxFrom(runner.humanityBase, cyberware, borgware), cyberware, borgware } });
         });
     }
 
