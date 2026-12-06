@@ -1,10 +1,11 @@
 import '@/styles/globals.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { StrictMode } from 'react';
+import { type ComponentType, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, createRoutesFromElements, Navigate, Route, useLocation } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { Layout } from '@/components/layout';
+import { preloadMarkdownEditor } from '@/components/markdown';
 import { RouteError } from '@/components/route-error';
 import { Toaster } from '@/components/ui/sonner';
 import { loadConfig } from '@/lib/api';
@@ -13,34 +14,53 @@ import { captureInstallPrompt } from '@/lib/install';
 import { registerServiceWorker } from '@/lib/offline';
 import { trackVisualViewport } from '@/lib/media';
 import { UnsavedChangesGuard } from '@/lib/unsaved';
-import { AllChatsPage } from '@/pages/all-chats';
 import { Board } from '@/pages/board';
 import { ChatPage } from '@/pages/chat';
-import { Crew, OldCrewTab } from '@/pages/crew';
-import { Crews, NewCrewPage } from '@/pages/crews';
-import { Gig } from '@/pages/gig';
-import { GigComplete } from '@/pages/gig-complete';
-import { FixerEdit } from '@/pages/fixer-edit';
-import { GigEdit } from '@/pages/gig-edit';
 import { Login } from '@/pages/login';
-import { LibraryPage } from '@/pages/library';
-import { FixerPage } from '@/pages/fixer';
-import { MePage } from '@/pages/me';
 import { MessagesPage } from '@/pages/messages';
-import { NewsArticlePage, NewsFront, NewsSite } from '@/pages/news';
-import { NewsEdit } from '@/pages/news-edit';
-import { AvailabilityPage } from '@/pages/availability';
-import { DiscountsPage } from '@/pages/discounts';
-import { DowntimeActivitiesPage } from '@/pages/downtime-activities';
-import { SetupPage } from '@/pages/setup';
-import { RunnerPage } from '@/pages/runner';
-import { RunnerBankPage } from '@/pages/runner-bank';
-import { RunnerDowntimePage } from '@/pages/runner-downtime';
-import { CrewNetPage } from '@/pages/crew-net';
-import { NetListPage, OwnNetPage, SharedNetPage } from '@/pages/net';
-import { RunnerEdit } from '@/pages/runner-edit';
-import { FixersPage, RunnersPage } from '@/pages/runners';
-import { SettingsPage } from '@/pages/settings';
+
+/**
+ * Pages load when first opened, each its own small file, so the app starts with less to read.
+ * Once the board is up they're all fetched while the browser is idle (preloadPages), so
+ * opening one later is as quick as before.
+ */
+const pages = {
+    'all-chats': () => import('@/pages/all-chats'),
+    'crew': () => import('@/pages/crew'),
+    'crews': () => import('@/pages/crews'),
+    'gig': () => import('@/pages/gig'),
+    'gig-complete': () => import('@/pages/gig-complete'),
+    'fixer-edit': () => import('@/pages/fixer-edit'),
+    'gig-edit': () => import('@/pages/gig-edit'),
+    'library': () => import('@/pages/library'),
+    'fixer': () => import('@/pages/fixer'),
+    'me': () => import('@/pages/me'),
+    'news': () => import('@/pages/news'),
+    'news-edit': () => import('@/pages/news-edit'),
+    'availability': () => import('@/pages/availability'),
+    'discounts': () => import('@/pages/discounts'),
+    'downtime-activities': () => import('@/pages/downtime-activities'),
+    'setup': () => import('@/pages/setup'),
+    'runner': () => import('@/pages/runner'),
+    'runner-bank': () => import('@/pages/runner-bank'),
+    'runner-downtime': () => import('@/pages/runner-downtime'),
+    'crew-net': () => import('@/pages/crew-net'),
+    'net': () => import('@/pages/net'),
+    'runner-edit': () => import('@/pages/runner-edit'),
+    'runners': () => import('@/pages/runners'),
+    'settings': () => import('@/pages/settings'),
+} as const;
+type Pages = typeof pages;
+const page =
+    <K extends keyof Pages>(file: K, name: keyof Awaited<ReturnType<Pages[K]>> & string) =>
+    async () => ({ Component: ((await pages[file]()) as unknown as Record<string, ComponentType>)[name] });
+function preloadPages() {
+    const idle = window.requestIdleCallback ?? ((fn: () => void) => setTimeout(fn, 2000));
+    idle(() => {
+        for (const load of Object.values(pages)) void load().catch(() => undefined);
+        void preloadMarkdownEditor().catch(() => undefined);
+    });
+}
 
 /** An old address that moved, keeping its query (like /availability?gig=...). */
 function Moved({ to }: { to: string }) {
@@ -52,8 +72,10 @@ const queryClient = new QueryClient({
     defaultOptions: {
         // Offline, queries still run: the service worker answers with what was saved (lib/api.ts).
         // Saves always run too, so offline they fail at once with a clear message instead of
-        // hanging until the link is back.
-        queries: { staleTime: 10_000, networkMode: 'offlineFirst' },
+        // hanging until the link is back. The socket says when anything changes (lib/live.ts) and
+        // a reconnect catches up, so data stays fresh for minutes, and coming back to the tab
+        // doesn't fetch everything again.
+        queries: { staleTime: 5 * 60_000, refetchOnWindowFocus: false, networkMode: 'offlineFirst' },
         mutations: { networkMode: 'always' },
     },
 });
@@ -71,54 +93,54 @@ const router = createBrowserRouter(
                 {/* Signed in, the root is the gig list */}
                 <Route index element={<Navigate to="/gigs" replace />} />
                 <Route path="gigs" element={<Board />} />
-                <Route path="gigs/new" element={<GigEdit />} />
-                <Route path="gigs/:id" element={<Gig />} />
-                <Route path="gigs/:id/edit" element={<GigEdit />} />
-                <Route path="gigs/:id/complete" element={<GigComplete />} />
-                <Route path="runners" element={<RunnersPage />} />
-                <Route path="runners/new" element={<RunnerEdit />} />
-                <Route path="runners/:id" element={<RunnerPage />} />
-                <Route path="runners/:id/edit" element={<RunnerEdit />} />
-                <Route path="runners/:id/downtime" element={<RunnerDowntimePage />} />
-                <Route path="runners/:id/bank" element={<RunnerBankPage />} />
-                <Route path="fixers" element={<FixersPage />} />
-                <Route path="fixers/new" element={<FixerEdit />} />
-                <Route path="fixers/:id" element={<FixerPage />} />
-                <Route path="fixers/:id/edit" element={<FixerEdit />} />
-                <Route path="crews" element={<Crews />} />
-                <Route path="crews/new" element={<NewCrewPage />} />
-                <Route path="crews/:id" element={<Crew />} />
-                <Route path="crews/:id/:tab" element={<Crew />} />
-                <Route path="crews/:id/hq/:tab" element={<OldCrewTab />} />
-                <Route path="crews/:id/net/:netId" element={<CrewNetPage />} />
-                <Route path="net" element={<NetListPage />} />
-                <Route path="net/shared/:token" element={<SharedNetPage />} />
-                <Route path="net/:netId" element={<OwnNetPage />} />
+                <Route path="gigs/new" lazy={page('gig-edit', 'GigEdit')} />
+                <Route path="gigs/:id" lazy={page('gig', 'Gig')} />
+                <Route path="gigs/:id/edit" lazy={page('gig-edit', 'GigEdit')} />
+                <Route path="gigs/:id/complete" lazy={page('gig-complete', 'GigComplete')} />
+                <Route path="runners" lazy={page('runners', 'RunnersPage')} />
+                <Route path="runners/new" lazy={page('runner-edit', 'RunnerEdit')} />
+                <Route path="runners/:id" lazy={page('runner', 'RunnerPage')} />
+                <Route path="runners/:id/edit" lazy={page('runner-edit', 'RunnerEdit')} />
+                <Route path="runners/:id/downtime" lazy={page('runner-downtime', 'RunnerDowntimePage')} />
+                <Route path="runners/:id/bank" lazy={page('runner-bank', 'RunnerBankPage')} />
+                <Route path="fixers" lazy={page('runners', 'FixersPage')} />
+                <Route path="fixers/new" lazy={page('fixer-edit', 'FixerEdit')} />
+                <Route path="fixers/:id" lazy={page('fixer', 'FixerPage')} />
+                <Route path="fixers/:id/edit" lazy={page('fixer-edit', 'FixerEdit')} />
+                <Route path="crews" lazy={page('crews', 'Crews')} />
+                <Route path="crews/new" lazy={page('crews', 'NewCrewPage')} />
+                <Route path="crews/:id" lazy={page('crew', 'Crew')} />
+                <Route path="crews/:id/:tab" lazy={page('crew', 'Crew')} />
+                <Route path="crews/:id/hq/:tab" lazy={page('crew', 'OldCrewTab')} />
+                <Route path="crews/:id/net/:netId" lazy={page('crew-net', 'CrewNetPage')} />
+                <Route path="net" lazy={page('net', 'NetListPage')} />
+                <Route path="net/shared/:token" lazy={page('net', 'SharedNetPage')} />
+                <Route path="net/:netId" lazy={page('net', 'OwnNetPage')} />
                 {/* The rules text is big, so it loads when a reference page is opened */}
                 <Route path="reference" lazy={async () => ({ Component: (await import('@/pages/reference')).ReferenceIndexPage })} />
                 <Route path="reference/:page" lazy={async () => ({ Component: (await import('@/pages/reference')).ReferencePage })} />
                 {/* Night City Today: a window of its own inside the board (see NewsSite) */}
-                <Route path="news" element={<NewsSite />}>
-                    <Route index element={<NewsFront />} />
-                    <Route path=":id" element={<NewsArticlePage />} />
+                <Route path="news" lazy={page('news', 'NewsSite')}>
+                    <Route index lazy={page('news', 'NewsFront')} />
+                    <Route path=":id" lazy={page('news', 'NewsArticlePage')} />
                 </Route>
-                <Route path="news/new" element={<NewsEdit />} />
-                <Route path="news/:id/edit" element={<NewsEdit />} />
+                <Route path="news/new" lazy={page('news-edit', 'NewsEdit')} />
+                <Route path="news/:id/edit" lazy={page('news-edit', 'NewsEdit')} />
                 <Route path="messages" element={<MessagesPage />}>
                     <Route path="*" element={<ChatPage />} />
                 </Route>
                 {/* Admin: settings, the picture library, everyone's availability and every chat, as tabs */}
                 <Route path="admin" element={<Navigate to="/admin/settings" replace />} />
-                <Route path="admin/settings" element={<SettingsPage />} />
-                <Route path="admin/library" element={<LibraryPage />} />
-                <Route path="admin/availability" element={<AvailabilityPage />} />
-                <Route path="admin/costs" element={<DiscountsPage />} />
-                <Route path="admin/downtime" element={<DowntimeActivitiesPage />} />
-                <Route path="admin/chats" element={<AllChatsPage />}>
+                <Route path="admin/settings" lazy={page('settings', 'SettingsPage')} />
+                <Route path="admin/library" lazy={page('library', 'LibraryPage')} />
+                <Route path="admin/availability" lazy={page('availability', 'AvailabilityPage')} />
+                <Route path="admin/costs" lazy={page('discounts', 'DiscountsPage')} />
+                <Route path="admin/downtime" lazy={page('downtime-activities', 'DowntimeActivitiesPage')} />
+                <Route path="admin/chats" lazy={page('all-chats', 'AllChatsPage')}>
                     <Route path=":id" element={<ChatPage back="/admin/chats" />} />
                 </Route>
-                <Route path="me" element={<MePage />} />
-                <Route path="setup" element={<SetupPage />} />
+                <Route path="me" lazy={page('me', 'MePage')} />
+                <Route path="setup" lazy={page('setup', 'SetupPage')} />
                 {/* Where these used to be */}
                 <Route path="settings" element={<Moved to="/admin/settings" />} />
                 <Route path="settings/library" element={<Moved to="/admin/library" />} />
@@ -132,8 +154,10 @@ const router = createBrowserRouter(
     ),
 );
 
-// Where pictures live comes first: every picture link is built from it. The app draws behind
-// the boot screen (index.html) while warmUp loads the channels' lists.
+// Who's signed in and the channels' lists start loading at once, behind the boot screen
+// (index.html). Where pictures live comes before the first draw: every picture link is built
+// from it (it's in the page, so that's no wait, except in dev).
+void warmUp(queryClient);
 void loadConfig().then(() => {
     createRoot(document.getElementById('root')!).render(
         <StrictMode>
@@ -143,5 +167,5 @@ void loadConfig().then(() => {
             </QueryClientProvider>
         </StrictMode>,
     );
-    void warmUp(queryClient);
+    preloadPages();
 });

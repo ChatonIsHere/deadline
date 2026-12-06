@@ -256,10 +256,16 @@ export async function uploadImage(file: File, opts: UploadOptions = {}): Promise
 /** The framed picture for the web (frame to the edge), or the plain one. Discord gets a padded copy. */
 /**
  * Where pictures live: the S3 bucket (linked directly), or this server in local dev. Set once
- * from /api/config before the app starts (see main.tsx).
+ * before the app starts, from the page or /api/config (see main.tsx).
  */
 let imageBase = '/';
 export async function loadConfig() {
+    // The server puts it in the page (src/main.ts), so there's nothing to wait for; dev asks
+    const inPage = document.querySelector<HTMLMetaElement>('meta[name="deadline-image-base"]')?.content;
+    if (inPage) {
+        imageBase = inPage;
+        return;
+    }
     const res = await fetch('/api/config').catch(() => null);
     if (res?.ok) imageBase = ((await res.json()) as { imageBase: string }).imageBase;
 }
@@ -287,7 +293,8 @@ export function useAction<A = void, R = unknown>(fn: (arg: A) => Promise<R>, mes
     return useMutation({
         mutationFn: fn,
         onSuccess: (result) => {
-            void queryClient.invalidateQueries();
+            // Fetches already under way (the socket's word on the same change) carry on rather than start over
+            void queryClient.invalidateQueries(undefined, { cancelRefetch: false });
             toast.success(typeof message === 'function' ? message(result) : message);
             // What it saved is saved, so the page it moves on to isn't blocked
             allowNavigation?.();

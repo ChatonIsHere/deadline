@@ -1,6 +1,6 @@
 import { fitPages, pageNumbers } from '@shared/pages';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SkipImages } from '@/components/staggered-image';
 import { Button } from '@/components/ui/button';
 import { usePrefs } from '@/lib/api';
@@ -53,8 +53,9 @@ function usePageStarts<T>(items: T[], { room: leaveForPager }: { room: boolean }
         setFitted((old) => (old?.join() === starts.join() ? old : starts));
     }, [leaveForPager]);
 
-    // Before painting, so the list never shows at the wrong size
-    useLayoutEffect(measure);
+    // Before painting, so the list never shows at the wrong size. Again when the list changes;
+    // a card changing size on its own is caught by the ResizeObserver below
+    useLayoutEffect(measure, [measure, items, desktop]);
     useEffect(() => {
         if (!desktop || !ruler.current) return;
         const observer = new ResizeObserver(measure);
@@ -70,8 +71,12 @@ function usePageStarts<T>(items: T[], { room: leaveForPager }: { room: boolean }
     return { desktop, root, ruler, starts };
 }
 
-/** The hidden copy of the list that desktop measures pages from. */
-function Ruler<T>({ ruler, items, className, card }: { ruler: RefObject<HTMLDivElement | null>; items: T[]; className: string; card: (item: T) => ReactNode }) {
+/**
+ * The hidden copy of the whole list that desktop measures pages from. Drawn again only when
+ * the list itself changes (not on every redraw of the page, which passes a new `card` each time).
+ */
+const Ruler = memo(RulerList, (a, b) => a.items === b.items && a.className === b.className && a.ruler === b.ruler) as typeof RulerList;
+function RulerList<T>({ ruler, items, className, card }: { ruler: RefObject<HTMLDivElement | null>; items: T[]; className: string; card: (item: T) => ReactNode }) {
     return (
         <div aria-hidden className="invisible absolute inset-x-0 top-0 h-0 overflow-hidden">
             <SkipImages value>
@@ -157,7 +162,8 @@ function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (
                         ...
                     </span>
                 ) : (
-                    <Button key={n} variant={n === page ? 'default' : 'ghost'} size="icon" aria-label={`Page ${n + 1}`} aria-current={n === page ? 'page' : undefined} onClick={() => onPage(n)}>
+                    // The page you're on in yellow text, not a yellow button: that's for the main thing to do
+                    <Button key={n} variant="ghost" size="icon" aria-label={`Page ${n + 1}`} aria-current={n === page ? 'page' : undefined} className="aria-[current=page]:bg-muted aria-[current=page]:text-primary" onClick={() => onPage(n)}>
                         {String(n + 1).padStart(2, '0')}
                     </Button>
                 ),

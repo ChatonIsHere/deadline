@@ -1,27 +1,33 @@
 import { canCreateCrew, canCreateGig } from '@shared/permissions';
+import { useQuery } from '@tanstack/react-query';
 import { Command } from 'cmdk';
 import { Dialog as D } from 'radix-ui';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { logout } from '@/components/layout';
 import { onNotification } from '@/components/ui/dialog';
-import { api, useAction, useCrews, useFixers, useGigs, useRunners, useUser } from '@/lib/api';
+import { MIN_SEARCH } from '@/components/ui/tag-input';
+import { api, queries, useAction, useUser } from '@/lib/api';
 import { usePhone, useVisualViewport } from '@/lib/media';
 import { REFERENCE_LIST, referenceUrl } from '@/reference/list';
 
 /**
  * Ctrl+K (or a click on the prompt bar): type to jump to any page, gig, runner, fixer or
- * crew. Built on cmdk, the library behind shadcn's Command component.
+ * crew. Built on cmdk, the library behind shadcn's Command component. Pages are there from
+ * the start; records once MIN_SEARCH characters are typed, like every picker. The lists are
+ * only kept up while it's open, so a closed palette never makes the board fetch.
  */
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
     const me = useUser();
     const phone = usePhone();
     const visible = useVisualViewport();
     const navigate = useNavigate();
-    const gigQuery = useGigs();
-    const runnerQuery = useRunners();
-    const fixerQuery = useFixers();
-    const crewQuery = useCrews();
+    const [typed, setTyped] = useState('');
+    const searching = typed.trim().length >= MIN_SEARCH;
+    const gigQuery = useQuery({ ...queries.gigs, enabled: open });
+    const runnerQuery = useQuery({ ...queries.runners, enabled: open });
+    const fixerQuery = useQuery({ ...queries.fixers, enabled: open });
+    const crewQuery = useQuery({ ...queries.crews, enabled: open });
     const gigs = gigQuery.data ?? [];
     const runners = runnerQuery.data ?? [];
     const fixers = fixerQuery.data ?? [];
@@ -38,6 +44,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     const go = (to: string) => {
         onOpenChange(false);
         navigate(to);
+    };
+    const change = (next: boolean) => {
+        if (!next) setTyped('');
+        onOpenChange(next);
     };
 
     const pages = [
@@ -59,7 +69,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     const sortedGigs = [...gigs].sort((a, b) => Number(live(b.status)) - Number(live(a.status)));
 
     return (
-        <D.Root open={open} onOpenChange={onOpenChange}>
+        <D.Root open={open} onOpenChange={change}>
             <D.Portal>
                 {/* No blur here: it made the browser redraw the whole page under the palette on every frame */}
                 <D.Overlay className="overlay fixed inset-0 z-40 bg-background/90" />
@@ -70,15 +80,14 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                     onInteractOutside={onNotification}
                 >
                     <D.Title className="sr-only">Jump to</D.Title>
-                    {/* The mouse highlights with CSS hover; only the keyboard moves the selection, so hovering costs nothing */}
-                    <Command loop disablePointerSelection className="flex max-h-[70vh] flex-col" style={phone && visible ? { maxHeight: visible.height - 32 } : undefined}>
+                    <Command loop className="flex max-h-[70vh] flex-col" style={phone && visible ? { maxHeight: visible.height - 32 } : undefined}>
                         <div className="flex items-center gap-2 border-b-2 border-border px-4">
                             <span className="font-display text-primary">&gt;</span>
-                            <Command.Input autoFocus placeholder="jump to..." className="h-12 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                            <Command.Input autoFocus value={typed} onValueChange={setTyped} placeholder="jump to..." className="h-12 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
                             <kbd className="hidden text-xs text-muted-foreground sm:block">esc</kbd>
                         </div>
                         <Command.List className="overflow-y-auto p-2">
-                            <Command.Empty className="px-3 py-6 text-center text-sm text-muted-foreground">{loading ? '// DEADLINE: pulling records...' : '// DEADLINE: no match on the wire.'}</Command.Empty>
+                            <Command.Empty className="px-3 py-6 text-center text-sm text-muted-foreground">{!searching ? `// DEADLINE: type ${MIN_SEARCH} letters to search records.` : loading ? '// DEADLINE: pulling records...' : '// DEADLINE: no match on the wire.'}</Command.Empty>
                             <Group heading="Pages">
                                 {pages.map((p) => (
                                     <Item key={p.to} value={`page ${p.label}`} tag="PAGE" onSelect={() => go(p.to)}>
@@ -96,6 +105,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                     </Item>
                                 ))}
                             </Group>
+                            {searching && (
+                                <>
                             <Group heading="Gigs">
                                 {sortedGigs.map((g) => (
                                     <Item key={g.id} value={`gig ${g.ref} ${g.name} ${g.fixerName} ${g.location}`} tag={g.status.toUpperCase()} onSelect={() => go(`/gigs/${g.ref}`)}>
@@ -127,6 +138,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                     </Item>
                                 ))}
                             </Group>
+                                </>
+                            )}
                             <Group heading="Session">
                                 {me.isOwner && (
                                     <Item
@@ -168,7 +181,8 @@ function Item({ value, tag, onSelect, children }: { value: string; tag: string; 
         <Command.Item
             value={value}
             onSelect={onSelect}
-            className="group flex cursor-pointer items-center gap-3 px-3 py-2 text-sm transition-colors duration-100 hover:bg-muted data-[selected=true]:bg-primary data-[selected=true]:text-primary-foreground"
+            // One highlight, as in every menu (optionClass): the mouse moves the selection here too
+            className="group flex cursor-pointer items-center gap-3 px-3 py-1.5 text-sm outline-none data-[selected=true]:bg-primary data-[selected=true]:text-primary-foreground"
         >
             <span className="min-w-0 flex-1 truncate">{children}</span>
             <span className="shrink-0 text-xs tracking-widest text-muted-foreground group-data-[selected=true]:text-primary-foreground/70">{tag}</span>

@@ -1,9 +1,12 @@
 import { type ImageKind, SIZES } from '@shared/images';
-import { useEffect, useState } from 'react';
-import Cropper, { type Area } from 'react-easy-crop';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import type { Area } from 'react-easy-crop';
 import { Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+
+/** The cropper loads the first time a picture is cropped: few visits need it. Its box holds the space meanwhile. */
+const Cropper = lazy(() => import('react-easy-crop'));
 
 /**
  * Picks the part of a picture to keep, at the shape it's stored in (16:9 for gigs, square
@@ -87,6 +90,7 @@ export function CropDialog({
                     ) : (
                         url &&
                         settled && (
+                            <Suspense fallback={null}>
                             <Cropper
                                 image={url}
                                 crop={crop}
@@ -99,6 +103,7 @@ export function CropDialog({
                                 mediaProps={{ onError: () => setBroken(true) }}
                                 style={{ cropAreaStyle: { border: '2px solid var(--color-primary)', color: 'rgb(10 10 18 / 0.7)' } }}
                             />
+                            </Suspense>
                         )
                     )}
                 </div>

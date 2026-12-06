@@ -6,6 +6,8 @@ import { linkUp } from '@/lib/offline';
 
 /** What the boot screen (assets/boot.js) listens for. Missing when it was skipped. */
 interface BootScreen {
+    /** The app is running (the short version, later in a session, goes soon after). Missing from an old boot.js. */
+    started?(): void;
     auth(name: string | null): void;
     progress(done: number, total: number): void;
     /** A line of its own: `warn` in red (the default), `info` in cyan. */
@@ -34,13 +36,14 @@ function report(queryClient: QueryClient, userId: string): string {
 const within = <T>(promise: Promise<T>, ms: number) => Promise.race([promise, new Promise<void>((resolve) => setTimeout(resolve, ms))]);
 
 /**
- * While the boot screen is up: who's signed in, then every channel's list, so the first
- * page and the next few open with their data already there. The fonts too, so nothing
- * jumps when the screen goes. Tells the screen as it goes, and when it's ready.
- * The app renders behind the screen meanwhile, so the page's own data loads as well.
+ * While the boot screen is up: who's signed in and the fonts (so nothing jumps when the
+ * screen goes), which is all it waits for. Every channel's list loads alongside, so the next
+ * few pages open with their data there, and the screen shows them syncing while it's up,
+ * but doesn't wait for them. The app renders behind the screen meanwhile.
  */
 export async function warmUp(queryClient: QueryClient) {
     const boot = screen();
+    boot?.started?.();
     if (!linkUp()) boot?.note('LINK DOWN // LOCAL CACHE');
     // Offline with nothing saved, this waits for the link: the screen doesn't
     const asking = queryClient.fetchQuery({ ...queries.me, staleTime: 10_000 }).catch(() => null);
@@ -55,20 +58,17 @@ export async function warmUp(queryClient: QueryClient) {
         const lists = [queries.gigs, queries.myRunners, queries.runners, queries.fixers, queries.crews, queries.news, queries.chats()];
         let done = 0;
         boot?.progress(0, lists.length);
-        await within(
-            Promise.allSettled(
-                lists.map((q) =>
-                    queryClient.prefetchQuery(q as Parameters<QueryClient['prefetchQuery']>[0]).then(() => {
-                        done += 1;
-                        boot?.progress(done, lists.length);
-                    }),
-                ),
+        // Not waited for: the screen says what's waiting if they're in while it's still up
+        void Promise.allSettled(
+            lists.map((q) =>
+                queryClient.prefetchQuery(q as Parameters<QueryClient['prefetchQuery']>[0]).then(() => {
+                    done += 1;
+                    boot?.progress(done, lists.length);
+                }),
             ),
-            linkUp() ? 5000 : 1500,
-        );
-        boot?.note(report(queryClient, me.id), 'info');
+        ).then(() => boot?.note(report(queryClient, me.id), 'info'));
     }
-    await within(document.fonts.ready, 1500);
+    await within(document.fonts.ready, 800);
     boot?.ready();
 
     // The rules text is big: fetched (or read from the saved copy) and parsed now, so the

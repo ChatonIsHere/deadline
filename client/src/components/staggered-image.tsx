@@ -2,6 +2,8 @@ import { type ComponentProps, createContext, useContext, useEffect, useState } f
 
 /** Gap between one picture starting to load and the next. */
 const STEP_MS = 50;
+/** The last of a batch starts by then however many there are: the gap shrinks for long lists. */
+const SPREAD_MS = 250;
 /** Holds the picture's place until its turn: a transparent pixel. */
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAIBTAA7';
 
@@ -25,8 +27,9 @@ function startBatch() {
         const j = Math.floor(Math.random() * (i + 1));
         [batch[i], batch[j]] = [batch[j], batch[i]];
     }
+    const step = batch.length > 1 ? Math.min(STEP_MS, SPREAD_MS / (batch.length - 1)) : 0;
     batch.forEach((turn, i) => {
-        turn.timer = setTimeout(turn.start, i * STEP_MS);
+        turn.timer = setTimeout(turn.start, i * step);
     });
 }
 
@@ -42,7 +45,8 @@ function takeTurn(start: () => void): () => void {
 
 /**
  * A large picture in a list. Those on screen together start loading in a random order, one
- * every 50ms, so they arrive at about the same time with some variation.
+ * every 50ms (closer together for a long list, all within 250ms), so they arrive at about the
+ * same time with some variation.
  */
 export function StaggeredImage({ src, ...props }: Omit<ComponentProps<'img'>, 'src' | 'alt' | 'loading'> & { src: string }) {
     const skip = useContext(SkipImages);

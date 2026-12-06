@@ -10,6 +10,7 @@ import { AppModule } from './app.module';
 import { config, isProd } from './config';
 import { LinkPreviewService } from './link-preview/link-preview.service';
 import { previewTags } from './link-preview/tags';
+import { StorageService } from './storage/storage.service';
 
 const ROOT = join(__dirname, '..');
 
@@ -62,12 +63,14 @@ async function bootstrap() {
             next();
         });
         const previews = app.get(LinkPreviewService);
+        // Where pictures live, in the page itself, so the app needn't ask /api/config before it starts
+        const imageBase = app.get(StorageService).base.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
         app.use(async (req: Request, res: Response, next: NextFunction) => {
             if (req.method !== 'GET' || isServerRoute(req.path) || req.path.includes('.')) return next();
             const tags = previewTags(await previews.forPath(req.path));
             res.setHeader('Cache-Control', 'no-cache');
             // A function, so a "$&" in someone's gig name stays as text
-            res.type('html').send(page.replace('</head>', () => `    ${tags}\n    <meta name="deadline-build" content="${build}" />\n    </head>`));
+            res.type('html').send(page.replace('</head>', () => `    ${tags}\n    <meta name="deadline-build" content="${build}" />\n    <meta name="deadline-image-base" content="${imageBase}" />\n    </head>`));
         });
     } else {
         // Vite runs inside Nest in dev, so there's one port and hot reload works.

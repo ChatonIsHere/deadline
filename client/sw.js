@@ -108,18 +108,25 @@ async function page(event) {
 async function data(event) {
     const req = event.request;
     const cache = await caches.open(DATA);
-    const network = fetch(req).then(async (res) => {
+    // The page gets the answer as soon as it's here; the saved copy is written alongside (the
+    // worker is kept up until it's done), rather than the page waiting for the write
+    const saving = [];
+    const network = fetch(req).then((res) => {
         if (gatewayDown(res)) throw new Error('gateway');
         if (res.status === 200 && (res.headers.get('Content-Type') ?? '').includes('application/json')) {
             const copy = res.clone();
-            const headers = new Headers(copy.headers);
-            headers.set('X-Deadline-Saved', String(Date.now()));
-            await cache.put(req, new Response(await copy.blob(), { status: copy.status, statusText: copy.statusText, headers }));
-            void trim(cache, DATA_LIMIT);
+            saving.push(
+                (async () => {
+                    const headers = new Headers(copy.headers);
+                    headers.set('X-Deadline-Saved', String(Date.now()));
+                    await cache.put(req, new Response(await copy.blob(), { status: copy.status, statusText: copy.statusText, headers }));
+                    void trim(cache, DATA_LIMIT);
+                })().catch(() => undefined),
+            );
         }
         return res;
     });
-    event.waitUntil(network.catch(() => undefined));
+    event.waitUntil(network.then(() => Promise.all(saving)).catch(() => undefined));
     const fromCache = async () => {
         const hit = await cache.match(req);
         if (!hit) return null;

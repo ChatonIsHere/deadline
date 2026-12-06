@@ -41,15 +41,17 @@ export function useLiveUpdates(signedIn: boolean) {
         if (!signedIn) return;
         const s = io('/live', { withCredentials: true });
         socket = s;
+        // A fetch already under way (after your own save, say) carries on rather than starting over
+        const refresh = (queryKey: string[]) => void queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false });
         s.on('changed', ({ topics }: { topics: LiveTopic[] }) => {
-            for (const topic of topics) void queryClient.invalidateQueries({ queryKey: [topic] });
+            for (const topic of topics) refresh([topic]);
         });
         s.on('chat', (event: ChatEvent) => {
             if (event.message) upsertMessage(queryClient, event.message);
-            void queryClient.invalidateQueries({ queryKey: ['chats'] });
+            refresh(['chats']);
         });
         // Someone's bank account changed: only its holders' players hear
-        s.on('bank', () => void queryClient.invalidateQueries({ queryKey: ['bank'] }));
+        s.on('bank', () => refresh(['bank']));
         for (const event of ['chat', 'typing']) s.on(event, (payload: unknown) => listeners.get(event)?.forEach((fn) => fn(payload)));
         s.on('connect', () => {
             markOnline();
@@ -59,7 +61,8 @@ export function useLiveUpdates(signedIn: boolean) {
         s.on('disconnect', (reason) => {
             if (reason !== 'io client disconnect') void probe();
         });
-        // Catch up on anything missed while the connection was down
+        // Catch up on anything missed while the connection was down. With the socket keeping
+        // everything fresh, this (not coming back to the tab) is when the board fetches again
         s.io.on('reconnect', () => void queryClient.invalidateQueries());
         return () => {
             s.disconnect();

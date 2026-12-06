@@ -1,18 +1,24 @@
 // The boot screen: a fake terminal jacking into the board while the app loads behind it.
 // Runs before the app's own code arrives, so the screen is up at once. The app reports what
 // it's really doing through window.__deadlineBoot (client/src/lib/boot.ts): who signed in,
-// how many channels have synced, and when it's ready. Stays up at least MIN ms, so the board
-// can load what it can behind it. Only on full loads: the app's own reloads (for an update)
-// set deadline-quick-boot and skip it. A tap or key skips the rest once the app is ready.
+// how many channels have synced, and when it's ready. The first load of a browser session
+// gets the whole act (at least MIN ms); later ones in the same session (a reload, a link
+// opened in a new tab) run it at speed and are gone within QUICK ms of the app starting.
+// The app's own reloads (for an update) set deadline-quick-boot and skip it. A tap or key
+// skips the rest once the app is ready.
 (function () {
     'use strict';
     var root = document.getElementById('boot');
     if (!root) return;
     var html = document.documentElement;
     var quick = false;
+    /** Seen it already this session: the short version */
+    var seen = false;
     try {
         quick = sessionStorage.getItem('deadline-quick-boot') === '1';
         sessionStorage.removeItem('deadline-quick-boot');
+        seen = sessionStorage.getItem('deadline-booted') === '1';
+        sessionStorage.setItem('deadline-booted', '1');
     } catch (e) {}
     if (quick) {
         root.remove();
@@ -20,7 +26,11 @@
     }
 
     /** Counted from when the page was asked for, so a slow download eats into it. */
-    var MIN = 2000;
+    var MIN = seen ? 0 : 2000;
+    /** The short version: gone this long after the app starts, ready or not (its pages say when they're loading). */
+    var QUICK = 400;
+    /** How fast the act plays: at speed the second time */
+    var PACE = seen ? 0.15 : 1;
     /** If the app never says it's ready (offline with nothing saved), in anyway. */
     var GIVE_UP = 12000;
     html.classList.add('booting');
@@ -83,7 +93,7 @@
     var progress = 0;
     function fill(to) {
         progress = Math.max(progress, to);
-        bar.style.width = Math.round(progress * 100) + '%';
+        bar.style.transform = 'scaleX(' + progress.toFixed(3) + ')';
     }
 
     var pick = function (list) {
@@ -116,7 +126,7 @@
             if (finished) return;
             step[1]();
             next();
-        }, step[0]);
+        }, step[0] * PACE);
     })();
 
     /** Moves on as far as what the app has said allows. */
@@ -149,7 +159,8 @@
             fill(0.55 + 0.4 * (app.done / app.total));
         }
         if (stage === 'sync' && app.ready) {
-            if (syncLine && !app.total) syncLine.set('OK', 'ok');
+            // Ready doesn't wait for every list: any still coming carry on behind the board
+            if (syncLine && (!app.total || app.done < app.total)) syncLine.set(app.total ? 'LIVE' : 'OK', 'ok');
             stage = 'ready';
         }
         if (stage === 'ready') {
@@ -179,7 +190,7 @@
                     window.dispatchEvent(new Event('deadline:booted'));
                 }, 260);
             },
-            skip ? 60 : 240,
+            skip || seen ? 60 : 240,
         );
     }
 
@@ -200,6 +211,10 @@
     }, GIVE_UP);
 
     window.__deadlineBoot = {
+        /** The app's code is running: the short version's clock starts. */
+        started: function () {
+            if (seen) setTimeout(finish, QUICK);
+        },
         /** The signed in name, or null for nobody (off to the login page). */
         auth: function (name) {
             app.auth = name || null;
