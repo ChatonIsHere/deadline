@@ -45,6 +45,7 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                         <>
                             <MoreMenu
                                 items={[
+                                    { key: 'log', label: 'Month by month', hint: 'the whole log, a month at a time', onSelect: () => setPanel('log') },
                                     d.canSkip && { key: 'skip', label: 'Skip this month', hint: 'no game last month: no DT, nothing owed', onSelect: () => setPanel('skip') },
                                     !!(d.living || d.lifestyle) && { key: 'found', label: d.found ? `Found resources: ${lifestyleName(d.found)}` : 'Found resources', hint: 'came by a lifestyle for a month', onSelect: () => setPanel('found') },
                                     me.isAdmin && { key: 'add', label: 'Add DT (admin)', onSelect: () => setPanel('add') },
@@ -84,14 +85,9 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                     </Say>
                 ) : null}
 
-                {/* The latest few, whatever month; the whole log month by month in a window */}
+                {/* The latest few, whatever month; the whole log month by month in a window, from More */}
                 <section className="space-y-2 border-t border-border pt-3">
-                    <div className="flex items-center gap-2">
-                        <h3 className="mr-auto font-display text-xs tracking-widest text-accent uppercase">Latest</h3>
-                        <Button variant="outline" size="sm" onClick={() => setPanel('log')}>
-                            Month by month
-                        </Button>
-                    </div>
+                    <h3 className="font-display text-xs tracking-widest text-accent uppercase">Latest</h3>
                     {d.recent.length ? (
                         <ul className="space-y-2">
                             {d.recent.map((e) => (
