@@ -1,5 +1,5 @@
 import { splitGigPay } from '@shared/pay';
-import { type BankAccountView, type CrewAccountView, MAX_SPLITS, type RunnerBankView, type SplitTarget } from '@shared/schemas';
+import { type BankAccountView, type CrewAccountView, MAX_BANK_AMOUNT, MAX_SPLITS, type RunnerBankView, type SplitTarget } from '@shared/schemas';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
 import { Eb, Say } from '@/components/common';
@@ -254,7 +254,7 @@ function PaySplitForm({ bank, onSaved }: { bank: RunnerBankView; onSaved: () => 
             <section className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                     <Label htmlFor="split-example">with a</Label>
-                    <Input id="split-example" className="w-36" type="number" min={0} value={example} onChange={(e) => setExample(e.target.value)} />
+                    <Input id="split-example" className="w-36" type="number" min={0} max={MAX_BANK_AMOUNT} value={example} onChange={(e) => setExample(e.target.value)} />
                     <span>eb job now:</span>
                 </div>
                 <ul className="space-y-1 text-sm">

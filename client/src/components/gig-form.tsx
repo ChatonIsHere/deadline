@@ -1,4 +1,4 @@
-import { gigDraftInput, type GigDraftInput, gigInput, type GigInput, type GigView, type LibraryView, MAX_SLOTS } from '@shared/schemas';
+import { gigDraftInput, type GigDraftInput, gigInput, type GigInput, type GigView, type LibraryView, MAX_AMOUNT, MAX_SLOTS } from '@shared/schemas';
 import { Eye, EyeOff, Plus, Shuffle, X } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router';
@@ -240,7 +240,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                                 {form.splitPay ? 'Overall' : 'Per head'}
                             </Button>
                             <div className="w-40">
-                                <Input before={<EbMark className="text-primary" />} type="number" min={1} value={form.pay} onChange={(e) => set({ pay: e.target.value })} placeholder="Pay" aria-label="Pay" />
+                                <Input before={<EbMark className="text-primary" />} type="number" min={1} max={MAX_AMOUNT} value={form.pay} onChange={(e) => set({ pay: e.target.value })} placeholder="Pay" aria-label="Pay" />
                             </div>
                         </div>
                     </div>
@@ -259,6 +259,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                                     before={<EbMark className="text-primary" />}
                                     type="number"
                                     min={1}
+                                    max={MAX_AMOUNT}
                                     value={o.bonus}
                                     onChange={(e) => setRow('objectives', i, { bonus: e.target.value })}
                                     placeholder="Bonus"
@@ -399,7 +400,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                                 onChange={(crewId) => setRow('slots', i, { crewId })}
                                 options={[{ value: '', label: 'Freelance' }, ...crews.map((c) => ({ value: String(c.id), label: c.name, hint: 'Crew' }))]}
                             />
-                            <Input className="w-32 shrink-0" type="number" min={0} value={s.count} onChange={(e) => setRow('slots', i, { count: e.target.value })} />
+                            <Input className="w-32 shrink-0" type="number" min={0} max={MAX_SLOTS} value={s.count} onChange={(e) => setRow('slots', i, { count: e.target.value })} />
                             <Button type="button" variant="ghost" size="icon" className="mt-0.5" onClick={() => removeRow('slots', i)}>
                                 <X className="size-4" />
                             </Button>

@@ -772,7 +772,7 @@ function OfferPlanForm({ bank, onDone }: { bank: RunnerBankView; onDone: () => v
                     <Label htmlFor="plan-deposit" help="paid when they accept, out of the price. optional.">
                         Deposit (eb)
                     </Label>
-                    <Input id="plan-deposit" type="number" min={0} value={form.deposit} placeholder="None" onChange={(e) => set({ deposit: e.target.value })} />
+                    <Input id="plan-deposit" type="number" min={0} max={Number(form.amount) > 0 ? Number(form.amount) : MAX_BANK_AMOUNT} value={form.deposit} placeholder="None" onChange={(e) => set({ deposit: e.target.value })} />
                 </div>
                 <div>
                     <Label htmlFor="plan-interest" help={`a percent a week, ${STYLE_HELP}`}>

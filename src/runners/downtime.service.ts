@@ -15,7 +15,7 @@ import { perksFor, perksOf, type RunnerPerks } from '../crews/hq-perks';
 import { type Discount, FREE_START, hasLiving, LIFESTYLES, NO_DISCOUNT, periodAt, periodName, previousPeriod, signed, totals } from '../shared/downtime';
 import { DiscountsService } from '../settings/discounts.service';
 import { moraleRestore } from '../shared/hq';
-import { applyHumanity, humanityMaxFrom, MAX_CYBERWARE, restoreMax } from '../shared/humanity';
+import { applyHumanity, chromeRoom, humanityMaxFrom, MAX_CYBERWARE, restoreMax } from '../shared/humanity';
 import { activitiesFor } from './activities.service';
 import { choiceOf, discountsOf, monthlyDue } from './living';
 import type { CyberwareInstallInput, CyberwareRemoveInput, DowntimeEntryView, DowntimeInput, DowntimeMonthView, DowntimeStart, DowntimeView, HumanityChangeInput, HumanitySetInput, HumanityView, Me, PayBillInput } from '../shared/schemas';
@@ -516,6 +516,7 @@ export class DowntimeService {
             const cyberware = input.cyberware ?? runner.cyberware;
             const borgwareOn = input.borgwareOn ?? runner.borgwareOn;
             const borgware = borgwareOn ? (input.borgware ?? runner.borgware) : 0;
+            if (chromeRoom(base, cyberware, borgware) < 0) throw new BadRequestException(`That much chrome takes more than ${base} Humanity.`);
             const max = humanityMaxFrom(base, cyberware, borgware);
             if (current > max) throw new BadRequestException(`Humanity can't be above its maximum (${max}).`);
             if (runner.humanity === current && runner.humanityBase === base && runner.cyberware === cyberware && runner.borgware === borgware && runner.borgwareOn === borgwareOn && runner.humanityMax === max) return;
@@ -538,6 +539,7 @@ export class DowntimeService {
             if (borg && !runner.borgwareOn) throw new BadRequestException('Turn borgware on under Edit first.');
             const [cyberware, borgware] = borg ? [runner.cyberware, runner.borgware + 1] : [runner.cyberware + 1, runner.borgware];
             if (Math.max(cyberware, borgware) > MAX_CYBERWARE) throw new BadRequestException(`${MAX_CYBERWARE} pieces at most.`);
+            if (chromeRoom(runner.humanityBase, cyberware, borgware) < 0) throw new BadRequestException('Their maximum Humanity has no room for another piece.');
             const max = humanityMaxFrom(runner.humanityBase, cyberware, borgware);
             const next = applyHumanity(runner.humanity, max, -humanityLoss);
             await tx.runner.update({ where: { id: runnerId }, data: { humanity: next, humanityMax: max, cyberware, borgware } });

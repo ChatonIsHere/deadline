@@ -1140,7 +1140,8 @@ function Adjust({ account, runnerId }: { account: BankAccountView; runnerId: str
             setNote('');
         },
     );
-    const valid = Number.isInteger(n) && n !== 0 && !!note.trim();
+    // Out: no more than is in it
+    const valid = Number.isInteger(n) && n !== 0 && n >= -account.balance && n <= MAX_BANK_AMOUNT && !!note.trim();
     return (
         <form
             className="space-y-2"
@@ -1150,7 +1151,7 @@ function Adjust({ account, runnerId }: { account: BankAccountView; runnerId: str
             }}
         >
             <Label>Correct (admin)</Label>
-            <Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Correction: amount, minus to take away" placeholder="±eb" />
+            <Input type="number" min={-account.balance} max={MAX_BANK_AMOUNT} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Correction: amount, minus to take away" placeholder="±eb" />
             <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Why?" aria-label="Correction: why" />
             <Button type="submit" size="sm" variant="outline" className="w-full" disabled={!valid || save.isPending}>
                 Apply

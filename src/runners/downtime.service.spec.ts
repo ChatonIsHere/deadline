@@ -371,6 +371,20 @@ describe('DowntimeService', () => {
             assert.deepEqual([v.max, v.borgware, v.borgwareOn], [56, 0, false]);
             await assert.rejects(downtime.removeCyberware(a, r.id, cyberwareRemoveInput.parse({ borg: true }), DEC), /No borgware/);
         });
+
+        it('takes no more chrome than the maximum has room for', async () => {
+            const r = await runner('a');
+            await assert.rejects(downtime.setHumanity(a, r.id, { current: 0, base: 10, cyberware: 6 }, DEC), /more than 10 Humanity/);
+            // 10 less 2 × 3 and 4 × 1: nothing left, so no piece of either goes in
+            await downtime.setHumanity(a, r.id, { current: 0, base: 10, cyberware: 3, borgwareOn: true, borgware: 1 }, DEC);
+            await assert.rejects(downtime.installCyberware(a, r.id, cyberwareInstallInput.parse({}), DEC), /no room/);
+            await assert.rejects(downtime.installCyberware(a, r.id, cyberwareInstallInput.parse({ borg: true }), DEC), /no room/);
+            // 2 left: a piece of cyberware fits, borgware doesn't
+            await downtime.removeCyberware(a, r.id, cyberwareRemoveInput.parse({}), DEC);
+            await assert.rejects(downtime.installCyberware(a, r.id, cyberwareInstallInput.parse({ borg: true }), DEC), /no room/);
+            await downtime.installCyberware(a, r.id, cyberwareInstallInput.parse({}), DEC);
+            assert.deepEqual([(await hview(r.id)).max, (await hview(r.id)).cyberware], [0, 3]);
+        });
     });
 
     describe('living costs from the bank', () => {

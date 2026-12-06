@@ -1,6 +1,6 @@
 import { splitPot } from '@shared/pay';
 import { slotCount } from '@shared/slots';
-import { completeInput, type CompleteInput, fixerCutOf, type GigCrew, type GigView, isLive } from '@shared/schemas';
+import { completeInput, type CompleteInput, fixerCutOf, type GigCrew, type GigView, isLive, MAX_AMOUNT } from '@shared/schemas';
 import { CalendarClock, Minus, Plus } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -363,7 +363,7 @@ function Amount({ id, label, value, onChange, icon }: { id: string; label: strin
     return (
         <div>
             <Label htmlFor={id}>{label}</Label>
-            <Input id={id} before={icon ? <EbMark className="text-primary" /> : undefined} type="number" min={0} value={value} onChange={(e) => onChange(e.target.value)} />
+            <Input id={id} before={icon ? <EbMark className="text-primary" /> : undefined} type="number" min={0} max={MAX_AMOUNT} value={value} onChange={(e) => onChange(e.target.value)} />
         </div>
     );
 }

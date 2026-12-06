@@ -1085,7 +1085,9 @@ export type RentInput = z.input<typeof rentInput>;
 /** Accounts one crew can have open */
 export const MAX_CREW_ACCOUNTS = 10;
 /** What an account is saving up to */
-const goal = z.number().int().min(1).max(100_000_000);
+/** The most an account's goal can be */
+export const MAX_GOAL = 100_000_000;
+const goal = z.number().int().min(1).max(MAX_GOAL);
 /** A founder opening another account for the crew */
 export const crewAccountInput = z.object({ name: text(40), goal: goal.nullable().default(null) });
 /** A founder changing one of the crew's accounts: its name, its goal (null takes it off), or making it the primary or bills one */

@@ -1,7 +1,7 @@
 import { canManageCrew } from '@shared/permissions';
-import { CUSTOM_LIVING, periodName } from '@shared/downtime';
+import { CUSTOM_LIMITS, CUSTOM_LIVING, periodName } from '@shared/downtime';
 import { bedsEntered, HQ_LISTINGS, HQ_PLACES, type HqLocation, placeOf } from '@shared/hq';
-import { type CrewAccountView, type CrewHqView, type CrewView, MAX_FUND_DONATION } from '@shared/schemas';
+import { type CrewAccountView, type CrewHqView, type CrewView, MAX_FUND_DONATION, MAX_GOAL } from '@shared/schemas';
 import { TriangleAlert } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { ConfirmButton, Eb, Help, Money, Say } from '@/components/common';
@@ -246,7 +246,7 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
                     {form.living === CUSTOM_LIVING && (
                         <div>
                             <Label htmlFor="hq-rent">Rent a month (eb)</Label>
-                            <Input id="hq-rent" type="number" min={0} value={form.customRent} onChange={(e) => set({ customRent: e.target.value })} />
+                            <Input id="hq-rent" type="number" min={0} max={CUSTOM_LIMITS.rent} value={form.customRent} onChange={(e) => set({ customRent: e.target.value })} />
                         </div>
                     )}
                     <div>
@@ -669,7 +669,7 @@ function ManageCrewAccount({ crew, account: a, onlyOne }: { crew: CrewView; acco
                     {editing === 'name' ? (
                         <Input className="h-8 min-w-0 flex-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Account name" autoFocus />
                     ) : (
-                        <Input className="h-8 min-w-0 flex-1" type="number" min={1} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Saving up to (eb). Empty: no goal" aria-label="Goal (eb)" autoFocus />
+                        <Input className="h-8 min-w-0 flex-1" type="number" min={1} max={MAX_GOAL} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Saving up to (eb). Empty: no goal" aria-label="Goal (eb)" autoFocus />
                     )}
                     <Button size="sm" type="submit" disabled={(editing === 'name' ? !name.trim() : !goalValid) || patch.isPending}>
                         Save
@@ -744,7 +744,7 @@ function OpenCrewAccount({ crew }: { crew: CrewView }) {
                 </div>
                 <div className="w-36">
                     <Label htmlFor="crew-account-goal">Goal (eb)</Label>
-                    <Input id="crew-account-goal" type="number" min={1} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Optional" />
+                    <Input id="crew-account-goal" type="number" min={1} max={MAX_GOAL} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Optional" />
                 </div>
                 <Button type="submit" size="sm" className="mb-0.5" disabled={!name.trim() || !goalValid || save.isPending}>
                     Open
