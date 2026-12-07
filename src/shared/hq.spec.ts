@@ -10,6 +10,14 @@ describe('HQ places', () => {
         assert.ok(!HQ_PLACES.some((p) => p.key.startsWith('homeless')));
     });
 
+    it("gives the listings parking from the living table's place nearest their rent, and none to the industrial ones", () => {
+        const parking = (living: string) => placeOf({ living })!.parking;
+        assert.equal(parking('luxury-penthouse'), placeOf({ living: 'high-5' })!.parking);
+        assert.equal(parking('upscale-conapt'), placeOf({ living: 'middle-4' })!.parking);
+        assert.deepEqual([parking('industrial-unit'), parking('abandoned-factory')], [0, 0]);
+        assert.ok(HQ_PLACES.every((p) => typeof p.parking === 'number'));
+    });
+
     it('merges the Cargo Container into Low class for one', () => {
         const low = placeOf({ living: 'low-1' })!;
         assert.equal(low.label, 'Low class, 1 occupant (Cargo container)');

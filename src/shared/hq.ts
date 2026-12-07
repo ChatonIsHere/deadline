@@ -219,12 +219,12 @@ export interface HqLocation {
     features?: string[];
 }
 
-const listing = (key: string, label: string, price: number, rent: number, stars: number, blurb: string, features: string[]): HqLocation => ({
+const listing = (key: string, label: string, price: number, rent: number, stars: number, parking: number, blurb: string, features: string[]): HqLocation => ({
     key,
     label,
     rent,
     beds: null,
-    parking: null,
+    parking,
     price,
     stars,
     blurb,
@@ -232,18 +232,20 @@ const listing = (key: string, label: string, price: number, rent: number, stars:
 });
 
 /**
- * Properties that are only HQs, from the campaign's listings. The listings don't give beds or
- * parking, so there are none here: founders enter the HQ's beds. The Cargo Container costs the
+ * Properties that are only HQs, from the campaign's listings. The listings don't give beds, so
+ * founders enter the HQ's. Nor parking: each has the living table's for the place nearest its rent
+ * (a Luxury Penthouse at 15,000eb parks like High class for five), except the industrial ones,
+ * which have none. The Cargo Container costs the
  * same as Low class for one and holds the same, so it is that place (see CARGO_CONTAINER).
  */
 export const HQ_LISTINGS: HqLocation[] = [
-    listing('studio-apartment', 'Studio apartment', 25_000, 1_500, 2, "A private space in the heart of the city. Not much room, but it's yours.", ['Living/bedroom', 'Kitchenette', 'Bathroom', 'Utilities', 'Security']),
-    listing('two-bedroom-apartment', 'Two-bedroom apartment', 35_000, 2_500, 3, 'More space. More options. A solid choice for growing crews.', ['2 bedrooms', 'Living area', 'Kitchen', 'Bathroom', 'Security']),
-    listing('industrial-unit', 'Industrial unit', 50_000, 3_500, 4, 'Real space. Real work. No neighbours complaining.', ['Open floor space', 'Office', 'Bathroom', 'Storage', 'Loading door']),
-    listing('abandoned-motel', 'Abandoned motel', 75_000, 5_000, 5, 'Half the rooms are empty. The other half should be.', ['Reception area', 'Multiple rooms', "Manager's office", 'Laundry', 'Parking lot']),
-    listing('upscale-conapt', 'Upscale conapt', 85_000, 7_500, 4, "Better security. Better views. Because you're worth it.", ['Multiple rooms', 'Lounge', 'Kitchen', '2+ bathrooms', 'Enhanced security']),
-    listing('abandoned-factory', 'Abandoned factory', 100_000, 7_500, 5, 'Large. Flexible. Full of potential.', ['Factory floor', 'Offices', 'Storage', 'Loading bay', 'Rooftop/underground access']),
-    listing('luxury-penthouse', 'Luxury penthouse', 500_000, 15_000, 5, 'High above the chaos. Still in Night City.', ['Multiple bedrooms', 'Large lounge', 'Private garage', 'Medbay/workshop', 'Premium security']),
+    listing('studio-apartment', 'Studio apartment', 25_000, 1_500, 2, 0, "A private space in the heart of the city. Not much room, but it's yours.", ['Living/bedroom', 'Kitchenette', 'Bathroom', 'Utilities', 'Security']),
+    listing('two-bedroom-apartment', 'Two-bedroom apartment', 35_000, 2_500, 3, 0, 'More space. More options. A solid choice for growing crews.', ['2 bedrooms', 'Living area', 'Kitchen', 'Bathroom', 'Security']),
+    listing('industrial-unit', 'Industrial unit', 50_000, 3_500, 4, 0, 'Real space. Real work. No neighbours complaining.', ['Open floor space', 'Office', 'Bathroom', 'Storage', 'Loading door']),
+    listing('abandoned-motel', 'Abandoned motel', 75_000, 5_000, 5, 1, 'Half the rooms are empty. The other half should be.', ['Reception area', 'Multiple rooms', "Manager's office", 'Laundry', 'Parking lot']),
+    listing('upscale-conapt', 'Upscale conapt', 85_000, 7_500, 4, 2, "Better security. Better views. Because you're worth it.", ['Multiple rooms', 'Lounge', 'Kitchen', '2+ bathrooms', 'Enhanced security']),
+    listing('abandoned-factory', 'Abandoned factory', 100_000, 7_500, 5, 0, 'Large. Flexible. Full of potential.', ['Factory floor', 'Offices', 'Storage', 'Loading bay', 'Rooftop/underground access']),
+    listing('luxury-penthouse', 'Luxury Penthouse', 500_000, 15_000, 5, 5, 'High above the chaos. Still in Night City.', ['Multiple bedrooms', 'Large lounge', 'Private garage', 'Medbay/workshop', 'Premium security']),
 ];
 
 /** The listing's Cargo Container: the same price, rent and room as Low class for one, so merged into it. */
