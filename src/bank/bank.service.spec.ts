@@ -316,6 +316,7 @@ describe('BankService', () => {
             const stash = await open(a, 'a', 'Stash', 0);
             const theirs = await open(b, 'b', 'Main', 10);
             const crewAccountId = (await bank.forRunner(a, ids.a)).crews[0].accounts[0].id;
+            await hq.patchAccount(a, crewId, crewAccountId, { shown: true });
             const fund = { kind: 'crew' as const, id: crewAccountId };
             await money.move(a, ids.a, { from: { kind: 'account', id: main }, to: fund, amount: 700, note: 'Float' });
             assert.equal(await balanceOf(main), 300);
@@ -325,7 +326,7 @@ describe('BankService', () => {
             await money.move(b, ids.b, { from: { kind: 'account', id: theirs }, to: fund, amount: 1, note: '' });
             await money.move(a, ids.a, { from: fund, to: { kind: 'account', id: main }, amount: 1, note: '' });
 
-            await assert.rejects(money.move(b, ids.b, { from: fund, to: { kind: 'account', id: theirs }, amount: 10, note: '' }), /Founder rank takes money out/);
+            await assert.rejects(money.move(b, ids.b, { from: fund, to: { kind: 'account', id: theirs }, amount: 10, note: '' }), /Members can't take money out of Crew fund/);
             await assert.rejects(money.move(a, ids.a, { from: fund, to: { kind: 'account', id: stash }, amount: 701, note: '' }), /Crew fund has 700eb/);
             await money.move(a, ids.a, { from: fund, to: { kind: 'account', id: stash }, amount: 200, note: 'Wages' });
             assert.equal(await balanceOf(stash), 200);
@@ -703,8 +704,9 @@ describe('BankService', () => {
             const main = await open(a, 'a', 'Main', 0);
             const stash = await open(a, 'a', 'Stash', 0);
             const crewAccount = (await bank.forRunner(b, ids.b)).crews[0].accounts[0].id;
-            await assert.rejects(bank.setSplits(a, { runnerId: ids.a, splits: [{ to: { kind: 'crew', id: crewAccount }, percent: 10 }] }), /isn't an account of a crew a is in/);
+            await assert.rejects(bank.setSplits(a, { runnerId: ids.a, splits: [{ to: { kind: 'crew', id: crewAccount }, percent: 10 }] }), /isn't an account a can see in a crew they're in/);
             await crews.addMember(admin, crewId, ids.a);
+            await hq.patchAccount(b, crewId, crewAccount, { shown: true });
             await assert.rejects(bank.setSplits(a, { runnerId: ids.a, splits: [{ to: { kind: 'account', id: main }, percent: 10 }] }), /primary account gets what the shares leave/);
             await assert.rejects(bank.setSplits(b, { runnerId: ids.a, splits: [] }), /Forbidden/);
             const view = await bank.setSplits(a, {
@@ -747,7 +749,7 @@ describe('BankService', () => {
             await assert.rejects(hq.openAccount(b, crewId, { name: 'Mine', goal: null }), /Founder rank runs the HQ/);
             view = await hq.openAccount(a, crewId, { name: 'Rent', goal: 2000 });
             const [fund, rent] = view.accounts;
-            view = await hq.patchAccount(a, crewId, rent.id, { bills: true, name: 'Rent pot' });
+            view = await hq.patchAccount(a, crewId, rent.id, { bills: true, name: 'Rent pot', shown: true });
             assert.deepEqual(view.accounts.map((x) => [x.name, x.primary, x.bills, x.goal]), [['Crew fund', true, false, null], ['Rent pot', false, true, 2000]]);
 
             const mine = await open(b, 'b', 'Main', 3000);
@@ -761,7 +763,7 @@ describe('BankService', () => {
             await assert.rejects(hq.moveBetween(b, crewId, { from: rent.id, to: fund.id, amount: 1, note: '' }), /Founder rank runs the HQ/);
             view = await hq.moveBetween(a, crewId, { from: rent.id, to: fund.id, amount: 400, note: 'Float' });
             assert.deepEqual(view.accounts.map((x) => x.balance), [900, 600]);
-            await assert.rejects(hq.withdraw(b, crewId, { amount: 1, note: 'Mine', crewAccountId: fund.id }), /Founder rank runs the HQ/);
+            await assert.rejects(hq.withdraw(b, crewId, { amount: 1, note: 'Mine', crewAccountId: fund.id }), /Members take money out to one of their own runners/);
 
             await assert.rejects(hq.closeAccount(a, crewId, rent.id), /Rent pot has 600eb/);
             await hq.moveBetween(a, crewId, { from: rent.id, to: fund.id, amount: 600, note: '' });
@@ -783,7 +785,8 @@ describe('BankService', () => {
             await discounts.set(admin, { target: { kind: 'crew', id: crewId }, discount: { rent: 25, lifestyle: 0 } });
             const fund = (await rentHq.view(a, crewId, NOV)).accounts[0];
             const rent = (await rentHq.openAccount(a, crewId, { name: 'Rent', goal: null }, NOV)).accounts[1];
-            await rentHq.patchAccount(a, crewId, rent.id, { bills: true }, NOV);
+            await rentHq.patchAccount(a, crewId, rent.id, { bills: true, shown: true }, NOV);
+            await rentHq.patchAccount(a, crewId, fund.id, { shown: true }, NOV);
             const mine = await open(b, 'b', 'Main', 6000);
             await rentHq.donate(b, crewId, { runnerId: ids.b, amount: 5000, accountId: mine, crewAccountId: fund.id }, NOV);
             await rentHq.donate(b, crewId, { runnerId: ids.b, amount: 750, accountId: mine, crewAccountId: rent.id }, NOV);
@@ -800,6 +803,56 @@ describe('BankService', () => {
             assert.ok(after.rentPaid);
             // Out of the bills account only, though the other had plenty
             assert.deepEqual(after.accounts.map((x) => x.balance), [5000, 0]);
+        });
+
+        it("show members only shown accounts and their own rent share, which takes money in (tagged) and never out", async () => {
+            const crewId = await crewOf();
+            await hq.details(a, crewId, { name: '', location: '', description: '', living: 'custom', customRent: 1000, customBeds: 2, customParking: null, imageId: null });
+            const fund = (await hq.view(a, crewId)).accounts[0].id;
+            const rent = (await hq.openAccount(a, crewId, { name: 'Rent', goal: null })).accounts[1].id;
+            await hq.patchAccount(a, crewId, rent, { bills: true });
+            await hq.setRentShares(a, crewId, { shares: [{ runnerId: ids.a, mode: 'rest', value: null }, { runnerId: ids.b, mode: 'rest', value: null }] });
+            let theirs = (await bank.forRunner(b, ids.b)).crews[0];
+            assert.deepEqual([theirs.accounts, theirs.rentShare], [[], { crewAccountId: rent, balance: 0, due: 500 }]);
+            const mine = (await bank.forRunner(a, ids.a)).crews[0];
+            assert.deepEqual([mine.accounts.map((x) => x.name), mine.rentShare?.due], [['Crew fund', 'Rent'], 500]);
+
+            const main = await open(b, 'b', 'Main', 2000);
+            const share = { kind: 'share' as const, id: rent };
+            await money.move(b, ids.b, { from: { kind: 'account', id: main }, to: share, amount: 300, note: '' });
+            await assert.rejects(money.move(b, ids.b, { from: share, to: { kind: 'account', id: main }, amount: 1, note: '' }), /only goes into a rent share/);
+            await assert.rejects(money.move(c, ids.c, { from: { kind: 'account', id: await open(c, 'c') }, to: share, amount: 1, note: '' }), /Only Moxes's members pick/);
+            // Into the rent account itself counts as their share too
+            await money.move(b, ids.b, { from: { kind: 'account', id: main }, to: { kind: 'crew', id: rent }, amount: 100, note: '' });
+            theirs = (await bank.forRunner(b, ids.b)).crews[0];
+            assert.equal(theirs.rentShare?.balance, 400);
+            assert.deepEqual((await prisma.crewFundEntry.findMany({ where: { accountId: rent } })).map((e) => e.shareRunnerId), [ids.b, ids.b]);
+            // Their share's history, but not the rest of the hidden rent account's
+            await hq.donate(a, crewId, { runnerId: ids.a, amount: 50, crewAccountId: rent });
+            assert.deepEqual((await history(b, 'b', { crewAccountId: rent })).entries.map((e) => e.amount), [100, 300]);
+            await assert.rejects(history(b, 'b', { crewAccountId: fund }), /No such crew account/);
+        });
+
+        it('fill a rent share with gig pay up to its part of the rent, and keep pay meant for hidden accounts in the primary', async () => {
+            const crewId = await crewOf();
+            await hq.details(a, crewId, { name: '', location: '', description: '', living: 'custom', customRent: 1000, customBeds: 2, customParking: null, imageId: null });
+            const fund = (await hq.view(a, crewId)).accounts[0].id;
+            const rent = (await hq.openAccount(a, crewId, { name: 'Rent', goal: null })).accounts[1].id;
+            await hq.patchAccount(a, crewId, rent, { bills: true });
+            await hq.setRentShares(a, crewId, { shares: [{ runnerId: ids.b, mode: 'fixed', value: 400 }] });
+            const main = await open(b, 'b', 'Main', 0);
+            await assert.rejects(bank.setSplits(b, { runnerId: ids.b, splits: [{ to: { kind: 'crew', id: fund }, percent: 10 }] }), /isn't an account b can see/);
+            await hq.patchAccount(a, crewId, fund, { shown: true });
+            await bank.setSplits(b, { runnerId: ids.b, priority: [{ kind: 'crew', id: rent }], splits: [{ to: { kind: 'crew', id: fund }, percent: 10 }] });
+            const gig = (amount: number) => prisma.$transaction((tx) => bank.depositGig(tx, { id: ids.b, handle: 'b' }, amount, { kind: 'gig', note: 'Job' }));
+            await gig(1000);
+            // 400 to fill the share, 10% of the 600 left to the fund, the rest in the primary
+            assert.deepEqual([(await bank.forRunner(b, ids.b)).crews[0].rentShare?.balance, await bank.crewBalance(fund), await balanceOf(main)], [400, 60, 540]);
+            // Hidden again: its part stays in the primary, and the full share takes nothing
+            await hq.patchAccount(a, crewId, fund, { shown: false });
+            assert.deepEqual((await bank.forRunner(b, ids.b)).splits, []);
+            await gig(100);
+            assert.deepEqual([await bank.crewBalance(rent), await bank.crewBalance(fund), await balanceOf(main)], [400, 60, 640]);
         });
     });
 });

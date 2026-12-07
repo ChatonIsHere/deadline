@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import {
     buyInput,
@@ -25,6 +25,8 @@ import {
     type FundWithdrawInput,
     rentInput,
     type RentInput,
+    rentSharesInput,
+    type RentSharesInput,
     type VehicleInput,
 } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
@@ -88,6 +90,12 @@ export class HqController {
     @Patch('accounts/:accountId')
     patchAccount(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('accountId', ParseUUIDPipe) accountId: string, @Body(new ZodPipe(crewAccountPatch)) body: CrewAccountPatch) {
         return this.hq.patchAccount(user, id, accountId, body);
+    }
+
+    /** Founders: who covers what part of the HQ rent. */
+    @Put('rent-shares')
+    setRentShares(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(rentSharesInput)) body: RentSharesInput) {
+        return this.hq.setRentShares(user, id, body);
     }
 
     @Post('accounts/:accountId/close')

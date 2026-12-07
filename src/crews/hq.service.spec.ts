@@ -228,7 +228,8 @@ describe('HqService', () => {
             await assert.rejects(hq.payRent(a, crewId, { fromFund: true }, NOV), /already paid/);
             assert.equal((await hq.view(a, crewId, NOV)).fund.balance, 100);
             // Only founders take money out, and only what's there
-            await assert.rejects(hq.withdraw(b, crewId, { amount: 50, note: 'Ammo' }), /Only the/);
+            await assert.rejects(hq.withdraw(b, crewId, { amount: 50, note: 'Ammo' }), /Members take money out to one of their own runners/);
+            await assert.rejects(hq.withdraw(b, crewId, { amount: 50, note: 'Ammo', toRunnerId: ids.Bix }), /isn't one of the crew's open accounts/);
             await assert.rejects(hq.withdraw(a, crewId, { amount: 150, note: 'Ammo' }), /crew fund has 100eb/i);
             view = await hq.withdraw(a, crewId, { amount: 60, note: 'Ammo' }, NOV);
             assert.deepEqual([view.fund.balance, view.fund.entries[0].amount, view.fund.entries[0].note], [40, -60, 'Ammo']);
@@ -247,6 +248,153 @@ describe('HqService', () => {
                 dms.map((d) => d.title),
                 ['Rent paid // December', 'Rent due // January'],
             );
+        });
+    });
+
+    describe('rent shares, and what members see and take', () => {
+        const rent10k = { name: '', location: '', description: '', living: 'custom' as const, customRent: 10_000, customBeds: 4, customParking: null, imageId: null };
+        const rest = (runnerId: string) => ({ runnerId, mode: 'rest' as const, value: null });
+        const [c, d] = [person('c'), person('d')];
+
+        /** A crew of four (Ace founding) with a 10,000eb rent and a rent account apart from the primary. */
+        async function fourWithRent() {
+            await addRunner('c', 'Cy');
+            await addRunner('d', 'Dee');
+            await crews.addMember(admin, crewId, ids.Cy);
+            await crews.addMember(admin, crewId, ids.Dee);
+            await hq.details(a, crewId, rent10k, OCT);
+            const rent = (await hq.openAccount(a, crewId, { name: 'Rent', goal: null })).accounts[1];
+            await hq.patchAccount(a, crewId, rent.id, { bills: true });
+            return rent.id;
+        }
+
+        it('shows members only the accounts founders show them, with a weekly limit only while shown', async () => {
+            const fund = (await hq.view(a, crewId)).accounts[0];
+            const petty = (await hq.openAccount(a, crewId, { name: 'Petty cash', goal: null })).accounts[1];
+            await hq.donate(a, crewId, { runnerId: ids.Ace, amount: 100, crewAccountId: fund.id });
+            await hq.donate(a, crewId, { runnerId: ids.Ace, amount: 900, crewAccountId: petty.id });
+            // Everything starts hidden from members
+            let view = await hq.view(b, crewId);
+            assert.deepEqual([view.accounts, view.fund.balance, view.fund.entries], [[], 0, []]);
+            await assert.rejects(hq.donate(b, crewId, { runnerId: ids.Bix, amount: 10, crewAccountId: petty.id }), /isn't one of the crew's open accounts/);
+            await assert.rejects(hq.patchAccount(a, crewId, petty.id, { memberLimit: 300 }), /Show Petty cash to members first/);
+            await assert.rejects(hq.patchAccount(b, crewId, petty.id, { shown: true }), /Only the Founder rank/);
+            await hq.patchAccount(a, crewId, petty.id, { shown: true, memberLimit: 300 });
+            view = await hq.view(b, crewId);
+            assert.deepEqual(view.accounts.map((x) => [x.name, x.balance, x.memberLimit, x.memberLeft]), [['Petty cash', 900, 300, 300]]);
+            assert.deepEqual([view.fund.balance, view.fund.entries.map((e) => e.amount)], [900, [900]]);
+            // Founders see all of it, and no limit of their own
+            view = await hq.view(a, crewId);
+            assert.deepEqual(view.accounts.map((x) => [x.name, x.shown, x.memberLeft]), [['Crew fund', false, null], ['Petty cash', true, null]]);
+            assert.equal(view.fund.balance, 1000);
+            // Hiding it takes the limit off
+            view = await hq.patchAccount(a, crewId, petty.id, { shown: false });
+            assert.deepEqual(view.accounts.map((x) => [x.shown, x.memberLimit]), [[false, null], [false, null]]);
+        });
+
+        it("lets members take out up to the week's limit, as their own runners, from shown accounts only", async () => {
+            const fund = (await hq.view(a, crewId)).accounts[0];
+            await hq.donate(a, crewId, { runnerId: ids.Ace, amount: 1000 });
+            await assert.rejects(hq.withdraw(b, crewId, { amount: 50, note: 'Ammo', toRunnerId: ids.Bix }), /isn't one of the crew's open accounts/);
+            await hq.patchAccount(a, crewId, fund.id, { shown: true });
+            await assert.rejects(hq.withdraw(b, crewId, { amount: 50, note: 'Ammo', toRunnerId: ids.Bix }), /Members can't take money out of Crew fund/);
+            await hq.patchAccount(a, crewId, fund.id, { memberLimit: 300 });
+            await assert.rejects(hq.withdraw(b, crewId, { amount: 50, note: 'Ammo', toRunnerId: ids.Ace }), /their own runners/);
+            let view = await hq.withdraw(b, crewId, { amount: 200, note: 'Ammo', toRunnerId: ids.Bix });
+            assert.deepEqual([view.accounts[0].balance, view.accounts[0].memberLeft, view.fund.entries[0].by], [800, 100, 'Bix']);
+            await assert.rejects(hq.withdraw(b, crewId, { amount: 150, note: 'Ammo', toRunnerId: ids.Bix }), /You can take out 100eb more this week/);
+            await hq.withdraw(b, crewId, { amount: 100, note: 'Ammo', toRunnerId: ids.Bix });
+            await assert.rejects(hq.withdraw(b, crewId, { amount: 1, note: 'Ammo', toRunnerId: ids.Bix }), /taken out this week's 300eb from Crew fund/);
+            // Founders take what they like
+            await hq.withdraw(a, crewId, { amount: 400, note: 'Rent' });
+            // A week on, the limit's back
+            await prisma.crewFundEntry.updateMany({ where: { amount: { lt: 0 } }, data: { createdAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000) } });
+            view = await hq.view(b, crewId);
+            assert.deepEqual([view.accounts[0].balance, view.accounts[0].memberLeft], [300, 300]);
+            await hq.withdraw(b, crewId, { amount: 300, note: 'Ammo', toRunnerId: ids.Bix });
+        });
+
+        it('are set by founders, for crew members, within the rent, on a rent account that is not the primary', async () => {
+            await hq.details(a, crewId, rent10k, OCT);
+            await assert.rejects(hq.setRentShares(a, crewId, { shares: [rest(ids.Ace)] }), /Make an account the rent one \(not the primary\) first/);
+            const rent = (await hq.openAccount(a, crewId, { name: 'Rent', goal: null })).accounts[1];
+            await hq.patchAccount(a, crewId, rent.id, { bills: true });
+            await assert.rejects(hq.setRentShares(b, crewId, { shares: [rest(ids.Bix)] }), /Only the Founder rank/);
+            await addRunner('c', 'Cy');
+            await assert.rejects(hq.setRentShares(a, crewId, { shares: [rest(ids.Cy)] }), /Only runners in the crew/);
+            await assert.rejects(hq.setRentShares(a, crewId, { shares: [rest(ids.Ace), rest(ids.Ace)] }), /one share/);
+            await assert.rejects(hq.setRentShares(a, crewId, { shares: [{ runnerId: ids.Ace, mode: 'fixed', value: 8000 }, { runnerId: ids.Bix, mode: 'percent', value: 30 }] }), /11,000eb, more than the 10,000eb rent/);
+            const view = await hq.setRentShares(a, crewId, { shares: [{ runnerId: ids.Ace, mode: 'fixed', value: 6000 }, rest(ids.Bix)] });
+            assert.deepEqual(view.shares.map((s) => [s.runner.handle, s.mode, s.value, s.due, s.balance]), [['Ace', 'fixed', 6000, 6000, 0], ['Bix', 'rest', null, 4000, 0]]);
+            // Members see their own
+            assert.deepEqual((await hq.view(b, crewId)).shares.map((s) => [s.runner.handle, s.due]), [['Bix', 4000]]);
+            // An empty list takes them off
+            assert.deepEqual((await hq.setRentShares(a, crewId, { shares: [] })).shares, []);
+        });
+
+        it("charges each share its part of the rent, carrying credit over and showing what's owed", async () => {
+            const rent = await fourWithRent();
+            await hq.donate(a, crewId, { runnerId: ids.Ace, amount: 700, crewAccountId: rent });
+            await hq.setRentShares(a, crewId, { shares: [rest(ids.Ace), rest(ids.Bix), rest(ids.Cy), rest(ids.Dee)] });
+            // Money put in before shares stays unassigned; a runner with a share pays into it, even into a hidden rent account
+            await hq.donate(a, crewId, { runnerId: ids.Ace, amount: 3000, crewAccountId: rent });
+            await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 3000, crewAccountId: rent });
+            await hq.donate(c, crewId, { runnerId: ids.Cy, amount: 2500, crewAccountId: rent });
+            await hq.donate(d, crewId, { runnerId: ids.Dee, amount: 1500, crewAccountId: rent });
+            let view = await hq.view(a, crewId, NOV);
+            assert.deepEqual(view.shares.map((s) => [s.runner.handle, s.due, s.balance]), [['Ace', 2500, 3000], ['Bix', 2500, 3000], ['Cy', 2500, 2500], ['Dee', 2500, 1500]]);
+            assert.equal(view.unassigned, 700);
+            view = await hq.payRent(a, crewId, { fromFund: true }, NOV);
+            assert.deepEqual(view.shares.map((s) => [s.runner.handle, s.balance]), [['Ace', 500], ['Bix', 500], ['Cy', 0], ['Dee', -1000]]);
+            assert.deepEqual([view.unassigned, view.accounts[1].balance], [700, 700]);
+            assert.deepEqual(view.fund.entries.slice(0, 4).map((e) => [e.amount, e.note]).sort(), [
+                [-2500, "Rent, November (Ace's share)"],
+                [-2500, "Rent, November (Bix's share)"],
+                [-2500, "Rent, November (Cy's share)"],
+                [-2500, "Rent, November (Dee's share)"],
+            ]);
+            // Bix sees only theirs, and none of the unassigned money
+            view = await hq.view(b, crewId, NOV);
+            assert.deepEqual([view.shares.map((s) => [s.runner.handle, s.balance]), view.unassigned, view.accounts.length], [[['Bix', 500]], 0, 0]);
+        });
+
+        it('takes rent the shares leave out of the unassigned money, and the pot must cover all of it', async () => {
+            const rent = await fourWithRent();
+            await hq.setRentShares(a, crewId, { shares: [{ runnerId: ids.Ace, mode: 'percent', value: 50 }] });
+            await hq.donate(a, crewId, { runnerId: ids.Ace, amount: 5000, crewAccountId: rent });
+            await assert.rejects(hq.payRent(a, crewId, { fromFund: true }, NOV), /Rent has 5,000eb. The rent is 10,000eb/);
+            await prisma.crewFundEntry.create({ data: { crewId, accountId: rent, amount: 6000, byName: 'admin' } });
+            const view = await hq.payRent(a, crewId, { fromFund: true }, NOV);
+            assert.deepEqual([view.shares.map((s) => s.balance), view.unassigned], [[0], 1000]);
+        });
+
+        it("lets founders take money out of a chosen share or the unassigned money, never below nothing", async () => {
+            const rent = await fourWithRent();
+            const fund = (await hq.view(a, crewId)).accounts[0].id;
+            await hq.setRentShares(a, crewId, { shares: [rest(ids.Ace), rest(ids.Bix)] });
+            await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 300, crewAccountId: rent });
+            await prisma.crewFundEntry.create({ data: { crewId, accountId: rent, amount: 200, byName: 'admin' } });
+            await assert.rejects(hq.withdraw(a, crewId, { amount: 301, note: 'Oops', crewAccountId: rent, shareRunnerId: ids.Bix }), /Bix's share has 300eb/);
+            await assert.rejects(hq.withdraw(a, crewId, { amount: 1, note: 'Oops', crewAccountId: rent, shareRunnerId: ids.Ace }), /Ace's share has 0eb/);
+            await assert.rejects(hq.withdraw(a, crewId, { amount: 201, note: 'Oops', crewAccountId: rent }), /Rent has 200eb that's no one's share/);
+            await assert.rejects(hq.withdraw(a, crewId, { amount: 1, note: 'Oops', crewAccountId: rent, shareRunnerId: ids.Cy }), /doesn't have a share/);
+            await assert.rejects(hq.withdraw(a, crewId, { amount: 1, note: 'Oops', crewAccountId: fund, shareRunnerId: ids.Bix }), /no rent shares/);
+            let view = await hq.withdraw(a, crewId, { amount: 100, note: 'Refund', crewAccountId: rent, shareRunnerId: ids.Bix, toRunnerId: ids.Bix });
+            assert.deepEqual([view.shares.map((s) => s.balance), view.unassigned], [[0, 200], 200]);
+            view = await hq.moveBetween(a, crewId, { from: rent, to: fund, amount: 150, note: '', shareRunnerId: ids.Bix });
+            assert.deepEqual([view.shares.map((s) => s.balance), view.unassigned, view.accounts[0].balance], [[0, 50], 200, 150]);
+            // Money moved in by founders is no one's
+            view = await hq.moveBetween(a, crewId, { from: fund, to: rent, amount: 150, note: '' });
+            assert.deepEqual([view.shares.map((s) => s.balance), view.unassigned], [[0, 50], 350]);
+        });
+
+        it("leaves a share's money unassigned when its runner leaves the crew", async () => {
+            const rent = await fourWithRent();
+            await hq.setRentShares(a, crewId, { shares: [rest(ids.Ace), rest(ids.Bix)] });
+            await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 1200, crewAccountId: rent });
+            await crews.removeMember(b, crewId, ids.Bix);
+            const view = await hq.view(a, crewId, NOV);
+            assert.deepEqual([view.shares.map((s) => [s.runner.handle, s.due]), view.unassigned], [[['Ace', 10_000]], 1200]);
         });
     });
 

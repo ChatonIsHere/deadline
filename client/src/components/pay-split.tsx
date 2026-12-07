@@ -27,6 +27,26 @@ export interface CrewEnd extends CrewAccountView {
 export const crewEnds = (bank: RunnerBankView): CrewEnd[] =>
     bank.crews.flatMap((c) => c.accounts.map((a) => ({ ...a, crewId: c.crewId, crew: c.name, slug: c.slug, founder: c.founder }))).map((a, i) => ({ ...a, colour: i % ACCOUNT_COLOURS.length }));
 
+/** A runner's share of a crew's HQ rent: money that sits in the crew's rent account but counts as theirs. Paid into, never out of. */
+export interface ShareEnd {
+    /** The crew's rent account */
+    crewAccountId: string;
+    crewId: string;
+    crew: string;
+    slug: string;
+    balance: number;
+    /** Their part of this month's rent: the share's goal */
+    due: number;
+    /** The rent account's colour if they see it, else the next free one */
+    colour: number;
+}
+export const shareEnds = (bank: RunnerBankView): ShareEnd[] => {
+    const crews = crewEnds(bank);
+    return bank.crews
+        .flatMap((c) => (c.rentShare ? [{ ...c.rentShare, crewId: c.crewId, crew: c.name, slug: c.slug }] : []))
+        .map((s, i) => ({ ...s, colour: crews.find((f) => f.id === s.crewAccountId)?.colour ?? (crews.length + i) % ACCOUNT_COLOURS.length }));
+};
+
 /** The fill for an account's colour: solid for the runner's own, striped for a crew's. */
 export function colourFill(colour: number, crew = false): CSSProperties {
     const c = ACCOUNT_COLOURS[colour % ACCOUNT_COLOURS.length];
@@ -59,6 +79,11 @@ function placesOf(bank: RunnerBankView): Map<string, Place> {
     return new Map([
         ...own.map((a): [string, Place] => [`account:${a.id}`, { key: `account:${a.id}`, name: a.name, colour: a.colour, crew: false, goal: a.goal, room: room(a) }]),
         ...crewEnds(bank).map((f): [string, Place] => [`crew:${f.id}`, { key: `crew:${f.id}`, name: `${f.crew}: ${f.name}`, colour: f.colour, crew: true, goal: f.goal, room: room(f) }]),
+        // A rent share is split to as its rent account (the server tags what goes in as theirs), filling up to their part of the rent
+        ...shareEnds(bank).map((s): [string, Place] => [
+            `crew:${s.crewAccountId}`,
+            { key: `crew:${s.crewAccountId}`, name: `${s.crew}: Rent share`, colour: s.colour, crew: true, goal: s.due, room: Math.max(0, s.due - s.balance) },
+        ]),
     ]);
 }
 

@@ -135,7 +135,7 @@ export function Crew() {
                     <CrewHistory crew={crew} hq={hq} className="order-3 lg:order-2" />
                     <div className="order-2 space-y-5 lg:order-3">
                         <CrewMoneyCard crew={crew} hq={hq} />
-                        <RentCard hq={hq} />
+                        <RentCard crew={crew} hq={hq} />
                     </div>
                 </div>
             ) : tab === 'improvements' ? (

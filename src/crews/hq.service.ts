@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import { Cron } from '@nestjs/schedule';
 import type { Prisma } from '@prisma/client';
 import { Client } from 'discord.js';
-import { BankService } from '../bank/bank.service';
+import { BankService, type RentShareState } from '../bank/bank.service';
 import { ChatsService } from '../chats/chats.service';
 import { config } from '../config';
 import { rentDueMessage, rentFromFundMessage } from '../discord/crew-messages';
@@ -41,11 +41,12 @@ import {
     whoFor,
 } from '../shared/hq';
 import { canKeepInventory, canManageCrew, canSeeInventory, isFounderRank } from '../shared/permissions';
-import { type BuyInput, type ChatMoneyView, type CrewAccountPatch, type CrewAccountView, type CrewHqView, type CrewMoveInput, type CrewView, type FundInput, type FundWithdrawInput, type HqDetailsInput, type ImprovementInput, MAX_CREW_ACCOUNTS, type Me, type RentInput, type RunnerHqPerks, type VehicleInput } from '../shared/schemas';
+import { type BuyInput, type ChatMoneyView, type CrewAccountPatch, type CrewAccountView, type CrewHqView, type CrewMoveInput, type CrewView, type FundInput, type FundWithdrawInput, type HqDetailsInput, type ImprovementInput, MAX_CREW_ACCOUNTS, type Me, type CrewRentShareView, type RentInput, type RentSharesInput, type RunnerHqPerks, type VehicleInput } from '../shared/schemas';
 import { DiscountsService } from '../settings/discounts.service';
 import { NIGHT_CITY_TZ } from '../shared/time';
 import { VEHICLE_TYPES, type VehicleType, vehicleStats } from '../shared/vehicles';
 import { CrewsService, hqRent } from './crews.service';
+import { rentSharesProblem, shareDues } from './rent-shares';
 
 /** The Garage's groundcar, with its book stats. */
 const { name: _, ...garageStats } = vehicleStats('Compact Groundcar')!;
@@ -67,6 +68,9 @@ type HqRow = Prisma.CrewGetPayload<{ include: typeof HQ_INCLUDE }> & { accounts:
 
 /** The Night City month, which crew rent runs on. */
 export const rentMonth = (now = Date.now()) => periodAt(now, NIGHT_CITY_TZ);
+
+const fundEntry = (e: { id: string; amount: number; note: string | null; byName: string | null; account: { name: string }; createdAt: Date }) => ({ id: e.id, amount: e.amount, note: e.note, by: e.byName, account: e.account.name, at: e.createdAt.getTime() });
+const shareView = (s: RentShareState['shares'][number]): CrewRentShareView => ({ runner: toCard(s.runner), mode: s.mode, value: s.value, due: s.due, balance: s.balance });
 
 const rolesOf = (r: { role: string; extraRoles: Prisma.JsonValue }) => [r.role, ...stringList(r.extraRoles)];
 const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
@@ -97,7 +101,7 @@ export class HqService {
     async view(user: Me, crewId: string, now = Date.now()): Promise<CrewHqView> {
         const crew = await this.crews.get(crewId);
         if (!canSeeInventory(user, crew)) throw new ForbiddenException("Only the crew can see inside its HQ.");
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     /** Name, place, description and picture. Founders and admins. */
@@ -124,7 +128,7 @@ export class HqService {
         const rentFrom = !rentNow ? null : rentBefore ? before.rentFrom : nextPeriod(rentMonth(now));
         await this.prisma.crew.update({ where: { id: crewId }, data: { ...data, rentFrom, ...(rentNow && !before.rentRemindedFor && { rentRemindedFor: rentMonth(now) }) } });
         await this.library.refreshUsage([input.imageId, before.hqImageId]);
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     /**
@@ -168,7 +172,7 @@ export class HqService {
         const after = await this.row(crewId);
         const upgrades = after.improvements.find((i) => i.key === key)!.upgrades;
         this.post(user, crewId, `🏗️ HQ: ${upgrades ? `Upgraded the ${rule.name}${upgrades > 1 ? ` (${upgrades})` : ''}` : `Bought the ${rule.name}`}. −${HQ_COST} HQ IP, ${left} left.`);
-        return this.toView(after, now);
+        return this.show(user, crewId, now, after);
     }
 
     /** A picture, the note (Workstation's Team Member, Morale Boost's own tenth), or an upgraded Workstation lost or restored. */
@@ -181,7 +185,7 @@ export class HqService {
         await this.prisma.crewImprovement.update({ where: { crewId_key: { crewId, key } }, data: { imageId: input.imageId, note: input.note, lost: input.lost } });
         if (input.imageId !== undefined) await this.library.refreshUsage([input.imageId, have.imageId]);
         if (input.lost !== undefined && input.lost !== have.lost) this.post(user, crewId, input.lost ? '🏗️ HQ: The Workstation is lost. Nothing else can be bought until it is restored.' : '🏗️ HQ: The Workstation is restored.');
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     /** The groundcar Destroyed Beyond Repair: the Garage and its Upgrade go with it, and nothing is refunded. */
@@ -193,7 +197,7 @@ export class HqService {
         await this.prisma.$transaction([this.prisma.crewVehicle.deleteMany({ where: { crewId, garage: true } }), this.prisma.crewImprovement.delete({ where: { crewId_key: { crewId, key: 'garage' } } })]);
         await this.library.refreshUsage([garage.imageId, ...photos]);
         this.post(user, crewId, "🏗️ HQ: The Garage's groundcar was destroyed beyond repair, and the Garage with it.");
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     /**
@@ -236,7 +240,7 @@ export class HqService {
             if ((err as { code?: string }).code === 'P2002') throw new ConflictException(paid);
             throw err;
         }
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     // The crew's accounts: any member puts money in; founders take it out and run them. Rent comes out of the bills one.
@@ -248,36 +252,47 @@ export class HqService {
         if (!runner) throw new ForbiddenException(`Only ${crew.name}'s members put money in its accounts, as one of their runners in the crew.`);
         const account = await this.bank.payingFrom(user, runner.id, input.accountId);
         const into = await this.bank.crewAccount(this.prisma, crewId, input.crewAccountId);
+        const shareRunnerId = await this.into(user, crew, into, runner.id, !!input.crewAccountId, false);
         await this.prisma.$transaction(async (tx) => {
             if (account) await this.bank.debit(tx, account.id, input.amount, { kind: 'crewDonation', note: `Into ${crew.name}'s ${into.name}`, runnerId: runner.id, byName: runner.handle, byUserId: user.id, crewId });
-            await this.bank.creditCrew(tx, into, input.amount, { runnerId: runner.id, byName: runner.handle, byUserId: user.id });
+            await this.bank.creditCrew(tx, into, input.amount, { runnerId: runner.id, byName: runner.handle, byUserId: user.id, shareRunnerId });
         });
         await this.bank.tellCrews([crewId], account ? await this.holdersOf(account.id) : []);
         const balance = await this.bank.crewBalance(into.id);
         this.post(user, crewId, '', runner.id, { amount: input.amount, from: null, to: into.name, note: '', balance: { account: into.name, amount: balance } });
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     /**
      * A founder takes money out of one of the crew's accounts (its primary unless they pick),
-     * saying what for. Only what's in it. Given to one of the crew's runners, it goes into their
-     * primary account when they bank.
+     * saying what for. Only what's in it, and out of the rent account while it has shares, out of
+     * the share picked (or the unassigned money). Given to one of the crew's runners, it goes into
+     * their primary account when they bank. A member takes money out to one of their own runners,
+     * from an account shown to them with a weekly limit, up to what's left of it this week.
      */
     async withdraw(user: Me, crewId: string, input: FundWithdrawInput, now = Date.now()): Promise<CrewHqView> {
-        const crew = await this.found(user, crewId);
+        const crew = await this.crews.get(crewId);
+        const founder = canManageCrew(user, crew);
+        if (!canSeeInventory(user, crew)) throw new ForbiddenException(`Only the ${crew.ranks[0]} rank runs the HQ.`);
         const to = input.toRunnerId ? crew.members.find((m) => m.id === input.toRunnerId) : null;
         if (input.toRunnerId && !to) throw new BadRequestException("That runner isn't in the crew.");
+        if (!founder && (!to || to.ownerId !== user.id)) throw new ForbiddenException('Members take money out to one of their own runners in the crew.');
+        if (!founder && to!.status !== 'active') throw new BadRequestException(`${to!.handle} is ${to!.status}.`);
         const from = await this.bank.crewAccount(this.prisma, crewId, input.crewAccountId);
         const { left, banked } = await this.prisma.$transaction(async (tx) => {
             const note = to ? `${input.note} (to ${to.handle})` : input.note;
-            const left = await this.bank.debitCrew(tx, from, input.amount, { note, byUserId: user.id, byName: user.name });
+            // A member out of the rent account takes their own runner's share, if they have one
+            const pick = founder ? (input.shareRunnerId ?? null) : (await this.bank.shareIn(tx, from.id, to!.id)) ? to!.id : null;
+            const shareRunnerId = await this.outOfShare(tx, from, input.amount, pick);
+            if (!founder) await this.memberTake(tx, user, from, input.amount);
+            const left = await this.bank.debitCrew(tx, from, input.amount, { note, byUserId: user.id, byName: founder ? user.name : to!.handle, runnerId: founder ? null : to!.id, shareRunnerId });
             const banked = to ? await this.bank.depositPrimary(tx, to.id, input.amount, { kind: 'crewWithdrawal', note: `From ${crew.name}'s ${from.name}: ${input.note}`, byName: user.name, byUserId: user.id, crewId }) : null;
             return { left, banked };
         });
         await this.bank.tellCrews([crewId], banked ? await this.holdersOf(banked.id) : []);
         if (to && banked) this.bank.told(to, input.amount, banked.name, `${crew.name}'s ${from.name}`, input.note, user.id);
-        this.post(user, crewId, '', undefined, { amount: input.amount, from: from.name, to: to?.handle ?? null, note: input.note, balance: { account: from.name, amount: left } });
-        return this.toView(await this.row(crewId), now);
+        this.post(user, crewId, '', founder ? undefined : to!.id, { amount: input.amount, from: from.name, to: to?.handle ?? null, note: input.note, balance: { account: from.name, amount: left } });
+        return this.show(user, crewId, now);
     }
 
     /**
@@ -285,7 +300,7 @@ export class HqService {
      * reference the crew keeps: into the account picked, or the crew's primary. Members and
      * outsiders alike (paying a crew for a job); only members pick which account.
      */
-    async payIn(user: Me, crewId: string, input: { runnerId: string; accountId: string; amount: number; note: string; crewAccountId?: string | null }): Promise<void> {
+    async payIn(user: Me, crewId: string, input: { runnerId: string; accountId: string; amount: number; note: string; crewAccountId?: string | null; share?: boolean }): Promise<void> {
         const crew = await this.crews.get(crewId);
         const runner = await this.prisma.runner.findUnique({ where: { id: input.runnerId } });
         if (!runner || (!user.isAdmin && runner.ownerId !== user.id)) throw new ForbiddenException();
@@ -294,10 +309,11 @@ export class HqService {
         if (input.crewAccountId && !member) throw new ForbiddenException(`Only ${crew.name}'s members pick which of its accounts money goes into.`);
         const account = (await this.bank.payingFrom(user, runner.id, input.accountId))!;
         const into = await this.bank.crewAccount(this.prisma, crewId, input.crewAccountId);
+        const shareRunnerId = await this.into(user, crew, into, runner.id, !!input.crewAccountId, !!input.share);
         const ref = input.note ? `: ${input.note}` : '';
         await this.prisma.$transaction(async (tx) => {
             await this.bank.debit(tx, account.id, input.amount, { kind: 'crewDonation', note: `Into ${crew.name}'s ${into.name}${ref}`, runnerId: runner.id, byName: runner.handle, byUserId: user.id, crewId });
-            await this.bank.creditCrew(tx, into, input.amount, { note: input.note || null, runnerId: runner.id, byName: runner.handle, byUserId: user.id });
+            await this.bank.creditCrew(tx, into, input.amount, { note: input.note || null, runnerId: runner.id, byName: runner.handle, byUserId: user.id, shareRunnerId });
         });
         await this.bank.tellCrews([crewId], await this.holdersOf(account.id));
         const balance = await this.bank.crewBalance(into.id);
@@ -306,18 +322,24 @@ export class HqService {
 
     /**
      * A founder's runner moves money out of one of the crew's accounts into one of its own, from
-     * its bank page. Only what's in it.
+     * its bank page. Only what's in it (out of the rent account while it has shares, only the
+     * unassigned money: founders pick a share in the HQ). A member's runner the same, out of an
+     * account shown to them with a weekly limit, up to what's left of it this week.
      */
     async payOut(user: Me, crewAccountId: string, input: { runnerId: string; accountId: string; amount: number; note: string }): Promise<void> {
         const from = await this.prisma.crewAccount.findFirst({ where: { id: crewAccountId, closedAt: null } });
         if (!from) throw new NotFoundException('No such crew account.');
         const crew = await this.crews.get(from.crewId);
         const runner = crew.members.find((m) => m.id === input.runnerId);
-        if (!runner || !isFounderRank(crew, runner.rank) || (!user.isAdmin && runner.ownerId !== user.id)) throw new ForbiddenException(`Only ${crew.name}'s ${crew.ranks[0]} rank takes money out of its accounts.`);
+        if (!runner || (!user.isAdmin && runner.ownerId !== user.id)) throw new ForbiddenException(`Only ${crew.name}'s members take money out of its accounts.`);
+        const founder = user.isAdmin || isFounderRank(crew, runner.rank);
         const account = (await this.bank.payingFrom(user, runner.id, input.accountId))!;
         const ref = input.note ? `: ${input.note}` : '';
         const left = await this.prisma.$transaction(async (tx) => {
-            const left = await this.bank.debitCrew(tx, from, input.amount, { note: `${input.note || 'Transfer'} (to ${runner.handle})`, runnerId: runner.id, byName: runner.handle, byUserId: user.id });
+            const pick = !founder && (await this.bank.shareIn(tx, from.id, runner.id)) ? runner.id : null;
+            const shareRunnerId = await this.outOfShare(tx, from, input.amount, pick);
+            if (!founder) await this.memberTake(tx, user, from, input.amount);
+            const left = await this.bank.debitCrew(tx, from, input.amount, { note: `${input.note || 'Transfer'} (to ${runner.handle})`, runnerId: runner.id, byName: runner.handle, byUserId: user.id, shareRunnerId });
             await tx.bankEntry.create({ data: { accountId: account.id, amount: input.amount, kind: 'crewWithdrawal', note: `From ${crew.name}'s ${from.name}${ref}`, runnerId: runner.id, byName: runner.handle, byUserId: user.id, crewId: crew.id } });
             return left;
         });
@@ -333,11 +355,12 @@ export class HqService {
         const to = await this.bank.crewAccount(this.prisma, crewId, input.to);
         const ref = input.note ? `: ${input.note}` : '';
         await this.prisma.$transaction(async (tx) => {
-            await this.bank.debitCrew(tx, from, input.amount, { note: `To ${to.name}${ref}`, byUserId: user.id, byName: user.name });
+            const shareRunnerId = await this.outOfShare(tx, from, input.amount, input.shareRunnerId ?? null);
+            await this.bank.debitCrew(tx, from, input.amount, { note: `To ${to.name}${ref}`, byUserId: user.id, byName: user.name, shareRunnerId });
             await this.bank.creditCrew(tx, to, input.amount, { note: `From ${from.name}${ref}`, byUserId: user.id, byName: user.name });
         });
         await this.bank.tellCrews([crewId]);
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     /** A founder opens another account for the crew, empty. */
@@ -350,24 +373,39 @@ export class HqService {
             await tx.crewAccount.create({ data: { crewId, name: input.name, goal: input.goal, primary: !open, bills: !open } });
         });
         await this.bank.tellCrews([crewId]);
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
-    /** A founder renames one of the crew's accounts, sets what it's saving up to, or makes it the primary (money sent to the crew) or bills (HQ rent) one. */
+    /**
+     * A founder renames one of the crew's accounts, sets what it's saving up to, makes it the
+     * primary (money sent to the crew) or bills (HQ rent) one, shows it to members or hides it, or
+     * sets what each member may take out of it a week (only while it's shown: hiding it takes the
+     * limit off).
+     */
     async patchAccount(user: Me, crewId: string, accountId: string, input: CrewAccountPatch, now = Date.now()): Promise<CrewHqView> {
         await this.found(user, crewId);
         const account = await this.bank.crewAccount(this.prisma, crewId, accountId);
+        const shown = input.shown ?? account.shown;
+        if (input.memberLimit != null && !shown) throw new BadRequestException(`Show ${account.name} to members first: the limit is what they can take out of it.`);
+        const limit = input.shown === false ? { memberLimit: null } : input.memberLimit !== undefined ? { memberLimit: input.memberLimit } : {};
         await this.prisma.$transaction(async (tx) => {
             await this.lock(tx, crewId);
             if (input.primary) await tx.crewAccount.updateMany({ where: { crewId, primary: true }, data: { primary: false } });
             if (input.bills) await tx.crewAccount.updateMany({ where: { crewId, bills: true }, data: { bills: false } });
             await tx.crewAccount.update({
                 where: { id: account.id },
-                data: { ...(input.name !== undefined && { name: input.name }), ...(input.goal !== undefined && { goal: input.goal }), ...(input.primary && { primary: true }), ...(input.bills && { bills: true }) },
+                data: {
+                    ...(input.name !== undefined && { name: input.name }),
+                    ...(input.goal !== undefined && { goal: input.goal }),
+                    ...(input.primary && { primary: true }),
+                    ...(input.bills && { bills: true }),
+                    ...(input.shown !== undefined && { shown: input.shown }),
+                    ...limit,
+                },
             });
         });
         await this.bank.tellCrews([crewId]);
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     /**
@@ -392,7 +430,7 @@ export class HqService {
             if (!others.some((o) => o.bills)) await tx.crewAccount.update({ where: { id: others[0].id }, data: { bills: true } });
         });
         await this.bank.tellCrews([crewId]);
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     /** The players of an account's holders, to tell their bank pages. */
@@ -407,8 +445,10 @@ export class HqService {
 
     /**
      * Pays a month's rent out of one of the crew's accounts (its bills one unless picked), if it
-     * covers it: the payment and the money out together. `left` is what's left in it, or null if
-     * it's short. Throws P2002 if the month's already paid.
+     * covers it: the payment and the money out together. Out of the rent account while it has
+     * shares, each share's part comes out of that share (which can go below nothing: they owe)
+     * and the rest out of the unassigned money. `left` is what's left in it, or null if it's
+     * short. Throws P2002 if the month's already paid.
      */
     private async rentFromAccount(crewId: string, picked: string | null, due: number, period: string, by: { userId: string | null; name: string | null }) {
         return this.prisma.$transaction(async (tx) => {
@@ -419,7 +459,17 @@ export class HqService {
             // Nobody at the month start: the account paid it
             const byName = by.name ?? account.name;
             await tx.crewRentPayment.create({ data: { crewId, period, amount: due, byUserId: by.userId, byName } });
-            await this.bank.creditCrew(tx, account, -due, { note: `Rent, ${periodName(period)}`, byUserId: by.userId, byName });
+            const note = `Rent, ${periodName(period)}`;
+            const shares = (await this.bank.hasShares(tx, account)) ? ((await this.bank.rentShares([crewId], tx)).get(crewId)?.shares ?? []) : [];
+            const parts = shareDues(due, shares.map((s) => ({ runnerId: s.runner.id, mode: s.mode, value: s.value })));
+            let rest = due;
+            for (const s of shares) {
+                const part = parts.get(s.runner.id) ?? 0;
+                if (part <= 0) continue;
+                await this.bank.creditCrew(tx, account, -part, { note: `${note} (${s.runner.handle}'s share)`, byUserId: by.userId, byName, shareRunnerId: s.runner.id });
+                rest -= part;
+            }
+            if (rest > 0) await this.bank.creditCrew(tx, account, -rest, { note, byUserId: by.userId, byName });
             return { account, left: balance - due, balance };
         });
     }
@@ -433,7 +483,7 @@ export class HqService {
         const cost = installCost(place);
         await this.prisma.crewHome.create({ data: { crewId, living, paid: cost, byName: user.name } });
         this.post(user, crewId, `🏗️ HQ: Installed crew accommodation, ${place.label}, for ${eb(cost)}. Crew members can claim it under Living on their runner's downtime page.`);
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     /** Moves accommodation up to a better place, paying the difference in price (no discount this time). */
@@ -448,7 +498,7 @@ export class HqService {
         const cost = upgradeCost(from, to);
         await this.prisma.crewHome.update({ where: { id: homeId }, data: { living, paid: home.paid + cost } });
         this.post(user, crewId, `🏗️ HQ: Upgraded crew accommodation from ${from.label} to ${to.label} for ${eb(cost)}.`);
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     /** Takes accommodation out. Whoever lived there has nowhere set until they pick again. */
@@ -457,7 +507,7 @@ export class HqService {
         const home = await this.prisma.crewHome.findFirst({ where: { id: homeId, crewId } });
         if (!home) throw new NotFoundException("That accommodation isn't in the HQ.");
         await this.prisma.$transaction([this.prisma.runner.updateMany({ where: { crewHomeId: homeId }, data: { crewHomeId: null, living: null } }), this.prisma.crewHome.delete({ where: { id: homeId } })]);
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     // Vehicles. The inventory's keepers look after them.
@@ -468,7 +518,7 @@ export class HqService {
         await this.checkPhotos(photoIds, []);
         await this.prisma.crewVehicle.create({ data: { crewId, ...fields, byName: user.name, photos: { create: photoRows(photoIds) } } });
         await this.library.refreshUsage(photoIds);
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     /** The Garage's groundcar keeps its model; everything else about it can change. */
@@ -484,7 +534,7 @@ export class HqService {
             data: { ...fields, name: vehicle.garage ? vehicle.name : input.name, byName: user.name, photos: { deleteMany: {}, create: photoRows(photoIds) } },
         });
         await this.library.refreshUsage([...photoIds, ...had]);
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     /** New pictures have to be uploads that are still there. */
@@ -505,7 +555,7 @@ export class HqService {
             await this.prisma.crewVehicle.delete({ where: { id: vehicleId } });
             await this.library.refreshUsage(photos);
         }
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     // The Lockup: one cell, three once Upgraded
@@ -518,13 +568,13 @@ export class HqService {
         const cells = lockup.upgrades ? 3 : 1;
         if (row.prisoners.length >= cells) throw new BadRequestException(cells === 1 ? 'The Lockup has one cell, and someone is in it.' : 'All three cells are taken.');
         await this.prisma.crewPrisoner.create({ data: { crewId, ...input } });
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     async release(user: Me, crewId: string, prisonerId: string, now = Date.now()): Promise<CrewHqView> {
         await this.keep(user, crewId);
         await this.prisma.crewPrisoner.deleteMany({ where: { id: prisonerId, crewId } });
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     // What members do with their own runners' downtime
@@ -538,7 +588,7 @@ export class HqService {
         if (picked.length > most) throw new BadRequestException(most === 1 ? 'Practice one skill at a time.' : 'Practice two skills at most.');
         await this.downtime.spend(user, runnerId, { amount: WEEK_DT, note: `Practice at ${crew.name} HQ: ${picked.join(', ')}` }, now);
         await this.prisma.crewPractice.upsert({ where: { runnerId }, create: { runnerId, crewId, skills: picked }, update: { crewId, skills: picked, createdAt: new Date(now) } });
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     /** A Rockerboy starts a project in the upgraded Studio. Each week on it is +2. */
@@ -547,7 +597,7 @@ export class HqService {
         if (!improvement.upgrades) throw new BadRequestException('Projects need the Studio Upgraded.');
         if (!rolesOf(runner).includes('Rockerboy')) throw new BadRequestException('Studio projects are for Rockerboys.');
         await this.prisma.crewProject.create({ data: { crewId, runnerId, name } });
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     /** Another week on a project: a week of DT for another +2. */
@@ -557,7 +607,7 @@ export class HqService {
         const { crew } = await this.member(user, crewId, project.runnerId, 'studio');
         await this.downtime.spend(user, project.runnerId, { amount: WEEK_DT, note: `Studio week at ${crew.name} HQ: ${project.name}` }, now);
         await this.prisma.crewProject.update({ where: { id: projectId }, data: { weeks: { increment: 1 } } });
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     /** Done, abandoned, or a 1 was rolled and the bonus is gone. The runner's player, founders or admins. */
@@ -568,7 +618,7 @@ export class HqService {
         if (project.runner.ownerId !== user.id && !canManageCrew(user, crew)) throw new ForbiddenException();
         await this.prisma.crewProject.delete({ where: { id: projectId } });
         if (how === 'done') this.post(user, crewId, `🎵 ${project.runner.handle} finished "${project.name}" in the Studio after ${project.weeks} week${project.weeks === 1 ? '' : 's'}.`);
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     /** A Nomad re-specs their Moto choices in the upgraded Garage: a week of DT. */
@@ -578,7 +628,7 @@ export class HqService {
         if (!rolesOf(runner).includes('Nomad')) throw new BadRequestException('Re-specs are for Nomads.');
         await this.downtime.spend(user, runnerId, { amount: WEEK_DT, note: `Moto re-spec in ${crew.name}'s Garage` }, now);
         this.post(user, crewId, `🔧 ${runner.handle} spent a week in the Garage re-speccing their rides.`);
-        return this.toView(await this.row(crewId), now);
+        return this.show(user, crewId, now);
     }
 
     /** What a runner gets from their crews' HQs, and accommodation they could claim. Their player and admins. */
@@ -677,6 +727,69 @@ export class HqService {
         })().catch((err) => this.logger.warn(`Couldn't post to crew ${crewId}'s chat: ${err}`));
     }
 
+    /**
+     * Founders set who covers what part of the HQ rent: shares of the rent account (it has to be
+     * one other than the primary), a percent, a fixed amount or an even part of what's left each.
+     * Only the crew's runners, once each. What each put in before stays theirs; an empty list takes
+     * the shares off (and everything in the account is unassigned again).
+     */
+    async setRentShares(user: Me, crewId: string, input: RentSharesInput, now = Date.now()): Promise<CrewHqView> {
+        const crew = await this.found(user, crewId);
+        const rules = input.shares.map((s) => ({ runnerId: s.runnerId, mode: s.mode, value: s.value ?? null }));
+        if (rules.some((s) => !crew.members.some((m) => m.id === s.runnerId))) throw new BadRequestException('Only runners in the crew can have a share of the rent.');
+        const account = await this.prisma.crewAccount.findFirst({ where: { crewId, closedAt: null, bills: true, primary: false } });
+        if (!account) throw new BadRequestException('Make an account the rent one (not the primary) first.');
+        const row = await this.prisma.crew.findUniqueOrThrow({ where: { id: crewId }, include: { improvements: true } });
+        const problem = rentSharesProblem(hqRent(row, row.improvements, this.rentDiscount(crewId)).due, rules);
+        if (problem) throw new BadRequestException(problem);
+        await this.prisma.$transaction(async (tx) => {
+            await this.lock(tx, crewId);
+            await tx.crewRentShare.deleteMany({ where: { crewAccountId: account.id } });
+            if (rules.length) await tx.crewRentShare.createMany({ data: rules.map((s, position) => ({ crewAccountId: account.id, runnerId: s.runnerId, mode: s.mode, value: s.mode === 'rest' ? null : s.value, position })) });
+        });
+        await this.bank.tellCrews([crewId]);
+        return this.show(user, crewId, now);
+    }
+
+    /**
+     * Where money put into a crew account counts: in the rent account, the runner's share if they
+     * have one there (`share`: they have to). A member who isn't a founder only picks an account
+     * shown to them, or the rent account if they have a share in it.
+     */
+    private async into(user: Me, crew: CrewView, into: { id: string; name: string; shown: boolean }, runnerId: string, picked: boolean, share: boolean): Promise<string | null> {
+        const has = await this.bank.shareIn(this.prisma, into.id, runnerId);
+        if (share && !has) throw new BadRequestException(`That isn't a share of ${crew.name}'s rent you have.`);
+        if (picked && !has && !into.shown && !canManageCrew(user, crew)) throw new BadRequestException("That isn't one of the crew's open accounts.");
+        return has ? runnerId : null;
+    }
+
+    /**
+     * Inside the account's lock: money out of the rent account while it has shares comes out of
+     * the share picked (null: the unassigned money), which can't go below nothing. What to tag the
+     * entry with.
+     */
+    private async outOfShare(tx: Tx, account: { id: string; name: string; bills: boolean; primary: boolean }, amount: number, pick: string | null): Promise<string | null> {
+        await this.bank.lockCrewAccount(tx, account.id);
+        if (!(await this.bank.hasShares(tx, account))) {
+            if (pick) throw new BadRequestException(`${account.name} has no rent shares.`);
+            return null;
+        }
+        const share = pick ? await tx.crewRentShare.findUnique({ where: { crewAccountId_runnerId: { crewAccountId: account.id, runnerId: pick } }, include: { runner: { select: { handle: true } } } }) : null;
+        if (pick && !share) throw new BadRequestException("That runner doesn't have a share of the rent.");
+        const has = await this.bank.shareBalance(tx, account.id, pick);
+        if (has < amount) throw new BadRequestException(share ? `${share.runner.handle}'s share has ${eb(Math.max(0, has))}.` : `${account.name} has ${eb(Math.max(0, has))} that's no one's share.`);
+        return pick;
+    }
+
+    /** Inside the account's lock: a member (not a founder) takes money out only of an account shown to them with a weekly limit, up to what's left of it. */
+    private async memberTake(tx: Tx, user: Me, account: { id: string; name: string; shown: boolean; memberLimit: number | null }, amount: number) {
+        if (!account.shown) throw new BadRequestException("That isn't one of the crew's open accounts.");
+        if (account.memberLimit === null) throw new ForbiddenException(`Members can't take money out of ${account.name}.`);
+        const taken = (await this.bank.takenThisWeek(user.id, [account.id], Date.now(), tx)).get(account.id) ?? 0;
+        const left = Math.max(0, account.memberLimit - taken);
+        if (amount > left) throw new BadRequestException(left ? `You can take out ${eb(left)} more this week.` : `You've taken out this week's ${eb(account.memberLimit)} from ${account.name}.`);
+    }
+
     private async found(user: Me, crewId: string): Promise<CrewView> {
         const crew = await this.crews.get(crewId);
         if (!canManageCrew(user, crew)) throw new ForbiddenException(`Only the ${crew.ranks[0]} rank runs the HQ.`);
@@ -712,6 +825,33 @@ export class HqService {
         return { ...row, accounts: (await this.bank.crewAccountViews([crewId])).get(crewId) ?? [] };
     }
 
+    /**
+     * The HQ as this player sees it: founders and admins every account, all the rent shares and
+     * the unassigned money; members the accounts shown to them (with what they can still take out
+     * this week), their money, and their own runners' shares.
+     */
+    private async show(user: Me, crewId: string, now: number, row?: HqRow): Promise<CrewHqView> {
+        const [crew, c, shares] = await Promise.all([this.crews.get(crewId), row ?? this.row(crewId), this.bank.rentShares([crewId])]);
+        const state = shares.get(crewId);
+        const view = this.toView(c, now);
+        if (canManageCrew(user, crew)) return { ...view, shares: state?.shares.map(shareView) ?? [], unassigned: state?.unassigned ?? 0 };
+        const mine = new Set(crew.members.filter((m) => m.ownerId === user.id).map((m) => m.id));
+        const accounts = c.accounts.filter((a) => a.shown);
+        const ids = accounts.map((a) => a.id);
+        const [taken, entries] = await Promise.all([
+            this.bank.takenThisWeek(user.id, accounts.filter((a) => a.memberLimit !== null).map((a) => a.id)),
+            this.prisma.crewFundEntry.findMany({ where: { crewId, accountId: { in: ids } }, include: { account: { select: { name: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20 }),
+        ]);
+        return {
+            ...view,
+            fund: { balance: accounts.reduce((sum, a) => sum + a.balance, 0), entries: entries.map(fundEntry) },
+            accounts: accounts.map((a) => ({ ...a, memberLeft: a.memberLimit === null ? null : Math.max(0, a.memberLimit - (taken.get(a.id) ?? 0)) })),
+            shares: state?.shares.filter((s) => mine.has(s.runner.id)).map(shareView) ?? [],
+            unassigned: 0,
+        };
+    }
+
+    /** Everything, as founders see it (see show). */
     private toView(c: HqRow, now: number): CrewHqView {
         const place = { living: c.hqLiving, customRent: c.hqRent, customBeds: c.hqBeds, customParking: c.hqParking };
         const rent = hqRent(c, c.improvements, this.rentDiscount(c.id));
@@ -734,8 +874,10 @@ export class HqService {
             rentPaid: rent.due <= 0 || c.rentPayments.some((p) => p.period === month) || !rentStarted(c.rentFrom, month),
             rentFrom: c.rentFrom,
             payments: c.rentPayments.map((p) => ({ period: p.period, amount: p.amount, by: p.byName, at: p.createdAt.getTime() })),
-            fund: { balance: c.accounts.reduce((sum, a) => sum + a.balance, 0), entries: c.fundEntries.map((e) => ({ id: e.id, amount: e.amount, note: e.note, by: e.byName, account: e.account.name, at: e.createdAt.getTime() })) },
+            fund: { balance: c.accounts.reduce((sum, a) => sum + a.balance, 0), entries: c.fundEntries.map(fundEntry) },
             accounts: c.accounts,
+            shares: [],
+            unassigned: 0,
             improvements: c.improvements
                 .filter((i) => (IMPROVEMENT_KEYS as readonly string[]).includes(i.key))
                 .map((i) => ({ key: i.key as ImprovementKey, upgrades: i.upgrades, imageId: i.imageId, note: i.note, lost: i.lost, at: i.createdAt.getTime() })),

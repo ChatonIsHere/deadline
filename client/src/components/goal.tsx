@@ -22,3 +22,24 @@ export function Goal({ balance, goal, className }: { balance: number; goal: numb
         </span>
     );
 }
+
+/** Someone's share of the rent account: their part this month, and what of the account is theirs (in credit, or owing) */
+export function ShareStanding({ share, className }: { share: { balance: number; due: number }; className?: string }) {
+    return share.balance < 0 ? (
+        <span className={cn('text-destructive', className)}>
+            owes <Eb amount={-share.balance} />
+        </span>
+    ) : (
+        <span className={cn('text-muted-foreground', className)}>
+            {share.balance > share.due ? (
+                <>
+                    <Eb amount={share.balance - share.due} /> in credit
+                </>
+            ) : (
+                <>
+                    <Eb amount={share.balance} /> of <Eb amount={share.due} />
+                </>
+            )}
+        </span>
+    );
+}

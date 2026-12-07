@@ -260,6 +260,8 @@ const RULES: Record<string, Rule> = {
     CrewVehiclePhoto: { topics: ['crews'] },
     CrewAccount: { topics: ['crews'], pin: crewOnly },
     CrewFundEntry: { topics: ['crews'], pin: crewOnly },
+    // Keyed by its account, not the crew: refreshes crews as a whole (founders set them rarely)
+    CrewRentShare: { topics: ['crews'] },
     CrewRentPayment: { topics: ['crews'], pin: (w) => owners(w, [['crews', 'crewId']], ['crews']) },
     CrewPrisoner: { topics: ['crews'], pin: crewOnly },
     CrewPractice: { topics: ['crews', 'runners'], pin: crewAndRunner },

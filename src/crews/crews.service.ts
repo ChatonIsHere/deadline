@@ -183,6 +183,8 @@ export class CrewsService {
             this.prisma.runner.updateMany({ where: { id: runnerId, crewHome: { crewId: id } }, data: { crewHomeId: null, living: null } }),
             this.prisma.crewPractice.deleteMany({ where: { runnerId, crewId: id } }),
             this.prisma.crewProject.deleteMany({ where: { runnerId, crewId: id } }),
+            // Their share of the rent goes: what they put in stays, the crew's unassigned money
+            this.prisma.crewRentShare.deleteMany({ where: { runnerId, account: { crewId: id } } }),
         ]);
         await this.chats?.syncCrew(id);
         return this.get(id);

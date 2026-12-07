@@ -344,6 +344,8 @@ model Runner {
   transfersOut    BankTransfer[]      @relation("TransferFrom")
   transfersIn     BankTransfer[]      @relation("TransferTo")
   paySplits       PaySplit[]
+  rentShares      CrewRentShare[]
+  rentShareEntries CrewFundEntry[]    @relation("RentShareEntries")
 
   loansBorrowed Loan[]         @relation("LoanBorrower")
   loansLent     Loan[]         @relation("LoanLender")
@@ -666,6 +668,10 @@ model CrewAccount {
   goal      Int?
   primary   Boolean   @default(false)
   bills     Boolean   @default(false)
+  /// Members see it (founders and admins see every account)
+  shown       Boolean @default(false)
+  /// Eb each member may take out of it a week; null: members can't
+  memberLimit Int?    @map("member_limit")
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   closedAt  DateTime? @map("closed_at") @db.Timestamptz(3)
 
@@ -673,6 +679,7 @@ model CrewAccount {
   entries  CrewFundEntry[]
   splits   PaySplit[]
   bequests WillBequest[]
+  shares   CrewRentShare[]
 
   @@index([crewId])
   @@map("crew_accounts")
@@ -690,14 +697,37 @@ model CrewFundEntry {
   runnerId  String?  @map("runner_id") @db.Uuid
   byName    String?  @map("by_name")
   byUserId  String?  @map("by_user_id")
+  /// In the rent account: whose rent share it counts toward (null: no one's, the unassigned money)
+  shareRunnerId String? @map("share_runner_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  crew    Crew        @relation(fields: [crewId], references: [id], onDelete: Cascade)
-  account CrewAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  crew        Crew        @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  account     CrewAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  shareRunner Runner?     @relation("RentShareEntries", fields: [shareRunnerId], references: [id], onDelete: SetNull)
 
   @@index([crewId, createdAt])
   @@index([accountId, createdAt])
+  @@index([accountId, shareRunnerId])
   @@map("crew_fund_entries")
+}
+
+/// A member's share of the HQ rent, in the crew's rent account: a percent, a fixed amount, or an even part of what the others leave.
+model CrewRentShare {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  crewAccountId String   @map("crew_account_id") @db.Uuid
+  runnerId      String   @map("runner_id") @db.Uuid
+  /// percent | fixed | rest
+  mode          String
+  value         Int?
+  position      Int      @default(0)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  account CrewAccount @relation(fields: [crewAccountId], references: [id], onDelete: Cascade)
+  runner  Runner      @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+
+  @@unique([crewAccountId, runnerId])
+  @@index([runnerId])
+  @@map("crew_rent_shares")
 }
 
 model CrewRentPayment {

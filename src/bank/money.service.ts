@@ -23,7 +23,11 @@ export class MoneyService {
     ) {}
 
     async move(user: Me, runnerId: string, { from, to, amount, note }: BankMoveInput): Promise<RunnerBankView> {
-        if (from.kind === 'account' && to.kind === 'account') await this.bank.move(user, runnerId, from.id, to.id, amount, note);
+        if (from.kind === 'share') throw new BadRequestException("Money only goes into a rent share. Founders take it out in the crew's HQ.");
+        if (to.kind === 'share') {
+            if (from.kind !== 'account') throw new BadRequestException('Pay into a rent share from one of your own accounts.');
+            await this.hq.payIn(user, await this.crewOf(to.id), { runnerId, accountId: from.id, amount, note, crewAccountId: to.id, share: true });
+        } else if (from.kind === 'account' && to.kind === 'account') await this.bank.move(user, runnerId, from.id, to.id, amount, note);
         else if (from.kind === 'account') await this.hq.payIn(user, await this.crewOf(to.id), { runnerId, accountId: from.id, amount, note, crewAccountId: to.id });
         else if (to.kind === 'account') await this.hq.payOut(user, from.id, { runnerId, accountId: to.id, amount, note });
         else {

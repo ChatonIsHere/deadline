@@ -1,15 +1,15 @@
 import { periodName } from '@shared/downtime';
 import { type BankAccountView, type BankHistoryEntry, MAX_ACCOUNT_NAME, MAX_ACCOUNTS, MAX_BANK_AMOUNT, MAX_BANK_NOTE, type RunnerBankView, type RunnerCard } from '@shared/schemas';
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { Navigate, useParams } from 'react-router';
 import { ConfirmButton, Eb, Help, Loading, Money, Say } from '@/components/common';
-import { Goal } from '@/components/goal';
+import { Goal, ShareStanding } from '@/components/goal';
 import { LendSettings, LoansCard, OfferPlanDialog, RequestLoanDialog } from '@/components/loans';
 import { RunnerMoneyChart } from '@/components/money-chart';
 import { WillButton } from '@/components/will';
-import { crewEnds, PaySplitButton, SplitBar, Swatch } from '@/components/pay-split';
+import { crewEnds, PaySplitButton, shareEnds, SplitBar, Swatch } from '@/components/pay-split';
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, overlineClass } from '@/components/ui/card';
@@ -46,8 +46,8 @@ const KIND_LABEL: Record<BankHistoryEntry['kind'], string> = {
 
 const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const whole = (s: string) => Number.isInteger(Number(s)) && Number(s) > 0;
-/** "account:<id>" or "crew:<id>", as the pickers hold them, to what the server takes */
-const end = (key: string) => ({ kind: key.slice(0, key.indexOf(':')) as 'account' | 'crew', id: key.slice(key.indexOf(':') + 1) });
+/** "account:<id>", "crew:<id>" or "share:<crew account id>", as the pickers hold them, to what the server takes */
+const end = (key: string) => ({ kind: key.slice(0, key.indexOf(':')) as 'account' | 'crew' | 'share', id: key.slice(key.indexOf(':') + 1) });
 
 /**
  * A runner's bank, on its own page off their profile. Optional: a runner is in once they open
@@ -61,6 +61,8 @@ export function RunnerBankPage() {
     const { data: bank, isError: noBank } = useRunnerBank(runner?.id, !!runner?.downtime);
     /** What the history shows: '' for every account, or "account:<id>" / "crew:<id>" */
     const [picked, setPicked] = useState('');
+    /** A rent share's Pay in: the money card's Transfer, with it as where to (n: so the same one again still opens it) */
+    const [payIn, setPayIn] = useState<{ key: string; n: number } | null>(null);
 
     if (isError) return <Say>no such runner.</Say>;
     if (!runner) return <Loading>pulling records...</Loading>;
@@ -74,6 +76,8 @@ export function RunnerBankPage() {
     const active = runner.status === 'active';
     const pick = (key: string) => setPicked((now) => (now === key ? '' : key));
     const crewAccounts = crewEnds(bank);
+    const shares = shareEnds(bank);
+    const moneyCard = active && open.length > 0;
 
     return (
         <RunnerPage
@@ -131,6 +135,29 @@ export function RunnerBankPage() {
                                 </button>
                             </Card>
                         ))}
+                        {shares.map((s) => (
+                            <Card key={`share:${s.crewAccountId}`} className="col-span-2 p-4 lg:col-span-1">
+                                <span className="flex items-baseline justify-between gap-2">
+                                    <span className="flex min-w-0 items-center gap-1.5">
+                                        <Swatch colour={s.colour} crew />
+                                        <span className="truncate text-xs text-accent">{s.crew}</span>
+                                    </span>
+                                    <span className="shrink-0 text-2xs tracking-wider text-muted-foreground uppercase">crew</span>
+                                </span>
+                                <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                                    <span className="truncate">Rent share</span>
+                                    <Help>{`${bank.runner.handle}'s part of ${s.crew}'s HQ rent is ${eb(s.due)} a month. the money sits in the crew's rent account but counts as theirs: each month's rent takes their part out, so extra carries into next month and a shortfall shows as owing. it only takes money in: pay in here, or point gig pay at it.`}</Help>
+                                </span>
+                                <Money roll amount={Math.max(0, s.balance)} className="text-xl" />
+                                {s.balance >= 0 && s.due > 0 && <Goal balance={s.balance} goal={s.due} className="mt-1" />}
+                                {(s.balance < 0 || s.balance > s.due) && <ShareStanding share={s} className="mt-1 block text-xs" />}
+                                {moneyCard && (
+                                    <Button size="sm" variant="outline" className="mt-2 w-full" onClick={() => setPayIn((now) => ({ key: `share:${s.crewAccountId}`, n: (now?.n ?? 0) + 1 }))}>
+                                        Pay in
+                                    </Button>
+                                )}
+                            </Card>
+                        ))}
                         <div className="col-span-2 space-y-2 lg:col-span-1">
                             <div className="flex gap-2">
                                 <ManageAccounts bank={bank} className="flex-1" />
@@ -147,7 +174,7 @@ export function RunnerBankPage() {
                     </div>
 
                     <div className="order-2 space-y-5 lg:order-3">
-                        {active && open.length > 0 && <MoneyCard bank={bank} accounts={open} transfer={open.length + crewAccounts.length > 1} send={runner.ownerId === me.id} />}
+                        {moneyCard && <MoneyCard bank={bank} accounts={open} transfer={open.length + crewAccounts.length + shares.length > 1} send={runner.ownerId === me.id} payIn={payIn} />}
                         {active && open.length > 0 && <AskOrOffer bank={bank} ask={runner.ownerId === me.id} />}
                         <LoansCard bank={bank} />
                     </div>
@@ -557,11 +584,18 @@ const MONEY_HELP: Record<string, string> = {
     spend: 'gear, ammo, a night out: money out of an account, and what on.',
 };
 
-function MoneyCard({ bank, accounts, transfer, send }: { bank: RunnerBankView; accounts: BankAccountView[]; transfer: boolean; send: boolean }) {
+function MoneyCard({ bank, accounts, transfer, send, payIn }: { bank: RunnerBankView; accounts: BankAccountView[]; transfer: boolean; send: boolean; payIn: { key: string; n: number } | null }) {
     const tabs = [transfer && 'transfer', send && 'send', 'spend'].filter((t): t is string => !!t);
     const [tab, setTab] = useState(tabs[0]);
+    const card = useRef<HTMLDivElement>(null);
+    // A rent share's Pay in opens Transfer, brought into view on phones
+    useEffect(() => {
+        if (!payIn) return;
+        setTab('transfer');
+        card.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }, [payIn]);
     return (
-        <Card>
+        <Card ref={card}>
             <Tabs value={tabs.includes(tab) ? tab : tabs[0]} onValueChange={setTab}>
                 <div className="mb-4 flex items-center gap-2">
                     <TabsList className="min-w-0 flex-1">
@@ -577,7 +611,7 @@ function MoneyCard({ bank, accounts, transfer, send }: { bank: RunnerBankView; a
                 <SteadyPanels>
                     {transfer && (
                         <SteadyTabsContent value="transfer">
-                            <Transfer bank={bank} accounts={accounts} />
+                            <Transfer bank={bank} accounts={accounts} payIn={payIn} />
                         </SteadyTabsContent>
                     )}
                     {send && (
@@ -704,20 +738,32 @@ function RequestMoneyDialog({ bank, open, onOpenChange }: { bank: RunnerBankView
  * Money between the runner's own accounts, into an account of a crew they're in, and (founders)
  * out of one or between their crew's accounts. The reference is optional.
  */
-function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountView[] }) {
+function Transfer({ bank, accounts, payIn }: { bank: RunnerBankView; accounts: BankAccountView[]; payIn: { key: string; n: number } | null }) {
     const own = accounts.map((a) => ({ value: `account:${a.id}`, label: a.name, hint: eb(a.balance), balance: a.balance, crewId: null as string | null }));
-    const crews = crewEnds(bank).map((f) => ({ value: `crew:${f.id}`, label: `${f.crew}: ${f.name}`, hint: `crew · ${eb(f.balance)}`, balance: f.balance, crewId: f.crewId, founder: f.founder }));
-    // Anyone puts money into their crews' accounts; only founders take it out
-    const ends = [...own, ...crews.filter((c) => c.founder)];
+    const crews = crewEnds(bank).map((f) => ({ value: `crew:${f.id}`, label: `${f.crew}: ${f.name}`, hint: `crew · ${eb(f.balance)}`, balance: f.balance, crewId: f.crewId, founder: f.founder, memberLeft: f.memberLeft }));
+    // Members take out of an account the founders gave a weekly limit, into their own accounts, up to what's left of it this week
+    const petty = crews.flatMap((c) => (!c.founder && c.memberLeft != null ? [{ ...c, balance: Math.min(c.balance, c.memberLeft), hint: `crew · ${eb(Math.min(c.balance, c.memberLeft))} left`, member: true }] : []));
+    // Rent shares only take money in, and only from the runner's own accounts
+    const shares = shareEnds(bank).map((s) => ({ value: `share:${s.crewAccountId}`, label: `${s.crew}: Rent share`, hint: s.balance < 0 ? `owes ${eb(-s.balance)}` : `share · ${eb(s.balance)}`, balance: s.balance, crewId: s.crewId }));
+    // Anyone puts money into their crews' accounts; founders take it out, and members within their limit
+    const ends = [...own, ...crews.filter((c) => c.founder), ...petty];
     const [from, setFrom] = useState(ends[0].value);
     const [to, setTo] = useState('');
     const [amount, setAmount] = useState('');
     const [note, setNote] = useState('');
     useUnsavedChanges(!!amount || !!note.trim());
     const source = ends.find((e) => e.value === from) ?? ends[0];
-    // Out of a crew account: into the runner's own, or another of that crew's
-    const targets = [...own, ...crews].filter((e) => e.value !== source.value && (!source.crewId || !e.crewId || e.crewId === source.crewId));
+    // Out of a crew account: into the runner's own, or (founders) another of that crew's
+    const member = 'member' in source;
+    const targets = [...own, ...(member ? [] : crews), ...(source.crewId ? [] : shares)].filter((e) => e.value !== source.value && (!source.crewId || !e.crewId || e.crewId === source.crewId));
     const target = targets.find((e) => e.value === to);
+    useEffect(() => {
+        if (!payIn) return;
+        // Out of one of the runner's own accounts: the primary, or the first
+        const primary = accounts.find((a) => a.primary);
+        if (!own.some((o) => o.value === from)) setFrom(primary ? `account:${primary.id}` : own[0].value);
+        setTo(payIn.key);
+    }, [payIn]);
     const save = useAction(
         () => api(`/api/bank/runners/${bank.runner.id}/move`, 'POST', { from: end(source.value), to: end(target!.value), amount: Number(amount), note: note.trim() }),
         () => `moved to ${target?.label}.`,
@@ -748,7 +794,7 @@ function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcco
                 </div>
                 <Input type="number" min={1} max={source.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Transfer: amount" />
                 <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Reference" aria-label="Transfer: reference (optional)" />
-                {short && <p className="text-xs text-destructive">{source.label} only has <Eb amount={source.balance} />.</p>}
+                {short && (member ? <p className="text-xs text-destructive">you can take <Eb amount={source.balance} /> more out of {source.label} this week.</p> : <p className="text-xs text-destructive">{source.label} only has <Eb amount={source.balance} />.</p>)}
                 <div className="flex justify-end">
                     <Button type="submit" disabled={!valid || save.isPending}>
                         Transfer
