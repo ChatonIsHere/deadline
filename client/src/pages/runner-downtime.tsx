@@ -1,4 +1,5 @@
 import { Navigate, useParams } from 'react-router';
+import { AfterGigCard } from '@/components/after-gig';
 import { BalancedColumns } from '@/components/balanced-columns';
 import { Loading, Say } from '@/components/common';
 import { DowntimeCard } from '@/components/downtime';
@@ -29,6 +30,7 @@ export function RunnerDowntimePage() {
                 <DowntimeCard key="downtime" runner={runner} />
                 <HumanityCard key="humanity" runner={runner} />
                 <ImprovementCard key="ip" runner={runner} />
+                <AfterGigCard key="after-gig" runner={runner} />
                 {runner.crews.length > 0 && <RunnerHqCard key="hq" runnerId={runner.id} />}
                 <LivingSettings key="living" runner={runner} />
             </BalancedColumns>

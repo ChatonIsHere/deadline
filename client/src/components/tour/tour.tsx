@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { api, useMe, useMyRunners } from '@/lib/api';
+import { api, useMe, useMyRunners, useRunner, useRunnerBank } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { STEPS, type TourContext, type TourStep } from './steps';
 
@@ -62,7 +62,12 @@ export function Tour() {
     const started = useRef(false);
 
     const setup = !!me?.needsSetup;
-    const ctx: TourContext = { me: me!, runners: runners ?? [], runner: made ?? runners?.[0] ?? null, setup };
+    const runner = made ?? runners?.[0] ?? null;
+    // What's on for that runner (humanity, IP, banking), while the tour runs: the same queries as their pages, so turning one on shows here
+    const looking = !setup && at !== null && !!runner;
+    const { data: view } = useRunner(looking ? runner!.slug : undefined);
+    const { data: bank } = useRunnerBank(runner?.id, looking);
+    const ctx: TourContext = { me: me!, runners: runners ?? [], runner, setup, view: view ?? null, bank: bank ?? null };
 
     /** Saves where they are; done when they finish or skip */
     const save = (body: { step?: string | null; done?: boolean }) => {
@@ -82,7 +87,7 @@ export function Tour() {
 
     /** The steps it'll show, in order: counting the runner's pages as if the one they're about to make is made */
     const planNow = () => {
-        const counting = { ...ctx, runner: ctx.runner ?? ({ id: '', slug: '', handle: '' } as RunnerCard) };
+        const counting: TourContext = { ...ctx, runner: ctx.runner ?? ({ id: '', slug: '', handle: '' } as RunnerCard) };
         return STEPS.filter((s) => (setup ? s.setup : true) && !s.skip?.(counting)).map((s) => s.id);
     };
 
@@ -170,6 +175,10 @@ export function Tour() {
 
 /** One step: the page dimmed but for its highlight, and the card that says what it is. */
 function Overlay({ step, ctx, number, of, first, onBack, onNext, onSkip, onJump }: { step: TourStep; ctx: TourContext; number: number; of: number; first: boolean; onBack: () => void; onNext: () => void; onSkip: () => void; onJump: (id: string) => void }) {
+    // Some steps change with what they do there (turning banking on moves the highlight)
+    const anchor = typeof step.anchor === 'function' ? step.anchor(ctx) : step.anchor;
+    const interactive = typeof step.interactive === 'function' ? step.interactive(ctx) : step.interactive;
+    const nextLabel = typeof step.next === 'function' ? step.next(ctx) : step.next;
     const [hole, setHole] = useState<Hole | null>(null);
     /** Gave up looking for its part of the page: the card shows in the middle */
     const [lost, setLost] = useState(false);
@@ -179,12 +188,12 @@ function Overlay({ step, ctx, number, of, first, onBack, onNext, onSkip, onJump 
 
     // Finds its part of the page (it may still be loading), brings it into view, and follows it as the page moves
     useEffect(() => {
-        if (!step.anchor) return;
+        if (!anchor) return;
         let frame = 0;
         let scrolled = false;
         const since = performance.now();
         const tick = () => {
-            const el = findAnchor(step.anchor!);
+            const el = findAnchor(anchor);
             if (el) {
                 if (!scrolled) {
                     el.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -201,7 +210,7 @@ function Overlay({ step, ctx, number, of, first, onBack, onNext, onSkip, onJump 
         };
         frame = requestAnimationFrame(tick);
         return () => cancelAnimationFrame(frame);
-    }, [step.anchor]);
+    }, [anchor]);
 
     useEffect(() => {
         const resized = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
@@ -212,25 +221,38 @@ function Overlay({ step, ctx, number, of, first, onBack, onNext, onSkip, onJump 
         if (card.current) setCardHeight(card.current.offsetHeight);
     });
 
-    const centred = !step.anchor || lost;
-    // Still looking: nothing over the page yet, so it doesn't flash
-    if (!centred && !hole) return null;
-
+    const centred = !anchor || lost;
     const width = Math.min(CARD_WIDTH, viewport.width - 32);
-    const place = (): CSSProperties => {
-        if (centred || !hole) return { top: Math.max(16, (viewport.height - cardHeight) / 2), left: (viewport.width - width) / 2 };
+    // Where the card goes: under the highlight, over it, beside it, or (no room for any, as on a phone) over the page
+    const place = ((): { at: CSSProperties; over: boolean } => {
+        if (centred || !hole) return { at: { top: Math.max(16, (viewport.height - cardHeight) / 2), left: (viewport.width - width) / 2 }, over: false };
         const left = Math.min(Math.max(16, hole.left + hole.width / 2 - width / 2), viewport.width - width - 16);
         const below = hole.top + hole.height + GAP;
         const above = hole.top - GAP - cardHeight;
-        if (below + cardHeight <= viewport.height - 16) return { top: below, left };
-        if (above >= 16) return { top: above, left };
-        // Beside it, when it's too tall for either
+        if (below + cardHeight <= viewport.height - 16) return { at: { top: below, left }, over: false };
+        if (above >= 16) return { at: { top: above, left }, over: false };
         const right = hole.left + hole.width + GAP;
         const top = Math.min(Math.max(16, hole.top), viewport.height - cardHeight - 16);
-        if (right + width <= viewport.width - 16) return { top, left: right };
-        if (hole.left - GAP - width >= 16) return { top, left: hole.left - GAP - width };
-        return { top: viewport.height - cardHeight - 16, left };
-    };
+        if (right + width <= viewport.width - 16) return { at: { top, left: right }, over: false };
+        if (hole.left - GAP - width >= 16) return { at: { top, left: hole.left - GAP - width }, over: false };
+        // Something to use that's taller than the room: the card up top, and its end (where a form's button is) clear below
+        if (interactive) return { at: { top: 16, left }, over: true };
+        return { at: { top: viewport.height - cardHeight - 16, left }, over: false };
+    })();
+
+    // Once the card has to sit over something they're to use: brings that thing's end into view, under the card
+    const lifted = useRef<string | null>(null);
+    useEffect(() => {
+        if (!place.over || !anchor || lifted.current === anchor) return;
+        const el = findAnchor(anchor);
+        if (!el) return;
+        lifted.current = anchor;
+        el.style.scrollMarginBottom = '5rem';
+        el.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    }, [place.over, anchor]);
+
+    // Still looking: nothing over the page yet, so it doesn't flash
+    if (!centred && !hole) return null;
 
     const dim = 'pointer-events-auto fixed bg-black/65';
     return (
@@ -246,10 +268,10 @@ function Overlay({ step, ctx, number, of, first, onBack, onNext, onSkip, onJump 
                     <div className={dim} style={{ top: hole.top, left: 0, width: Math.max(0, hole.left), height: hole.height }} />
                     <div className={dim} style={{ top: hole.top, left: hole.left + hole.width, right: 0, height: hole.height }} />
                     {/* The highlight: only usable when the step has them do something there */}
-                    <div className={cn('fixed border-2 border-primary shadow-[0_0_24px_var(--color-primary)]', step.interactive ? 'pointer-events-none' : 'pointer-events-auto')} style={hole} />
+                    <div className={cn('fixed border-2 border-primary shadow-[0_0_24px_var(--color-primary)]', interactive ? 'pointer-events-none' : 'pointer-events-auto')} style={hole} />
                 </>
             )}
-            <Card ref={card} className="pointer-events-auto fixed space-y-3 [--fill:var(--color-background)] [--frame:var(--color-primary)]" style={{ ...place(), width, visibility: cardHeight ? 'visible' : 'hidden' }}>
+            <Card ref={card} className="pointer-events-auto fixed space-y-3 [--fill:var(--color-background)] [--frame:var(--color-primary)]" style={{ ...place.at, width, visibility: cardHeight ? 'visible' : 'hidden' }}>
                 <p className="text-2xs tracking-widest text-muted-foreground uppercase">
                     // walkthrough · {number} of {of}
                 </p>
@@ -279,7 +301,7 @@ function Overlay({ step, ctx, number, of, first, onBack, onNext, onSkip, onJump 
                         )}
                         {!step.waitsForRunner && (
                             <Button size="sm" autoFocus onClick={onNext}>
-                                {step.next ?? (number === of ? 'Done' : 'Next')}
+                                {nextLabel ?? (number === of ? 'Done' : 'Next')}
                             </Button>
                         )}
                     </div>

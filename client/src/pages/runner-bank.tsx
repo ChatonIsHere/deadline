@@ -99,7 +99,7 @@ export function RunnerBankPage() {
             {bank.invites.length > 0 && <Invites bank={bank} />}
 
             {!open.length && !closed.length ? (
-                <div className="grid max-w-3xl items-start gap-5 md:grid-cols-[3fr_2fr]">
+                <div className="grid max-w-3xl items-start gap-5 md:grid-cols-[3fr_2fr]" data-tour="bank-optin">
                     <OptIn handle={runner.handle} />
                     {active && <OpenAccount runnerId={runner.id} first />}
                 </div>
@@ -161,7 +161,7 @@ export function RunnerBankPage() {
 
                     <div className="order-2 space-y-5 lg:order-3">
                         {moneyCard && <MoneyCard bank={bank} accounts={open} transfer={open.length + crewAccounts.length + shares.length + bank.crews.length > 1} send={runner.ownerId === me.id} />}
-                        <Card>
+                        <Card data-tour="bank-manage">
                             <CardTitle help={`your accounts: open, rename, share and close them. gig pay split: where ${runner.handle}'s gig pay goes, and how much. will: who gets the money if ${runner.handle} dies.`}>Manage</CardTitle>
                             <div className="flex flex-col gap-2">
                                 <ManageAccounts bank={bank} />

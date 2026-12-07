@@ -1,4 +1,4 @@
-import type { Me, RunnerCard } from '@shared/schemas';
+import type { Me, RunnerBankView, RunnerCard, RunnerView } from '@shared/schemas';
 import type { ReactNode } from 'react';
 
 /** What a step knows about who's taking the tour. */
@@ -9,19 +9,23 @@ export interface TourContext {
     runner: RunnerCard | null;
     /** In first-time setup: only the runner form's steps show */
     setup: boolean;
+    /** That runner's private side (what's tracked), once loaded */
+    view: RunnerView | null;
+    /** Their banking, once loaded */
+    bank: RunnerBankView | null;
 }
 
 export interface TourStep {
     /** Kept on the server as where they are: lowercase, numbers and - */
     id: string;
     /** The part of the page it highlights (data-tour="..."). None: a card in the middle. */
-    anchor?: string;
+    anchor?: string | ((ctx: TourContext) => string);
     /** The page it's on: the tour goes there first */
     route?: (ctx: TourContext) => string | null;
     title: (ctx: TourContext) => ReactNode;
     body: (ctx: TourContext) => ReactNode;
     /** They can use what's highlighted (type in it, pick from it). Otherwise it's only to look at. */
-    interactive?: boolean;
+    interactive?: boolean | ((ctx: TourContext) => boolean);
     /** Waits for them to make a runner, in place of a Next button */
     waitsForRunner?: boolean;
     /** Not for them right now (no runner to show, one already made) */
@@ -29,20 +33,28 @@ export interface TourStep {
     /** Shows during first-time setup too, on the runner form */
     setup?: boolean;
     /** The Next button's words */
-    next?: string;
+    next?: string | ((ctx: TourContext) => string | undefined);
     /** A second way on, to another step */
     jump?: { label: string; to: string };
 }
 
 const name = (ctx: TourContext) => ctx.runner?.handle ?? 'your runner';
 const profile = (ctx: TourContext) => (ctx.runner ? `/runners/${ctx.runner.slug}` : null);
+const lifestyle = (ctx: TourContext) => (ctx.runner ? `/runners/${ctx.runner.slug}/downtime` : null);
+const banking = (ctx: TourContext) => (ctx.runner ? `/runners/${ctx.runner.slug}/bank` : null);
+const humanityOn = (ctx: TourContext) => ctx.view?.humanity?.current != null && ctx.view.humanity.max != null;
+const ipOn = (ctx: TourContext) => ctx.view?.ip?.current != null && ctx.view.ip.earned != null;
+/** Opted in to banking: any account, open or closed */
+const banks = (ctx: TourContext) => !!ctx.bank?.accounts.length;
+const noRunner = (ctx: TourContext) => !ctx.runner;
 /** The runner form's steps: while they make their first, or are making one in the tour */
 const making = (ctx: TourContext) => ctx.runners.length > 0 && !ctx.setup;
 
 /**
  * The walkthrough, in order. Steps that don't apply are passed over. Words follow the board's
- * own: short, lower case, what it does for them. Later parts (Lifestyle, Banking, gigs, crews)
- * go after the profile.
+ * own: short, lower case, what it does for them. Then their own
+ * pages: what's tracked (each off until they turn it on, which they can do right there, or pass)
+ * and what a finished gig does by itself. Later parts (gigs, crews) go after.
  */
 export const STEPS: TourStep[] = [
     {
@@ -158,7 +170,7 @@ export const STEPS: TourStep[] = [
         route: profile,
         title: (ctx) => `${name(ctx)}’s profile`,
         body: (ctx) => <p>what everyone sees: their alias, @{ctx.runner?.slug ?? 'handle'}, roles and who plays them. other players can message them or share them into a chat from here.</p>,
-        skip: (ctx) => !ctx.runner,
+        skip: noRunner,
     },
     {
         id: 'profile-gigs',
@@ -166,7 +178,7 @@ export const STEPS: TourStep[] = [
         route: profile,
         title: () => 'Gigs run',
         body: (ctx) => <p>fills itself in: when a GM finishes a gig {name(ctx)} was on, it lands here. there’s nothing to keep up by hand.</p>,
-        skip: (ctx) => !ctx.runner,
+        skip: noRunner,
     },
     {
         id: 'runner-tabs',
@@ -176,12 +188,108 @@ export const STEPS: TourStep[] = [
         body: (ctx) => (
             <>
                 <p>
-                    only you and the GMs see these. <b className="text-foreground">lifestyle</b> keeps their downtime (from where they live), humanity and IP; <b className="text-foreground">banking</b> holds their money. humanity, IP and banking start off: turn on the ones you’ll use.
+                    only you and the GMs see these: <b className="text-foreground">lifestyle</b> and <b className="text-foreground">banking</b>, next. <b className="text-foreground">edit public profile</b> changes the alias, picture and bio.
                 </p>
-                <p>once they’re on, a finished gig pays {name(ctx)} and adds their DT and IP by itself. <b className="text-foreground">edit public profile</b> changes the alias, picture and bio.</p>
             </>
         ),
-        skip: (ctx) => !ctx.runner,
+        skip: noRunner,
+    },
+    {
+        id: 'lifestyle-downtime',
+        anchor: 'lifestyle-downtime',
+        route: lifestyle,
+        title: () => 'Downtime',
+        body: (ctx) => {
+            const t = ctx.view?.downtime?.totals;
+            return (
+                <>
+                    <p>DT is their time between gigs: spend it here on what they get up to. it starts over each month.</p>
+                    <p>
+                        {t && (t.dtMonth || t.dtGig) ? (
+                            <>
+                                where {name(ctx)} lives gives <span className="text-foreground">{t.dtMonth} DT</span> at the start of each month and <span className="text-foreground">{t.dtGig}</span> after every gig, by itself.
+                            </>
+                        ) : (
+                            <>where {name(ctx)} lives sets their DT each month and after every gig, by itself.</>
+                        )}{' '}
+                        it’s always on: where they live is under Living, further down.
+                    </p>
+                </>
+            );
+        },
+        skip: noRunner,
+    },
+    {
+        id: 'lifestyle-humanity',
+        anchor: 'lifestyle-humanity',
+        route: lifestyle,
+        title: () => 'Humanity',
+        body: (ctx) =>
+            humanityOn(ctx) ? (
+                <p>it’s on. chrome going in and therapy are recorded here, and where {name(ctx)} lives changes it a little each month for you to apply.</p>
+            ) : (
+                <>
+                    <p>keeps {name(ctx)}’s Humanity and EMP as chrome takes its toll, and where they live changes it a little each month.</p>
+                    <p>to use it, fill this in from their sheet and press Start tracking. not for you? leave it off: it can go on here any time.</p>
+                </>
+            ),
+        interactive: true,
+        next: (ctx) => (humanityOn(ctx) ? undefined : 'Not now'),
+        skip: noRunner,
+    },
+    {
+        id: 'lifestyle-ip',
+        anchor: 'lifestyle-ip',
+        route: lifestyle,
+        title: () => 'Improvement Points',
+        body: (ctx) =>
+            ipOn(ctx) ? (
+                <p>it’s on. each finished gig adds its IP here by itself; spend it here as you do on your sheet.</p>
+            ) : (
+                <>
+                    <p>once it’s on, each finished gig adds {name(ctx)}’s IP by itself, and you spend it here as on the sheet.</p>
+                    <p>to use it, put in the IP they have now. not for you? leave it off: it can go on here any time.</p>
+                </>
+            ),
+        interactive: true,
+        next: (ctx) => (ipOn(ctx) ? undefined : 'Not now'),
+        skip: noRunner,
+    },
+    {
+        id: 'banking',
+        anchor: (ctx) => (banks(ctx) ? 'bank-manage' : 'bank-optin'),
+        route: banking,
+        title: () => 'Banking',
+        body: (ctx) =>
+            banks(ctx) ? (
+                <>
+                    <p>{name(ctx)} banks: gig pay goes into their primary account, and rent and lifestyle come out at each month start.</p>
+                    <p>
+                        <b className="text-foreground">gig pay split</b> sends some of it elsewhere first (savings, a crew, a rent share). nothing’s split until you set one.
+                    </p>
+                </>
+            ) : (
+                <>
+                    <p>optional too. opted in, the board keeps {name(ctx)}’s eddies: gig pay goes straight in, rent and lifestyle come out each month, and money moves between runners and crews.</p>
+                    <p>to opt in, open their first account with what they have now. not for you? the eddies stay on your sheet. once in, only an admin can take them out again.</p>
+                </>
+            ),
+        interactive: (ctx) => !banks(ctx),
+        next: (ctx) => (banks(ctx) ? undefined : 'Not now'),
+        skip: noRunner,
+    },
+    {
+        id: 'after-gig',
+        anchor: 'after-gig',
+        route: lifestyle,
+        title: () => 'After each gig',
+        body: (ctx) => (
+            <>
+                <p>when a GM finishes a gig {name(ctx)} was on, all of this happens by itself. there’s nothing to fill in afterwards.</p>
+                <p>this card stays on their Lifestyle page, and follows what you turn on or off.</p>
+            </>
+        ),
+        skip: noRunner,
     },
     {
         id: 'done',

@@ -42,7 +42,7 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
     const tracked = h.current !== null && h.max !== null;
 
     return (
-        <Card className="space-y-4">
+        <Card className="space-y-4" data-tour="lifestyle-humanity">
             <CardTitle
                 private
                 actions={

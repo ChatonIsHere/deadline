@@ -41,7 +41,7 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
 
     return (
         <CanRoll.Provider value={canRoll}>
-            <Card className="space-y-4">
+            <Card className="space-y-4" data-tour="lifestyle-downtime">
                 {/* One main thing (Spend DT, activities inside it), the rest under More */}
                 <CardTitle
                     private

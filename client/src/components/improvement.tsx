@@ -31,7 +31,7 @@ export function ImprovementCard({ runner }: { runner: RunnerView }) {
     const tracked = ip.current !== null && ip.earned !== null;
 
     return (
-        <Card className="space-y-4">
+        <Card className="space-y-4" data-tour="lifestyle-ip">
             <CardTitle
                 private
                 actions={
