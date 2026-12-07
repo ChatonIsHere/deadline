@@ -14,7 +14,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { canCreateCrew, canManageCrew, isFounderRank } from '../shared/permissions';
 import { type CrewInput, type CrewInvite, type CrewMember, type CrewView, DEFAULT_RANKS, type HqInput, type Me, type NewCrewInput } from '../shared/schemas';
 import { gigRef, isFreeSlugWord, isUuid, toSlug } from '../shared/slug';
-import { lessPercent, periodAt } from '../shared/downtime';
+import { lessPercent, periodAt, rentStarted } from '../shared/downtime';
 import { DiscountsService } from '../settings/discounts.service';
 import { baseRent, reducedRent } from '../shared/hq';
 import { NIGHT_CITY_TZ } from '../shared/time';
@@ -406,7 +406,7 @@ function toView(crew: CrewRow, rentDiscount = 0): CrewView {
             .map((g) => ({ id: g.id, ref: gigRef(g), name: g.name, status: g.status, sessionAt: g.sessionAt?.getTime() ?? null, imageId: g.imageId })),
         hqIp: crew.hqEntries.reduce((sum, e) => sum + e.amount, 0),
         inventoryRank: crew.inventoryRank,
-        rentOverdue: hqRent(crew, crew.improvements, rentDiscount).due > 0 && crew.rentPayments[0]?.period !== periodAt(Date.now(), NIGHT_CITY_TZ),
+        rentOverdue: hqRent(crew, crew.improvements, rentDiscount).due > 0 && crew.rentPayments[0]?.period !== periodAt(Date.now(), NIGHT_CITY_TZ) && rentStarted(crew.rentFrom, periodAt(Date.now(), NIGHT_CITY_TZ)),
         hqLog: crew.hqEntries.slice(0, HQ_LOG).map((e) => ({ id: e.id, amount: e.amount, gig: e.gig && { ref: gigRef(e.gig), name: e.gig.name }, note: e.note, by: e.byName, at: e.createdAt.getTime() })),
     };
 }

@@ -173,6 +173,14 @@ export function previousPeriod(period: string): string {
     return month === 1 ? key(year - 1, 12) : key(year, month - 1);
 }
 
+export function nextPeriod(period: string): string {
+    const [year, month] = period.split('-').map(Number);
+    return month === 12 ? key(year + 1, 1) : key(year, month + 1);
+}
+
+/** Whether an HQ owes rent for `period`: from the month after it was given rent (`rentFrom`). */
+export const rentStarted = (rentFrom: string | null, period: string) => !rentFrom || period >= rentFrom;
+
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** "2026-11" as "November". */

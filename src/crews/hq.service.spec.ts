@@ -26,6 +26,7 @@ const admin = person('admin', { isAdmin: true, isEdgerunner: false });
 const [a, b] = [person('a'), person('b')];
 
 /** Mid-November in Night City, and just after noon on 1 December there (UTC-8). */
+const OCT = new Date('2026-10-15T20:00:00Z').getTime();
 const NOV = new Date('2026-11-15T20:00:00Z').getTime();
 const DEC = new Date('2026-12-01T20:05:00Z').getTime();
 
@@ -161,8 +162,9 @@ describe('HqService', () => {
         it('comes from the place, one category cheaper with Rent Reduction, and is marked paid each month', async () => {
             await giveIp(200);
             await assert.rejects(hq.buy(a, crewId, 'rent-reduction', { level: 0 }), /needs an HQ with rent/);
-            let view = await hq.details(a, crewId, { name: 'The Den', location: 'Watson', description: '', living: 'low-2', customRent: null, customBeds: null, imageId: null }, NOV);
-            assert.deepEqual([view.rent, view.beds, view.rentPaid], [{ base: 1500, due: 1500, discount: 0 }, 2, false]);
+            let view = await hq.details(a, crewId, { name: 'The Den', location: 'Watson', description: '', living: 'low-2', customRent: null, customBeds: null, imageId: null }, OCT);
+            assert.deepEqual([view.rent, view.beds, view.rentPaid, view.rentFrom], [{ base: 1500, due: 1500, discount: 0 }, 2, true, '2026-11']);
+            assert.equal((await hq.view(a, crewId, NOV)).rentPaid, false);
             assert.equal((await at(NOV, () => crews.get(crewId))).rentOverdue, true);
 
             view = await hq.buy(a, crewId, 'rent-reduction', { level: 0 }, NOV);
@@ -180,6 +182,23 @@ describe('HqService', () => {
             assert.equal((await at(NOV, () => crews.get(crewId))).rentOverdue, false);
         });
 
+        it('starts the month after the HQ is given rent, and over again if it is cleared and set again', async () => {
+            const den = { name: 'The Den', location: '', description: '', living: 'custom' as const, customRent: 600, customBeds: 2, imageId: null };
+            let view = await hq.details(a, crewId, den, NOV);
+            assert.deepEqual([view.rentPaid, view.rentFrom], [true, '2026-12']);
+            assert.equal((await at(NOV, () => crews.get(crewId))).rentOverdue, false);
+            await assert.rejects(hq.payRent(a, crewId, { fromFund: false }, NOV), /starts in December/);
+            // A new place or rent doesn't move it
+            view = await hq.details(a, crewId, { ...den, customRent: 900 }, NOV);
+            assert.equal(view.rentFrom, '2026-12');
+            assert.equal((await hq.view(a, crewId, DEC)).rentPaid, false);
+            assert.equal((await at(DEC, () => crews.get(crewId))).rentOverdue, true);
+            // No rent, then rent again: next month
+            await hq.details(a, crewId, { ...den, living: null, customRent: null, customBeds: null }, DEC);
+            view = await hq.details(a, crewId, den, DEC);
+            assert.deepEqual([view.rentPaid, view.rentFrom], [true, '2027-01']);
+        });
+
         it('reminds founders once at the turn of the Night City month, unless it is paid', async () => {
             await hq.details(a, crewId, { name: '', location: '', description: '', living: 'custom', customRent: 600, customBeds: 2, imageId: null }, NOV);
             await hq.remind(NOV);
@@ -195,7 +214,7 @@ describe('HqService', () => {
         const rent600 = { name: '', location: '', description: '', living: 'custom' as const, customRent: 600, customBeds: 2, imageId: null };
 
         it('takes money from any member, as their runner, and pays rent from it when a founder asks', async () => {
-            await hq.details(a, crewId, rent600, NOV);
+            await hq.details(a, crewId, rent600, OCT);
             await assert.rejects(hq.donate(b, crewId, { runnerId: ids.Ace, amount: 100 }), /members put money in its accounts/);
             await assert.rejects(hq.donate(person('c'), crewId, { runnerId: ids.Bix, amount: 100 }), /members put money in its accounts/);
             await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 400 }, NOV);

@@ -131,6 +131,7 @@ export function HqRecord({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                         eb(hq.rent.due)
                     )}
                     {hq.rent.discount > 0 && <span className="block text-xs text-muted-foreground">{hq.rent.discount}% off from the admins</span>}
+                    {hq.rentFrom && hq.rentFrom > hq.rentMonth && <span className="block text-xs text-muted-foreground">from {periodName(hq.rentFrom)}</span>}
                 </Fact>
                 <Fact label="Beds">{hq.beds ?? '—'}</Fact>
                 <Fact label="Parking">{hq.parking ?? '—'}</Fact>
@@ -290,7 +291,7 @@ export function RentCard({ hq }: { hq: CrewHqView }) {
                     ))}
                 </ul>
             ) : (
-                <Say>no rent paid yet.</Say>
+                <Say>{hq.rentFrom && hq.rentFrom > hq.rentMonth ? `rent starts in ${periodName(hq.rentFrom)}.` : 'no rent paid yet.'}</Say>
             )}
         </Card>
     );

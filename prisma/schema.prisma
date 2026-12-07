@@ -159,6 +159,8 @@ model Crew {
   hqImageId       String? @map("hq_image_id") @db.Uuid
   /// The Night City month founders were last told rent is due for ("2026-12")
   rentRemindedFor String? @map("rent_reminded_for")
+  /// The first Night City month its rent is owed ("2027-01"): the month after it was given rent. None: owed from the start
+  rentFrom        String? @map("rent_from")
 
   image          Image?                 @relation("CrewLogo", fields: [imageId], references: [id], onDelete: SetNull)
   hqImage        Image?                 @relation("CrewHqImage", fields: [hqImageId], references: [id], onDelete: SetNull)

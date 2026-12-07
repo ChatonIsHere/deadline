@@ -1080,6 +1080,8 @@ export interface CrewHqView {
     /** The Night City month it is, whether its rent is paid, and the last payments */
     rentMonth: string;
     rentPaid: boolean;
+    /** The first month its rent is owed, the month after it was given rent ("2027-01"). Null: owed from the start */
+    rentFrom: string | null;
     payments: { period: string; amount: number; by: string | null; at: number }[];
     /** The crew's money: everything in its accounts, and the latest in and out of any, newest first */
     fund: { balance: number; entries: { id: string; amount: number; note: string | null; by: string | null; account: string; at: number }[] };

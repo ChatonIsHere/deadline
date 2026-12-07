@@ -624,7 +624,8 @@ describe('BankService', () => {
             assert.equal(await balanceOf(theirs), 400);
             assert.deepEqual((await bank.forRunner(a, ids.a)).crews.map((f) => [f.name, f.accounts[0].balance]), [['Moxes', 1100]]);
 
-            await hq.details(a, crewId, { name: '', location: '', description: '', living: 'custom', customRent: 600, customBeds: 2, imageId: null });
+            // Given rent last month, so this month's is owed
+            await hq.details(a, crewId, { name: '', location: '', description: '', living: 'custom', customRent: 600, customBeds: 2, imageId: null }, Date.now() - 32 * 86_400_000);
             await assert.rejects(hq.payRent(b, crewId, { accountId: theirs }), /Founder rank runs the HQ/);
             await assert.rejects(hq.payRent(a, crewId, { accountId: theirs }), /one of your Founder runners holds/);
             await assert.rejects(hq.payRent(a, crewId, { accountId: mine }), /Main has 500eb/);

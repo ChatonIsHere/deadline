@@ -13,7 +13,7 @@ import type { Tx } from '../prisma/prisma.service';
 import { stringList } from '../prisma/json';
 import { PrismaService } from '../prisma/prisma.service';
 import { DowntimeService } from '../runners/downtime.service';
-import { CUSTOM_LIVING, LIVING, periodAt, periodName } from '../shared/downtime';
+import { CUSTOM_LIVING, LIVING, nextPeriod, periodAt, periodName, rentStarted } from '../shared/downtime';
 import {
     baseBeds,
     bedsEntered,
@@ -114,9 +114,13 @@ export class HqService {
             hqBeds: bedsEntered(input.living) ? input.customBeds : null,
             hqImageId: input.imageId,
         };
-        // Rent starts being asked for next month, not the moment it's set
-        const rentNow = hqRent(data, before.improvements, this.rentDiscount(crewId)).due > 0;
-        await this.prisma.crew.update({ where: { id: crewId }, data: { ...data, ...(rentNow && !before.rentRemindedFor && { rentRemindedFor: rentMonth(now) }) } });
+        // Rent starts being asked for next month, not the moment it's set: from the month after
+        // the HQ first has rent, and again from scratch if it's ever cleared and set again
+        const discount = this.rentDiscount(crewId);
+        const rentNow = hqRent(data, before.improvements, discount).due > 0;
+        const rentBefore = hqRent(before, before.improvements, discount).due > 0;
+        const rentFrom = !rentNow ? null : rentBefore ? before.rentFrom : nextPeriod(rentMonth(now));
+        await this.prisma.crew.update({ where: { id: crewId }, data: { ...data, rentFrom, ...(rentNow && !before.rentRemindedFor && { rentRemindedFor: rentMonth(now) }) } });
         await this.library.refreshUsage([input.imageId, before.hqImageId]);
         return this.toView(await this.row(crewId), now);
     }
@@ -200,6 +204,7 @@ export class HqService {
         const { due } = hqRent(row, row.improvements, this.rentDiscount(crewId));
         if (due <= 0) throw new BadRequestException('The HQ has no rent to pay.');
         const period = rentMonth(now);
+        if (!rentStarted(row.rentFrom, period)) throw new BadRequestException(`Nothing to pay yet: the HQ's rent starts in ${periodName(row.rentFrom!)}.`);
         const paid = "This month's rent is already paid.";
         if (await this.prisma.crewRentPayment.findUnique({ where: { crewId_period: { crewId, period } } })) throw new ConflictException(paid);
         try {
@@ -599,7 +604,7 @@ export class HqService {
                     crew: { id: crew.id, slug: crew.slug, name: crew.name },
                     benefits,
                     luck: morale ? moraleLuck(morale.upgrades) : 0,
-                    rentPaid: hqRent(crew, crew.improvements, this.rentDiscount(crew.id)).due <= 0 || crew.rentPayments.length > 0,
+                    rentPaid: hqRent(crew, crew.improvements, this.rentDiscount(crew.id)).due <= 0 || crew.rentPayments.length > 0 || !rentStarted(crew.rentFrom, rentMonth(now)),
                 };
             }),
             practice: runner.practice ? { crew: runner.practice.crew.name, skills: stringList(runner.practice.skills), at: runner.practice.createdAt.getTime() } : null,
@@ -638,7 +643,7 @@ export class HqService {
         for (const crew of crews) {
             const { due } = hqRent(crew, crew.improvements, this.rentDiscount(crew.id));
             const { count } = await this.prisma.crew.updateMany({ where: { id: crew.id, rentRemindedFor: crew.rentRemindedFor }, data: { rentRemindedFor: period } });
-            if (!count || due <= 0 || crew.rentPayments.length) continue;
+            if (!count || due <= 0 || crew.rentPayments.length || !rentStarted(crew.rentFrom, period)) continue;
             const ranks = stringList(crew.ranks);
             const founders = [...new Set(crew.members.filter((m) => isFounderRank({ ranks }, m.rank) && m.runner.ownerId && m.runner.status === 'active').map((m) => m.runner.ownerId!))];
             const paid = await this.rentFromAccount(crew.id, null, due, period, { userId: null, name: null }).catch((err) => {
@@ -723,7 +728,8 @@ export class HqService {
             beds: beds === null ? null : beds + (reduction?.upgrades ?? 0),
             parking: placeOf(place)?.parking ?? null,
             rentMonth: month,
-            rentPaid: rent.due <= 0 || c.rentPayments.some((p) => p.period === month),
+            rentPaid: rent.due <= 0 || c.rentPayments.some((p) => p.period === month) || !rentStarted(c.rentFrom, month),
+            rentFrom: c.rentFrom,
             payments: c.rentPayments.map((p) => ({ period: p.period, amount: p.amount, by: p.byName, at: p.createdAt.getTime() })),
             fund: { balance: c.accounts.reduce((sum, a) => sum + a.balance, 0), entries: c.fundEntries.map((e) => ({ id: e.id, amount: e.amount, note: e.note, by: e.byName, account: e.account.name, at: e.createdAt.getTime() })) },
             accounts: c.accounts,
