@@ -2,7 +2,7 @@ import { splitGigPay } from '@shared/pay';
 import { type BankAccountView, type CrewAccountView, MAX_BANK_AMOUNT, MAX_SPLITS, type RunnerBankView, type SplitTarget } from '@shared/schemas';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
-import { Eb, Say } from '@/components/common';
+import { Eb, Help, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { headingClass } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -49,6 +49,21 @@ export const shareEnds = (bank: RunnerBankView): ShareEnd[] => {
         .map((s, i) => ({ ...s, colour: crews.find((f) => f.id === s.crewAccountId)?.colour ?? (crews.length + i) % ACCOUNT_COLOURS.length }));
 };
 
+/** A crew the runner's in, as a whole: what's paid to it goes through its income split. */
+export interface ContributeEnd {
+    crewId: string;
+    crew: string;
+    slug: string;
+    /** What its income split's fill-first accounts still need; null: it fills none first */
+    room: number | null;
+    /** A colour after the crew accounts' and rent shares' */
+    colour: number;
+}
+export const contributeEnds = (bank: RunnerBankView): ContributeEnd[] => {
+    const used = crewEnds(bank).length + shareEnds(bank).length;
+    return bank.crews.map((c, i) => ({ crewId: c.crewId, crew: c.name, slug: c.slug, room: c.contributeRoom, colour: (used + i) % ACCOUNT_COLOURS.length }));
+};
+
 /** The fill for an account's colour: solid for the runner's own, striped for a crew's. */
 export function colourFill(colour: number, crew = false): CSSProperties {
     const c = ACCOUNT_COLOURS[colour % ACCOUNT_COLOURS.length];
@@ -60,9 +75,9 @@ export function Swatch({ colour, crew = false, className }: { colour: number; cr
     return <span aria-hidden className={cn('inline-block size-2.5 shrink-0', className)} style={colourFill(colour, crew)} />;
 }
 
-/** "account:<id>" or "crew:<id>", as the pickers hold them */
+/** "account:<id>", "contribute:<crewId>" or "share:<rent account id>", as the pickers hold them */
 const keyOf = (t: SplitTarget) => `${t.kind}:${t.id}`;
-const targetOf = (key: string): SplitTarget => ({ kind: key.slice(0, key.indexOf(':')) as 'account' | 'crew', id: key.slice(key.indexOf(':') + 1) });
+const targetOf = (key: string): SplitTarget => ({ kind: key.slice(0, key.indexOf(':')) as SplitTarget['kind'], id: key.slice(key.indexOf(':') + 1) });
 const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 /** Everything gig pay can go to besides the primary, by key: name, colour, and what its goal still needs. */
@@ -74,17 +89,24 @@ interface Place {
     goal: number | null;
     /** What its goal still needs; null for no goal */
     room: number | null;
+    /** A crew as a whole: fills first up to what its income split's fill-first accounts need (room), or nothing if it has none (room null) */
+    whole?: boolean;
 }
+/** Whether it can go in "fill first": an account with a goal, or a crew as a whole */
+const fillsFirst = (p: Place) => p.whole || p.goal != null;
+/** How much a percent share can put in it: up to its goal, or no limit for a crew as a whole (its room only stops filling first) */
+const shareRoom = (p: Place | undefined) => (!p || p.whole ? null : p.room);
 function placesOf(bank: RunnerBankView): Map<string, Place> {
     const own = bank.accounts.filter((a) => !a.closed && !a.primary);
     const room = (a: { goal: number | null; balance: number }) => (a.goal == null ? null : Math.max(0, a.goal - a.balance));
     return new Map([
         ...own.map((a): [string, Place] => [`account:${a.id}`, { key: `account:${a.id}`, name: a.name, colour: a.colour, crew: false, goal: a.goal, room: room(a) }]),
-        ...crewEnds(bank).map((f): [string, Place] => [`crew:${f.id}`, { key: `crew:${f.id}`, name: `${f.crew}: ${f.name}`, colour: f.colour, crew: true, goal: f.goal, room: room(f) }]),
-        // A rent share is split to as its rent account (the server tags what goes in as theirs), filling up to their part of the rent
+        // A crew as a whole: its income split divides what it gets between its accounts
+        ...contributeEnds(bank).map((c): [string, Place] => [`contribute:${c.crewId}`, { key: `contribute:${c.crewId}`, name: `${c.crew} (the crew)`, colour: c.colour, crew: true, goal: null, room: c.room, whole: true }]),
+        // Their own rent share, filling up to their part of the rent
         ...shareEnds(bank).map((s): [string, Place] => [
-            `crew:${s.crewAccountId}`,
-            { key: `crew:${s.crewAccountId}`, name: `${s.crew}: Rent share`, colour: s.colour, crew: true, goal: s.due, room: Math.max(0, s.due - s.balance) },
+            `share:${s.crewAccountId}`,
+            { key: `share:${s.crewAccountId}`, name: `${s.crew}: Rent share`, colour: s.colour, crew: true, goal: s.due, room: Math.max(0, s.due - s.balance) },
         ]),
     ]);
 }
@@ -134,7 +156,7 @@ export function PaySplitButton({ bank, className }: { bank: RunnerBankView; clas
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent className="max-w-2xl" aria-describedby={undefined}>
-                    <DialogTitle help={`accounts in "fill first" get gig pay up to their goals, in order. then the shares take their percent of what's left, none past its goal, and the primary gets the rest. goals only stop gig pay: money moved in by hand can go past them.`}>{bank.runner.handle}'s gig pay</DialogTitle>
+                    <DialogTitle help={`accounts in "fill first" get gig pay up to their goals, in order. then the shares take their percent of what's left, none past its goal, and the primary gets the rest. a crew gets it as a whole: its founders' income split divides it between the crew's accounts. goals only stop gig pay: money moved in by hand can go past them.`}>{bank.runner.handle}'s gig pay</DialogTitle>
                     {open && <PaySplitForm key={JSON.stringify([bank.priority, bank.splits])} bank={bank} onSaved={() => setOpen(false)} />}
                 </DialogContent>
             </Dialog>
@@ -156,7 +178,7 @@ function PaySplitForm({ bank, onSaved }: { bank: RunnerBankView; onSaved: () => 
     const used = new Set([...first, ...rows.map((r) => r.key)]);
     const sum = rows.reduce((total, r) => total + (Number(r.percent) || 0), 0);
     const whole = (s: string) => Number.isInteger(Number(s)) && Number(s) > 0 && Number(s) <= 100;
-    const valid = rows.every((r) => r.key && whole(r.percent)) && sum <= 100 && used.size === first.length + rows.length && first.every((k) => places.get(k)?.goal != null);
+    const valid = rows.every((r) => r.key && whole(r.percent)) && sum <= 100 && used.size === first.length + rows.length && first.every((k) => { const p = places.get(k); return !!p && fillsFirst(p); });
     const full = first.length + rows.length >= Math.min(MAX_SPLITS, places.size);
     const save = useAction(
         () => api(`/api/bank/runners/${bank.runner.id}/splits`, 'POST', { priority: first.map(targetOf), splits: rows.map((r) => ({ to: targetOf(r.key), percent: Number(r.percent) })) }),
@@ -173,7 +195,7 @@ function PaySplitForm({ bank, onSaved }: { bank: RunnerBankView; onSaved: () => 
     const option = (p: Place): SelectOption => ({ value: p.key, label: p.name, hint: p.crew ? 'crew' : undefined, color: ACCOUNT_COLOURS[p.colour] });
     // A share can move up to fill first (and back): an account is in one list or the other, since one filled first is at its goal and a share couldn't add to it
     const inShares = new Set(rows.map((r) => r.key));
-    const fillable = [...places.values()].filter((p) => !first.includes(p.key) && p.goal != null && (!full || inShares.has(p.key)));
+    const fillable = [...places.values()].filter((p) => !first.includes(p.key) && fillsFirst(p) && (!full || inShares.has(p.key)));
     const fillFirst = (k: string) => {
         setRows((now) => now.filter((r) => r.key !== k));
         setFirst((now) => [...now, k]);
@@ -182,7 +204,8 @@ function PaySplitForm({ bank, onSaved }: { bank: RunnerBankView; onSaved: () => 
         setFirst((now) => now.filter((k) => k !== key));
         set(i, { key });
     };
-    const goalless = [...places.values()].filter((p) => !used.has(p.key) && p.goal == null);
+    const goalless = [...places.values()].filter((p) => !used.has(p.key) && !fillsFirst(p));
+    const need = (p: Place) => (p.whole ? (p.room == null ? 'fills nothing first' : p.room === 0 ? 'full' : `needs ${eb(p.room)}`) : p.goal == null ? 'no goal' : p.room === 0 ? 'full' : `needs ${eb(p.room ?? 0)} of ${eb(p.goal)}`);
 
     if (!places.size) return <Say className="mt-4 block">all of it goes into {primary.name}. open another account, or join a crew, to split some off.</Say>;
 
@@ -192,7 +215,7 @@ function PaySplitForm({ bank, onSaved }: { bank: RunnerBankView; onSaved: () => 
     const preview = splitGigPay(
         pay,
         first.map((k) => places.get(k)?.room ?? null),
-        shares.map((r) => ({ percent: Number(r.percent), room: places.get(r.key)?.room ?? null })),
+        shares.map((r) => ({ percent: Number(r.percent), room: shareRoom(places.get(r.key)) })),
     );
     const previewParts = [
         ...first.map((k, i) => ({ key: k, amount: preview.priority[i] })),
@@ -212,8 +235,15 @@ function PaySplitForm({ bank, onSaved }: { bank: RunnerBankView; onSaved: () => 
                                 <span className="w-4 text-right text-xs text-muted-foreground">{i + 1}</span>
                                 {p && <Swatch colour={p.colour} crew={p.crew} />}
                                 <span className="min-w-0 flex-1 truncate text-sm">{p?.name ?? 'an account that went'}</span>
-                                <span className={cn('shrink-0 text-xs', p?.room === 0 ? 'text-success' : 'text-muted-foreground')}>
-                                    {p?.goal == null ? 'no goal' : p.room === 0 ? 'full' : `needs ${eb(p.room ?? 0)} of ${eb(p.goal)}`}
+                                <span className={cn('flex shrink-0 items-center gap-1.5 text-xs', p?.room === 0 ? 'text-success' : 'text-muted-foreground')}>
+                                    {p ? need(p) : 'no goal'}
+                                    {p?.whole && (
+                                        <Help>
+                                            {p.room == null
+                                                ? `${p.name.replace(' (the crew)', '')}'s founders haven't picked accounts for the crew to fill first, so filling it first takes nothing for now. what's left goes on to the rest of the split.`
+                                                : `what ${p.name.replace(' (the crew)', '')}'s fill-first accounts still need to reach their goals. the crew's income split divides what it gets between its accounts.`}
+                                        </Help>
+                                    )}
                                 </span>
                                 <Button variant="ghost" size="icon" disabled={i === 0} title="Fill sooner" aria-label={`Fill ${p?.name} sooner`} onClick={() => move(i, -1)}>
                                     <ArrowUp className="size-4" />
@@ -234,7 +264,7 @@ function PaySplitForm({ bank, onSaved }: { bank: RunnerBankView; onSaved: () => 
                         onChange={(k) => k && fillFirst(k)}
                         placeholder="Add an account to fill"
                         aria-label="Add an account to fill first"
-                        options={fillable.map((p) => ({ ...option(p), hint: `${p.room === 0 ? 'full' : `needs ${eb(p.room ?? 0)}`}${inShares.has(p.key) ? ' · moves from the shares' : ''}` }))}
+                        options={fillable.map((p) => ({ ...option(p), hint: `${p.whole ? need(p) : p.room === 0 ? 'full' : `needs ${eb(p.room ?? 0)}`}${inShares.has(p.key) ? ' · moves from the shares' : ''}` }))}
                     />
                 )}
                 {goalless.length > 0 && <p className="text-xs text-muted-foreground">{goalless.map((p) => p.name).join(', ')}: set a goal in Manage accounts to fill {goalless.length === 1 ? 'it' : 'them'} first.</p>}

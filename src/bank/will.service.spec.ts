@@ -99,6 +99,13 @@ describe('WillService', () => {
         await prisma.crewAccount.update({ where: { id: gear.id }, data: { closedAt: new Date() } });
         await wills.read(ids.a, admin);
         assert.equal(await bank.crewBalance(fund.id), 150);
+        // No account named: the crew as a whole, through its income split
+        const savings = await prisma.crewAccount.create({ data: { crewId, name: 'Savings', goal: 30 } });
+        await prisma.crewIncomeSplit.create({ data: { crewId, crewAccountId: savings.id, kind: 'priority' } });
+        await wills.reopen(ids.a);
+        await wills.set(a, ids.a, will({ bequests: [{ kind: 'fixed', amount: 100, heir: { kind: 'crew', id: crewId } }] }));
+        await wills.read(ids.a, admin);
+        assert.deepEqual([await bank.crewBalance(savings.id), await bank.crewBalance(fund.id)], [30, 220]);
     });
 
     it('can be changed again once an admin brings them back', async () => {

@@ -29,7 +29,7 @@ export function Goal({ balance, goal, className }: { balance: number; goal: numb
  * `owed` (what's owed in the rent account altogether), says when it's credit covering for shares
  * that came up short, or a shortfall others' credit is covering.
  */
-export function ShareStanding({ share, className }: { share: { balance: number; due: number; owed?: number }; className?: string }) {
+export function ShareStanding({ share, className, barred = false }: { share: { balance: number; due: number; owed?: number }; className?: string; /** A goal bar shows how far toward its part it is: don't say it again */ barred?: boolean }) {
     const othersOwe = (share.owed ?? 0) - Math.max(0, -share.balance);
     return share.balance < 0 ? (
         <span className={cn('inline-flex items-center gap-1.5 text-destructive', className)}>
@@ -42,20 +42,21 @@ export function ShareStanding({ share, className }: { share: { balance: number; 
         </span>
     ) : (
         <span className={cn('inline-flex flex-wrap items-center gap-x-1.5 text-muted-foreground', className)}>
-            <span>
-                {share.balance > share.due ? (
-                    <>
-                        <Eb amount={share.balance - share.due} /> in credit
-                    </>
-                ) : (
-                    <>
+            {share.balance > share.due ? (
+                <span>
+                    <Eb amount={share.balance - share.due} /> in credit
+                </span>
+            ) : (
+                // Its goal bar already says how far toward its part it is, when it's only here to say it's covering others
+                !barred && (
+                    <span>
                         <Eb amount={share.balance} /> of <Eb amount={share.due} />
-                    </>
-                )}
-            </span>
+                    </span>
+                )
+            )}
             {share.balance > 0 && othersOwe > 0 && (
                 <>
-                    <span className="text-accent">· covering others</span>
+                    <span className="text-accent">covering others</span>
                     <Help>{`other shares owe ${othersOwe.toLocaleString('en-GB')}eb between them. the rent was paid with what's in the rent account, so it holds that much less than everyone's credit until they pay in. what's in this share stays yours and goes toward your next rent.`}</Help>
                 </>
             )}

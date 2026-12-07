@@ -1095,6 +1095,8 @@ export interface CrewHqView {
     shares: CrewRentShareView[];
     /** Founders and admins: money in the rent account that's no one's share (put in untagged, or left by someone who left) */
     unassigned: number;
+    /** Founders and admins: how money coming in to the crew as a whole is divided between its accounts (members: empty) */
+    income: CrewIncomeView;
     improvements: CrewImprovementView[];
     homes: CrewHomeView[];
     vehicles: CrewVehicleView[];
@@ -1142,6 +1144,7 @@ export type VehicleInput = z.infer<typeof vehicleInput>;
 export const MAX_FUND_DONATION = 10_000_000;
 
 /** Putting money in one of the crew's accounts (none: its primary), as one of the player's runners in the crew. A runner with bank accounts pays from one of them. */
+/** Putting money in the crew: into the account picked, or with none, the crew as a whole (its income split divides it) */
 export const fundInput = z.object({ runnerId: id, amount: z.number().int().min(1).max(MAX_FUND_DONATION), accountId: id.nullable().default(null), crewAccountId: id.nullable().default(null) });
 export type FundInput = z.input<typeof fundInput>;
 
@@ -1199,12 +1202,14 @@ export interface CrewAccountView {
     goal: number | null;
     /** Where the goal comes from: the HQ's rent (the account the rent comes out of, if it isn't the primary), or its own */
     goalFrom: 'rent' | 'own';
-    /** Money sent to the crew goes here */
+    /** What the crew's income split leaves goes here */
     primary: boolean;
     /** HQ rent comes out of it */
     bills: boolean;
-    /** Members see it (founders and admins see every account) */
+    /** Members see it on their bank tab, in Transfer and on the crew page. Founders see every account on the crew page, and on their bank tab the shown ones and those they pin. */
     shown: boolean;
+    /** The founder viewing keeps it on their own bank tab and in its Transfer dialog, though it isn't shown (only meaningful while it isn't) */
+    pinned: boolean;
     /** What each member may take out of it a week; null: members can't */
     memberLimit: number | null;
     /** For a member who isn't a founder: what they can still take out this week (the limit less the last 7 days'). Null: they can't. */
@@ -1290,8 +1295,12 @@ export const bankRolesInput = z.object({ primary: id, bills: id.nullable() });
 export type BankRolesInput = z.infer<typeof bankRolesInput>;
 /** Places one runner's gig pay can be split between, besides their primary account */
 export const MAX_SPLITS = 10;
-const splitTarget = z.object({ kind: z.enum(['account', 'crew']), id });
-/** One of the runner's accounts, or a crew account (kind 'crew') */
+const splitTarget = z.object({ kind: z.enum(['account', 'contribute', 'share']), id });
+/**
+ * Where a part of a runner's gig pay goes: one of their own accounts (`account`, its ID), a crew
+ * they're in as a whole (`contribute`, the crew's ID: its income split divides it between the
+ * crew's accounts), or their own rent share (`share`, the crew's rent account's ID).
+ */
 export type SplitTarget = z.infer<typeof splitTarget>;
 /**
  * Where a runner's gig pay goes besides their primary: `priority` accounts fill to their goals in
@@ -1317,6 +1326,36 @@ export interface PaySplitView {
     to: SplitTarget;
     percent: number;
 }
+
+/**
+ * How money coming in to the crew as a whole is divided between its accounts: gig pay runners
+ * split to the crew, contributions from the bank page, money sent to the crew, money put in
+ * without picking an account, and wills leaving it money without naming an account. `priority`
+ * accounts (crew account IDs) fill to their goals in order first (the rent account's goal is the
+ * rent), then `splits` take whole percents of what's left. The primary gets the rest, and can't be
+ * in either. Into the rent account, it counts toward the rent share of the runner whose money it
+ * is, if they have one there.
+ */
+export const crewIncomeInput = z
+    .object({
+        priority: z.array(id).max(MAX_SPLITS).default([]),
+        splits: z
+            .array(z.object({ accountId: id, percent: z.number().int().min(1).max(100) }))
+            .max(MAX_SPLITS)
+            .refine((s) => s.reduce((sum, x) => sum + x.percent, 0) <= 100, 'The splits come to more than 100%.'),
+    })
+    .refine((x) => {
+        const ids = [...x.priority, ...x.splits.map((s) => s.accountId)];
+        return new Set(ids).size === ids.length;
+    }, 'Each account once.');
+export type CrewIncomeInput = z.input<typeof crewIncomeInput>;
+export interface CrewIncomeView {
+    priority: string[];
+    splits: { accountId: string; percent: number }[];
+}
+
+/** A founder keeping a crew account on their own bank tab, or taking it off */
+export const crewAccountPinInput = z.object({ pinned: z.boolean() });
 // Loans between runners
 
 /** The longest a loan or payment plan runs: two years */
@@ -1525,7 +1564,8 @@ export const bankRequestInput = z.object({ to: z.object({ kind: z.enum(['runner'
 export type BankRequestInput = z.infer<typeof bankRequestInput>;
 
 /** One end of a move on the bank page: one of the runner's accounts, a crew account (by its id), or (only as where it goes) the runner's rent share in a crew's rent account (by that account's id) */
-const bankEnd = z.object({ kind: z.enum(['account', 'crew', 'share']), id });
+/** One of the runner's accounts, a crew account by ID, their rent share (the crew's rent account's ID), or (only to) a crew as a whole by the crew's ID, through its income split */
+const bankEnd = z.object({ kind: z.enum(['account', 'crew', 'share', 'contribute']), id });
 export type BankEnd = z.infer<typeof bankEnd>;
 /** Moving money between the runner's own accounts, into an account of a crew they're in, or (founders) out of one. The reference is optional. */
 export const bankMoveInput = z.object({ from: bankEnd, to: bankEnd, amount: bankAmount, note: z.string().trim().max(MAX_BANK_NOTE).default('') });
@@ -1642,14 +1682,21 @@ export interface RunnerBankView {
     accounts: BankAccountView[];
     /** Accounts other runners have asked this one to share */
     invites: { accountId: string; name: string; by: string; holders: RunnerCard[]; at: number }[];
-    /** The crews they're in, and their accounts (founders: all; members: the shown ones). Any member puts money in; founders take it out. */
+    /**
+     * The crews they're in, and the crew accounts on their bank tab: the shown ones, and for
+     * founders also those they pin. Anyone contributes to the crew as a whole (`{ kind:
+     * 'contribute', id: crewId }`: its income split divides it); members put money in a listed
+     * account, founders take it out, members within a weekly limit.
+     */
     crews: {
         crewId: string;
         slug: string;
         name: string;
         founder: boolean;
         accounts: CrewAccountView[];
-        /** Their share of the crew's HQ rent, if they have one: paid into (never out of) as `{ kind: 'share', id: crewAccountId }`, and a pay split target as `{ kind: 'crew', id: crewAccountId }` */
+        /** What the crew's income split's priority accounts still need to reach their goals: how much a priority `contribute` pay split takes. Null: the crew fills none first, so it takes nothing. */
+        contributeRoom: number | null;
+        /** Their share of the crew's HQ rent, if they have one: paid into (never out of) as `{ kind: 'share', id: crewAccountId }`, and a pay split target as `{ kind: 'share', id: crewAccountId }` */
         rentShare: { crewAccountId: string; balance: number; due: number; /** Owed in the rent account altogether (see CrewRentShareView.owed) */ owed: number } | null;
     }[];
     /** Accounts their gig pay fills to its goals, in this order, before the shares */

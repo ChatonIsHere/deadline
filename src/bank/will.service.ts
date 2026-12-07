@@ -106,7 +106,7 @@ export class WillService {
             // Shared accounts stay with the others who hold them
             for (const h of shared) await tx.bankHolder.delete({ where: { accountId_runnerId: { accountId: h.accountId, runnerId } } });
             await tx.paySplit.deleteMany({ where: { runnerId } });
-            if (!own.length) return { runner, paid: [] as number[], into: [] as (string | null)[], estate: 0, accounts: shared.map((h) => h.accountId), crews: [] as string[] };
+            if (!own.length) return { runner, paid: [] as number[], into: [] as (string | null)[], estate: 0, accounts: shared.map((h) => h.accountId), crews: [] as string[], split: [] as (string | null)[] };
 
             const funds: { id: string; left: number }[] = [];
             for (const h of own) {
@@ -122,6 +122,8 @@ export class WillService {
             const crews: string[] = [];
             // The crew account each crew's part went into, by name
             const into: (string | null)[] = runner.bequests.map(() => null);
+            // Or, split by the crew's income split, where each part went
+            const split: (string | null)[] = runner.bequests.map(() => null);
             const accounts = [...shared.map((h) => h.accountId), ...funds.map((f) => f.id)];
             const who = { runnerId, byName: runner.handle, byUserId: by.id };
             for (const [i, b] of runner.bequests.entries()) {
@@ -142,20 +144,25 @@ export class WillService {
                     const into = await this.bank.depositPrimary(tx, b.heirRunnerId, paid[i], { kind: 'inheritance', note: `From ${runner.handle}'s will`, ...who });
                     if (into) accounts.push(into.id);
                 } else {
-                    // The one they picked, if it's still open; else the crew's primary
+                    // The one they picked, if it's still open; else the crew as a whole, through its income split
                     const picked = b.heirCrewAccountId ? await tx.crewAccount.findFirst({ where: { id: b.heirCrewAccountId, crewId: b.heirCrewId!, closedAt: null } }) : null;
-                    const account = picked ?? (await this.bank.crewAccount(tx, b.heirCrewId!, null));
-                    await this.bank.creditCrew(tx, account, paid[i], { note: `From ${runner.handle}'s will`, ...who });
-                    into[i] = account.name;
+                    if (picked) {
+                        await this.bank.creditCrew(tx, picked, paid[i], { note: `From ${runner.handle}'s will`, ...who });
+                        into[i] = picked.name;
+                    } else {
+                        const parts = await this.bank.creditCrewIncome(tx, b.heirCrewId!, paid[i], { note: `From ${runner.handle}'s will`, byName: who.byName ?? null, byUserId: who.byUserId ?? null });
+                        into[i] = parts.length === 1 ? parts[0].account.name : null;
+                        split[i] = parts.length > 1 ? parts.map((p) => `${p.account.name} (${eb(p.amount)})`).join(', ') : null;
+                    }
                     crews.push(b.heirCrewId!);
                 }
             }
-            return { runner, paid, into, estate, accounts, crews };
+            return { runner, paid, into: into.map((name, i) => split[i] ?? name), estate, accounts, crews, split };
         });
         if (!done) return;
         await this.bank.tellHolders(done.accounts, [done.runner.ownerId]);
         if (done.crews.length) await this.bank.tellCrews([...new Set(done.crews)]);
-        await this.announce(done.runner, done.paid, done.into, done.estate, by.id);
+        await this.announce(done.runner, done.paid, done.into, done.estate, by.id, done.split);
     }
 
     /** An admin brought them back: their will can change again, and is read afresh if they die again. What went out stays out. */
@@ -172,9 +179,9 @@ export class WillService {
     }
 
     /** What happened, by DEADLINE: to their player, every heir runner's player, and the crews' members. */
-    private async announce(runner: WillRow, paid: number[], into: (string | null)[], estate: number, by: string) {
+    private async announce(runner: WillRow, paid: number[], into: (string | null)[], estate: number, by: string, split: (string | null)[] = []) {
         if (!this.chats) return;
-        const lines = runner.bequests.map((b, i) => ({ heir: heirOf(b), paid: paid[i] ?? 0, into: into[i] ?? null }));
+        const lines = runner.bequests.map((b, i) => ({ heir: heirOf(b), paid: paid[i] ?? 0, into: into[i] ?? null, split: split[i] ?? null }));
         const given = lines.reduce((sum, l) => sum + l.paid, 0);
         // A notice from DEADLINE, opening the dead runner's profile, where the will is now
         const send = (userId: string | null, body: string, heir = false) => {
@@ -194,7 +201,7 @@ export class WillService {
             }
             const members = await this.prisma.crewMember.findMany({ where: { crewId: l.heir.crew.id }, select: { runner: { select: { ownerId: true, status: true } } } });
             const players = new Set(members.filter((m) => m.runner.status === 'active' && m.runner.ownerId && m.runner.ownerId !== by).map((m) => m.runner.ownerId!));
-            for (const userId of players) send(userId, `${n(runner.handle)} left ${n(l.heir.crew.name)} ${eb(l.paid)} in their will. It's in ${l.into ? `the crew's ${n(l.into)} account` : "the crew's main account"}.`, true);
+            for (const userId of players) send(userId, `${n(runner.handle)} left ${n(l.heir.crew.name)} ${eb(l.paid)} in their will. It's in ${l.split ? `the crew's accounts: ${l.split}` : l.into ? `the crew's ${n(l.into)} account` : "the crew's main account"}.`, true);
         }
     }
 

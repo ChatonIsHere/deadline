@@ -180,6 +180,8 @@ model Crew {
   rentPayments   CrewRentPayment[]
   fundEntries    CrewFundEntry[]
   accounts       CrewAccount[]
+  incomeSplits   CrewIncomeSplit[]
+  paySplits      PaySplit[]
   prisoners      CrewPrisoner[]
   practices      CrewPractice[]
   projects       CrewProject[]
@@ -675,14 +677,48 @@ model CrewAccount {
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   closedAt  DateTime? @map("closed_at") @db.Timestamptz(3)
 
-  crew     Crew            @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  crew     Crew              @relation(fields: [crewId], references: [id], onDelete: Cascade)
   entries  CrewFundEntry[]
   splits   PaySplit[]
   bequests WillBequest[]
   shares   CrewRentShare[]
+  income   CrewIncomeSplit[]
+  pins     CrewAccountPin[]
 
   @@index([crewId])
   @@map("crew_accounts")
+}
+
+/// How money coming in to the crew as a whole (gig pay splits, contributions, money sent to it, wills) is divided between its accounts: the priority ones filled to their goals in order, then percents of what's left; the primary gets the rest. Founders set it.
+model CrewIncomeSplit {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  crewId        String       @map("crew_id") @db.Uuid
+  crewAccountId String       @map("crew_account_id") @db.Uuid
+  kind          PaySplitKind @default(percent)
+  /// Order within its kind, from 0
+  position      Int          @default(0)
+  /// Whole percent, 1 to 100. Percents only.
+  percent       Int?
+
+  crew    Crew        @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  account CrewAccount @relation(fields: [crewAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([crewId, crewAccountId])
+  @@index([crewAccountId])
+  @@map("crew_income_splits")
+}
+
+/// A crew account a founder keeps on their own bank tab (and its Transfer dialog) though it isn't shown to members
+model CrewAccountPin {
+  userId        String   @map("user_id")
+  crewAccountId String   @map("crew_account_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  account CrewAccount @relation(fields: [crewAccountId], references: [id], onDelete: Cascade)
+
+  @@id([userId, crewAccountId])
+  @@index([crewAccountId])
+  @@map("crew_account_pins")
 }
 
 model CrewFundEntry {
@@ -1431,7 +1467,10 @@ model PaySplit {
   id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   runnerId      String       @map("runner_id") @db.Uuid
   accountId     String?      @map("account_id") @db.Uuid
+  /// Only the runner's own rent share, in the crew's rent account
   crewAccountId String?      @map("crew_account_id") @db.Uuid
+  /// The crew as a whole: its income split divides it
+  crewId        String?      @map("crew_id") @db.Uuid
   /// priority: fills up to the account's goal, in order, before the shares; percent: a share of what's left
   kind          PaySplitKind @default(percent)
   /// Order within its kind, from 0
@@ -1442,11 +1481,14 @@ model PaySplit {
   runner      Runner       @relation(fields: [runnerId], references: [id], onDelete: Cascade)
   account     BankAccount? @relation(fields: [accountId], references: [id], onDelete: Cascade)
   crewAccount CrewAccount? @relation(fields: [crewAccountId], references: [id], onDelete: Cascade)
+  crew        Crew?        @relation(fields: [crewId], references: [id], onDelete: Cascade)
 
   @@unique([runnerId, accountId])
   @@unique([runnerId, crewAccountId])
+  @@unique([runnerId, crewId])
   @@index([accountId])
   @@index([crewAccountId])
+  @@index([crewId])
   @@map("pay_splits")
 }
 

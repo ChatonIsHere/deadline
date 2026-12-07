@@ -1,11 +1,13 @@
 import { canManageCrew } from '@shared/permissions';
 import { CUSTOM_LIMITS, CUSTOM_LIVING, periodName } from '@shared/downtime';
 import { bedsEntered, HQ_LISTINGS, HQ_PLACES, type HqLocation, placeOf } from '@shared/hq';
-import { type CrewAccountView, type CrewHqView, type CrewView, MAX_FUND_DONATION, MAX_GOAL, MAX_RENT_SHARES, type RentShareMode } from '@shared/schemas';
-import { TriangleAlert, X } from 'lucide-react';
+import { type CrewAccountView, type CrewHqView, type CrewView, MAX_BANK_AMOUNT, MAX_FUND_DONATION, MAX_GOAL, MAX_RENT_SHARES, MAX_SPLITS, type RentShareMode } from '@shared/schemas';
+import { splitGigPay } from '@shared/pay';
+import { ArrowDown, ArrowUp, TriangleAlert, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { Alert, ConfirmButton, Eb, FieldError, Help, Money, Say, Stat } from '@/components/common';
 import { Goal, ShareStanding } from '@/components/goal';
+import { ACCOUNT_COLOURS, Swatch } from '@/components/pay-split';
 import { Toggle } from '@/components/notifications';
 import { UploadButton } from '@/components/upload-button';
 import { Button } from '@/components/ui/button';
@@ -519,7 +521,7 @@ export function CrewAccounts({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                     </p>
                     <Money roll amount={Math.max(0, s.balance)} className="text-lg" />
                     {s.balance >= 0 && s.due > 0 && <Goal balance={s.balance} goal={s.due} className="mt-1" />}
-                    {(s.balance < 0 || s.balance > s.due || (s.balance > 0 && s.owed > 0)) && <ShareStanding share={s} className="mt-1 text-xs" />}
+                    {(s.balance < 0 || s.balance > s.due || (s.balance > 0 && s.owed > 0)) && <ShareStanding share={s} barred={s.due > 0} className="mt-1 text-xs" />}
                 </Card>
             ))}
             {hq.accounts.map((a, n) => (
@@ -538,6 +540,232 @@ export function CrewAccounts({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                     <ManageCrewAccounts crew={crew} hq={hq} />
                 </div>
             )}
+            {founder && <IncomeSplitCard crew={crew} hq={hq} />}
+        </div>
+    );
+}
+
+/** A crew account's colour on the crew page: its place in the list. */
+const colourOf = (hq: CrewHqView, id: string) => Math.max(0, hq.accounts.findIndex((a) => a.id === id)) % ACCOUNT_COLOURS.length;
+
+/** Founders: how money coming in to the crew as a whole is divided between its accounts, in short, and the window to set it. */
+function IncomeSplitCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
+    const [open, setOpen] = useState(false);
+    const primary = hq.accounts.find((a) => a.primary);
+    const name = (id: string) => hq.accounts.find((a) => a.id === id)?.name;
+    const first = hq.income.priority.filter((id) => name(id));
+    const splits = hq.income.splits.filter((s) => name(s.accountId));
+    const rest = Math.max(0, 100 - splits.reduce((sum, s) => sum + s.percent, 0));
+    return (
+        <Card className="col-span-2 space-y-2 p-4 lg:col-span-1">
+            <p className="flex items-baseline justify-between gap-2 text-xs">
+                <span className="text-accent">Income split</span>
+                <Help>{`how money coming in to ${crew.name} as a whole is divided between its accounts: gig pay members split to the crew, contributions from bank pages, money sent to the crew, money put in without picking an account, and wills. accounts in "fill first" get it up to their goals, in order (the rent account's goal is the rent); then the splits take their percent of what's left, and the primary gets the rest. into the rent account, it counts toward the rent share of whoever's money it is.`}</Help>
+            </p>
+            {first.length || splits.length ? (
+                <ul className="space-y-1 text-xs">
+                    {first.map((id, i) => (
+                        <li key={id} className="flex items-center gap-1.5">
+                            <Swatch colour={colourOf(hq, id)} />
+                            <span className="min-w-0 flex-1 truncate">{name(id)}</span>
+                            <span className="shrink-0 text-muted-foreground" title="filled to its goal first, in this order">
+                                first{first.length > 1 ? ` ${i + 1}` : ''}
+                            </span>
+                        </li>
+                    ))}
+                    {splits.map((s) => (
+                        <li key={s.accountId} className="flex items-center gap-1.5">
+                            <Swatch colour={colourOf(hq, s.accountId)} />
+                            <span className="min-w-0 flex-1 truncate">{name(s.accountId)}</span>
+                            <span className="shrink-0 text-muted-foreground">{s.percent}%</span>
+                        </li>
+                    ))}
+                    {primary && (
+                        <li className="flex items-center gap-1.5">
+                            <Swatch colour={colourOf(hq, primary.id)} />
+                            <span className="min-w-0 flex-1 truncate">{primary.name}</span>
+                            <span className="shrink-0 text-muted-foreground" title={`${rest}% of what's left, and whatever full accounts don't take`}>
+                                the rest
+                            </span>
+                        </li>
+                    )}
+                </ul>
+            ) : (
+                <Say className="block text-xs">all of it goes into {primary?.name ?? 'the primary'}.</Say>
+            )}
+            <Button variant="outline" size="sm" className="w-full" onClick={() => setOpen(true)}>
+                Set split
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent className="max-w-2xl" aria-describedby={undefined}>
+                    <DialogTitle help={`accounts in "fill first" get money coming in to the crew up to their goals, in order. then the splits take their percent of what's left, none past its goal, and the primary gets the rest. goals only stop this: money moved in by hand can go past them.`}>{crew.name}'s income</DialogTitle>
+                    {open && <IncomeSplitForm key={JSON.stringify(hq.income)} crew={crew} hq={hq} onDone={() => setOpen(false)} />}
+                </DialogContent>
+            </Dialog>
+        </Card>
+    );
+}
+
+/** The income split's window: the same shape as a runner's pay split, over the crew's accounts (the primary gets the rest). */
+function IncomeSplitForm({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDone: () => void }) {
+    const primary = hq.accounts.find((a) => a.primary);
+    const places = hq.accounts.filter((a) => !a.primary);
+    const placeOf = (id: string) => places.find((a) => a.id === id);
+    const room = (a: CrewAccountView) => (a.goal == null ? null : Math.max(0, a.goal - a.balance));
+    const savedFirst = hq.income.priority.filter((id) => placeOf(id));
+    const savedRows = hq.income.splits.filter((s) => placeOf(s.accountId)).map((s) => ({ id: s.accountId, percent: String(s.percent) }));
+    const [first, setFirst] = useState(savedFirst);
+    const [rows, setRows] = useState(savedRows);
+    const [example, setExample] = useState('1000');
+    const changed = JSON.stringify([first, rows]) !== JSON.stringify([savedFirst, savedRows]);
+    useUnsavedChanges(changed);
+
+    const used = new Set([...first, ...rows.map((r) => r.id)]);
+    const sum = rows.reduce((total, r) => total + (Number(r.percent) || 0), 0);
+    const pct = (s: string) => Number.isInteger(Number(s)) && Number(s) > 0 && Number(s) <= 100;
+    const valid = rows.every((r) => r.id && pct(r.percent)) && sum <= 100 && used.size === first.length + rows.length && first.every((id) => placeOf(id)?.goal != null);
+    const full = first.length + rows.length >= Math.min(MAX_SPLITS, places.length);
+    const save = useAction(
+        () => api(`/api/crews/${crew.id}/hq/income`, 'PUT', { priority: first, splits: rows.map((r) => ({ accountId: r.id, percent: Number(r.percent) })) }),
+        'income split saved.',
+        onDone,
+    );
+    const set = (i: number, patch: Partial<(typeof rows)[number]>) => setRows((now) => now.map((r, n) => (n === i ? { ...r, ...patch } : r)));
+    const move = (i: number, by: number) =>
+        setFirst((now) => {
+            const next = [...now];
+            [next[i], next[i + by]] = [next[i + by], next[i]];
+            return next;
+        });
+    const option = (a: CrewAccountView) => ({ value: a.id, label: a.name, color: ACCOUNT_COLOURS[colourOf(hq, a.id)] });
+    // An account is in one list or the other: one filled first is at its goal, so a split couldn't add to it
+    const inSplits = new Set(rows.map((r) => r.id));
+    const fillable = places.filter((a) => !first.includes(a.id) && a.goal != null && (!full || inSplits.has(a.id)));
+    const goalless = places.filter((a) => !used.has(a.id) && a.goal == null);
+
+    if (!primary) return null;
+    if (!places.length) return <Say className="mt-4 block">all of it goes into {primary.name}. open another account in Manage accounts to split some off.</Say>;
+
+    const pay = Math.max(0, Math.floor(Number(example) || 0));
+    const shares = rows.filter((r) => placeOf(r.id) && pct(r.percent));
+    const preview = splitGigPay(
+        pay,
+        first.map((id) => { const a = placeOf(id); return a ? room(a) : null; }),
+        shares.map((r) => ({ percent: Number(r.percent), room: room(placeOf(r.id)!) })),
+    );
+    const previewParts = [...first.map((id, i) => ({ id, amount: preview.priority[i] })), ...shares.map((r, i) => ({ id: r.id, amount: preview.shares[i] }))].filter((p) => p.amount > 0);
+
+    return (
+        <div className="mt-5 space-y-6">
+            <section className="space-y-2">
+                <h3 className={headingClass}>Fill first</h3>
+                {first.length === 0 && <p className="text-sm text-muted-foreground">nothing yet. an account with a goal (the rent account's is the rent) can be filled before the splits.</p>}
+                <ol className="space-y-1.5">
+                    {first.map((id, i) => {
+                        const a = placeOf(id);
+                        const r = a ? room(a) : null;
+                        return (
+                            <li key={id} className="flex items-center gap-2">
+                                <span className="w-4 text-right text-xs text-muted-foreground">{i + 1}</span>
+                                <Swatch colour={colourOf(hq, id)} />
+                                <span className="min-w-0 flex-1 truncate text-sm">{a?.name ?? 'an account that closed'}</span>
+                                <span className={cn('shrink-0 text-xs', r === 0 ? 'text-success' : 'text-muted-foreground')}>{a?.goal == null ? 'no goal' : r === 0 ? 'full' : `needs ${eb(r ?? 0)} of ${eb(a.goal)}`}</span>
+                                <Button variant="ghost" size="icon" disabled={i === 0} title="Fill sooner" aria-label={`Fill ${a?.name} sooner`} onClick={() => move(i, -1)}>
+                                    <ArrowUp className="size-4" />
+                                </Button>
+                                <Button variant="ghost" size="icon" disabled={i === first.length - 1} title="Fill later" aria-label={`Fill ${a?.name} later`} onClick={() => move(i, 1)}>
+                                    <ArrowDown className="size-4" />
+                                </Button>
+                                <Button variant="ghost" size="icon" title="Take it off" aria-label={`Take ${a?.name} off fill first`} onClick={() => setFirst((now) => now.filter((x) => x !== id))}>
+                                    <X className="size-4" />
+                                </Button>
+                            </li>
+                        );
+                    })}
+                </ol>
+                {fillable.length > 0 && (
+                    <Select
+                        value=""
+                        onChange={(id) => {
+                            if (!id) return;
+                            setRows((now) => now.filter((r) => r.id !== id));
+                            setFirst((now) => [...now, id]);
+                        }}
+                        placeholder="Add an account to fill"
+                        aria-label="Add an account to fill first"
+                        options={fillable.map((a) => ({ ...option(a), hint: `${room(a) === 0 ? 'full' : `needs ${eb(room(a) ?? 0)}`}${inSplits.has(a.id) ? ' · moves from the splits' : ''}` }))}
+                    />
+                )}
+                {goalless.length > 0 && <p className="text-xs text-muted-foreground">{goalless.map((a) => a.name).join(', ')}: set a goal in Manage accounts to fill {goalless.length === 1 ? 'it' : 'them'} first.</p>}
+            </section>
+
+            <section className="space-y-2">
+                <h3 className={headingClass}>Then split what's left</h3>
+                <ul className="space-y-2">
+                    {rows.map((r, i) => (
+                        <li key={i} className="flex items-center gap-2">
+                            {r.id ? <Swatch colour={colourOf(hq, r.id)} /> : <span className="size-2.5 shrink-0" />}
+                            <Select
+                                value={r.id}
+                                onChange={(id) => {
+                                    setFirst((now) => now.filter((x) => x !== id));
+                                    set(i, { id });
+                                }}
+                                options={places.filter((a) => a.id === r.id || !inSplits.has(a.id)).map((a) => (first.includes(a.id) ? { ...option(a), hint: 'moves from fill first' } : option(a)))}
+                                placeholder="Pick an account"
+                                className="min-w-0 flex-1"
+                                aria-label={`Split ${i + 1}: account`}
+                            />
+                            <Input className="w-32 shrink-0" type="number" min={1} max={100} value={r.percent} onChange={(e) => set(i, { percent: e.target.value })} aria-label={`Split ${i + 1}: percent`} placeholder="%" />
+                            <span className="text-sm text-muted-foreground">%</span>
+                            <Button variant="ghost" size="icon" title="Remove" aria-label={`Remove split ${i + 1}`} onClick={() => setRows((now) => now.filter((_, n) => n !== i))}>
+                                <X className="size-4" />
+                            </Button>
+                        </li>
+                    ))}
+                </ul>
+                <p className={cn('text-sm', sum > 100 && 'text-destructive')}>{sum > 100 ? `the splits come to ${sum}%: more than all of it.` : `${primary.name} (primary) gets the other ${100 - sum}%.`}</p>
+                {!full && (
+                    <Button type="button" size="sm" variant="outline" onClick={() => setRows((now) => [...now, { id: '', percent: '' }])}>
+                        Add a split
+                    </Button>
+                )}
+            </section>
+
+            <section className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <Label htmlFor="income-example">with</Label>
+                    <Input id="income-example" className="w-36" type="number" min={0} max={MAX_BANK_AMOUNT} value={example} onChange={(e) => setExample(e.target.value)} />
+                    <span>eb coming in now:</span>
+                </div>
+                <ul className="space-y-1 text-sm">
+                    {previewParts.map((p) => (
+                        <li key={p.id} className="flex items-center gap-2">
+                            <Swatch colour={colourOf(hq, p.id)} />
+                            <span className="flex-1 truncate">{placeOf(p.id)?.name}</span>
+                            <span className="tabular-nums">
+                                <Eb amount={p.amount} />
+                            </span>
+                        </li>
+                    ))}
+                    <li className="flex items-center gap-2">
+                        <Swatch colour={colourOf(hq, primary.id)} />
+                        <span className="flex-1 truncate">{primary.name} (primary)</span>
+                        <span className="tabular-nums">
+                            <Eb amount={preview.primary} />
+                        </span>
+                    </li>
+                </ul>
+            </section>
+
+            <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={onDone}>
+                    Cancel
+                </Button>
+                <Button type="button" disabled={!changed || !valid || save.isPending} onClick={() => save.mutate()}>
+                    Save
+                </Button>
+            </div>
         </div>
     );
 }
@@ -598,7 +826,7 @@ function Tags({ account: a }: { account: CrewAccountView }) {
 
 /** What each tab of the crew's money card does, behind its "?" */
 const CREW_MONEY_HELP: Record<string, string> = {
-    'put in': "from one of your runners' accounts into one of the crew's, for the crew to use.",
+    'put in': "from one of your runners' accounts to the crew, for it to use: to the crew as a whole (the founders' income split divides it between its accounts), or into one of its accounts you can see.",
     move: "between the crew's accounts. the reference is optional.",
     'take out': "out of a crew account and spent, or paid into a member's primary account. say what for: the crew sees it. members take out of the accounts the founders let them, up to a limit a week.",
 };
@@ -615,7 +843,7 @@ export function CrewMoneyCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) 
     const takeOut = founder || (mine.length > 0 && hq.accounts.some((a) => a.memberLimit != null));
     const tabs = [mine.length > 0 && 'put in', founder && hq.accounts.length > 1 && 'move', takeOut && 'take out'].filter((t): t is string => !!t);
     const [tab, setTab] = useState(tabs[0]);
-    if (!tabs.length || !hq.accounts.length) return null;
+    if (!tabs.length) return null;
     const shown = tabs.includes(tab) ? tab : tabs[0];
     return (
         <Card className="p-4">
@@ -654,10 +882,12 @@ export function CrewMoneyCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) 
 }
 
 const whole = (s: string) => s !== '' && Number.isInteger(Number(s)) && Number(s) >= 1;
+/** The Put in picker's "The crew": no account, so its income split divides it */
+const CREW_WHOLE = 'crew';
 /** A tab's form: as tall as the tallest tab, the fields spread out to fill it, the button at the bottom */
 const tabForm = 'flex h-full flex-col justify-between gap-2';
 
-/** A member puts money in one of the crew's accounts, as one of their runners in it. */
+/** A member puts money in, as one of their runners in it: to the crew as a whole (its income split), or into an account they see. */
 function PutIn({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const me = useUser();
     const mine = crew.members.filter((m) => m.ownerId === me.id && m.status === 'active');
@@ -670,14 +900,15 @@ function PutIn({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const accounts = (choices ?? []).filter((a) => a.runnerId === runner?.id);
     const [picked, setPicked] = useState('');
     const account = accounts.find((a) => a.id === picked) ?? accounts.find((a) => a.primary) ?? accounts[0];
-    const target = hq.accounts.find((a) => a.id === into) ?? hq.accounts.find((a) => a.primary) ?? hq.accounts[0];
+    // '' is the crew as a whole: its income split divides it
+    const target = hq.accounts.find((a) => a.id === into) ?? null;
     const n = Number(amount);
     const short = whole(amount) && !!account && n > account.balance;
-    const valid = !!target && whole(amount) && n <= MAX_FUND_DONATION && !short;
+    const valid = whole(amount) && n <= MAX_FUND_DONATION && !short;
     useUnsavedChanges(!!amount);
     const donate = useAction(
-        () => api(`/api/crews/${crew.id}/hq/fund`, 'POST', { runnerId: runner!.id, amount: n, accountId: account?.id ?? null, crewAccountId: target!.id }),
-        () => `${eb(n)} in ${target?.name}.`,
+        () => api(`/api/crews/${crew.id}/hq/fund`, 'POST', { runnerId: runner!.id, amount: n, accountId: account?.id ?? null, crewAccountId: target?.id ?? null }),
+        () => (target ? `${eb(n)} in ${target.name}.` : `${eb(n)} to ${crew.name}.`),
         () => setAmount(''),
     );
     if (!runner) return null;
@@ -701,10 +932,15 @@ function PutIn({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                     <Select id="fund-account" value={account.id} onChange={setPicked} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
                 </div>
             )}
-            {hq.accounts.length > 1 && target && (
+            {hq.accounts.length > 0 && (
                 <div>
                     <Label htmlFor="fund-into">Into</Label>
-                    <Select id="fund-into" value={target.id} onChange={setInto} options={hq.accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
+                    <Select
+                        id="fund-into"
+                        value={target?.id ?? CREW_WHOLE}
+                        onChange={(v) => setInto(v === CREW_WHOLE ? '' : v)}
+                        options={[{ value: CREW_WHOLE, label: 'The crew', hint: 'income split' }, ...hq.accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))]}
+                    />
                 </div>
             )}
             <Input type="number" inputMode="numeric" min={1} max={MAX_FUND_DONATION} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Put in: amount" />
@@ -924,6 +1160,13 @@ function ManageCrewAccount({ crew, account: a, onlyOne, shared }: { crew: CrewVi
         },
         (shown) => (shown ? 'shown to members.' : 'hidden from members.'),
     );
+    const pin = useAction(
+        async (pinned: boolean) => {
+            await api(`${url}/pin`, 'PUT', { pinned });
+            return pinned;
+        },
+        (pinned) => (pinned ? 'on your bank tab.' : 'off your bank tab.'),
+    );
     const close = useAction(() => api(`${url}/close`, 'POST'), `${a.name} closed.`);
     const goalValid = !goal || whole(goal);
     const limitValid = !limit || (whole(limit) && Number(limit) <= MAX_FUND_DONATION);
@@ -969,10 +1212,18 @@ function ManageCrewAccount({ crew, account: a, onlyOne, shared }: { crew: CrewVi
             </div>
             <Toggle
                 title="Shown to members"
-                hint="Members see it in the crew's HQ, on their bank page and in their pay splits, and can put money in. Hidden, only founders see it. Founders always see every account."
+                hint="Members see it in the crew's HQ and on their bank page, and can put money in. Hidden, only founders see it here, and on their own bank tab only if they keep it there."
                 on={a.shown}
                 onChange={(on) => !show.isPending && show.mutate(on)}
             />
+            {!a.shown && (
+                <Toggle
+                    title="On my bank tab"
+                    hint="it shows on your own runners' bank tabs and in their Transfer, just for you. accounts shown to members are always there."
+                    on={a.pinned}
+                    onChange={(on) => !pin.isPending && pin.mutate(on)}
+                />
+            )}
             {a.shown && (
                 <p className="text-xs text-muted-foreground">
                     {shared ? (

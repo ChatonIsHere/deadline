@@ -5,6 +5,9 @@ import {
     type BuyInput,
     crewAccountInput,
     crewAccountPatch,
+    crewAccountPinInput,
+    crewIncomeInput,
+    type CrewIncomeInput,
     type CrewAccountPatch,
     crewMoveInput,
     type CrewMoveInput,
@@ -96,6 +99,18 @@ export class HqController {
     @Put('rent-shares')
     setRentShares(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(rentSharesInput)) body: RentSharesInput) {
         return this.hq.setRentShares(user, id, body);
+    }
+
+    /** Founders: how money coming in to the crew as a whole is divided between its accounts. */
+    @Put('income')
+    setIncome(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(crewIncomeInput)) body: CrewIncomeInput) {
+        return this.hq.setIncome(user, id, body);
+    }
+
+    /** Founders: keep an account on their own bank tab, or take it off. */
+    @Put('accounts/:accountId/pin')
+    pin(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('accountId', ParseUUIDPipe) accountId: string, @Body(new ZodPipe(crewAccountPinInput)) body: { pinned: boolean }) {
+        return this.hq.pin(user, id, accountId, body.pinned);
     }
 
     @Post('accounts/:accountId/close')

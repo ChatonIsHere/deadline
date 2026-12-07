@@ -24,7 +24,13 @@ export class MoneyService {
 
     async move(user: Me, runnerId: string, { from, to, amount, note }: BankMoveInput): Promise<RunnerBankView> {
         if (from.kind === 'share') throw new BadRequestException("Money only goes into a rent share. Founders take it out in the crew's HQ.");
-        if (to.kind === 'share') {
+        if (from.kind === 'contribute') throw new BadRequestException('Money only goes to a crew as a whole. Take it out of one of its accounts.');
+        if (to.kind === 'contribute') {
+            // A member contributing to the crew as a whole: its income split divides it
+            if (from.kind !== 'account') throw new BadRequestException('Contribute from one of your own accounts.');
+            if (!(await this.prisma.crewMember.findUnique({ where: { crewId_runnerId: { crewId: to.id, runnerId } } }))) throw new BadRequestException("Contribute to a crew your runner is in. To pay another crew, send it money.");
+            await this.hq.payIn(user, to.id, { runnerId, accountId: from.id, amount, note });
+        } else if (to.kind === 'share') {
             if (from.kind !== 'account') throw new BadRequestException('Pay into a rent share from one of your own accounts.');
             await this.hq.payIn(user, await this.crewOf(to.id), { runnerId, accountId: from.id, amount, note, crewAccountId: to.id, share: true });
         } else if (from.kind === 'account' && to.kind === 'account') await this.bank.move(user, runnerId, from.id, to.id, amount, note);

@@ -9,7 +9,7 @@ import { Goal, ShareStanding } from '@/components/goal';
 import { LendSettings, LoansCard, OfferPlanDialog, RequestLoanDialog } from '@/components/loans';
 import { RunnerMoneyChart } from '@/components/money-chart';
 import { WillButton } from '@/components/will';
-import { crewEnds, PaySplitButton, shareEnds, SplitBar, Swatch } from '@/components/pay-split';
+import { contributeEnds, crewEnds, PaySplitButton, shareEnds, SplitBar, Swatch } from '@/components/pay-split';
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, overlineClass } from '@/components/ui/card';
@@ -47,7 +47,7 @@ const KIND_LABEL: Record<BankHistoryEntry['kind'], string> = {
 const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const whole = (s: string) => Number.isInteger(Number(s)) && Number(s) > 0;
 /** "account:<id>", "crew:<id>" or "share:<crew account id>", as the pickers hold them, to what the server takes */
-const end = (key: string) => ({ kind: key.slice(0, key.indexOf(':')) as 'account' | 'crew' | 'share', id: key.slice(key.indexOf(':') + 1) });
+const end = (key: string) => ({ kind: key.slice(0, key.indexOf(':')) as 'account' | 'crew' | 'share' | 'contribute', id: key.slice(key.indexOf(':') + 1) });
 
 /**
  * A runner's bank, on its own page off their profile. Optional: a runner is in once they open
@@ -61,7 +61,7 @@ export function RunnerBankPage() {
     const { data: bank, isError: noBank } = useRunnerBank(runner?.id, !!runner?.downtime);
     /** What the history shows: '' for every account, or "account:<id>" / "crew:<id>" */
     const [picked, setPicked] = useState('');
-    /** A rent share's Pay in: the money card's Transfer, with it as where to (n: so the same one again still opens it) */
+    /** A rent share's Pay in or a crew's Contribute: the money card's Transfer, with it as where to (n: so the same one again still opens it) */
     const [payIn, setPayIn] = useState<{ key: string; n: number } | null>(null);
 
     if (isError) return <Say>no such runner.</Say>;
@@ -150,7 +150,7 @@ export function RunnerBankPage() {
                                 </span>
                                 <Money roll amount={Math.max(0, s.balance)} className="text-xl" />
                                 {s.balance >= 0 && s.due > 0 && <Goal balance={s.balance} goal={s.due} className="mt-1" />}
-                                {(s.balance < 0 || s.balance > s.due || (s.balance > 0 && s.owed > 0)) && <ShareStanding share={s} className="mt-1 text-xs" />}
+                                {(s.balance < 0 || s.balance > s.due || (s.balance > 0 && s.owed > 0)) && <ShareStanding share={s} barred={s.due > 0} className="mt-1 text-xs" />}
                                 {moneyCard && (
                                     <Button size="sm" variant="outline" className="mt-2 w-full" onClick={() => setPayIn((now) => ({ key: `share:${s.crewAccountId}`, n: (now?.n ?? 0) + 1 }))}>
                                         Pay in
@@ -158,6 +158,15 @@ export function RunnerBankPage() {
                                 )}
                             </Card>
                         ))}
+                        {moneyCard && bank.crews.length > 0 && (
+                            <div className="col-span-2 space-y-2 lg:col-span-1">
+                                {bank.crews.map((c) => (
+                                    <Button key={c.crewId} size="sm" variant="outline" className="w-full" onClick={() => setPayIn((now) => ({ key: `contribute:${c.crewId}`, n: (now?.n ?? 0) + 1 }))}>
+                                        {bank.crews.length > 1 ? `Contribute to ${c.name}` : 'Contribute to crew'}
+                                    </Button>
+                                ))}
+                            </div>
+                        )}
                         <div className="col-span-2 space-y-2 lg:col-span-1">
                             <div className="flex gap-2">
                                 <ManageAccounts bank={bank} className="flex-1" />
@@ -174,7 +183,7 @@ export function RunnerBankPage() {
                     </div>
 
                     <div className="order-2 space-y-5 lg:order-3">
-                        {moneyCard && <MoneyCard bank={bank} accounts={open} transfer={open.length + crewAccounts.length + shares.length > 1} send={runner.ownerId === me.id} payIn={payIn} />}
+                        {moneyCard && <MoneyCard bank={bank} accounts={open} transfer={open.length + crewAccounts.length + shares.length + bank.crews.length > 1} send={runner.ownerId === me.id} payIn={payIn} />}
                         {active && open.length > 0 && <AskOrOffer bank={bank} ask={runner.ownerId === me.id} />}
                         <LoansCard bank={bank} />
                     </div>
@@ -579,8 +588,8 @@ function ManageAccount({ account: a, runner, onlyOne }: { account: BankAccountVi
 /** Transfer, Send and Spend, as tabs of one card. Each keeps what's typed while another is open. */
 /** What each tab of the money card does, behind its "?" */
 const MONEY_HELP: Record<string, string> = {
-    transfer: "between the runner's own accounts, or into their crews' accounts (founders take money out too). the reference is optional.",
-    send: 'to another runner or a fixer (it goes in your chat with them, like sending it from there), or to a crew (its primary account). the reference shows on both sides.',
+    transfer: "between the runner's own accounts, into their crews' accounts (founders take money out too), into their rent share, or to a crew as a whole, which its founders' income split divides between its accounts. the reference is optional.",
+    send: "to another runner or a fixer (it goes in your chat with them, like sending it from there), or to a crew (its founders' income split divides it between the crew's accounts). the reference shows on both sides.",
     spend: 'gear, ammo, a night out: money out of an account, and what on.',
 };
 
@@ -598,9 +607,9 @@ function MoneyCard({ bank, accounts, transfer, send, payIn }: { bank: RunnerBank
         <Card ref={card}>
             <Tabs value={tabs.includes(tab) ? tab : tabs[0]} onValueChange={setTab}>
                 <div className="mb-4 flex items-center gap-2">
-                    <TabsList className="min-w-0 flex-1">
+                    <TabsList className="min-w-0 flex-1 gap-2">
                         {tabs.map((t) => (
-                            <TabsTrigger key={t} value={t} className="min-w-0 flex-1 px-0 text-xs tracking-normal">
+                            <TabsTrigger key={t} value={t} className="min-w-0 flex-auto px-0 text-xs tracking-tight">
                                 {t}
                             </TabsTrigger>
                         ))}
@@ -745,6 +754,8 @@ function Transfer({ bank, accounts, payIn }: { bank: RunnerBankView; accounts: B
     const petty = crews.flatMap((c) => (!c.founder && c.memberLeft != null ? [{ ...c, balance: Math.min(c.balance, c.memberLeft), hint: `crew · ${eb(Math.min(c.balance, c.memberLeft))} left`, member: true }] : []));
     // Rent shares only take money in, and only from the runner's own accounts
     const shares = shareEnds(bank).map((s) => ({ value: `share:${s.crewAccountId}`, label: `${s.crew}: Rent share`, hint: s.balance < 0 ? `owes ${eb(-s.balance)}` : `share · ${eb(s.balance)}`, balance: s.balance, crewId: s.crewId }));
+    // A crew as a whole, from the runner's own accounts: its income split divides it
+    const contribs = contributeEnds(bank).map((c) => ({ value: `contribute:${c.crewId}`, label: c.crew, hint: 'the crew · income split', balance: 0, crewId: c.crewId }));
     // Anyone puts money into their crews' accounts; founders take it out, and members within their limit
     const ends = [...own, ...crews.filter((c) => c.founder), ...petty];
     const [from, setFrom] = useState(ends[0].value);
@@ -755,7 +766,7 @@ function Transfer({ bank, accounts, payIn }: { bank: RunnerBankView; accounts: B
     const source = ends.find((e) => e.value === from) ?? ends[0];
     // Out of a crew account: into the runner's own, or (founders) another of that crew's
     const member = 'member' in source;
-    const targets = [...own, ...(member ? [] : crews), ...(source.crewId ? [] : shares)].filter((e) => e.value !== source.value && (!source.crewId || !e.crewId || e.crewId === source.crewId));
+    const targets = [...own, ...(member ? [] : crews), ...(source.crewId ? [] : [...contribs, ...shares])].filter((e) => e.value !== source.value && (!source.crewId || !e.crewId || e.crewId === source.crewId));
     const target = targets.find((e) => e.value === to);
     useEffect(() => {
         if (!payIn) return;

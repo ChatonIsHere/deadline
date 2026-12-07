@@ -192,9 +192,22 @@ export class BankService {
             this.goals(held.filter((h) => !h.account.closedAt).map((h) => h.account)),
             this.rentShares(crewIds),
         ]);
-        // Members see the accounts shown to them, founders every one; members take nothing out of a rent account with shares
+        // The shown accounts, and for founders also those their player keeps on the bank tab; members take nothing out of a rent account with shares
+        const allIds = [...allCrewAccounts.values()].flat().map((a) => a.id);
+        const [pins, contributeRooms] = await Promise.all([
+            runner.ownerId && allIds.length ? this.prisma.crewAccountPin.findMany({ where: { userId: runner.ownerId, crewAccountId: { in: allIds } }, select: { crewAccountId: true } }) : [],
+            Promise.all(crewIds.map(async (id) => [id, await this.contributeRoom(this.prisma, id)] as const)).then((r) => new Map(r)),
+        ]);
+        const pinned = new Set(pins.map((p) => p.crewAccountId));
         const sharesIn = (crewId: string) => (shares.get(crewId)?.shares.length ? shares.get(crewId)!.account.id : null);
-        const crewAccounts = new Map([...allCrewAccounts].map(([crewId, list]) => [crewId, founderOf.has(crewId) ? list : list.filter((a) => a.shown).map((a) => (a.id === sharesIn(crewId) ? { ...a, memberLimit: null } : a))]));
+        const crewAccounts = new Map(
+            [...allCrewAccounts].map(([crewId, list]) => [
+                crewId,
+                founderOf.has(crewId)
+                    ? list.filter((a) => a.shown || pinned.has(a.id)).map((a) => ({ ...a, pinned: pinned.has(a.id) }))
+                    : list.filter((a) => a.shown).map((a) => (a.id === sharesIn(crewId) ? { ...a, memberLimit: null } : a)),
+            ]),
+        );
         const limited = [...crewAccounts].flatMap(([crewId, list]) => (founderOf.has(crewId) ? [] : list.filter((a) => a.memberLimit !== null).map((a) => a.id)));
         const taken = runner.ownerId ? await this.takenThisWeek(runner.ownerId, limited) : new Map<string, number>();
         for (const [crewId, list] of crewAccounts)
@@ -205,10 +218,17 @@ export class BankService {
             return state && share ? { crewAccountId: state.account.id, balance: share.balance, due: share.due, owed: state.owed } : null;
         };
         const openHeld = new Set(held.filter((h) => !h.account.closedAt && !h.primary).map((h) => h.accountId));
-        const openCrew = new Set([...[...crewAccounts.values()].flat().map((a) => a.id), ...crewIds.flatMap((id) => rentShare(id)?.crewAccountId ?? [])]);
-        // Splits to accounts that went (closed, left, a crew they're not in now, or hidden from them) come to the primary anyway
-        const target = (s: { accountId: string | null; crewAccountId: string | null }): SplitTarget | null =>
-            s.accountId && openHeld.has(s.accountId) ? { kind: 'account', id: s.accountId } : s.crewAccountId && openCrew.has(s.crewAccountId) ? { kind: 'crew', id: s.crewAccountId } : null;
+        const shareIds = new Set(crewIds.flatMap((id) => rentShare(id)?.crewAccountId ?? []));
+        const inCrews = new Set(crewIds);
+        // Splits to accounts that went (closed, a rent share they don't have now, a crew they've left) come to the primary anyway
+        const target = (s: { accountId: string | null; crewAccountId: string | null; crewId: string | null }): SplitTarget | null =>
+            s.accountId && openHeld.has(s.accountId)
+                ? { kind: 'account', id: s.accountId }
+                : s.crewAccountId && shareIds.has(s.crewAccountId)
+                  ? { kind: 'share', id: s.crewAccountId }
+                  : s.crewId && inCrews.has(s.crewId)
+                    ? { kind: 'contribute', id: s.crewId }
+                    : null;
         const accounts: BankAccountView[] = held
             .sort((a, b) => Number(!!a.account.closedAt) - Number(!!b.account.closedAt) || Number(b.primary) - Number(a.primary) || a.addedAt.getTime() - b.addedAt.getTime())
             .map((h) => ({
@@ -233,7 +253,7 @@ export class BankService {
             accounts,
             invites: invites.map((i) => ({ accountId: i.accountId, name: i.account.name, by: i.invitedByName, holders: i.account.holders.map((x) => toCard(x.runner)), at: i.createdAt.getTime() })),
             crews: crews
-                .map((c) => ({ crewId: c.crew.id, slug: c.crew.slug, name: c.crew.name, founder: founderOf.has(c.crewId), accounts: crewAccounts.get(c.crewId) ?? [], rentShare: rentShare(c.crewId) }))
+                .map((c) => ({ crewId: c.crew.id, slug: c.crew.slug, name: c.crew.name, founder: founderOf.has(c.crewId), accounts: crewAccounts.get(c.crewId) ?? [], contributeRoom: contributeRooms.get(c.crewId) ?? null, rentShare: rentShare(c.crewId) }))
                 .sort((a, b) => a.name.localeCompare(b.name)),
             priority: splits.filter((s) => s.kind === 'priority').flatMap((s) => target(s) ?? []),
             splits: splits.flatMap((s): PaySplitView[] => {
@@ -496,7 +516,7 @@ export class BankService {
         const runner = await this.runner(runnerId);
         this.ownRunner(user, runner);
         const held = await this.prisma.bankHolder.findMany({ where: { runnerId, account: { closedAt: null } }, include: { account: true } });
-        const crewAccounts = await this.splitTargets(this.prisma, runnerId);
+        const { crews, shares } = await this.splitTargets(this.prisma, runnerId);
         const goals = await this.goals(held.map((h) => h.account));
         const check = (to: SplitTarget, first: boolean) => {
             if (to.kind === 'account') {
@@ -504,15 +524,13 @@ export class BankService {
                 if (!h) throw new BadRequestException(`${runner.handle} doesn't hold that account.`);
                 if (h.primary) throw new BadRequestException('The primary account gets what the shares leave. Pick other accounts.');
                 if (first && goals.get(h.accountId)?.goal == null) throw new BadRequestException(`${h.account.name} needs a goal to be filled first.`);
-            } else {
-                const a = crewAccounts.find((x) => x.id === to.id);
-                if (!a) throw new BadRequestException(`That isn't an account ${runner.handle} can see in a crew they're in.`);
-                if (first && a.goal == null) throw new BadRequestException(`${a.name} needs a goal to be filled first.`);
-            }
+            } else if (to.kind === 'share') {
+                if (!shares.some((x) => x.id === to.id)) throw new BadRequestException(`That isn't a rent share ${runner.handle} has.`);
+            } else if (!crews.some((c) => c.crewId === to.id)) throw new BadRequestException(`${runner.handle} isn't in that crew.`);
         };
         priority.forEach((to) => check(to, true));
         splits.forEach((s) => check(s.to, false));
-        const place = (to: SplitTarget) => (to.kind === 'account' ? { accountId: to.id } : { crewAccountId: to.id });
+        const place = (to: SplitTarget) => (to.kind === 'account' ? { accountId: to.id } : to.kind === 'share' ? { crewAccountId: to.id } : { crewId: to.id });
         await this.prisma.$transaction(async (tx) => {
             await this.lockRunner(tx, runnerId);
             await tx.paySplit.deleteMany({ where: { runnerId } });
@@ -527,27 +545,77 @@ export class BankService {
     }
 
     /**
-     * The crew accounts gig pay can go to for a runner, with the goal it fills to and what of it
-     * counts (the account's balance, or in the rent account where they have a share, their share
-     * of it, with their part of the rent as the goal): open accounts of crews they're in that
-     * they see (founders every one, members the shown ones), and their rent share.
+     * Where gig pay can go in a runner's crews: each crew they're in as a whole (its income split
+     * divides it; `room` is what its priority accounts still need, null if it fills none first),
+     * and their rent shares (the crew's rent account, their part of the rent as the goal, their
+     * share of it as the balance).
      */
     private async splitTargets(db: Db, runnerId: string) {
-        const members = await db.crewMember.findMany({ where: { runnerId }, select: { crewId: true, rank: true, crew: { select: { ranks: true } } } });
+        const members = await db.crewMember.findMany({ where: { runnerId }, select: { crewId: true, crew: { select: { name: true } } } });
         const crewIds = members.map((c) => c.crewId);
-        const founderOf = new Set(members.filter((m) => m.rank === stringList(m.crew.ranks)[0]).map((m) => m.crewId));
-        const [rows, shares] = await Promise.all([
-            db.crewAccount.findMany({ where: { crewId: { in: crewIds }, closedAt: null }, include: { crew: { select: { name: true } } } }),
-            this.rentShares(crewIds, db),
-        ]);
-        const goals = await this.crewGoals(rows, db);
-        return rows.flatMap((a) => {
-            const state = shares.get(a.crewId);
-            const share = state?.account.id === a.id ? state.shares.find((s) => s.runner.id === runnerId) : undefined;
-            if (share) return [{ ...a, goal: share.due as number | null, share: true, balance: share.balance as number | null }];
-            if (!founderOf.has(a.crewId) && !a.shown) return [];
-            return [{ ...a, goal: goals.get(a.id)?.goal ?? a.goal, share: false, balance: null as number | null }];
+        const [rooms, states] = await Promise.all([Promise.all(crewIds.map((id) => this.contributeRoom(db, id))), this.rentShares(crewIds, db)]);
+        const crews = members.map((m, i) => ({ crewId: m.crewId, name: m.crew.name, room: rooms[i] }));
+        const shares = [...states.values()].flatMap((state) => {
+            const share = state.shares.find((s) => s.runner.id === runnerId);
+            const crew = members.find((m) => m.crewId === state.account.crewId)!;
+            return share ? [{ ...state.account, crew: crew.crew, goal: share.due, balance: share.balance }] : [];
         });
+        return { crews, shares };
+    }
+
+    /**
+     * What the crew's income split does with money coming in: its priority accounts with what each
+     * still needs for its goal (null: no goal, so it takes nothing), its percent accounts with
+     * theirs (null: no goal, no limit), and the primary that gets the rest. Only open accounts that
+     * aren't the primary. With `lock`, inside a transaction, the priority accounts are locked
+     * first, so two payments at once can't both fill the same room.
+     */
+    private async incomePlan(db: Db, crewId: string, lock = false) {
+        const rows = await db.crewIncomeSplit.findMany({ where: { crewId, account: { closedAt: null, primary: false } }, include: { account: true }, orderBy: [{ position: 'asc' }, { id: 'asc' }] });
+        const primary = await this.crewAccount(db, crewId, null);
+        const goals = await this.crewGoals(rows.map((r) => r.account), db);
+        const sized = [];
+        for (const r of rows) {
+            if (lock) await this.lockCrewAccount(db as Tx, r.account.id);
+            const goal = goals.get(r.account.id)?.goal ?? null;
+            sized.push({ account: r.account, kind: r.kind, percent: r.percent ?? 0, room: goal == null ? null : goal - (await this.crewBalance(r.account.id, db)) });
+        }
+        return { primary, priority: sized.filter((r) => r.kind === 'priority'), percent: sized.filter((r) => r.kind === 'percent' && r.percent > 0) };
+    }
+
+    /** What the crew's income split's priority accounts still need to reach their goals; null if it fills none first. */
+    async contributeRoom(db: Db, crewId: string): Promise<number | null> {
+        const plan = await this.incomePlan(db, crewId);
+        return plan.priority.length ? plan.priority.reduce((sum, p) => sum + Math.max(0, p.room ?? 0), 0) : null;
+    }
+
+    /**
+     * Money coming in to a crew as a whole, divided by its income split: the priority accounts
+     * filled to their goals in order, then percents of what's left (each up to its goal), and the
+     * primary the rest. Into the rent account, it counts toward the rent share of the runner
+     * whose money it is, if they have one there. Inside the caller's transaction. What went where.
+     */
+    async creditCrewIncome(tx: Tx, crewId: string, amount: number, by: { runnerId?: string | null; byName: string | null; byUserId?: string | null; note?: string | null }): Promise<{ account: { id: string; name: string }; amount: number }[]> {
+        if (amount <= 0) return [];
+        const plan = await this.incomePlan(tx, crewId, true);
+        const split = splitGigPay(
+            amount,
+            plan.priority.map((p) => p.room),
+            plan.percent.map((p) => ({ percent: p.percent, room: p.room })),
+        );
+        const parts: { account: { id: string; name: string }; amount: number }[] = [];
+        const credit = async (account: CrewAccount, part: number) => {
+            if (part <= 0) return;
+            const share = by.runnerId && account.bills && !account.primary && (await this.shareIn(tx, account.id, by.runnerId)) ? by.runnerId : null;
+            await this.creditCrew(tx, account, part, { note: by.note ?? null, runnerId: by.runnerId ?? null, byName: by.byName, byUserId: by.byUserId ?? null, shareRunnerId: share });
+            const same = parts.find((p) => p.account.id === account.id);
+            if (same) same.amount += part;
+            else parts.push({ account: { id: account.id, name: account.name }, amount: part });
+        };
+        for (const [i, p] of plan.priority.entries()) await credit(p.account, split.priority[i]);
+        for (const [i, p] of plan.percent.entries()) await credit(p.account, split.shares[i]);
+        await credit(plan.primary, split.primary);
+        return parts;
     }
 
     /** The lowest colour none of the runner's open accounts has (the first again if they've somehow used all 7). */
@@ -757,22 +825,28 @@ export class BankService {
         if (pay <= 0) return null;
         const primary = await tx.bankHolder.findFirst({ where: { runnerId: runner.id, primary: true, account: { closedAt: null } }, include: { account: true } });
         if (!primary) return null;
-        const targets = await this.splitTargets(tx, runner.id);
+        const { crews: inCrews, shares: myShares } = await this.splitTargets(tx, runner.id);
         const found = await tx.paySplit.findMany({
             where: {
                 runnerId: runner.id,
-                OR: [{ account: { closedAt: null, holders: { some: { runnerId: runner.id } } }, accountId: { not: primary.accountId } }, { crewAccountId: { in: targets.map((t) => t.id) } }],
+                OR: [
+                    { account: { closedAt: null, holders: { some: { runnerId: runner.id } } }, accountId: { not: primary.accountId } },
+                    { crewAccountId: { in: myShares.map((t) => t.id) } },
+                    { crewId: { in: inCrews.map((c) => c.crewId) } },
+                ],
             },
             include: { account: true },
             orderBy: [{ position: 'asc' }, { id: 'asc' }],
         });
-        // Crew accounts they can't see (or crews they've left) keep their part in the primary
-        const rows = found.map((r) => ({ ...r, crewAccount: r.crewAccountId ? targets.find((t) => t.id === r.crewAccountId)! : null }));
+        // Rent shares they don't have now (or crews they've left) keep their part in the primary
+        const rows = found.map((r) => ({ ...r, share: r.crewAccountId ? myShares.find((t) => t.id === r.crewAccountId)! : null, crew: r.crewId ? inCrews.find((c) => c.crewId === r.crewId)! : null }));
         const goals = await this.goals(rows.flatMap((r) => (r.account ? [r.account] : [])), tx);
         const sized = await Promise.all(
             rows.map(async (r) => {
-                const goal = r.account ? (goals.get(r.account.id)?.goal ?? null) : (r.crewAccount?.goal ?? null);
-                const balance = goal == null ? 0 : r.account ? await this.balance(r.account.id, tx) : (r.crewAccount!.balance ?? (await this.crewBalance(r.crewAccount!.id, tx)));
+                // To a crew as a whole: in priority, what its income split's priority accounts still need; as a percent, no limit
+                if (r.crew) return { ...r, goal: r.kind === 'priority' ? r.crew.room : null, room: r.kind === 'priority' ? r.crew.room : null };
+                const goal = r.account ? (goals.get(r.account.id)?.goal ?? null) : (r.share?.goal ?? null);
+                const balance = goal == null ? 0 : r.account ? await this.balance(r.account.id, tx) : r.share!.balance;
                 return { ...r, goal, room: goal == null ? null : goal - balance };
             }),
         );
@@ -794,10 +868,14 @@ export class BankService {
                 await tx.bankEntry.create({ data: { ...entry, accountId: r.account.id, amount, note: `${what} (${own})` } });
                 accountIds.push(r.account.id);
                 parts.push(`${r.account.name} (${eb(amount)})`);
-            } else if (r.crewAccount) {
-                await this.creditCrew(tx, r.crewAccount, amount, { note: `${runner.handle}'s ${crew}`, runnerId: runner.id, byName: runner.handle, shareRunnerId: r.crewAccount.share ? runner.id : null });
-                crews.add(r.crewAccount.crewId);
-                parts.push(`${r.crewAccount.crew.name}: ${r.crewAccount.name} (${eb(amount)})`);
+            } else if (r.share) {
+                await this.creditCrew(tx, r.share, amount, { note: `${runner.handle}'s ${crew}`, runnerId: runner.id, byName: runner.handle, shareRunnerId: runner.id });
+                crews.add(r.share.crewId);
+                parts.push(`${r.share.crew.name}: rent share (${eb(amount)})`);
+            } else if (r.crew) {
+                const into = await this.creditCrewIncome(tx, r.crew.crewId, amount, { note: `${runner.handle}'s ${crew}`, runnerId: runner.id, byName: runner.handle });
+                crews.add(r.crew.crewId);
+                parts.push(`${r.crew.name} (${eb(amount)}${into.length > 1 ? `: ${into.map((p) => `${p.account.name} ${eb(p.amount)}`).join(', ')}` : into.length ? ` to ${into[0].account.name}` : ''})`);
             }
         };
         for (const [i, r] of first.entries()) await credit(r, split.priority[i], `towards its ${eb(r.goal ?? 0)} goal`, `${entry.note ?? 'gig pay'}, towards the goal`);
@@ -843,7 +921,7 @@ export class BankService {
         const views = new Map<string, CrewAccountView[]>();
         for (const r of rows) {
             const goal = goals.get(r.id)!;
-            views.set(r.crewId, [...(views.get(r.crewId) ?? []), { id: r.id, name: r.name, balance: balance.get(r.id) ?? 0, goal: goal.goal, goalFrom: goal.rent ? 'rent' : 'own', primary: r.primary, bills: r.bills, shown: r.shown, memberLimit: r.memberLimit, memberLeft: null }]);
+            views.set(r.crewId, [...(views.get(r.crewId) ?? []), { id: r.id, name: r.name, balance: balance.get(r.id) ?? 0, goal: goal.goal, goalFrom: goal.rent ? 'rent' : 'own', primary: r.primary, bills: r.bills, shown: r.shown, pinned: false, memberLimit: r.memberLimit, memberLeft: null }]);
         }
         return views;
     }
