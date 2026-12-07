@@ -348,6 +348,7 @@ export function ConfirmDialog({
     description,
     onConfirm,
     variant = 'destructive',
+    focusConfirm,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -355,10 +356,19 @@ export function ConfirmDialog({
     description: string;
     onConfirm: () => void;
     variant?: 'destructive' | 'default' | 'accent' | 'outline';
+    /** Confirm has the focus, not Cancel: for one asked from the keyboard, where Enter again means yes */
+    focusConfirm?: boolean;
 }) {
+    const confirm = useRef<HTMLButtonElement>(null);
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
+            <DialogContent
+                onOpenAutoFocus={(e) => {
+                    if (!focusConfirm) return;
+                    e.preventDefault();
+                    confirm.current?.focus();
+                }}
+            >
                 <DialogTitle>{title}</DialogTitle>
                 <DialogDescription>{description}</DialogDescription>
                 <div className="mt-6 flex justify-end gap-2">
@@ -366,6 +376,7 @@ export function ConfirmDialog({
                         <Button variant="ghost">Cancel</Button>
                     </DialogClose>
                     <Button
+                        ref={confirm}
                         variant={variant === 'outline' ? 'default' : variant}
                         onClick={() => {
                             onConfirm();

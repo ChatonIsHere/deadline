@@ -777,7 +777,8 @@ describe('BankService', () => {
             const crewId = await crewOf();
             const discounts = new DiscountsService(prisma);
             await discounts.onModuleInit();
-            const rentHq = new HqService(prisma, crews, new DowntimeService(prisma, notify, { get: () => '' } as never, {} as never, bank), library, notify, bank, undefined, undefined, discounts);
+            const rentBank = new BankService(prisma, live, notify, discounts);
+            const rentHq = new HqService(prisma, crews, new DowntimeService(prisma, notify, { get: () => '' } as never, {} as never, rentBank), library, notify, rentBank, undefined, undefined, discounts);
             await rentHq.details(a, crewId, { name: '', location: '', description: '', living: 'custom', customRent: 1000, customBeds: 2, customParking: null, imageId: null }, NOV);
             await discounts.set(admin, { target: { kind: 'crew', id: crewId }, discount: { rent: 25, lifestyle: 0 } });
             const fund = (await rentHq.view(a, crewId, NOV)).accounts[0];
@@ -787,6 +788,13 @@ describe('BankService', () => {
             await rentHq.donate(b, crewId, { runnerId: ids.b, amount: 5000, accountId: mine, crewAccountId: fund.id }, NOV);
             await rentHq.donate(b, crewId, { runnerId: ids.b, amount: 750, accountId: mine, crewAccountId: rent.id }, NOV);
             assert.deepEqual((await rentHq.view(a, crewId, NOV)).rent, { base: 1000, due: 750, discount: 25 });
+            // The rent account saves up to the rent; the primary keeps its own goal, even while it pays the rent
+            let accounts = (await rentHq.view(a, crewId, NOV)).accounts;
+            assert.deepEqual(accounts.map((x) => [x.goal, x.goalFrom]), [[null, 'own'], [750, 'rent']]);
+            await rentHq.patchAccount(a, crewId, fund.id, { bills: true }, NOV);
+            accounts = (await rentHq.view(a, crewId, NOV)).accounts;
+            assert.deepEqual(accounts.map((x) => [x.goal, x.goalFrom]), [[null, 'own'], [null, 'own']]);
+            await rentHq.patchAccount(a, crewId, rent.id, { bills: true }, NOV);
             await rentHq.remind(DEC);
             const after = await rentHq.view(a, crewId, DEC);
             assert.ok(after.rentPaid);

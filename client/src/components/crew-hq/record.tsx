@@ -669,9 +669,11 @@ function ManageCrewAccount({ crew, account: a, onlyOne }: { crew: CrewView; acco
                             <Button size="sm" variant="outline" onClick={() => setEditing(editing === 'name' ? null : 'name')}>
                                 Rename
                             </Button>
-                            <Button size="sm" variant="outline" onClick={() => setEditing(editing === 'goal' ? null : 'goal')}>
-                                {a.goal ? 'Goal' : 'Set a goal'}
-                            </Button>
+                            {a.goalFrom === 'own' && (
+                                <Button size="sm" variant="outline" onClick={() => setEditing(editing === 'goal' ? null : 'goal')}>
+                                    {a.goal ? 'Goal' : 'Set a goal'}
+                                </Button>
+                            )}
                             <ConfirmButton
                                 size="sm"
                                 label="Close"
@@ -688,6 +690,7 @@ function ManageCrewAccount({ crew, account: a, onlyOne }: { crew: CrewView; acco
                 </CardTitle>
                 <Money amount={a.balance} className="text-lg" />
                 {a.goal ? <Goal balance={a.balance} goal={a.goal} className="mt-1 w-40" /> : null}
+                {a.goalFrom === 'rent' && <p className="mt-1 text-xs text-muted-foreground">its goal follows the HQ's rent: <Eb amount={a.goal ?? 0} /> a month</p>}
             </div>
             {closeWhy && <p className="text-xs text-muted-foreground">can't close: {closeWhy}</p>}
             {editing && (

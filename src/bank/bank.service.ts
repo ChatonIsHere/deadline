@@ -7,6 +7,7 @@ import { voice } from '../discord/voice';
 import { LiveService } from '../live/live.service';
 import { rankMap, stringList } from '../prisma/json';
 import { type Db, PrismaService } from '../prisma/prisma.service';
+import { hqRent } from '../crews/crews.service';
 import { monthlyDues } from '../runners/living';
 import { DiscountsService } from '../settings/discounts.service';
 import { orderedRoles } from '../shared/roles';
@@ -456,7 +457,9 @@ export class BankService {
         this.ownRunner(user, runner);
         const held = await this.prisma.bankHolder.findMany({ where: { runnerId, account: { closedAt: null } }, include: { account: true } });
         const crewIds = (await this.prisma.crewMember.findMany({ where: { runnerId }, select: { crewId: true } })).map((c) => c.crewId);
-        const crewAccounts = await this.prisma.crewAccount.findMany({ where: { crewId: { in: crewIds }, closedAt: null }, select: { id: true, name: true, goal: true } });
+        const crewRows = await this.prisma.crewAccount.findMany({ where: { crewId: { in: crewIds }, closedAt: null }, select: { id: true, crewId: true, name: true, goal: true, primary: true, bills: true } });
+        const crewGoals = await this.crewGoals(crewRows);
+        const crewAccounts = crewRows.map((a) => ({ ...a, goal: crewGoals.get(a.id)?.goal ?? a.goal }));
         const goals = await this.goals(held.map((h) => h.account));
         const check = (to: SplitTarget, first: boolean) => {
             if (to.kind === 'account') {
@@ -706,9 +709,10 @@ export class BankService {
             orderBy: [{ position: 'asc' }, { id: 'asc' }],
         });
         const goals = await this.goals(rows.flatMap((r) => (r.account ? [r.account] : [])), tx);
+        const crewGoals = await this.crewGoals(rows.flatMap((r) => (r.crewAccount ? [r.crewAccount] : [])), tx);
         const sized = await Promise.all(
             rows.map(async (r) => {
-                const goal = r.account ? (goals.get(r.account.id)?.goal ?? null) : (r.crewAccount?.goal ?? null);
+                const goal = r.account ? (goals.get(r.account.id)?.goal ?? null) : r.crewAccount ? (crewGoals.get(r.crewAccount.id)?.goal ?? null) : null;
                 const balance = goal == null ? 0 : r.account ? await this.balance(r.account.id, tx) : await this.crewBalance(r.crewAccountId!, tx);
                 return { ...r, goal, room: goal == null ? null : goal - balance };
             }),
@@ -776,9 +780,31 @@ export class BankService {
         }
         const sums = await db.crewFundEntry.groupBy({ by: ['accountId'], where: { accountId: { in: rows.map((r) => r.id) } }, _sum: { amount: true } });
         const balance = new Map(sums.map((s) => [s.accountId, s._sum.amount ?? 0]));
+        const goals = await this.crewGoals(rows, db);
         const views = new Map<string, CrewAccountView[]>();
-        for (const r of rows) views.set(r.crewId, [...(views.get(r.crewId) ?? []), { id: r.id, name: r.name, balance: balance.get(r.id) ?? 0, goal: r.goal, primary: r.primary, bills: r.bills }]);
+        for (const r of rows) {
+            const goal = goals.get(r.id)!;
+            views.set(r.crewId, [...(views.get(r.crewId) ?? []), { id: r.id, name: r.name, balance: balance.get(r.id) ?? 0, goal: goal.goal, goalFrom: goal.rent ? 'rent' : 'own', primary: r.primary, bills: r.bills }]);
+        }
         return views;
+    }
+
+    /**
+     * The goal each crew account saves to. The one the HQ's rent comes out of saves up to the rent
+     * (after Rent Reduction and the admins' discount), unless it's also the primary, where money
+     * sent to the crew lands. Its own goal comes back when it stops paying the rent, like a
+     * runner's bills account.
+     */
+    private async crewGoals(rows: { id: string; crewId: string; goal: number | null; primary: boolean; bills: boolean }[], db: Db = this.prisma): Promise<Map<string, { goal: number | null; rent: boolean }>> {
+        const payers = rows.filter((r) => r.bills && !r.primary);
+        const crews = payers.length
+            ? await db.crew.findMany({ where: { id: { in: [...new Set(payers.map((r) => r.crewId))] } }, select: { id: true, hqLiving: true, hqRent: true, hqBeds: true, improvements: { select: { key: true } } } })
+            : [];
+        const rent = new Map(crews.map((c) => [c.id, hqRent(c, c.improvements, this.discounts?.crewRent(c.id) ?? 0).due]));
+        return new Map(rows.map((r) => {
+            const due = r.bills && !r.primary ? (rent.get(r.crewId) ?? 0) : 0;
+            return [r.id, due > 0 ? { goal: due, rent: true } : { goal: r.goal, rent: false }];
+        }));
     }
 
     /**

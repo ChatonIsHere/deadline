@@ -5,14 +5,14 @@ import { isUuid } from '@shared/slug';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, Film, HandCoins, BellOff, ImagePlus, Link2, type LucideIcon, MessageSquareDashed, MessageSquareText, Pencil, Plus, RotateCw, SendHorizontal, Smile, Trash2, Users, X } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
-import { createContext, type KeyboardEvent, memo, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, type KeyboardEvent, memo, type ReactNode, type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ChatIcon, DeadlineMark, KIND_LABEL } from '@/components/chat';
 import { AttachedCards, MessageBody, profilePath, MoneyCard, Stickers, TransferCard, useHandleOf } from '@/components/chat-body';
 import { ExpressionPicker, GifPicker, type Suggestion, SuggestionList, useSuggestions } from '@/components/chat-compose';
 import { CardPicker, type PickedCard, RequestCard, RequestMoneyDialog, SendMoneyDialog } from '@/components/chat-extras';
-import { ConfirmButton, DiscordIcon, Loading, Say } from '@/components/common';
+import { ConfirmButton, ConfirmDialog, DiscordIcon, Loading, Say } from '@/components/common';
 import { RunnerAvatar } from '@/components/runner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -110,6 +110,10 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
     const byId = useMemo(() => new Map(chat.members.map((m) => [m.id, m])), [chat.members]);
     // Stable, so a message that hasn't changed doesn't render again
     const onChange = useCallback((next: ChatMessageView) => upsertMessage(queryClient, next), [queryClient]);
+    // Up in an empty message box edits your last message; when that's done the box has the focus again
+    const composer = useRef<HTMLTextAreaElement>(null);
+    const [editLast, setEditLast] = useState<{ id: string; at: number } | null>(null);
+    const onEditDone = useCallback(() => composer.current?.focus(), []);
 
     // This chat's open: no notifications for it, and it's read
     useViewing(chat.id, visible);
@@ -205,7 +209,7 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
                         return (
                             <li key={m.id}>
                                 {newDay && <DayLine at={m.createdAt} />}
-                                <Message message={m} runner={byId.get(m.runner.id)} grouped={grouped && !newDay} chat={chat} onChange={onChange} />
+                                <Message message={m} runner={byId.get(m.runner.id)} grouped={grouped && !newDay} chat={chat} onChange={onChange} editNow={editLast?.id === m.id ? editLast.at : undefined} onEditDone={onEditDone} />
                             </li>
                         );
                     })}
@@ -226,7 +230,16 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
                             : 'read-only: none of your characters can speak here.'}
                 </Say>
             ) : chat.speakable.length ? (
-                <Composer chat={chat} />
+                <Composer
+                    chat={chat}
+                    box={composer}
+                    onEditLast={() => {
+                        const last = [...shown].reverse().find((r) => r.kind === 'message' && r.message.sentBy === me.id && !r.message.deleted && !r.message.system);
+                        if (last?.kind !== 'message') return false;
+                        setEditLast({ id: last.message.id, at: Date.now() });
+                        return true;
+                    }}
+                />
             ) : (
                 <Say className="border-t-2 border-primary/40 py-3">you're watching this one. none of your characters are in it.</Say>
             )}
@@ -576,7 +589,24 @@ function PlayerAvatar({ player }: { player: { name: string; avatar: string | nul
 }
 
 /** One message, under its character's name and picture unless it follows on from theirs. Memoised: a new message, a typing line or the minute ticking over doesn't render every other one again. */
-const Message = memo(function Message({ message: m, runner, grouped, chat, onChange }: { message: ChatMessageView; runner?: ChatRunner; grouped: boolean; chat: ChatSummary; onChange: (m: ChatMessageView) => void }) {
+const Message = memo(function Message({
+    message: m,
+    runner,
+    grouped,
+    chat,
+    onChange,
+    editNow,
+    onEditDone,
+}: {
+    message: ChatMessageView;
+    runner?: ChatRunner;
+    grouped: boolean;
+    chat: ChatSummary;
+    onChange: (m: ChatMessageView) => void;
+    /** Set (to when) to start editing it from the keyboard: Up in the empty message box */
+    editNow?: number;
+    onEditDone?: () => void;
+}) {
     const me = useUser();
     const handleOf = useHandleOf(chat.members);
     const { data: expressions } = useChatExpressions();
@@ -592,7 +622,23 @@ const Message = memo(function Message({ message: m, runner, grouped, chat, onCha
     // A message with nothing but money or cards can have no words
     const wordsOptional = !!m.transfer || !!m.money || !!m.request || m.cards.length > 0 || m.imageIds.length > 0 || m.stickers.length > 0 || !!m.gif;
     const canSave = (!!draft.trim() || wordsOptional) && (!m.transfer || !!note.trim());
+    // Every word taken out of a message that's only words: saving it is deleting it (after asking)
+    const emptyDeletes = canDelete && !draft.trim() && !wordsOptional;
+    const [confirmDelete, setConfirmDelete] = useState(false);
     const who = runner ?? { ...m.runner, fixerSlug: null };
+    const startEditing = () => {
+        setDraft(typed());
+        setNote(m.transfer?.note ?? '');
+        setEditing(true);
+    };
+    useEffect(() => {
+        if (editNow && canEdit) startEditing();
+    }, [editNow]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Back to the message box, on a keyboard (on a phone it would bring up the keyboard)
+    const finish = () => {
+        setEditing(false);
+        if (!isTouchKeyboard()) onEditDone?.();
+    };
 
     const save = async () => {
         try {
@@ -602,7 +648,7 @@ const Message = memo(function Message({ message: m, runner, grouped, chat, onCha
                     ...(m.transfer && { note: note.trim() }),
                 }),
             );
-            setEditing(false);
+            finish();
         } catch (err) {
             toast.error((err as Error).message);
         }
@@ -610,6 +656,7 @@ const Message = memo(function Message({ message: m, runner, grouped, chat, onCha
     const remove = async () => {
         try {
             onChange(await api<ChatMessageView>(`/api/chats/${chat.id}/messages/${m.id}`, 'DELETE'));
+            if (editing) finish();
         } catch (err) {
             toast.error((err as Error).message);
         }
@@ -665,20 +712,35 @@ const Message = memo(function Message({ message: m, runner, grouped, chat, onCha
                                 // A phone's Enter is a new line: Save is the button
                                 if (e.key === 'Enter' && !e.shiftKey && !isTouchKeyboard()) {
                                     e.preventDefault();
-                                    if (canSave) void save();
-                                } else if (e.key === 'Escape') setEditing(false);
+                                    if (emptyDeletes) setConfirmDelete(true);
+                                    else if (canSave) void save();
+                                } else if (e.key === 'Escape') finish();
                             }}
                             className="min-h-16"
                         />
                         {m.transfer && <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} aria-label="What the money was for" placeholder="What it's for" />}
                         <div className="flex justify-end gap-2">
-                            <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+                            <Button size="sm" variant="ghost" onClick={finish}>
                                 Cancel
                             </Button>
-                            <Button size="sm" disabled={!canSave} onClick={() => void save()}>
-                                Save
-                            </Button>
+                            {emptyDeletes ? (
+                                <Button size="sm" variant="danger" onClick={() => setConfirmDelete(true)}>
+                                    Delete
+                                </Button>
+                            ) : (
+                                <Button size="sm" disabled={!canSave} onClick={() => void save()}>
+                                    Save
+                                </Button>
+                            )}
                         </div>
+                        <ConfirmDialog
+                            open={confirmDelete}
+                            onOpenChange={setConfirmDelete}
+                            title="Delete this message?"
+                            description="Everyone in the chat sees that a message was deleted."
+                            onConfirm={() => void remove()}
+                            focusConfirm
+                        />
                     </div>
                 ) : m.deleted ? (
                     <>
@@ -714,11 +776,7 @@ const Message = memo(function Message({ message: m, runner, grouped, chat, onCha
                             size="icon-sm"
                             aria-label="Edit"
                             title="Edit"
-                            onClick={() => {
-                                setDraft(typed());
-                                setNote(m.transfer?.note ?? '');
-                                setEditing(true);
-                            }}
+                            onClick={startEditing}
                         >
                             <Pencil className="size-3.5" />
                         </Button>
@@ -839,7 +897,7 @@ export function SpeakingAs({ chat, className }: { chat: ChatSummary; className?:
  * Where you type. Enter sends, Shift+Enter is a new line; on a touch screen's keyboard Enter is a new line and the button sends. With more than one character you
  * can speak as here, the one speaking is picked in the chat's header (and remembered for this chat).
  */
-function Composer({ chat }: { chat: ChatSummary }) {
+function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject<HTMLTextAreaElement | null>; onEditLast: () => boolean }) {
     const me = useUser();
     const touch = useTouchKeyboard();
     const queryClient = useQueryClient();
@@ -891,7 +949,6 @@ function Composer({ chat }: { chat: ChatSummary }) {
     };
     const lastTyping = useRef(0);
     const file = useRef<HTMLInputElement>(null);
-    const box = useRef<HTMLTextAreaElement>(null);
 
     // The box grows with what's typed, up to a point
     useLayoutEffect(() => {
@@ -980,6 +1037,11 @@ function Composer({ chat }: { chat: ChatSummary }) {
                 setDismissed(at?.start ?? null);
                 return;
             }
+        }
+        // Up with nothing typed: edit your last message
+        if (e.key === 'ArrowUp' && !body && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && !e.nativeEvent.isComposing && onEditLast()) {
+            e.preventDefault();
+            return;
         }
         // On a phone or tablet's on-screen keyboard Enter is a new line, and the button sends
         if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !touch) {

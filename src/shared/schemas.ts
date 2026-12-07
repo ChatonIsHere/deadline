@@ -1167,6 +1167,8 @@ export interface CrewAccountView {
     balance: number;
     /** Eb it's saving up to */
     goal: number | null;
+    /** Where the goal comes from: the HQ's rent (the account the rent comes out of, if it isn't the primary), or its own */
+    goalFrom: 'rent' | 'own';
     /** Money sent to the crew goes here */
     primary: boolean;
     /** HQ rent comes out of it */
