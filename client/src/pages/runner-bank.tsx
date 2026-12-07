@@ -782,17 +782,16 @@ function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcco
                     <Select id="move-from" value={source.value} onChange={setFrom} options={ends} />
                 </div>
                 <div>
-                    <div className="flex items-end justify-between gap-2">
-                        <Label htmlFor="move-to">To</Label>
-                        {shortcuts.length > 0 && own.length > 0 && <MoreMenu items={shortcuts} label="Shortcuts" className="mb-1" />}
-                    </div>
+                    <Label htmlFor="move-to">To</Label>
                     <Select id="move-to" value={target ? target.value : ''} onChange={setTo} options={targets} placeholder="Pick one" />
                 </div>
                 <Input type="number" min={1} max={source.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Transfer: amount" />
                 <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Reference" aria-label="Transfer: reference (optional)" />
                 {short && (member ? <p className="text-xs text-destructive">you can take <Eb amount={source.balance} /> more out of {source.label} this week.</p> : <p className="text-xs text-destructive">{source.label} only has <Eb amount={source.balance} />.</p>)}
-                <div className="flex justify-end">
-                    <Button type="submit" disabled={!valid || save.isPending}>
+                {/* Shortcuts beside Transfer, half each */}
+                <div className={shortcuts.length > 0 && own.length > 0 ? 'grid grid-cols-2 gap-2' : 'flex justify-end'}>
+                    {shortcuts.length > 0 && own.length > 0 && <MoreMenu items={shortcuts} label="Shortcuts" size="default" className="w-full gap-0.5 px-0.5 text-[11px] tracking-tight [&_svg]:size-3 [&_svg]:shrink-0" />}
+                    <Button type="submit" disabled={!valid || save.isPending} className={shortcuts.length > 0 && own.length > 0 ? 'w-full px-0.5 text-[11px] tracking-tight' : undefined}>
                         Transfer
                     </Button>
                 </div>
