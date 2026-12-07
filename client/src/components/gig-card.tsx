@@ -15,7 +15,7 @@ export function GigCard({ gig, isNew }: { gig: GigView; isNew?: boolean }) {
     // The picture runs to the card's edge, and the card's corner is cut to match the picture's
     // frame: 72 + 2 x 4 margin at 1280 wide, so 6.25% of the card's width (cqw of the wrapper)
     return (
-        <div className="@container">
+        <div className="@container" data-tour="gig">
             <LinkCard to={`/gigs/${gig.ref}`} seed={gig} className={cn('relative', gig.imageId && '[--cut:6.25cqw]')}>
                 <GigStamp status={gig.status} className="top-1/3 right-4 -rotate-12 text-xl" />
                 {gig.imageId && <StaggeredImage src={mediumUrl(gig.imageId)} className="-mx-4 -mt-4 mb-3 aspect-video w-[calc(100%+2rem)] max-w-none object-cover" />}

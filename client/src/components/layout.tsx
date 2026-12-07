@@ -304,6 +304,7 @@ function PromptBar({ onOpen }: { onOpen: () => void }) {
         // Phones: the first row, under the browser bar. Desktop: stuck to the bottom of the window.
         // Offline, it goes red and says so.
         <div
+            data-tour="prompt-bar"
             className={cn(
                 'relative order-first flex h-12 w-full shrink-0 items-center gap-2 border-b-2 bg-background px-4 text-sm transition-colors duration-200 xl:sticky xl:bottom-0 xl:z-20 xl:order-none xl:border-t xl:border-b-0 xl:px-8',
                 offline ? 'border-destructive/80' : 'border-primary/40',

@@ -392,12 +392,12 @@ export function ConfirmDialog({
 }
 
 /** A card that links somewhere, lighting up its frame on hover. */
-export function LinkCard({ to, seed, className, children }: { to: string; seed?: unknown; className?: string; children: ReactNode }) {
+export function LinkCard({ to, seed, className, tour, children }: { to: string; seed?: unknown; className?: string; /** Marks it for the walkthrough (data-tour) */ tour?: string; children: ReactNode }) {
     const queryClient = useQueryClient();
     // What it opens starts loading as it's pointed at, focused or pressed (seed: what the card already has of it)
     const prefetch = useMemo(() => prefetchHandlers(queryClient, to, seed), [queryClient, to, seed]);
     return (
-        <Link to={to} {...prefetch} className={cn('cut-frame block p-4 outline-none motion-safe:hover:-translate-y-0.5 hover:[--fill:var(--color-muted)] hover:[--frame:var(--color-primary)] focus-visible:[--fill:var(--color-muted)] focus-visible:[--frame:var(--color-accent)]', className)}>
+        <Link to={to} {...prefetch} data-tour={tour} className={cn('cut-frame block p-4 outline-none motion-safe:hover:-translate-y-0.5 hover:[--fill:var(--color-muted)] hover:[--frame:var(--color-primary)] focus-visible:[--fill:var(--color-muted)] focus-visible:[--frame:var(--color-accent)]', className)}>
             {children}
         </Link>
     );

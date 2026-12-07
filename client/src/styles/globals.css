@@ -405,6 +405,11 @@
     pointer-events: auto;
 }
 
+/* While a walkthrough step shows, notifications sit under it (still readable through the dim) so they never cover its buttons */
+html[data-touring] [data-sonner-toaster] {
+    z-index: 40 !important;
+}
+
 /* Sonner styles its notifications outside any layer, which beats the cut-frame utility */
 [data-sonner-toast].cut-frame {
     border: var(--frame-w, 2px) solid var(--frame) !important;

@@ -57,7 +57,7 @@ export function MessagesPage() {
     ];
 
     const list = (
-        <div className="flex min-h-0 flex-col gap-3">
+        <div className="flex min-h-0 flex-col gap-3" data-tour="chats">
             <div className="flex items-end gap-2">
                 <div className="flex-1">
                     <p className="text-xs tracking-widest text-muted-foreground">// COMMS</p>

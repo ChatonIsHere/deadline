@@ -25,7 +25,12 @@ export function Crews() {
     const { data: crews, isPending } = useCrews();
 
     if (isPending) return <Loading>pulling records...</Loading>;
-    if (!crews?.length) return <Say>no crews registered yet.</Say>;
+    if (!crews?.length)
+        return (
+            <div data-tour="crew">
+                <Say>no crews registered yet.</Say>
+            </div>
+        );
     const isMine = (c: CrewView) => c.members.some((m) => m.ownerId === me.id);
     const sorted = [...crews.filter(isMine), ...crews.filter((c) => !isMine(c))];
     return (
@@ -66,7 +71,7 @@ function CrewCard({ crew, mine }: { crew: CrewView; mine?: boolean }) {
     const shown = crew.members.slice(0, crew.members.length > 8 ? 7 : 8);
     const picture = 'aspect-square w-full shrink-0 lg:w-2/3 xl:w-3/4 3xl:w-4/5';
     return (
-        <div className="@container">
+        <div className="@container" data-tour="crew">
             <LinkCard to={`/crews/${crew.slug}`} className={cn('flex h-full flex-col', crew.imageId && 'max-lg:[--cut:11.1cqw]', mine && '[--frame:var(--color-primary)]')}>
                 <div className="-mx-4 -mt-4 mb-3 flex">
                     {crew.imageId ? (
@@ -110,7 +115,7 @@ function CrewMiniCard({ crew, mine }: { crew: CrewView; mine?: boolean }) {
     // Six places in the row: with more runners than that, the last one says how many are left
     const shown = crew.members.slice(0, crew.members.length > 6 ? 5 : 6);
     return (
-        <LinkCard to={`/crews/${crew.slug}`} className={cn('flex flex-col gap-3', mine && '[--frame:var(--color-primary)]')}>
+        <LinkCard to={`/crews/${crew.slug}`} tour="crew" className={cn('flex flex-col gap-3', mine && '[--frame:var(--color-primary)]')}>
             {/* Tall enough for the name and two lines of tagline */}
             <div className="flex h-18 items-start gap-3">
                 {crew.imageId ? (

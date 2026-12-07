@@ -1,3 +1,4 @@
+import { canCreateCrew } from '@shared/permissions';
 import type { Me, RunnerBankView, RunnerCard, RunnerView } from '@shared/schemas';
 import type { ReactNode } from 'react';
 
@@ -54,7 +55,8 @@ const making = (ctx: TourContext) => ctx.runners.length > 0 && !ctx.setup;
  * The walkthrough, in order. Steps that don't apply are passed over. Words follow the board's
  * own: short, lower case, what it does for them. Then their own
  * pages: what's tracked (each off until they turn it on, which they can do right there, or pass)
- * and what a finished gig does by itself. Later parts (gigs, crews) go after.
+ * and what a finished gig does by itself. Then the rest of the board: gigs, crews and messages.
+ * A part added later goes out to those who'd finished (src/shared/tour.ts).
  */
 export const STEPS: TourStep[] = [
     {
@@ -94,7 +96,7 @@ export const STEPS: TourStep[] = [
         ),
         skip: making,
         next: 'Make one',
-        jump: { label: 'Not now', to: 'done' },
+        jump: { label: 'Not now', to: 'gigs' },
     },
     {
         id: 'runner-alias',
@@ -292,14 +294,66 @@ export const STEPS: TourStep[] = [
         skip: noRunner,
     },
     {
+        id: 'gigs',
+        anchor: 'gig',
+        route: () => '/gigs',
+        title: () => 'Gigs',
+        body: (ctx) => (
+            <>
+                <p>
+                    the job board. open a gig to sign up with a runner (or sign up on its Discord post); a full one puts you on the reserves. <b className="text-foreground">signed up</b> keeps the ones you’re on.
+                </p>
+                <p>when a GM sets the session time, everyone on it is asked to confirm. once it’s run and finished, {ctx.runner ? `${name(ctx)}’s` : 'your runner’s'} pay, DT and IP come in by themselves.</p>
+            </>
+        ),
+    },
+    {
+        id: 'crews',
+        anchor: 'crew',
+        route: () => '/crews',
+        title: () => 'Crews',
+        body: (ctx) => {
+            const crews = ctx.view?.crews ?? [];
+            return (
+                <>
+                    <p>teams of runners, with a shared HQ (rooms that give them things, and IP from gigs together), shared money and their own chat.</p>
+                    {crews.length ? (
+                        <p>
+                            {name(ctx)} is in <span className="text-foreground">{crews.map((c) => c.name).join(', ')}</span>, framed in yellow: its page has the lot.
+                        </p>
+                    ) : (
+                        <p>a crew’s founders invite runners in: you’ll get it to join or decline. {canCreateCrew(ctx.me) && 'or register your own, with the + in the corner.'}</p>
+                    )}
+                </>
+            );
+        },
+    },
+    {
+        id: 'messages',
+        anchor: 'chats',
+        route: () => '/messages',
+        title: () => 'Messages',
+        body: () => (
+            <>
+                <p>chats as your characters: one to one, groups, each crew’s and each gig’s. they reach Discord too, so you can answer there.</p>
+                <p>
+                    type <span className="text-foreground">@handle</span> to mention a runner. runners who bank can send money right in a chat.
+                </p>
+            </>
+        ),
+    },
+    {
         id: 'done',
+        anchor: 'prompt-bar',
         title: () => 'That’s the basics',
         body: () => (
             <>
                 <p>
                     every <span className="text-accent">?</span> explains the thing beside it, and the Reference page has the rules the board follows.
                 </p>
-                <p>take the walkthrough again any time from your settings (press your name in the prompt bar), or find it with Ctrl+K.</p>
+                <p>
+                    this bar (or <span className="text-foreground">Ctrl+K</span>) jumps anywhere: a runner, a gig, a page. your name opens your settings, and you can take the walkthrough again from either.
+                </p>
             </>
         ),
     },

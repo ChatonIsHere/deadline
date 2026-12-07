@@ -24,9 +24,9 @@ const PAD = 8;
 const GAP = 12;
 const CARD_WIDTH = 340;
 
-/** The first element marked for a step that's on screen (a sidebar on desktop, a bar on phones). */
+/** The first element marked for a step that's on screen (a sidebar on desktop, a bar on phones), never a hidden copy (one measured for layout) */
 function findAnchor(id: string): HTMLElement | null {
-    for (const el of document.querySelectorAll<HTMLElement>(`[data-tour="${id}"]`)) if (el.getClientRects().length) return el;
+    for (const el of document.querySelectorAll<HTMLElement>(`[data-tour="${id}"]`)) if (el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden') return el;
     return null;
 }
 
@@ -125,10 +125,12 @@ export function Tour() {
         }
         if (!state || state.done) return;
         started.current = true;
+        // Where they were, or the first step after it that's for them (a part added since, say, with no runner for its first steps)
         const saved = state.step ? STEPS.findIndex((s) => s.id === state.step) : -1;
-        const from = saved >= 0 && !STEPS[saved].skip?.(ctx) ? saved : next(-1, 1);
+        const from = saved >= 0 ? next(saved - 1, 1) : next(-1, 1);
         setPlan(planNow());
         if (from !== null) setAt(from);
+        else finish();
     });
 
     // Again from the top, when asked
@@ -149,6 +151,13 @@ export function Tour() {
     }, [setup, at, pathname]);
 
     const step = at === null ? null : STEPS[at];
+
+    // Notifications go under the walkthrough while it shows (see globals.css)
+    useEffect(() => {
+        if (!step) return;
+        document.documentElement.setAttribute('data-touring', '');
+        return () => document.documentElement.removeAttribute('data-touring');
+    }, [!step]);
 
     // Each step's page: there first
     const route = step?.route?.(ctx) ?? null;

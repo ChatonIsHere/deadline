@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { type MyAvailability, NEW_GIG_SCOPES, NOTIFY_DEFAULTS, NOTIFY_KINDS, type NotifySettings, type Prefs, type PrefsInput, type SetupInput, type TourInput, type TourState } from '../shared/schemas';
+import { tourPartAfter } from '../shared/tour';
 
 const DEFAULTS: Prefs = { reminders: true, notify: NOTIFY_DEFAULTS, playerView: false, timezone: null, infiniteScroll: false, gifs: false, quinnDice: false, oneTapHustle: false };
 
@@ -71,8 +72,17 @@ export class PrefsService {
     }
 
     /** Where they are in the walkthrough. */
+    /**
+     * Where they are in the walkthrough. Finished before a part was added: it isn't finished any
+     * more, and carries on from that part (once: finishing it again is after every part so far).
+     */
     async tour(userId: string): Promise<TourState> {
         const row = await this.prisma.userPrefs.findUnique({ where: { userId }, select: { tourStep: true, tourDoneAt: true } });
+        const part = row?.tourDoneAt ? tourPartAfter(row.tourDoneAt) : null;
+        if (part) {
+            await this.prisma.userPrefs.update({ where: { userId }, data: { tourStep: part.from, tourDoneAt: null } });
+            return { step: part.from, done: false };
+        }
         return { step: row?.tourStep ?? null, done: !!row?.tourDoneAt };
     }
 

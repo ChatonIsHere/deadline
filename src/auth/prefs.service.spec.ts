@@ -2,6 +2,7 @@ import { emptyDb, prisma } from '../test-db';
 import assert from 'node:assert/strict';
 import { after, beforeEach, describe, it } from 'node:test';
 import { availabilityInput, NOTIFY_DEFAULTS } from '../shared/schemas';
+import { TOUR_PARTS } from '../shared/tour';
 import { PrefsService } from './prefs.service';
 
 describe('PrefsService', () => {
@@ -35,6 +36,20 @@ describe('PrefsService', () => {
         assert.deepEqual(await prefs.setTour('a', { step: 'welcome', done: false }), { step: 'welcome', done: true });
         // Other prefs are left alone
         assert.equal((await prefs.get('a')).reminders, true);
+    });
+
+    it('picks the walkthrough up again at a part added since it was finished, once', async () => {
+        await prefs.setTour('a', { step: 'done', done: true });
+        // Finished before the first part went out
+        await prisma.userPrefs.update({ where: { userId: 'a' }, data: { tourDoneAt: new Date(new Date(TOUR_PARTS[0].at).getTime() - 60_000) } });
+        assert.deepEqual(await prefs.tour('a'), { step: TOUR_PARTS[0].from, done: false });
+        // Carries on from there, and done again is done for good
+        assert.deepEqual(await prefs.setTour('a', { step: 'banking' }), { step: 'banking', done: false });
+        assert.deepEqual(await prefs.setTour('a', { done: true }), { step: 'banking', done: true });
+        assert.deepEqual(await prefs.tour('a'), { step: 'banking', done: true });
+        // Finished between parts: the later part
+        await prisma.userPrefs.update({ where: { userId: 'a' }, data: { tourDoneAt: new Date(new Date(TOUR_PARTS.at(-1)!.at).getTime() - 60_000) } });
+        assert.deepEqual(await prefs.tour('a'), { step: TOUR_PARTS.at(-1)!.from, done: false });
     });
 
     it('changes only the prefs given', async () => {
