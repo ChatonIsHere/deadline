@@ -60,9 +60,11 @@ describe('reducedRent', () => {
         assert.equal(reducedRent(0, null), 0);
     });
 
-    it('goes one category down the listings for a listed property', () => {
-        assert.equal(reducedRent(15_000, 'luxury-penthouse'), 7_500);
-        assert.equal(reducedRent(7_500, 'abandoned-factory'), 5_000);
+    it("goes one below the living table's place a listed property is taken as", () => {
+        assert.equal(reducedRent(15_000, 'luxury-penthouse'), 12_000);
+        assert.equal(reducedRent(7_500, 'abandoned-factory'), 6_000);
+        assert.equal(reducedRent(5_000, 'abandoned-motel'), 4_000);
+        assert.equal(reducedRent(3_500, 'industrial-unit'), 2_000);
         assert.equal(reducedRent(1_500, 'studio-apartment'), 1_000);
     });
 });

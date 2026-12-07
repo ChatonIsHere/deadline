@@ -28,7 +28,7 @@ export const crew: RefContent = {
                     cards: [
                         { title: 'HQ IP', tone: 'ok', blocks: [{ p: `Crews earn HQ IP from gig debriefs. Every Improvement costs **${HQ_COST} HQ IP**, and so does every Upgrade. Founders (and admins) buy them, on the HQ page.` }] },
                         { title: 'Only what you can use', blocks: [{ p: "An Improvement is only offered if someone in the crew can use one of its benefits, and its Upgrade only if someone can use what the Upgrade adds. Morale Boost and Rent Reduction are always offered." }] },
-                        { title: 'Rent', tone: 'note', blocks: [{ p: 'Due on the 1st, Night City time; founders get a DM and mark it paid. **Rent Reduction** drops the rent one step down the living table (or the property listings), once per bed the place started with.' }] },
+                        { title: 'Rent', tone: 'note', blocks: [{ p: 'Due on the 1st, Night City time; founders get a DM and mark it paid. **Rent Reduction** drops the rent one step down the living table (a listed property: one below the place on the living table it\'s taken as), once per bed the place started with.' }] },
                         { title: 'Crew accommodation', blocks: [{ p: `Install a place from the living table for its price **less ${eb(HOME_DISCOUNT)}**; upgrade later for the difference. Members claim a bed: it counts as owned, the place's DT and Humanity with no rent.` }] },
                     ],
                 },

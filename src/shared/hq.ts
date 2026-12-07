@@ -137,7 +137,7 @@ export const IMPROVEMENTS: ImprovementRule[] = [
         blurb: 'A better deal on the HQ.',
         upgrades: 0,
         benefits: [
-            { level: 0, for: 'all', hq: true, text: 'The HQ costs one category lower: the next cheaper place on the living table, or in the listings for a listed property (a Coffin or Cube Hotel drops to 100eb). Only the cost: not what the place gives.' },
+            { level: 0, for: 'all', hq: true, text: 'The HQ costs one category lower: the next cheaper place on the living table (a listed property: the one below the place it\'s taken as, so a Luxury Penthouse costs what High class for four does; a Coffin or Cube Hotel drops to 100eb). Only the cost: not what the place gives.' },
             { level: 1, for: 'all', hq: true, text: 'Each Upgrade adds a bed without raising the rent, up to double the beds the place started with.' },
         ],
     },
@@ -213,6 +213,8 @@ export interface HqLocation {
     parking: number | null;
     /** A listed property: its beds and parking are a start, and the founders can change them */
     entered?: boolean;
+    /** A listed property: the living table's place it's taken as (nearest its rent), for its beds, parking and Rent Reduction */
+    like?: string;
     /** To buy outright */
     price: number;
     /** From the property listings: HQ potential out of 5, its line and what's there */
@@ -221,34 +223,27 @@ export interface HqLocation {
     features?: string[];
 }
 
-const listing = (key: string, label: string, price: number, rent: number, stars: number, beds: number, parking: number, blurb: string, features: string[]): HqLocation => ({
-    key,
-    label,
-    rent,
-    beds,
-    parking,
-    entered: true,
-    price,
-    stars,
-    blurb,
-    features,
-});
+/** A listed property, taken as the living table's place `like` for its beds and parking (unless `parking` is given) and for Rent Reduction. */
+const listing = (key: string, label: string, price: number, rent: number, stars: number, like: string, blurb: string, features: string[], parking?: number): HqLocation => {
+    const same = LIVING.find((l) => l.key === like)!;
+    return { key, label, rent, beds: same.occupants, parking: parking ?? same.parking, entered: true, like, price, stars, blurb, features };
+};
 
 /**
- * Properties that are only HQs, from the campaign's listings. The listings don't give beds or
- * parking, so each starts with the living table's for the place nearest its rent (a Luxury
- * Penthouse at 15,000eb is like High class for five: 5 beds, 5 parking; the industrial ones have
- * no parking), and the founders can change them. The Cargo Container costs the
+ * Properties that are only HQs, from the campaign's listings. Each is taken as the living table's
+ * place nearest its rent (a Luxury Penthouse at 15,000eb is like High class for five): it starts
+ * with that place's beds and parking (the industrial ones have no parking), which the founders can
+ * change, and Rent Reduction takes it to the place below that one (High class for four, 12,000eb). The Cargo Container costs the
  * same as Low class for one and holds the same, so it is that place (see CARGO_CONTAINER).
  */
 export const HQ_LISTINGS: HqLocation[] = [
-    listing('studio-apartment', 'Studio Apartment', 25_000, 1_500, 2, 2, 0, "A private space in the heart of the city. Not much room, but it's yours.", ['Living/bedroom', 'Kitchenette', 'Bathroom', 'Utilities', 'Security']),
-    listing('two-bedroom-apartment', 'Two-Bedroom Apartment', 35_000, 2_500, 3, 3, 0, 'More space. More options. A solid choice for growing crews.', ['2 bedrooms', 'Living area', 'Kitchen', 'Bathroom', 'Security']),
-    listing('industrial-unit', 'Industrial Unit', 50_000, 3_500, 4, 2, 0, 'Real space. Real work. No neighbours complaining.', ['Open floor space', 'Office', 'Bathroom', 'Storage', 'Loading door']),
-    listing('abandoned-motel', 'Abandoned Motel', 75_000, 5_000, 5, 3, 1, 'Half the rooms are empty. The other half should be.', ['Reception area', 'Multiple rooms', "Manager's office", 'Laundry', 'Parking lot']),
-    listing('upscale-conapt', 'Upscale Conapt', 85_000, 7_500, 4, 4, 2, "Better security. Better views. Because you're worth it.", ['Multiple rooms', 'Lounge', 'Kitchen', '2+ bathrooms', 'Enhanced security']),
-    listing('abandoned-factory', 'Abandoned Factory', 100_000, 7_500, 5, 4, 0, 'Large. Flexible. Full of potential.', ['Factory floor', 'Offices', 'Storage', 'Loading bay', 'Rooftop/underground access']),
-    listing('luxury-penthouse', 'Luxury Penthouse', 500_000, 15_000, 5, 5, 5, 'High above the chaos. Still in Night City.', ['Multiple bedrooms', 'Large lounge', 'Private garage', 'Medbay/workshop', 'Premium security']),
+    listing('studio-apartment', 'Studio Apartment', 25_000, 1_500, 2, 'low-2', "A private space in the heart of the city. Not much room, but it's yours.", ['Living/bedroom', 'Kitchenette', 'Bathroom', 'Utilities', 'Security']),
+    listing('two-bedroom-apartment', 'Two-Bedroom Apartment', 35_000, 2_500, 3, 'low-3', 'More space. More options. A solid choice for growing crews.', ['2 bedrooms', 'Living area', 'Kitchen', 'Bathroom', 'Security']),
+    listing('industrial-unit', 'Industrial Unit', 50_000, 3_500, 4, 'middle-2', 'Real space. Real work. No neighbours complaining.', ['Open floor space', 'Office', 'Bathroom', 'Storage', 'Loading door'], 0),
+    listing('abandoned-motel', 'Abandoned Motel', 75_000, 5_000, 5, 'middle-3', 'Half the rooms are empty. The other half should be.', ['Reception area', 'Multiple rooms', "Manager's office", 'Laundry', 'Parking lot']),
+    listing('upscale-conapt', 'Upscale Conapt', 85_000, 7_500, 4, 'middle-4', "Better security. Better views. Because you're worth it.", ['Multiple rooms', 'Lounge', 'Kitchen', '2+ bathrooms', 'Enhanced security']),
+    listing('abandoned-factory', 'Abandoned Factory', 100_000, 7_500, 5, 'middle-4', 'Large. Flexible. Full of potential.', ['Factory floor', 'Offices', 'Storage', 'Loading bay', 'Rooftop/underground access'], 0),
+    listing('luxury-penthouse', 'Luxury Penthouse', 500_000, 15_000, 5, 'high-5', 'High above the chaos. Still in Night City.', ['Multiple bedrooms', 'Large lounge', 'Private garage', 'Medbay/workshop', 'Premium security']),
 ];
 
 /** The listing's Cargo Container: the same price, rent and room as Low class for one, so merged into it. */
@@ -294,19 +289,19 @@ export const baseParking = (hq: HqPlace): number | null => {
 export const baseRent = (hq: HqPlace): number => (hq.living === 'custom' ? (hq.customRent ?? 0) : (placeOf(hq)?.rent ?? 0));
 
 const LIVING_RENTS = [...new Set(LIVING.map((l) => l.rent))].sort((a, b) => b - a);
-// The listings' own categories, down to the Cargo Container
-const LISTING_RENTS = [...new Set([...HQ_LISTINGS.map((l) => l.rent), LIVING.find((l) => l.key === CARGO_CONTAINER.key)!.rent])].sort((a, b) => b - a);
 
 /**
- * One category lower: the next cheaper rent on the living table, or in the listings for a listed
- * property (the cheapest listing carries on down the living table). A Coffin (or Cube) Hotel, or
- * anything under it, drops to 100eb. No rent stays no rent.
+ * One category lower: the next cheaper rent on the living table. A listed property goes one below
+ * the living table's place it's taken as (a Luxury Penthouse, like High class for five at 14,000eb,
+ * drops to High class for four's 12,000eb). A Coffin (or Cube) Hotel, or anything under it, drops
+ * to 100eb. No rent stays no rent.
  */
 export function reducedRent(rent: number, living?: string | null): number {
     if (rent <= 0) return 0;
     if (rent <= 500) return Math.min(rent, 100);
-    const listed = HQ_LISTINGS.some((l) => l.key === living) && LISTING_RENTS.find((r) => r < rent);
-    return listed || (LIVING_RENTS.find((r) => r < rent) ?? 100);
+    const like = HQ_LISTINGS.find((l) => l.key === living)?.like;
+    const from = like ? (LIVING.find((l) => l.key === like)?.rent ?? rent) : rent;
+    return LIVING_RENTS.find((r) => r < from) ?? 100;
 }
 
 /** How many times an improvement can be Upgraded. Rent Reduction: until the beds have doubled. */
