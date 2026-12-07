@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, type KeyboardEvent, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
-import { ConfirmButton, Eb, Money } from '@/components/common';
+import { ConfirmButton, ConfirmDialog, Eb, Money } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -141,8 +141,9 @@ export function SendMoneyDialog({ open, onOpenChange, chat, as }: { open: boolea
     const short = !!account && n > account.balance;
     const valid = Number.isInteger(n) && n >= 1 && n <= MAX_BANK_AMOUNT && !!note.trim() && !short && !!as;
 
-    const submit = async (e: FormEvent) => {
-        e.preventDefault();
+    // Sending asks first: once it's theirs, only they can send it back
+    const [asking, setAsking] = useState(false);
+    const send = async () => {
         if (!valid || busy || !as) return;
         setBusy(true);
         try {
@@ -181,7 +182,22 @@ export function SendMoneyDialog({ open, onOpenChange, chat, as }: { open: boolea
                 >
                     Send eb to {to?.handle ?? '...'}
                 </DialogTitle>
-                <form className="mt-4 space-y-3" onSubmit={(e) => void submit(e)}>
+                <ConfirmDialog
+                    open={asking}
+                    onOpenChange={setAsking}
+                    variant="default"
+                    focusConfirm
+                    title={`Send ${n.toLocaleString('en-GB')}eb to ${to?.handle ?? 'them'}?`}
+                    description={`${account ? `From ${account.name}, for` : 'For'} "${note.trim()}". Only ${to?.handle ?? 'they'} can send it back.`}
+                    onConfirm={() => void send()}
+                />
+                <form
+                    className="mt-4 space-y-3"
+                    onSubmit={(e: FormEvent) => {
+                        e.preventDefault();
+                        if (valid && !busy) setAsking(true);
+                    }}
+                >
                     {accounts.length > 0 && account && (
                         <div>
                             <Label htmlFor="send-from">From</Label>

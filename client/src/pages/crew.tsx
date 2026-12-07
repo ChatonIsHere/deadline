@@ -130,7 +130,7 @@ export function Crew() {
                 </div>
             ) : tab === 'bank' ? (
                 // Laid out like a runner's bank page: accounts, history and the money card, about 1 : 3 : 1
-                <div className="grid items-start gap-5 lg:grid-cols-[minmax(11rem,1fr)_minmax(0,3fr)_minmax(17.5rem,1fr)]">
+                <div className="grid items-start gap-5 lg:grid-cols-[minmax(11rem,1fr)_minmax(0,3fr)_minmax(18.5rem,1fr)]">
                     <CrewAccounts crew={crew} hq={hq} />
                     <CrewHistory crew={crew} hq={hq} className="order-3 lg:order-2" />
                     <div className="order-2 space-y-5 lg:order-3">

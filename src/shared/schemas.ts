@@ -1616,7 +1616,7 @@ export interface BankHistoryView {
 export const MONEY_RANGES = ['30', '90', '365', 'all'] as const;
 export type MoneyRange = (typeof MONEY_RANGES)[number];
 export const moneySeriesQuery = z.object({
-    range: z.enum(MONEY_RANGES).default('90'),
+    range: z.enum(MONEY_RANGES).default('30'),
     /** Whose days: each point is a day's end on this clock */
     tz: timezone.default('UTC'),
 });

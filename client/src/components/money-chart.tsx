@@ -45,7 +45,7 @@ export function CrewMoneyChart({ crewId, className }: { crewId: string; classNam
 
 function MoneyChart({ queryKey, url, help, className }: { queryKey: unknown[]; url: string; help: string; className?: string }) {
     const tz = useTimeZone();
-    const [range, setRange] = useState<MoneyRange>('90');
+    const [range, setRange] = useState<MoneyRange>('30');
     const [view, setView] = useState<View>('total');
     const { data, isFetching, isPlaceholderData, isError } = useQuery({
         queryKey: [...queryKey, 'series', range, tz],

@@ -5,7 +5,7 @@ import { type CrewAccountView, type CrewHqView, type CrewView, MAX_BANK_AMOUNT, 
 import { splitGigPay } from '@shared/pay';
 import { ArrowDown, ArrowUp, TriangleAlert, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import { Alert, ConfirmButton, Eb, FieldError, Help, Money, Say, Stat } from '@/components/common';
+import { Alert, ConfirmButton, ConfirmDialog, Eb, FieldError, Help, Money, Say, Stat } from '@/components/common';
 import { Goal, ShareStanding } from '@/components/goal';
 import { ACCOUNT_COLOURS, Swatch } from '@/components/pay-split';
 import { Toggle } from '@/components/notifications';
@@ -913,15 +913,29 @@ function PutIn({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
         () => (target ? `${eb(n)} in ${target.name}.` : `${eb(n)} to ${crew.name}.`),
         () => setAmount(''),
     );
+    // Founders can move it back out themselves; anyone else is asked first
+    const founder = canManageCrew(me, crew);
+    const [asking, setAsking] = useState(false);
     if (!runner) return null;
     return (
         <form
             className={tabForm}
             onSubmit={(e) => {
                 e.preventDefault();
-                if (valid) donate.mutate();
+                if (!valid) return;
+                if (founder) donate.mutate();
+                else setAsking(true);
             }}
         >
+            <ConfirmDialog
+                open={asking}
+                onOpenChange={setAsking}
+                variant="default"
+                focusConfirm
+                title={`Put ${eb(n)} into ${target ? target.name : crew.name}?`}
+                description={`${account ? `From ${account.name}` : `As ${runner.handle}`}${target ? '' : `: ${crew.name}'s income split divides it between its accounts`}. Only ${crew.name}'s founders can move it back out.`}
+                onConfirm={() => donate.mutate()}
+            />
             {mine.length > 1 && (
                 <div>
                     <Label htmlFor="fund-runner">As</Label>

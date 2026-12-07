@@ -1,6 +1,6 @@
 import { type BankAccountView, LOAN_INTEREST_STYLES, LOAN_REPAYMENTS, type LoanInterestStyle, type LoanPoolInput, type LoanPoolView, type LoanRepayment, type LoanView, MAX_BANK_AMOUNT, MAX_BANK_NOTE, MAX_LOAN_WEEKS, type RunnerBankView, type RunnerCard } from '@shared/schemas';
 import { useState } from 'react';
-import { ConfirmButton, Eb, FieldError, Help, Money } from '@/components/common';
+import { ConfirmButton, ConfirmDialog, Eb, FieldError, Help, Money } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
@@ -431,14 +431,26 @@ function RepayForm({ loan, bank, onDone }: { loan: LoanView; bank: RunnerBankVie
     const balance = accounts.find((a) => a.id === from)?.balance ?? 0;
     const pay = useAction(() => api(`/api/loans/${loan.id}/repay`, 'POST', { runnerId: bank.runner.id, accountId: from, amount: Number(amount) }), () => (Number(amount) === loan.owed ? 'loan paid off.' : `${eb(Number(amount))} paid back.`), onDone);
     const valid = whole(amount) && Number(amount) <= loan.owed && Number(amount) <= balance && !!from;
+    // It goes to the lender: asks first
+    const [asking, setAsking] = useState(false);
+    const lender = loan.account.holders.map((h) => h.handle).join(', ');
     return (
         <form
             className="space-y-3 border-t border-border pt-3"
             onSubmit={(e) => {
                 e.preventDefault();
-                if (valid) pay.mutate();
+                if (valid) setAsking(true);
             }}
         >
+            <ConfirmDialog
+                open={asking}
+                onOpenChange={setAsking}
+                variant="default"
+                focusConfirm
+                title={`Pay ${lender} ${eb(Number(amount))}?`}
+                description={`From ${accounts.find((a) => a.id === from)?.name ?? 'your account'}, toward ${loan.kind === 'plan' ? 'the plan' : 'the loan'}${Number(amount) === loan.owed ? ': that pays it off' : ''}. Only ${lender} can send it back.`}
+                onConfirm={() => pay.mutate()}
+            />
             <div className="grid grid-cols-2 gap-3">
                 <div>
                     <Label htmlFor={`rfrom-${loan.id}`}>From</Label>

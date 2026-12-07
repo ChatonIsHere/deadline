@@ -4,7 +4,7 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { Navigate, useParams } from 'react-router';
-import { ConfirmButton, Eb, Help, Loading, Money, Say } from '@/components/common';
+import { ConfirmButton, ConfirmDialog, Eb, Help, Loading, Money, Say } from '@/components/common';
 import { Goal, ShareStanding } from '@/components/goal';
 import { LendSettings, LoansCard, OfferPlanDialog, RequestLoanDialog } from '@/components/loans';
 import { RunnerMoneyChart } from '@/components/money-chart';
@@ -105,7 +105,7 @@ export function RunnerBankPage() {
                 </div>
             ) : (
                 // Accounts, money over time with the history, and the money card, about 1 : 3 : 1, with the sides never too narrow for their tabs and tiles
-                <div className="grid items-start gap-5 lg:grid-cols-[minmax(11rem,1fr)_minmax(0,3fr)_minmax(17.5rem,1fr)]">
+                <div className="grid items-start gap-5 lg:grid-cols-[minmax(11rem,1fr)_minmax(0,3fr)_minmax(18.5rem,1fr)]">
                     <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
                         {open.map((a, n) => (
                             <AccountTile
@@ -768,6 +768,11 @@ function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcco
     );
     const short = whole(amount) && Number(amount) > source.balance;
     const valid = !!target && whole(amount) && !short;
+    // Into an account the runner can't take it back out of (a crew they don't found) asks first: into their own, or their crew's, they can put right themselves
+    const crewOf = target?.crewId ? bank.crews.find((c) => c.crewId === target.crewId) : undefined;
+    const ask = !!crewOf && !crewOf.founder;
+    const [asking, setAsking] = useState(false);
+    const where = !target ? '' : target.value.startsWith('contribute:') ? `${crewOf?.name}'s income split divides it between its accounts` : target.value.startsWith('share:') ? `it goes into your share of ${crewOf?.name}'s rent, which only takes money in` : `it goes into ${target.label}`;
     return (
         // As tall as the tallest tab: the fields spread out to fill it, the button at the bottom
         <div className="flex h-full flex-col gap-3">
@@ -775,9 +780,20 @@ function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcco
                 className="flex flex-1 flex-col justify-between gap-2"
                 onSubmit={(e) => {
                     e.preventDefault();
-                    if (valid) save.mutate();
+                    if (!valid) return;
+                    if (ask) setAsking(true);
+                    else save.mutate();
                 }}
             >
+                <ConfirmDialog
+                    open={asking}
+                    onOpenChange={setAsking}
+                    variant="default"
+                    focusConfirm
+                    title={`Move ${eb(Number(amount))} to ${crewOf?.name ?? ''}?`}
+                    description={`From ${source.label}: ${where}. Only ${crewOf?.name}'s founders can move it back out.`}
+                    onConfirm={() => save.mutate()}
+                />
                 <div>
                     <Label htmlFor="move-from">From</Label>
                     <Select id="move-from" value={source.value} onChange={setFrom} options={ends} />
@@ -790,9 +806,9 @@ function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcco
                 <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Reference" aria-label="Transfer: reference (optional)" />
                 {short && (member ? <p className="text-xs text-destructive">you can take <Eb amount={source.balance} /> more out of {source.label} this week.</p> : <p className="text-xs text-destructive">{source.label} only has <Eb amount={source.balance} />.</p>)}
                 {/* Shortcuts beside Transfer, half each */}
-                <div className={shortcuts.length > 0 && own.length > 0 ? 'grid grid-cols-2 gap-2' : 'flex justify-end'}>
-                    {shortcuts.length > 0 && own.length > 0 && <MoreMenu items={shortcuts} label="Shortcuts" size="default" className="w-full gap-1 px-1 [&_svg]:shrink-0" />}
-                    <Button type="submit" disabled={!valid || save.isPending} className={shortcuts.length > 0 && own.length > 0 ? 'w-full px-1' : undefined}>
+                <div className="flex justify-end gap-2">
+                    {shortcuts.length > 0 && own.length > 0 && <MoreMenu items={shortcuts} label="Shortcuts" size="default" className="flex-auto px-3 [&_svg]:shrink-0" />}
+                    <Button type="submit" disabled={!valid || save.isPending} className={shortcuts.length > 0 && own.length > 0 ? 'flex-auto px-3' : undefined}>
                         Transfer
                     </Button>
                 </div>
@@ -836,6 +852,9 @@ function Send({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountV
     );
     const short = whole(amount) && Number(amount) > from.balance;
     const valid = !!who && whole(amount) && !short && !!note.trim();
+    // Money to someone else asks first; into a crew the runner founds they can move it back themselves
+    const founds = who?.kind === 'crew' && bank.crews.some((c) => `crew:${c.crewId}` === who.key && c.founder);
+    const [asking, setAsking] = useState(false);
     return (
         // As tall as the tallest tab: the fields spread out to fill it, the button at the bottom
         <div className="flex h-full flex-col gap-3">
@@ -843,9 +862,20 @@ function Send({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountV
                 className="flex flex-1 flex-col justify-between gap-2"
                 onSubmit={(e) => {
                     e.preventDefault();
-                    if (valid) save.mutate();
+                    if (!valid) return;
+                    if (founds) save.mutate();
+                    else setAsking(true);
                 }}
             >
+                <ConfirmDialog
+                    open={asking}
+                    onOpenChange={setAsking}
+                    variant="default"
+                    focusConfirm
+                    title={`Send ${eb(Number(amount))} to ${who?.label ?? ''}?`}
+                    description={`From ${from.name}, for "${note.trim()}". ${who?.kind === 'crew' ? `Only ${who.label}'s founders` : `Only ${who?.label}`} can send it back.`}
+                    onConfirm={() => save.mutate()}
+                />
                 <div>
                     <Label htmlFor="send-to">To</Label>
                     <TagInput id="send-to" options={options} value={to} onChange={setTo} single placeholder="Runner, fixer or crew" />
