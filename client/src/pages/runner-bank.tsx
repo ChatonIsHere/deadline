@@ -1,6 +1,6 @@
 import { periodName } from '@shared/downtime';
 import { type BankAccountView, type BankHistoryEntry, MAX_ACCOUNT_NAME, MAX_ACCOUNTS, MAX_BANK_AMOUNT, MAX_BANK_NOTE, type RunnerBankView, type RunnerCard } from '@shared/schemas';
-import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { Navigate, useParams } from 'react-router';
@@ -17,6 +17,7 @@ import { RunnerPage } from '@/components/runner-tabs';
 import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
+import { type MenuItem, MoreMenu } from '@/components/ui/menu';
 import { Select, type SelectOption } from '@/components/ui/select';
 import { SteadyPanels, SteadyTabsContent, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { type Tag, TagInput } from '@/components/ui/tag-input';
@@ -61,8 +62,6 @@ export function RunnerBankPage() {
     const { data: bank, isError: noBank } = useRunnerBank(runner?.id, !!runner?.downtime);
     /** What the history shows: '' for every account, or "account:<id>" / "crew:<id>" */
     const [picked, setPicked] = useState('');
-    /** A rent share's Pay in or a crew's Contribute: the money card's Transfer, with it as where to (n: so the same one again still opens it) */
-    const [payIn, setPayIn] = useState<{ key: string; n: number } | null>(null);
 
     if (isError) return <Say>no such runner.</Say>;
     if (!runner) return <Loading>pulling records...</Loading>;
@@ -146,27 +145,13 @@ export function RunnerBankPage() {
                                 </span>
                                 <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                                     <span className="truncate">Rent share</span>
-                                    <Help>{`${bank.runner.handle}'s part of ${s.crew}'s HQ rent is ${eb(s.due)} a month. the money sits in the crew's rent account but counts as theirs: each month's rent takes their part out, so extra carries into next month and a shortfall shows as owing. it only takes money in: pay in here, or point gig pay at it.`}</Help>
+                                    <Help>{`${bank.runner.handle}'s part of ${s.crew}'s HQ rent is ${eb(s.due)} a month. the money sits in the crew's rent account but counts as theirs: each month's rent takes their part out, so extra carries into next month and a shortfall shows as owing. it only takes money in: transfer into it from your own accounts, or point gig pay at it.`}</Help>
                                 </span>
                                 <Money roll amount={Math.max(0, s.balance)} className="text-xl" />
                                 {s.balance >= 0 && s.due > 0 && <Goal balance={s.balance} goal={s.due} className="mt-1" />}
                                 {(s.balance < 0 || s.balance > s.due || (s.balance > 0 && s.owed > 0)) && <ShareStanding share={s} barred={s.due > 0} className="mt-1 text-xs" />}
-                                {moneyCard && (
-                                    <Button size="sm" variant="outline" className="mt-2 w-full" onClick={() => setPayIn((now) => ({ key: `share:${s.crewAccountId}`, n: (now?.n ?? 0) + 1 }))}>
-                                        Pay in
-                                    </Button>
-                                )}
                             </Card>
                         ))}
-                        {moneyCard && bank.crews.length > 0 && (
-                            <div className="col-span-2 space-y-2 lg:col-span-1">
-                                {bank.crews.map((c) => (
-                                    <Button key={c.crewId} size="sm" variant="outline" className="w-full" onClick={() => setPayIn((now) => ({ key: `contribute:${c.crewId}`, n: (now?.n ?? 0) + 1 }))}>
-                                        {bank.crews.length > 1 ? `Contribute to ${c.name}` : 'Contribute to crew'}
-                                    </Button>
-                                ))}
-                            </div>
-                        )}
                         <div className="col-span-2 space-y-2 lg:col-span-1">
                             <div className="flex gap-2">
                                 <ManageAccounts bank={bank} className="flex-1" />
@@ -183,7 +168,7 @@ export function RunnerBankPage() {
                     </div>
 
                     <div className="order-2 space-y-5 lg:order-3">
-                        {moneyCard && <MoneyCard bank={bank} accounts={open} transfer={open.length + crewAccounts.length + shares.length + bank.crews.length > 1} send={runner.ownerId === me.id} payIn={payIn} />}
+                        {moneyCard && <MoneyCard bank={bank} accounts={open} transfer={open.length + crewAccounts.length + shares.length + bank.crews.length > 1} send={runner.ownerId === me.id} />}
                         {active && open.length > 0 && <AskOrOffer bank={bank} ask={runner.ownerId === me.id} />}
                         <LoansCard bank={bank} />
                     </div>
@@ -593,18 +578,11 @@ const MONEY_HELP: Record<string, string> = {
     spend: 'gear, ammo, a night out: money out of an account, and what on.',
 };
 
-function MoneyCard({ bank, accounts, transfer, send, payIn }: { bank: RunnerBankView; accounts: BankAccountView[]; transfer: boolean; send: boolean; payIn: { key: string; n: number } | null }) {
+function MoneyCard({ bank, accounts, transfer, send }: { bank: RunnerBankView; accounts: BankAccountView[]; transfer: boolean; send: boolean }) {
     const tabs = [transfer && 'transfer', send && 'send', 'spend'].filter((t): t is string => !!t);
     const [tab, setTab] = useState(tabs[0]);
-    const card = useRef<HTMLDivElement>(null);
-    // A rent share's Pay in opens Transfer, brought into view on phones
-    useEffect(() => {
-        if (!payIn) return;
-        setTab('transfer');
-        card.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }, [payIn]);
     return (
-        <Card ref={card}>
+        <Card>
             <Tabs value={tabs.includes(tab) ? tab : tabs[0]} onValueChange={setTab}>
                 <div className="mb-4 flex items-center gap-2">
                     <TabsList className="min-w-0 flex-1 gap-2">
@@ -620,7 +598,7 @@ function MoneyCard({ bank, accounts, transfer, send, payIn }: { bank: RunnerBank
                 <SteadyPanels>
                     {transfer && (
                         <SteadyTabsContent value="transfer">
-                            <Transfer bank={bank} accounts={accounts} payIn={payIn} />
+                            <Transfer bank={bank} accounts={accounts} />
                         </SteadyTabsContent>
                     )}
                     {send && (
@@ -747,7 +725,7 @@ function RequestMoneyDialog({ bank, open, onOpenChange }: { bank: RunnerBankView
  * Money between the runner's own accounts, into an account of a crew they're in, and (founders)
  * out of one or between their crew's accounts. The reference is optional.
  */
-function Transfer({ bank, accounts, payIn }: { bank: RunnerBankView; accounts: BankAccountView[]; payIn: { key: string; n: number } | null }) {
+function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountView[] }) {
     const own = accounts.map((a) => ({ value: `account:${a.id}`, label: a.name, hint: eb(a.balance), balance: a.balance, crewId: null as string | null }));
     const crews = crewEnds(bank).map((f) => ({ value: `crew:${f.id}`, label: `${f.crew}: ${f.name}`, hint: `crew · ${eb(f.balance)}`, balance: f.balance, crewId: f.crewId, founder: f.founder, memberLeft: f.memberLeft }));
     // Members take out of an account the founders gave a weekly limit, into their own accounts, up to what's left of it this week
@@ -768,13 +746,17 @@ function Transfer({ bank, accounts, payIn }: { bank: RunnerBankView; accounts: B
     const member = 'member' in source;
     const targets = [...own, ...(member ? [] : crews), ...(source.crewId ? [] : [...contribs, ...shares])].filter((e) => e.value !== source.value && (!source.crewId || !e.crewId || e.crewId === source.crewId));
     const target = targets.find((e) => e.value === to);
-    useEffect(() => {
-        if (!payIn) return;
-        // Out of one of the runner's own accounts: the primary, or the first
+    // Shortcuts: where money usually goes, out of one of the runner's own accounts (the primary, or the first)
+    const aim = (key: string) => {
         const primary = accounts.find((a) => a.primary);
         if (!own.some((o) => o.value === from)) setFrom(primary ? `account:${primary.id}` : own[0].value);
-        setTo(payIn.key);
-    }, [payIn]);
+        setTo(key);
+    };
+    const several = bank.crews.length > 1;
+    const shortcuts: MenuItem[] = [
+        ...shareEnds(bank).map((s) => ({ key: `share:${s.crewAccountId}`, label: several ? `Pay into ${s.crew} rent share` : 'Pay into rent share', hint: s.balance < s.due ? `${eb(s.due - Math.max(0, s.balance))} to go this month` : 'covered this month', onSelect: () => aim(`share:${s.crewAccountId}`) })),
+        ...contributeEnds(bank).map((c) => ({ key: `contribute:${c.crewId}`, label: several ? `Contribute to ${c.crew}` : 'Contribute to crew', hint: 'its income split divides it', onSelect: () => aim(`contribute:${c.crewId}`) })),
+    ];
     const save = useAction(
         () => api(`/api/bank/runners/${bank.runner.id}/move`, 'POST', { from: end(source.value), to: end(target!.value), amount: Number(amount), note: note.trim() }),
         () => `moved to ${target?.label}.`,
@@ -800,7 +782,10 @@ function Transfer({ bank, accounts, payIn }: { bank: RunnerBankView; accounts: B
                     <Select id="move-from" value={source.value} onChange={setFrom} options={ends} />
                 </div>
                 <div>
-                    <Label htmlFor="move-to">To</Label>
+                    <div className="flex items-end justify-between gap-2">
+                        <Label htmlFor="move-to">To</Label>
+                        {shortcuts.length > 0 && own.length > 0 && <MoreMenu items={shortcuts} label="Shortcuts" className="mb-1" />}
+                    </div>
                     <Select id="move-to" value={target ? target.value : ''} onChange={setTo} options={targets} placeholder="Pick one" />
                 </div>
                 <Input type="number" min={1} max={source.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Transfer: amount" />

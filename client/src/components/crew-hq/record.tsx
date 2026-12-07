@@ -338,7 +338,7 @@ export function RentCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                                                 <span className="truncate">{s.runner.handle}</span>
                                                 <Eb amount={s.due} />
                                             </span>
-                                            <ShareStanding share={s} className="block text-xs" />
+                                            <ShareStanding share={s} className="flex text-xs" />
                                         </li>
                                     ))}
                                 </ul>
@@ -508,22 +508,11 @@ function RentShares({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
 export function CrewAccounts({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const me = useUser();
     const founder = canManageCrew(me, crew);
-    // Your own runners' shares of the rent (founders see everyone's on the Rent card)
+    // Your own runners' shares of the rent, shown on the rent account's card (each runner's bank tab has its own)
     const mine = hq.shares.filter((s) => s.runner.ownerId === me.id);
     return (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
-            {!founder && !hq.accounts.length && !mine.length && <Say className="col-span-2 lg:col-span-1">the founders haven't shown you any of the crew's accounts.</Say>}
-            {mine.map((s) => (
-                <Card key={s.runner.id} className="col-span-2 p-4 lg:col-span-1">
-                    <p className="flex items-baseline justify-between gap-2 text-xs">
-                        <span className="truncate text-accent">Rent share{mine.length > 1 ? ` · ${s.runner.handle}` : ''}</span>
-                        <Help>{`${s.runner.handle}'s part of the HQ's rent is ${eb(s.due)} a month. what you put in counts as yours; each month's rent takes your part out of it, so anything over carries into next month. pay in from the bank page, or let gig pay fill it.`}</Help>
-                    </p>
-                    <Money roll amount={Math.max(0, s.balance)} className="text-lg" />
-                    {s.balance >= 0 && s.due > 0 && <Goal balance={s.balance} goal={s.due} className="mt-1" />}
-                    {(s.balance < 0 || s.balance > s.due || (s.balance > 0 && s.owed > 0)) && <ShareStanding share={s} barred={s.due > 0} className="mt-1 text-xs" />}
-                </Card>
-            ))}
+            {!founder && !hq.accounts.length && <Say className="col-span-2 lg:col-span-1">the founders haven't shown you any of the crew's accounts.</Say>}
             {hq.accounts.map((a, n) => (
                 // An odd one out at the end fills the row on phones
                 <Card key={a.id} className={cn('p-4', n === hq.accounts.length - 1 && hq.accounts.length % 2 === 1 && 'col-span-2 lg:col-span-1')}>
@@ -533,6 +522,19 @@ export function CrewAccounts({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                     </p>
                     <Money roll amount={a.balance} className="text-lg" />
                     {a.goal && <Goal balance={a.balance} goal={a.goal} className="mt-1" />}
+                    {a.bills && !a.primary && mine.length > 0 && (
+                        <ul className="mt-2 space-y-1 border-t border-border pt-2 text-xs">
+                            {mine.map((s) => (
+                                <li key={s.runner.id}>
+                                    <p className="truncate text-muted-foreground">{mine.length > 1 ? `${s.runner.handle}'s share` : 'Your share'}</p>
+                                    <p>
+                                        <Eb amount={s.balance} /> of <Eb amount={s.due} />
+                                    </p>
+                                    {(s.balance < 0 || s.balance > s.due || (s.balance > 0 && s.owed > 0)) && <ShareStanding share={s} barred className="text-xs" />}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                 </Card>
             ))}
             {founder && (
@@ -849,9 +851,9 @@ export function CrewMoneyCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) 
         <Card className="p-4">
             <Tabs value={shown} onValueChange={setTab}>
                 <div className="mb-4 flex items-center gap-2">
-                    <TabsList className="min-w-0 flex-1">
+                    <TabsList className="min-w-0 flex-1 gap-2">
                         {tabs.map((t) => (
-                            <TabsTrigger key={t} value={t} className="min-w-0 flex-1 px-0 text-xs tracking-normal">
+                            <TabsTrigger key={t} value={t} className="min-w-0 flex-auto px-0 text-xs tracking-tight">
                                 {t}
                             </TabsTrigger>
                         ))}
