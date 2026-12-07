@@ -9,7 +9,7 @@ import { createContext, type KeyboardEvent, memo, type ReactNode, type RefObject
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ChatIcon, DeadlineMark, KIND_LABEL } from '@/components/chat';
-import { AttachedCards, MessageBody, profilePath, MoneyCard, Stickers, TransferCard, useHandleOf } from '@/components/chat-body';
+import { AttachedCards, MessageBody, profilePath, MoneyCard, NoticeCard, Stickers, TransferCard, useHandleOf } from '@/components/chat-body';
 import { ExpressionPicker, GifPicker, type Suggestion, SuggestionList, useSuggestions } from '@/components/chat-compose';
 import { CardPicker, type PickedCard, RequestCard, RequestMoneyDialog, SendMoneyDialog } from '@/components/chat-extras';
 import { ConfirmButton, ConfirmDialog, DiscordIcon, Loading, Say } from '@/components/common';
@@ -620,7 +620,7 @@ const Message = memo(function Message({
     // Money that's been sent stays on the record
     const canDelete = (mine || me.isAdmin) && !m.deleted && !m.transfer && m.request?.status !== 'paid';
     // A message with nothing but money or cards can have no words
-    const wordsOptional = !!m.transfer || !!m.money || !!m.request || m.cards.length > 0 || m.imageIds.length > 0 || m.stickers.length > 0 || !!m.gif;
+    const wordsOptional = !!m.transfer || !!m.money || !!m.notice || !!m.request || m.cards.length > 0 || m.imageIds.length > 0 || m.stickers.length > 0 || !!m.gif;
     const canSave = (!!draft.trim() || wordsOptional) && (!m.transfer || !!note.trim());
     // Every word taken out of a message that's only words: saving it is deleting it (after asking)
     const emptyDeletes = canDelete && !draft.trim() && !wordsOptional;
@@ -751,6 +751,7 @@ const Message = memo(function Message({
                     <>
                         {m.transfer && <TransferCard transfer={m.transfer} members={chat.members} />}
                         {m.money && <MoneyCard money={m.money} />}
+                        {m.notice && <NoticeCard notice={m.notice} />}
                         {m.request && <RequestCard request={m.request} asker={m.runner.handle} askedBy={m.sentBy} onChange={onChange} />}
                         <MessageBody body={m.body} members={chat.members} after={m.editedAt && <span className="ml-1 text-2xs tracking-wider text-muted-foreground uppercase">(edited)</span>} />
                         <Stickers stickers={m.stickers} />

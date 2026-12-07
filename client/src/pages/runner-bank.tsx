@@ -150,7 +150,7 @@ export function RunnerBankPage() {
                                 </span>
                                 <Money roll amount={Math.max(0, s.balance)} className="text-xl" />
                                 {s.balance >= 0 && s.due > 0 && <Goal balance={s.balance} goal={s.due} className="mt-1" />}
-                                {(s.balance < 0 || s.balance > s.due) && <ShareStanding share={s} className="mt-1 block text-xs" />}
+                                {(s.balance < 0 || s.balance > s.due || (s.balance > 0 && s.owed > 0)) && <ShareStanding share={s} className="mt-1 text-xs" />}
                                 {moneyCard && (
                                     <Button size="sm" variant="outline" className="mt-2 w-full" onClick={() => setPayIn((now) => ({ key: `share:${s.crewAccountId}`, n: (now?.n ?? 0) + 1 }))}>
                                         Pay in

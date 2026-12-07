@@ -343,6 +343,14 @@ export function RentCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                             ) : (
                                 <Say>no one has a share: the rent comes out of {bills.name} as one.</Say>
                             )}
+                            {hq.shares[0] && hq.shares[0].owed > 0 && (
+                                <p className="flex items-center gap-1.5 text-xs text-destructive">
+                                    <span>
+                                        <Eb amount={hq.shares[0].owed} /> owed back to {bills.name}
+                                    </span>
+                                    <Help>{`shares that came up short (and unassigned money below nothing) add up to ${eb(hq.shares[0].owed)}. rent went through on what ${bills.name} held, so other members' credit is covering that until it's paid in: ${bills.name} holds that much less than the credit in it. those owing were told, and so were those whose credit covers it.`}</Help>
+                                </p>
+                            )}
                             {(hq.shares.length > 0 || hq.unassigned !== 0) && (
                                 <p className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
                                     <span>Unassigned</span>
@@ -511,7 +519,7 @@ export function CrewAccounts({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                     </p>
                     <Money roll amount={Math.max(0, s.balance)} className="text-lg" />
                     {s.balance >= 0 && s.due > 0 && <Goal balance={s.balance} goal={s.due} className="mt-1" />}
-                    {(s.balance < 0 || s.balance > s.due) && <ShareStanding share={s} className="mt-1 block text-xs" />}
+                    {(s.balance < 0 || s.balance > s.due || (s.balance > 0 && s.owed > 0)) && <ShareStanding share={s} className="mt-1 text-xs" />}
                 </Card>
             ))}
             {hq.accounts.map((a, n) => (

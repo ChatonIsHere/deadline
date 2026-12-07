@@ -176,8 +176,10 @@ export class WillService {
         if (!this.chats) return;
         const lines = runner.bequests.map((b, i) => ({ heir: heirOf(b), paid: paid[i] ?? 0, into: into[i] ?? null }));
         const given = lines.reduce((sum, l) => sum + l.paid, 0);
-        const send = (userId: string | null, body: string) => {
-            if (userId) void this.chats!.system(userId, body).catch((err) => this.logger.warn(`Couldn't send a will notice: ${err}`));
+        // A notice from DEADLINE, opening the dead runner's profile, where the will is now
+        const send = (userId: string | null, body: string, heir = false) => {
+            const notice = { icon: '📜', title: `${runner.handle}'s will`, lines: [body], fields: [], tone: heir ? ('green' as const) : ('yellow' as const), link: { label: 'Open their profile', path: `/runners/${runner.slug}` } };
+            if (userId) void this.chats!.system(userId, '', [], notice).catch((err) => this.logger.warn(`Couldn't send a will notice: ${err}`));
         };
         if (runner.ownerId && (lines.length || runner.willNote)) {
             const parts = lines.map((l) => `${n(nameOf(l.heir))} ${l.paid ? eb(l.paid) : 'nothing'}`);
@@ -187,12 +189,12 @@ export class WillService {
         for (const l of lines) {
             if (!l.paid) continue;
             if (l.heir.kind === 'runner') {
-                if (l.heir.runner.ownerId !== by) send(l.heir.runner.ownerId, `${n(runner.handle)} left ${n(l.heir.runner.handle)} ${eb(l.paid)} in their will. It's in their primary account.`);
+                if (l.heir.runner.ownerId !== by) send(l.heir.runner.ownerId, `${n(runner.handle)} left ${n(l.heir.runner.handle)} ${eb(l.paid)} in their will. It's in their primary account.`, true);
                 continue;
             }
             const members = await this.prisma.crewMember.findMany({ where: { crewId: l.heir.crew.id }, select: { runner: { select: { ownerId: true, status: true } } } });
             const players = new Set(members.filter((m) => m.runner.status === 'active' && m.runner.ownerId && m.runner.ownerId !== by).map((m) => m.runner.ownerId!));
-            for (const userId of players) send(userId, `${n(runner.handle)} left ${n(l.heir.crew.name)} ${eb(l.paid)} in their will. It's in ${l.into ? `the crew's ${n(l.into)} account` : "the crew's main account"}.`);
+            for (const userId of players) send(userId, `${n(runner.handle)} left ${n(l.heir.crew.name)} ${eb(l.paid)} in their will. It's in ${l.into ? `the crew's ${n(l.into)} account` : "the crew's main account"}.`, true);
         }
     }
 

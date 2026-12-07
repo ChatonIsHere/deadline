@@ -580,7 +580,13 @@ describe('BankService', () => {
             assert.equal(notice.last?.handle, 'DEADLINE');
             const [message] = (await chats.messages(c, notice.id)).messages;
             assert.equal(message.system, true);
-            assert.match(message.body, /Fixer's cut for \*\*Mr Hands\*\*: 15% of the crew's pay, 300eb\. Deposited to Main\./);
+            assert.deepEqual([message.body, message.notice?.title, message.notice?.lines, message.notice?.fields], [
+                '',
+                "Fixer's cut: " + gig.name,
+                ["Contract closed. **Mr Hands**'s cut is 15% of the crew's pay."],
+                [{ name: 'Cut', value: '300eb' }, { name: 'Deposited to', value: 'Main' }],
+            ]);
+            assert.match(notice.last?.body ?? '', /^💼 Fixer's cut: .*Mr Hands's cut is 15%/);
             assert.deepEqual(message.cards, [{ kind: 'gig', id: gig.id }]);
             await assert.rejects(chats.send(c, notice.id, { asRunnerId: ids['Mr Hands'], body: 'thanks', imageIds: [], stickerIds: [] }), /read-only/);
             // Nobody else's: the other players don't see it
@@ -813,7 +819,7 @@ describe('BankService', () => {
             await hq.patchAccount(a, crewId, rent, { bills: true });
             await hq.setRentShares(a, crewId, { shares: [{ runnerId: ids.a, mode: 'rest', value: null }, { runnerId: ids.b, mode: 'rest', value: null }] });
             let theirs = (await bank.forRunner(b, ids.b)).crews[0];
-            assert.deepEqual([theirs.accounts, theirs.rentShare], [[], { crewAccountId: rent, balance: 0, due: 500 }]);
+            assert.deepEqual([theirs.accounts, theirs.rentShare], [[], { crewAccountId: rent, balance: 0, due: 500, owed: 0 }]);
             const mine = (await bank.forRunner(a, ids.a)).crews[0];
             assert.deepEqual([mine.accounts.map((x) => x.name), mine.rentShare?.due], [['Crew fund', 'Rent'], 500]);
 

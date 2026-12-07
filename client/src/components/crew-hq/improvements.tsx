@@ -1,5 +1,5 @@
 import { canKeepInventory, canManageCrew } from '@shared/permissions';
-import { canUseImprovement, canUseUpgrade, crewRoles, HQ_COST, IMPROVEMENTS, type ImprovementRule, isFor, maxUpgrades, MORALE_LEVELS, moraleBenefits, PRACTICE_SKILLS, SERVER_ROOM_BUDGET, WEEK_DT, whoFor } from '@shared/hq';
+import { canUseImprovement, canUseUpgrade, crewRoles, HQ_COST, IMPROVEMENTS, type ImprovementRule, isFor, maxUpgrades, MORALE_LEVELS, moraleBenefits, PRACTICE_SKILLS, rolesFor, SERVER_ROOM_BUDGET, WEEK_DT, whoFor } from '@shared/hq';
 import type { CrewHqView, CrewImprovementView, CrewView } from '@shared/schemas';
 import { Check, Lock } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
@@ -33,7 +33,7 @@ export function Improvements({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     // Only what someone in the crew can use, and whatever it already has
     const roles = crewRoles(crew.members);
     const has = (key: string) => hq.improvements.some((i) => i.key === key);
-    const shown = ORDERED.filter((rule) => has(rule.key) || canUseImprovement(rule, roles));
+    const shown = ORDERED.filter((rule) => has(rule.key) || canUseImprovement(rule, rolesFor(rule.key, roles, hq.improvements)));
     const hidden = ORDERED.filter((rule) => !shown.includes(rule));
     return (
         <div className="space-y-4">
@@ -59,8 +59,9 @@ export function Improvements({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     );
 }
 
-function ImprovementCard({ crew, hq, rule, roles, have, blocked }: { crew: CrewView; hq: CrewHqView; rule: ImprovementRule; roles: string[]; have?: CrewImprovementView; blocked: boolean }) {
+function ImprovementCard({ crew, hq, rule, roles: memberRoles, have, blocked }: { crew: CrewView; hq: CrewHqView; rule: ImprovementRule; roles: string[]; have?: CrewImprovementView; blocked: boolean }) {
     const me = useUser();
+    const roles = rolesFor(rule.key, memberRoles, hq.improvements);
     const founder = canManageCrew(me, crew);
     const max = maxUpgrades(rule.key, { living: hq.living, customRent: hq.customRent, customBeds: hq.customBeds });
     const level = have ? have.upgrades : -1;

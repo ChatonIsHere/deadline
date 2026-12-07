@@ -148,7 +148,7 @@ export const IMPROVEMENTS: ImprovementRule[] = [
         upgrades: 1,
         benefits: [
             { level: 0, for: 'all', hq: true, text: `A NET Architecture and home security from Home Security 2045 (CP:R p.217), worth ${SERVER_ROOM_BUDGET.toLocaleString('en-GB')}eb. None of it can be resold or removed, and unspent money is lost.` },
-            { level: 1, for: ['Netrunner'], text: 'Use Electronics/Security Tech to Upgrade, Fabricate and Invent cyberdecks, hardware and programs as a Tech with Maker (CP:R p.148), with Expertise equal to Interface.' },
+            { level: 1, for: ['Netrunner'], text: 'Use Electronics/Security Tech to Upgrade, Fabricate and Invent cyberdecks, hardware and programs as a Tech with Maker (CP:R p.148), with Expertise equal to Interface. With a Workshop too, they get its benefits as a Tech does.' },
         ],
     },
     {
@@ -346,6 +346,22 @@ export const crewRoles = (members: { role: string; extraRoles: string[]; status:
 /** Shown and sold whatever the crew is: their Upgrades build on each other, or help everyone. */
 const ALWAYS_OFFERED: string[] = ['morale-boost', 'rent-reduction'];
 
+/**
+ * Upgrades that let a role make things as a Tech: with one, that role gets the Workshop's
+ * benefits as a Tech does.
+ */
+export const MAKES_AS_TECH: { key: ImprovementKey; level: number; role: string }[] = [{ key: 'server-room', level: 1, role: 'Netrunner' }];
+
+/**
+ * Roles as one Improvement sees them, given what the HQ has: in the Workshop, a Netrunner counts
+ * as a Tech once the Server Room is Upgraded (MAKES_AS_TECH). Everywhere else, the roles as they are.
+ */
+export function rolesFor(key: string, roles: string[], improvements: { key: string; upgrades: number }[]): string[] {
+    if (key !== 'workshop' || roles.includes('Tech')) return roles;
+    const asTech = MAKES_AS_TECH.some((m) => roles.includes(m.role) && improvements.some((i) => i.key === m.key && i.upgrades >= m.level));
+    return asTech ? [...roles, 'Tech'] : roles;
+}
+
 /** Whether anyone in a crew with these roles can use an Improvement at all. The Evidence Wall is no use without a Lawman or Media. */
 export const canUseImprovement = (rule: ImprovementRule, roles: string[]) => ALWAYS_OFFERED.includes(rule.key) || rule.benefits.some((b) => isFor(b, roles));
 
@@ -355,5 +371,6 @@ export const canUseUpgrade = (rule: ImprovementRule, roles: string[]) => ALWAYS_
 /** Who an Improvement (or its Upgrade) is for, as "Lawmen and Medias". */
 export function whoFor(rule: ImprovementRule, upgrade: boolean) {
     const roles = [...new Set(rule.benefits.filter((b) => !upgrade || b.level >= 1).flatMap((b) => (b.for === 'all' ? [] : b.for)))];
-    return roles.map((r) => (r.endsWith('man') ? `${r.slice(0, -3)}men` : `${r}s`)).join(' and ') || 'nobody';
+    const who = roles.map((r) => (r.endsWith('man') ? `${r.slice(0, -3)}men` : `${r}s`)).join(' and ') || 'nobody';
+    return rule.key === 'workshop' ? `${who}, and Netrunners with an Upgraded Server Room` : who;
 }

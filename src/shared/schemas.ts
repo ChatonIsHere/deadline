@@ -1234,6 +1234,12 @@ export interface CrewRentShareView {
     due: number;
     /** Put in less what rent and withdrawals took: carries over; negative means they owe */
     balance: number;
+    /**
+     * Owed in the rent account altogether (shares below nothing, and unassigned money below
+     * nothing): rent goes through on whatever the account holds, so until it's paid in, that much
+     * of the credit in it is covering for the shares that came up short.
+     */
+    owed: number;
 }
 
 // Admins' discounts on living costs: a percent off rent and off lifestyle
@@ -1644,7 +1650,7 @@ export interface RunnerBankView {
         founder: boolean;
         accounts: CrewAccountView[];
         /** Their share of the crew's HQ rent, if they have one: paid into (never out of) as `{ kind: 'share', id: crewAccountId }`, and a pay split target as `{ kind: 'crew', id: crewAccountId }` */
-        rentShare: { crewAccountId: string; balance: number; due: number } | null;
+        rentShare: { crewAccountId: string; balance: number; due: number; /** Owed in the rent account altogether (see CrewRentShareView.owed) */ owed: number } | null;
     }[];
     /** Accounts their gig pay fills to its goals, in this order, before the shares */
     priority: SplitTarget[];
@@ -1872,6 +1878,8 @@ export interface ChatMessageView {
     money: ChatMoneyView | null;
     /** Money asked for */
     request: ChatRequestView | null;
+    /** What the board posts about something that happened (crew HQ, rent, loans, wills, pay), shown as an embed */
+    notice: ChatNoticeView | null;
     /** Unix ms */
     createdAt: number;
     editedAt: number | null;
@@ -1922,6 +1930,27 @@ export interface ChatMoneyView {
     note: string;
     /** The crew account, and what was in it after */
     balance: { account: string; amount: number } | null;
+}
+
+export const NOTICE_TONES = ['yellow', 'cyan', 'green', 'red'] as const;
+export type NoticeTone = (typeof NOTICE_TONES)[number];
+
+/**
+ * Something that happened, as the board posts it in a chat: a card on the web and an embed on
+ * Discord. Plain text, but for **bold** in its lines (no mentions or links).
+ */
+export interface ChatNoticeView {
+    /** An emoji before the title */
+    icon: string;
+    title: string;
+    /** Sentences under the title */
+    lines: string[];
+    /** Short label and value pairs, side by side */
+    fields: { name: string; value: string }[];
+    /** Yellow: done; cyan: to know; green: good news; red: something lost or owed */
+    tone: NoticeTone;
+    /** A page on the board to open: "/crews/blackout/bank" */
+    link: { label: string; path: string } | null;
 }
 
 /** The Discord server's own emoji and stickers, for the web's pickers. */

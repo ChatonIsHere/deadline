@@ -20,6 +20,7 @@ import {
     bedsEntered,
     canUseImprovement,
     canUseUpgrade,
+    rolesFor,
     crewRoles,
     baseRent,
     HOME_PLACES,
@@ -41,12 +42,12 @@ import {
     whoFor,
 } from '../shared/hq';
 import { canKeepInventory, canManageCrew, canSeeInventory, isFounderRank } from '../shared/permissions';
-import { type BuyInput, type ChatMoneyView, type CrewAccountPatch, type CrewAccountView, type CrewHqView, type CrewMoveInput, type CrewView, type FundInput, type FundWithdrawInput, type HqDetailsInput, type ImprovementInput, MAX_CREW_ACCOUNTS, type Me, type CrewRentShareView, type RentInput, type RentSharesInput, type RunnerHqPerks, type VehicleInput } from '../shared/schemas';
+import { type BuyInput, type ChatMoneyView, type ChatNoticeView, type CrewAccountPatch, type CrewAccountView, type CrewHqView, type CrewMoveInput, type CrewView, type FundInput, type FundWithdrawInput, type HqDetailsInput, type ImprovementInput, MAX_CREW_ACCOUNTS, type Me, type CrewRentShareView, type RentInput, type RentSharesInput, type NoticeTone, type RunnerHqPerks, type VehicleInput } from '../shared/schemas';
 import { DiscountsService } from '../settings/discounts.service';
 import { NIGHT_CITY_TZ } from '../shared/time';
 import { VEHICLE_TYPES, type VehicleType, vehicleStats } from '../shared/vehicles';
 import { CrewsService, hqRent } from './crews.service';
-import { rentSharesProblem, shareDues } from './rent-shares';
+import { rentCharged, rentSharesProblem, shareDues, type ShareCharged } from './rent-shares';
 
 /** The Garage's groundcar, with its book stats. */
 const { name: _, ...garageStats } = vehicleStats('Compact Groundcar')!;
@@ -70,9 +71,29 @@ type HqRow = Prisma.CrewGetPayload<{ include: typeof HQ_INCLUDE }> & { accounts:
 export const rentMonth = (now = Date.now()) => periodAt(now, NIGHT_CITY_TZ);
 
 const fundEntry = (e: { id: string; amount: number; note: string | null; byName: string | null; account: { name: string }; createdAt: Date }) => ({ id: e.id, amount: e.amount, note: e.note, by: e.byName, account: e.account.name, at: e.createdAt.getTime() });
-const shareView = (s: RentShareState['shares'][number]): CrewRentShareView => ({ runner: toCard(s.runner), mode: s.mode, value: s.value, due: s.due, balance: s.balance });
+const shareView = (owed: number) => (s: RentShareState['shares'][number]): CrewRentShareView => ({ runner: toCard(s.runner), mode: s.mode, value: s.value, due: s.due, balance: s.balance, owed });
 
 const rolesOf = (r: { role: string; extraRoles: Prisma.JsonValue }) => [r.role, ...stringList(r.extraRoles)];
+
+/** A notice about the crew's HQ, opening one of the crew page's tabs ("bank", "improvements"). */
+export interface HqNotice {
+    icon: string;
+    title: string;
+    lines?: string[];
+    fields?: { name: string; value: string }[];
+    tone?: NoticeTone;
+    tab?: string;
+    label?: string;
+}
+const hqNotice = (slug: string, n: HqNotice): ChatNoticeView => ({
+    icon: n.icon,
+    title: n.title,
+    lines: n.lines ?? [],
+    fields: n.fields ?? [],
+    tone: n.tone ?? 'yellow',
+    link: n.tab ? { label: n.label ?? 'Open', path: `/crews/${slug}/${n.tab}` } : null,
+});
+const TAB_LABEL: Record<string, string> = { bank: 'Open crew banking', improvements: 'Open improvements', living: 'Open living', overview: 'Open the HQ' };
 const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 /**
@@ -159,7 +180,7 @@ export class HqService {
             left = balance - HQ_COST;
 
             // Nothing nobody in the crew can use
-            const roles = crewRoles(crew.members);
+            const roles = rolesFor(key, crewRoles(crew.members), row.improvements);
             if (!have && !canUseImprovement(rule, roles)) throw new BadRequestException(`Nobody in ${crew.name} can use the ${rule.name}: it's for ${whoFor(rule, false)}.`);
             if (have && !canUseUpgrade(rule, roles)) throw new BadRequestException(`Nobody in ${crew.name} can use the ${rule.name} Upgrade: it's for ${whoFor(rule, true)}.`);
 
@@ -171,7 +192,16 @@ export class HqService {
         });
         const after = await this.row(crewId);
         const upgrades = after.improvements.find((i) => i.key === key)!.upgrades;
-        this.post(user, crewId, `🏗️ HQ: ${upgrades ? `Upgraded the ${rule.name}${upgrades > 1 ? ` (${upgrades})` : ''}` : `Bought the ${rule.name}`}. −${HQ_COST} HQ IP, ${left} left.`);
+        this.post(user, crewId, {
+            icon: '🏗️',
+            title: upgrades ? `Upgraded the ${rule.name}${upgrades > 1 ? ` (${upgrades})` : ''}` : `Bought the ${rule.name}`,
+            lines: [rule.blurb],
+            fields: [
+                { name: 'Cost', value: `${HQ_COST} HQ IP` },
+                { name: 'HQ IP left', value: String(left) },
+            ],
+            tab: 'improvements',
+        });
         return this.show(user, crewId, now, after);
     }
 
@@ -184,7 +214,14 @@ export class HqService {
         if (input.imageId && input.imageId !== have.imageId && !(await this.library.exists(input.imageId))) throw new BadRequestException('That picture is gone. Upload it again.');
         await this.prisma.crewImprovement.update({ where: { crewId_key: { crewId, key } }, data: { imageId: input.imageId, note: input.note, lost: input.lost } });
         if (input.imageId !== undefined) await this.library.refreshUsage([input.imageId, have.imageId]);
-        if (input.lost !== undefined && input.lost !== have.lost) this.post(user, crewId, input.lost ? '🏗️ HQ: The Workstation is lost. Nothing else can be bought until it is restored.' : '🏗️ HQ: The Workstation is restored.');
+        if (input.lost !== undefined && input.lost !== have.lost)
+            this.post(
+                user,
+                crewId,
+                input.lost
+                    ? { icon: '🏗️', title: 'The Workstation is lost', lines: ['Nothing else can be bought until it is restored.'], tone: 'red', tab: 'improvements' }
+                    : { icon: '🏗️', title: 'The Workstation is restored', tone: 'green', tab: 'improvements' },
+            );
         return this.show(user, crewId, now);
     }
 
@@ -196,7 +233,7 @@ export class HqService {
         const photos = await this.vehiclePhotos({ crewId, garage: true });
         await this.prisma.$transaction([this.prisma.crewVehicle.deleteMany({ where: { crewId, garage: true } }), this.prisma.crewImprovement.delete({ where: { crewId_key: { crewId, key: 'garage' } } })]);
         await this.library.refreshUsage([garage.imageId, ...photos]);
-        this.post(user, crewId, "🏗️ HQ: The Garage's groundcar was destroyed beyond repair, and the Garage with it.");
+        this.post(user, crewId, { icon: '🏗️', title: 'The Garage is gone', lines: ["Its groundcar was destroyed beyond repair, and the Garage with it. Nothing is refunded."], tone: 'red', tab: 'improvements' });
         return this.show(user, crewId, now);
     }
 
@@ -226,15 +263,16 @@ export class HqService {
                     await tx.crewRentPayment.create({ data: { crewId, period, amount: due, byUserId: user.id, byName: runner.handle } });
                 });
                 this.bank.tell(await this.holdersOf(accountId));
-                this.post(user, crewId, `🏗️ HQ: Rent paid for this month, ${eb(due)}, from ${runner.handle}'s ${name} account.`, runner.id);
+                this.post(user, crewId, { icon: '🏠', title: `Rent paid: ${periodName(period)}`, fields: [{ name: 'Rent', value: eb(due) }, { name: 'From', value: `${runner.handle}'s ${name}` }], tab: 'bank' }, runner.id);
             } else if (input.crewAccountId || input.fromFund) {
-                const { account, left, balance } = await this.rentFromAccount(crewId, input.crewAccountId ?? null, due, period, { userId: user.id, name: user.name });
-                if (left === null) throw new BadRequestException(`${account.name} has ${eb(balance)}. The rent is ${eb(due)}.`);
+                const paid = await this.rentFromAccount(crewId, input.crewAccountId ?? null, due, period, { userId: user.id, name: user.name });
+                if (paid.left === null) throw new BadRequestException(`${paid.account.name} has ${eb(paid.balance)}. The rent is ${eb(due)}.`);
                 await this.bank.tellCrews([crewId]);
-                this.post(user, crewId, `🏗️ HQ: Rent paid for this month from ${account.name}, ${eb(due)}. ${eb(left)} left in it.`);
+                this.post(user, crewId, this.rentPaidNotice(due, period, paid.account.name, paid.left, paid.charged));
+                this.tellShares(crew, period, paid.account.name, paid.charged);
             } else {
                 await this.prisma.crewRentPayment.create({ data: { crewId, period, amount: due, byUserId: user.id, byName: user.name } });
-                this.post(user, crewId, `🏗️ HQ: Rent paid for this month, ${eb(due)}.`);
+                this.post(user, crewId, { icon: '🏠', title: `Rent paid: ${periodName(period)}`, lines: ['Marked paid: no money moved on the board.'], fields: [{ name: 'Rent', value: eb(due) }], tab: 'bank' });
             }
         } catch (err) {
             if ((err as { code?: string }).code === 'P2002') throw new ConflictException(paid);
@@ -259,7 +297,7 @@ export class HqService {
         });
         await this.bank.tellCrews([crewId], account ? await this.holdersOf(account.id) : []);
         const balance = await this.bank.crewBalance(into.id);
-        this.post(user, crewId, '', runner.id, { amount: input.amount, from: null, to: into.name, note: '', balance: { account: into.name, amount: balance } });
+        this.post(user, crewId, null, runner.id, { amount: input.amount, from: null, to: into.name, note: '', balance: { account: into.name, amount: balance } });
         return this.show(user, crewId, now);
     }
 
@@ -289,7 +327,7 @@ export class HqService {
         });
         await this.bank.tellCrews([crewId], banked ? await this.holdersOf(banked.id) : []);
         if (to && banked) this.bank.told(to, input.amount, banked.name, `${crew.name}'s ${from.name}`, input.note, user.id);
-        this.post(user, crewId, '', founder ? undefined : to!.id, { amount: input.amount, from: from.name, to: to?.handle ?? null, note: input.note, balance: { account: from.name, amount: left } });
+        this.post(user, crewId, null, founder ? undefined : to!.id, { amount: input.amount, from: from.name, to: to?.handle ?? null, note: input.note, balance: { account: from.name, amount: left } });
         return this.show(user, crewId, now);
     }
 
@@ -315,7 +353,7 @@ export class HqService {
         });
         await this.bank.tellCrews([crewId], await this.holdersOf(account.id));
         const balance = await this.bank.crewBalance(into.id);
-        this.post(user, crewId, '', member ? runner.id : undefined, { amount: input.amount, from: member ? null : runner.handle, to: into.name, note: input.note, balance: { account: into.name, amount: balance } });
+        this.post(user, crewId, null, member ? runner.id : undefined, { amount: input.amount, from: member ? null : runner.handle, to: into.name, note: input.note, balance: { account: into.name, amount: balance } });
     }
 
     /**
@@ -341,7 +379,7 @@ export class HqService {
             return left;
         });
         await this.bank.tellCrews([crew.id], await this.holdersOf(account.id));
-        this.post(user, crew.id, '', runner.id, { amount: input.amount, from: from.name, to: runner.handle, note: input.note, balance: { account: from.name, amount: left } });
+        this.post(user, crew.id, null, runner.id, { amount: input.amount, from: from.name, to: runner.handle, note: input.note, balance: { account: from.name, amount: left } });
     }
 
     /** A founder moves money between two of the crew's accounts. */
@@ -458,6 +496,7 @@ export class HqService {
             await tx.crewRentPayment.create({ data: { crewId, period, amount: due, byUserId: by.userId, byName } });
             const note = `Rent, ${periodName(period)}`;
             const shares = (await this.bank.hasShares(tx, account)) ? ((await this.bank.rentShares([crewId], tx)).get(crewId)?.shares ?? []) : [];
+            const state = shares.length ? (await this.bank.rentShares([crewId], tx)).get(crewId) : undefined;
             const parts = shareDues(due, shares.map((s) => ({ runnerId: s.runner.id, mode: s.mode, value: s.value })));
             let rest = due;
             for (const s of shares) {
@@ -467,7 +506,14 @@ export class HqService {
                 rest -= part;
             }
             if (rest > 0) await this.bank.creditCrew(tx, account, -rest, { note, byUserId: by.userId, byName });
-            return { account, left: balance - due, balance };
+            const charged = shares.length
+                ? rentCharged(
+                      shares.map((s) => ({ runnerId: s.runner.id, handle: s.runner.handle, ownerId: s.runner.status === 'active' ? s.runner.ownerId : null, slug: s.runner.slug, part: parts.get(s.runner.id) ?? 0, before: s.balance })),
+                      state?.unassigned ?? 0,
+                      rest,
+                  )
+                : null;
+            return { account, left: balance - due, balance, charged };
         });
     }
 
@@ -479,7 +525,7 @@ export class HqService {
         if (!place) throw new BadRequestException('Pick a place on the living table.');
         const cost = installCost(place);
         await this.prisma.crewHome.create({ data: { crewId, living, paid: cost, byName: user.name } });
-        this.post(user, crewId, `🏗️ HQ: Installed crew accommodation, ${place.label}, for ${eb(cost)}. Crew members can claim it under Living on their runner's downtime page.`);
+        this.post(user, crewId, { icon: '🛏️', title: `Crew accommodation: ${place.label}`, lines: ["Crew members can claim it under Living on their runner's downtime page."], fields: [{ name: 'Cost', value: eb(cost) }], tab: 'living' });
         return this.show(user, crewId, now);
     }
 
@@ -494,7 +540,7 @@ export class HqService {
         if (to.occupants !== null && home.runners.length > to.occupants) throw new BadRequestException(`${home.runners.length} runners live there. ${to.label} has room for ${to.occupants}.`);
         const cost = upgradeCost(from, to);
         await this.prisma.crewHome.update({ where: { id: homeId }, data: { living, paid: home.paid + cost } });
-        this.post(user, crewId, `🏗️ HQ: Upgraded crew accommodation from ${from.label} to ${to.label} for ${eb(cost)}.`);
+        this.post(user, crewId, { icon: '🛏️', title: `Crew accommodation upgraded: ${to.label}`, fields: [{ name: 'Was', value: from.label }, { name: 'Cost', value: eb(cost) }], tab: 'living' });
         return this.show(user, crewId, now);
     }
 
@@ -614,7 +660,7 @@ export class HqService {
         const crew = await this.crews.get(crewId);
         if (project.runner.ownerId !== user.id && !canManageCrew(user, crew)) throw new ForbiddenException();
         await this.prisma.crewProject.delete({ where: { id: projectId } });
-        if (how === 'done') this.post(user, crewId, `🎵 ${project.runner.handle} finished "${project.name}" in the Studio after ${project.weeks} week${project.weeks === 1 ? '' : 's'}.`);
+        if (how === 'done') this.post(user, crewId, { icon: '🎵', title: `${project.runner.handle} finished "${project.name}"`, lines: [`In the Studio, after ${project.weeks} week${project.weeks === 1 ? '' : 's'}.`], tone: 'green' }, project.runner.id);
         return this.show(user, crewId, now);
     }
 
@@ -624,7 +670,7 @@ export class HqService {
         if (!improvement.upgrades) throw new BadRequestException('Re-specs need the Garage Upgraded.');
         if (!rolesOf(runner).includes('Nomad')) throw new BadRequestException('Re-specs are for Nomads.');
         await this.downtime.spend(user, runnerId, { amount: WEEK_DT, note: `Moto re-spec in ${crew.name}'s Garage` }, now);
-        this.post(user, crewId, `🔧 ${runner.handle} spent a week in the Garage re-speccing their rides.`);
+        this.post(user, crewId, { icon: '🔧', title: `${runner.handle} re-specced their rides`, lines: ['A week of downtime in the Garage.'] }, runner.id);
         return this.show(user, crewId, now);
     }
 
@@ -642,7 +688,7 @@ export class HqService {
                     const have = crew.improvements.find((i) => i.key === rule.key);
                     if (!have) continue;
                     // What this runner gets, for anyone or for their roles: not what the HQ itself has (its car, cells, NET)
-                    for (const b of rule.benefits) if (b.level <= have.upgrades && isFor(b, roles) && !b.hq) benefits.push({ improvement: rule.name, upgraded: b.level > 0, text: b.text });
+                    for (const b of rule.benefits) if (b.level <= have.upgrades && isFor(b, rolesFor(rule.key, roles, crew.improvements)) && !b.hq) benefits.push({ improvement: rule.name, upgraded: b.level > 0, text: b.text });
                     if (rule.key === 'morale-boost') {
                         for (const m of moraleBenefits(have.upgrades)) benefits.push({ improvement: rule.name, upgraded: true, text: m.level === 10 && have.note ? have.note : m.text });
                     }
@@ -701,18 +747,37 @@ export class HqService {
                 throw err;
             });
             if (paid === undefined) continue;
-            if (paid.left !== null) await this.bank.tellCrews([crew.id]);
+            if (paid.left !== null) {
+                await this.bank.tellCrews([crew.id]);
+                const notice = this.rentPaidNotice(due, period, paid.account.name, paid.left, paid.charged);
+                this.announce(crew, { ...notice, lines: ['Paid on the 1st.', ...(notice.lines ?? [])] });
+                this.tellShares(crew, period, paid.account.name, paid.charged);
+            } else {
+                this.announce(crew, {
+                    icon: '🏠',
+                    title: `Rent due: ${periodName(period)}`,
+                    lines: [`${paid.account.name} has ${eb(paid.balance)} of it: ${eb(due - paid.balance)} short. A founder pays it once it's covered.`],
+                    fields: [{ name: 'Rent', value: eb(due) }],
+                    tone: 'red',
+                    tab: 'bank',
+                });
+            }
+            const short = paid.charged?.shares.filter((s) => s.after < 0) ?? [];
+            const owing = short.length ? `Short: ${short.map((s) => `${s.handle} owes ${eb(-s.after)}`).join(', ')}. Credit in ${paid.account.name} covered it until they pay in.` : undefined;
             const message =
-                paid.left === null ? rentDueMessage(crew, crew.hqName, due, period, config.PUBLIC_URL, paid.balance, paid.account.name) : rentFromFundMessage(crew, crew.hqName, due, period, paid.left, config.PUBLIC_URL, paid.account.name);
+                paid.left === null ? rentDueMessage(crew, crew.hqName, due, period, config.PUBLIC_URL, paid.balance, paid.account.name) : rentFromFundMessage(crew, crew.hqName, due, period, paid.left, config.PUBLIC_URL, paid.account.name, owing);
             await this.notify.send('crewRent', founders, message).catch((err) => this.logger.error(`Couldn't tell ${crew.name}'s founders about the rent: ${err}`));
         }
     }
 
     // Helpers
 
-    /** Says what happened in the crew's chat, as the user's runner in the crew. Admins outside it say nothing. */
-    /** A quiet message in the crew's chat, as the player's founder runner (or any of theirs in the crew). */
-    post(user: Me, crewId: string, body: string, asRunnerId?: string, money?: ChatMoneyView) {
+    /**
+     * Says what happened in the crew's chat, quietly, as a notice (or a money card) from the
+     * player's runner there: the one picked, else their founder runner, else any. Admins outside
+     * the crew say nothing.
+     */
+    post(user: Me, crewId: string, notice: HqNotice | null, asRunnerId?: string, money?: ChatMoneyView) {
         void (async () => {
             const chat = await this.prisma.chat.findUnique({ where: { crewId } });
             if (!chat || !this.chats) return;
@@ -720,8 +785,79 @@ export class HqService {
             const mine = crew.members.filter((m) => m.ownerId === user.id && m.status === 'active');
             const as = mine.find((m) => m.id === asRunnerId) ?? mine.find((m) => isFounderRank(crew, m.rank)) ?? mine[0];
             if (!as) return;
-            await this.chats.send(user, chat.id, { asRunnerId: as.id, body, imageIds: [], stickerIds: [], money }, { quiet: true });
+            const view = notice ? hqNotice(crew.slug, { ...notice, label: notice.label ?? (notice.tab ? TAB_LABEL[notice.tab] : undefined) }) : null;
+            await this.chats.send(user, chat.id, { asRunnerId: as.id, body: '', imageIds: [], stickerIds: [], money, notice: view }, { quiet: true });
         })().catch((err) => this.logger.warn(`Couldn't post to crew ${crewId}'s chat: ${err}`));
+    }
+
+    /** A notice from DEADLINE in the crew's chat, for what nobody did by hand. */
+    private announce(crew: { id: string; slug: string }, notice: HqNotice) {
+        if (!this.chats) return;
+        this.chats.announce(crew.id, hqNotice(crew.slug, { ...notice, label: notice.label ?? (notice.tab ? TAB_LABEL[notice.tab] : undefined) })).catch((err) => this.logger.warn(`Couldn't post to crew ${crew.id}'s chat: ${err}`));
+    }
+
+    /** The crew chat's notice for rent paid out of one of the crew's accounts: with shares, whether any came up short (not who). */
+    private rentPaidNotice(due: number, period: string, account: string, left: number, charged: ReturnType<typeof rentCharged> | null): HqNotice {
+        const lines: string[] = [];
+        if (charged) {
+            const short = charged.shares.filter((s) => s.after < 0).length;
+            lines.push('Each rent share paid its part.');
+            if (charged.owed > 0)
+                lines.push(
+                    `${short ? `${short === 1 ? 'One share was' : `${short} shares were`} short, so ` : "The part no share covers ran past the unassigned money, so "}${eb(charged.owed)} of it came out of other members' credit. It's owed back to ${account} as it's paid in.`,
+                );
+        }
+        return { icon: '🏠', title: `Rent paid: ${periodName(period)}`, lines, fields: [{ name: 'Rent', value: eb(due) }, { name: 'From', value: account }, { name: 'Left in it', value: eb(left) }], tab: 'bank' };
+    }
+
+    /**
+     * After rent comes out of the shares: a notice in their DEADLINE chat for each player whose
+     * share came up short (what it owes, and that others' credit covered it), and for each whose
+     * credit is covering for them (it stays theirs, but isn't all in the account until it's paid in).
+     */
+    private tellShares(crew: { id: string; slug: string; name: string }, period: string, account: string, charged: ReturnType<typeof rentCharged> | null) {
+        if (!charged || charged.owed <= 0 || !this.chats) return;
+        const chats = this.chats;
+        const month = periodName(period);
+        const bank = (s: ShareCharged) => ({ label: 'Open banking', path: `/runners/${s.slug}/bank` });
+        const notices: [string, ChatNoticeView][] = [];
+        for (const s of charged.shares) {
+            if (!s.ownerId) continue;
+            if (s.after < 0)
+                notices.push([
+                    s.ownerId,
+                    {
+                        icon: '⚠️',
+                        title: `Rent share short: ${crew.name}`,
+                        lines: [
+                            `${s.handle}'s part of ${month}'s rent was ${eb(s.part)}, and their share had ${eb(Math.max(0, s.before))}${s.before < 0 ? ` (it already owed ${eb(-s.before)})` : ''}. It owes ${eb(-s.after)}.`,
+                            `The rent went through because other members' credit in ${account} covered it. Paying ${eb(-s.after)} into the share puts that back.`,
+                        ],
+                        fields: [
+                            { name: 'Owes', value: eb(-s.after) },
+                            { name: 'Part a month', value: eb(s.part) },
+                        ],
+                        tone: 'red',
+                        link: bank(s),
+                    },
+                ]);
+            else if (s.after > 0)
+                notices.push([
+                    s.ownerId,
+                    {
+                        icon: '🛡️',
+                        title: `Your rent credit is covering others: ${crew.name}`,
+                        lines: [
+                            `${s.handle}'s share has ${eb(s.after)} in credit after ${month}'s rent.`,
+                            `Some of the crew's shares came up ${eb(charged.owed)} short, and the rent was paid with credit in ${account}, so it holds that much less than the credit in it until they pay in. Your credit stays yours, and goes toward your next rent.`,
+                        ],
+                        fields: [{ name: 'Your credit', value: eb(s.after) }],
+                        tone: 'cyan',
+                        link: bank(s),
+                    },
+                ]);
+        }
+        for (const [userId, notice] of notices) chats.system(userId, '', [], notice).catch((err) => this.logger.warn(`Couldn't tell ${userId} about ${crew.name}'s rent shares: ${err}`));
     }
 
     /**
@@ -837,7 +973,7 @@ export class HqService {
         const [crew, c, shares] = await Promise.all([this.crews.get(crewId), row ?? this.row(crewId), this.bank.rentShares([crewId])]);
         const state = shares.get(crewId);
         const view = this.toView(c, now);
-        if (canManageCrew(user, crew)) return { ...view, shares: state?.shares.map(shareView) ?? [], unassigned: state?.unassigned ?? 0 };
+        if (canManageCrew(user, crew)) return { ...view, shares: state?.shares.map(shareView(state.owed)) ?? [], unassigned: state?.unassigned ?? 0 };
         const mine = new Set(crew.members.filter((m) => m.ownerId === user.id).map((m) => m.id));
         // Nothing comes out of the rent account while it has shares, whatever its limit
         const sharesIn = state?.shares.length ? state.account.id : null;
@@ -851,7 +987,7 @@ export class HqService {
             ...view,
             fund: { balance: accounts.reduce((sum, a) => sum + a.balance, 0), entries: entries.map(fundEntry) },
             accounts: accounts.map((a) => ({ ...a, memberLeft: a.memberLimit === null ? null : Math.max(0, a.memberLimit - (taken.get(a.id) ?? 0)) })),
-            shares: state?.shares.filter((s) => mine.has(s.runner.id)).map(shareView) ?? [],
+            shares: state?.shares.filter((s) => mine.has(s.runner.id)).map(shareView(state.owed)) ?? [],
             unassigned: 0,
         };
     }

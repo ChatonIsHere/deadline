@@ -173,9 +173,15 @@ export class DebriefService {
     private tellFixer(gig: GigView, cut: FixerCut) {
         this.notify.fire('payouts', [cut.userId], () => Promise.resolve(fixerCutMessage(gig, cut, this.emoji.get, config.PUBLIC_URL)));
         // One chat for all their characters, so it says which one, as the DM does
-        const where = cut.banked ? ` Deposited to ${cut.banked}.` : '';
-        const body = `Contract closed: **${gig.name}**. Fixer's cut for **${cut.handle}**: ${cut.percent}% of the crew's pay, ${eb(cut.eb)}.${where}`;
-        void this.chats?.system(cut.userId, body, [{ kind: 'gig', id: gig.id }]).catch((err) => this.logger.error(`Couldn't tell ${cut.handle} about their cut: ${err}`));
+        const notice = {
+            icon: '💼',
+            title: `Fixer's cut: ${gig.name}`,
+            lines: [`Contract closed. **${cut.handle}**'s cut is ${cut.percent}% of the crew's pay.`],
+            fields: [{ name: 'Cut', value: eb(cut.eb) }, ...(cut.banked ? [{ name: 'Deposited to', value: cut.banked }] : [])],
+            tone: 'green' as const,
+            link: null,
+        };
+        void this.chats?.system(cut.userId, '', [{ kind: 'gig', id: gig.id }], notice).catch((err) => this.logger.error(`Couldn't tell ${cut.handle} about their cut: ${err}`));
     }
 
     /** The crews that were on a gig, for the debrief to give HQ IP to. Admins only. */

@@ -10,7 +10,7 @@ import { type Tone, voice } from '../discord/voice';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { DEFAULT_TZ } from '../shared/downtime';
 import { reminderKey, reminderStage, standing, weeksPassed } from '../shared/loans';
-import type { DepositRefundInput, LoanCounterInput, LoanPoolInput, LoanPoolView, LoanRepayInput, LoanRequestInput, LoanTowardsInput, LoanView, Me, PlanAcceptInput, PlanCallOffInput, PlanOfferInput, RunnerLoansView } from '../shared/schemas';
+import type { DepositRefundInput, LoanCounterInput, LoanPoolInput, LoanPoolView, LoanRepayInput, LoanRequestInput, LoanTowardsInput, LoanView, Me, NoticeTone, PlanAcceptInput, PlanCallOffInput, PlanOfferInput, RunnerLoansView } from '../shared/schemas';
 import { BankService, eb, toCard } from './bank.service';
 
 type Actor = Pick<Me, 'id' | 'isAdmin'> & { name?: string };
@@ -23,6 +23,8 @@ const LOAN_INCLUDE = {
 type LoanRow = Prisma.LoanGetPayload<{ include: typeof LOAN_INCLUDE }>;
 
 const n = (name: string) => `**${name.replace(/\*/g, '')}**`;
+/** A loan notice's colour in chats: waiting on you and news cyan, good green, bad red, the rest yellow. */
+const NOTICE_TONE: Record<Tone, NoticeTone> = { act: 'cyan', info: 'cyan', good: 'green', bad: 'red', quiet: 'yellow' };
 const owedOf = (loan: Pick<LoanRow, 'entries'>) => loan.entries.reduce((sum, e) => sum + e.amount, 0);
 /** A plan's fee is a week's interest owed from the start (the seller ticks it), so it says so. */
 const termsText = (t: { kind?: string; fee: number; interest: number; interestStyle: string; termWeeks: number; repayment: string }) =>
@@ -610,7 +612,15 @@ export class LoansService {
         if (by) targets.delete(by);
         for (const [userId, slug] of targets) {
             this.notify.fire('loans', [userId], linked(voice.loan(text, tone), 'Open on board', `${config.PUBLIC_URL}/runners/${slug}/bank`));
-            void this.chats?.system(userId, text).catch((err) => this.logger.warn(`Couldn't send a loan notice: ${err}`));
+            const notice = {
+                icon: loan.kind === 'plan' ? '🧾' : '🏦',
+                title: loan.kind === 'plan' ? `Payment plan: "${loan.note}"` : `Loan: ${eb(loan.amount)} from ${loan.account.name}`,
+                lines: [text],
+                fields: [],
+                tone: NOTICE_TONE[tone],
+                link: { label: 'Open banking', path: `/runners/${slug}/bank` },
+            };
+            void this.chats?.system(userId, '', [], notice).catch((err) => this.logger.warn(`Couldn't send a loan notice: ${err}`));
         }
     }
 

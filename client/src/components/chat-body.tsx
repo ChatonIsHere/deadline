@@ -1,5 +1,6 @@
 import { type ChatSticker, emojiUrl, stickerUrl } from '@shared/chat-text';
-import { cardPath, type ChatCardRef, type ChatMoneyView, type ChatRunner, type ChatTransferView, type LoanView } from '@shared/schemas';
+import { cardPath, type ChatCardRef, type ChatMoneyView, type ChatNoticeView, type ChatRunner, type ChatTransferView, type LoanView, type NoticeTone } from '@shared/schemas';
+import { Button } from '@/components/ui/button';
 import { ConfirmButton, Eb, Money } from '@/components/common';
 import { Fragment, type ReactNode, useMemo } from 'react';
 import { Link } from 'react-router';
@@ -246,6 +247,47 @@ function TowardsButton({ transfer: t, loan: l, several }: { transfer: ChatTransf
             description={`It comes off the ${l.owed.toLocaleString('en-GB')}eb they owe${paid < t.amount ? ' (the rest of what they sent stays yours)' : ''}, as if they'd paid it on the board, and moves into ${where} if it isn't there already.`}
             onConfirm={() => count.mutate()}
         />
+    );
+}
+
+const NOTICE_FRAME: Record<NoticeTone, string> = {
+    yellow: '[--frame:var(--color-primary)]',
+    cyan: '[--frame:var(--color-accent)]',
+    green: '[--frame:var(--color-success)]',
+    red: '[--frame:var(--color-destructive)]',
+};
+const NOTICE_TITLE: Record<NoticeTone, string> = { yellow: 'text-primary', cyan: 'text-accent', green: 'text-success', red: 'text-destructive' };
+
+/** Something the board posts about what happened (crew HQ, rent, loans, wills, pay), as a card: the same as Discord's embed. */
+export function NoticeCard({ notice: n }: { notice: ChatNoticeView }) {
+    return (
+        <div className={cn('cut-frame my-2 max-w-md space-y-2 px-4 py-3 [--cut:10px]', NOTICE_FRAME[n.tone])}>
+            <p className={cn('font-display font-semibold break-words', NOTICE_TITLE[n.tone])}>
+                <span className="mr-1.5">{n.icon}</span>
+                {n.title}
+            </p>
+            {n.lines.map((line, i) => (
+                <p key={i} className="text-sm break-words">
+                    {/* **bold** names, as Discord shows them */}
+                    {line.split(/\*\*(.+?)\*\*/g).map((part, j) => (j % 2 ? <strong key={j}>{part}</strong> : part))}
+                </p>
+            ))}
+            {n.fields.length > 0 && (
+                <dl className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-x-4 gap-y-1.5">
+                    {n.fields.map((f, i) => (
+                        <div key={i} className="min-w-0">
+                            <dt className="text-xs text-muted-foreground">{f.name}</dt>
+                            <dd className="text-sm break-words">{f.value}</dd>
+                        </div>
+                    ))}
+                </dl>
+            )}
+            {n.link && (
+                <Button size="sm" variant="outline" asChild>
+                    <Link to={n.link.path}>{n.link.label}</Link>
+                </Button>
+            )}
+        </div>
     );
 }
 

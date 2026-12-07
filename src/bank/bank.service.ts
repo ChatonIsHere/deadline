@@ -8,7 +8,7 @@ import { LiveService } from '../live/live.service';
 import { rankMap, stringList } from '../prisma/json';
 import { type Db, PrismaService } from '../prisma/prisma.service';
 import { hqRent } from '../crews/rent';
-import { type RentShareRule, shareDues } from '../crews/rent-shares';
+import { type RentShareRule, rentOwed, shareDues } from '../crews/rent-shares';
 import { monthlyDues } from '../runners/living';
 import { DiscountsService } from '../settings/discounts.service';
 import { orderedRoles } from '../shared/roles';
@@ -95,6 +95,8 @@ export interface RentShareState {
     shares: { runner: Runner; mode: RentShareMode; value: number | null; due: number; balance: number }[];
     /** Money in the rent account that's no one's share: put in untagged, or tagged to someone without a share now */
     unassigned: number;
+    /** Owed in it: shares below nothing, and unassigned money below nothing (credit covers that much) */
+    owed: number;
 }
 
 /** How far back a member's weekly limit on taking money out of a crew account looks */
@@ -200,7 +202,7 @@ export class BankService {
         const rentShare = (crewId: string) => {
             const state = shares.get(crewId);
             const share = state?.shares.find((s) => s.runner.id === runnerId);
-            return state && share ? { crewAccountId: state.account.id, balance: share.balance, due: share.due } : null;
+            return state && share ? { crewAccountId: state.account.id, balance: share.balance, due: share.due, owed: state.owed } : null;
         };
         const openHeld = new Set(held.filter((h) => !h.account.closedAt && !h.primary).map((h) => h.accountId));
         const openCrew = new Set([...[...crewAccounts.values()].flat().map((a) => a.id), ...crewIds.flatMap((id) => rentShare(id)?.crewAccountId ?? [])]);
@@ -890,7 +892,8 @@ export class BankService {
             const tagged = (runnerId: string) => mine.find((s) => s.shareRunnerId === runnerId)?._sum.amount ?? 0;
             const total = mine.reduce((sum, s) => sum + (s._sum.amount ?? 0), 0);
             const shares = a.shares.map((s) => ({ runner: s.runner, mode: s.mode as RentShareMode, value: s.value, due: dues.get(s.runnerId) ?? 0, balance: tagged(s.runnerId) }));
-            states.set(a.crewId, { account: a, rent, shares, unassigned: total - shares.reduce((sum, s) => sum + s.balance, 0) });
+            const unassigned = total - shares.reduce((sum, s) => sum + s.balance, 0);
+            states.set(a.crewId, { account: a, rent, shares, unassigned, owed: rentOwed(shares.map((s) => s.balance), unassigned) });
         }
         return states;
     }

@@ -19,8 +19,8 @@ import { Context, type ContextOf, On, Once } from 'necord';
 import { CacheService } from '../cache/cache.service';
 import { config } from '../config';
 import { eb } from '../bank/bank.service';
-import { type Actor, cardsOf, type ChatRelay, type ChatRow, ChatsService, gifOf, type MessageRow, moneyOf, senderHandle, speakable, stickersOf } from '../chats/chats.service';
-import type { ChatMoneyView } from '../shared/schemas';
+import { type Actor, cardsOf, type ChatRelay, type ChatRow, ChatsService, gifOf, type MessageRow, moneyOf, noticeOf, senderHandle, speakable, stickersOf } from '../chats/chats.service';
+import type { ChatMoneyView, ChatNoticeView } from '../shared/schemas';
 import { LibraryService } from '../library/library.service';
 import { LinkPreviewService } from '../link-preview/link-preview.service';
 import { LiveService } from '../live/live.service';
@@ -75,6 +75,17 @@ export function requestEmbed(r: NonNullable<MessageRow['request']>, from: string
 export function moneyEmbed(m: ChatMoneyView) {
     const title = `💸 ${eb(m.amount)}${m.from ? ` from ${m.from}` : ''}${m.to ? ` to ${m.to}` : ''}`;
     return { color: SITE.yellow, title, description: m.note || undefined, footer: m.balance ? { text: `${m.balance.account}: ${eb(m.balance.amount)} now` } : undefined };
+}
+
+/** Something the board posts in a chat, as the thread shows it: its link opens the page it's about. */
+export function noticeEmbed(n: ChatNoticeView) {
+    return {
+        color: SITE[n.tone],
+        title: `${n.icon} ${n.title}`.slice(0, 256),
+        url: n.link ? `${config.PUBLIC_URL}${n.link.path}` : undefined,
+        description: n.lines.join('\n').slice(0, 4000) || undefined,
+        fields: n.fields.slice(0, 25).map((f) => ({ name: f.name.slice(0, 256), value: f.value.slice(0, 1024) || '-', inline: true })),
+    };
 }
 
 /** Webhook names can't say "discord" or "clyde". */
@@ -531,7 +542,7 @@ export class ChatRelayService implements ChatRelay {
      * else is just named, so nobody gets pulled into a private thread. Links to runners, fixers,
      * crews and gigs get cards in place of Discord's own previews.
      */
-    private async toDiscord(chat: ChatRow, message: Pick<MessageRow, 'body' | 'cards' | 'transfer' | 'money' | 'request' | 'runner' | 'gif'>) {
+    private async toDiscord(chat: ChatRow, message: Pick<MessageRow, 'body' | 'cards' | 'transfer' | 'money' | 'notice' | 'request' | 'runner' | 'gif'>) {
         const body = message.body;
         const handleOf = await this.chats.handles(body, chat);
         const owners = new Map(chat.members.map((m) => [m.runnerId, m.runner.ownerId]));
@@ -564,6 +575,8 @@ export class ChatRelayService implements ChatRelay {
         if (message.request) embeds.unshift(requestEmbed(message.request, message.runner?.handle ?? 'Someone'));
         const money = moneyOf(message.money);
         if (money) embeds.unshift(moneyEmbed(money));
+        const notice = noticeOf(message.notice);
+        if (notice) embeds.unshift(noticeEmbed(notice));
         // A GIF: its link, which Discord shows as the GIF itself
         const gif = gifOf(message.gif);
         if (gif) content = [content, gif.url].filter(Boolean).join('\n');

@@ -167,14 +167,21 @@ export class NetService {
         });
         if (row.crewId) {
             const what = this.title(row);
+            const link = { tab: `net/${netId}`, label: 'Open the NET' };
             this.hq.post(
                 user,
                 row.crewId,
                 setup
-                    ? `🖥️ NET: Set up ${what}, ${report.floors} floors, with ${eb(budget)} of the Server Room's ${eb(SERVER_ROOM_BUDGET)} budget${paid > 0 ? ` and ${eb(paid)} from the crew` : ''}.`
+                    ? {
+                          icon: '🖥️',
+                          title: `Set up ${what}`,
+                          lines: [`With the Server Room's ${eb(SERVER_ROOM_BUDGET)} budget${paid > 0 ? ' and money from the crew' : ''}.`],
+                          fields: [{ name: 'Floors', value: String(report.floors) }, { name: 'From the budget', value: eb(budget) }, ...(paid > 0 ? [{ name: 'From the crew', value: eb(paid) }] : [])],
+                          ...link,
+                      }
                     : row.boughtDesign
-                      ? `🖥️ NET: Added to ${what} for ${eb(paid)}.`
-                      : `🖥️ NET: Bought ${what}, ${report.floors} floors, for ${eb(paid)}.`,
+                      ? { icon: '🖥️', title: `Added to ${what}`, fields: [{ name: 'Cost', value: eb(paid) }], ...link }
+                      : { icon: '🖥️', title: `Bought ${what}`, fields: [{ name: 'Floors', value: String(report.floors) }, { name: 'Cost', value: eb(paid) }], ...link },
             );
         }
         return this.toView(await this.row(crewId, netId), user, true);

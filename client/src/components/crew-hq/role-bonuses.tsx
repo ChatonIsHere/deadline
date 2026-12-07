@@ -1,4 +1,4 @@
-import { IMPROVEMENTS, isFor } from '@shared/hq';
+import { IMPROVEMENTS, isFor, rolesFor } from '@shared/hq';
 import type { CrewView } from '@shared/schemas';
 import { Card, CardTitle, headingClass } from '@/components/ui/card';
 import { useCrewHq, useUser } from '@/lib/api';
@@ -19,7 +19,7 @@ export function RoleBonuses({ crew }: { crew: CrewView }) {
             const bonuses = IMPROVEMENTS.flatMap((rule) => {
                 const have = hq.improvements.find((i) => i.key === rule.key);
                 if (!have) return [];
-                return rule.benefits.filter((b) => b.for !== 'all' && b.level <= have.upgrades && isFor(b, roles)).map((b) => ({ rule, benefit: b }));
+                return rule.benefits.filter((b) => b.for !== 'all' && b.level <= have.upgrades && isFor(b, rolesFor(rule.key, roles, hq.improvements))).map((b) => ({ rule, benefit: b }));
             });
             return { runner, bonuses };
         })

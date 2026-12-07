@@ -1115,6 +1115,8 @@ model ChatMessage {
   gif              Json?
   /// Money put in or taken out of a crew's account, shown as a money card: { amount, from, to, note, balance } (ChatMoneyView)
   money            Json?
+  /// A notice the board posts (crew HQ, rent, loans, wills, pay), shown as an embed (ChatNoticeView)
+  notice           Json?
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   editedAt         DateTime? @map("edited_at") @db.Timestamptz(3)
   /// Deleted messages keep their place, without their words or pictures

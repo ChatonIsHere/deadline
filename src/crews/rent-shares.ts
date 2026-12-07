@@ -45,3 +45,34 @@ export function shareDues(rent: number, shares: RentShareRule[]): Map<string, nu
     }
     return dues;
 }
+
+/** One share after a month's rent came out of it. */
+export interface ShareCharged {
+    runnerId: string;
+    handle: string;
+    /** Their runner's page, for links */
+    slug: string;
+    /** Their player, while the runner's active */
+    ownerId: string | null;
+    /** Its part of the rent */
+    part: number;
+    before: number;
+    after: number;
+}
+
+/**
+ * What a rent payment out of the rent account left: each share after its part, and what's owed.
+ * The rent goes through whenever the account holds all of it, so a share that comes up short is
+ * covered by money in the account that's someone else's: credit in other shares, or the
+ * unassigned money. `owed` is how much (shares below nothing, and unassigned money below
+ * nothing): until it's paid in, the account holds that much less than the credit in it.
+ */
+export function rentCharged(shares: Omit<ShareCharged, 'after'>[], unassignedBefore: number, rest: number) {
+    const charged: ShareCharged[] = shares.map((s) => ({ ...s, after: s.before - s.part }));
+    const unassigned = unassignedBefore - rest;
+    const owed = charged.reduce((sum, s) => sum + Math.max(0, -s.after), 0) + Math.max(0, -unassigned);
+    return { shares: charged, unassigned, owed };
+}
+
+/** What's owed in a rent account (shares below nothing, unassigned money below nothing): credit in it covers that much. */
+export const rentOwed = (balances: number[], unassigned: number) => balances.reduce((sum, b) => sum + Math.max(0, -b), 0) + Math.max(0, -unassigned);

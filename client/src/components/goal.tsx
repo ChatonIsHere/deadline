@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils';
-import { Eb } from '@/components/common';
+import { Eb, Help } from '@/components/common';
 
 const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
@@ -24,20 +24,39 @@ export function Goal({ balance, goal, className }: { balance: number; goal: numb
 }
 
 /** Someone's share of the rent account: their part this month, and what of the account is theirs (in credit, or owing) */
-export function ShareStanding({ share, className }: { share: { balance: number; due: number }; className?: string }) {
+/**
+ * Where a rent share stands: owing, credit past this month's part, or how far toward it. With
+ * `owed` (what's owed in the rent account altogether), says when it's credit covering for shares
+ * that came up short, or a shortfall others' credit is covering.
+ */
+export function ShareStanding({ share, className }: { share: { balance: number; due: number; owed?: number }; className?: string }) {
+    const othersOwe = (share.owed ?? 0) - Math.max(0, -share.balance);
     return share.balance < 0 ? (
-        <span className={cn('text-destructive', className)}>
-            owes <Eb amount={-share.balance} />
+        <span className={cn('inline-flex items-center gap-1.5 text-destructive', className)}>
+            <span>
+                owes <Eb amount={-share.balance} />
+            </span>
+            {share.owed !== undefined && (
+                <Help>{`the rent took more out of this share than was in it. the rent still went through, because other members' credit in the rent account covered it: paying ${(-share.balance).toLocaleString('en-GB')}eb in puts that back, and next month's part comes on top.`}</Help>
+            )}
         </span>
     ) : (
-        <span className={cn('text-muted-foreground', className)}>
-            {share.balance > share.due ? (
+        <span className={cn('inline-flex flex-wrap items-center gap-x-1.5 text-muted-foreground', className)}>
+            <span>
+                {share.balance > share.due ? (
+                    <>
+                        <Eb amount={share.balance - share.due} /> in credit
+                    </>
+                ) : (
+                    <>
+                        <Eb amount={share.balance} /> of <Eb amount={share.due} />
+                    </>
+                )}
+            </span>
+            {share.balance > 0 && othersOwe > 0 && (
                 <>
-                    <Eb amount={share.balance - share.due} /> in credit
-                </>
-            ) : (
-                <>
-                    <Eb amount={share.balance} /> of <Eb amount={share.due} />
+                    <span className="text-accent">· covering others</span>
+                    <Help>{`other shares owe ${othersOwe.toLocaleString('en-GB')}eb between them. the rent was paid with what's in the rent account, so it holds that much less than everyone's credit until they pay in. what's in this share stays yours and goes toward your next rent.`}</Help>
                 </>
             )}
         </span>

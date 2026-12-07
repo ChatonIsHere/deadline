@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { rentSharesProblem, shareDues } from './rent-shares';
+import { rentCharged, rentOwed, rentSharesProblem, shareDues } from './rent-shares';
 
 const dues = (rent: number, shares: Parameters<typeof shareDues>[1]) => Object.fromEntries(shareDues(rent, shares));
 
@@ -38,5 +38,21 @@ describe('rent shares', () => {
         assert.match(rentSharesProblem(10_000, [{ runnerId: 'a', mode: 'percent', value: 120 }]) ?? '', /0 to 100/);
         assert.match(rentSharesProblem(10_000, [{ runnerId: 'a', mode: 'rest', value: null }, { runnerId: 'a', mode: 'rest', value: null }]) ?? '', /one share/);
         assert.equal(rentSharesProblem(10_000, [{ runnerId: 'a', mode: 'fixed', value: 10_000 }, { runnerId: 'b', mode: 'rest', value: null }]), null);
+    });
+});
+
+describe('rentCharged', () => {
+    const s = (runnerId: string, before: number, part: number) => ({ runnerId, handle: runnerId, slug: runnerId, ownerId: null, before, part });
+    it("shows a short share as owing, and others' credit covering it", () => {
+        const r = rentCharged([s('A', 3000, 2500), s('B', 2500, 2500), s('C', 2000, 2500)], 0, 0);
+        assert.deepEqual([r.shares.map((x) => x.after), r.owed, r.unassigned], [[500, 0, -500], 500, 0]);
+    });
+    it('counts unassigned money taken below nothing as owed too', () => {
+        assert.deepEqual(rentCharged([s('A', 2000, 2000)], 1000, 2000).owed, 1000);
+        assert.deepEqual(rentCharged([s('A', 2000, 2000)], 3000, 2000).owed, 0);
+    });
+    it('rentOwed adds up what shares and the unassigned money are below nothing', () => {
+        assert.equal(rentOwed([500, -500, -200, 0], -100), 800);
+        assert.equal(rentOwed([500, 0], 300), 0);
     });
 });

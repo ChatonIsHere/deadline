@@ -176,6 +176,7 @@ export class CrewsService {
         if (!member) return crew;
         if (!canManageCrew(user, crew) && member.ownerId !== user.id) throw new ForbiddenException();
         if (isFounderRank(crew, member.rank)) checkFounderLeaving(user, crew, member);
+        const share = await this.rentShareLeft(id, runnerId);
 
         await this.prisma.$transaction([
             this.prisma.crewMember.delete({ where: { crewId_runnerId: { crewId: id, runnerId } } }),
@@ -187,7 +188,42 @@ export class CrewsService {
             this.prisma.crewRentShare.deleteMany({ where: { runnerId, account: { crewId: id } } }),
         ]);
         await this.chats?.syncCrew(id);
+        if (share) this.tellShareLeft(crew, member.handle, share);
         return this.get(id);
+    }
+
+    /** What a leaving runner's rent share holds, if they have one in the crew's rent account (not the primary, still open) and it isn't empty. */
+    private async rentShareLeft(crewId: string, runnerId: string): Promise<{ account: string; balance: number } | null> {
+        const share = await this.prisma.crewRentShare.findFirst({ where: { runnerId, account: { crewId, bills: true, primary: false, closedAt: null } }, include: { account: { select: { name: true } } } });
+        if (!share) return null;
+        const { _sum } = await this.prisma.crewFundEntry.aggregate({ where: { accountId: share.crewAccountId, shareRunnerId: runnerId }, _sum: { amount: true } });
+        const balance = _sum.amount ?? 0;
+        return balance ? { account: share.account.name, balance } : null;
+    }
+
+    /** DEADLINE says in the crew's chat what a leaving runner's rent share held: no one's money now, or a gap others' credit covers. */
+    private tellShareLeft(crew: CrewView, handle: string, share: { account: string; balance: number }) {
+        const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
+        const link = { label: 'Open crew banking', path: `/crews/${crew.slug}/bank` };
+        const notice =
+            share.balance > 0
+                ? {
+                      icon: '🏠',
+                      title: `${handle} left with ${eb(share.balance)} in their rent share`,
+                      lines: [`It stays in ${share.account}, as no one's share now: founders can take it out or leave it toward the rent.`],
+                      fields: [],
+                      tone: 'cyan' as const,
+                      link,
+                  }
+                : {
+                      icon: '🏠',
+                      title: `${handle} left owing ${eb(-share.balance)} on their rent share`,
+                      lines: [`Other members' credit in ${share.account} covered it, so it holds ${eb(-share.balance)} less than the credit in it. Founders decide how that's made up.`],
+                      fields: [],
+                      tone: 'red' as const,
+                      link,
+                  };
+        this.chats?.announce(crew.id, notice).catch(() => undefined);
     }
 
     // Allies: runners the crew knows and trusts, without them being members

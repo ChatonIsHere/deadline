@@ -43,13 +43,13 @@ export function rentDueMessage(crew: { slug: string; name: string }, hqName: str
 }
 
 /** Founders' DM at the turn of the Night City month when the crew fund covered the rent. */
-export function rentFromFundMessage(crew: { slug: string; name: string }, hqName: string, due: number, period: string, left: number, boardUrl: string, account = 'Crew fund') {
+export function rentFromFundMessage(crew: { slug: string; name: string }, hqName: string, due: number, period: string, left: number, boardUrl: string, account = 'Crew fund', owing?: string) {
     const line = lineEmbed(voice.rentFromFund(crew.name));
     const embed = {
         ...line,
         title: `Rent paid // ${periodName(period)}`,
         url: `${boardUrl}/crews/${crew.slug}/bank`,
-        description: [line.description, `**${hqName || `${crew.name} HQ`}**: ${eb(due)} for ${periodName(period)}, from ${account}. ${eb(left)} left in it.`].join('\n\n'),
+        description: [line.description, `**${hqName || `${crew.name} HQ`}**: ${eb(due)} for ${periodName(period)}, from ${account}. ${eb(left)} left in it.`, owing].filter(Boolean).join('\n\n'),
     };
     const open = new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setLabel('Open crew banking').setStyle(ButtonStyle.Link).setURL(`${boardUrl}/crews/${crew.slug}/bank`));
     return { embeds: [embed], components: [open] };

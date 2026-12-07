@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { baseBeds, baseParking, bedsEntered, HQ_PLACES, placeOf, reducedRent } from './hq';
+import { baseBeds, baseParking, bedsEntered, canUseImprovement, HQ_PLACES, improvementRule, placeOf, reducedRent, rolesFor } from './hq';
 import { hqDetailsInput } from './schemas';
 
 describe('HQ places', () => {
@@ -66,5 +66,19 @@ describe('reducedRent', () => {
         assert.equal(reducedRent(5_000, 'abandoned-motel'), 4_000);
         assert.equal(reducedRent(3_500, 'industrial-unit'), 2_000);
         assert.equal(reducedRent(1_500, 'studio-apartment'), 1_000);
+    });
+});
+
+describe('rolesFor', () => {
+    const workshop = improvementRule('workshop')!;
+    it('counts a Netrunner as a Tech in the Workshop once the Server Room is Upgraded', () => {
+        assert.deepEqual(rolesFor('workshop', ['Netrunner'], [{ key: 'server-room', upgrades: 1 }]), ['Netrunner', 'Tech']);
+        assert.equal(canUseImprovement(workshop, rolesFor('workshop', ['Netrunner'], [{ key: 'server-room', upgrades: 1 }])), true);
+    });
+    it('not before the Upgrade, not for other roles, and not for other Improvements', () => {
+        assert.deepEqual(rolesFor('workshop', ['Netrunner'], [{ key: 'server-room', upgrades: 0 }]), ['Netrunner']);
+        assert.deepEqual(rolesFor('workshop', ['Solo'], [{ key: 'server-room', upgrades: 1 }]), ['Solo']);
+        assert.deepEqual(rolesFor('medbay', ['Netrunner'], [{ key: 'server-room', upgrades: 1 }]), ['Netrunner']);
+        assert.equal(canUseImprovement(workshop, rolesFor('workshop', ['Netrunner'], [])), false);
     });
 });

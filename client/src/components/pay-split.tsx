@@ -37,6 +37,8 @@ export interface ShareEnd {
     balance: number;
     /** Their part of this month's rent: the share's goal */
     due: number;
+    /** Owed in the rent account altogether: credit in it covers that much */
+    owed: number;
     /** The rent account's colour if they see it, else the next free one */
     colour: number;
 }
