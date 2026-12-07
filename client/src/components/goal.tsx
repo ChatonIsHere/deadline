@@ -55,10 +55,11 @@ export function ShareStanding({ share, className, barred = false }: { share: { b
                 )
             )}
             {share.balance > 0 && othersOwe > 0 && (
-                <>
+                // Wraps as one, so the ? never sits alone on a line
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                     <span className="text-accent">covering others</span>
                     <Help>{`other shares owe ${othersOwe.toLocaleString('en-GB')}eb between them. the rent was paid with what's in the rent account, so it holds that much less than everyone's credit until they pay in. what's in this share stays yours and goes toward your next rent.`}</Help>
-                </>
+                </span>
             )}
         </span>
     );

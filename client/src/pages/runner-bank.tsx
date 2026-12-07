@@ -105,7 +105,7 @@ export function RunnerBankPage() {
                 </div>
             ) : (
                 // Accounts, money over time with the history, and the money card, about 1 : 3 : 1, with the sides never too narrow for their tabs and tiles
-                <div className="grid items-start gap-5 lg:grid-cols-[minmax(11rem,1fr)_minmax(0,3fr)_minmax(13.5rem,1fr)]">
+                <div className="grid items-start gap-5 lg:grid-cols-[minmax(11rem,1fr)_minmax(0,3fr)_minmax(17.5rem,1fr)]">
                     <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
                         {open.map((a, n) => (
                             <AccountTile
@@ -152,14 +152,6 @@ export function RunnerBankPage() {
                                 {(s.balance < 0 || s.balance > s.due || (s.balance > 0 && s.owed > 0)) && <ShareStanding share={s} barred={s.due > 0} className="mt-1 text-xs" />}
                             </Card>
                         ))}
-                        <div className="col-span-2 space-y-2 lg:col-span-1">
-                            <div className="flex gap-2">
-                                <ManageAccounts bank={bank} className="flex-1" />
-                                {active && open.some((a) => a.primary) && <PaySplitButton bank={bank} />}
-                            </div>
-                            {bank.splits.length > 0 && <SplitBar bank={bank} />}
-                            {open.length > 0 && <WillButton bank={bank} />}
-                        </div>
                     </div>
 
                     <div className="order-3 space-y-5 lg:order-2">
@@ -169,6 +161,15 @@ export function RunnerBankPage() {
 
                     <div className="order-2 space-y-5 lg:order-3">
                         {moneyCard && <MoneyCard bank={bank} accounts={open} transfer={open.length + crewAccounts.length + shares.length + bank.crews.length > 1} send={runner.ownerId === me.id} />}
+                        <Card>
+                            <CardTitle help={`your accounts: open, rename, share and close them. gig pay split: where ${runner.handle}'s gig pay goes, and how much. will: who gets the money if ${runner.handle} dies.`}>Manage</CardTitle>
+                            <div className="flex flex-col gap-2">
+                                <ManageAccounts bank={bank} />
+                                {active && open.some((a) => a.primary) && <PaySplitButton bank={bank} className="w-full" />}
+                                {bank.splits.length > 0 && <SplitBar bank={bank} />}
+                                {open.length > 0 && <WillButton bank={bank} />}
+                            </div>
+                        </Card>
                         {active && open.length > 0 && <AskOrOffer bank={bank} ask={runner.ownerId === me.id} />}
                         <LoansCard bank={bank} />
                     </div>
@@ -790,8 +791,8 @@ function Transfer({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcco
                 {short && (member ? <p className="text-xs text-destructive">you can take <Eb amount={source.balance} /> more out of {source.label} this week.</p> : <p className="text-xs text-destructive">{source.label} only has <Eb amount={source.balance} />.</p>)}
                 {/* Shortcuts beside Transfer, half each */}
                 <div className={shortcuts.length > 0 && own.length > 0 ? 'grid grid-cols-2 gap-2' : 'flex justify-end'}>
-                    {shortcuts.length > 0 && own.length > 0 && <MoreMenu items={shortcuts} label="Shortcuts" size="default" className="w-full gap-0.5 px-0.5 text-[11px] tracking-tight [&_svg]:size-3 [&_svg]:shrink-0" />}
-                    <Button type="submit" disabled={!valid || save.isPending} className={shortcuts.length > 0 && own.length > 0 ? 'w-full px-0.5 text-[11px] tracking-tight' : undefined}>
+                    {shortcuts.length > 0 && own.length > 0 && <MoreMenu items={shortcuts} label="Shortcuts" size="default" className="w-full gap-1 px-1 [&_svg]:shrink-0" />}
+                    <Button type="submit" disabled={!valid || save.isPending} className={shortcuts.length > 0 && own.length > 0 ? 'w-full px-1' : undefined}>
                         Transfer
                     </Button>
                 </div>

@@ -152,7 +152,7 @@ export function PaySplitButton({ bank, className }: { bank: RunnerBankView; clas
     return (
         <>
             <Button size="sm" variant="outline" className={className} onClick={() => setOpen(true)}>
-                Pay split
+                Gig pay split
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent className="max-w-2xl" aria-describedby={undefined}>
