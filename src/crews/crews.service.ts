@@ -14,18 +14,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import { canCreateCrew, canManageCrew, isFounderRank } from '../shared/permissions';
 import { type CrewInput, type CrewInvite, type CrewMember, type CrewView, DEFAULT_RANKS, type HqInput, type Me, type NewCrewInput } from '../shared/schemas';
 import { gigRef, isFreeSlugWord, isUuid, toSlug } from '../shared/slug';
-import { lessPercent, periodAt, rentStarted } from '../shared/downtime';
+import { periodAt, rentStarted } from '../shared/downtime';
 import { DiscountsService } from '../settings/discounts.service';
-import { baseRent, reducedRent } from '../shared/hq';
 import { NIGHT_CITY_TZ } from '../shared/time';
 
-/** The HQ's monthly rent, after Rent Reduction. (HqService has the same; kept here so crews don't depend on it.) */
-export const hqRent = (crew: { hqLiving: string | null; hqRent: number | null; hqBeds: number | null }, improvements: { key: string }[], discount = 0) => {
-    const base = baseRent({ living: crew.hqLiving, customRent: crew.hqRent, customBeds: crew.hqBeds });
-    const reduced = improvements.some((i) => i.key === 'rent-reduction') ? reducedRent(base, crew.hqLiving) : base;
-    // The admins' discount comes off after Rent Reduction
-    return { base, due: lessPercent(reduced, discount), discount };
-};
+import { hqRent } from './rent';
+export { hqRent };
 
 const CREW_INCLUDE = {
     // With the gigs each member went on (or is signed up for): the crew's gigs. Only posted ones that weren't called off

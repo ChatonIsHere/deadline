@@ -7,7 +7,7 @@ import { voice } from '../discord/voice';
 import { LiveService } from '../live/live.service';
 import { rankMap, stringList } from '../prisma/json';
 import { type Db, PrismaService } from '../prisma/prisma.service';
-import { hqRent } from '../crews/crews.service';
+import { hqRent } from '../crews/rent';
 import { monthlyDues } from '../runners/living';
 import { DiscountsService } from '../settings/discounts.service';
 import { orderedRoles } from '../shared/roles';
