@@ -9,6 +9,7 @@ import { MAX_BEQUESTS, MAX_WILL_NOTE } from './will';
 import { MAX_ART } from './images';
 import { MAX_VEHICLE_PHOTOS, VEHICLE_TYPES, type VehicleType } from './vehicles';
 import { isTimeZone, WEEK_HOURS } from './time';
+import { HANDLE, HANDLE_RULES, RESERVED_SLUGS } from './slug';
 
 // Shared by the server (request validation) and the client (forms).
 
@@ -183,9 +184,19 @@ type LivingFields = { living: string | null; customLiving: unknown; crewHomeId: 
 const customFilled = (r: LivingFields) => r.living !== CUSTOM_LIVING || !!r.customLiving;
 const crewPicked = (r: LivingFields) => r.living !== CREW_LIVING || !!r.crewHomeId;
 
+/** A handle as typed: lowercased, then it has to fit HANDLE. */
+const handleText = z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(HANDLE, `A handle is ${HANDLE_RULES}.`)
+    .refine((s) => !RESERVED_SLUGS.includes(s), "That handle's a word the site already uses.");
+
 export const runnerInput = z.object({
-    /** One of a kind: it's the runner's link (/runners/vex). */
+    /** Their alias: the name shown. One of a kind, and can change. (Called "handle" from before handles were fixed.) */
     handle: text(40),
+    /** Their handle (link and @name): required when making a runner, and ignored after, as it never changes. */
+    slug: handleText.optional(),
     /** The main one, shown as their profession */
     role: text(30),
     /** The rest, in order */
@@ -222,6 +233,26 @@ export const runnerInput = z.object({
     .refine(customFilled, { path: ['customLiving'], message: 'Fill in the custom place' })
     .refine(crewPicked, { path: ['crewHomeId'], message: 'Pick the crew accommodation' });
 export type RunnerInput = z.infer<typeof runnerInput>;
+
+/** Picking or confirming the handle of a runner made before handles were fixed: once. */
+export const handleInput = z.object({ slug: handleText });
+export type HandleInput = z.infer<typeof handleInput>;
+
+/** A runner of yours whose handle hasn't been picked or confirmed yet: today's link, offered as the handle. */
+export interface HandleToSet {
+    id: string;
+    /** Their alias */
+    handle: string;
+    /** Their link today */
+    slug: string;
+    imageId: string | null;
+}
+
+/** Whether a handle is free, as it's typed: why not, if it isn't. */
+export interface HandleCheck {
+    free: boolean;
+    reason: string | null;
+}
 
 /** Changing only where and how a runner lives, from their downtime page. */
 export const livingInput = z
@@ -1647,7 +1678,8 @@ export interface MoneySeries {
 
 /** Who and what a runner's money has been with, to narrow the history down by */
 export interface BankParties {
-    runners: { id: string; handle: string }[];
+    /** handle: their alias, slug: their handle */
+    runners: { id: string; handle: string; slug: string }[];
     crews: { id: string; name: string }[];
     kinds: BankEntryKind[];
 }

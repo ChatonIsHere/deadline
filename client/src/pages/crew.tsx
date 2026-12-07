@@ -401,7 +401,7 @@ function InviteRunner({ crew, isAdmin, onInvite }: { crew: CrewView; isAdmin: bo
                     value={runnerId ? [runnerId] : []}
                     onChange={(keys) => setRunnerId(keys.at(-1) ?? '')}
                     placeholder="Runner"
-                    options={options.map((r) => ({ key: String(r.id), label: r.handle, kind: r.owner?.name ?? '' }))}
+                    options={options.map((r) => ({ key: String(r.id), label: r.handle, handle: r.slug, kind: r.owner?.name ?? '' }))}
                 />
             </div>
             {isAdmin && (
@@ -439,7 +439,7 @@ function AddAlly({ crew }: { crew: CrewView }) {
                     value={runnerId ? [runnerId] : []}
                     onChange={(keys) => setRunnerId(keys.at(-1) ?? '')}
                     placeholder="Runner or fixer"
-                    options={options.map((r) => ({ key: String(r.id), label: r.handle, kind: r.owner?.name ?? 'NPC' }))}
+                    options={options.map((r) => ({ key: String(r.id), label: r.handle, handle: r.slug, kind: r.owner?.name ?? 'NPC' }))}
                 />
             </div>
             <Button disabled={!runnerId || add.isPending} onClick={() => add.mutate()}>

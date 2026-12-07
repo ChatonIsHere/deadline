@@ -259,7 +259,7 @@ export function NewChatDialog({ open, onOpenChange, recipient, onStarted }: { op
 
     const options = (others ?? [])
         .filter((r) => r.id !== as)
-        .map((r) => ({ key: r.id, label: r.handle, kind: r.isNpc ? 'npc' : 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> }));
+        .map((r) => ({ key: r.id, label: r.handle, handle: r.slug, kind: r.isNpc ? 'npc' : 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> }));
     const group = to.length > 1;
 
     return (
@@ -286,7 +286,7 @@ export function NewChatDialog({ open, onOpenChange, recipient, onStarted }: { op
                             <Label htmlFor="chat-to" help="one person opens your chat with them. more starts a group.">
                                 To
                             </Label>
-                            <TagInput id="chat-to" options={options} value={to} onChange={(keys) => setTo(keys.slice(0, MAX_CHAT_RECIPIENTS))} placeholder="Start typing a handle" />
+                            <TagInput id="chat-to" options={options} value={to} onChange={(keys) => setTo(keys.slice(0, MAX_CHAT_RECIPIENTS))} placeholder="Start typing a name or @handle" />
                         </div>
                         {group && (
                             <div>

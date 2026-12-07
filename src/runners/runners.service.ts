@@ -14,8 +14,8 @@ import { canLogIn, canSeeGig } from '../shared/permissions';
 import { CREW_LIVING, type CrewHomeChoice, CUSTOM_LIVING, hasLiving, LIVING } from '../shared/downtime';
 import { config } from '../config';
 import { checkCount } from '../limits';
-import { DEFAULT_FIXER_CUT, FIXER_ROLE, type FixerSummary, type GigLink, type LivingInput, type Me, type Rating, type RetireInput, type RunnerCard, type Review, type RunnerInput, type RunnerSummary, type RunnerView } from '../shared/schemas';
-import { gigRef, isFreeSlugWord, isUuid, toSlug } from '../shared/slug';
+import { DEFAULT_FIXER_CUT, FIXER_ROLE, type FixerSummary, type GigLink, type HandleCheck, type HandleToSet, type LivingInput, type Me, type Rating, type RetireInput, type RunnerCard, type Review, type RunnerInput, type RunnerSummary, type RunnerView } from '../shared/schemas';
+import { gigRef, HANDLE, HANDLE_RULES, isFreeSlugWord, isUuid, RESERVED_SLUGS, toSlug } from '../shared/slug';
 import { DowntimeService } from './downtime.service';
 
 const UNFINISHED = ['pending', 'open', 'closed'] as const;
@@ -35,12 +35,57 @@ export class RunnersService {
         @Optional() private readonly will?: WillService,
     ) {}
 
-    /** A runner's ID from a URL part: its link (the handle, or a fixer's alias) or its UUID. */
+    /**
+     * A runner's ID from a URL part: its UUID or its handle, or a link it had before (a handle it
+     * changed when confirming it, or the old /fixers/<fixer alias> link).
+     */
     async resolve(ref: string): Promise<string> {
+        if (isUuid(ref)) {
+            const r = await this.prisma.runner.findUnique({ where: { id: ref.toLowerCase() }, select: { id: true } });
+            if (!r) throw new NotFoundException('No such runner.');
+            return r.id;
+        }
         const slug = toSlug(ref);
-        const r = await this.prisma.runner.findFirst({ where: isUuid(ref) ? { id: ref.toLowerCase() } : { OR: [{ slug }, { fixerSlug: slug }] }, select: { id: true } });
+        const r =
+            (await this.prisma.runner.findUnique({ where: { slug }, select: { id: true } })) ??
+            (await this.prisma.runnerOldSlug.findUnique({ where: { slug }, select: { runnerId: true } }).then((o) => (o ? { id: o.runnerId } : null))) ??
+            (await this.prisma.runner.findUnique({ where: { fixerSlug: slug }, select: { id: true } }));
         if (!r) throw new NotFoundException('No such runner.');
         return r.id;
+    }
+
+    /** The player's runners whose handle hasn't been picked or confirmed: made before handles were fixed. */
+    async unsetHandles(userId: string): Promise<HandleToSet[]> {
+        const rows = await this.prisma.runner.findMany({ where: { ownerId: userId, handleSetAt: null }, orderBy: { createdAt: 'asc' }, select: { id: true, handle: true, slug: true, imageId: true } });
+        return rows;
+    }
+
+    /** Whether a handle is free, as it's typed. `except`: the runner it's for (its own link counts as free). */
+    async checkHandle(slug: string, except?: string): Promise<HandleCheck> {
+        const reason = await this.handleProblem(slug.trim().toLowerCase(), except);
+        return { free: !reason, reason };
+    }
+
+    /**
+     * Picks or confirms the handle of a runner made before handles were fixed: once, by their
+     * player or an admin. A different one from today's link keeps that link finding them.
+     */
+    async setHandle(user: Me, id: string, slug: string): Promise<RunnerView> {
+        const r = await this.row(id);
+        if (!this.canManage(user, r)) throw new ForbiddenException();
+        if (r.handleSetAt) throw new BadRequestException("This runner's handle is set. Handles can't change.");
+        const problem = await this.handleProblem(slug, id);
+        if (problem) throw (problem.includes('taken') ? new ConflictException(problem) : new BadRequestException(problem));
+        await this.prisma.$transaction(async (tx) => {
+            if (slug !== r.slug) {
+                await tx.runnerOldSlug.upsert({ where: { slug: r.slug }, create: { slug: r.slug, runnerId: id }, update: { runnerId: id } });
+                // Their new handle may be one of their own old links
+                await tx.runnerOldSlug.deleteMany({ where: { slug, runnerId: id } });
+            }
+            await tx.runner.update({ where: { id }, data: { slug, handleSetAt: new Date() } });
+        });
+        this.gigs.refresh(await this.liveGigs(id));
+        return this.get(user, id);
     }
 
     /** Every player's runners. NPC fixers only show on the Fixers tab. */
@@ -78,15 +123,16 @@ export class RunnersService {
     async search(query: string, fixersOnly = false): Promise<RunnerCard[]> {
         const typed = query.trim().toLowerCase();
         if (fixersOnly) {
-            // Fixers go by their alias, and are found by it (not their handle): the card's handle is the fixer name
+            // Fixers go by their fixer alias, and are found by it or their handle: the card's handle is the fixer name
             const rows = await this.prisma.runner.findMany({ where: { status: 'active' } });
             return rows
-                .filter((r) => this.isFixer(r) && (r.fixerAlias ?? r.handle).toLowerCase().includes(typed))
+                .filter((r) => this.isFixer(r) && ((r.fixerAlias ?? r.handle).toLowerCase().includes(typed) || r.slug.includes(typed)))
                 .map((r) => ({ ...toCard(r), handle: r.fixerAlias ?? r.handle }))
                 .sort((a, b) => a.handle.localeCompare(b.handle))
                 .slice(0, 25);
         }
-        const rows = await this.prisma.runner.findMany({ where: { handle: { contains: query.trim(), mode: 'insensitive' }, ownerId: { not: null } }, orderBy: { handle: 'asc' } });
+        // By alias or handle
+        const rows = await this.prisma.runner.findMany({ where: { OR: [{ handle: { contains: query.trim(), mode: 'insensitive' } }, { slug: { contains: typed } }], ownerId: { not: null } }, orderBy: { handle: 'asc' } });
         return rows.slice(0, 25).map(toCard);
     }
 
@@ -151,15 +197,19 @@ export class RunnersService {
      * them for any player, or NPC fixers with no player.
      */
     async create(user: Me, input: RunnerInput): Promise<RunnerView> {
-        const { ownerId: requested, artIds, ...fields } = input;
+        const { ownerId: requested, artIds, slug, ...fields } = input;
         const ownerId = requested === undefined ? user.id : requested;
         await this.checkOwner(user, ownerId, input);
         await this.check(input);
         if (!user.isAdmin && ownerId) await this.checkActiveLimit(ownerId);
-        const slug = await this.handleSlug(input.handle);
-        const alias = await this.alias(fields.fixerAlias, slug);
+        // The handle is picked once, here
+        if (!slug) throw new BadRequestException('Pick a handle.');
+        const problem = await this.handleProblem(slug);
+        if (problem) throw (problem.includes('taken') ? new ConflictException(problem) : new BadRequestException(problem));
+        const aliasKey = await this.aliasKey(input.handle);
+        const alias = await this.alias(fields.fixerAlias, aliasKey);
         const { starts, ...living } = await this.livingFields(input, ownerId);
-        const row = await this.prisma.runner.create({ data: { ...fields, roleOrder: orderedRoles(input), roleRanks: ranksOf(input), ...alias, ...living, ownerId, slug, photos: { create: photoRows(artIds) } } });
+        const row = await this.prisma.runner.create({ data: { ...fields, roleOrder: orderedRoles(input), roleRanks: ranksOf(input), ...alias, ...living, ownerId, slug, aliasKey, handleSetAt: new Date(), photos: { create: photoRows(artIds) } } });
         if (starts) await this.downtime.startFirstMonth(row);
         await this.library.refreshUsage([row.imageId, ...artIds]);
         await this.linkPastGigs(row);
@@ -171,7 +221,8 @@ export class RunnersService {
     async update(user: Me, id: string, input: RunnerInput): Promise<RunnerView> {
         const r = await this.row(id);
         if (!this.canManage(user, r)) throw new ForbiddenException();
-        const { ownerId: requested, artIds, ...fields } = input;
+        // The handle (slug) never changes here
+        const { ownerId: requested, artIds, slug: _handle, ...fields } = input;
         const ownerId = requested === undefined ? r.ownerId : requested;
         if (ownerId !== r.ownerId) {
             await this.checkOwner(user, ownerId, input);
@@ -181,12 +232,12 @@ export class RunnersService {
             throw new BadRequestException('An NPC needs the Fixer role.');
         }
         await this.check(input, r);
-        // A new handle means a new link
-        const slug = await this.handleSlug(input.handle, id);
-        const alias = await this.alias(fields.fixerAlias, slug, id);
+        // A new alias keeps the link: that's the handle
+        const aliasKey = await this.aliasKey(input.handle, id);
+        const alias = await this.alias(fields.fixerAlias, aliasKey, id);
         const { starts, ...living } = await this.livingFields(input, ownerId, r);
         const hadArt = await this.photoIds(id);
-        const updated = await this.prisma.runner.update({ where: { id }, data: { ...fields, roleOrder: orderedRoles(input), roleRanks: ranksOf(input), ...alias, ...living, ownerId, slug, photos: { deleteMany: {}, create: photoRows(artIds) } } });
+        const updated = await this.prisma.runner.update({ where: { id }, data: { ...fields, roleOrder: orderedRoles(input), roleRanks: ranksOf(input), ...alias, ...living, ownerId, aliasKey, photos: { deleteMany: {}, create: photoRows(artIds) } } });
         if (starts) await this.downtime.startFirstMonth(updated);
         await this.linkPastGigs(updated);
         // A fixer character's gigs follow it to its new player
@@ -343,7 +394,8 @@ export class RunnersService {
             isFixer: this.isFixer(r),
             retiredAt: r.retiredAt?.getTime() ?? null,
             fixerName: r.fixerAlias ?? r.handle,
-            fixerSlug: r.fixerSlug ?? r.slug,
+            // Fixer pages are at the handle; an old /fixers/<alias> link still finds them (resolve)
+            fixerSlug: r.slug,
         };
     }
 
@@ -394,31 +446,45 @@ export class RunnersService {
     }
 
     /**
-     * A handle's link. Handles are one of a kind in Night City, so two that would make the same
-     * link ("Mr. B" and "Mr B") can't both exist. `except` is the runner being renamed.
+     * What's wrong with a handle, or null if it's free. Handles are one of a kind, and so are the
+     * links runners had before (they still find them). `except`: the runner it's for.
      */
-    private async handleSlug(handle: string, except?: string): Promise<string> {
-        const slug = toSlug(handle);
-        if (!isFreeSlugWord(slug)) throw new BadRequestException("That handle can't be used. It needs a letter in it, and can't be new, edit, mine or invites.");
-        if (await this.slugTaken(slug, except)) throw new ConflictException("That handle's taken. Handles are one of a kind in Night City.");
-        return slug;
+    private async handleProblem(slug: string, except?: string): Promise<string | null> {
+        if (!HANDLE.test(slug)) return `a handle is ${HANDLE_RULES}.`;
+        if (RESERVED_SLUGS.includes(slug)) return "that's a word the site already uses.";
+        const [other, old] = await Promise.all([
+            this.prisma.runner.findFirst({ where: { slug, ...(except && { NOT: { id: except } }) }, select: { id: true } }),
+            this.prisma.runnerOldSlug.findFirst({ where: { slug, ...(except && { NOT: { runnerId: except } }) }, select: { slug: true } }),
+        ]);
+        return other || old ? "that handle's taken." : null;
     }
 
     /**
-     * A fixer alias and its link. Aliases are one of a kind too, and can't match anyone's handle.
-     * One that's the same as the runner's own handle is no alias at all.
+     * An alias's key. Aliases are one of a kind in Night City, so two that compare the same
+     * ("Mr. B" and "Mr B") can't both exist, nor match a fixer alias. `except` is the runner being renamed.
      */
-    private async alias(alias: string | null, handleSlug: string, except?: string): Promise<{ fixerAlias: string | null; fixerSlug: string | null }> {
+    private async aliasKey(alias: string, except?: string): Promise<string> {
+        const key = toSlug(alias);
+        if (!isFreeSlugWord(key)) throw new BadRequestException("That alias can't be used. It needs a letter in it, and can't be new, edit, mine or invites.");
+        if (await this.aliasTaken(key, except)) throw new ConflictException("That alias is taken. Aliases are one of a kind in Night City.");
+        return key;
+    }
+
+    /**
+     * A fixer alias and its key. One of a kind among aliases too. One that's the same as the
+     * runner's own alias is no fixer alias at all.
+     */
+    private async alias(alias: string | null, aliasKey: string, except?: string): Promise<{ fixerAlias: string | null; fixerSlug: string | null }> {
         const fixerSlug = alias ? toSlug(alias) : '';
-        if (!alias || fixerSlug === handleSlug) return { fixerAlias: null, fixerSlug: null };
-        if (!isFreeSlugWord(fixerSlug)) throw new BadRequestException("That alias can't be used. It needs a letter in it, and can't be new, edit, mine or invites.");
-        if (await this.slugTaken(fixerSlug, except)) throw new ConflictException("That alias is taken. Names are one of a kind in Night City.");
+        if (!alias || fixerSlug === aliasKey) return { fixerAlias: null, fixerSlug: null };
+        if (!isFreeSlugWord(fixerSlug)) throw new BadRequestException("That fixer alias can't be used. It needs a letter in it, and can't be new, edit, mine or invites.");
+        if (await this.aliasTaken(fixerSlug, except)) throw new ConflictException("That fixer alias is taken. Aliases are one of a kind in Night City.");
         return { fixerAlias: alias, fixerSlug };
     }
 
-    /** Someone else already has this link, as a handle or a fixer alias. */
-    private async slugTaken(slug: string, except?: string): Promise<boolean> {
-        const other = await this.prisma.runner.findFirst({ where: { OR: [{ slug }, { fixerSlug: slug }], ...(except && { NOT: { id: except } }) }, select: { id: true } });
+    /** Someone else already goes by this, as an alias or a fixer alias. */
+    private async aliasTaken(key: string, except?: string): Promise<boolean> {
+        const other = await this.prisma.runner.findFirst({ where: { OR: [{ aliasKey: key }, { fixerSlug: key }], ...(except && { NOT: { id: except } }) }, select: { id: true } });
         return !!other;
     }
 

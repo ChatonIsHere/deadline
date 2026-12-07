@@ -1,3 +1,4 @@
+import { atHandle } from '../shared/slug';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { type BankEntryKind, type CrewAccount, Prisma, type Runner } from '@prisma/client';
 import { z } from 'zod';
@@ -368,15 +369,15 @@ export class BankService {
             this.prisma.bankTransfer.findMany({
                 where: { OR: [{ fromAccountId: { in: accountIds } }, { toAccountId: { in: accountIds } }] },
                 distinct: ['fromRunnerId', 'toRunnerId'],
-                select: { from: { select: { id: true, handle: true } }, to: { select: { id: true, handle: true } } },
+                select: { from: { select: { id: true, handle: true, slug: true } }, to: { select: { id: true, handle: true, slug: true } } },
             }),
             this.prisma.bankEntry.findMany({ where: { accountId: { in: accountIds }, crewId: { not: null } }, distinct: ['crewId'], select: { crewId: true } }),
         ]);
-        const runners = new Map<string, string>();
-        for (const t of transfers) for (const r of [t.from, t.to]) if (r.id !== runnerId) runners.set(r.id, r.handle);
+        const runners = new Map<string, { handle: string; slug: string }>();
+        for (const t of transfers) for (const r of [t.from, t.to]) if (r.id !== runnerId) runners.set(r.id, { handle: r.handle, slug: r.slug });
         const crews = await this.prisma.crew.findMany({ where: { id: { in: crewIds.map((c) => c.crewId!) } }, select: { id: true, name: true } });
         return {
-            runners: [...runners].map(([id, handle]) => ({ id, handle })).sort((a, b) => a.handle.localeCompare(b.handle)),
+            runners: [...runners].map(([id, r]) => ({ id, ...r })).sort((a, b) => a.handle.localeCompare(b.handle)),
             crews: crews.sort((a, b) => a.name.localeCompare(b.name)),
             kinds: BANK_ENTRY_KINDS.filter((k) => kinds.some((x) => x.kind === k)),
         };
@@ -433,7 +434,7 @@ export class BankService {
             if (open && input.opening) throw new BadRequestException(`Only ${runner.handle}'s first account opens with money in it. Move some in from another account.`);
             const colour = await this.freeColour(tx, runner.id);
             const account = await tx.bankAccount.create({ data: { name: input.name, holders: { create: { runnerId: runner.id, primary: open === 0, colour } } } });
-            if (!open) await tx.bankEntry.create({ data: { accountId: account.id, amount: input.opening, kind: 'opening', runnerId: runner.id, byName: runner.handle, byUserId: user.id } });
+            if (!open) await tx.bankEntry.create({ data: { accountId: account.id, amount: input.opening, kind: 'opening', runnerId: runner.id, byName: atHandle(runner), byUserId: user.id } });
         });
         this.tell([runner.ownerId]);
         return this.forRunner(user, runner.id);
@@ -756,7 +757,7 @@ export class BankService {
         if (fromId === toId) throw new BadRequestException('Pick two different accounts.');
         const { account: from, runner } = await this.holder(user, fromId, runnerId);
         const { account: to } = await this.holder(user, toId, runnerId);
-        const who = { runnerId: runner.id, byName: runner.handle, byUserId: user.id };
+        const who = { runnerId: runner.id, byName: atHandle(runner), byUserId: user.id };
         const ref = note ? `: ${note}` : '';
         await this.prisma.$transaction(async (tx) => {
             await this.debit(tx, fromId, amount, { kind: 'transferOut', note: `To ${to.name}${ref}`, ...who });
@@ -768,7 +769,7 @@ export class BankService {
     /** Money out, and what for. Only what's in it. */
     async spend(user: Actor, accountId: string, input: SpendInput): Promise<RunnerBankView> {
         const { account, runner } = await this.holder(user, accountId, input.asRunnerId);
-        await this.prisma.$transaction((tx) => this.debit(tx, accountId, input.amount, { kind: 'spend', note: input.note, runnerId: runner.id, byName: runner.handle, byUserId: user.id }));
+        await this.prisma.$transaction((tx) => this.debit(tx, accountId, input.amount, { kind: 'spend', note: input.note, runnerId: runner.id, byName: atHandle(runner), byUserId: user.id }));
         this.tell(account.holders.map((h) => h.runner.ownerId));
         return this.forRunner(user, input.asRunnerId);
     }
@@ -821,7 +822,7 @@ export class BankService {
      * (closed, left, or a crew they're not in now) stay in the primary. A goal only stops gig pay:
      * money moved in by hand can go past it. Null when they don't bank (nothing changes).
      */
-    async depositGig(tx: Tx, runner: Pick<Runner, 'id' | 'handle'>, pay: number, entry: EntryFor): Promise<GigDeposit | null> {
+    async depositGig(tx: Tx, runner: Pick<Runner, 'id' | 'handle' | 'slug'>, pay: number, entry: EntryFor): Promise<GigDeposit | null> {
         if (pay <= 0) return null;
         const primary = await tx.bankHolder.findFirst({ where: { runnerId: runner.id, primary: true, account: { closedAt: null } }, include: { account: true } });
         if (!primary) return null;
@@ -869,11 +870,11 @@ export class BankService {
                 accountIds.push(r.account.id);
                 parts.push(`${r.account.name} (${eb(amount)})`);
             } else if (r.share) {
-                await this.creditCrew(tx, r.share, amount, { note: `${runner.handle}'s ${crew}`, runnerId: runner.id, byName: runner.handle, shareRunnerId: runner.id });
+                await this.creditCrew(tx, r.share, amount, { note: `${atHandle(runner)}'s ${crew}`, runnerId: runner.id, byName: atHandle(runner), shareRunnerId: runner.id });
                 crews.add(r.share.crewId);
                 parts.push(`${r.share.crew.name}: rent share (${eb(amount)})`);
             } else if (r.crew) {
-                const into = await this.creditCrewIncome(tx, r.crew.crewId, amount, { note: `${runner.handle}'s ${crew}`, runnerId: runner.id, byName: runner.handle });
+                const into = await this.creditCrewIncome(tx, r.crew.crewId, amount, { note: `${atHandle(runner)}'s ${crew}`, runnerId: runner.id, byName: atHandle(runner) });
                 crews.add(r.crew.crewId);
                 parts.push(`${r.crew.name} (${eb(amount)}${into.length > 1 ? `: ${into.map((p) => `${p.account.name} ${eb(p.amount)}`).join(', ')}` : into.length ? ` to ${into[0].account.name}` : ''})`);
             }

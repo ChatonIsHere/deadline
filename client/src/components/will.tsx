@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
+import { Select, type SelectOption } from '@/components/ui/select';
 import { api, useAction, useCrews, useRunners, useRunnerWill } from '@/lib/api';
 import { useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
@@ -63,8 +63,8 @@ function WillForm({ bank, will, onSaved }: { bank: RunnerBankView; will: WillVie
     // Player runners other than this one; each account of the crews they're in, and every other crew (its primary account); any already picked stay on the list
     const picked = new Map(will.bequests.map((b) => [heirKey(b.heir), b.heir]));
     const theirs = new Set(bank.crews.map((c) => c.crewId));
-    const options = [
-        ...runners.filter((r) => r.ownerId && r.status !== 'dead' && r.id !== bank.runner.id).map((r) => ({ value: `runner:${r.id}`, label: r.handle, hint: r.status === 'retired' ? 'retired' : r.owner?.name })),
+    const options: SelectOption[] = [
+        ...runners.filter((r) => r.ownerId && r.status !== 'dead' && r.id !== bank.runner.id).map((r) => ({ value: `runner:${r.id}`, label: r.handle, handle: r.slug, hint: r.status === 'retired' ? 'retired' : r.owner?.name })),
         ...bank.crews.flatMap((c) => c.accounts.map((a) => ({ value: `crew:${c.crewId}:${a.id}`, label: `${c.name} · ${a.name}`, hint: a.primary ? 'crew, main account' : 'crew account' }))),
         ...crews.filter((c) => !theirs.has(c.id)).map((c) => ({ value: `crew:${c.id}`, label: c.name, hint: 'crew' })),
     ];

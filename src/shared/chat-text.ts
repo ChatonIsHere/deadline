@@ -36,15 +36,16 @@ export const stickerUrl = (s: Pick<ChatSticker, 'id' | 'format'>, size = 160) =>
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * Typed text to stored form: "@Handle" for a character in the chat becomes a mention, and
- * ":name:" for one of the server's emoji becomes the emoji. Longer handles go first, so
+ * Typed text to stored form: "@Alias" or "@handle" for a character in the chat becomes a mention,
+ * and ":name:" for one of the server's emoji becomes the emoji. Longer names go first, so
  * "@Mr Hands" isn't taken for "@Mr". Emoji already written out are left alone.
+ * (`handle` here is the alias, `slug` the fixed handle.)
  */
-export function encodeText(text: string, members: { id: string; handle: string }[], emojis: ChatEmoji[] = []): string {
+export function encodeText(text: string, members: { id: string; handle: string; slug?: string }[], emojis: ChatEmoji[] = []): string {
     let out = text;
-    const byLength = [...members].filter((m) => m.handle).sort((a, b) => b.handle.length - a.handle.length);
-    for (const m of byLength) {
-        out = out.replace(new RegExp(`(^|[^\\w<])@${escape(m.handle)}(?![\\w])`, 'gi'), (_, before: string) => `${before}${mentionToken(m.id)}`);
+    const names = members.flatMap((m) => [m.handle, m.slug].filter((n): n is string => !!n).map((name) => ({ id: m.id, name })));
+    for (const m of names.sort((a, b) => b.name.length - a.name.length)) {
+        out = out.replace(new RegExp(`(^|[^\\w<])@${escape(m.name)}(?![\\w-])`, 'gi'), (_, before: string) => `${before}${mentionToken(m.id)}`);
     }
     if (emojis.length) {
         const byName = new Map(emojis.map((e) => [e.name.toLowerCase(), e]));

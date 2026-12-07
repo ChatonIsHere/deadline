@@ -57,7 +57,7 @@ export function PageNav({ label, items, className }: { label: string; items: Pag
 }
 
 /** Under the tabs, on every page but the main one: who or what it is (back to the main page), what this page is, and anything on the right. */
-export function PageHeader({ to, picture, label, mark, name, aside }: { to: string; picture: ReactNode; label: string; mark?: ReactNode; name: string; aside?: ReactNode }) {
+export function PageHeader({ to, picture, label, mark, name, handle, aside }: { to: string; picture: ReactNode; label: string; mark?: ReactNode; name: string; /** A runner's: @handle under the name */ handle?: string; aside?: ReactNode }) {
     return (
         <div className="flex flex-wrap items-end justify-between gap-4">
             <Link to={to} className="group flex w-fit items-center gap-3">
@@ -68,6 +68,7 @@ export function PageHeader({ to, picture, label, mark, name, aside }: { to: stri
                         {mark}
                     </p>
                     <h1 className="text-2xl text-primary group-hover:underline">{name}</h1>
+                    {handle && <p className="text-xs text-muted-foreground">@{handle}</p>}
                 </div>
             </Link>
             {aside}

@@ -1,10 +1,12 @@
 import { FREE_START } from '@shared/downtime';
 import { FIXER_ROLE, runnerInput, type RunnerInput, type RunnerView } from '@shared/schemas';
 import { MAX_ART } from '@shared/images';
+import { toSlug } from '@shared/slug';
 import { type FormEvent, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArtField } from '@/components/art';
-import { ConfirmButton, FieldError, Loading, Say } from '@/components/common';
+import { ConfirmButton, FieldError, Help, Loading, Say } from '@/components/common';
+import { HandleField, useHandleCheck } from '@/components/handle-field';
 import { LivingCard } from '@/components/living-card';
 import { MarkdownEditor } from '@/components/markdown';
 import { RetireControls } from '@/components/retire';
@@ -38,6 +40,9 @@ export function RunnerEdit() {
     return <RunnerForm key={runner?.id ?? 'new'} runner={runner} />;
 }
 
+/** The handle an alias makes, until one's typed: as a link would have it, cut to a handle's length. */
+const autoHandle = (alias: string) => toSlug(alias).slice(0, 24).replace(/-+$/, '');
+
 function RunnerForm({ runner }: { runner?: RunnerView }) {
     const me = useUser();
     const navigate = useNavigate();
@@ -49,6 +54,8 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
     const [error, setError] = useState('');
     const [form, setForm] = useDraft<RunnerInput>('runner', () => ({
         handle: runner?.handle ?? '',
+        // A new runner's handle: made from the alias until they type their own
+        slug: runner ? undefined : '',
         role: runner?.role ?? '',
         extraRoles: runner?.extraRoles ?? [],
         roleOrder: runner?.roles ?? [],
@@ -71,6 +78,9 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
     }));
     const set = (patch: Partial<RunnerInput>) => setForm((f) => ({ ...f, ...patch }));
     useUnsavedForm(form);
+    // The alias fills in the handle until the handle's been typed over
+    const setAlias = (handle: string) => setForm((f) => ({ ...f, handle, ...(!runner && (f.slug ?? '') === autoHandle(f.handle) && { slug: autoHandle(handle) }) }));
+    const slugProblem = useHandleCheck(form.slug ?? '');
 
     const save = useAction(
         (input: RunnerInput) => (runner ? api<RunnerView>(`/api/runners/${runner.id}`, 'PATCH', input) : api<RunnerView>('/api/runners', 'POST', input)),
@@ -85,6 +95,10 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
+        if (!runner && slugProblem) {
+            setError(`Handle: ${slugProblem}`);
+            return;
+        }
         // Living is changed on their downtime page now: send what's saved, never what this form started with
         const d = runner?.downtime;
         const result = runnerInput.safeParse(d ? { ...form, living: d.living, lifestyle: d.lifestyle, customLiving: d.customLiving, crewHomeId: d.crewHomeId } : form);
@@ -135,9 +149,21 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                         <div className={cn('grid items-start gap-4', !isFixer && 'md:grid-cols-2')}>
                             <div className='space-y-4'>
                                 <div>
-                                    <Label htmlFor='handle'>Handle</Label>
-                                    <Input id='handle' value={form.handle} onChange={(e) => set({ handle: e.target.value })} maxLength={40} />
+                                    <Label htmlFor='handle' help='the name everyone sees: on their profile, in chats and lists. one of a kind, and you can change it.'>
+                                        Alias
+                                    </Label>
+                                    <Input id='handle' value={form.handle} onChange={(e) => setAlias(e.target.value)} maxLength={40} />
                                 </div>
+                                {runner ? (
+                                    <div>
+                                        <p className='mb-1 flex items-center gap-2 font-display text-xs tracking-widest text-muted-foreground uppercase'>
+                                            Handle <Help>{`their link and @name. it was set once and can't be changed.`}</Help>
+                                        </p>
+                                        <p className='text-sm text-muted-foreground'>@{runner.slug}</p>
+                                    </div>
+                                ) : (
+                                    <HandleField value={form.slug ?? ''} onChange={(slug) => set({ slug })} problem={form.slug ? slugProblem : undefined} />
+                                )}
                                 <div>
                                     <Label htmlFor='tagline' help='one line, shown under their name.'>
                                         Tagline
@@ -156,10 +182,10 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                             <CardTitle help="shown on the Fixers tab. a player's fixer only counts once an admin gives them the fixer role in Discord.">Fixer profile</CardTitle>
                             {/* One a row, the longer ones in boxes that show all of it (one line each, so no line breaks) */}
                             <div>
-                                <Label htmlFor='alias' help='shows instead of their handle on the Fixers tab.'>
+                                <Label htmlFor='alias' help='shows instead of their alias on the Fixers tab.'>
                                     Fixer alias
                                 </Label>
-                                <Input id='alias' value={form.fixerAlias ?? ''} onChange={(e) => set({ fixerAlias: e.target.value })} maxLength={40} placeholder={form.handle || 'Their handle'} />
+                                <Input id='alias' value={form.fixerAlias ?? ''} onChange={(e) => set({ fixerAlias: e.target.value })} maxLength={40} placeholder={form.handle || 'Their alias'} />
                             </div>
                             <div>
                                 <Label htmlFor='office'>Office location</Label>

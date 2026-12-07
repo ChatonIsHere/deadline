@@ -1,3 +1,4 @@
+import { atHandle } from '../shared/slug';
 import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { zonesOf } from '../auth/zones';
 import { Cron } from '@nestjs/schedule';
@@ -239,7 +240,7 @@ export class LoansService {
             if (now.status !== 'active') throw new BadRequestException(this.gone(now));
             const owed = owedOf(now);
             if (input.amount > owed) throw new BadRequestException(`${loan.borrower.handle} owes ${eb(owed)}.`);
-            const who = { runnerId: loan.borrowerId, byName: loan.borrower.handle, byUserId: user.id };
+            const who = { runnerId: loan.borrowerId, byName: atHandle(loan.borrower), byUserId: user.id };
             await this.bank.debit(tx, from.id, input.amount, { kind: 'repayment', note: now.kind === 'plan' ? `Payment plan: ${now.note}` : `Paying back ${now.account.name}'s loan`, ...who });
             let to: string | null = null;
             if (!now.account.closedAt) {
@@ -288,7 +289,7 @@ export class LoansService {
             const paid = Math.min(transfer.amount, owed);
             // Into the loan's account, as a payment would have gone (a closed one's payments go to a holder's primary anyway)
             if (transfer.toAccountId !== now.accountId && !now.account.closedAt) {
-                const who = { runnerId: lender.id, byName: lender.handle, byUserId: user.id };
+                const who = { runnerId: lender.id, byName: atHandle(lender), byUserId: user.id };
                 await this.bank.debit(tx, transfer.toAccountId!, paid, { kind: 'repayment', note: `${loan.borrower.handle}'s payment, sent in a chat, to ${now.account.name}`, ...who });
                 await tx.bankEntry.create({ data: { accountId: now.accountId, amount: paid, kind: 'repayment', note: now.kind === 'plan' ? `${loan.borrower.handle}'s payment plan: ${now.note}` : `${loan.borrower.handle} paying back their loan`, ...who } });
             }
@@ -371,7 +372,7 @@ export class LoansService {
             const now = await tx.loan.findUniqueOrThrow({ where: { id: loan.id }, include: { account: true, borrower: true } });
             if (now.status !== 'offered') throw new BadRequestException(this.gone(now));
             if (from) {
-                const who = { runnerId: loan.borrowerId, byName: loan.borrower.handle, byUserId: user.id };
+                const who = { runnerId: loan.borrowerId, byName: atHandle(loan.borrower), byUserId: user.id };
                 await this.bank.debit(tx, from.id, loan.deposit, { kind: 'repayment', note: `Deposit: ${loan.note}`, ...who });
                 if (!now.account.closedAt) await tx.bankEntry.create({ data: { accountId: now.accountId, amount: loan.deposit, kind: 'repayment', note: `${loan.borrower.handle}'s deposit: ${loan.note}`, ...who } });
                 else if (!now.lenderRunnerId || !(await this.bank.depositPrimary(tx, now.lenderRunnerId, loan.deposit, { kind: 'repayment', note: `${loan.borrower.handle}'s deposit: ${loan.note}`, ...who })))
@@ -447,7 +448,7 @@ export class LoansService {
         const seller = loan.account.holders.find((h) => h.runnerId === sellerId)!.runner;
         const from = await this.bank.payingFrom(user, sellerId, accountId ?? loan.accountId, tx);
         if (!from) throw new BadRequestException('Pick which account it comes out of.');
-        const who = { runnerId: sellerId, byName: seller.handle, byUserId: user.id };
+        const who = { runnerId: sellerId, byName: atHandle(seller), byUserId: user.id };
         await this.bank.debit(tx, from.id, amount, { kind: 'repayment', note: `Deposit back to ${loan.borrower.handle}: ${loan.note}`, ...who });
         const banked = await this.bank.depositPrimary(tx, loan.borrowerId, amount, { kind: 'repayment', note: `Deposit back: ${loan.note}`, ...who });
         if (!banked) throw new BadRequestException(`${loan.borrower.handle} doesn't bank any more, so there's nowhere to send it.`);
@@ -526,8 +527,8 @@ export class LoansService {
         const loan = await tx.loan.findUniqueOrThrow({ where: { id: loanId }, include: { account: true, borrower: true } });
         if (!from.includes(loan.status as 'requested' | 'countered')) throw new BadRequestException(this.gone(loan));
         const lender = lenderRunnerId ? await tx.runner.findUnique({ where: { id: lenderRunnerId } }) : null;
-        await this.bank.debit(tx, loan.accountId, loan.amount, { kind: 'loan', note: `Loan to ${loan.borrower.handle}${loan.note ? `: ${loan.note}` : ''}`, runnerId: lender?.id ?? null, byName: lender?.handle ?? user.name ?? null, byUserId: user.id });
-        const banked = await this.bank.depositPrimary(tx, loan.borrowerId, loan.amount, { kind: 'loan', note: `Loan from ${loan.account.name}`, runnerId: loan.borrowerId, byName: lender?.handle ?? null, byUserId: user.id });
+        await this.bank.debit(tx, loan.accountId, loan.amount, { kind: 'loan', note: `Loan to ${atHandle(loan.borrower)}${loan.note ? `: ${loan.note}` : ''}`, runnerId: lender?.id ?? null, byName: (lender ? atHandle(lender) : null) ?? user.name ?? null, byUserId: user.id });
+        const banked = await this.bank.depositPrimary(tx, loan.borrowerId, loan.amount, { kind: 'loan', note: `Loan from ${loan.account.name}`, runnerId: loan.borrowerId, byName: (lender ? atHandle(lender) : null) ?? null, byUserId: user.id });
         if (!banked) throw new BadRequestException(`${loan.borrower.handle} needs a bank account to borrow.`);
         await this.begin(tx, loan, user, { lenderRunnerId });
     }

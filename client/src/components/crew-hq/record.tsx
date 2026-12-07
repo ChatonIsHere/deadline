@@ -432,7 +432,7 @@ function RentShares({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
                                         placeholder="Who"
                                         value={r.runnerId}
                                         onChange={(runnerId) => set(n, { runnerId })}
-                                        options={members.filter((m) => m.id === r.runnerId || !rows.some((o) => o.runnerId === m.id)).map((m) => ({ value: m.id, label: m.handle }))}
+                                        options={members.filter((m) => m.id === r.runnerId || !rows.some((o) => o.runnerId === m.id)).map((m) => ({ value: m.id, label: m.handle, handle: m.slug }))}
                                     />
                                     <Select className={cn('order-3 sm:order-2', r.mode === 'rest' && 'col-span-2 sm:col-span-1')} aria-label="How" value={r.mode} onChange={(mode) => set(n, { mode: mode as RentShareMode })} options={MODE_OPTIONS} />
                                     {r.mode === 'rest' ? (

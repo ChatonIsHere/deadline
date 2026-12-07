@@ -511,7 +511,7 @@ function PeopleDialog({ chat, open, onOpenChange }: { chat: ChatSummary; open: b
                     >
                         <div className="flex-1">
                             <Label htmlFor="chat-rename">Name</Label>
-                            <Input id="chat-rename" value={name} maxLength={MAX_CHAT_NAME} onChange={(e) => setName(e.target.value)} placeholder="No name: the handles" />
+                            <Input id="chat-rename" value={name} maxLength={MAX_CHAT_NAME} onChange={(e) => setName(e.target.value)} placeholder="No name: the aliases" />
                         </div>
                         <Button type="submit" variant="outline" disabled={(name.trim() || null) === chat.name}>
                             Save
@@ -551,8 +551,8 @@ function PeopleDialog({ chat, open, onOpenChange }: { chat: ChatSummary; open: b
                                 single
                                 value={adding ? [adding] : []}
                                 onChange={(keys) => setAdding(keys[0] ?? '')}
-                                placeholder="Start typing a handle"
-                                options={addable.map((r) => ({ key: r.id, label: r.handle, kind: r.isNpc ? 'npc' : 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> }))}
+                                placeholder="Start typing a name or @handle"
+                                options={addable.map((r) => ({ key: r.id, label: r.handle, handle: r.slug, kind: r.isNpc ? 'npc' : 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> }))}
                             />
                         </div>
                         <Button

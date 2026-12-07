@@ -18,6 +18,9 @@ import { forgetSavedData, quickBootNext, useOffline } from '@/lib/offline';
 import { useOutbox } from '@/lib/outbox';
 import { startPush } from '@/lib/push';
 import { cn } from '@/lib/utils';
+// Last: they reach into lib/api, which has to load in the order the rest of the imports give it
+import { CanonicalRunnerPath } from '@/components/canonical-path';
+import { HandlePrompt } from '@/components/handle-prompt';
 
 /** Signs out, and wipes what this device saved of the board for offline use. */
 export const logout = async () => {
@@ -177,6 +180,10 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
             <Rail channels={channels} />
             <ChatTab />
             <ChatFlyout />
+            {/* Runners from before handles were fixed: their handles, picked once */}
+            <HandlePrompt />
+            {/* An old runner or fixer link: the address swaps to their handle's */}
+            <CanonicalRunnerPath />
             {/* A new page: a refresh line rolls down the screen (motion.css) */}
             <div key={pathname} className="route-sweep" aria-hidden />
 

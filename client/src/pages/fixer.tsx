@@ -54,6 +54,7 @@ export function FixerPage() {
                     <div className="min-w-0 space-y-3">
                         <p className="text-xs tracking-widest text-muted-foreground">// FIXER</p>
                         <h1 className="text-3xl break-words text-primary">{fixer.fixerName}</h1>
+                        <p className="text-sm text-muted-foreground">@{fixer.slug}</p>
                         {fixer.tagline && <p className="italic">{fixer.tagline}</p>}
                         <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
                             <RatingLine rating={fixer.rating} />

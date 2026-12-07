@@ -532,7 +532,7 @@ export class ChatRelayService implements ChatRelay {
             .replace(/<\/([\w -]+):\d+>/g, '/$1');
         return encodeText(
             out,
-            chat.members.map((m) => ({ id: m.runnerId, handle: m.runner.handle })),
+            chat.members.map((m) => ({ id: m.runnerId, handle: m.runner.handle, slug: m.runner.slug })),
             this.expressions().emojis,
         );
     }

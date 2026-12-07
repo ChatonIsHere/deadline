@@ -255,10 +255,16 @@ model Runner {
   id                 String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The player. Empty for NPC fixers.
   ownerId            String?      @map("owner_id")
-  /// One of a kind in Night City, compared as links compare them (see slug)
+  /// Their alias: the name shown on their profile, in chats and lists. Can change. One of a kind,
+  /// compared as links compare them (aliasKey). (Called "handle" in code from before handles were fixed.)
   handle             String
-  /// The runner's link, made from the handle: /runners/vex
+  /// toSlug(handle): keeps aliases one of a kind ("Mr. B" and "Mr B" can't both exist), with fixer aliases (fixerSlug)
+  aliasKey           String?      @unique @map("alias_key")
+  /// Their handle: set once and never changed. Their link (/runners/vex, /fixers/vex), shown as @vex.
+  /// Lowercase letters, numbers, _ and - (HANDLE). (Called "slug" in code.)
   slug               String       @unique
+  /// When their player picked or confirmed the handle. Null: made before handles were fixed, so they're asked once
+  handleSetAt        DateTime?    @map("handle_set_at") @db.Timestamptz(3)
   role               String
   /// More roles (string[])
   extraRoles         Json         @default("[]") @map("extra_roles")
@@ -302,9 +308,10 @@ model Runner {
   willNote           String       @default("") @map("will_note")
   willReadAt         DateTime?    @map("will_read_at") @db.Timestamptz(3)
   // Fixer profile
-  /// The name they go by as a fixer, if not their handle. Shown on the fixer side only.
+  /// The name they go by as a fixer, if not their alias. Shown on the fixer side only.
   fixerAlias         String?      @map("fixer_alias")
-  /// The fixer profile's link, made from the alias: /fixers/mr-hands. Shares the handles' namespace.
+  /// toSlug(fixerAlias): keeps it one of a kind among aliases (aliasKey). Fixer pages are at the handle now
+  /// (/fixers/<slug>), but an old /fixers/<fixerSlug> link still finds them.
   fixerSlug          String?      @unique @map("fixer_slug")
   officeLocation     String?      @map("office_location")
   specialties        String?
@@ -320,6 +327,7 @@ model Runner {
 
   image           Image?              @relation("RunnerPicture", fields: [imageId], references: [id], onDelete: SetNull)
   photos          RunnerPhoto[]
+  oldSlugs        RunnerOldSlug[]
   /// Crew accommodation they've claimed (living is "crew")
   crewHomeId      String?             @map("crew_home_id") @db.Uuid
   crewHome        CrewHome?           @relation(fields: [crewHomeId], references: [id], onDelete: SetNull)
@@ -846,6 +854,17 @@ model GigReward {
   @@unique([gigId, runnerId])
   @@index([runnerId])
   @@map("gig_rewards")
+}
+
+/// A link a runner had before they confirmed a different handle: it still finds them.
+model RunnerOldSlug {
+  slug      String   @id
+  runnerId  String   @map("runner_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  runner    Runner   @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+
+  @@index([runnerId])
+  @@map("runner_old_slugs")
 }
 
 /// A picture in a runner's gallery. Any shape. Lowest position shows first.

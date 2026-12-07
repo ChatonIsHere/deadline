@@ -1,8 +1,10 @@
 import { FIXER_ROLE, runnerInput, type RunnerInput, type RunnerView } from '@shared/schemas';
+import { HANDLE_RULES, toSlug } from '@shared/slug';
 import { type FormEvent, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { ArtField } from '@/components/art';
-import { FieldError, Loading, Say } from '@/components/common';
+import { FieldError, Help, Loading, Say } from '@/components/common';
+import { HandleField, useHandleCheck } from '@/components/handle-field';
 import { PageHeader } from '@/components/page-nav';
 import { MarkdownEditor } from '@/components/markdown';
 import { RunnerAvatar } from '@/components/runner';
@@ -36,6 +38,8 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
     const [error, setError] = useState('');
     const [form, setForm] = useDraft<RunnerInput>('fixer', () => ({
         handle: fixer?.handle ?? '',
+        // A new one's handle: made from the alias until it's typed over
+        slug: fixer ? undefined : '',
         role: FIXER_ROLE,
         extraRoles: [],
         roleRanks: fixer?.ranks ?? {},
@@ -55,6 +59,9 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
     }));
     const set = (patch: Partial<RunnerInput>) => setForm((f) => ({ ...f, ...patch }));
     useUnsavedForm(form);
+    const auto = (alias: string) => toSlug(alias).slice(0, 24).replace(/-+$/, '');
+    const setAlias = (handle: string) => setForm((f) => ({ ...f, handle, ...(!fixer && (f.slug ?? '') === auto(f.handle) && { slug: auto(handle) }) }));
+    const slugProblem = useHandleCheck(form.slug ?? '');
 
     const save = useAction(
         (input: RunnerInput) => (fixer ? api<RunnerView>(`/api/runners/${fixer.id}`, 'PATCH', input) : api<RunnerView>('/api/runners', 'POST', input)),
@@ -64,6 +71,10 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
+        if (!fixer && slugProblem) {
+            setError(`Handle: ${slugProblem}`);
+            return;
+        }
         const result = runnerInput.safeParse(form);
         if (!result.success) {
             setError(firstIssue(result.error));
@@ -100,9 +111,21 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
                 <Card className="space-y-4">
                     <CardTitle help="an NPC fixer has no player. they show on the Fixers tab and can be picked for gigs.">NPC fixer</CardTitle>
                     <div>
-                        <Label htmlFor="handle">Name</Label>
-                        <Input id="handle" value={form.handle} onChange={(e) => set({ handle: e.target.value })} maxLength={40} />
+                        <Label htmlFor="handle" help="the name everyone sees. one of a kind, and it can change.">
+                            Alias
+                        </Label>
+                        <Input id="handle" value={form.handle} onChange={(e) => setAlias(e.target.value)} maxLength={40} />
                     </div>
+                    {fixer ? (
+                        <div>
+                            <p className="mb-1 flex items-center gap-2 font-display text-xs tracking-widest text-muted-foreground uppercase">
+                                Handle <Help>{`their link and @name. it was set once and can't be changed.`}</Help>
+                            </p>
+                            <p className="text-sm text-muted-foreground">@{fixer.slug}</p>
+                        </div>
+                    ) : (
+                        <HandleField value={form.slug ?? ''} onChange={(slug) => set({ slug })} problem={form.slug ? slugProblem : undefined} help={`their link and @name: deadline/fixers/<handle>. ${HANDLE_RULES}. it's set once and can never change.`} />
+                    )}
                     <div>
                         <Label htmlFor="tagline" help="one line, shown under their name.">Tagline</Label>
                         <Input id="tagline" value={form.tagline ?? ''} onChange={(e) => set({ tagline: e.target.value })} maxLength={120} />

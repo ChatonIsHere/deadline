@@ -1,7 +1,7 @@
-import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { MembersService } from '../discord/members.service';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
-import { cyberwareInstallInput, type CyberwareInstallInput, cyberwareRemoveInput, type CyberwareRemoveInput, DOWNTIME_MONTH, downtimeInput, type DowntimeInput, humanityChangeInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, hustleInput, type HustleInput, type HustleResult, fixerCutInput, type FixerCutInput, foundInput, ipSetInput, type IpSetInput, ipSpendInput, type IpSpendInput, type FoundInput, livingInput, type LivingInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
+import { cyberwareInstallInput, type CyberwareInstallInput, cyberwareRemoveInput, type CyberwareRemoveInput, DOWNTIME_MONTH, downtimeInput, type DowntimeInput, humanityChangeInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, hustleInput, type HustleInput, type HustleResult, fixerCutInput, type FixerCutInput, foundInput, ipSetInput, type IpSetInput, ipSpendInput, type IpSpendInput, type FoundInput, handleInput, type HandleInput, livingInput, type LivingInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
 import type { QuinnRoll } from '../shared/dice';
 import { ZodPipe } from '../zod.pipe';
 import { HqService } from '../crews/hq.service';
@@ -31,7 +31,27 @@ export class RunnersController {
         return this.runners.mine(user.id);
     }
 
-    /** By link (name or handle) or UUID. */
+    /** The signed in player's runners made before handles were fixed, whose handle they haven't picked or confirmed yet. */
+    @Get('runners/handles/unset')
+    unsetHandles(@CurrentUser() user: Me) {
+        return this.runners.unsetHandles(user.id);
+    }
+
+    /** Whether a handle is free, as it's typed. */
+    @Get('runners/handles/check')
+    checkHandle(@Query('slug') slug: string | undefined, @Query('except') except: string | undefined) {
+        if (typeof slug !== 'string' || slug.length > 100) throw new BadRequestException('Give a handle.');
+        if (except !== undefined && !/^[0-9a-f-]{36}$/i.test(except)) throw new BadRequestException('Bad runner.');
+        return this.runners.checkHandle(slug, except);
+    }
+
+    /** Picks or confirms the handle of a runner made before handles were fixed: once. */
+    @Put('runners/:id/handle')
+    setHandle(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(handleInput)) body: HandleInput) {
+        return this.runners.setHandle(user, id, body.slug);
+    }
+
+    /** By link (their handle, or one they had) or UUID. */
     @Get('runners/:id')
     async get(@CurrentUser() user: Me, @Param('id') ref: string) {
         const id = await this.runners.resolve(ref);

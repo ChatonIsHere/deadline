@@ -1,3 +1,4 @@
+import { atHandle } from '../shared/slug';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import type { Prisma } from '@prisma/client';
@@ -262,8 +263,8 @@ export class HqService {
                 if (!runner) throw new ForbiddenException(`Pay from an account one of your ${crew.ranks[0]} runners holds.`);
                 const name = holders[0].account.name;
                 await this.prisma.$transaction(async (tx) => {
-                    await this.bank.debit(tx, accountId, due, { kind: 'rent', note: `${crew.name} HQ rent, ${periodName(period)}`, runnerId: runner.id, byName: runner.handle, byUserId: user.id, crewId });
-                    await tx.crewRentPayment.create({ data: { crewId, period, amount: due, byUserId: user.id, byName: runner.handle } });
+                    await this.bank.debit(tx, accountId, due, { kind: 'rent', note: `${crew.name} HQ rent, ${periodName(period)}`, runnerId: runner.id, byName: atHandle(runner), byUserId: user.id, crewId });
+                    await tx.crewRentPayment.create({ data: { crewId, period, amount: due, byUserId: user.id, byName: atHandle(runner) } });
                 });
                 this.bank.tell(await this.holdersOf(accountId));
                 this.post(user, crewId, { icon: '🏠', title: `Rent paid: ${periodName(period)}`, fields: [{ name: 'Rent', value: eb(due) }, { name: 'From', value: `${runner.handle}'s ${name}` }], tab: 'bank' }, runner.id);
@@ -295,8 +296,8 @@ export class HqService {
         // No account picked: the crew as a whole, through its income split
         if (!input.crewAccountId) {
             const parts = await this.prisma.$transaction(async (tx) => {
-                if (account) await this.bank.debit(tx, account.id, input.amount, { kind: 'crewDonation', note: `Into ${crew.name}`, runnerId: runner.id, byName: runner.handle, byUserId: user.id, crewId });
-                return this.bank.creditCrewIncome(tx, crewId, input.amount, { runnerId: runner.id, byName: runner.handle, byUserId: user.id });
+                if (account) await this.bank.debit(tx, account.id, input.amount, { kind: 'crewDonation', note: `Into ${crew.name}`, runnerId: runner.id, byName: atHandle(runner), byUserId: user.id, crewId });
+                return this.bank.creditCrewIncome(tx, crewId, input.amount, { runnerId: runner.id, byName: atHandle(runner), byUserId: user.id });
             });
             await this.bank.tellCrews([crewId], account ? await this.holdersOf(account.id) : []);
             this.post(user, crewId, null, runner.id, { amount: input.amount, from: null, to: crew.name, note: partsLine(parts), balance: null });
@@ -305,8 +306,8 @@ export class HqService {
         const into = await this.bank.crewAccount(this.prisma, crewId, input.crewAccountId);
         const shareRunnerId = await this.into(user, crew, into, runner.id, !!input.crewAccountId, false);
         await this.prisma.$transaction(async (tx) => {
-            if (account) await this.bank.debit(tx, account.id, input.amount, { kind: 'crewDonation', note: `Into ${crew.name}'s ${into.name}`, runnerId: runner.id, byName: runner.handle, byUserId: user.id, crewId });
-            await this.bank.creditCrew(tx, into, input.amount, { runnerId: runner.id, byName: runner.handle, byUserId: user.id, shareRunnerId });
+            if (account) await this.bank.debit(tx, account.id, input.amount, { kind: 'crewDonation', note: `Into ${crew.name}'s ${into.name}`, runnerId: runner.id, byName: atHandle(runner), byUserId: user.id, crewId });
+            await this.bank.creditCrew(tx, into, input.amount, { runnerId: runner.id, byName: atHandle(runner), byUserId: user.id, shareRunnerId });
         });
         await this.bank.tellCrews([crewId], account ? await this.holdersOf(account.id) : []);
         const balance = await this.bank.crewBalance(into.id);
@@ -334,7 +335,7 @@ export class HqService {
             const note = to ? `${input.note} (to ${to.handle})` : input.note;
             if (!founder) await this.memberTake(tx, user, from, input.amount);
             const shareRunnerId = await this.outOfShare(tx, from, input.amount, founder ? (input.shareRunnerId ?? null) : null);
-            const left = await this.bank.debitCrew(tx, from, input.amount, { note, byUserId: user.id, byName: founder ? user.name : to!.handle, runnerId: founder ? null : to!.id, shareRunnerId });
+            const left = await this.bank.debitCrew(tx, from, input.amount, { note, byUserId: user.id, byName: founder ? user.name : atHandle(to!), runnerId: founder ? null : to!.id, shareRunnerId });
             const banked = to ? await this.bank.depositPrimary(tx, to.id, input.amount, { kind: 'crewWithdrawal', note: `From ${crew.name}'s ${from.name}: ${input.note}`, byName: user.name, byUserId: user.id, crewId }) : null;
             return { left, banked };
         });
@@ -361,8 +362,8 @@ export class HqService {
         // No account picked (sent to the crew, or contributed): the crew as a whole, through its income split
         if (!input.crewAccountId) {
             const parts = await this.prisma.$transaction(async (tx) => {
-                await this.bank.debit(tx, account.id, input.amount, { kind: 'crewDonation', note: `Into ${crew.name}${ref}`, runnerId: runner.id, byName: runner.handle, byUserId: user.id, crewId });
-                return this.bank.creditCrewIncome(tx, crewId, input.amount, { note: input.note || null, runnerId: runner.id, byName: runner.handle, byUserId: user.id });
+                await this.bank.debit(tx, account.id, input.amount, { kind: 'crewDonation', note: `Into ${crew.name}${ref}`, runnerId: runner.id, byName: atHandle(runner), byUserId: user.id, crewId });
+                return this.bank.creditCrewIncome(tx, crewId, input.amount, { note: input.note || null, runnerId: runner.id, byName: atHandle(runner), byUserId: user.id });
             });
             await this.bank.tellCrews([crewId], await this.holdersOf(account.id));
             const split = partsLine(parts);
@@ -372,8 +373,8 @@ export class HqService {
         const into = await this.bank.crewAccount(this.prisma, crewId, input.crewAccountId);
         const shareRunnerId = await this.into(user, crew, into, runner.id, !!input.crewAccountId, !!input.share);
         await this.prisma.$transaction(async (tx) => {
-            await this.bank.debit(tx, account.id, input.amount, { kind: 'crewDonation', note: `Into ${crew.name}'s ${into.name}${ref}`, runnerId: runner.id, byName: runner.handle, byUserId: user.id, crewId });
-            await this.bank.creditCrew(tx, into, input.amount, { note: input.note || null, runnerId: runner.id, byName: runner.handle, byUserId: user.id, shareRunnerId });
+            await this.bank.debit(tx, account.id, input.amount, { kind: 'crewDonation', note: `Into ${crew.name}'s ${into.name}${ref}`, runnerId: runner.id, byName: atHandle(runner), byUserId: user.id, crewId });
+            await this.bank.creditCrew(tx, into, input.amount, { note: input.note || null, runnerId: runner.id, byName: atHandle(runner), byUserId: user.id, shareRunnerId });
         });
         await this.bank.tellCrews([crewId], await this.holdersOf(account.id));
         const balance = await this.bank.crewBalance(into.id);
@@ -398,8 +399,8 @@ export class HqService {
         const left = await this.prisma.$transaction(async (tx) => {
             if (!founder) await this.memberTake(tx, user, from, input.amount);
             const shareRunnerId = await this.outOfShare(tx, from, input.amount, null);
-            const left = await this.bank.debitCrew(tx, from, input.amount, { note: `${input.note || 'Transfer'} (to ${runner.handle})`, runnerId: runner.id, byName: runner.handle, byUserId: user.id, shareRunnerId });
-            await tx.bankEntry.create({ data: { accountId: account.id, amount: input.amount, kind: 'crewWithdrawal', note: `From ${crew.name}'s ${from.name}${ref}`, runnerId: runner.id, byName: runner.handle, byUserId: user.id, crewId: crew.id } });
+            const left = await this.bank.debitCrew(tx, from, input.amount, { note: `${input.note || 'Transfer'} (to ${atHandle(runner)})`, runnerId: runner.id, byName: atHandle(runner), byUserId: user.id, shareRunnerId });
+            await tx.bankEntry.create({ data: { accountId: account.id, amount: input.amount, kind: 'crewWithdrawal', note: `From ${crew.name}'s ${from.name}${ref}`, runnerId: runner.id, byName: atHandle(runner), byUserId: user.id, crewId: crew.id } });
             return left;
         });
         await this.bank.tellCrews([crew.id], await this.holdersOf(account.id));

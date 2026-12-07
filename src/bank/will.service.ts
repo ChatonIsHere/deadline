@@ -1,3 +1,4 @@
+import { atHandle } from '../shared/slug';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, type Runner } from '@prisma/client';
 import { ChatsService } from '../chats/chats.service';
@@ -125,7 +126,7 @@ export class WillService {
             // Or, split by the crew's income split, where each part went
             const split: (string | null)[] = runner.bequests.map(() => null);
             const accounts = [...shared.map((h) => h.accountId), ...funds.map((f) => f.id)];
-            const who = { runnerId, byName: runner.handle, byUserId: by.id };
+            const who = { runnerId, byName: atHandle(runner), byUserId: by.id };
             for (const [i, b] of runner.bequests.entries()) {
                 await tx.willBequest.update({ where: { id: b.id }, data: { paid: paid[i] } });
                 if (!paid[i]) continue;

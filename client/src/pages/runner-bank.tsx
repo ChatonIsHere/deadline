@@ -234,7 +234,7 @@ function History({ bank, picked, onPick, className }: { bank: RunnerBankView; pi
     ];
     const whomOptions: SelectOption[] = [
         { value: '', label: 'Anyone, anything' },
-        ...bank.parties.runners.map((r) => ({ value: `runner:${r.id}`, label: r.handle, hint: 'runner' })),
+        ...bank.parties.runners.map((r) => ({ value: `runner:${r.id}`, label: r.handle, handle: r.slug, hint: 'runner' })),
         ...bank.parties.crews.map((c) => ({ value: `crew:${c.id}`, label: c.name, hint: 'crew' })),
         ...bank.parties.kinds.map((k) => ({ value: `kind:${k}`, label: KIND_LABEL[k], hint: 'kind' })),
     ];
@@ -663,7 +663,7 @@ function RequestMoneyDialog({ bank, open, onOpenChange }: { bank: RunnerBankView
     const options: Tag[] = [
         ...(people ?? [])
             .filter((r) => r.ownerId !== me.id && r.status === 'active')
-            .map((r) => ({ key: `runner:${r.id}`, label: r.handle, kind: r.isNpc ? 'fixer' : 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> })),
+            .map((r) => ({ key: `runner:${r.id}`, label: r.handle, handle: r.slug, kind: r.isNpc ? 'fixer' : 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> })),
         ...crews.map(([id, name]) => ({ key: `crew:${id}`, label: name, kind: 'crew' })),
     ];
     const who = options.find((o) => o.key === to[0]);
@@ -833,7 +833,7 @@ function Send({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountV
     const options: Tag[] = [
         ...(people ?? [])
             .filter((r) => r.ownerId !== me.id && r.status === 'active')
-            .map((r) => ({ key: `runner:${r.id}`, label: r.handle, kind: r.isNpc ? 'fixer' : 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> })),
+            .map((r) => ({ key: `runner:${r.id}`, label: r.handle, handle: r.slug, kind: r.isNpc ? 'fixer' : 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> })),
         ...(crews ?? []).map((c) => ({ key: `crew:${c.id}`, label: c.name, kind: 'crew' })),
     ];
     const who = options.find((o) => o.key === to[0]);
@@ -1185,7 +1185,7 @@ function Invite({ account, runnerId }: { account: BankAccountView; runnerId: str
     const [who, setWho] = useState('');
     const { data: others } = useChatCharacters('to');
     const taken = new Set([...account.holders, ...account.invited].map((r) => r.id));
-    const options = (others ?? []).filter((r) => !r.isNpc && !taken.has(r.id)).map((r) => ({ key: r.id, label: r.handle, kind: 'runner' }));
+    const options = (others ?? []).filter((r) => !r.isNpc && !taken.has(r.id)).map((r) => ({ key: r.id, label: r.handle, handle: r.slug, kind: 'runner' }));
     const save = useAction(
         () => api(`/api/bank/accounts/${account.id}/invite`, 'POST', { asRunnerId: runnerId, runnerId: who }),
         'asked. their player says yes or no.',

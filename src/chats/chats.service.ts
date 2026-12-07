@@ -1,3 +1,4 @@
+import { atHandle } from '../shared/slug';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, type Runner } from '@prisma/client';
 import { BankService, eb } from '../bank/bank.service';
@@ -144,7 +145,8 @@ export const toChatRunner = (r: Runner): ChatRunner => ({
     status: r.status,
     ownerId: r.ownerId,
     isNpc: isNpc(r),
-    fixerSlug: r.fixerSlug,
+    // Fixer pages are at the handle
+    fixerSlug: isNpc(r) ? r.slug : null,
 });
 
 /** `players`: names and pictures, for out-of-character messages (shown as the player). */
@@ -494,7 +496,7 @@ export class ChatsService {
             if (request && askOf) await tx.moneyRequest.create({ data: { chatMessageId: m.id, fromRunnerId: as.id, amount: request.amount, note: request.note, ...askOf } });
             if (transfer && to && this.bank) {
                 const t = await tx.bankTransfer.create({ data: { fromRunnerId: as.id, toRunnerId: to.id, amount: transfer.amount, note: transfer.note, fromAccountId: from?.id, chatMessageId: m.id, byUserId: user.id } });
-                const who = { runnerId: as.id, byName: as.handle, byUserId: user.id, transferId: t.id };
+                const who = { runnerId: as.id, byName: atHandle(as), byUserId: user.id, transferId: t.id };
                 if (from) await this.bank.debit(tx, from.id, transfer.amount, { kind: 'transferOut', note: `To ${to.handle}: ${transfer.note}`, ...who });
                 // NPC fixers' takings are only kept as the transfer, for admins to see on their profile
                 if (!isNpc(to)) banked = await this.bank.depositPrimary(tx, to.id, transfer.amount, { kind: 'transferIn', note: `From ${as.handle}: ${transfer.note}`, ...who });

@@ -1,3 +1,4 @@
+import { atHandle } from '../shared/slug';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { zonesOf } from '../auth/zones';
 import { Cron } from '@nestjs/schedule';
@@ -252,7 +253,7 @@ export class DowntimeService {
         if (!primary) return null;
         await this.bank.lockAccount(tx, primary.accountId);
         const paid = (await this.bank.balance(primary.accountId, tx)) >= due;
-        if (paid) await this.bank.debit(tx, primary.accountId, due, { kind: 'bills', note, runnerId: r.id, byName: r.handle });
+        if (paid) await this.bank.debit(tx, primary.accountId, due, { kind: 'bills', note, runnerId: r.id, byName: atHandle(r) });
         return { accountId: primary.accountId, account: primary.account.name, paid };
     }
 
@@ -268,7 +269,7 @@ export class DowntimeService {
             if (monthly.paidAt) throw new ConflictException(`${periodName(month)} is paid already.`);
             const account = await this.bank.payingFrom(user, runnerId, accountId, tx);
             if (!account) throw new BadRequestException('Pick which account it comes out of.');
-            await this.bank.debit(tx, account.id, monthly.rent, { kind: 'bills', note: billNote(month, monthly.first), runnerId, byName: runner.handle, byUserId: user.id });
+            await this.bank.debit(tx, account.id, monthly.rent, { kind: 'bills', note: billNote(month, monthly.first), runnerId, byName: atHandle(runner), byUserId: user.id });
             await tx.downtimeEntry.update({ where: { id: monthly.id }, data: { paidAccountId: account.id, paidAt: new Date(now) } });
             return account.id;
         });
@@ -455,7 +456,7 @@ export class DowntimeService {
             // Living costs already paid for it come back: to the account they came from while it's open, or the primary one
             let refunded: string | null = null;
             if (monthly.paidAccountId && monthly.rent) {
-                const entry = { kind: 'bills' as const, note: `${billNote(month)}, back for skipping`, runnerId, byName: runner.handle, byUserId: user.id };
+                const entry = { kind: 'bills' as const, note: `${billNote(month)}, back for skipping`, runnerId, byName: atHandle(runner), byUserId: user.id };
                 const from = await tx.bankAccount.findUnique({ where: { id: monthly.paidAccountId } });
                 if (from && !from.closedAt) {
                     await tx.bankEntry.create({ data: { accountId: from.id, amount: monthly.rent, ...entry } });
@@ -710,7 +711,7 @@ export class DowntimeService {
             const pay = entryRoll(entry.roll)?.pay;
             if (!pay) throw new BadRequestException('No pay to bank for that.');
             if (entry.bankedAt) throw new ConflictException('Already banked.');
-            const into = await this.bank.depositPrimary(tx, runnerId, pay, { kind: 'downtime', note: entry.note, runnerId, byName: entry.runner.handle, byUserId: user.id });
+            const into = await this.bank.depositPrimary(tx, runnerId, pay, { kind: 'downtime', note: entry.note, runnerId, byName: atHandle(entry.runner), byUserId: user.id });
             if (!into) throw new BadRequestException(`${entry.runner.handle} has no bank account to put it in.`);
             await tx.downtimeEntry.update({ where: { id: entry.id }, data: { bankedAt: new Date() } });
             return { account: into.name, amount: pay };

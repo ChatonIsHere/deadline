@@ -173,7 +173,7 @@ function NewCrew() {
     const mine = myQuery.data ?? [];
     const everyone = (everyoneQuery.data ?? []).filter((r) => r.status === 'active');
     const loading = me.isAdmin ? everyoneQuery.isPending : myQuery.isPending;
-    const choices = me.isAdmin ? everyone.map((r) => ({ value: String(r.id), label: r.handle, hint: r.owner?.name })) : mine.map((r) => ({ value: String(r.id), label: r.handle }));
+    const choices = me.isAdmin ? everyone.map((r) => ({ value: String(r.id), label: r.handle, handle: r.slug, hint: r.owner?.name })) : mine.map((r) => ({ value: String(r.id), label: r.handle }));
     const [name, setName] = useDraft('name', '');
     const [tagline, setTagline] = useDraft('tagline', '');
     const [picked, setPicked] = useState('');
@@ -204,7 +204,7 @@ function NewCrew() {
                         <Loading>pulling records...</Loading>
                     ) : me.isAdmin ? (
                         // Everyone's runners: found by name, three letters or more
-                        <TagInput id="crew-founder" value={runnerId ? [runnerId] : []} onChange={(keys) => setPicked(keys.at(-1) ?? '')} placeholder="Runner" options={everyone.map((r) => ({ key: String(r.id), label: r.handle, kind: r.owner?.name ?? '' }))} />
+                        <TagInput id="crew-founder" value={runnerId ? [runnerId] : []} onChange={(keys) => setPicked(keys.at(-1) ?? '')} placeholder="Runner" options={everyone.map((r) => ({ key: String(r.id), label: r.handle, handle: r.slug, kind: r.owner?.name ?? '' }))} />
                     ) : choices.length ? (
                         <Select id="crew-founder" value={runnerId} onChange={setPicked} placeholder="Which runner founds it?" options={choices} />
                     ) : (

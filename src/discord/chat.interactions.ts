@@ -99,7 +99,7 @@ class PayOptions {
 }
 
 class NewOptions {
-    @StringOption({ name: 'to', description: 'Who to message. Start typing a handle.', required: true, autocomplete: true })
+    @StringOption({ name: 'to', description: 'Who to message. Start typing an alias or handle.', required: true, autocomplete: true })
     to: string;
     @StringOption({ name: 'as', description: 'Which of your characters is speaking. Needed if you have more than one.', required: false, autocomplete: true })
     as?: string;
@@ -131,7 +131,7 @@ class OocOptions {
 }
 
 class AddOptions {
-    @StringOption({ name: 'who', description: 'Start typing a handle', required: true, autocomplete: true })
+    @StringOption({ name: 'who', description: 'Start typing an alias or handle', required: true, autocomplete: true })
     who: string;
 }
 

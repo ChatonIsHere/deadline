@@ -104,7 +104,7 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
  */
 export function RunnerPage({ runner, label, secret = true, aside, gap = 'gap-5', children }: { runner: RunnerView; label?: string; secret?: boolean; aside?: ReactNode; gap?: 'gap-5' | 'gap-6'; children: ReactNode }) {
     const header = label && (
-        <PageHeader to={`/runners/${runner.slug}`} picture={<RunnerAvatar runner={runner} large className="size-12 text-xl [--cut:6px]" />} label={label} mark={secret && <PrivateMark className="size-3" />} name={runner.handle} aside={aside} />
+        <PageHeader to={`/runners/${runner.slug}`} picture={<RunnerAvatar runner={runner} large className="size-12 text-xl [--cut:6px]" />} label={label} mark={secret && <PrivateMark className="size-3" />} name={runner.handle} handle={runner.slug} aside={aside} />
     );
     const body = (
         <div className={cn('flex flex-col', gap)}>

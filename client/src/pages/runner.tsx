@@ -78,6 +78,7 @@ export function RunnerPage() {
                                     {gone && <span className={runner.status === 'dead' ? 'text-destructive' : undefined}>{runner.status === 'dead' ? ' · FLATLINED' : ' · RETIRED'}</span>}
                                 </p>
                                 <h1 className={cn('text-3xl break-words', gone ? 'text-muted-foreground' : 'text-primary')}>{runner.handle}</h1>
+                                <p className="text-sm text-muted-foreground">@{runner.slug}</p>
                                 {runner.tagline && <p className="text-accent italic">{runner.tagline}</p>}
                                 <Roles runner={runner} />
                                 <div className="hidden space-y-3 sm:block">{details}</div>

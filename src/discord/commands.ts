@@ -29,12 +29,12 @@ class GigOptions {
 }
 
 class RunnerOptions {
-    @StringOption({ name: 'handle', description: 'Start typing a handle. Leave it out to see your own.', required: false, autocomplete: true })
+    @StringOption({ name: 'handle', description: 'Start typing an alias or handle. Leave it out to see your own.', required: false, autocomplete: true })
     handle?: string;
 }
 
 class FixerOptions {
-    @StringOption({ name: 'handle', description: "Start typing a fixer's handle", required: true, autocomplete: true })
+    @StringOption({ name: 'handle', description: "Start typing a fixer's alias or handle", required: true, autocomplete: true })
     handle: string;
 }
 
@@ -44,7 +44,10 @@ class CrewOptions {
 }
 
 class NewRunnerOptions {
-    @StringOption({ name: 'handle', description: "Your runner's handle", required: true, max_length: 40 })
+    @StringOption({ name: 'alias', description: "Your runner's name, as shown. You can change it later", required: true, max_length: 40 })
+    alias: string;
+
+    @StringOption({ name: 'handle', description: 'Their link and @name, set once: lowercase letters, numbers, _ and -', required: true, min_length: 2, max_length: 24 })
     handle: string;
 
     @StringOption({ name: 'role', description: 'Main role. Add extra roles and a picture on the web.', required: true, autocomplete: true })
@@ -88,7 +91,7 @@ class Suggestions extends AutocompleteInterceptor {
                 break;
             case 'runner':
             case 'fixer':
-                choices = (await this.runners.search(typed, interaction.commandName === 'fixer')).map((r) => ({ name: short(`${r.handle} (${r.role})`), value: r.id }));
+                choices = (await this.runners.search(typed, interaction.commandName === 'fixer')).map((r) => ({ name: short(`${r.handle} (@${r.slug} · ${r.role})`), value: r.id }));
                 break;
             case 'crew':
                 choices = (await this.crews.list()).filter((c) => fits(c.name, typed)).map((c) => ({ name: short(c.name), value: c.id }));
@@ -189,12 +192,13 @@ export class Commands {
 
     @UseInterceptors(Suggestions)
     @SlashCommand({ name: 'newrunner', description: 'Make a runner. Add a picture and more on the web.' })
-    async newRunner(@Context() [interaction]: SlashCommandContext, @Options() { handle, role }: NewRunnerOptions) {
+    async newRunner(@Context() [interaction]: SlashCommandContext, @Options() { alias, handle, role }: NewRunnerOptions) {
         const me = await this.members.me(interaction.user.id);
         if (!me || !canLogIn(me)) return this.oops(interaction, 'you need a role on the server to make a runner.');
         try {
             const runner = await this.runners.create(me, {
-                handle,
+                handle: alias,
+                slug: handle.trim().toLowerCase(),
                 role: role.trim(),
                 extraRoles: [],
                 roleRanks: {},
@@ -261,7 +265,9 @@ export class Commands {
     /** A suggested ID, or a typed handle. */
     private async resolve(typed: string, fixersOnly: boolean): Promise<string | undefined> {
         if (isUuid(typed)) return typed;
-        return (await this.runners.search(typed, fixersOnly)).find((r) => r.handle.toLowerCase() === typed.trim().toLowerCase())?.id;
+        // Their alias, or their handle (with or without the @)
+        const name = typed.trim().toLowerCase();
+        return (await this.runners.search(name.replace(/^@/, ''), fixersOnly)).find((r) => r.handle.toLowerCase() === name || r.slug === name.replace(/^@/, ''))?.id;
     }
 
     private async card(viewer: Me, id: string, side: 'runner' | 'fixer' = 'runner') {

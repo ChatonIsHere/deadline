@@ -187,7 +187,7 @@ export function AssignRunner({ gig }: { gig: GigView }) {
 
     return (
         <div className="mt-4 flex items-center gap-2">
-            <Select value={runnerId} onChange={setRunnerId} placeholder="Add a runner..." options={options.map((r) => ({ value: String(r.id), label: r.handle, hint: r.owner?.name }))} />
+            <Select value={runnerId} onChange={setRunnerId} placeholder="Add a runner..." options={options.map((r) => ({ value: String(r.id), label: r.handle, handle: r.slug, hint: r.owner?.name }))} />
             <Button size="icon" title="Add" disabled={!runnerId || assign.isPending} onClick={() => assign.mutate()}>
                 <UserPlus />
             </Button>

@@ -23,6 +23,8 @@ export interface Suggestion {
     hint?: string;
     image?: { src: string; round?: boolean } | null;
     runner?: ChatRunner;
+    /** A runner's handle: shown as @handle, and found by it */
+    handle?: string;
     /** What replaces the trigger and what's been typed after it */
     insert: string;
 }
@@ -49,9 +51,14 @@ const rank = (label: string, query: string) => {
     return l.includes(q) ? 2 : -1;
 };
 
-const best = <T extends { label: string }>(items: T[], query: string) =>
+// By name, or by handle when that's closer (an @ typed before it is the trigger, so it's already gone)
+const best = <T extends { label: string; handle?: string }>(items: T[], query: string) =>
     items
-        .map((item) => ({ item, r: rank(item.label, query) }))
+        .map((item) => {
+            const byName = rank(item.label, query);
+            const byHandle = item.handle ? rank(item.handle, query) : -1;
+            return { item, r: byName < 0 ? byHandle : byHandle < 0 ? byName : Math.min(byName, byHandle) };
+        })
         .filter((x) => x.r >= 0)
         .sort((a, b) => a.r - b.r || a.item.label.localeCompare(b.item.label))
         .slice(0, MAX_SUGGESTIONS)
@@ -75,7 +82,7 @@ export function useSuggestions(text: string, caret: number, members: ChatRunner[
         if (!at || at.start === dismissed || at.query.length < MIN_SEARCH) return [];
         if (at.trigger === '@') {
             return best(
-                members.map((m) => ({ key: m.id, label: m.handle, hint: m.isNpc ? 'NPC' : undefined, runner: m, insert: `@${m.handle} ` })),
+                members.map((m) => ({ key: m.id, label: m.handle, handle: m.slug, hint: m.isNpc ? 'NPC' : undefined, runner: m, insert: `@${m.handle} ` })),
                 at.query,
             );
         }
@@ -87,7 +94,7 @@ export function useSuggestions(text: string, caret: number, members: ChatRunner[
         }
         const origin = window.location.origin;
         const links: Suggestion[] = [
-            ...(runners ?? []).map((r) => ({ key: `r${r.id}`, label: r.handle, hint: 'Runner', image: r.imageId ? { src: artPreviewUrl(r.imageId) } : null, insert: `${origin}/runners/${r.slug} ` })),
+            ...(runners ?? []).map((r) => ({ key: `r${r.id}`, label: r.handle, handle: r.slug, hint: 'Runner', image: r.imageId ? { src: artPreviewUrl(r.imageId) } : null, insert: `${origin}/runners/${r.slug} ` })),
             ...(fixers ?? [])
                 .filter((f) => !f.ownerId || f.fixerName !== f.handle)
                 .map((f) => ({ key: `f${f.id}`, label: f.fixerName, hint: 'Fixer', image: f.imageId ? { src: artPreviewUrl(f.imageId) } : null, insert: `${origin}/fixers/${f.fixerSlug} ` })),
@@ -125,7 +132,10 @@ export function SuggestionList({ items, active, onPick, onHover }: { items: Sugg
                     ) : (
                         <span className="size-6 shrink-0" />
                     )}
-                    <span className="min-w-0 flex-1 truncate">{s.label}</span>
+                    <span className="min-w-0 flex-1 truncate">
+                        {s.label}
+                        {s.handle && <span className="ml-1.5 text-xs text-muted-foreground group-aria-selected:text-primary-foreground/70">@{s.handle}</span>}
+                    </span>
                     {s.hint && <span className="text-xs tracking-wider text-muted-foreground uppercase group-aria-selected:text-primary-foreground/70">{s.hint}</span>}
                 </li>
             ))}

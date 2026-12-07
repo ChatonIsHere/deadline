@@ -219,7 +219,7 @@ describe('HqService', () => {
             await assert.rejects(hq.donate(person('c'), crewId, { runnerId: ids.Bix, amount: 100 }), /members put money in its accounts/);
             await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 400 }, NOV);
             let view = await hq.donate(a, crewId, { runnerId: ids.Ace, amount: 100 }, NOV);
-            assert.deepEqual([view.fund.balance, view.fund.entries.map((e) => [e.amount, e.by])], [500, [[100, 'Ace'], [400, 'Bix']]]);
+            assert.deepEqual([view.fund.balance, view.fund.entries.map((e) => [e.amount, e.by])], [500, [[100, '@ace'], [400, '@bix']]]);
             await assert.rejects(hq.payRent(a, crewId, { fromFund: true }, NOV), /crew fund has 500eb. The rent is 600eb/i);
             await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 200 }, NOV);
             await assert.rejects(hq.payRent(b, crewId, { fromFund: true }, NOV));
@@ -301,7 +301,7 @@ describe('HqService', () => {
             await hq.patchAccount(a, crewId, fund.id, { memberLimit: 300 });
             await assert.rejects(hq.withdraw(b, crewId, { amount: 50, note: 'Ammo', toRunnerId: ids.Ace }), /their own runners/);
             let view = await hq.withdraw(b, crewId, { amount: 200, note: 'Ammo', toRunnerId: ids.Bix });
-            assert.deepEqual([view.accounts[0].balance, view.accounts[0].memberLeft, view.fund.entries[0].by], [800, 100, 'Bix']);
+            assert.deepEqual([view.accounts[0].balance, view.accounts[0].memberLeft, view.fund.entries[0].by], [800, 100, '@bix']);
             await assert.rejects(hq.withdraw(b, crewId, { amount: 150, note: 'Ammo', toRunnerId: ids.Bix }), /You can take out 100eb more this week/);
             await hq.withdraw(b, crewId, { amount: 100, note: 'Ammo', toRunnerId: ids.Bix });
             await assert.rejects(hq.withdraw(b, crewId, { amount: 1, note: 'Ammo', toRunnerId: ids.Bix }), /taken out this week's 300eb from Crew fund/);

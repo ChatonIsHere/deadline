@@ -11,6 +11,7 @@ import { GigsService } from '../gigs/gigs.service';
 import type { LibraryService } from '../library/library.service';
 import type { SettingsService } from '../settings/settings.service';
 import { CORE_ROLES, type Me, type RunnerInput, runnerInput } from '../shared/schemas';
+import { toSlug } from '../shared/slug';
 import { DowntimeService } from './downtime.service';
 import { RunnersService } from './runners.service';
 
@@ -32,6 +33,7 @@ const posts = { sync: async () => ({ threadId: 'thread', overflowIds: [] }), ask
 
 const input = (patch: Partial<RunnerInput> = {}): RunnerInput => ({
     handle: 'Vex',
+    slug: toSlug(patch.handle ?? 'Vex'),
     role: 'Netrunner',
     extraRoles: [],
     roleRanks: {},
@@ -262,37 +264,63 @@ describe('RunnersService', () => {
         });
     });
 
-    it('keeps handles one of a kind, as links compare them', async () => {
-        await runners.create(players[1], input({ handle: 'Mr. B' }));
-        await assert.rejects(runners.create(admin, input({ ownerId: 'b', handle: 'mr b' })), /taken/);
-        await assert.rejects(runners.create(admin, input({ ownerId: 'b', handle: '2077' })), /can't be used/);
-        // One letter is fine
-        assert.equal((await runners.create(admin, input({ ownerId: 'b', handle: 'V' }))).slug, 'v');
+    it('keeps aliases one of a kind, as links compare them', async () => {
+        await runners.create(players[1], input({ handle: 'Mr. B', slug: 'mrb' }));
+        await assert.rejects(runners.create(admin, input({ ownerId: 'b', handle: 'mr b', slug: 'other' })), /alias is taken/);
+        await assert.rejects(runners.create(admin, input({ ownerId: 'b', handle: '2077', slug: 'other' })), /can't be used/);
+        // One letter is fine for an alias
+        assert.equal((await runners.create(admin, input({ ownerId: 'b', handle: 'V', slug: 'vee' }))).handle, 'V');
     });
 
-    it('gives a fixer alias its own link, one of a kind with the handles', async () => {
+    it('keeps fixer aliases one of a kind with the aliases, and puts the fixer page at the handle', async () => {
         const vex = await runners.create(players[1], input({ handle: 'Vex', fixerAlias: 'Mr. Hands' }));
         assert.equal(vex.fixerName, 'Mr. Hands');
-        assert.equal(vex.fixerSlug, 'mr-hands');
+        assert.equal(vex.fixerSlug, 'vex');
+        // The link from before still finds them
         assert.equal(await runners.resolve('mr-hands'), vex.id);
-        await assert.rejects(runners.create(admin, input({ ownerId: 'b', handle: 'Mr Hands' })), /taken/);
+        await assert.rejects(runners.create(admin, input({ ownerId: 'b', handle: 'Mr Hands', slug: 'hands' })), /taken/);
         await assert.rejects(runners.create(admin, input({ ownerId: 'b', handle: 'Kit', fixerAlias: 'vex' })), /taken/);
-        // The same as their own handle is no alias
+        // The same as their own alias is no fixer alias
         const same = await runners.update(players[1], vex.id, input({ handle: 'Vex', fixerAlias: 'VEX' }));
         assert.equal(same.fixerAlias, null);
         assert.equal(same.fixerSlug, 'vex');
     });
 
-    it('finds runners by handle or UUID, and moves the link on a rename', async () => {
-        const vex = await runners.create(players[1], input({ handle: 'Vex' }));
+    it('picks the handle once, when the runner is made, and keeps it through a new alias', async () => {
+        const vex = await runners.create(players[1], input({ handle: 'Vex', slug: 'vex' }));
+        assert.equal(vex.slug, 'vex');
         assert.equal(await runners.resolve('vex'), vex.id);
         assert.equal(await runners.resolve('VEX'), vex.id);
         assert.equal(await runners.resolve(vex.id), vex.id);
-        const renamed = await runners.update(players[1], vex.id, input({ handle: 'Vex Prime' }));
-        assert.equal(renamed.slug, 'vex-prime');
-        assert.equal(await runners.resolve('vex-prime'), vex.id);
-        // Saving without a rename keeps the handle and link it already has
-        assert.equal((await runners.update(players[1], vex.id, input({ handle: 'Vex Prime' }))).slug, 'vex-prime');
+        const renamed = await runners.update(players[1], vex.id, input({ handle: 'Vex Prime', slug: 'vex-prime' }));
+        assert.equal(renamed.handle, 'Vex Prime');
+        assert.equal(renamed.slug, 'vex');
+        await assert.rejects(runners.create(admin, input({ ownerId: 'b', handle: 'Kit', slug: 'vex' })), /taken/);
+        await assert.rejects(runners.create(admin, input({ ownerId: 'b', handle: 'Kit', slug: 'k' })), /a handle is/);
+        await assert.rejects(runners.create(admin, input({ ownerId: 'b', handle: 'Kit', slug: 'new' })), /already uses/);
+        await assert.rejects(runners.create(admin, input({ ownerId: 'b', handle: 'Kit', slug: undefined })), /Pick a handle/);
+        assert.deepEqual(await runners.unsetHandles('a'), []);
+    });
+
+    it('asks once for the handle of a runner made before handles were fixed', async () => {
+        const vex = await runners.create(players[1], input({ handle: 'Vex', slug: 'vex' }));
+        await prisma.runner.update({ where: { id: vex.id }, data: { handleSetAt: null } });
+        assert.deepEqual((await runners.unsetHandles('a')).map((r) => r.slug), ['vex']);
+        assert.deepEqual(await runners.unsetHandles('b'), []);
+        assert.deepEqual(await runners.checkHandle('vex', vex.id), { free: true, reason: null });
+        await assert.rejects(runners.setHandle(players[2], vex.id, 'nope'), /Forbidden/);
+        const set = await runners.setHandle(players[1], vex.id, 'vex-v');
+        assert.equal(set.slug, 'vex-v');
+        // The old link still finds them, and nobody else can take it
+        assert.equal(await runners.resolve('vex'), vex.id);
+        assert.equal((await runners.checkHandle('vex')).free, false);
+        assert.deepEqual(await runners.unsetHandles('a'), []);
+        await assert.rejects(runners.setHandle(players[1], vex.id, 'vex-w'), /can't change/);
+        // Keeping today's link is a pick too
+        const kit = await runners.create(players[1], input({ handle: 'Kit', slug: 'kit' }));
+        await prisma.runner.update({ where: { id: kit.id }, data: { handleSetAt: null } });
+        assert.equal((await runners.setHandle(players[1], kit.id, 'kit')).slug, 'kit');
+        assert.equal(await prisma.runnerOldSlug.count({ where: { runnerId: kit.id } }), 0);
     });
 
     it("won't let players make runners for someone else", async () => {

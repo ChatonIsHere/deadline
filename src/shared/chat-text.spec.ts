@@ -18,6 +18,11 @@ describe('encodeText', () => {
         assert.equal(encodeText('@mr hands, meet @Mr and @rook.', members), `${mentionToken(HANDS)}, meet ${mentionToken(MR)} and ${mentionToken(ROOK)}.`);
     });
 
+    it('turns "@handle" into a mention too', () => {
+        assert.equal(encodeText('ask @mr-hands or @rook', [{ id: HANDS, handle: 'Mr Hands', slug: 'mr-hands' }, { id: ROOK, handle: 'Rook', slug: 'rk' }]), `ask ${mentionToken(HANDS)} or ${mentionToken(ROOK)}`);
+        assert.equal(encodeText('@rk-2 is someone else', [{ id: ROOK, handle: 'Rook', slug: 'rk' }]), '@rk-2 is someone else');
+    });
+
     it('leaves longer words and email addresses alone', () => {
         assert.equal(encodeText('@Rookie mail me at x@Rook', members), '@Rookie mail me at x@Rook');
     });

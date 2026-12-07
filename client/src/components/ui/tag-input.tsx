@@ -12,18 +12,21 @@ export interface Tag {
     /** Shown on the right in the list and on the chip, e.g. "crew" */
     kind: string;
     icon?: ReactNode;
+    /** A runner's handle: shown as @handle after the name in the list, and found by it too */
+    handle?: string;
 }
 
 const MAX_SHOWN = 8;
 /** Nothing is listed until this much is typed */
 export const MIN_SEARCH = 3;
 
-/** Matches what's typed against labels and kinds. Labels starting with it come first. */
+/** Matches what's typed against labels, handles (with or without the @) and kinds. Labels or handles starting with it come first. */
 function match(options: Tag[], typed: string): Tag[] {
     const q = typed.trim().toLowerCase();
     if (q.length < MIN_SEARCH) return [];
-    const hits = options.filter((o) => o.label.toLowerCase().includes(q) || o.kind.toLowerCase().startsWith(q));
-    const starts = (o: Tag) => (o.label.toLowerCase().startsWith(q) ? 0 : 1);
+    const h = q.replace(/^@/, '');
+    const hits = options.filter((o) => o.label.toLowerCase().includes(q) || (!!h && !!o.handle?.includes(h)) || o.kind.toLowerCase().startsWith(q));
+    const starts = (o: Tag) => (o.label.toLowerCase().startsWith(q) || (!!h && !!o.handle?.startsWith(h)) ? 0 : 1);
     return hits.sort((a, b) => starts(a) - starts(b)).slice(0, MAX_SHOWN);
 }
 
@@ -142,6 +145,7 @@ export function TagInput({ id, options, value, onChange, placeholder, single }: 
                             >
                                 {t.icon}
                                 <span className="truncate">{t.label}</span>
+                                {t.handle && <span className="truncate text-xs text-muted-foreground group-aria-selected:text-primary-foreground/70">@{t.handle}</span>}
                                 <span className="ml-auto text-xs tracking-wider text-muted-foreground uppercase group-aria-selected:text-primary-foreground/70">{t.kind}</span>
                             </li>
                         ))}

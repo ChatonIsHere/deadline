@@ -8,6 +8,8 @@ export interface SelectOption {
     label: string;
     /** Shown on the right, muted. */
     hint?: string;
+    /** A runner's handle: @handle after the name, muted and as typed */
+    handle?: string;
     /** A second line under the label, muted: the dropdown widens past the field for it. */
     detail?: string;
     /** A colour swatch, e.g. a Discord role colour. */
@@ -72,6 +74,7 @@ export function Select({
                                     ) : (
                                         <S.ItemText>{o.label}</S.ItemText>
                                     )}
+                                    {o.handle && <span className="truncate text-xs text-muted-foreground group-data-highlighted:text-primary-foreground/70">@{o.handle}</span>}
                                     {o.hint && <span className="ml-auto text-xs tracking-wider text-muted-foreground uppercase group-data-highlighted:text-primary-foreground/70">{o.hint}</span>}
                                 </S.Item>
                             ))}

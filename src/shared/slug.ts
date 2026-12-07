@@ -6,6 +6,13 @@
 /** What a handle or name's link has to look like: has a letter, 1 to 40 long. */
 export const SLUG = /^(?=.*[a-z])[a-z0-9_-]{1,40}$/;
 
+/**
+ * A runner's handle: their fixed link and @name. Lowercase letters, numbers, _ and -, 2 to 24 long,
+ * with a letter in it. Set once (see Runner.slug); the name shown is their alias.
+ */
+export const HANDLE = /^(?=.*[a-z])[a-z0-9_-]{2,24}$/;
+export const HANDLE_RULES = 'lowercase letters, numbers, _ and -, 2 to 24 long, with a letter in it';
+
 /** Words the routes already use (/runners/new, /api/runners/mine, /api/crews/invites). */
 export const RESERVED_SLUGS = ['new', 'mine', 'invites', 'edit'];
 export const isFreeSlugWord = (slug: string) => SLUG.test(slug) && !RESERVED_SLUGS.includes(slug);
@@ -31,3 +38,6 @@ export const gigRefPrefix = (ref: string) => /^([0-9a-f]{8})(?:-|$)/i.exec(ref)?
 
 /** A news article's link, like a gig's: "9c1e0b7a-cyberpsycho-on-the-loose". Matched on the UUID start (gigRefPrefix). */
 export const newsRef = (article: { id: string; headline: string }) => gigRef({ id: article.id, name: article.headline });
+
+/** A runner as bank records and pickers name them: their handle, which never changes ("@vex"). */
+export const atHandle = (r: { slug: string }) => `@${r.slug}`;
