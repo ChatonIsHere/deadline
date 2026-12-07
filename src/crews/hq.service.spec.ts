@@ -162,7 +162,7 @@ describe('HqService', () => {
         it('comes from the place, one category cheaper with Rent Reduction, and is marked paid each month', async () => {
             await giveIp(200);
             await assert.rejects(hq.buy(a, crewId, 'rent-reduction', { level: 0 }), /needs an HQ with rent/);
-            let view = await hq.details(a, crewId, { name: 'The Den', location: 'Watson', description: '', living: 'low-2', customRent: null, customBeds: null, imageId: null }, OCT);
+            let view = await hq.details(a, crewId, { name: 'The Den', location: 'Watson', description: '', living: 'low-2', customRent: null, customBeds: null, customParking: null, imageId: null }, OCT);
             assert.deepEqual([view.rent, view.beds, view.rentPaid, view.rentFrom], [{ base: 1500, due: 1500, discount: 0 }, 2, true, '2026-11']);
             assert.equal((await hq.view(a, crewId, NOV)).rentPaid, false);
             assert.equal((await at(NOV, () => crews.get(crewId))).rentOverdue, true);
@@ -183,7 +183,7 @@ describe('HqService', () => {
         });
 
         it('starts the month after the HQ is given rent, and over again if it is cleared and set again', async () => {
-            const den = { name: 'The Den', location: '', description: '', living: 'custom' as const, customRent: 600, customBeds: 2, imageId: null };
+            const den = { name: 'The Den', location: '', description: '', living: 'custom' as const, customRent: 600, customBeds: 2, customParking: null, imageId: null };
             let view = await hq.details(a, crewId, den, NOV);
             assert.deepEqual([view.rentPaid, view.rentFrom], [true, '2026-12']);
             assert.equal((await at(NOV, () => crews.get(crewId))).rentOverdue, false);
@@ -200,7 +200,7 @@ describe('HqService', () => {
         });
 
         it('reminds founders once at the turn of the Night City month, unless it is paid', async () => {
-            await hq.details(a, crewId, { name: '', location: '', description: '', living: 'custom', customRent: 600, customBeds: 2, imageId: null }, NOV);
+            await hq.details(a, crewId, { name: '', location: '', description: '', living: 'custom', customRent: 600, customBeds: 2, customParking: null, imageId: null }, NOV);
             await hq.remind(NOV);
             assert.equal(dms.length, 0);
             await hq.remind(DEC);
@@ -211,7 +211,7 @@ describe('HqService', () => {
 
     describe('crew fund', () => {
         const JAN = new Date('2027-01-01T20:05:00Z').getTime();
-        const rent600 = { name: '', location: '', description: '', living: 'custom' as const, customRent: 600, customBeds: 2, imageId: null };
+        const rent600 = { name: '', location: '', description: '', living: 'custom' as const, customRent: 600, customBeds: 2, customParking: null, imageId: null };
 
         it('takes money from any member, as their runner, and pays rent from it when a founder asks', async () => {
             await hq.details(a, crewId, rent600, OCT);

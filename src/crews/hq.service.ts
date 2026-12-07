@@ -16,6 +16,7 @@ import { DowntimeService } from '../runners/downtime.service';
 import { CUSTOM_LIVING, LIVING, nextPeriod, periodAt, periodName, rentStarted } from '../shared/downtime';
 import {
     baseBeds,
+    baseParking,
     bedsEntered,
     canUseImprovement,
     canUseUpgrade,
@@ -112,6 +113,7 @@ export class HqService {
             hqLiving: input.living,
             hqRent: custom ? (input.customRent ?? 0) : null,
             hqBeds: bedsEntered(input.living) ? input.customBeds : null,
+            hqParking: bedsEntered(input.living) ? input.customParking : null,
             hqImageId: input.imageId,
         };
         // Rent starts being asked for next month, not the moment it's set: from the month after
@@ -711,7 +713,7 @@ export class HqService {
     }
 
     private toView(c: HqRow, now: number): CrewHqView {
-        const place = { living: c.hqLiving, customRent: c.hqRent, customBeds: c.hqBeds };
+        const place = { living: c.hqLiving, customRent: c.hqRent, customBeds: c.hqBeds, customParking: c.hqParking };
         const rent = hqRent(c, c.improvements, this.rentDiscount(c.id));
         const reduction = c.improvements.find((i) => i.key === 'rent-reduction');
         const beds = baseBeds(place);
@@ -723,10 +725,11 @@ export class HqService {
             living: c.hqLiving,
             customRent: c.hqRent,
             customBeds: c.hqBeds,
+            customParking: c.hqParking,
             imageId: c.hqImageId,
             rent,
             beds: beds === null ? null : beds + (reduction?.upgrades ?? 0),
-            parking: placeOf(place)?.parking ?? null,
+            parking: baseParking(place),
             rentMonth: month,
             rentPaid: rent.due <= 0 || c.rentPayments.some((p) => p.period === month) || !rentStarted(c.rentFrom, month),
             rentFrom: c.rentFrom,

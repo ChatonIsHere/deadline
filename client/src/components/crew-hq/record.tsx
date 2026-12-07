@@ -182,9 +182,16 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
         description: hq.description,
         living: hq.living ?? '',
         customRent: String(hq.customRent ?? ''),
-        customBeds: String(hq.customBeds ?? ''),
+        // A listed property shows its own beds and parking until the founders change them
+        customBeds: String(hq.customBeds ?? (bedsEntered(hq.living) ? (placeOf(hq)?.beds ?? '') : '')),
+        customParking: String(hq.customParking ?? (bedsEntered(hq.living) ? (placeOf(hq)?.parking ?? '') : '')),
         imageId: hq.imageId,
     });
+    // Picking a listed property fills in its beds and parking, to change if they're different
+    const pickPlace = (living: string) => {
+        const place = placeOf({ living });
+        set(place?.entered ? { living, customBeds: String(place.beds ?? ''), customParking: String(place.parking ?? '') } : { living });
+    };
     const set = (patch: Partial<typeof form>) => setForm({ ...form, ...patch });
     const save = useAction(
         () =>
@@ -193,6 +200,7 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
                 living: form.living || null,
                 customRent: form.living === CUSTOM_LIVING ? Number(form.customRent) || 0 : null,
                 customBeds: bedsEntered(form.living) && form.customBeds ? Number(form.customBeds) : null,
+                customParking: bedsEntered(form.living) && form.customParking ? Number(form.customParking) : null,
             }),
         'HQ saved.',
         onDone,
@@ -232,21 +240,21 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
                 <Label help="sets the HQ's rent, beds and parking: a place on the living table, or a listed property. Rent Reduction makes the rent one category cheaper; the place itself stays the same.">Place</Label>
                 <Select
                     value={form.living}
-                    onChange={(living) => set({ living })}
+                    onChange={pickPlace}
                     placeholder="Pick a place..."
                     options={[
                         ...HQ_PLACES.map((l) => ({
                             value: l.key,
                             label: l.label,
-                            hint: `${HQ_LISTINGS.includes(l) ? 'listing · ' : `${l.beds ?? 0} beds · `}${l.parking ?? 0} parking · ${eb(l.rent)}/mo${l.stars ? ` · ${'★'.repeat(l.stars)}` : ''}`,
+                            hint: `${HQ_LISTINGS.includes(l) ? 'listing · ' : ''}${l.beds ?? 0} beds · ${l.parking ?? 0} parking · ${eb(l.rent)}/mo${l.stars ? ` · ${'★'.repeat(l.stars)}` : ''}`,
                         })),
-                        { value: CUSTOM_LIVING, label: 'Its own rent and beds' },
+                        { value: CUSTOM_LIVING, label: 'Its own rent, beds and parking' },
                     ]}
                 />
             </div>
             <Listing place={placeOf(form)} />
             {bedsEntered(form.living) && (
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {form.living === CUSTOM_LIVING && (
                         <div>
                             <Label htmlFor="hq-rent">Rent a month (eb)</Label>
@@ -254,10 +262,16 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
                         </div>
                     )}
                     <div>
-                        <Label htmlFor="hq-beds" help={form.living === CUSTOM_LIVING ? undefined : "the listing doesn't say: how many beds the place has. it sets how many Rent Reduction Upgrades it takes."}>
+                        <Label htmlFor="hq-beds" help={form.living === CUSTOM_LIVING ? 'it sets how many Rent Reduction Upgrades it takes.' : "the listing doesn't say, so this starts at a place on the living table with about the same rent. change it if yours has more or fewer. it sets how many Rent Reduction Upgrades it takes."}>
                             Beds
                         </Label>
                         <Input id="hq-beds" type="number" min={0} max={50} value={form.customBeds} onChange={(e) => set({ customBeds: e.target.value })} />
+                    </div>
+                    <div>
+                        <Label htmlFor="hq-parking" help={form.living === CUSTOM_LIVING ? 'how many vehicles the crew can keep there.' : "the listing doesn't say, so this starts at a place on the living table with about the same rent (none for industrial ones). change it if yours has more or fewer: it's how many vehicles the crew can keep there."}>
+                            Parking
+                        </Label>
+                        <Input id="hq-parking" type="number" min={0} max={50} value={form.customParking} onChange={(e) => set({ customParking: e.target.value })} />
                     </div>
                 </div>
             )}

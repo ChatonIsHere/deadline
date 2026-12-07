@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { baseBeds, bedsEntered, HQ_PLACES, placeOf, reducedRent } from './hq';
+import { baseBeds, baseParking, bedsEntered, HQ_PLACES, placeOf, reducedRent } from './hq';
 import { hqDetailsInput } from './schemas';
 
 describe('HQ places', () => {
@@ -18,17 +18,28 @@ describe('HQ places', () => {
         assert.ok(HQ_PLACES.every((p) => typeof p.parking === 'number'));
     });
 
+    it("starts a listed property's beds and parking at its own, and lets the founders change them; the living table's are fixed", () => {
+        const penthouse = { living: 'luxury-penthouse', customRent: null, customBeds: null, customParking: null };
+        assert.deepEqual([baseBeds(penthouse), baseParking(penthouse)], [5, 5]);
+        assert.deepEqual([baseBeds({ ...penthouse, customBeds: 7 }), baseParking({ ...penthouse, customParking: 0 })], [7, 0]);
+        assert.ok(bedsEntered('luxury-penthouse') && bedsEntered('custom') && !bedsEntered('high-5'));
+        const high = { living: 'high-5', customRent: null, customBeds: 9, customParking: 9 };
+        assert.deepEqual([baseBeds(high), baseParking(high)], [5, 5]);
+        const own = { living: 'custom', customRent: 800, customBeds: 2, customParking: 1 };
+        assert.deepEqual([baseBeds(own), baseParking(own)], [2, 1]);
+    });
+
     it('merges the Cargo Container into Low class for one', () => {
         const low = placeOf({ living: 'low-1' })!;
-        assert.equal(low.label, 'Low class, 1 occupant (Cargo container)');
+        assert.equal(low.label, 'Low class, 1 occupant (Cargo Container)');
         assert.equal(low.stars, 1);
         assert.equal(low.price, 15_000);
         assert.equal(low.rent, 1_000);
         assert.ok(!HQ_PLACES.some((p) => /cargo/.test(p.key)));
     });
 
-    it("takes a listing's beds from the founders, since the listings don't say", () => {
-        assert.equal(baseBeds({ living: 'abandoned-motel', customRent: null, customBeds: null }), null);
+    it("takes a listing's beds from the founders, starting from its own", () => {
+        assert.equal(baseBeds({ living: 'abandoned-motel', customRent: null, customBeds: null }), 3);
         assert.equal(baseBeds({ living: 'abandoned-motel', customRent: null, customBeds: 9 }), 9);
         assert.deepEqual([bedsEntered('abandoned-motel'), bedsEntered('custom'), bedsEntered('low-2'), bedsEntered(null)], [true, true, false, false]);
         // A place on the living table keeps its own

@@ -74,7 +74,7 @@ export const crew: RefContent = {
             title: 'Where an HQ can be',
             source: "The living table and the campaign's property listings",
             blocks: [
-                { p: 'A place on the living table or one of the listed properties. It sets the rent, the beds (Rent Reduction steps and crew accommodation) and parking. A crew can also set its own rent and beds.' },
+                { p: 'A place on the living table or one of the listed properties. It sets the rent, the beds (Rent Reduction steps and crew accommodation) and parking. The listings give no beds or parking, so each starts with those of the place on the living table nearest its rent (the industrial ones have no parking), and its founders can change them. A crew can also set its own rent, beds and parking.' },
                 {
                     table: {
                         head: ['Place', 'Rent / month', 'To buy', 'Beds', 'Parking', 'HQ potential', 'What\'s there'],

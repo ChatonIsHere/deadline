@@ -625,7 +625,7 @@ describe('BankService', () => {
             assert.deepEqual((await bank.forRunner(a, ids.a)).crews.map((f) => [f.name, f.accounts[0].balance]), [['Moxes', 1100]]);
 
             // Given rent last month, so this month's is owed
-            await hq.details(a, crewId, { name: '', location: '', description: '', living: 'custom', customRent: 600, customBeds: 2, imageId: null }, Date.now() - 32 * 86_400_000);
+            await hq.details(a, crewId, { name: '', location: '', description: '', living: 'custom', customRent: 600, customBeds: 2, customParking: null, imageId: null }, Date.now() - 32 * 86_400_000);
             await assert.rejects(hq.payRent(b, crewId, { accountId: theirs }), /Founder rank runs the HQ/);
             await assert.rejects(hq.payRent(a, crewId, { accountId: theirs }), /one of your Founder runners holds/);
             await assert.rejects(hq.payRent(a, crewId, { accountId: mine }), /Main has 500eb/);
@@ -778,7 +778,7 @@ describe('BankService', () => {
             const discounts = new DiscountsService(prisma);
             await discounts.onModuleInit();
             const rentHq = new HqService(prisma, crews, new DowntimeService(prisma, notify, { get: () => '' } as never, {} as never, bank), library, notify, bank, undefined, undefined, discounts);
-            await rentHq.details(a, crewId, { name: '', location: '', description: '', living: 'custom', customRent: 1000, customBeds: 2, imageId: null }, NOV);
+            await rentHq.details(a, crewId, { name: '', location: '', description: '', living: 'custom', customRent: 1000, customBeds: 2, customParking: null, imageId: null }, NOV);
             await discounts.set(admin, { target: { kind: 'crew', id: crewId }, discount: { rent: 25, lifestyle: 0 } });
             const fund = (await rentHq.view(a, crewId, NOV)).accounts[0];
             const rent = (await rentHq.openAccount(a, crewId, { name: 'Rent', goal: null }, NOV)).accounts[1];

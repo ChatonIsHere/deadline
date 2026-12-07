@@ -156,6 +156,7 @@ model Crew {
   hqLiving        String? @map("hq_living")
   hqRent          Int?    @map("hq_rent")
   hqBeds          Int?    @map("hq_beds")
+  hqParking       Int?    @map("hq_parking")
   hqImageId       String? @map("hq_image_id") @db.Uuid
   /// The Night City month founders were last told rent is due for ("2026-12")
   rentRemindedFor String? @map("rent_reminded_for")

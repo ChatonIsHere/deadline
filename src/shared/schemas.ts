@@ -1071,6 +1071,7 @@ export interface CrewHqView {
     living: string | null;
     customRent: number | null;
     customBeds: number | null;
+    customParking: number | null;
     imageId: string | null;
     /** Monthly rent before and after Rent Reduction and the admins' discount (a percent) */
     rent: { base: number; due: number; discount: number };
@@ -1102,6 +1103,7 @@ export const hqDetailsInput = z.object({
     living: z.enum([...HQ_PLACES.map((l) => l.key), CUSTOM_LIVING]).nullable().default(null),
     customRent: z.number().int().min(0).max(CUSTOM_LIMITS.rent).nullable().default(null),
     customBeds: z.number().int().min(0).max(50).nullable().default(null),
+    customParking: z.number().int().min(0).max(50).nullable().default(null),
     imageId: id.nullable().default(null),
 });
 export type HqDetailsInput = z.infer<typeof hqDetailsInput>;
