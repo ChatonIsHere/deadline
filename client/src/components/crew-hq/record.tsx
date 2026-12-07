@@ -888,7 +888,7 @@ function ManageCrewAccounts({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                     <DialogTitle>{crew.name}'s accounts</DialogTitle>
                     <div className="mt-5 space-y-4">
                         {hq.accounts.map((a) => (
-                            <ManageCrewAccount key={a.id} crew={crew} account={a} onlyOne={hq.accounts.length === 1} />
+                            <ManageCrewAccount key={a.id} crew={crew} account={a} onlyOne={hq.accounts.length === 1} shared={a.bills && !a.primary && hq.shares.length > 0} />
                         ))}
                         <OpenCrewAccount crew={crew} />
                         {hq.accounts.length > 1 && <CrewMoneyRoles key={hq.accounts.map((a) => `${a.id}:${a.primary}:${a.bills}`).join()} crew={crew} accounts={hq.accounts} />}
@@ -900,7 +900,7 @@ function ManageCrewAccounts({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
 }
 
 /** One of the crew's accounts in Manage accounts: renaming it, its goal, closing it. */
-function ManageCrewAccount({ crew, account: a, onlyOne }: { crew: CrewView; account: CrewAccountView; onlyOne: boolean }) {
+function ManageCrewAccount({ crew, account: a, onlyOne, shared }: { crew: CrewView; account: CrewAccountView; onlyOne: boolean; shared: boolean }) {
     const me = useUser();
     const [editing, setEditing] = useState<'name' | 'goal' | 'limit' | null>(null);
     const [name, setName] = useState(a.name);
@@ -936,7 +936,7 @@ function ManageCrewAccount({ crew, account: a, onlyOne }: { crew: CrewView; acco
                                     {a.goal ? 'Goal' : 'Set a goal'}
                                 </Button>
                             )}
-                            {a.shown && (
+                            {a.shown && !shared && (
                                 <Button size="sm" variant="outline" onClick={() => setEditing(editing === 'limit' ? null : 'limit')}>
                                     Limit
                                 </Button>
@@ -967,7 +967,9 @@ function ManageCrewAccount({ crew, account: a, onlyOne }: { crew: CrewView; acco
             />
             {a.shown && (
                 <p className="text-xs text-muted-foreground">
-                    {a.memberLimit != null ? (
+                    {shared ? (
+                        "members only pay into their rent shares here: founders take money out"
+                    ) : a.memberLimit != null ? (
                         <>
                             members can take out up to <Eb amount={a.memberLimit} /> a week each
                         </>

@@ -190,8 +190,9 @@ export class BankService {
             this.goals(held.filter((h) => !h.account.closedAt).map((h) => h.account)),
             this.rentShares(crewIds),
         ]);
-        // Members see the accounts shown to them, founders every one
-        const crewAccounts = new Map([...allCrewAccounts].map(([crewId, list]) => [crewId, founderOf.has(crewId) ? list : list.filter((a) => a.shown)]));
+        // Members see the accounts shown to them, founders every one; members take nothing out of a rent account with shares
+        const sharesIn = (crewId: string) => (shares.get(crewId)?.shares.length ? shares.get(crewId)!.account.id : null);
+        const crewAccounts = new Map([...allCrewAccounts].map(([crewId, list]) => [crewId, founderOf.has(crewId) ? list : list.filter((a) => a.shown).map((a) => (a.id === sharesIn(crewId) ? { ...a, memberLimit: null } : a))]));
         const limited = [...crewAccounts].flatMap(([crewId, list]) => (founderOf.has(crewId) ? [] : list.filter((a) => a.memberLimit !== null).map((a) => a.id)));
         const taken = runner.ownerId ? await this.takenThisWeek(runner.ownerId, limited) : new Map<string, number>();
         for (const [crewId, list] of crewAccounts)

@@ -281,10 +281,8 @@ export class HqService {
         const from = await this.bank.crewAccount(this.prisma, crewId, input.crewAccountId);
         const { left, banked } = await this.prisma.$transaction(async (tx) => {
             const note = to ? `${input.note} (to ${to.handle})` : input.note;
-            // A member out of the rent account takes their own runner's share, if they have one
-            const pick = founder ? (input.shareRunnerId ?? null) : (await this.bank.shareIn(tx, from.id, to!.id)) ? to!.id : null;
-            const shareRunnerId = await this.outOfShare(tx, from, input.amount, pick);
             if (!founder) await this.memberTake(tx, user, from, input.amount);
+            const shareRunnerId = await this.outOfShare(tx, from, input.amount, founder ? (input.shareRunnerId ?? null) : null);
             const left = await this.bank.debitCrew(tx, from, input.amount, { note, byUserId: user.id, byName: founder ? user.name : to!.handle, runnerId: founder ? null : to!.id, shareRunnerId });
             const banked = to ? await this.bank.depositPrimary(tx, to.id, input.amount, { kind: 'crewWithdrawal', note: `From ${crew.name}'s ${from.name}: ${input.note}`, byName: user.name, byUserId: user.id, crewId }) : null;
             return { left, banked };
@@ -336,9 +334,8 @@ export class HqService {
         const account = (await this.bank.payingFrom(user, runner.id, input.accountId))!;
         const ref = input.note ? `: ${input.note}` : '';
         const left = await this.prisma.$transaction(async (tx) => {
-            const pick = !founder && (await this.bank.shareIn(tx, from.id, runner.id)) ? runner.id : null;
-            const shareRunnerId = await this.outOfShare(tx, from, input.amount, pick);
             if (!founder) await this.memberTake(tx, user, from, input.amount);
+            const shareRunnerId = await this.outOfShare(tx, from, input.amount, null);
             const left = await this.bank.debitCrew(tx, from, input.amount, { note: `${input.note || 'Transfer'} (to ${runner.handle})`, runnerId: runner.id, byName: runner.handle, byUserId: user.id, shareRunnerId });
             await tx.bankEntry.create({ data: { accountId: account.id, amount: input.amount, kind: 'crewWithdrawal', note: `From ${crew.name}'s ${from.name}${ref}`, runnerId: runner.id, byName: runner.handle, byUserId: user.id, crewId: crew.id } });
             return left;
@@ -781,9 +778,15 @@ export class HqService {
         return pick;
     }
 
-    /** Inside the account's lock: a member (not a founder) takes money out only of an account shown to them with a weekly limit, up to what's left of it. */
-    private async memberTake(tx: Tx, user: Me, account: { id: string; name: string; shown: boolean; memberLimit: number | null }, amount: number) {
+    /**
+     * A member (not a founder) takes money out only of an account shown to them with a weekly
+     * limit, up to what's left of it, and never out of the rent account while it has shares (money
+     * only goes into a share). Takes the account's lock, so two at once can't both pass.
+     */
+    private async memberTake(tx: Tx, user: Me, account: { id: string; name: string; bills: boolean; primary: boolean; shown: boolean; memberLimit: number | null }, amount: number) {
+        await this.bank.lockCrewAccount(tx, account.id);
         if (!account.shown) throw new BadRequestException("That isn't one of the crew's open accounts.");
+        if (await this.bank.hasShares(tx, account)) throw new ForbiddenException(`Money only goes into the rent shares in ${account.name}: founders take it out.`);
         if (account.memberLimit === null) throw new ForbiddenException(`Members can't take money out of ${account.name}.`);
         const taken = (await this.bank.takenThisWeek(user.id, [account.id], Date.now(), tx)).get(account.id) ?? 0;
         const left = Math.max(0, account.memberLimit - taken);
@@ -836,7 +839,9 @@ export class HqService {
         const view = this.toView(c, now);
         if (canManageCrew(user, crew)) return { ...view, shares: state?.shares.map(shareView) ?? [], unassigned: state?.unassigned ?? 0 };
         const mine = new Set(crew.members.filter((m) => m.ownerId === user.id).map((m) => m.id));
-        const accounts = c.accounts.filter((a) => a.shown);
+        // Nothing comes out of the rent account while it has shares, whatever its limit
+        const sharesIn = state?.shares.length ? state.account.id : null;
+        const accounts = c.accounts.filter((a) => a.shown).map((a) => (a.id === sharesIn ? { ...a, memberLimit: null } : a));
         const ids = accounts.map((a) => a.id);
         const [taken, entries] = await Promise.all([
             this.bank.takenThisWeek(user.id, accounts.filter((a) => a.memberLimit !== null).map((a) => a.id)),

@@ -388,6 +388,19 @@ describe('HqService', () => {
             assert.deepEqual([view.shares.map((s) => s.balance), view.unassigned], [[0, 50], 350]);
         });
 
+        it('never lets members take money out of a rent account with shares, even shown with a limit', async () => {
+            const rent = await fourWithRent();
+            await hq.setRentShares(a, crewId, { shares: [rest(ids.Ace), rest(ids.Bix)] });
+            await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 1200, crewAccountId: rent });
+            await hq.patchAccount(a, crewId, rent, { shown: true, memberLimit: 300 });
+            const view = await hq.view(b, crewId, NOV);
+            assert.deepEqual(view.accounts.map((x) => [x.name, x.memberLimit, x.memberLeft]), [['Rent', null, null]]);
+            await assert.rejects(hq.withdraw(b, crewId, { amount: 100, note: 'Mine', crewAccountId: rent, toRunnerId: ids.Bix }), /Money only goes into the rent shares in Rent/);
+            // Shares off, the limit applies again
+            await hq.setRentShares(a, crewId, { shares: [] });
+            await hq.withdraw(b, crewId, { amount: 100, note: 'Mine', crewAccountId: rent, toRunnerId: ids.Bix });
+        });
+
         it("leaves a share's money unassigned when its runner leaves the crew", async () => {
             const rent = await fourWithRent();
             await hq.setRentShares(a, crewId, { shares: [rest(ids.Ace), rest(ids.Bix)] });
