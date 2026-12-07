@@ -4,7 +4,7 @@ import { type FormEvent, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { ArtField } from '@/components/art';
 import { FieldError, Help, Loading, Say } from '@/components/common';
-import { HandleField, useHandleCheck } from '@/components/handle-field';
+import { HandleDisplay, HandleField, useHandleCheck } from '@/components/handle-field';
 import { PageHeader } from '@/components/page-nav';
 import { MarkdownEditor } from '@/components/markdown';
 import { RunnerAvatar } from '@/components/runner';
@@ -117,12 +117,7 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
                         <Input id="handle" value={form.handle} onChange={(e) => setAlias(e.target.value)} maxLength={40} />
                     </div>
                     {fixer ? (
-                        <div>
-                            <p className="mb-1 flex items-center gap-2 font-display text-xs tracking-widest text-muted-foreground uppercase">
-                                Handle <Help>{`their link and @name. it was set once and can't be changed.`}</Help>
-                            </p>
-                            <p className="text-sm text-muted-foreground">@{fixer.slug}</p>
-                        </div>
+                        <HandleDisplay runner={fixer} kind="fixers" />
                     ) : (
                         <HandleField value={form.slug ?? ''} onChange={(slug) => set({ slug })} problem={form.slug ? slugProblem : undefined} help={`their link and @name: deadline/fixers/<handle>. ${HANDLE_RULES}. it's set once and can never change.`} />
                     )}

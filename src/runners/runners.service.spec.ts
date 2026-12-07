@@ -315,7 +315,11 @@ describe('RunnersService', () => {
         assert.equal(await runners.resolve('vex'), vex.id);
         assert.equal((await runners.checkHandle('vex')).free, false);
         assert.deepEqual(await runners.unsetHandles('a'), []);
-        await assert.rejects(runners.setHandle(players[1], vex.id, 'vex-w'), /can't change/);
+        await assert.rejects(runners.setHandle(players[1], vex.id, 'vex-w'), /Only an admin/);
+        // An admin can, and every link it had still finds them
+        assert.equal((await runners.setHandle(admin, vex.id, 'vex-w')).slug, 'vex-w');
+        assert.equal(await runners.resolve('vex'), vex.id);
+        assert.equal(await runners.resolve('vex-v'), vex.id);
         // Keeping today's link is a pick too
         const kit = await runners.create(players[1], input({ handle: 'Kit', slug: 'kit' }));
         await prisma.runner.update({ where: { id: kit.id }, data: { handleSetAt: null } });

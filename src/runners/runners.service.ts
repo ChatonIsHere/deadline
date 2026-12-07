@@ -68,12 +68,13 @@ export class RunnersService {
 
     /**
      * Picks or confirms the handle of a runner made before handles were fixed: once, by their
-     * player or an admin. A different one from today's link keeps that link finding them.
+     * player. Admins can change one any time (a typo, a clash). A different one from today's link
+     * keeps that link finding them.
      */
     async setHandle(user: Me, id: string, slug: string): Promise<RunnerView> {
         const r = await this.row(id);
         if (!this.canManage(user, r)) throw new ForbiddenException();
-        if (r.handleSetAt) throw new BadRequestException("This runner's handle is set. Handles can't change.");
+        if (r.handleSetAt && !user.isAdmin) throw new BadRequestException("This runner's handle is set. Only an admin can change it.");
         const problem = await this.handleProblem(slug, id);
         if (problem) throw (problem.includes('taken') ? new ConflictException(problem) : new BadRequestException(problem));
         await this.prisma.$transaction(async (tx) => {

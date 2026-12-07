@@ -1,10 +1,13 @@
-import type { HandleCheck } from '@shared/schemas';
+import type { HandleCheck, RunnerView } from '@shared/schemas';
 import { HANDLE, HANDLE_RULES, RESERVED_SLUGS } from '@shared/slug';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { FieldError } from '@/components/common';
+import { useNavigate } from 'react-router';
+import { FieldError, Help } from '@/components/common';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
-import { api } from '@/lib/api';
+import { api, useAction, useUser } from '@/lib/api';
 
 /** What the site says about a handle as typed: why it can't be used, null when it can, or undefined while asking. */
 export function useHandleCheck(slug: string, except?: string): string | null | undefined {
@@ -56,6 +59,74 @@ export function HandleField({ id = 'slug', value, onChange, problem, label = 'Ha
                 <Input id={id} value={value} onChange={(e) => onChange(typedHandle(e.target.value))} maxLength={24} autoCapitalize="none" autoCorrect="off" spellCheck={false} className="pl-7" aria-invalid={!!problem} />
             </div>
             <FieldError className="mt-1">{problem}</FieldError>
+        </div>
+    );
+}
+
+/**
+ * A made runner's handle, as it stands: set once, so players only see it. Admins can change it
+ * (a typo, a clash), and the old link keeps finding them.
+ */
+export function HandleDisplay({ runner, kind = 'runners' }: { runner: Pick<RunnerView, 'id' | 'slug'>; kind?: 'runners' | 'fixers' }) {
+    const me = useUser();
+    const navigate = useNavigate();
+    const [open, setOpen] = useState(false);
+    const [slug, setSlug] = useState(runner.slug);
+    const problem = useHandleCheck(slug, runner.id);
+    const save = useAction(
+        () => api<RunnerView>(`/api/runners/${runner.id}/handle`, 'PUT', { slug }),
+        (saved) => `handle is @${saved.slug} now.`,
+        (saved) => {
+            setOpen(false);
+            navigate(`/${kind}/${saved.slug}/edit`, { replace: true });
+        },
+    );
+    const changed = slug !== runner.slug;
+    return (
+        <div>
+            <p className="mb-1 flex items-center gap-2 font-display text-xs tracking-widest text-muted-foreground uppercase">
+                Handle <Help>{me.isAdmin ? `their link and @name. players can't change it once it's set; admins can, and the old link keeps finding them.` : `their link and @name. it was set once and can't be changed.`}</Help>
+            </p>
+            <div className="flex items-center justify-between gap-2">
+                <p className="truncate text-sm text-muted-foreground">@{runner.slug}</p>
+                {me.isAdmin && (
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                            setSlug(runner.slug);
+                            setOpen(true);
+                        }}
+                    >
+                        Change
+                    </Button>
+                )}
+            </div>
+            {me.isAdmin && (
+                <Dialog open={open} onOpenChange={setOpen}>
+                    <DialogContent aria-describedby={undefined}>
+                        <DialogTitle help="admins only. the old handle keeps working as a link to them, and nobody else can take it.">Change handle</DialogTitle>
+                        <form
+                            className="mt-4 space-y-4"
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                if (changed && problem === null) save.mutate();
+                            }}
+                        >
+                            <HandleField id="change-slug" value={slug} onChange={setSlug} problem={changed ? problem : undefined} label="New handle" help={HANDLE_RULES} />
+                            <div className="flex justify-end gap-2">
+                                <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+                                    Cancel
+                                </Button>
+                                <Button type="submit" disabled={!changed || problem !== null || save.isPending}>
+                                    Change
+                                </Button>
+                            </div>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+            )}
         </div>
     );
 }

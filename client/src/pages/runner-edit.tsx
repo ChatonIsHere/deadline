@@ -6,7 +6,7 @@ import { type FormEvent, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArtField } from '@/components/art';
 import { ConfirmButton, FieldError, Help, Loading, Say } from '@/components/common';
-import { HandleField, useHandleCheck } from '@/components/handle-field';
+import { HandleDisplay, HandleField, useHandleCheck } from '@/components/handle-field';
 import { LivingCard } from '@/components/living-card';
 import { MarkdownEditor } from '@/components/markdown';
 import { RetireControls } from '@/components/retire';
@@ -155,12 +155,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                                     <Input id='handle' value={form.handle} onChange={(e) => setAlias(e.target.value)} maxLength={40} />
                                 </div>
                                 {runner ? (
-                                    <div>
-                                        <p className='mb-1 flex items-center gap-2 font-display text-xs tracking-widest text-muted-foreground uppercase'>
-                                            Handle <Help>{`their link and @name. it was set once and can't be changed.`}</Help>
-                                        </p>
-                                        <p className='text-sm text-muted-foreground'>@{runner.slug}</p>
-                                    </div>
+                                    <HandleDisplay runner={runner} />
                                 ) : (
                                     <HandleField value={form.slug ?? ''} onChange={(slug) => set({ slug })} problem={form.slug ? slugProblem : undefined} />
                                 )}
