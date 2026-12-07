@@ -27,6 +27,16 @@ describe('PrefsService', () => {
         assert.equal(await prefs.setUp('admin'), true);
     });
 
+    it('keeps the walkthrough step, and done stays done', async () => {
+        assert.deepEqual(await prefs.tour('a'), { step: null, done: false });
+        assert.deepEqual(await prefs.setTour('a', { step: 'channels' }), { step: 'channels', done: false });
+        assert.deepEqual(await prefs.setTour('a', { done: true }), { step: 'channels', done: true });
+        // Taking it again moves the step, not done
+        assert.deepEqual(await prefs.setTour('a', { step: 'welcome', done: false }), { step: 'welcome', done: true });
+        // Other prefs are left alone
+        assert.equal((await prefs.get('a')).reminders, true);
+    });
+
     it('changes only the prefs given', async () => {
         await prefs.set('a', { timezone: 'Asia/Tokyo' });
         await prefs.set('a', { reminders: false });

@@ -475,6 +475,22 @@ export interface Prefs {
     oneTapHustle: boolean;
 }
 
+/** Where a player is in the walkthrough. Not done: it runs on their next visit, from `step` if they'd started. */
+export interface TourState {
+    step: string | null;
+    done: boolean;
+}
+/** Moving through the walkthrough: the step they're on, and done when they finish or skip it. */
+export const tourInput = z.object({
+    step: z
+        .string()
+        .regex(/^[a-z0-9-]{1,40}$/)
+        .nullable()
+        .optional(),
+    done: z.boolean().optional(),
+});
+export type TourInput = z.infer<typeof tourInput>;
+
 /** The end of first-time setup. They need a runner first (admins can skip that). */
 export const setupInput = z.object({ timezone, reminders: z.boolean() });
 export type SetupInput = z.infer<typeof setupInput>;

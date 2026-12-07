@@ -69,7 +69,7 @@ export function RunnerPage() {
             <div className={cn('grid items-start gap-6', hasCrews && SIDE_COLUMN)}>
                 {/* Phones: picture and name side by side, the rest underneath. Wider: all beside the picture. */}
                 <Live value={[runner.handle, runner.tagline, runner.role, runner.extraRoles, runner.imageId, runner.owner, runner.isFixer, runner.status]}>
-                    <div className="min-w-0 space-y-4">
+                    <div className="min-w-0 space-y-4" data-tour="profile-header">
                         <div className="flex items-start gap-4 sm:gap-5">
                             <RunnerAvatar runner={runner} framed className={cn('aspect-square h-auto w-28 shrink-0 text-4xl sm:w-52 sm:text-5xl', gone && 'grayscale')} />
                             <div className="min-w-0 flex-1 space-y-2 sm:space-y-3">
@@ -119,11 +119,11 @@ export function RunnerPage() {
                         </Live>
                     )}
 
-                    {!hasText && <GigTiles title="Gigs run" gigs={ran} />}
+                    {!hasText && <GigTiles title="Gigs run" gigs={ran} tour="profile-gigs" />}
                 </div>
             </div>
             {/* The page's full width, for as many in a row as fit */}
-            {hasText && <GigTiles title="Gigs run" gigs={ran} />}
+            {hasText && <GigTiles title="Gigs run" gigs={ran} tour="profile-gigs" />}
         </RunnerFrame>
     );
 }
@@ -147,12 +147,12 @@ const TILE_GRID = {
  * Gigs, newest first, as small cards: picture on top, name and status under it. Up to ten in a
  * row, or six bigger ones when `large`. Phones show the latest few until asked for the rest.
  */
-export function GigTiles({ title, gigs, empty = 'no gigs yet.', large }: { title: string; gigs: GigLink[]; empty?: string; large?: boolean }) {
+export function GigTiles({ title, gigs, empty = 'no gigs yet.', large, tour }: { title: string; gigs: GigLink[]; empty?: string; large?: boolean; /** Marks it for the walkthrough */ tour?: string }) {
     const phone = usePhone();
     const [all, setAll] = useState(false);
     const shown = phone && !all ? gigs.slice(0, PHONE_GIGS) : gigs;
     return (
-        <Card className="space-y-3">
+        <Card className="space-y-3" data-tour={tour}>
             <CardTitle>{title}</CardTitle>
             {gigs.length ? (
                 <ul className={cn('grid gap-3', TILE_GRID[large ? 'large' : 'small'])}>

@@ -89,6 +89,7 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
         <PageNav
             label={`${runner.handle}'s pages`}
             className={className}
+            tour="runner-tabs"
             items={tabs.map((t) => ({ to: tabLink(runner, t.tab), label: t.label, extra: t.extra, waiting: waitingOn(t.tab), prefetch: t.tab === 'bank' ? prefetchBank : undefined }))}
         />
     );

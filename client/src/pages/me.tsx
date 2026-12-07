@@ -22,6 +22,7 @@ import { useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 import { RunnerChip } from '@/components/runner';
 import { Link } from 'react-router';
+import { takeTour } from '@/components/tour/tour';
 
 /**
  * Roll with Quinn: the board rolls for them through Quinn, the Dox Box dice bot, which posts the
@@ -101,6 +102,14 @@ export function MePage() {
                 <CrewInvites />
 
                 {prefs && <TimezoneCard current={prefs.timezone} />}
+                <Card className="space-y-3">
+                    <CardTitle help="a look around the board, a step at a time: the channels, your runner's pages and what keeps them up to date. it changes nothing.">Walkthrough</CardTitle>
+                    <div className="flex justify-end">
+                        <Button size="sm" variant="outline" onClick={takeTour}>
+                            Take the walkthrough
+                        </Button>
+                    </div>
+                </Card>
 
                 {prefs && (
                     <Card className="space-y-3">

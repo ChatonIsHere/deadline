@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 // Last: they reach into lib/api, which has to load in the order the rest of the imports give it
 import { CanonicalRunnerPath } from '@/components/canonical-path';
 import { HandlePrompt } from '@/components/handle-prompt';
+import { Tour } from '@/components/tour/tour';
 
 /** Signs out, and wipes what this device saved of the board for offline use. */
 export const logout = async () => {
@@ -184,6 +185,8 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
             <HandlePrompt />
             {/* An old runner or fixer link: the address swaps to their handle's */}
             <CanonicalRunnerPath />
+            {/* The walkthrough: everyone's first visit, and whenever they ask for it again */}
+            <Tour />
             {/* A new page: a refresh line rolls down the screen (motion.css) */}
             <div key={pathname} className="route-sweep" aria-hidden />
 
@@ -223,7 +226,7 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
                 </Button>
             )}
 
-            <nav className="shrink-0 border-t-2 border-primary/40 bg-background xl:hidden">
+            <nav data-tour="channels" className="shrink-0 border-t-2 border-primary/40 bg-background xl:hidden">
                 <div className="flex">
                     {channels.map((c, i) => (
                         <BarLink key={c.to} to={c.to} section={c.section} label={c.label} number={i + 1}>
@@ -263,7 +266,7 @@ function Rail({ channels }: { channels: Channel[] }) {
             </Link>
 
             <p className="px-4 pt-5 pb-2 text-xs tracking-widest text-muted-foreground">// CHANNELS</p>
-            <nav className="flex flex-col">
+            <nav data-tour="channels" className="flex flex-col">
                 {channels.map((c, i) => (
                     <NavLink
                         key={c.to}

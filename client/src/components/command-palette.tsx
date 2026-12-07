@@ -11,6 +11,7 @@ import { api, queries, useAction, useUser } from '@/lib/api';
 import { useOldGigSearch, withOlder } from '@/lib/old-gigs';
 import { usePhone, useVisualViewport } from '@/lib/media';
 import { REFERENCE_LIST, referenceUrl } from '@/reference/list';
+import { takeTour } from '@/components/tour/tour';
 
 /**
  * Ctrl+K (or a click on the prompt bar): type to jump to any page, gig, runner, fixer or
@@ -97,6 +98,16 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                         {p.label}
                                     </Item>
                                 ))}
+                                <Item
+                                    value="page walkthrough tour tutorial help"
+                                    tag="HELP"
+                                    onSelect={() => {
+                                        onOpenChange(false);
+                                        takeTour();
+                                    }}
+                                >
+                                    Take the walkthrough
+                                </Item>
                             </Group>
                             <Group heading="Quick reference">
                                 <Item value="quick reference rules contents" tag="RULES" onSelect={() => go(referenceUrl())}>

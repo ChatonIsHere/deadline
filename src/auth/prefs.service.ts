@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { type MyAvailability, NEW_GIG_SCOPES, NOTIFY_DEFAULTS, NOTIFY_KINDS, type NotifySettings, type Prefs, type PrefsInput, type SetupInput } from '../shared/schemas';
+import { type MyAvailability, NEW_GIG_SCOPES, NOTIFY_DEFAULTS, NOTIFY_KINDS, type NotifySettings, type Prefs, type PrefsInput, type SetupInput, type TourInput, type TourState } from '../shared/schemas';
 
 const DEFAULTS: Prefs = { reminders: true, notify: NOTIFY_DEFAULTS, playerView: false, timezone: null, infiniteScroll: false, gifs: false, quinnDice: false, oneTapHustle: false };
 
@@ -68,6 +68,19 @@ export class PrefsService {
         if (!isAdmin && !(await this.prisma.runner.count({ where: { ownerId: userId } }))) throw new BadRequestException('Make a runner first.');
         const data = { timezone, reminders, setupAt: new Date() };
         await this.prisma.userPrefs.upsert({ where: { userId }, create: { userId, ...data }, update: data });
+    }
+
+    /** Where they are in the walkthrough. */
+    async tour(userId: string): Promise<TourState> {
+        const row = await this.prisma.userPrefs.findUnique({ where: { userId }, select: { tourStep: true, tourDoneAt: true } });
+        return { step: row?.tourStep ?? null, done: !!row?.tourDoneAt };
+    }
+
+    /** A step on, or done. Done stays done: taking the tour again doesn't make it start by itself. */
+    async setTour(userId: string, { step, done }: TourInput): Promise<TourState> {
+        const data = { ...(step !== undefined && { tourStep: step }), ...(done && { tourDoneAt: new Date() }) };
+        await this.prisma.userPrefs.upsert({ where: { userId }, create: { userId, ...data }, update: data });
+        return this.tour(userId);
     }
 
     async availability(userId: string): Promise<MyAvailability> {

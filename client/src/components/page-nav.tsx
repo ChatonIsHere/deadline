@@ -23,11 +23,11 @@ const tabClass = (active: boolean) =>
  * runner's pages, a crew's). It has to be a child of the page itself, not of a smaller box, or it
  * only stays pinned while that box is on screen.
  */
-export function PageNav({ label, items, className }: { label: string; items: PageNavItem[]; className?: string }) {
+export function PageNav({ label, items, className, tour }: { label: string; items: PageNavItem[]; className?: string; /** Marks it for the walkthrough */ tour?: string }) {
     return (
         // Bottom line as an inset shadow so the tabs sit on it without hanging over (which made a scrollbar).
         // As wide as the page, like other pages' tab bars, over a solid background so what scrolls under it doesn't show through.
-        <nav aria-label={label} className={cn('sticky top-0 z-20 flex gap-1 overflow-x-auto overflow-y-hidden bg-background shadow-[inset_0_-2px_0_var(--color-border)] [scrollbar-width:none]', className)}>
+        <nav aria-label={label} data-tour={tour} className={cn('sticky top-0 z-20 flex gap-1 overflow-x-auto overflow-y-hidden bg-background shadow-[inset_0_-2px_0_var(--color-border)] [scrollbar-width:none]', className)}>
             {items.map((t) => {
                 const inner = (
                     <>

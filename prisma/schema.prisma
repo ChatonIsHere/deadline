@@ -126,6 +126,10 @@ model UserPrefs {
   quinnDice      Boolean   @default(false) @map("quinn_dice")
   /// One-tap hustle: a hustle spent, rolled by Quinn and banked in one go (needs Roll with Quinn)
   oneTapHustle   Boolean   @default(false) @map("one_tap_hustle")
+  /// The walkthrough: the step they're on (a step id from the web's tour), null before it starts
+  tourStep       String?   @map("tour_step")
+  /// When they finished or skipped the walkthrough. Null: it starts on their next visit (everyone gets it once)
+  tourDoneAt     DateTime? @map("tour_done_at") @db.Timestamptz
 
   @@map("user_prefs")
 }

@@ -4,7 +4,7 @@ import type { CookieOptions, Request, Response } from 'express';
 import { isProd } from '../config';
 import { MembersService } from '../discord/members.service';
 import { SettingsService } from '../settings/settings.service';
-import { type Me, type PrefsInput, prefsInput, type SetupInput, setupInput } from '../shared/schemas';
+import { type Me, type PrefsInput, prefsInput, type SetupInput, setupInput, type TourInput, tourInput } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { AuthGuard, CurrentUser, SESSION_COOKIE } from './auth.guard';
 import { AuthService, SESSION_DAYS } from './auth.service';
@@ -37,6 +37,19 @@ export class AuthController {
         // Player view and timezone are part of the sign-in, so the cached one goes
         await this.members.forget(user.id);
         return this.prefs.get(user.id);
+    }
+
+    /** Where they are in the walkthrough. */
+    @Get('api/tour')
+    @UseGuards(AuthGuard)
+    tour(@CurrentUser() user: Me) {
+        return this.prefs.tour(user.id);
+    }
+
+    @Put('api/tour')
+    @UseGuards(AuthGuard)
+    setTour(@CurrentUser() user: Me, @Body(new ZodPipe(tourInput)) body: TourInput) {
+        return this.prefs.setTour(user.id, body);
     }
 
     /** The end of first-time setup: their timezone and whether they want reminders. */

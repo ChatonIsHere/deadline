@@ -148,7 +148,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                         {/* Wide (no fixer profile beside it): the names on the left, the roles on the right */}
                         <div className={cn('grid items-start gap-4', !isFixer && 'md:grid-cols-2')}>
                             <div className='space-y-4'>
-                                <div>
+                                <div data-tour='runner-alias'>
                                     <Label htmlFor='handle' help='the name everyone sees: on their profile, in chats and lists. one of a kind, and you can change it.'>
                                         Alias
                                     </Label>
@@ -157,7 +157,9 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                                 {runner ? (
                                     <HandleDisplay runner={runner} />
                                 ) : (
-                                    <HandleField value={form.slug ?? ''} onChange={(slug) => set({ slug })} problem={form.slug ? slugProblem : undefined} />
+                                    <div data-tour='runner-handle'>
+                                        <HandleField value={form.slug ?? ''} onChange={(slug) => set({ slug })} problem={form.slug ? slugProblem : undefined} />
+                                    </div>
                                 )}
                                 <div>
                                     <Label htmlFor='tagline' help='one line, shown under their name.'>
@@ -166,7 +168,9 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                                     <Input id='tagline' value={form.tagline ?? ''} onChange={(e) => set({ tagline: e.target.value })} maxLength={120} />
                                 </div>
                             </div>
-                            <RoleList value={form} onChange={set} options={roleList} />
+                            <div data-tour='runner-roles'>
+                                <RoleList value={form} onChange={set} options={roleList} />
+                            </div>
                         </div>
                     </Card>
                 </div>
@@ -200,7 +204,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
 
                 {/* A new runner picks it here. After that it's on their Lifestyle page, next to what it gives them. */}
                 {!runner && (
-                    <div className='lg:col-span-3'>
+                    <div className='lg:col-span-3' data-tour='runner-living'>
                         <LivingCard value={form} onChange={set} starting />
                     </div>
                 )}
@@ -209,7 +213,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
             {!runner && (
                 <div className='flex flex-wrap items-center justify-end gap-3 lg:col-span-3'>
                     <FieldError>{error}</FieldError>
-                    <Button type='submit' form='runner-form' disabled={save.isPending}>
+                    <Button type='submit' form='runner-form' disabled={save.isPending} data-tour='runner-create'>
                         Create
                     </Button>
                 </div>
@@ -248,7 +252,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
 function PictureCard({ form, set }: { form: RunnerInput; set: (patch: Partial<RunnerInput>) => void }) {
     const [gallery, setGallery] = useState(false);
     return (
-        <Card className='space-y-3'>
+        <Card className='space-y-3' data-tour='runner-picture'>
             <CardTitle help="a square picture, shown on gigs, crews and the runner's profile. the gallery is more pictures, any shape, on their profile.">Picture</CardTitle>
             <RunnerAvatar runner={{ handle: form.handle || '?', imageId: form.imageId }} framed className='aspect-square h-auto w-full text-5xl' />
             <UploadButton className='w-full' options={{ kind: 'avatar' }} onUploaded={([imageId]) => set({ imageId })} />
