@@ -604,7 +604,7 @@ export class DowntimeService {
      * history). With `roll`, Quinn rolls the Humanity Loss first (Roll with Quinn), checked for room
      * before it rolls; what it rolled comes back.
      */
-    async installCyberware(user: Me, runnerId: string, { humanityLoss: typed, note, borg, roll: dice }: CyberwareInstallInput, now = Date.now()): Promise<QuinnRoll | null> {
+    async installCyberware(user: Me, runnerId: string, { humanityLoss: typed, note, borg, roll: dice, fixed }: CyberwareInstallInput, now = Date.now()): Promise<QuinnRoll | null> {
         let rolled: QuinnRoll | null = null;
         if (dice) {
             const runner = await this.rollerRunner(user, runnerId);
@@ -614,7 +614,7 @@ export class DowntimeService {
             rolled = await this.dice!.roll(user.id, dice, `${runner.handle}: Humanity Loss for ${note || (borg ? 'borgware' : 'cyberware')}`);
         }
         const humanityLoss = rolled ? rolled.total : typed;
-        const how = rolled ? ` (rolled on ${rolled.dice} with Quinn)` : '';
+        const how = rolled ? ` (rolled on ${rolled.dice} with Quinn)` : fixed ? ' (the fixed number, not rolled)' : '';
         await this.prisma.$transaction(async (tx) => {
             const { runner } = await this.open(tx, user, runnerId, now);
             if (runner.humanity === null || runner.humanityBase === null) throw new BadRequestException('Set their Humanity first.');

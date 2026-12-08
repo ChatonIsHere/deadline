@@ -189,7 +189,15 @@ function CyberwareCounter({ runnerId, h, borg = false, canRoll = false }: { runn
         (dice: HumanityLossDice) => api<{ roll: QuinnRoll | null }>(`/api/runners/${runnerId}/cyberware`, 'POST', { borg, roll: dice }),
         (r) => (r.roll ? `rolled ${r.roll.total} on ${r.roll.dice}: ${r.roll.total} Humanity Loss.` : 'piece in.'),
     );
-    const plusDisabled = count >= MAX_CYBERWARE || !room || rollIn.isPending;
+    // The printed number in place of the dice: at character creation, and always in a full-body conversion (Interface RED vol. 3)
+    const takeIn = useAction(
+        async (n: number) => {
+            await api(`/api/runners/${runnerId}/cyberware`, 'POST', { borg, humanityLoss: n, fixed: true });
+            return n;
+        },
+        (n) => `took ${n} Humanity Loss.`,
+    );
+    const plusDisabled = count >= MAX_CYBERWARE || !room || rollIn.isPending || takeIn.isPending;
     const plusLabel = borg ? 'One piece of borgware in' : 'One piece in';
     const plusTitle = room ? 'One piece in' : 'No room on their maximum for another piece';
     return (
@@ -215,6 +223,14 @@ function CyberwareCounter({ runnerId, h, borg = false, canRoll = false }: { runn
                                             Roll {d}
                                         </M.Item>
                                     ))}
+                                    <M.Label className="px-2 pt-2 pb-1 font-display text-xs tracking-widest text-accent uppercase" title="the fixed number in place of rolling: at character creation, and in a full-body conversion">
+                                        Take the number
+                                    </M.Label>
+                                    {HUMANITY_LOSS_DICE.map((d) => (
+                                        <M.Item key={d} onSelect={() => takeIn.mutate(lossAverage(d))} className={optionClass}>
+                                            Take {lossAverage(d)} ({d})
+                                        </M.Item>
+                                    ))}
                                     <M.Item onSelect={() => step.mutate(1)} className={optionClass}>
                                         None
                                     </M.Item>
@@ -230,9 +246,9 @@ function CyberwareCounter({ runnerId, h, borg = false, canRoll = false }: { runn
             </div>
             <div className={underNumber}>
                 {borg ? (
-                    <Label help={`pieces of borgware (the character sheet has the list), each 4 off the maximum. + for one going in (${canRoll ? 'pick its Humanity Loss dice and Quinn rolls them' : 'record the Humanity Loss you rolled with Record a change'}), − for one coming out.`}>Borgware</Label>
+                    <Label help={`pieces of borgware (the character sheet has the list), each 4 off the maximum. + for one going in (${canRoll ? 'pick its Humanity Loss dice and Quinn rolls them, or take the fixed number at character creation or in a full-body conversion' : 'record its Humanity Loss with Record a change'}), − for one coming out.`}>Borgware</Label>
                 ) : (
-                    <Label help={`pieces of cyberware with Humanity Loss (the character sheet has the list), each 2 off the maximum. + for one going in (${canRoll ? 'pick its Humanity Loss dice and Quinn rolls them' : 'record the Humanity Loss you rolled with Record a change'}), − for one coming out. medical-grade chrome and a starting Neuroport don't count.`}>
+                    <Label help={`pieces of cyberware with Humanity Loss (the character sheet has the list), each 2 off the maximum. + for one going in (${canRoll ? 'pick its Humanity Loss dice and Quinn rolls them, or take the fixed number at character creation or in a full-body conversion' : 'record its Humanity Loss with Record a change'}), − for one coming out. medical-grade chrome and a starting Neuroport don't count.`}>
                         Cyberware
                     </Label>
                 )}
@@ -424,7 +440,7 @@ function ChangeForm({ url, current, max, onDone }: { url: string; current: numbe
                     <Input id="humanity-change" type="number" min={-current} max={max - current} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="-4" autoFocus />
                 </div>
                 <div>
-                    <Label htmlFor="humanity-note" help="what caused it. a piece of cyberware's name suggests it from the compendium and fills in its average Humanity Loss, if the change is empty: change it to what they rolled.">
+                    <Label htmlFor="humanity-note" help="what caused it. a piece of cyberware's name suggests it from the compendium and fills in its fixed Humanity Loss, if the change is empty: that's what it costs at character creation or in a full-body conversion. otherwise roll its dice and change it to what you rolled.">
                         What happened
                     </Label>
                     <Combobox id="humanity-note" value={note} onChange={pickNote} suggestions={suggestions} maxLength={200} placeholder="Watched a friend flatline" />
@@ -432,7 +448,7 @@ function ChangeForm({ url, current, max, onDone }: { url: string; current: numbe
             </div>
             {piece?.hl && (
                 <p className="text-sm text-muted-foreground">
-                    {piece.name}: Humanity Loss {piece.hl}.{/d/.test(piece.hl) && ' Roll the dice, or take the number.'}
+                    {piece.name}: Humanity Loss {piece.hl}.{/d/.test(piece.hl) && ' Roll the dice, or take the number at character creation or in a full-body conversion.'}
                 </p>
             )}
             <div className="flex justify-end gap-2">

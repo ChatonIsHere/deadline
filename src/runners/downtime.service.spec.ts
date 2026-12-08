@@ -674,6 +674,16 @@ describe('DowntimeService', () => {
             assert.equal(asked.length, 1);
         });
 
+        it('takes the fixed Humanity Loss in place of rolling, without asking Quinn', async () => {
+            const r = await runner('a', { humanity: 40, humanityBase: 40, humanityMax: 40 });
+            assert.equal(await downtime.installCyberware(a, r.id, cyberwareInstallInput.parse({ humanityLoss: 7, fixed: true }), DEC), null);
+            const after = await prisma.runner.findUniqueOrThrow({ where: { id: r.id } });
+            assert.deepEqual([after.humanity, after.humanityMax, after.cyberware], [33, 38, 1]);
+            const line = await prisma.humanityEntry.findFirstOrThrow({ where: { runnerId: r.id, kind: 'change' } });
+            assert.equal(line.note, 'Cyberware: 7 Humanity Loss (the fixed number, not rolled)');
+            assert.equal(asked.length, 0);
+        });
+
         it("rolls a hustle once for the pay at the player's rank, and banks it once", async () => {
             const r = await runner('a', { roleRanks: { Solo: 3 } });
             await downtime.run(DEC);

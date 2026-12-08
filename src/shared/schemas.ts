@@ -305,6 +305,8 @@ export const cyberwareInstallInput = z.object({
     borg: z.boolean().default(false),
     /** Roll with Quinn: the Humanity Loss dice to roll for it, in place of humanityLoss */
     roll: z.enum(HUMANITY_LOSS_DICE).optional(),
+    /** humanityLoss is the printed number taken instead of rolling (character creation, a full-body conversion) */
+    fixed: z.boolean().optional(),
 });
 export type CyberwareInstallInput = z.infer<typeof cyberwareInstallInput>;
 /** A piece coming out: 2 back on the maximum. */
