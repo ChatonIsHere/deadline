@@ -27,7 +27,7 @@ export const REFERENCE_LIST = [
     { slug: 'night-city', title: 'Night City', group: 'World', words: 'setting history timeline corporations corps gangs factions media radio law slang 2045 2070s' },
     { slug: 'districts', title: 'Districts & places', group: 'World', words: 'districts places locations map security code utility code threat rating zones city manager city center heywood pacifica dogtown santo domingo watson kabuki japantown westbrook little europe hot zone combat zone playland afterlife forlorn hope ncart atlas bars clubs shops' },
     { slug: 'npcs', title: 'NPCs & threats', group: 'World', words: 'npc opponents enemies mooks lieutenants mini-boss boss hardened stat blocks goons gonks trauma team night market fixers kernighan gangers gangs security cops ncpd corporate everyday people civilians edgerunners pregens danger gal locals creatures elflines miasmelf traps turrets' },
-    { slug: 'living', title: 'Living in Night City', group: 'Your crew', words: 'housing lifestyle improvement points night city' },
+    { slug: 'living', title: 'Living in Night City', group: 'Your crew', words: 'housing lifestyle rent food improvement points ip safehouse elflines tcg stickball roller derby comms shopping economy hustle playstyle quiz weather' },
     { slug: 'crew', title: 'Crew HQ & downtime', group: 'Your crew', words: 'headquarters improvements morale downtime net architecture' },
 ] as const satisfies readonly { slug: string; title: string; group: ReferenceGroup; words: string }[];
 
