@@ -1280,4 +1280,26 @@ export const NPCS_ADVENTURES: Npc[] = [
         text: 'One of Ripper’s experiments, broken into a doglike cyberpsychosis imprinted on him, with sad costume dog ears and filed teeth; his berserker guard dog in Ripping the Ripper.',
         sources: hr('174'),
     }),
+
+    // ── Tales of the RED: Street Stories: creatures (Drummer and the Whale, p. 70) ─────────────
+    {
+        kind: 'npcs',
+        id: 'macrocheira-class-crabform-ss',
+        name: 'Macrocheira-Class Crabform',
+        category: 'Creature',
+        tags: ['Drummer and the Whale', 'Tales of the RED', 'Short block'],
+        stats: st(0, 0, 0, 0, 0, 0, 6, 0, 0),
+        hp: 60,
+        seriouslyWounded: 30,
+        deathSave: 0,
+        armor: { head: 0, body: 0, text: 'None printed' },
+        weapons: ['2 Very Heavy Melee Weapons (claws) 4d6'],
+        skills: 'Combat # 14 (every attack).',
+        cyberware: 'Low Light/Infrared/UV, IFF System, Olfactory Boost',
+        abilities:
+            'Attacks anyone within 4 m/yds of its assigned container without the right IFF code; wartime CINO/Arasaka codes mark allies. Semi-organic: Netrunners can’t alter it and it can’t be countered. Its binding RFID/pheromone tag is on the outside of the container: DV15 Perception to find it, then DV17 Electronics/Security Tech makes it docile.',
+        text: 'A war-era guardian force-grown from a Japanese spider crab, legs 3 m/yds long and claws that tear off limbs, conditioned to slaughter anyone who meddles with what it guards: in Drummer and the Whale, a covert-ops cargo container in a sunken NCART tunnel. When the Militech drones fail its IFF pulse it goes for them as the bigger threat. Short block: only Combat #, MOVE and HP are printed, so the other STATs show 0. Also listed as a [defence](/compendium/drones/macrocheira-class-crabform).',
+        sources: [...ss('70'), ...ss('59–60')],
+        aka: ['Crabform', 'Guardian crab'],
+    },
 ];

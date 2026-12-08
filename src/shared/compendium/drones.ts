@@ -5,7 +5,10 @@ import type { Drone, Source } from './types';
 // Architecture's Control Node: a Demon or Netrunner keeps it going) and "Personal drone" (linked to an
 // Agent, no Architecture). Tags: how it moves. Core drones aren't priced one by one: the Core prices a
 // defence added to a Control Node by its counter DV (DV9 500eb, DV13 1,000eb, DV17 5,000eb, DV21
-// 10,000eb), and the Night Market Index lists them at that.
+// 10,000eb), and the Night Market Index lists them at that. Defences and traps with a stat line live here
+// too: "Emplaced Defense" (fixed weapons on their own Control Node, no Demon needed), "Environmental
+// Defense" (built into the room, only switched on or off), "Trap" (bombs, mines and rigs off any
+// Architecture) and "Hazard" (an adventure's obstacle played like an NPC).
 
 const s = (book: BookId, page?: string): Source => (page ? { book, page } : { book });
 
@@ -14,6 +17,12 @@ const ACTIVE =
 
 const PERSONAL =
     "Linked to an Agent; relinking takes 5 uninterrupted minutes with both Agents within 6 m/yds. Countering it takes 5 minutes within 6 m/yds the whole time; then it links to your Agent with an Action. Modes (no Action to switch): **Standby** (on, can't move, attack or dodge) and **Direct Control** (an Action through the Agent, like a Netrunner's Control: your own skills, but it can't dodge ranged attacks).";
+
+const EMPLACED =
+    "Needs no Demon: uncontrolled, it attacks with its Combat Number + 1d10, and it can't dodge. Countered with Electronics/Security Tech, anyone can run it with an Agent (an Action) within 6 m/yds of an access point; run by a Netrunner, it attacks with **their** skills.";
+
+const ENVIRONMENTAL =
+    'Built into the room on its own Control Node. It always fires on its trigger: a Demon or Netrunner can only switch it on or off. Countered with Electronics/Security Tech, it can be run with an Agent (an Action) within 6 m/yds of an access point.';
 
 export const DRONES: Drone[] = [
     // ─── Active Defenses: Core ───────────────────────────────────────────────────────────
@@ -179,7 +188,8 @@ export const DRONES: Drone[] = [
         tags: ['Underwater', 'Military'],
         text: "Semi-autonomous military torpedo drone, surveillance first, sabotage and defence second. Run by a Demon on a priority list: obey direct combat orders, defend itself and allies, follow its mission, return to the nearest command or retrieval asset.",
         sources: [s('street-stories', '70'), s('nmi', '43')],
-        aka: ['NASS-54', 'NASS-54 Underwater Drones'],
+        errata: "Street Stories' mission overview (p. 53) calls them NASS-52; the stat block (p. 70) says NASS-54. The block's \"Balon-Class Demon\" is the SS MacDonnelson's Balron (p. 67).",
+        aka: ['NASS-54', 'NASS-54 Underwater Drones', 'NASS-52'],
     },
     {
         kind: 'drones',
@@ -313,5 +323,177 @@ export const DRONES: Drone[] = [
         stats: 'MOVE 8',
         text: "A Night City drone racer's machine. The book gives only its MOVE.",
         sources: [s('nc2045', '253')],
+    },
+
+    // ─── Tales of the RED: Street Stories ────────────────────────────────────────────────
+    {
+        kind: 'drones',
+        id: 'automated-turret-ss',
+        name: 'Automated Turret',
+        category: 'Emplaced Defense',
+        stats: 'Combat Number 14 · HP 25 · Counter DV17 · one ranged weapon, usually an Assault Rifle (25 basic), Flamethrower (4 incendiary shells), Dartgun (8 poison darts), Very Heavy Pistol (8 AP) or Heavy SMG (40 basic)',
+        cost: 5000,
+        price: 'Luxury',
+        tags: ['Emplaced'],
+        text: `A gun set into a ceiling or wall on its own Control Node. It fires at anyone who comes in without the right pass or badge until they're dead, out of range or show one. ${EMPLACED} In the adventures: the robed altar sentries of A Night at the Opera (Assault Rifles, an Architecture each), Hardhat's hideout in Staying Vigilant (a Heavy SMG), the pop-ups Red Knight can call in One Red Night, and the four Assault Rifle turrets (5d6) in the hotel lobby of Hope's Calling!!!.`,
+        sources: [s('core', '214'), s('street-stories', '174'), s('hope-reborn', '143'), s('nmi', '43')],
+        errata: "Street Stories errata (p. 174): matched to Core p. 214; the uncorrected table repeats a drone's 6 MOVE, 20 HP and counter DV21.",
+        aka: ['Turret', 'Pop-up Turret', 'Hotel Lobby Automated Turrets'],
+    },
+    {
+        kind: 'drones',
+        id: 'electrical-flooring-ss',
+        name: 'Electrical Flooring',
+        category: 'Environmental Defense',
+        stats: 'HP 20 · Perception DV17 to spot · Counter DV13 (1 minute) · 6d6 shock',
+        cost: 1000,
+        price: 'Very Expensive',
+        tags: ['Floor'],
+        text: `A grid wired into the floor. Stepping on it does **6d6** to the body, reduced by armour but never ablating it, and again at the end of each Turn spent on it (or back on it). ${ENVIRONMENTAL} Seral Grove has it in One Red Night; in Hope Reborn it guards the manager's office in The Devil's Cut (countered from a panel in the hallway) and one square of Ripper's hideout (countered standing beside it).`,
+        sources: [s('core', '215'), s('street-stories', '174'), s('hope-reborn', '111'), s('hope-reborn', '172'), s('nmi', '43')],
+        aka: ['Electrical Flooring Trap', 'Electric Flooring'],
+    },
+    {
+        kind: 'drones',
+        id: 'laser-grid-ss',
+        name: 'Laser Grid',
+        category: 'Environmental Defense',
+        stats: 'Perception DV17 to spot · Counter DV17 (1 minute) · 4d6 per touch',
+        cost: 5000,
+        price: 'Luxury',
+        tags: ['Room'],
+        text: `Lasers projected from ceiling and walls in a tight mesh. Entering it, or moving more than 2 m/yds through it, hits the body like a Very Heavy Melee Weapon (**4d6**; armour reduces it and is ablated). Once spotted, a DV17 Contortionist Check crosses it, touching a laser on a failure. ${ENVIRONMENTAL} In Staying Vigilant it guards Hardhat's hideout; in The Devil's Cut, the vault (countered from a panel in the security station). No HP printed.`,
+        sources: [s('core', '215'), s('street-stories', '174'), s('hope-reborn', '111'), s('nmi', '43')],
+        errata: 'Hope Reborn (p. 111) counters it in 1 minute; Core and Street Stories say 5 minutes.',
+        aka: ['Laser Grid Trap', 'Laser Grids'],
+    },
+    {
+        kind: 'drones',
+        id: 'stun-panels-ss',
+        name: 'Stun Panels',
+        category: 'Environmental Defense',
+        stats: 'HP 5 · Perception DV17 to spot · Counter DV13 (1 minute) · DV15 Resist Torture/Drugs',
+        cost: 1000,
+        price: 'Very Expensive',
+        tags: ['Wall'],
+        text: `Wall panels disguised as art or whiteboards. Coming within 2 m/yds sets one off: everyone in the 10 m/yd square around it makes a DV15 Resist Torture/Drugs Check or suffers Damaged Eye and Damaged Ear for a minute (without their bonus damage). ${ENVIRONMENTAL} Seral Grove has them in One Red Night.`,
+        sources: [s('core', '216'), s('street-stories', '174'), s('nmi', '43')],
+        aka: ['Stun Panel'],
+    },
+    {
+        kind: 'drones',
+        id: 'reaper-large-air-drone-ss',
+        name: 'Reaper Large Air Drone',
+        category: 'Active Defense',
+        stats: 'MOVE 6 · HP 20 · Counter DV21 · Very Heavy Pistol (8 AP bullets); carries the Reaper Drone Fleet NET Architecture',
+        tags: ['Flying', 'The Reaper'],
+        text: "Reaping the Reaper's first fight: a Large Air Drone with a Very Heavy Pistol and the fleet's NET Architecture built into its chassis, where [ReaperB](/compendium/programs/reaperb-ss) runs it and two Air Swarm Drone Clouds (Core's). The Swarms take the shape of a laughing skull, one going for whoever carries Faisal's scanner; the drone hangs back out of a Netrunner's reach until a Swarm falls, then closes in. ReaperB spends two NET Actions a Round on the drones before fighting a Netrunner. Beaten, the drone can be salvaged, but the Architecture melts to slag with it or with ReaperB.",
+        sources: [s('street-stories', '93'), s('street-stories', '94'), s('street-stories', '107')],
+        aka: ['Reaper Drone Fleet'],
+    },
+
+    // ─── Tales of the RED: Hope Reborn ───────────────────────────────────────────────────
+    {
+        kind: 'drones',
+        id: 'automated-melee-weapon-hr',
+        name: 'Automated Melee Weapon',
+        category: 'Emplaced Defense',
+        stats: 'Combat Number 14 · HP 25 · Counter DV17 · Very Heavy Melee Weapon (4d6)',
+        cost: 5000,
+        price: 'Luxury',
+        tags: ['Emplaced'],
+        text: `A built-in blade, industrial water cutter or spinning monofilament that strikes from a corner of the room at anyone without the right pass or badge, until they're dead, out of reach or show one. ${EMPLACED} Ripping the Ripper's is a big, rusty blade.`,
+        sources: [s('core', '214'), s('hope-reborn', '172'), s('nmi', '43')],
+    },
+    {
+        kind: 'drones',
+        id: 'optional-advanced-automated-turret-hr',
+        name: 'Optional Advanced Automated Turret',
+        category: 'Emplaced Defense',
+        stats: 'Combat Number 16 · HP 30 · Counter DV17 · Grenade Launcher (6d6)',
+        tags: ['Emplaced'],
+        text: `A heavier turret the GM can add, as many as wanted, to the final confrontation of Ripping the Ripper. ${EMPLACED} No price given.`,
+        sources: [s('hope-reborn', '169'), s('hope-reborn', '172')],
+        aka: ['Advanced Automated Turret'],
+    },
+    {
+        kind: 'drones',
+        id: 'electrical-flooring-trap-flooded-room-hr',
+        name: 'Electrical Flooring Trap (flooded room)',
+        category: 'Trap',
+        stats: "HP 20 · Perception DV17 to spot · Can't be countered · 6d6 shock through the water",
+        tags: ['Floor'],
+        text: "Real Estate Rumble's haunted house: a crude electrical flooring rig in a room flooded from a leaking barrel, so it reaches every corner. Touching the water does **6d6** (reduced by armour, never ablating), and again at the end of each Turn still in it. No Control Node: the players have to think their way past it (the GM sets the Skill and DV). With the barrel still intact, only the rig's own patch of floor is live.",
+        sources: [s('hope-reborn', '47'), s('hope-reborn', '59')],
+    },
+    {
+        kind: 'drones',
+        id: 'biotoxin-bomb-hr',
+        name: 'Biotoxin Bomb',
+        category: 'Trap',
+        stats: 'HP 10 · DV17 Perception or Electronics/Security Tech to find · DV17 Demolitions (1 minute) to counter · biotoxin gas',
+        tags: ['Bomb'],
+        text: "Hope's Calling!!!: a gas dispenser wired into the lights above The Forlorn Hope's dance floor, set to release at 9:19 pm. Everyone in the area makes a DV15 Resist Torture/Drugs Check or takes **3d6** straight to HP (no armour, no ablation).",
+        sources: [s('hope-reborn', '143')],
+    },
+    {
+        kind: 'drones',
+        id: 'vox-and-populis-mine-hr',
+        name: "Vox & Populi's Mine",
+        category: 'Trap',
+        stats: 'HP 10 · DV17 Perception to spot · DV17 Demolitions (1 minute) to counter · Explosion 6d6',
+        tags: ['Mine'],
+        text: "Hope's Calling!!!: a pressure-plate mine rigged just inside the door of apartment 3B, where the Red Chrome Legion's Vox and Populi live. Stepped on, it goes off like an Armor-Piercing Grenade: **6d6** to everyone in a 10 m/yd (5-square) area, and a coat of red paint besides.",
+        sources: [s('hope-reborn', '143')],
+    },
+    {
+        kind: 'drones',
+        id: 'heavy-rubble-hr',
+        name: 'Heavy Rubble',
+        category: 'Hazard',
+        stats: 'Combat # 12 (attacks) · Combat # 7 (Evasion) · HP 25 · Rubble (ROF 1, 3d6)',
+        tags: ['The Angel\'s Share'],
+        text: "The Angel's Share: steel and concrete pinning Marianne behind the bar of the burning Forlorn Hope, fought like an NPC. An Athletics Check (or a clever Skill, like a Basic Tech lever) works as a Brawling attack, its damage from that Skill's STAT; its Evasion is the rubble shifting. At the GM's call it falls on a rescuer at the bottom of the Round (a melee attack for Evasion).",
+        sources: [s('hope-reborn', '31'), s('hope-reborn', '40')],
+    },
+    {
+        kind: 'drones',
+        id: 'collapsed-girders-hr',
+        name: 'Collapsed Girders',
+        category: 'Hazard',
+        stats: 'Combat # 12 (attacks) · no Evasion · HP 30 · Rubble (ROF 1, 3d6)',
+        tags: ['The Angel\'s Share'],
+        text: "The Angel's Share: girders trapping Petra in The Forlorn Hope's storage room. Played like the [Heavy Rubble](/compendium/drones/heavy-rubble-hr), but it can't evade melee. Shooting or hacking at it risks Petra: every 5 damage from a weapon attack also hits her with its Rubble attack. Free, Petra fights the fires (3d6 to one a Round).",
+        sources: [s('hope-reborn', '33'), s('hope-reborn', '40')],
+    },
+    {
+        kind: 'drones',
+        id: 'electrified-stage-hr',
+        name: 'Electrified Stage',
+        category: 'Hazard',
+        stats: 'Combat # 12 (attacks) · Combat # 12 (Evasion) · HP 20 · Electric Arc (ROF 1, 4d6; reduced by armour, never ablates)',
+        tags: ['The Angel\'s Share'],
+        text: "The Angel's Share: The Forlorn Hope's live stage, with Edelweiss stranded on an amp. Cutting wires is an Electronics/Security Tech Check used like a Brawling attack, its damage from TECH; a roll of 1 arcs at the nearest Edgerunner. Taking the Light Controls node in the stage's NET Architecture halves its HP, and beating its glitching Imp (which loses 2 REZ per NET Action) drops it to 0. It arcs at Edelweiss (35 HP, SP 7, can't dodge) at the end of every Round.",
+        sources: [s('hope-reborn', '32'), s('hope-reborn', '40')],
+    },
+    {
+        kind: 'drones',
+        id: 'spreading-fire-hr',
+        name: 'Spreading Fire',
+        category: 'Hazard',
+        stats: 'Combat # 12 (attacks) · no Evasion · DV9 to hit in melee · HP 20 · Fire (ROF 1, 3d6, sets the target On Fire (Strong))',
+        tags: ['The Angel\'s Share'],
+        text: "The Angel's Share: one fire per two Edgerunners (rounded up) in the burning Forlorn Hope. Firearms are no use; a melee or Brawling attack (DV9) clears away its fuel, and there are three extinguishers to find. Every Round after the first each gains 1d6 HP, past its maximum; the GM may light new ones as the Clock reaches 3, 5, 7 and 9. At 0 HP it's out, though the building still burns.",
+        sources: [s('hope-reborn', '34'), s('hope-reborn', '40')],
+    },
+    {
+        kind: 'drones',
+        id: 'my-first-graf3-tech-upgraded-hr',
+        name: 'My First GRAF3 (Tech Upgraded)',
+        category: 'Personal drone',
+        stats: 'MOVE 3 (Tech Upgraded) · HP 5 · Counter DV9 (3 minutes)',
+        tags: ['Walking'],
+        text: "Real Estate Rumble's haunted-house prop: a [My First GRAF3](/compendium/drones/my-first-graf3) Tech Upgraded to walk forward faster on its own when it hears a set phrase, here carrying a balloon of Biotoxin down the hallway to the exit. A thrown object of a pound or more (an Athletics attack) knocks it over, an Aimed Shot cuts the balloon free, and a Breacher shuts it down (DV13 Electronics/Security Tech, 2 Rounds); siphoning the Biotoxin out takes DV21 Weaponstech.",
+        sources: [s('hope-reborn', '48'), s('hope-reborn', '49'), s('hope-reborn', '61')],
     },
 ];
