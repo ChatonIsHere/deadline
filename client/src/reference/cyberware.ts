@@ -441,6 +441,9 @@ export const cyberware: RefContent = {
                 { h3: "Worn gear that takes limb options" },
                 itemBlock("cyberware", { filter: ids("mercurius-cyberchair", "spider-cyberchair", "cyberdude-smart-glove", "dynalar-xtra-dex-smart-glove", "mechaman-smart-glove"), columns: ["Slots", "Needs"] }),
                 itemBlock("weapons", { filter: (e) => e.id === "slamdance-tasmanskiy-klo", columns: ["DMG", "ROF"] }),
+                { h3: "Corgo 77 worn chrome {pill|Corgo 77}" },
+                { p: "The homebrew add-on's worn alternatives: gloves, smart optics and an exo. Its cyberdeck operating systems: [Corgo's 77](/reference/corgo77#cyberware).", muted: true },
+                itemBlock("cyberware", { filter: (e) => e.category === "Cyberware Alternative" && e.sources[0].book === "corgo77", columns: ["Install", "Slots"] }),
             ],
         },
         {

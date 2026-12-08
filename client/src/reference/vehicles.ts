@@ -305,6 +305,9 @@ export const vehicles: RefContent = {
                 { h3: 'Invented upgrades {pill|Invented Tech}' },
                 { p: "Ready-designed inventions that improve an upgrade the vehicle already has (Fits). Any Tech who knows the design installs one; the price shown is the market value, not what it costs to have it fitted: see [Tech: Buying invented upgrades](/reference/tech#invented-upgrades)." },
                 itemBlock('vehicle-upgrades', { filter: (e) => e.category === 'Invented Tech upgrade', columns: ['Fits'] }),
+                { h3: 'Corgo 77 attachments, enhancements and trailers {pill|Corgo 77}' },
+                { p: "The homebrew add-on's: attachments need no slot, one enhancement per vehicle or upgrade. Its rules: [Corgo's 77](/reference/corgo77#vehicles).", muted: true },
+                itemBlock('vehicle-upgrades', { filter: (e) => ['Vehicle attachment', 'Vehicle enhancement', 'Trailer'].includes(e.category), columns: ['Fits'] }),
                 {
                     cards: [
                         {
@@ -622,6 +625,9 @@ export const vehicles: RefContent = {
                 { h3: 'Personal drones' },
                 { p: 'Linking, countering and modes, the same for each, are below the table.', muted: true },
                 droneBlock('Personal drone'),
+                { h3: 'Corgo 77 emplaced defences {pill|Corgo 77}' },
+                { p: "The homebrew add-on's fixed defences (the books' are on [Netrunning](/reference/netrunner#security)). Its drone rules: [Corgo's 77](/reference/corgo77#drones).", muted: true },
+                itemBlock('drones', { filter: (e) => e.category === 'Emplaced Defense' && e.sources[0].book === 'corgo77' }),
                 { h3: 'Range' },
                 {
                     list: [

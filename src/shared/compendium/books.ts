@@ -84,6 +84,8 @@ export const BOOKS = {
     'easy-mode': { title: 'Easy Mode', tag: 'Easy Mode', inPlay: false, dlc: true },
     'dfd-pregens': { title: 'Pregens: DFD Characters (Jumpstart rules)', tag: 'DFD pregens', inPlay: false, dlc: true },
     'hsg-pregens': { title: 'Pregens: HSG Characters (Jumpstart rules)', tag: 'HSG pregens', inPlay: false, dlc: true },
+    // The table's add-ons (homebrew): off until an admin turns them on in Settings
+    corgo77: { title: "Corgo's 77 Collection V3 (Corgopolis, homebrew)", tag: 'Corgo 77', inPlay: true, addon: true },
 } as const satisfies Record<string, Book>;
 
 export type BookId = keyof typeof BOOKS;

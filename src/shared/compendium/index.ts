@@ -4,6 +4,7 @@ import { AMMO } from './ammo';
 import { ARMOR } from './armor';
 import { ATTACHMENTS } from './attachments';
 import { BOOKS, type BookId } from './books';
+import { CORGO77 } from './corgo77';
 import { CYBERWARE } from './cyberware';
 import { DRONES } from './drones';
 import { DRUGS } from './drugs';
@@ -52,6 +53,10 @@ const kind = <K extends Kind>(info: KindInfo<Of<K>> & { kind: K }) => info as un
 
 const yes = (b: boolean) => (b ? 'Yes' : 'No');
 
+/** The add-on books' entries of one kind (see books.ts: hidden until an admin turns the book on) */
+const ADDON_ENTRIES: Entry[] = [...CORGO77];
+const addon = <K extends Kind>(k: K) => ADDON_ENTRIES.filter((e): e is Of<K> => e.kind === k);
+
 export const KINDS: KindInfo[] = [
     kind<'weapons'>({
         kind: 'weapons',
@@ -59,7 +64,7 @@ export const KINDS: KindInfo[] = [
         one: 'weapon',
         group: 'Weapons & armour',
         blurb: 'Every gun, blade, bow and exotic: the Core types and every named model.',
-        entries: WEAPONS,
+        entries: [...WEAPONS, ...addon('weapons')],
         columns: [
             { label: 'DMG', value: (e) => e.dmg },
             { label: 'ROF', value: (e) => e.rof, num: true },
@@ -69,14 +74,14 @@ export const KINDS: KindInfo[] = [
             { label: 'Skill', value: (e) => e.skill },
         ],
     }),
-    kind<'ammo'>({ kind: 'ammo', title: 'Ammunition', one: 'ammunition', group: 'Weapons & armour', blurb: 'Rounds, shells, arrows, grenades and rockets.', entries: AMMO, columns: [{ label: 'Fits', value: (e) => e.fits.join(', ') }] }),
+    kind<'ammo'>({ kind: 'ammo', title: 'Ammunition', one: 'ammunition', group: 'Weapons & armour', blurb: 'Rounds, shells, arrows, grenades and rockets.', entries: [...AMMO, ...addon('ammo')], columns: [{ label: 'Fits', value: (e) => e.fits.join(', ') }] }),
     kind<'attachments'>({
         kind: 'attachments',
         title: 'Attachments',
         one: 'attachment',
         group: 'Weapons & armour',
         blurb: 'Scopes, magazines, underbarrels and the rest.',
-        entries: ATTACHMENTS,
+        entries: [...ATTACHMENTS, ...addon('attachments')],
         columns: [
             { label: 'Fits', value: (e) => e.fits },
             { label: 'Slots', value: (e) => e.slots, num: true },
@@ -88,7 +93,7 @@ export const KINDS: KindInfo[] = [
         one: 'armour',
         group: 'Weapons & armour',
         blurb: 'Body and head armour, armoured fashion and shields.',
-        entries: ARMOR,
+        entries: [...ARMOR, ...addon('armor')],
         columns: [
             { label: 'SP', value: (e) => e.sp, num: true },
             { label: 'Penalty', value: (e) => (e.penalty ? `−${e.penalty}` : '0'), num: true, sort: (e) => e.penalty },
@@ -102,7 +107,7 @@ export const KINDS: KindInfo[] = [
         one: 'cyberware',
         group: 'Chrome',
         blurb: 'Every piece of chrome: fashionware to borgware, with Humanity Loss and where it goes in.',
-        entries: CYBERWARE,
+        entries: [...CYBERWARE, ...addon('cyberware')],
         columns: [
             { label: 'Install', value: (e) => e.install },
             { label: 'HL', value: (e) => e.hl, num: true, sort: (e) => humanityAverage(e.hl) },
@@ -110,14 +115,14 @@ export const KINDS: KindInfo[] = [
             { label: 'Needs', value: (e) => e.needs },
         ],
     }),
-    kind<'gear'>({ kind: 'gear', title: 'Gear', one: 'item', group: 'Gear', blurb: 'Tools, electronics, fashion, apps, food, pets and everything else.', entries: GEAR, columns: [] }),
+    kind<'gear'>({ kind: 'gear', title: 'Gear', one: 'item', group: 'Gear', blurb: 'Tools, electronics, fashion, apps, food, pets and everything else.', entries: [...GEAR, ...addon('gear')], columns: [] }),
     kind<'drugs'>({
         kind: 'drugs',
         title: 'Drugs & drinks',
         one: 'drug',
         group: 'Gear',
         blurb: 'Pharmaceuticals, street drugs, poisons, combat chemistry and drinks.',
-        entries: DRUGS,
+        entries: [...DRUGS, ...addon('drugs')],
         columns: [
             { label: 'Effect', value: (e) => e.primary },
             { label: 'Secondary', value: (e) => e.secondary },
@@ -130,7 +135,7 @@ export const KINDS: KindInfo[] = [
         one: 'vehicle',
         group: 'Vehicles',
         blurb: 'Cars, bikes, boats, AVs and everything else that moves people.',
-        entries: VEHICLES,
+        entries: [...VEHICLES, ...addon('vehicles')],
         columns: [
             { label: 'Medium', value: (e) => e.medium },
             { label: 'SDP', value: (e) => e.sdp || undefined, num: true, sort: (e) => e.sdp },
@@ -141,15 +146,15 @@ export const KINDS: KindInfo[] = [
             { label: 'Top speed', value: (e) => e.topSpeed },
         ],
     }),
-    kind<'drones'>({ kind: 'drones', title: 'Drones', one: 'drone', group: 'Vehicles', blurb: 'Drones, remotes and robots, with their stat lines.', entries: DRONES, columns: [{ label: 'Stats', value: (e) => e.stats }] }),
-    kind<'vehicle-upgrades'>({ kind: 'vehicle-upgrades', title: 'Vehicle upgrades', one: 'upgrade', group: 'Vehicles', blurb: 'Upgrades for vehicles and drones, on the market and from Nomads.', entries: VEHICLE_UPGRADES, columns: [{ label: 'Fits', value: (e) => e.fits }] }),
+    kind<'drones'>({ kind: 'drones', title: 'Drones', one: 'drone', group: 'Vehicles', blurb: 'Drones, remotes and robots, with their stat lines.', entries: [...DRONES, ...addon('drones')], columns: [{ label: 'Stats', value: (e) => e.stats }] }),
+    kind<'vehicle-upgrades'>({ kind: 'vehicle-upgrades', title: 'Vehicle upgrades', one: 'upgrade', group: 'Vehicles', blurb: 'Upgrades for vehicles and drones, on the market and from Nomads.', entries: [...VEHICLE_UPGRADES, ...addon('vehicle-upgrades')], columns: [{ label: 'Fits', value: (e) => e.fits }] }),
     kind<'programs'>({
         kind: 'programs',
         title: 'Programs & Black ICE',
         one: 'program',
         group: 'NET',
         blurb: 'Boosters, Defenders, Attackers and every Black ICE.',
-        entries: PROGRAMS,
+        entries: [...PROGRAMS, ...addon('programs')],
         columns: [
             { label: 'PER', value: (e) => e.per, num: true },
             { label: 'SPD', value: (e) => e.spd, num: true },
@@ -158,14 +163,14 @@ export const KINDS: KindInfo[] = [
             { label: 'REZ', value: (e) => e.rez, num: true },
         ],
     }),
-    kind<'hardware'>({ kind: 'hardware', title: 'Cyberdecks & hardware', one: 'hardware', group: 'NET', blurb: 'Cyberdecks and the hardware that goes in them.', entries: HARDWARE, columns: [{ label: 'Slots', value: (e) => e.slots, num: true }] }),
+    kind<'hardware'>({ kind: 'hardware', title: 'Cyberdecks & hardware', one: 'hardware', group: 'NET', blurb: 'Cyberdecks and the hardware that goes in them.', entries: [...HARDWARE, ...addon('hardware')], columns: [{ label: 'Slots', value: (e) => e.slots, num: true }] }),
     kind<'npcs'>({
         kind: 'npcs',
         title: 'NPCs',
         one: 'NPC',
         group: 'People',
         blurb: 'Ready-to-run stat blocks: mooks, lieutenants, mini-bosses, everyday people and creatures.',
-        entries: [...NPCS, ...NPCS_2045, ...NPCS_ADVENTURES, ...NPCS_MISSIONS, ...NPCS_PREGENS],
+        entries: [...NPCS, ...NPCS_2045, ...NPCS_ADVENTURES, ...NPCS_MISSIONS, ...NPCS_PREGENS, ...addon('npcs')],
         columns: [
             { label: 'Level', value: (e) => e.level },
             { label: 'Role', value: (e) => e.role },
