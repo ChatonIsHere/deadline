@@ -63,8 +63,9 @@ export function useScrollMemory(scroller: RefObject<HTMLDivElement | null>) {
             });
             return () => cancelAnimationFrame(frame);
         }
-        // Only a new page or section; a changed ?query (a tab, a filter) stays put
-        if (!moved) return;
+        // Only a new page or section; a changed ?query (a tab, a filter) stays put, and so does a
+        // link that asks to (a compendium row opening its entry beside the table)
+        if (!moved || (location.state as { keepScroll?: boolean } | null)?.keepScroll) return;
         const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
         if (target) target.scrollIntoView({ block: 'start' });
         else {

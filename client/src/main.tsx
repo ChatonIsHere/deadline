@@ -90,8 +90,8 @@ const router = createBrowserRouter(
                 <Route path="reference" lazy={async () => ({ Component: (await import('@/pages/reference')).ReferenceIndexPage })} />
                 <Route path="reference/:page" lazy={async () => ({ Component: (await import('@/pages/reference')).ReferencePage })} />
                 <Route path="compendium" lazy={async () => ({ Component: (await import('@/pages/compendium')).CompendiumIndexPage })} />
-                <Route path="compendium/:kind" lazy={async () => ({ Component: (await import('@/pages/compendium')).CompendiumKindPage })} />
-                <Route path="compendium/:kind/:id" lazy={async () => ({ Component: (await import('@/pages/compendium')).CompendiumKindPage })} />
+                {/* One route for the table and its open entry, so opening one keeps the table (and its scroll) as it is */}
+                <Route path="compendium/:kind/:id?" lazy={async () => ({ Component: (await import('@/pages/compendium')).CompendiumKindPage })} />
                 {/* Night City Today: a window of its own inside the board (see NewsSite) */}
                 <Route path="news" lazy={page('news', 'NewsSite')}>
                     <Route index lazy={page('news', 'NewsFront')} />
