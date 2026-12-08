@@ -18,7 +18,7 @@ import { type Discount, FREE_START, hasLiving, LIFESTYLES, NO_DISCOUNT, periodAt
 import { DiscountsService } from '../settings/discounts.service';
 import { moraleRestore } from '../shared/hq';
 import { applyHumanity, chromeRoom, humanityMaxFrom, MAX_CYBERWARE, restoreMax } from '../shared/humanity';
-import { bandPay, type EntryRoll, hustlePay, hustleTwice, type QuinnRoll } from '../shared/dice';
+import { bandPay, type EntryRoll, type EntryRolled, hustlePay, hustleTwice, type QuinnRoll } from '../shared/dice';
 import { type DiceRoller, QuinnService } from '../dice/quinn.service';
 import { activitiesFor } from './activities.service';
 import { choiceOf, discountsOf, monthlyDue } from './living';
@@ -686,9 +686,10 @@ export class DowntimeService {
 
     /**
      * An activity's roll, made by Quinn: Humanity back (up to the maximum), or a hustle's pay from
-     * the band for their rank (a crew Morale Boost at 6 rolls twice and takes the better; at 8, both).
+     * the band for their rank (a crew Morale Boost at 6 rolls twice and takes the better; at 8, both),
+     * straight into their primary account when they bank. One who doesn't keeps it on their sheet.
      */
-    async rollEntry(user: Me, runnerId: string, entryId: string, now = Date.now()): Promise<QuinnRoll> {
+    async rollEntry(user: Me, runnerId: string, entryId: string, now = Date.now()): Promise<EntryRolled> {
         const runner = await this.rollerRunner(user, runnerId);
         const entry = await this.prisma.downtimeEntry.findUnique({ where: { id: entryId } });
         if (!entry || entry.runnerId !== runnerId) throw new NotFoundException('No such log entry.');
@@ -699,6 +700,8 @@ export class DowntimeService {
         const morale = pay ? perksFor(await perksOf(this.prisma, [runner]), runner.id).morale : null;
         const dice = pay && plan.dice === '1d6' && hustleTwice(morale) ? '2d6' : plan.dice;
         const rolled = await this.claimed(entry.id, () => this.dice!.roll(user.id, dice, `${runner.handle}: ${entry.note ?? 'downtime'}`));
+        let paid: number | null = null;
+        let banked: EntryRolled['banked'] = null;
         await this.prisma.$transaction(async (tx) => {
             const { runner: locked } = await this.open(tx, user, runnerId, now);
             const done: EntryRoll = { ...plan, dice, total: rolled.total, result: rolled.result, faces: rolled.faces };
@@ -709,12 +712,15 @@ export class DowntimeService {
                 await tx.runner.update({ where: { id: runnerId }, data: { humanity: next } });
                 await tx.humanityEntry.create({ data: { runnerId, amount: done.humanity, kind: 'change', note: `${entry.note ?? 'Downtime'}: rolled ${rolled.total} on ${dice} (Quinn)`, createdBy: user.id } });
             }
-            await tx.downtimeEntry.update({ where: { id: entry.id }, data: { roll: done as object } });
+            paid = done.pay ?? null;
+            const into = done.pay ? await this.bank.depositPrimary(tx, runnerId, done.pay, { kind: 'downtime', note: entry.note, runnerId, byName: atHandle(locked), byUserId: user.id }) : null;
+            if (into) banked = { account: into.name, amount: done.pay! };
+            await tx.downtimeEntry.update({ where: { id: entry.id }, data: { roll: done as object, ...(banked && { bankedAt: new Date() }) } });
         });
-        return rolled;
+        return { ...rolled, pay: paid, banked };
     }
 
-    /** The pay an activity's roll came to, into their primary account. Once. */
+    /** The pay an activity's roll came to, into their primary account, for a roll that didn't bank it (from before rolls banked, or before they banked). Once. */
     async bankEntry(user: Me, runnerId: string, entryId: string): Promise<{ account: string; amount: number }> {
         return this.prisma.$transaction(async (tx) => {
             await tx.$queryRaw`SELECT id FROM downtime_entries WHERE id = ${entryId}::uuid FOR UPDATE`;
@@ -733,7 +739,7 @@ export class DowntimeService {
 
     /**
      * One-tap hustle, for players who switch it on (with Roll with Quinn): a hustle spent, rolled
-     * by Quinn and its pay banked, in one go. Each step is the usual one with its own guards (the
+     * by Quinn and its pay banked (the roll banks it), in one go. Each step is the usual one with its own guards (the
      * DT checked under the runner's lock, the roll claimed, banked once), in order. The DT is the
      * only step that can refuse the lot; when a later one can't be done the earlier ones stand,
      * `problem` says so, and the log keeps that step's button.
@@ -756,17 +762,11 @@ export class DowntimeService {
         try {
             const rolled = await this.rollEntry(user, runnerId, entryId, now);
             result.roll = { total: rolled.total, result: rolled.result, posted: rolled.posted };
+            result.pay = rolled.pay ?? 0;
+            result.banked = rolled.banked;
         } catch (err) {
             this.logger.warn(`One-tap hustle: spent, but Quinn didn't roll: ${why(err)}`);
             return { ...result, problem: `${activity.dt} DT spent, but Quinn didn't roll (${why(err)}). roll it from the log.` };
-        }
-        const entry = await this.prisma.downtimeEntry.findUniqueOrThrow({ where: { id: entryId } });
-        result.pay = entryRoll(entry.roll)?.pay ?? 0;
-        if (!result.pay) return result;
-        try {
-            result.banked = await this.bankEntry(user, runnerId, entryId);
-        } catch (err) {
-            result.problem = `rolled ${result.roll.total} for ${result.pay.toLocaleString('en-GB')}eb, but the pay didn't go in the bank (${why(err)}). bank it from the log.`;
         }
         return result;
     }

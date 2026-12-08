@@ -66,6 +66,12 @@ export interface QuinnRoll {
     posted: boolean;
 }
 
+/** An activity's roll from the log: what Quinn rolled, a hustle's pay (0 for nothing), and where it went. Not banked: they don't bank, so it's on their sheet. */
+export interface EntryRolled extends QuinnRoll {
+    pay: number | null;
+    banked: { account: string; amount: number } | null;
+}
+
 /** Whether Roll with Quinn is set up, and on for them. Asked by every page that rolls. */
 export interface DiceStatus {
     /** The board has the Dox Box secret */

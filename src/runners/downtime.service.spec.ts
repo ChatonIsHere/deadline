@@ -684,7 +684,7 @@ describe('DowntimeService', () => {
             assert.equal(asked.length, 0);
         });
 
-        it("rolls a hustle once for the pay at the player's rank, and banks it once", async () => {
+        it("rolls a hustle once for the pay at the player's rank; with no account it waits in the log, banked once", async () => {
             const r = await runner('a', { roleRanks: { Solo: 3 } });
             await downtime.run(DEC);
             const act = await hustle();
@@ -701,6 +701,27 @@ describe('DowntimeService', () => {
             await assert.rejects(downtime.bankEntry(a, r.id, e.id), /Already banked/);
             assert.equal(await bank.balance(main), 1100);
             assert.equal((await latest(r.id)).roll?.banked, true);
+        });
+
+        it("banks a hustle's pay into their primary account as Quinn rolls it, when they bank", async () => {
+            const r = await runner('a', { roleRanks: { Solo: 3 } });
+            await downtime.run(DEC);
+            const main = (await bank.open(a, { runnerId: r.id, name: 'Main', opening: 0 })).accounts[0].id;
+            const act = await hustle();
+            await downtime.spend(a, r.id, { amount: 7, note: 'Hustle (Solo)', activityId: act.id }, DEC);
+            const e = await latest(r.id);
+            faces = [[6]];
+            const rolled = await downtime.rollEntry(a, r.id, e.id, DEC);
+            assert.deepEqual([rolled.total, rolled.pay, rolled.banked], [6, 1100, { account: 'Main', amount: 1100 }]);
+            assert.equal(await bank.balance(main), 1100);
+            assert.deepEqual([(await latest(r.id)).roll?.pay, (await latest(r.id)).roll?.banked], [1100, true]);
+            await assert.rejects(downtime.bankEntry(a, r.id, e.id), /Already banked/);
+            // Nothing paid, nothing banked
+            await downtime.spend(a, r.id, { amount: 7, note: 'Hustle (Solo)', activityId: act.id }, DEC);
+            faces = [[5]];
+            const nothing = await downtime.rollEntry(a, r.id, (await latest(r.id)).id, DEC);
+            assert.deepEqual([nothing.pay, nothing.banked], [0, null]);
+            assert.equal(await bank.balance(main), 1100);
         });
 
         it('gives therapy Humanity back up to the maximum', async () => {
@@ -786,12 +807,11 @@ describe('DowntimeService', () => {
                 assert.equal((await latest(r.id)).roll?.pay, 200);
             });
 
-            it('leaves the pay in the log to bank when there is no account for it', async () => {
+            it("keeps the pay on their sheet when they don't bank, and it can still be banked later", async () => {
                 const { r, act } = await ready();
                 faces = [[6]];
                 const done = await downtime.hustle(a, r.id, act.id, DEC);
-                assert.deepEqual([done.roll?.total, done.pay, done.banked], [6, 1100, null]);
-                assert.match(done.problem ?? '', /rolled 6 for 1,100eb, but the pay didn't go in the bank \(.*no bank account.*\)\. bank it from the log/);
+                assert.deepEqual([done.roll?.total, done.pay, done.banked, done.problem], [6, 1100, null, null]);
                 const e = await latest(r.id);
                 assert.deepEqual([e.roll?.pay, e.roll?.banked], [1100, false]);
                 await bank.open(a, { runnerId: r.id, name: 'Main', opening: 0 });

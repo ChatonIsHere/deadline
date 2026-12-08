@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get,
 import { MembersService } from '../discord/members.service';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import { cyberwareInstallInput, type CyberwareInstallInput, cyberwareRemoveInput, type CyberwareRemoveInput, DOWNTIME_MONTH, downtimeInput, type DowntimeInput, humanityChangeInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, hustleInput, type HustleInput, type HustleResult, fixerCutInput, type FixerCutInput, foundInput, ipSetInput, type IpSetInput, ipSpendInput, type IpSpendInput, type FoundInput, handleInput, type HandleInput, livingInput, type LivingInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
-import type { QuinnRoll } from '../shared/dice';
+import type { EntryRolled, QuinnRoll } from '../shared/dice';
 import { ZodPipe } from '../zod.pipe';
 import { HqService } from '../crews/hq.service';
 import { DowntimeService } from './downtime.service';
@@ -193,7 +193,7 @@ export class RunnersController {
     /** Roll with Quinn: an activity's roll from the downtime log, made and recorded. Their player. */
     @Post('runners/:id/downtime/entries/:entryId/roll')
     @HttpCode(200)
-    rollEntry(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('entryId', ParseUUIDPipe) entryId: string): Promise<QuinnRoll> {
+    rollEntry(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('entryId', ParseUUIDPipe) entryId: string): Promise<EntryRolled> {
         return this.downtime.rollEntry(user, id, entryId);
     }
 

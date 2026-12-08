@@ -1,6 +1,6 @@
 import { LIFESTYLES, periodName, signed } from '@shared/downtime';
 import type { DowntimeEntryView, DowntimeStart, DowntimeView, HustleResult, RunnerActivity, RunnerView } from '@shared/schemas';
-import type { QuinnRoll } from '@shared/dice';
+import type { EntryRolled } from '@shared/dice';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { createContext, type FormEvent, useContext, useState } from 'react';
@@ -13,7 +13,7 @@ import { Card, CardTitle, headingClass, overlineClass } from '@/components/ui/ca
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { api, useAction, useDowntimeMonth, usePrefs, useQuinnOn, useUser } from '@/lib/api';
+import { api, useAction, useDowntimeMonth, usePrefs, useQuinnOn, useRunnerBank, useUser } from '@/lib/api';
 import { formatDay, useTimeZone } from '@/lib/time';
 import { useDraft, useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
@@ -22,6 +22,12 @@ const LOG_LABEL: Record<DowntimeEntryView['kind'], string> = { monthly: 'Month s
 
 /** Roll with Quinn is on and it's their own runner, so Quinn can roll for them (it posts in their name) */
 const CanRoll = createContext(false);
+/** They bank on the board (an open primary account), so a hustle's pay goes in as it's rolled. False: it's on their sheet. Undefined while loading. */
+const Banks = createContext<boolean | undefined>(undefined);
+
+/** Where a rolled hustle's pay went, for its notification */
+const payNote = (pay: number | null, banked: { account: string; amount: number } | null) =>
+    banked ? `${banked.amount.toLocaleString('en-GB')}eb banked to ${banked.account}` : pay ? `${pay.toLocaleString('en-GB')}eb: on your sheet` : 'no pay this time';
 
 /**
  * A runner's downtime: what they have and the controls, with activities and found resources in
@@ -34,6 +40,8 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
     const skip = useAction(() => api(`${url}/skip`, 'POST'), 'month skipped. nothing due.');
     const [panel, setPanel] = useState<'spend' | 'skip' | 'found' | 'add' | 'log' | null>(null);
     const canRoll = useQuinnOn() && runner.ownerId === me.id;
+    const { data: bank } = useRunnerBank(runner.id, canRoll);
+    const banks = bank ? bank.accounts.some((a) => a.primary && !a.closed) : undefined;
     const { data: prefs } = usePrefs();
     const oneTap = canRoll && !!prefs?.oneTapHustle;
     if (!d) return null;
@@ -41,99 +49,101 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
 
     return (
         <CanRoll.Provider value={canRoll}>
-            <Card className="space-y-4" data-tour="lifestyle-downtime">
-                {/* One main thing (Spend DT, activities inside it), the rest under More */}
-                <CardTitle
-                    private
-                    help="DT resets at noon on the 1st, your time."
-                    actions={
-                        <>
-                            <MoreMenu
-                                items={[
-                                    { key: 'log', label: 'Month by month', hint: 'the whole log, a month at a time', onSelect: () => setPanel('log') },
-                                    d.canSkip && { key: 'skip', label: 'Skip this month', hint: 'no game last month: no DT, nothing owed', onSelect: () => setPanel('skip') },
-                                    !!(d.living || d.lifestyle) && { key: 'found', label: d.found ? `Found resources: ${lifestyleName(d.found)}` : 'Found resources', hint: 'came by a lifestyle for a month', onSelect: () => setPanel('found') },
-                                    me.isAdmin && { key: 'add', label: 'Add DT (admin)', onSelect: () => setPanel('add') },
-                                ]}
-                            />
-                            {hustles.length > 0 && <HustleButton url={url} hustles={hustles} balance={d.balance} />}
-                            <Button size="sm" onClick={() => setPanel('spend')}>
-                                Spend DT
-                            </Button>
-                        </>
-                    }
-                >
-                    Downtime
-                </CardTitle>
-
-                <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
-                    <Stat value={d.balance} label={`DT left for ${periodName(d.month)}`} />
-                    {/* Only what Living doesn't already say: this month going differently */}
-                    {d.thisMonth?.skipped && <span className="text-sm text-muted-foreground">month skipped</span>}
-                    {d.thisMonth?.first && <span className="text-sm text-muted-foreground">first month: DT starts next month</span>}
-                    {d.thisMonth?.found && <span className="text-sm text-muted-foreground">found resources: {lifestyleName(d.thisMonth.found)}</span>}
-                </div>
-
-                {d.owed.length > 0 && (
-                    <Alert
-                        action={
-                            <Button asChild variant="outline" size="sm">
-                                <Link to={`/runners/${runner.slug}/bank`}>Pay from the bank</Link>
-                            </Button>
+            <Banks.Provider value={banks}>
+                <Card className="space-y-4" data-tour="lifestyle-downtime">
+                    {/* One main thing (Spend DT, activities inside it), the rest under More */}
+                    <CardTitle
+                        private
+                        help="DT resets at noon on the 1st, your time."
+                        actions={
+                            <>
+                                <MoreMenu
+                                    items={[
+                                        { key: 'log', label: 'Month by month', hint: 'the whole log, a month at a time', onSelect: () => setPanel('log') },
+                                        d.canSkip && { key: 'skip', label: 'Skip this month', hint: 'no game last month: no DT, nothing owed', onSelect: () => setPanel('skip') },
+                                        !!(d.living || d.lifestyle) && { key: 'found', label: d.found ? `Found resources: ${lifestyleName(d.found)}` : 'Found resources', hint: 'came by a lifestyle for a month', onSelect: () => setPanel('found') },
+                                        me.isAdmin && { key: 'add', label: 'Add DT (admin)', onSelect: () => setPanel('add') },
+                                    ]}
+                                />
+                                {hustles.length > 0 && <HustleButton url={url} hustles={hustles} balance={d.balance} />}
+                                <Button size="sm" onClick={() => setPanel('spend')}>
+                                    Spend DT
+                                </Button>
+                            </>
                         }
                     >
-                        Living costs due for {d.owed.map((b) => periodName(b.month)).join(', ')}.
-                    </Alert>
-                )}
+                        Downtime
+                    </CardTitle>
 
-                {!d.living && !d.lifestyle ? (
-                    <Say>no living situation or lifestyle set, so no DT. set them under Living.</Say>
-                ) : null}
+                    <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
+                        <Stat value={d.balance} label={`DT left for ${periodName(d.month)}`} />
+                        {/* Only what Living doesn't already say: this month going differently */}
+                        {d.thisMonth?.skipped && <span className="text-sm text-muted-foreground">month skipped</span>}
+                        {d.thisMonth?.first && <span className="text-sm text-muted-foreground">first month: DT starts next month</span>}
+                        {d.thisMonth?.found && <span className="text-sm text-muted-foreground">found resources: {lifestyleName(d.thisMonth.found)}</span>}
+                    </div>
 
-                {/* The latest few, whatever month; the whole log month by month in a window, from More */}
-                <section className="space-y-2 border-t border-border pt-3">
-                    <h3 className={headingClass}>Latest</h3>
-                    {d.recent.length ? (
-                        <ul className="space-y-2">
-                            {d.recent.map((e) => (
-                                <LogRow key={e.id} url={url} entry={e} month={e.month === d.month ? undefined : e.month} />
-                            ))}
-                        </ul>
-                    ) : (
-                        <Say>nothing in the log yet.</Say>
+                    {d.owed.length > 0 && (
+                        <Alert
+                            action={
+                                <Button asChild variant="outline" size="sm">
+                                    <Link to={`/runners/${runner.slug}/bank`}>Pay from the bank</Link>
+                                </Button>
+                            }
+                        >
+                            Living costs due for {d.owed.map((b) => periodName(b.month)).join(', ')}.
+                        </Alert>
                     )}
-                </section>
-                <Dialog open={panel === 'log'} onOpenChange={(open) => setPanel(open ? 'log' : null)}>
-                    <DialogContent className="max-w-2xl" aria-describedby={undefined}>
-                        <DialogTitle help="what's come in and gone out, newest first. DT starts over each month: the arrows go back through earlier months.">DT log</DialogTitle>
-                        <div className="mt-4">{panel === 'log' && <DowntimeLog runnerId={runner.id} current={d} />}</div>
-                    </DialogContent>
-                </Dialog>
 
-                <SpendDialog open={panel === 'spend'} onOpenChange={(open) => setPanel(open ? 'spend' : null)} url={url} balance={d.balance} activities={d.activities} editUrl={`/runners/${runner.slug}/edit`} />
-                <ConfirmDialog
-                    open={panel === 'skip'}
-                    onOpenChange={(open) => setPanel(open ? 'skip' : null)}
-                    variant="default"
-                    title="Skip this month?"
-                    description={`No game last month, so you can. You lose this month's DT and humanity change, and owe nothing.${d.thisMonth?.bill?.paidFrom ? ` What came out of ${d.thisMonth.bill.paidFrom} for it goes back.` : ''}`}
-                    onConfirm={() => skip.mutate()}
-                />
-                <Dialog open={panel === 'found'} onOpenChange={(open) => setPanel(open ? 'found' : null)}>
-                    <DialogContent aria-describedby={undefined}>
-                        <DialogTitle help="came by a lifestyle for a month (a gig's perk, a friend's place)? the next month start gives its DT and humanity and charges no lifestyle. rent is still due. then it's back to your own.">Found resources</DialogTitle>
-                        <div className="mt-4">{panel === 'found' && <FoundResources url={url} found={d.found} onDone={() => setPanel(null)} />}</div>
-                    </DialogContent>
-                </Dialog>
-                {me.isAdmin && (
-                    <Dialog open={panel === 'add'} onOpenChange={(open) => setPanel(open ? 'add' : null)}>
-                        <DialogContent aria-describedby={undefined}>
-                            <DialogTitle help="admins only: DT on top of what living and gigs give, with why.">Add DT</DialogTitle>
-                            <div className="mt-4">{panel === 'add' && <AmountForm url={`${url}/add`} label="Add DT" button="Add" notePlaceholder="Why?" done="DT added." onDone={() => setPanel(null)} />}</div>
+                    {!d.living && !d.lifestyle ? (
+                        <Say>no living situation or lifestyle set, so no DT. set them under Living.</Say>
+                    ) : null}
+
+                    {/* The latest few, whatever month; the whole log month by month in a window, from More */}
+                    <section className="space-y-2 border-t border-border pt-3">
+                        <h3 className={headingClass}>Latest</h3>
+                        {d.recent.length ? (
+                            <ul className="space-y-2">
+                                {d.recent.map((e) => (
+                                    <LogRow key={e.id} url={url} entry={e} month={e.month === d.month ? undefined : e.month} />
+                                ))}
+                            </ul>
+                        ) : (
+                            <Say>nothing in the log yet.</Say>
+                        )}
+                    </section>
+                    <Dialog open={panel === 'log'} onOpenChange={(open) => setPanel(open ? 'log' : null)}>
+                        <DialogContent className="max-w-2xl" aria-describedby={undefined}>
+                            <DialogTitle help="what's come in and gone out, newest first. DT starts over each month: the arrows go back through earlier months.">DT log</DialogTitle>
+                            <div className="mt-4">{panel === 'log' && <DowntimeLog runnerId={runner.id} current={d} />}</div>
                         </DialogContent>
                     </Dialog>
-                )}
-            </Card>
+
+                    <SpendDialog open={panel === 'spend'} onOpenChange={(open) => setPanel(open ? 'spend' : null)} url={url} balance={d.balance} activities={d.activities} editUrl={`/runners/${runner.slug}/edit`} />
+                    <ConfirmDialog
+                        open={panel === 'skip'}
+                        onOpenChange={(open) => setPanel(open ? 'skip' : null)}
+                        variant="default"
+                        title="Skip this month?"
+                        description={`No game last month, so you can. You lose this month's DT and humanity change, and owe nothing.${d.thisMonth?.bill?.paidFrom ? ` What came out of ${d.thisMonth.bill.paidFrom} for it goes back.` : ''}`}
+                        onConfirm={() => skip.mutate()}
+                    />
+                    <Dialog open={panel === 'found'} onOpenChange={(open) => setPanel(open ? 'found' : null)}>
+                        <DialogContent aria-describedby={undefined}>
+                            <DialogTitle help="came by a lifestyle for a month (a gig's perk, a friend's place)? the next month start gives its DT and humanity and charges no lifestyle. rent is still due. then it's back to your own.">Found resources</DialogTitle>
+                            <div className="mt-4">{panel === 'found' && <FoundResources url={url} found={d.found} onDone={() => setPanel(null)} />}</div>
+                        </DialogContent>
+                    </Dialog>
+                    {me.isAdmin && (
+                        <Dialog open={panel === 'add'} onOpenChange={(open) => setPanel(open ? 'add' : null)}>
+                            <DialogContent aria-describedby={undefined}>
+                                <DialogTitle help="admins only: DT on top of what living and gigs give, with why.">Add DT</DialogTitle>
+                                <div className="mt-4">{panel === 'add' && <AmountForm url={`${url}/add`} label="Add DT" button="Add" notePlaceholder="Why?" done="DT added." onDone={() => setPanel(null)} />}</div>
+                            </DialogContent>
+                        </Dialog>
+                    )}
+                </Card>
+            </Banks.Provider>
         </CanRoll.Provider>
     );
 }
@@ -181,8 +191,8 @@ const hustleBlocked = (a: RunnerActivity, balance: number) => (a.needsRank ? `se
 
 /**
  * One-tap hustle (switched on on the Me page, with Roll with Quinn): a hustle's DT spent, Quinn's
- * roll and the pay into the bank, all in one tap, said in one notification. If Quinn can't roll
- * or the pay can't go in, the DT stays spent and the log keeps its Roll or Bank button. A menu
+ * roll and the pay into the bank (or on their sheet, when they don't bank), all in one tap, said in
+ * one notification. If Quinn can't roll, the DT stays spent and the log keeps its Roll button. A menu
  * when the runner has a hustle for more than one role.
  */
 function HustleButton({ url, hustles, balance }: { url: string; hustles: RunnerActivity[]; balance: number }) {
@@ -193,7 +203,7 @@ function HustleButton({ url, hustles, balance }: { url: string; hustles: RunnerA
             void queryClient.invalidateQueries(undefined, { cancelRefetch: false });
             const name = a.role ? `${a.role} hustle` : a.name;
             if (r.problem) toast.warning(`${name}: ${r.problem}`);
-            else if (r.roll) toast.success(`${name}: rolled ${r.roll.total}, ${r.banked ? `${r.banked.amount.toLocaleString('en-GB')}eb banked to ${r.banked.account}` : 'no pay this time'}.`);
+            else if (r.roll) toast.success(`${name}: rolled ${r.roll.total}, ${payNote(r.pay, r.banked)}.`);
         },
         onError: (err) => toast.error(err.message),
     });
@@ -247,12 +257,18 @@ function LogRow({ url, entry: e, month }: { url: string; entry: DowntimeEntryVie
 }
 
 /**
- * An activity's roll on its log line: Roll with Quinn makes it once, then what it came to, and a
- * hustle's pay to put in the bank. Without Roll with Quinn there's nothing here: they roll themselves.
+ * An activity's roll on its log line: Roll with Quinn makes it once, then what it came to. A
+ * hustle's pay goes in the bank with the roll; one rolled before they banked (or before rolls
+ * banked) keeps a Bank button, and with no account it's on their sheet. Without Roll with Quinn
+ * there's nothing here: they roll themselves.
  */
 function EntryRoll({ url, roll }: { url: string; roll: NonNullable<DowntimeEntryView['roll']> }) {
     const canRoll = useContext(CanRoll);
-    const rolled = useAction(() => api<QuinnRoll>(`${url}/roll`, 'POST'), (r) => `rolled ${r.total}${r.faces.length > 1 ? ` (${r.result})` : ''}${r.posted ? ', posted to Discord' : ''}.`);
+    const banks = useContext(Banks);
+    const rolled = useAction(
+        () => api<EntryRolled>(`${url}/roll`, 'POST'),
+        (r) => `rolled ${r.total}${r.faces.length > 1 ? ` (${r.result})` : ''}${r.pay !== null ? `, ${payNote(r.pay, r.banked)}` : ''}${r.posted ? ', posted to Discord' : ''}.`,
+    );
     const bank = useAction(() => api<{ account: string; amount: number }>(`${url}/bank`, 'POST'), (r) => `${r.amount.toLocaleString('en-GB')}eb into ${r.account}.`);
     if (roll.total === null) {
         if (!canRoll) return null;
@@ -269,7 +285,11 @@ function EntryRoll({ url, roll }: { url: string; roll: NonNullable<DowntimeEntry
                 {roll.humanity !== null && `, humanity ${signed(roll.humanity)}`}
             </span>
             {roll.pay !== null &&
-                (roll.pay > 0 && !roll.banked ? (
+                (roll.pay > 0 && !roll.banked && banks === false ? (
+                    <span className="text-muted-foreground">
+                        <Eb amount={roll.pay} /> on your sheet
+                    </span>
+                ) : roll.pay > 0 && !roll.banked ? (
                     <Button size="sm" variant="accent" disabled={bank.isPending} onClick={() => bank.mutate()}>
                         {/* The symbol in the button's own colour: yellow on cyan is lost */}
                         Bank <Eb amount={roll.pay} className="[&>svg]:text-current" />
