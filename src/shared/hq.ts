@@ -121,7 +121,7 @@ export const IMPROVEMENTS: ImprovementRule[] = [
         benefits: [
             { level: 0, for: 'all', text: 'Crew members heal as if their BODY were 2 higher.' },
             { level: 0, for: ['Medtech'], text: '+2 to First Aid, Paramedic and Surgery Checks in the Medbay.' },
-            { level: 1, for: ['Medtech'], text: 'Use Science (Chemistry) to Upgrade, Fabricate and Invent street drugs as a Tech with Maker (CP:R p.148), with Expertise equal to Medical Tech.' },
+            { level: 1, for: ['Medtech'], text: 'Use Science (Chemistry) to Upgrade, Fabricate and Invent street drugs as a Tech with Maker (CP:R p.148), with Expertise equal to Medical Tech. With a Workshop too, they get its benefits as a Tech does.' },
         ],
     },
     {
@@ -350,11 +350,14 @@ const ALWAYS_OFFERED: string[] = ['morale-boost', 'rent-reduction'];
  * Upgrades that let a role make things as a Tech: with one, that role gets the Workshop's
  * benefits as a Tech does.
  */
-export const MAKES_AS_TECH: { key: ImprovementKey; level: number; role: string }[] = [{ key: 'server-room', level: 1, role: 'Netrunner' }];
+export const MAKES_AS_TECH: { key: ImprovementKey; level: number; role: string }[] = [
+    { key: 'server-room', level: 1, role: 'Netrunner' },
+    { key: 'medbay', level: 1, role: 'Medtech' },
+];
 
 /**
  * Roles as one Improvement sees them, given what the HQ has: in the Workshop, a Netrunner counts
- * as a Tech once the Server Room is Upgraded (MAKES_AS_TECH). Everywhere else, the roles as they are.
+ * as a Tech once the Server Room is Upgraded, a Medtech once the Medbay is (MAKES_AS_TECH). Everywhere else, the roles as they are.
  */
 export function rolesFor(key: string, roles: string[], improvements: { key: string; upgrades: number }[]): string[] {
     if (key !== 'workshop' || roles.includes('Tech')) return roles;
@@ -372,5 +375,5 @@ export const canUseUpgrade = (rule: ImprovementRule, roles: string[]) => ALWAYS_
 export function whoFor(rule: ImprovementRule, upgrade: boolean) {
     const roles = [...new Set(rule.benefits.filter((b) => !upgrade || b.level >= 1).flatMap((b) => (b.for === 'all' ? [] : b.for)))];
     const who = roles.map((r) => (r.endsWith('man') ? `${r.slice(0, -3)}men` : `${r}s`)).join(' and ') || 'nobody';
-    return rule.key === 'workshop' ? `${who}, and Netrunners with an Upgraded Server Room` : who;
+    return rule.key === 'workshop' ? `${who}, and Netrunners and Medtechs with an Upgraded Server Room or Medbay` : who;
 }

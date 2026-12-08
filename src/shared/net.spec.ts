@@ -4,7 +4,7 @@ import { analyse, blankDesign, buyEverything, changesBetween, craftOf, formatDay
 
 const floor = (id: string, items: NetFloor['items'] = [], extra: Partial<NetFloor> = {}): NetFloor => ({ id, items, shared: false, barrier: null, ...extra });
 
-/** The spec's test case: expected 6,340eb and 35.5 days, passing with ICE sharing on. */
+/** The spec's test case: the spec expected 6,340eb before crafted stacked ICE doubled its materials (now 6,380eb) and 35.5 days, passing with ICE sharing on. */
 const van: NetDesign = {
     floor0: { node: 'Van', driveIce: 2, how: 'craft' },
     branches: [
@@ -36,12 +36,12 @@ const van: NetDesign = {
 };
 
 describe('NET architecture', () => {
-    it('prices the crew van at 6,340eb and 35.5 days, passing with ICE sharing on', () => {
+    it('prices the crew van at 6,380eb and 35.5 days (the stacked Wisp and Raven at double materials), passing with ICE sharing on', () => {
         const r = analyse(van, { ...NET_HOUSE, iceSharing: true }, { vehicle: true });
         assert.deepEqual(r.issues, []);
-        assert.equal(r.total, 6_340);
+        assert.equal(r.total, 6_380);
         assert.equal(r.purchase, 5_500);
-        assert.equal(r.materials, 840);
+        assert.equal(r.materials, 880);
         assert.equal(r.days, 35.5);
         assert.equal(formatDays(r.days), '35.5 days');
         assert.equal(r.lines.find((l) => l.key === 'item:pw')?.floor, '2–3');
@@ -123,6 +123,19 @@ describe('NET architecture', () => {
             { id: 'b', kind: 'ice', ice: 'asp', how: 'buy' },
         ];
         assert.equal(analyse(design, NET_HOUSE, { vehicle: false }).purchase, 3_000 + 2 * 200);
+    });
+
+    it('doubles and triples the materials of crafted Black ICE stacked on a floor', () => {
+        const design = blankDesign(false);
+        design.branches[0].floors[0].items = [
+            { id: 'a', kind: 'ice', ice: 'asp', how: 'craft' },
+            { id: 'b', kind: 'ice', ice: 'asp', how: 'craft' },
+            { id: 'c', kind: 'ice', ice: 'asp', how: 'craft' },
+        ];
+        // Asp is 100eb, Premium: 50eb of materials each, tripled
+        const report = analyse(design, NET_HOUSE, { vehicle: false });
+        assert.equal(report.materials, 3 * 3 * 50);
+        assert.match(report.lines.find((l) => l.key === 'item:a')!.label, /3 stacked, ×3 materials/);
     });
 
     it('prices only what was added since it was bought, and blocks new floors by RAW', () => {

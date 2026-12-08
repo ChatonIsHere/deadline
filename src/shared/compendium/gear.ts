@@ -952,7 +952,7 @@ const SURVIVAL: G[] = [
         sources: [{ book: 'street-stories', page: '57' }],
     },
     { id: 'flashlight', name: 'Flashlight', category: 'Survival', ...eb(20), text: 'Rechargeable, 100 m beam, 10 hours a charge.', sources: [{ book: 'core', page: '353' }] },
-    { id: 'glow-stick', name: 'Glow Stick', category: 'Survival', ...eb(20), text: 'Lights 4 m for 10 hours. One use.', sources: [{ book: 'core', page: '353' }, { book: 'nmi', page: '17' }], errata: 'Night Market Index (2023) lists 20eb (Everyday); Core (2020) printed 10eb (Cheap).' },
+    { id: 'glow-stick', name: 'Glow Stick', category: 'Survival', ...eb(20), text: 'Lights 4 m for 10 hours. One use.', sources: [{ book: 'core', page: '353' }, { book: 'nmi', page: '17' }], errata: 'Night Market Index v1.24 (updated January 2026) lists 20eb (Everyday); Core (2020) printed 10eb (Cheap).' },
     { id: 'road-flare', name: 'Road Flare', category: 'Survival', ...eb(10), text: 'Lights 100 m for 1 hour. One use.', sources: [{ book: 'core', page: '354' }] },
     {
         id: 'inflatable-bed-sleep-bag',

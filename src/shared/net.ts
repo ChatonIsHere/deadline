@@ -420,7 +420,7 @@ export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicl
         if (mode === 'buy') lines.push({ key: lineKey, floor: where, label: name, how: 'buy', cost: price * multiplier * qty, qty, craft: null });
         else {
             const c = craftOf(price);
-            lines.push({ key: lineKey, floor: where, label: name, how: 'craft', cost: materials(c) * qty, qty, craft: { ...c, days: c.days * qty, count: qty } });
+            lines.push({ key: lineKey, floor: where, label: name, how: 'craft', cost: materials(c) * multiplier * qty, qty, craft: { ...c, days: c.days * qty, count: qty } });
         }
     };
 
@@ -483,8 +483,8 @@ export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicl
                     buyOrCraft(`item:${item.id}`, where, `Password DV${item.dv}`, DV_PRICE[item.dv], item.how ?? 'buy');
                 } else if (item.kind === 'ice') {
                     const rule = iceRule(item.ice);
-                    // RAW: stacked Black ICE costs double or triple each to buy. Crafting it costs its own materials (the spec's crew van)
-                    buyOrCraft(`item:${item.id}`, where, count.ice > 1 ? `${rule.name} (${count.ice} stacked${item.how === 'buy' ? `, ×${Math.min(count.ice, ICE_PER_FLOOR)} price` : ''})` : rule.name, rule.price, item.how, Math.min(count.ice, ICE_PER_FLOOR));
+                    // RAW: stacked Black ICE costs double or triple each to buy; at this table its materials double or triple too when crafted
+                    buyOrCraft(`item:${item.id}`, where, count.ice > 1 ? `${rule.name} (${count.ice} stacked, ×${Math.min(count.ice, ICE_PER_FLOOR)} ${item.how === 'buy' ? 'price' : 'materials'})` : rule.name, rule.price, item.how, Math.min(count.ice, ICE_PER_FLOOR));
                 } else {
                     count.demon++;
                     buyOrCraft(`item:${item.id}`, where, demonRule(item.demon).name, demonRule(item.demon).price, item.how);

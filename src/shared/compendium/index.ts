@@ -11,6 +11,9 @@ import { GEAR } from './gear';
 import { HARDWARE } from './hardware';
 import { NPCS } from './npcs';
 import { NPCS_2045 } from './npcs-2045';
+import { NPCS_ADVENTURES } from './npcs-adventures';
+import { NPCS_MISSIONS } from './npcs-missions';
+import { NPCS_PREGENS } from './npcs-pregens';
 import { PROGRAMS } from './programs';
 import { PRICE_CATEGORIES, type Entry, type Kind, type PriceCategory } from './types';
 import { VEHICLE_UPGRADES } from './vehicle-upgrades';
@@ -162,7 +165,7 @@ export const KINDS: KindInfo[] = [
         one: 'NPC',
         group: 'People',
         blurb: 'Ready-to-run stat blocks: mooks, lieutenants, mini-bosses, everyday people and creatures.',
-        entries: [...NPCS, ...NPCS_2045],
+        entries: [...NPCS, ...NPCS_2045, ...NPCS_ADVENTURES, ...NPCS_MISSIONS, ...NPCS_PREGENS],
         columns: [
             { label: 'Level', value: (e) => e.level },
             { label: 'Role', value: (e) => e.role },
@@ -192,6 +195,9 @@ export function priceText(e: Entry): string | undefined {
     const cat = e.price ?? category(e.cost);
     return `${eb}${cat ? ` (${cat})` : ''}${e.unit ? ` ${e.unit}` : ''}`;
 }
+
+/** The price one cost per line, for tables: "20eb (Everyday) Basic or Rubber", "50eb (Costly) loaded with AP…" */
+export const priceLines = (e: Entry): string[] => priceText(e)?.split('; ') ?? [];
 
 /** The category a price falls in, when it's exactly one */
 const category = (eb?: number): PriceCategory | undefined => (eb == null ? undefined : (Object.entries(PRICE_CATEGORIES).find(([, v]) => v === eb)?.[0] as PriceCategory | undefined));

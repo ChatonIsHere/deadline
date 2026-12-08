@@ -5,6 +5,7 @@ import { LOAN_GRACE } from '@shared/loans';
 import { DRIVE_ICE_MAX, DRIVE_ICE_PRICE, driveIceDv, MONTH_DAYS, NET_HOUSE, type NetSettings, TIERS, VEHICLE_MAX_FLOORS } from '@shared/net';
 import { DEFAULT_FIXER_CUT, MAX_ACCOUNTS, MAX_LOAN_WEEKS } from '@shared/schemas';
 import { MAIN_ROLE_START } from '@shared/roles';
+import { YEARS_AHEAD } from '@shared/time';
 import { MAX_BEQUESTS } from '@shared/will';
 import type { RefContent } from './types';
 
@@ -45,7 +46,7 @@ const NET_ROWS: [keyof NetSettings, string, string, string, string][] = [
     ['vehicleCap', 'Vehicle architectures', 'No architectures for vehicles.', `A vehicle's has to be portable: ${VEHICLE_MAX_FLOORS} floors at most.`, '[Vehicle quickhacking](/reference/netrunner#vehicles)'],
     ['floorZero', 'Floor 0 and Drive-ICE', 'No floor 0.', `A vehicle has a floor 0 for up to ${DRIVE_ICE_MAX} Drive-ICE (${eb(DRIVE_ICE_PRICE)} each; breach DV ${Array.from({ length: DRIVE_ICE_MAX }, (_, i) => driveIceDv(i + 1)).join(' / ')}), modelled on Self-ICE (Mission Kit p. 36).`, '[Drive-ICE](/reference/netrunner#crafting)'],
     ['netrunnerCrafting', 'Netrunners crafting', 'Only a Tech (Maker) makes these (Core p. 148).', "A Netrunner can craft Black ICE, Demons, Drive-ICE and deck programs, and Control Nodes, Files and Passwords priced by their DV: `Interface + Electronics/Security Tech + 1d10` (Interface takes TECH's place) vs the price category's DV. Failing shows halfway: half the time lost, the materials kept.", '[Crafting](/reference/netrunner#crafting)'],
-    ['materials', 'Materials', "The Maker's table (Core p. 148).", 'Materials cost one price category below the item (10eb for Cheap/Everyday); the GM may waive them. Crafted items cost their materials, not their price, stacked Black ICE included.', '[Crafting](/reference/netrunner#crafting)'],
+    ['materials', 'Materials', "The Maker's table (Core p. 148).", 'Materials cost one price category below the item (10eb for Cheap/Everyday); the GM may waive them. Crafted items cost their materials, not their price. Stacked Black ICE doubles or triples its materials, as it does its price when bought.', '[Crafting](/reference/netrunner#crafting)'],
 ];
 
 export const houseRules: RefContent = {
@@ -63,6 +64,7 @@ export const houseRules: RefContent = {
                         head: HEAD,
                         rows: [
                             ['When', 'Core is set in 2045.', "**The 2070s.** The Mission Kit's Night City is how it is now; Night City 2045 is background where the Mission Kit gives no numbers (prices, licences, travel times, the courts).", '[Night City in the 2070s](/reference/night-city#now)'],
+                            ['The date', '—', `The board's date is the real one plus **${YEARS_AHEAD} years**, Night City time: 2026 is 2077. News stories are dated by it.`, '[Night City in the 2070s](/reference/night-city#now)'],
                             ['Edgerunners Mission Kit', 'A box set with its own cut-down Core, plus carryovers for Core games (p. 25).', 'Only its five carryovers: **Neuroports** (with quickhacking), the **2070s Role Tweaks**, **expanded availability**, the **Humanity Loss and Gain** update, and **its gear**. Tagged {warn|Mission Kit}.', '[Mission Kit rules](/reference/general#missionkit)'],
                             ['Box-set rules', '1d6 Critical Injury tables, Facedown without Reputation, Mortally Wounded at 0 HP, Get Up as a Move Action and the rest (pp. 6–15).', 'Not in play: the **Core rule stands**. Noted where they differ, tagged {pill|Mission Kit box set}.', '[Box set only](/reference/general#missionkit)'],
                         ],
@@ -161,6 +163,7 @@ export const houseRules: RefContent = {
                             ['Crew accommodation', 'None: members living in the HQ pay Housing Costs (p. 3).', `Install a living-table place at its price **less ${eb(HOME_DISCOUNT)}**; upgrade later for the full difference. A member claims a bed: the place's DT and Humanity, no rent; Lifestyle stays theirs. Retiring, dying or leaving the crew frees it.`, '[How the HQ works](/reference/crew#hq)'],
                             ['Server Room', `${eb(SERVER_ROOM_BUDGET)} for a NET Architecture from Home Security 2045 (Core p. 217); nothing resold or removed, unspent money lost (p. 4).`, `Set up straight away from the ${eb(SERVER_ROOM_BUDGET)}, at the campaign's [NET prices](#net): bought only, nothing crafted. Leftover is lost, overspend is the crew's to pay; after that, changes cost as normal.`, '[NET Architectures](/reference/crew#net)'],
                             ['Server Room Upgrade', 'A Netrunner makes cyberdecks, hardware and programs as a Tech with Maker (p. 5).', 'With a Workshop too, the Netrunner also gets the Workshop\'s benefits as a Tech does.', '[Improvements](/reference/crew#improvements)'],
+                            ['Medbay Upgrade', 'A Medtech makes street drugs with Science (Chemistry) as a Tech with Maker (p. 5).', "Same as the Server Room Upgrade: with a Workshop too, the Medtech also gets the Workshop's benefits as a Tech does.", '[Improvements](/reference/crew#improvements)'],
                             ['Morale Boost in two crews', 'One crew per HQ (p. 3).', 'A runner in more than one crew gets the best Morale Boost of them, once: they never stack.', '[Improvements](/reference/crew#improvements)'],
                         ],
                     },
@@ -179,6 +182,7 @@ export const houseRules: RefContent = {
                         rows: [
                             ...NET_ROWS.filter(([key]) => NET_HOUSE[key]).map(([, label, books, ours, more]) => [label, books, ours, more]),
                             ['Kicked out of a Neuroport {warn|Mission Kit}', "Booted any way but your own Jack Out is an Unsafe Jack Out, and you can't hack that target again for 60 minutes (Mission Kit p. 26).", "As the book, confirmed by the GM: a target who successfully ejects you locks you out of them for 60 minutes.", '[Kicked out](/reference/netrunner#quickhack)'],
+                            ['Quickhack NET Actions {warn|Mission Kit}', "The box set's reference sheet gives a flat 3, as for its starting Netrunner at Interface 4; its rulebook says 'multiple'.", "**Core's table**, as in the NET: Interface 1–3 gets 2, 4–6 gets 3, 7–9 gets 4, 10 gets 5. A Netrunner starting at Interface 4 has 3; Netrunner as a lower-Rank second Role has fewer.", '[NET Actions](/reference/netrunner#turn)'],
                             ['Vehicle quickhacking {warn|table homebrew}', 'Quickhacking is for Neuroports only (Mission Kit pp. 15–17).', 'Breach a vehicle from 50 m at DV 6 (+2 per Drive-ICE), then one quickhack per vehicle per turn, DV 6 to 14. A manual reboot throws the Netrunner out.', '[Vehicle quickhacking](/reference/netrunner#vehicles)'],
                         ],
                     },
@@ -197,6 +201,7 @@ export const houseRules: RefContent = {
                             ['Expanded availability {warn|Mission Kit}', "Only a Fixer's Operator Reach sources what's otherwise unavailable (Core pp. 160–161).", "Anyone can buy straight from a maker or licensed dealer at **double the price**, unless it's custom, one of a kind, or the GM says no. Nobody buys it back at that price.", '[Expanded availability](/reference/general#missionkit)'],
                             ['Reach {warn|Mission Kit}', 'Fixers only, and lower (Core pp. 160–161).', 'The 2070s Role Tweaks: Fixers reach Expensive from Operator 1; Execs, Medias and Rockerboys source Expensive items from Rank 4, Lawmen job gear; Nomads any vehicle from Moto 1.', '[Role Tweaks](/reference/general#missionkit)'],
                             ['Mission Kit gear {warn|Mission Kit}', 'Box-set gear.', "Its weapons, Rebuilds, cyberware and drugs are fair game; only its box-set rules aren't.", '[Weapons](/reference/weapons)'],
+                            ['Improved Smart Ammunition {warn|Mission Kit}', "The rule book lets LUCK add to the second shot's `14 + 1d10` (p. 31); the reference sheet says no bonuses apply.", 'The rule book: LUCK can be added.', '[Smart weapons](/reference/weapons#firearm-types)'],
                             ['Drive-ICE {warn|House rule}', '—', `${eb(DRIVE_ICE_PRICE)}, bought or crafted; goes on a vehicle's floor 0.`, '[Drive-ICE](/reference/netrunner#crafting)'],
                         ],
                     },

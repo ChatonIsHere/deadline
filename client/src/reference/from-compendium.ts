@@ -1,4 +1,4 @@
-import { BOOKS, compendiumUrl, type Entry, inPlay, KIND_BY_ID, type Kind, priceText } from '@shared/compendium';
+import { BOOKS, compendiumUrl, type Entry, inPlay, KIND_BY_ID, type Kind, priceLines } from '@shared/compendium';
 import type { RefBlock, RefTable } from './types';
 
 // Item tables for the quick reference, built from the compendium so both always agree.
@@ -49,7 +49,7 @@ export function itemTable<K extends Kind>(kind: K, opts: ItemTableOptions<K> = {
             const v = c.value(e);
             return v == null || v === '' ? '–' : String(v);
         }),
-        ...(showCost ? [priceText(e) ?? '–'] : []),
+        ...(showCost ? [priceLines(e).join('\n') || '–'] : []),
         ...(showText ? [e.text] : []),
     ]);
     const num = cols.flatMap((c, i) => (c.num ? [i + 1] : []));

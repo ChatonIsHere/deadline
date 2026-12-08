@@ -60,7 +60,7 @@ export const netCrafting: RefSection = {
         { h3: 'Black ICE' },
         { table: { head: HEAD, num: NUM, rows: BLACK_ICE.map((i) => row(i.name, i.price, `${i.type}: ${i.effect}`)) } },
         {
-            p: 'Stacking Black ICE on one floor: bought ICE costs double or triple each; crafted ICE costs only its own materials. See the [crew HQ page](/reference/crew#net) for the rest of the NET Architecture prices.',
+            p: 'Stacking Black ICE on one floor: each costs double or triple, its price when bought and its materials when crafted. See the [crew HQ page](/reference/crew#net) for the rest of the NET Architecture prices.',
             muted: true,
         },
         { h3: 'Demons' },

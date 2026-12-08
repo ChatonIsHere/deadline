@@ -160,7 +160,7 @@ export const crew: RefContent = {
                     cards: [
                         { title: 'Passwords, Files, Control Nodes', blocks: [{ p: Object.entries(DV_PRICE).map(([dv, price]) => `DV${dv}: ${eb(price)}`).join(' · ') }] },
                         { title: 'Floors', blocks: [{ list: ['Each floor is priced by its own tier: floor 8 costs the 7–12 rate.', 'A floor holds one Control Node or File; the shared-floor upgrade (half the floor\'s rate) makes room for two.', 'A Password can sit before any floor, floor 1 included.', 'Floors can be added later.'] }] },
-                        { title: 'Black ICE and Demons', blocks: [{ list: ['Bought Black ICE stacked on a floor costs double or triple each. Crafted ICE costs its materials.', 'One Demon per floor, and one per 6 floors in all.'] }] },
+                        { title: 'Black ICE and Demons', blocks: [{ list: ['Black ICE stacked on a floor costs double or triple each: its price when bought, its materials when crafted.', 'One Demon per floor, and one per 6 floors in all.'] }] },
                         { title: 'Crew HQ setup', tone: 'note', blocks: [{ p: `The HQ's first setup is bought from the Server Room's ${eb(SERVER_ROOM_BUDGET)} budget, not crafted. Anything left is lost; after setup, changes cost as normal.` }] },
                     ],
                 },

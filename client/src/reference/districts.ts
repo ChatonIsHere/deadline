@@ -1742,8 +1742,8 @@ export const districts: RefContent = {
                         head: ["Ticket", "Cost", "Notes"],
                         rows: [
                             ["Entry", "100eb (Premium)", "**200eb on Playcalendar event days.** Stay as long as you like; **no re-entry**."],
-                            ["Daily Ride Wristband", "A 10eb · B 20eb · C 50eb · D 100eb · E 200eb", "24 hours of unlimited rides of its rating or lower; non-transferable. Reactivating a used one: `DV13 Electronics/Security Tech`."],
-                            ["Single-ride pass", "A 1eb · B 5eb · C 10eb · D 20eb · E 50eb", "À la carte, one ride of that rating."],
+                            ["Daily Ride Wristband", "A 10eb\nB 20eb\nC 50eb\nD 100eb\nE 200eb", "24 hours of unlimited rides of its rating or lower; non-transferable. Reactivating a used one: `DV13 Electronics/Security Tech`."],
+                            ["Single-ride pass", "A 1eb\nB 5eb\nC 10eb\nD 20eb\nE 50eb", "À la carte, one ride of that rating."],
                             ["Discounts", "—", "Nearby residents (Cubeland by the Sea); half-price weekday daytime from Cubeland, half-off weekdays from Playhouse; 5% off with a ShellShock Central bout receipt that week ([Pacifica Playground](#pacifica-playground-2045))."],
                         ],
                     },

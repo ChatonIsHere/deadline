@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { cn, searchable } from '@/lib/utils';
 import { REFERENCE_BY_GROUP, REFERENCE_PAGES, referenceUrl } from '@/reference';
 import type { RefBlock, RefCard, RefPage, RefSection, RefTable, RefText } from '@/reference/types';
-import { bareTitle, CARD_FRAMES, DiceFor, JumpLink, ResultPage, Text } from '@/components/ref-text';
+import { bareTitle, CARD_FRAMES, DiceFor, JumpLink, Lines, ResultPage, Text } from '@/components/ref-text';
 
 // ---- Search: every word somewhere in a row or card, in any order, matched as the combobox matches
 
@@ -107,6 +107,9 @@ function useUrlSearch() {
 
 // ---- Rendering
 
+/** Columns of prices: they wrap at a set width, one cost per line, so a long one can't take over the table */
+const COST_HEAD = /^(cost|price|core price)$/i;
+
 function Table({ head, rows, num = [] }: RefTable) {
     return (
         <div className="overflow-x-auto border-2 border-border">
@@ -124,8 +127,8 @@ function Table({ head, rows, num = [] }: RefTable) {
                     {rows.map((r, ri) => (
                         <tr key={ri} className="border-t border-border align-top">
                             {r.map((c, i) => (
-                                <td key={i} className={cn('px-3 py-2', i === 0 && 'font-display whitespace-nowrap text-foreground', num.includes(i) && 'text-center font-mono')}>
-                                    <Text>{c}</Text>
+                                <td key={i} className={cn('px-3 py-2', i === 0 && 'min-w-36 font-display text-foreground', num.includes(i) && 'text-center font-mono')}>
+                                    <Lines cost={i > 0 && COST_HEAD.test(head[i])}>{c}</Lines>
                                 </td>
                             ))}
                         </tr>

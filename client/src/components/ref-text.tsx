@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, Fragment, type ReactNode, useContext } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -62,6 +62,43 @@ export function JumpLink({ id, className, children }: { id: string; className?: 
         <Link to={{ search, hash: id }} replace className={className}>
             {children}
         </Link>
+    );
+}
+
+// A price at the start of a line: "1,000eb (Very Expensive)", "50–500eb", kept on one line
+// (The amount and its category each stay whole; the category may drop below the amount.)
+const LEADING_PRICE = /^(?:Free|[\d,.]+(?:–[\d,.]+)?eb)(?: \([^)]*\))?/;
+
+/**
+ * A table cell's text, a line per `\n`: several costs in one cell each get their own line. With
+ * `cost`, each line's leading price doesn't break, and the cell wraps at a cost column's width.
+ */
+export function Lines({ children, cost = false }: { children: RefText; cost?: boolean }) {
+    const lines = children.split('\n');
+    if (!cost && lines.length === 1) return <Text>{children}</Text>;
+    return (
+        <div className={cn(cost && 'max-w-56')}>
+            {lines.map((line, i) => {
+                const price = cost ? LEADING_PRICE.exec(line)?.[0] : undefined;
+                return (
+                    <span key={i} className="block">
+                        {price ? (
+                            <>
+                                {price.split(' (').map((part, j) => (
+                                    <Fragment key={j}>
+                                        {j ? ' ' : null}
+                                        <span className="whitespace-nowrap">{j ? `(${part}` : part}</span>
+                                    </Fragment>
+                                ))}
+                                <Text>{line.slice(price.length)}</Text>
+                            </>
+                        ) : (
+                            <Text>{line}</Text>
+                        )}
+                    </span>
+                );
+            })}
+        </div>
     );
 }
 

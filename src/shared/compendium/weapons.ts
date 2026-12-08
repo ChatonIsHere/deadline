@@ -1268,7 +1268,7 @@ const ROCKET_LAUNCHERS: Weapon[] = [
         cost: 1000, price: 'Very Expensive', tags: ['Exotic', 'Excellent'],
         text: 'Fired with **Pilot Air Vehicle**. Smart Rockets only, and needs Targeting Scope cyberware. Comes with one Smart Rocket.',
         sources: [s('ir3', '28'), s('nmi', '10')],
-        errata: 'Night Market Index v1.24 (January 2026): 1,000eb (Very Expensive); Interface RED vol. 3 (2024) printed 5,000eb (Luxury).',
+        errata: 'Night Market Index v1.24 (updated January 2026): 1,000eb (Very Expensive); Interface RED vol. 3 (2024) printed 5,000eb (Luxury).',
     }),
     w({
         id: 'towa-pocket-launcher', name: 'Towa Pocket Launcher', type: 'Rocket Launcher', skill: 'Heavy Weapons', dmg: '8d6', rof: 1, mag: 1, hands: 2, concealable: true, quality: 'Poor', ammo: 'Rocket',

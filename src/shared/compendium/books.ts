@@ -73,6 +73,10 @@ export const BOOKS = {
     radio: { title: 'Nomad Presents Radio', tag: 'Radio', inPlay: true, dlc: true },
     'fast-furriest': { title: 'Fast and Furriest', tag: 'Fast and Furriest', inPlay: true, dlc: true },
     'karaoke-night': { title: 'Karaoke Night (Mission Kit)', tag: 'Mission Kit', inPlay: true, dlc: true },
+    jumpstart: { title: 'Jumpstart Kit', tag: 'Jumpstart', inPlay: false },
+    'easy-mode': { title: 'Easy Mode', tag: 'Easy Mode', inPlay: false, dlc: true },
+    'dfd-pregens': { title: 'Pregens: DFD Characters (Jumpstart rules)', tag: 'DFD pregens', inPlay: false, dlc: true },
+    'hsg-pregens': { title: 'Pregens: HSG Characters (Jumpstart rules)', tag: 'HSG pregens', inPlay: false, dlc: true },
 } as const satisfies Record<string, Book>;
 
 export type BookId = keyof typeof BOOKS;

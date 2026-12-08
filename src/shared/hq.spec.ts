@@ -72,6 +72,10 @@ describe('reducedRent', () => {
 
 describe('rolesFor', () => {
     const workshop = improvementRule('workshop')!;
+    it('counts a Medtech as a Tech in the Workshop once the Medbay is Upgraded', () => {
+        assert.deepEqual(rolesFor('workshop', ['Medtech'], [{ key: 'medbay', upgrades: 1 }]), ['Medtech', 'Tech']);
+        assert.deepEqual(rolesFor('workshop', ['Medtech'], [{ key: 'medbay', upgrades: 0 }]), ['Medtech']);
+    });
     it('counts a Netrunner as a Tech in the Workshop once the Server Room is Upgraded', () => {
         assert.deepEqual(rolesFor('workshop', ['Netrunner'], [{ key: 'server-room', upgrades: 1 }]), ['Netrunner', 'Tech']);
         assert.equal(canUseImprovement(workshop, rolesFor('workshop', ['Netrunner'], [{ key: 'server-room', upgrades: 1 }])), true);
@@ -80,6 +84,7 @@ describe('rolesFor', () => {
         assert.deepEqual(rolesFor('workshop', ['Netrunner'], [{ key: 'server-room', upgrades: 0 }]), ['Netrunner']);
         assert.deepEqual(rolesFor('workshop', ['Solo'], [{ key: 'server-room', upgrades: 1 }]), ['Solo']);
         assert.deepEqual(rolesFor('medbay', ['Netrunner'], [{ key: 'server-room', upgrades: 1 }]), ['Netrunner']);
+        assert.deepEqual(rolesFor('workshop', ['Medtech'], [{ key: 'server-room', upgrades: 1 }]), ['Medtech']);
         assert.equal(canUseImprovement(workshop, rolesFor('workshop', ['Netrunner'], [])), false);
     });
 });

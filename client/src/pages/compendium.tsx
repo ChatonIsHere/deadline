@@ -1,9 +1,9 @@
 import { useDeferredValue, useMemo } from 'react';
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
-import { ALL_ENTRIES, BOOKS, type BookId, COMPENDIUM_GROUPS, type Column, compendiumUrl, costOf, type Entry, inPlay, KIND_BY_ID, KINDS, type Kind, type KindInfo, type Npc, priceText, sourceText } from '@shared/compendium';
+import { ALL_ENTRIES, BOOKS, type BookId, COMPENDIUM_GROUPS, type Column, compendiumUrl, costOf, type Entry, inPlay, KIND_BY_ID, KINDS, type Kind, type KindInfo, type Npc, priceLines, priceText, sourceText } from '@shared/compendium';
 import { LinkCard, Say } from '@/components/common';
-import { DiceFor, Text } from '@/components/ref-text';
+import { DiceFor, Lines, Text } from '@/components/ref-text';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -272,8 +272,8 @@ function KindTable({ info, openId }: { info: KindInfo; openId?: string }) {
                                     {columns.map((c) => {
                                         const v = c.value(e);
                                         return (
-                                            <td key={c.key} className={cn('px-3 py-2', c.num && 'text-center font-mono', c.key === 'Cost' && 'whitespace-nowrap')}>
-                                                {v == null || v === '' ? <span className="text-muted-foreground">–</span> : <Text>{String(v)}</Text>}
+                                            <td key={c.key} className={cn('px-3 py-2', c.num && 'text-center font-mono')}>
+                                                {v == null || v === '' ? <span className="text-muted-foreground">–</span> : c.key === 'Cost' ? <Lines cost>{priceLines(e).join('\n')}</Lines> : <Text>{String(v)}</Text>}
                                             </td>
                                         );
                                     })}

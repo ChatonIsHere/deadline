@@ -112,7 +112,7 @@ export function NetChanges({ lines, notes, before, after }: { lines: NetChange[]
 export function NetCosts({ report }: { report: NetReport }) {
     return (
         <Card className="space-y-3">
-            <CardTitle help="what's bought is its price; what's crafted is its materials. stacked Black ICE that's bought costs double or triple each.">Costs</CardTitle>
+            <CardTitle help="what's bought is its price; what's crafted is its materials. stacked Black ICE costs double or triple each: its price when bought, its materials when crafted.">Costs</CardTitle>
             <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                     <thead className="text-left text-xs tracking-wider text-muted-foreground uppercase">
