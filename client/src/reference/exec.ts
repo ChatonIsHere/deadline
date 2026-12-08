@@ -5,7 +5,7 @@ const ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 export const exec: RefContent = {
     eyebrow: "Cyberpunk RED · Teamwork",
-    blurb: "Teamwork by rank: the suit, the Conapt, Trauma Team cover and up to three Team Members, with how to roll them up and how to keep them loyal.",
+    blurb: "Teamwork by rank: the suit, the Conapt, Trauma Team cover and up to three Team Members, with how to roll them up and how to keep them loyal, plus the Exec hustle, your lifepath and starting package.",
     sections: [
         {
             id: "ability",
@@ -357,6 +357,83 @@ export const exec: RefContent = {
             source: "Core Rulebook pp. 384, 390",
         },
         {
+            id: "lifepath",
+            title: "Exec lifepath",
+            blocks: [
+                { p: "Roll or choose on each." },
+                { h3: "What kind of Corp do you work for? (`1d10`)" },
+                {
+                    table: {
+                        head: ["1d10", "Corp"],
+                        rows: [
+                            ["1", "Financial"],
+                            ["2", "Media and Communications"],
+                            ["3", "Cybertech and Medical Technologies"],
+                            ["4", "Pharmaceuticals and Biotech"],
+                            ["5", "Food, Clothing or other General Consumables"],
+                            ["6", "Energy Production"],
+                            ["7", "Personal Electronics and Robotics"],
+                            ["8", "Corporate Services"],
+                            ["9", "Consumer Services"],
+                            ["10", "Real Estate and Construction"],
+                        ],
+                        num: [0],
+                    },
+                },
+                {
+                    table: {
+                        head: ["Question (`1d6`)", "1", "2", "3", "4", "5", "6"],
+                        rows: [
+                            ["Your division", "Procurement", "Manufacturing", "Research and Development", "Human Resources", "Public Affairs / Publicity / Advertising", "Mergers and Acquisitions"],
+                            ["How good or bad is your Corp", "Always works for good, fully ethical", "A fair and honest business, all the time", "Rarely slips into unethical things", "Bends the rules to get what it needs", "Ruthless and profit-centred; does some bad things", "Totally evil: illegal and unethical all the time"],
+                            ["Where it's based", "One city", "Several cities", "Statewide", "National", "International, offices in a few major cities", "International, offices everywhere"],
+                            ["Who's gunning for your group", "A rival Corp in the same industry", "Law enforcement is watching you", "Local Media want to bring you down", "Divisions of your own company feuding", "Local government doesn't like your Corp", "International Corps eyeing you for a hostile takeover"],
+                            ["Current state with your Boss", "Mentors you; watch out for their enemies", "Gives you a free hand and doesn't want to know", "A micromanager who meddles in your work", "A psycho: unpredictable outbursts, quiet paranoia", "Cool, and watches your back against rivals", "Threatened by your rise and planning to knife you"],
+                        ],
+                    },
+                },
+                { p: "Execs and Lawmen in a punk game: decide where yours fits among edgerunners. Using the Crew for their own ends, a kid made good caught between two worlds, or a dreamer changing the system from inside: all good stories.", muted: true },
+            ],
+            source: "Core Rulebook pp. 63–64",
+        },
+        {
+            id: "starting",
+            title: "Starting out {pill|Streetrat · Edgerunner}",
+            blocks: [
+                {
+                    p: "**Streetrat**: roll `1d10` and copy that row of STATs as written (no moving them round), and take the Skill levels below. **Edgerunner**: roll `1d10` separately for each STAT and take that STAT from the row rolled; take the same 20 Skills, but you spread **86 points** among them yourself, each Skill 2 to 6. Both start at Teamwork 4 with your Cultural Origin language at 4, and get the kit below plus **500eb**.",
+                },
+                {
+                    table: {
+                        head: ["1d10", "INT", "REF", "DEX", "TECH", "COOL", "WILL", "LUCK", "MOVE", "BODY", "EMP"],
+                        rows: [
+                            ["1", "8", "5", "5", "3", "8", "6", "6", "5", "5", "7"],
+                            ["2", "8", "6", "6", "4", "7", "6", "7", "7", "5", "7"],
+                            ["3", "8", "7", "6", "3", "8", "6", "7", "6", "4", "5"],
+                            ["4", "8", "5", "7", "5", "6", "5", "6", "5", "5", "7"],
+                            ["5", "7", "7", "6", "5", "8", "5", "7", "7", "5", "6"],
+                            ["6", "5", "7", "7", "3", "6", "7", "6", "5", "5", "7"],
+                            ["7", "6", "6", "7", "5", "8", "7", "6", "7", "4", "6"],
+                            ["8", "6", "7", "7", "3", "7", "5", "7", "5", "5", "7"],
+                            ["9", "7", "6", "7", "5", "7", "5", "7", "6", "5", "5"],
+                            ["10", "7", "7", "5", "5", "8", "6", "6", "7", "4", "7"],
+                        ],
+                        num: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+                    },
+                },
+                {
+                    list: [
+                        "**Skills, Streetrat levels**. **6**: Accounting, Bureaucracy, Business, Conversation, Deduction, Education, Evasion, Handgun, Human Perception, Lip Reading, Persuasion. **4**: Personal Grooming. **2**: Athletics, Brawling, Concentration, First Aid, Language (Streetslang), Local Expert (Your Home), Perception, Stealth.",
+                        "**Weapons and armour**: [Very Heavy Pistol](/compendium/weapons/very-heavy-pistol), 50 [Basic](/compendium/ammo/basic-ammunition) VH Pistol rounds, [Light Armorjack](/compendium/armor/light-armorjack) body and head (SP11).",
+                        "**Cyberware**: [Biomonitor](/compendium/cyberware/biomonitor) or [Techhair](/compendium/cyberware/techhair), [Cyberaudio Suite](/compendium/cyberware/cyberaudio-suite), [Internal Agent](/compendium/cyberware/internal-agent), [Toxin Binders](/compendium/cyberware/toxin-binders) or [Nasal Filters](/compendium/cyberware/nasal-filters). **12 Humanity Loss** already worked out: −2 EMP from the row you rolled.",
+                        "**Outfit**: [starting gear and fashion](/reference/gear#outfit). **Housing**: the rent-free Corporate Conapt from [Teamwork](#ability), on Good Prepak, this month paid.",
+                    ],
+                },
+                { p: "Complete Package instead: buy your STATs, put 86 Skill points anywhere (Basic Skills at least 2, none over 6) and buy everything from 2,550eb, plus 800eb for fashion. Items: [weapons](/compendium/weapons), [cyberware](/compendium/cyberware).", muted: true },
+            ],
+            source: "Core Rulebook pp. 41–42, 76, 86–88, 98, 105, 117",
+        },
+        {
             id: "pointers",
             title: "Pointers",
             blocks: [
@@ -377,6 +454,7 @@ export const exec: RefContent = {
         "Cyberpunk RED Core Rulebook, p. 36 (the Role), pp. 153–157 (Teamwork, Team Members, Loyalty)",
         "Core Rulebook p. 105 (Exec starting housing), pp. 377–380 (Lifestyle, housing), pp. 223–224 (Trauma Team)",
         "Core Rulebook p. 384 (the Hustle), p. 390 (Neocorporate teams)",
+        "Core Rulebook pp. 63–64 (Exec lifepath), pp. 41–42, 76, 86–88, 98, 117 (Streetrat and Edgerunner templates)",
         "Interface RED vol. 5 p. 6 (Breaking Your Stuff), p. 65 (Did Someone Say Murder?)",
         "Edgerunners Mission Kit pp. 25–26 (2070s Role Tweaks, expanded availability)",
     ],

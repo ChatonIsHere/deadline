@@ -2,7 +2,7 @@ import type { RefContent } from './types';
 
 export const fixer: RefContent = {
     eyebrow: "Cyberpunk RED · Operator",
-    blurb: "Operator by rank with the Mission Kit's 2070s reach, the Haggle roll and its deals, what you (and other Roles) can source, selling loot and the price categories, running Night and Midnight Markets with the full generator tables, and Black Chrome's six ready-made markets.",
+    blurb: "Operator by rank with the Mission Kit's 2070s reach, the Haggle roll and its deals, what you (and other Roles) can source, selling loot and the price categories, running Night and Midnight Markets with the full generator tables, and Black Chrome's six ready-made markets with what each booth stocks and the vendors at Mister K's; plus the Fixer lifepath and the Streetrat starting package.",
     sections: [
         {
             id: "ability",
@@ -194,6 +194,7 @@ export const fixer: RefContent = {
                     table: {
                         head: ["Category", "Market price"],
                         rows: [
+                            ["Dirt Cheap {pill|IR3}", "5eb"],
                             ["Cheap", "10eb"],
                             ["Everyday", "20eb"],
                             ["Costly", "50eb"],
@@ -207,11 +208,15 @@ export const fixer: RefContent = {
                     },
                 },
                 {
-                    p: "Every item falls into one of the eight. The economy sets the market price; if you aren't a Fixer, forget about getting it cheaper.",
+                    p: "Core puts every item in one of eight categories, Cheap to Super Luxury. The economy sets the market price; if you aren't a Fixer, forget about getting it cheaper.",
+                    muted: true,
+                },
+                {
+                    p: "{pill|IR3} **Dirt Cheap** (5eb, less than a pack of Kibble) is a ninth category added for Elflines Online card singles and decks of playing cards; later DLCs use it for other trinkets (the Everyday Items DLC prices a credit chip at 1eb, Dirt Cheap, plus the money loaded on it).",
                     muted: true,
                 },
             ],
-            source: "Core Rulebook p. 385",
+            source: "Core Rulebook p. 385; Dirt Cheap Interface RED vol. 3 pp. 67, 73 (Elflines Online the TCG)",
         },
         {
             id: "nightmarket",
@@ -382,9 +387,87 @@ export const fixer: RefContent = {
                         },
                     ],
                 },
-                { p: "Full stat blocks and maps for each Fixer and venue are in Black Chrome. The book spells the Midnight Market's host both Kernaghan and Kernighan.", muted: true },
+                { h3: "What each booth stocks {pill|BC}" },
+                {
+                    p: "Every Black Chrome listing names a booth (\"Pick-up or Browse at Booth B3\"): the letter is the market, the number its spot on that market's map. A market can stock the GM's usual Core roll **plus** any Black Chrome item listed at one of its booths. Apps have no booth: they're bought anywhere on the CitiNet. Stats: [the compendium](/compendium).",
+                },
+                {
+                    table: {
+                        head: ["Booth", "Selling", "Black Chrome items"],
+                        rows: [
+                            ["**A · 3-Piece's Joint**", "", ""],
+                            ["A1", "Cyberfingers", "Every Cyberfinger: Airhypo, Ballpoint, Bullet Storage, Dartgun, Flashlight, Homing Tracer, Laser Pointer, Lighter, Lockpick, Microphone, Mini Air Supply, One Shot Special, Spray Paint, Squirt, Standard, Wirecutter/Scissor"],
+                            ["A2", "Weapons", "KillChip 100 Micro-Bomb, OUTLet Explosive"],
+                            ["A3", "Electronics and tech", "Zetatech Porta-Printer, SovOil Lubricant"],
+                            ["A4", "Fashion", "Lotos Netsuit, Masetto Holo-Wear"],
+                            ["A5", "Cyberware", "Dynalar Modular Finger Enthusiast Cyberhand, Extra-Jointed Cyberlimb Upgrade, Flashbulb, Integrated Cyberdeck Upgrade, Modular Finger Cyberhand"],
+                            ["**B · Woodchipper's Block Party**", "", ""],
+                            ["B1", "Vehicles", "Petrochem Nitro Ultra9, SovOil Lubricant, Techtronika Russia BMG-500, AmeriCar EconoCompact, Family Star Van, Diego Motors Chupacabra and Range Trike, The Grundy, Harvey 100 / Harriet 100 / Harvey Merc, Highway Master Artemis, Kaukaz Volkhov, the Zac, Paladin 500, Quadra Thunder-X, Street King, TetraCorp MegaHauler, Zonda Molly 1K, Zonda Sliver"],
+                            ["B2", "Survival gear", "Everest VentureWare AirWell 50, One Touch Habitat, Mr. Biscuit Multi-Food Processor, WorldSat Aerial Sphere, Ranger Combat Boomerang, Utility Tomahawk"],
+                            ["B3", "Weapons", "Eagletech Survivalist, MetaCorp Hades, KTech TechHammer, ModFire 10X, Nomad Rocker, Sternmeyer M-04"],
+                            ["B4", "Fashion", "Fire Brand Bunker Gear, Masetto AirRider, Street Viper Riding Suit, MechaMan Motorcycle Helmet, MechaMan Smart Glove"],
+                            ["B5", "Linear frames", "LF-001 SWAT, EL-F4-NT, Zhirafa Rhinocefist"],
+                            ["B6", "Cyberware", "Neo-Soviet Cyberarm, Popup Net Launcher, Popup Shotgun, Reflex Co-Processor, Reinforced Cyberlimb Upgrade, RacerBracer"],
+                            ["B7", "More weapons", "Shuriken Tornado Grenade, GunMart Door Cracker, TR-4 Detonator Fluid"],
+                            ["**C · Molly Anderson's Market**", "", ""],
+                            ["C1", "Music", "KillStrom Banshee Microphone, Sonic Boom Amp, Typhoid Speaker, Laser Light Electric Guitar"],
+                            ["C2", "Security gear", "ChipVault, Streetcase"],
+                            ["C3", "Cyberware", "Budget Chipware Socket, Discount Cyberaudio Suite, Explicit Memory Stimulator, Flashbulb, Neo-Soviet Cyberarm, Modular Finger Cyberhand, Sponsored Cybereye, Standard Cyberfinger"],
+                            ["C4", "Weapons", "Arachnid Grenade, Solo Wolf and Bot Mono-Katana, Rostović Kleaver, Pepper Shaker, Matchmaker, Bubba Buster, Overlord Handcannon, GunMart Engage, GunMart Special, Smart Special, Rostović Ulični Uništitelj"],
+                            ["C5", "Vehicles", "Makigai Ebi, Tanson JetBoy Hoverboard, Yang's Wheels Rickshaw"],
+                            ["C6", "Other junk", "S-I-C Shower-in-a-Can, MechaMan Smart Glove, SovOil Lubricant, Triti-Fizz"],
+                            ["**D · Mister K's Midnight Market**", "", ""],
+                            ["D1", "Fashion and armour", "Executive Armor, Masetto Holo-Wear, MechaMan Motorcycle Helmet, Hydrosubsidium Aqualung, Jeeves Garment Bag, Streetcase, Heuristic Health Monitor"],
+                            ["D2", "Weapons", "KTech Doberman 500 and Marking Scent, Fūma Kotarō and Vermilion Linear Frames, Micro Hydrogen Combustor, Weeping Reaver, Mono-Katana, Mono-Wakizashi, Mono-Guard, Mono-Star, AVAR, Hades, Perseus, Ultra-K8, Superchrome Glam Rifle, Javelin and Sidearm, Westwood, Tommyknocker"],
+                            ["D3", "Vehicles", "SH-45 Patroller and Patroller Law, Dayton TDT 004, Tanson Bellhop, Zetatech AeroVox, AeroCop, Destination and Herakles, Militech Gorgon, Paladin 500, Thunder-X, Street King, JetBoy, TetraCorp Badger, Zonda Parallax, Zonda Sliver, SlamDance Tasmanskiy Klô"],
+                            ["**E · Ms. Mynah's Night Market**", "", ""],
+                            ["E1", "Fashion and armour", "Dirk Combat Jacket, Laser Light Street Jacket, Montage Variable Clothing Line, Masetto AirRider, Mimic Clothing Kit, SkidRow Trench, Executive Armor, Corporate Island"],
+                            ["E2", "Weapons", "Faisal's Magna Knuckles, Ultra-K8, Superchrome Glam Rifle, Javelin and Sidearm"],
+                            ["E3", "Various", "Heuristic Health Monitor, Sponsored Cybereye, Squirt Cyberfinger, KillStrom Banshee Microphone, Sonic Boom Amp, Typhoid Speaker, Laser Light Electric Guitar, Jeeves Garment Bag, Zetatech Porta-Printer"],
+                            ["**F · Rex Royale's Casino**", "", ""],
+                            ["F1", "Cyberware", "Borgware Hardened Shielding, Hardened Cybereye Casing, Internal Body Cyberware Hardened Shielding, Popup Shotgun, Reflex Co-Processor, Trauma Response Nanomatrix"],
+                            ["F2", "Longarms", "Faisal's Dead or Alive, Midnight Arms Beast, Crowd Buster"],
+                            ["F3", "Armour", "Dirk Combat Jacket, Fire Brand Bunker Gear, Shock Armor, Tactical Smart Armor, SkidRow Trench, Street Viper Riding Suit"],
+                            ["F4", "Other gear", "The Drink Master 3000, Doberman Marking Scent, RapiDeploy Sheath, SovOil Lubricant, Harvey 100 / Harriet / Harvey Merc, GunMart Door Cracker, KTech Security Grenade, White Hornet Tanto, Pursuit Security Bouncer, SlamDance FangFist"],
+                            ["F5", "Handguns", "Militech Perseus, Militech Fox, Militech Mastiff, ModFire 10X, E-TACK Public Defender, Westwood"],
+                        ],
+                    },
+                },
+                { p: "Booth letters and keys are certain; a few item-to-booth pairings on Black Chrome's two-column pages are read from page order.", muted: true },
+                { h3: "Vendors at Mister K's {pill|Data Pack}" },
+                {
+                    p: "Mister Kernaghan rents stalls, tents and containers to other Fixers and luxury vendors: the nearest thing to a shopping centre, for the invited.",
+                },
+                {
+                    table: {
+                        head: ["Vendor", "Sells"],
+                        rows: [
+                            ["Kimiko's", "Reclaimed pre-Red kimono silk, made up into kimono (at an exorbitant fee) or modern clothes; kimono accessories."],
+                            ["Pen and Quill", "Paper goods: bookbinding, name cards, art supplies, handmade pens and inks, e-pens. An engraved pen is a fashionable corporate gift."],
+                            ["Torrell and Chiang", "Bespoke tailoring. **3-piece suit 5,000eb (Luxury)**: coat, waistcoat and two trousers, all High Fashion, lasting 10–12 years. House speciality: discreet armour and stain-proofing."],
+                            ["Angelo's", "Pop-up fine dining, rare ingredients, a wine cellar. Private rooms priced by how private. Business casual, no children."],
+                            ["Cara's Spa and Bodysculpt", "Bespoke \"striking\" bodysculpts designed from body scans, with deliberate irregularities."],
+                            ["Harar", "Hand-roasted real coffee beans, a rare status symbol. A gift basket to please a boss: **500eb (Expensive)** and up."],
+                            ["Ruby's Services", "Talent brokerage: performers, specialists, more exotic talent for a price. Screens clients; reachable by Agent."],
+                            ["Phosphor", "High-tech designer furniture and lighting. If you have to ask the price…"],
+                            ["Plein Air Gallery", "Physical art. The curator sometimes hires discreet runners for acquisitions."],
+                            ["Mootassem's Investments", "Islamic-law-compliant and ethical investment; a contact point for Mideast exiles."],
+                            ["The Birdcage", "Upscale tented club: dancers, overpriced drinks, private rooms. Nothing beyond dancing on site; the house takes a cut of after-shift meetings."],
+                            ["Bon-Bon's", "Art chocolatier: advent calendars, exclusive catering."],
+                            ["Forever Friends", "Lifelike synthetic Simlife pets rented by monthly subscription: stop paying and they stop."],
+                            ["Roberts Mendocino", "Overpriced kitchen gadgets: slice-and-bake cookies **50eb (Costly)**, personalized peppermint bark **100eb (Premium)**, a real-bean espresso machine **5,000eb (Luxury)**."],
+                            ["Salander's", "Hand-machined custom guns, six-month waiting list. Orders by Agent; the stall is for delivery and maintenance. Corp kids get one at 15."],
+                            ["Glass Gardens", "Low-care vivariums of synthetic animals and engineered plants; the profit is in the nutrient and battery packs."],
+                            ["Mona's", "Upscale \"family restaurant\" comfort food; children welcome."],
+                            ["Sleepwalker's", "Bespoke braindance studio, sentimental to depraved; rents coffin-sized private viewing chambers."],
+                            ["Little Princes", "Armed nannies trained as bodyguards, for high-profile children."],
+                            ["Memorials", "Columbarium memorials and urns; mourning jewellery, including diamonds made from ashes."],
+                        ],
+                    },
+                },
+                { p: "Each market's Fixer has a stat block in [the NPC compendium](/compendium/npcs); the maps are in Black Chrome. The book spells the Midnight Market's host both Kernaghan and Kernighan.", muted: true },
             ],
-            source: "Black Chrome pp. 131–155 (Night Markets)",
+            source: "Black Chrome pp. 7, 11–123 (booth lines), 131–155 (Night Markets); Data Pack (2021) pp. 31–34 (Mister K's vendors)",
         },
         {
             id: "hustle",
@@ -439,6 +522,87 @@ export const fixer: RefContent = {
             source: "Core Rulebook pp. 381, 384, 390–392; Interface RED vol. 5 p. 108 (Solo of Fortune 2045)",
         },
         {
+            id: "lifepath",
+            title: "Fixer lifepath",
+            blocks: [
+                { p: "**What kind of Fixer** (`1d10`, or choose with the GM):" },
+                {
+                    list: [
+                        "1 Broker deals between rival gangs.",
+                        "2 Procure rare or unusual resources for an exclusive clientele.",
+                        "3 Broker Solo or Tech services as their agent.",
+                        "4 Supply a regular resource for the Night Markets: food, medicine, drugs.",
+                        "5 Procure highly illegal resources: street drugs, milspec weapons.",
+                        "6 Supply Techs and Medtechs with parts and medical supplies.",
+                        "7 Operate several successful Night Markets, though not as owner.",
+                        "8 Broker use contracts for heavy machinery, military vehicles and aircraft.",
+                        "9 Fence for scavengers raiding Corps or Combat Zones.",
+                        "10 Exclusive agent for a Media, a Rockerboy or a Nomad Pack.",
+                    ],
+                },
+                { p: "Then roll `1d6` on each, or choose. Partner: decide first whether you have one or work alone." },
+                {
+                    table: {
+                        head: ["Question", "1", "2", "3", "4", "5", "6"],
+                        rows: [
+                            ["Partner", "Family member", "Old friend", "Possible romantic partner too", "Mentor", "Secret partner with mob/gang connections", "Secret partner with Corporate connections"],
+                            ["\"Office\"", "None: you keep it mobile", "A booth in a local bar", "All Data Pool messages and anonymous dead drops", "A spare room in a warehouse, shop or clinic", "An otherwise abandoned building", "The lobby of a cube hotel"],
+                            ["Side clients", "Local Rockerboys or Medias wanting gigs or contacts", "Local gangers who also protect your work area or home", "Corporate Execs: \"black project\" procurement", "Local Solos and combat types wanting jobs or contacts", "Local Nomads and Fixers setting up deals", "Local politicos or Execs who need information"],
+                            ["Who's gunning for you", "Combat Zone gangers who want you exclusively", "Rival Fixers stealing your clients", "Execs who want you exclusively", "A former client's enemy cleaning up \"loose ends\": you", "An old client who thinks you screwed them", "A rival Fixer competing for resources and parts"],
+                        ],
+                    },
+                },
+                {
+                    p: "Like a Tech's Workspace, your \"office\" is wherever you do business, not property you own, and **never counts as Housing** by itself; sleeping there when it isn't part of your paid Housing counts as sleeping in a vehicle. [Housing](/reference/living)",
+                    muted: true,
+                },
+            ],
+            source: "Core Rulebook pp. 66–67; Workspaces p. 59",
+        },
+        {
+            id: "starting",
+            title: "Starting out {pill|Streetrat · Edgerunner}",
+            blocks: [
+                {
+                    p: "**Streetrat**: roll `1d10` once and copy that whole row, in order. **Edgerunner**: roll `1d10` separately for each STAT and take that STAT from the row rolled.",
+                },
+                {
+                    table: {
+                        head: ["1d10", "INT", "REF", "DEX", "TECH", "COOL", "WILL", "LUCK", "MOVE", "BODY", "EMP"],
+                        rows: [
+                            ["1", "8", "5", "7", "4", "6", "5", "8", "5", "5", "8"],
+                            ["2", "8", "5", "5", "5", "6", "7", "8", "7", "5", "7"],
+                            ["3", "6", "6", "6", "4", "5", "6", "8", "6", "3", "8"],
+                            ["4", "7", "7", "5", "5", "7", "6", "7", "7", "5", "8"],
+                            ["5", "8", "6", "6", "3", "6", "5", "8", "7", "5", "6"],
+                            ["6", "8", "7", "5", "5", "6", "7", "7", "5", "3", "6"],
+                            ["7", "8", "6", "6", "5", "6", "5", "6", "7", "5", "8"],
+                            ["8", "6", "6", "7", "4", "7", "6", "7", "7", "4", "7"],
+                            ["9", "8", "7", "7", "5", "5", "5", "7", "6", "5", "7"],
+                            ["10", "6", "5", "6", "5", "5", "6", "8", "6", "4", "7"],
+                        ],
+                        num: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+                    },
+                },
+                {
+                    table: {
+                        head: ["Package", "What you get"],
+                        rows: [
+                            ["Skills", "Athletics 2, Brawling 2, Concentration 2, Conversation 6, Education 2, Evasion 6, First Aid 2, Human Perception 6, Language (Streetslang) 4, Local Expert (your home) 6, Perception 2, Persuasion 4, Stealth 2, Bribery 6, Business 6, Forgery 6, Handgun 6, Pick Lock 4, Streetwise 6, Trading 6. Plus 4 Levels in your Cultural Origin language."],
+                            ["Weapons and armour", "Two pistols, each a [Heavy Pistol](/compendium/weapons/heavy-pistol) or [Very Heavy Pistol](/compendium/weapons/very-heavy-pistol); a [Light Melee Weapon](/compendium/weapons/light-melee-weapon); 100 [Basic](/compendium/ammo/basic-ammunition) H Pistol or 100 Basic VH Pistol rounds; [Light Armorjack](/compendium/armor/light-armorjack) body and head (SP11)."],
+                            ["Cyberware", "[Cyberaudio Suite](/compendium/cyberware/cyberaudio-suite), [Internal Agent](/compendium/cyberware/internal-agent), [Subdermal Pocket](/compendium/cyberware/subdermal-pocket), [Voice Stress Analyzer](/compendium/cyberware/voice-stress-analyzer) or [Amplified Hearing](/compendium/cyberware/amplified-hearing). **16 Humanity Loss (−2 EMP)**."],
+                            ["Money", "500eb to spend on other items or keep."],
+                        ],
+                    },
+                },
+                {
+                    p: "Edgerunners take the same 20 Skills but spread **86 points** over them: each between 2 and 6, x2 Skills costing double. Gear and fashion: [Starting outfits](/reference/gear#outfit). {warn|Mission Kit} In the 2070s a Neuroport is also free at character creation: [Cyberware](/reference/cyberware).",
+                    muted: true,
+                },
+            ],
+            source: "Core Rulebook pp. 73, 76 (STAT templates), 87 (Skills), 98 (weapons and armour), 117 (cyberware)",
+        },
+        {
             id: "pointers",
             title: "Pointers",
             blocks: [
@@ -454,12 +618,15 @@ export const fixer: RefContent = {
         },
     ],
     sources: [
-        "Cyberpunk RED Core Rulebook, p. 38 (the Role), pp. 159–161 (Operator)",
+        "Cyberpunk RED Core Rulebook, p. 38 (the Role), pp. 159–161 (Operator), pp. 59, 66–67 (Fixer lifepath, Workspaces)",
+        "Core Rulebook, pp. 73, 76, 87, 98, 117 (Streetrat and Edgerunner templates)",
         "Core Rulebook pp. 337–340 (Night Markets, Midnight Markets, Night Market Appendix), p. 385 (price categories)",
         "Core Rulebook pp. 381, 384 (Jobs, the Hustle), pp. 390–392 (teams), pp. 217–218 (buying NET Architectures), p. 139 (Streetwise, Trading)",
         "Cyberpunk RED Core Rulebook FAQ v1.3, pp. 6–9 (what you can source, Night Markets, selling loot, Grease languages)",
         "Interface RED vol. 5 p. 5 (Breaking Your Stuff), p. 108 (Solo of Fortune 2045)",
         "Edgerunners Mission Kit pp. 25–26 (2070s Role Tweaks, Expanded Availability)",
-        "Black Chrome pp. 125–130 (Economics 101), pp. 131–156 (Night Markets)",
+        "Black Chrome pp. 7, 11–123 (booth listings), pp. 125–130 (Economics 101), pp. 131–156 (Night Markets)",
+        "Interface RED vol. 3 pp. 67, 73 (Elflines Online the TCG: Dirt Cheap)",
+        "Data Pack (2021) pp. 31–34 (Mister K's Midnight Market vendors)",
     ],
 };

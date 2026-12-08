@@ -1,4 +1,5 @@
 import { canKeepInventory, canManageCrew } from '@shared/permissions';
+import { Link } from 'react-router';
 import { type CrewItem, crewItemInput, type CrewItemInput, type CrewView, MAX_ITEM_QUANTITY } from '@shared/schemas';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Minus, Pencil, Plus, X } from 'lucide-react';
@@ -180,11 +181,22 @@ function useSuggestions(items: CrewItem[]): Suggestion[] {
     }, [items, catalog]);
 }
 
-/** The item's kind, price and book, under the name box, when it's one from the books. */
+/** The item's kind, price and book, under the name box, when it's one from the books, and its compendium entry in a new tab. */
 function Known({ name }: { name: string }) {
     const known = useItemCatalog()?.byName.get(itemKey(name));
     if (!known) return null;
-    return <p className="text-xs text-muted-foreground">{itemFacts(known, true)}</p>;
+    return (
+        <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground">{itemFacts(known, true)}</p>
+            {known.entry && (
+                <Button asChild variant="outline" size="sm" className="shrink-0">
+                    <Link to={`/compendium/${known.entry.kind}/${known.entry.id}`} target="_blank">
+                        Compendium
+                    </Link>
+                </Button>
+            )}
+        </div>
+    );
 }
 
 /** Name, how many and a note. Shared by adding and editing. */

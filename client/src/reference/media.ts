@@ -2,7 +2,7 @@ import type { RefContent } from './types';
 
 export const media: RefContent = {
     eyebrow: "Cyberpunk RED · Credibility",
-    blurb: "Credibility by rank, the passive and active rumour rolls, publishing a story and whether anyone believes it, where the news goes out in the Time of the Red, and the optional investigation rules.",
+    blurb: "Credibility by rank, the passive and active rumour rolls, publishing a story and whether anyone believes it, where the news goes out in the Time of the Red, the optional investigation rules, the Media hustle, your lifepath and starting package.",
     sections: [
         {
             id: "ability",
@@ -194,7 +194,7 @@ export const media: RefContent = {
                         head: ["Clue", "Skills a Media brings", "Damage"],
                         rows: [
                             ["Gossip", "Conversation, Persuasion, Streetwise", "2d6"],
-                            ["Interrogation", "Human Perception, Interrogation", "2d6"],
+                            ["Interrogation", "Human Perception, Interrogation", "3d6"],
                             ["Observation", "Human Perception, Perception", "2d6"],
                             ["Research", "Education, Library Search", "2d6"],
                             ["Tailing", "Stealth", "3d6"],
@@ -237,6 +237,62 @@ export const media: RefContent = {
             source: "Core Rulebook pp. 383, 392",
         },
         {
+            id: "lifepath",
+            title: "Media lifepath",
+            blocks: [
+                { p: "Roll `1d6` on each, or choose." },
+                {
+                    table: {
+                        head: ["Question", "1", "2", "3", "4", "5", "6"],
+                        rows: [
+                            ["Kind of Media", "Blogger", "Writer (books)", "Videographer", "Documentarian", "Investigative Reporter", "Street Scribe"],
+                            ["How your work reaches the public", "Monthly magazine", "Blog", "Mainstream vid feed", "News channel", "\"Book\" sales", "Screamsheets"],
+                            ["How ethical are you", "Fair and honest; you only report the verifiable truth", "Fair and honest, but you'll go on hearsay and rumour if you must", "Rarely slips; you have some standards", "Bends any rule to get the bad guys, but only the bad guys", "Ruthless muckraker; will break the law to make it big", "Totally corrupt: your pen is for hire to the highest bidder"],
+                            ["Stories you want to tell", "Political intrigue", "Ecological impact", "Celebrity news", "Corporate takedowns", "Editorials", "Propaganda"],
+                        ],
+                    },
+                },
+            ],
+            source: "Core Rulebook p. 62",
+        },
+        {
+            id: "starting",
+            title: "Starting out {pill|Streetrat · Edgerunner}",
+            blocks: [
+                {
+                    p: "**Streetrat**: roll `1d10` and copy that row of STATs as written (no moving them round), and take the Skill levels below. **Edgerunner**: roll `1d10` separately for each STAT and take that STAT from the row rolled; take the same 20 Skills, but you spread **86 points** among them yourself, each Skill 2 to 6. Both start at Credibility 4 with your Cultural Origin language at 4, and get the kit below plus **500eb**.",
+                },
+                {
+                    table: {
+                        head: ["1d10", "INT", "REF", "DEX", "TECH", "COOL", "WILL", "LUCK", "MOVE", "BODY", "EMP"],
+                        rows: [
+                            ["1", "6", "6", "5", "5", "8", "7", "5", "7", "5", "7"],
+                            ["2", "8", "7", "7", "3", "6", "6", "6", "5", "6", "8"],
+                            ["3", "6", "7", "7", "5", "6", "8", "5", "5", "5", "7"],
+                            ["4", "6", "5", "7", "5", "6", "7", "5", "5", "6", "6"],
+                            ["5", "6", "6", "7", "4", "8", "7", "6", "7", "5", "8"],
+                            ["6", "7", "5", "5", "4", "8", "7", "6", "7", "5", "8"],
+                            ["7", "8", "5", "6", "3", "7", "6", "6", "5", "6", "7"],
+                            ["8", "6", "5", "6", "5", "6", "8", "6", "6", "7", "8"],
+                            ["9", "7", "7", "5", "4", "6", "7", "6", "5", "6", "7"],
+                            ["10", "7", "6", "6", "3", "7", "6", "7", "6", "7", "6"],
+                        ],
+                        num: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+                    },
+                },
+                {
+                    list: [
+                        "**Skills, Streetrat levels**. **6**: Bribery, Composition, Conversation, Deduction, Evasion, Handgun, Human Perception, Local Expert (Your Home), Perception, Persuasion. **4**: Library Search, Lip Reading, Photography/Film. **2**: Athletics, Brawling, Concentration, Education, First Aid, Language (Streetslang), Stealth.",
+                        "**Weapons and armour**: a [Heavy Pistol](/compendium/weapons/heavy-pistol) with 50 [Basic](/compendium/ammo/basic-ammunition) H Pistol rounds or a [Very Heavy Pistol](/compendium/weapons/very-heavy-pistol) with 50 Basic VH Pistol rounds, [Light Armorjack](/compendium/armor/light-armorjack) body and head (SP11).",
+                        "**Cyberware**: [Amplified Hearing](/compendium/cyberware/amplified-hearing) or [Voice Stress Analyzer](/compendium/cyberware/voice-stress-analyzer), [Cyberaudio Suite](/compendium/cyberware/cyberaudio-suite), [Light Tattoo](/compendium/cyberware/light-tattoo). **10 Humanity Loss** already worked out: −1 EMP from the row you rolled.",
+                        "**Outfit**: [starting gear and fashion](/reference/gear#outfit). **Housing**: a Cargo Container on Kibble, first month free ([Living](/reference/living#month)).",
+                    ],
+                },
+                { p: "Complete Package instead: buy your STATs, put 86 Skill points anywhere (Basic Skills at least 2, none over 6) and buy everything from 2,550eb, plus 800eb for fashion. Items: [weapons](/compendium/weapons), [cyberware](/compendium/cyberware).", muted: true },
+            ],
+            source: "Core Rulebook pp. 41–42, 75, 86–88, 98, 117",
+        },
+        {
             id: "pointers",
             title: "Pointers",
             blocks: [
@@ -255,6 +311,7 @@ export const media: RefContent = {
     sources: [
         "Cyberpunk RED Core Rulebook, p. 35 (the Role), pp. 151–153 (Credibility, rumours, publishing)",
         "Core Rulebook pp. 326–327, 329–330 (screamsheets, Data Pool, PopMedia)",
+        "Core Rulebook p. 62 (Media lifepath), pp. 41–42, 75, 86–88, 98, 117 (Streetrat and Edgerunner templates)",
         "Core Rulebook p. 383 (the Hustle), p. 392 (Media teams), pp. 193–194 (Reputation)",
         "Interface RED vol. 5 p. 6 (Breaking Your Stuff), pp. 63–66 (Did Someone Say Murder?)",
         "Edgerunners Mission Kit pp. 25–26 (2070s Role Tweaks, expanded availability)",

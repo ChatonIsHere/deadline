@@ -1,8 +1,31 @@
-import type { RefContent } from './types';
+import { KIND_BY_ID, type Vehicle, type VehicleUpgrade } from '@shared/compendium';
+import { itemBlock, itemTable } from './from-compendium';
+import type { RefBlock, RefContent } from './types';
+
+/** The Moto Rank in an entry's "Moto N" tag */
+const moto = (e: { tags?: string[] }) => Number(e.tags?.find((t) => t.startsWith('Moto '))?.slice(5) ?? 99);
+/** By Moto Rank, then as listed */
+const byMoto = (a: { tags?: string[] }, b: { tags?: string[] }) => moto(a) - moto(b);
+/** Nomad upgrades for these vehicles */
+const upgrades = (fits: (f: string) => boolean): RefBlock =>
+    itemBlock('vehicle-upgrades', { filter: (e: VehicleUpgrade) => e.category === 'Nomad upgrade' && fits(e.fits), columns: ['Fits'], cost: false, sort: byMoto });
+
+/** Core's priced vehicles by Moto Rank. Cabin Cruisers, Yachts and Aerozeps seat people by the room: the data keeps that in the text, so it goes in the Seats cell here */
+function coreVehicles(): RefBlock {
+    const vehicles = KIND_BY_ID.vehicles.entries as Vehicle[];
+    const t = itemTable('vehicles', { filter: (e) => e.sources[0].book === 'core' && e.cost != null, columns: ['SDP', 'Seats', 'Combat speed', 'Top speed'], text: false, sort: byMoto });
+    const seats = t.head.indexOf('Seats');
+    const rows = t.rows.map((r) => {
+        const e = vehicles.find((v) => r[0].includes(`/compendium/vehicles/${v.id})`));
+        const perRoom = e && /(\d+) seats per room/.exec(e.text);
+        return perRoom && r[seats] === '–' ? r.map((c, i) => (i === seats ? `${perRoom[1]} per room` : c)) : r;
+    });
+    return { table: { ...t, rows } };
+}
 
 export const nomad: RefContent = {
     eyebrow: 'Cyberpunk RED · Moto',
-    blurb: 'Moto and the Family Motorpool: what each Rank unlocks, how vehicles are swapped and repaired, every vehicle and Nomad upgrade with stats, and the driving rolls.',
+    blurb: 'Moto and the Family Motorpool: what each Rank unlocks, Nomad Access to named vehicles, how vehicles are swapped and repaired, every vehicle and Nomad upgrade with stats, the driving rolls and chases, the Nomad Hustle, lifepath and Streetrat starting package.',
     sections: [
         {
             id: 'moto',
@@ -40,6 +63,16 @@ export const nomad: RefContent = {
                                 },
                             ],
                         },
+                        {
+                            title: 'Nomad Access {pill|BC}',
+                            tone: 'ok',
+                            blocks: [
+                                {
+                                    p: 'Named vehicles list a **Nomad Access** number. Whenever a new Rank would let you add a stock vehicle to the Motorpool, you can instead take a named vehicle whose Nomad Access is **equal to or lower than your Moto Rank**. It comes with all its listed upgrades, which cost no extra Ranks; later Ranks upgrade it as normal. Example: at Moto 5 take the Grundy (Nomad Access 4, armour and a Combat Plow); at Moto 6 add a Vehicle Heavy Weapon Mount.',
+                                },
+                                { p: 'Black Chrome introduced it; the Vehiclemas and Everyday Items DLC vehicles list one too. [Named vehicles](/reference/vehicles#black-chrome), [all vehicles](/compendium/vehicles)', muted: true },
+                            ],
+                        },
                     ],
                 },
                 { h3: 'Family Vehicles by Rank' },
@@ -63,7 +96,7 @@ export const nomad: RefContent = {
                     muted: true,
                 },
             ],
-            source: 'Core Rulebook pp. 161–162 (overview p. 39); IP costs p. 411; multiclassing p. 143; starting Rank Core FAQ v1.3 p. 2',
+            source: 'Core Rulebook pp. 161–162 (overview p. 39); IP costs p. 411; multiclassing p. 143; starting Rank Core FAQ v1.3 p. 2; Nomad Access Black Chrome p. 9',
         },
         {
             id: 'missionkit',
@@ -134,34 +167,17 @@ export const nomad: RefContent = {
                 {
                     p: 'SDP is the vehicle\'s HP. Combat speed is its MOVE in combat; top speed is for narrative travel. All are Super Luxury.',
                 },
-                {
-                    table: {
-                        head: ['Vehicle', 'Moto', 'SDP', 'Seats', 'Combat MOVE', 'Top speed', 'Cost'],
-                        rows: [
-                            ['Roadbike', '1', '35', '2', '20', '100 mph / 161 kph', '20,000eb'],
-                            ['Compact Groundcar', '1', '50', '4', '20', '100 mph / 161 kph', '30,000eb'],
-                            ['Jetski', '1', '35', '2', '20', '60 mph / 97 kph', '20,000eb'],
-                            ['Gyrocopter', '1', '35', '2', '20', '100 mph / 161 kph', '20,000eb'],
-                            ['High Performance Groundcar', '5', '50', '4', '40', '200 mph / 322 kph', '50,000eb'],
-                            ['Speedboat', '5', '50', '4', '20', '60 mph / 97 kph', '30,000eb'],
-                            ['Helicopter', '5', '60', '4', '40', '200 mph / 322 kph', '40,000eb'],
-                            ['Superbike', '7', '35', '2', '60', '300 mph / 483 kph', '100,000eb'],
-                            ['Cabin Cruiser', '7', '60', '2 per room', '10', '15 mph / 24 kph', '30,000eb per room below deck (min. 2)'],
-                            ['AV-4', '7', '100', '6', '40', '200 mph / 322 kph', '50,000eb'],
-                            ['Super Groundcar', '9', '50', '2', '60', '300 mph / 483 kph', '100,000eb'],
-                            ['Yacht', '9', '100', '4 per room', '10', '15 mph / 24 kph', '50,000eb per room below or above deck (min. 4)'],
-                            ['AV-9', '9', '60', '2', '60', '300 mph / 483 kph', '100,000eb'],
-                            ['Aerozep', '9', '100', '2 per room', '20', '100 mph / 161 kph', '30,000eb per room below deck (min. 2)'],
-                        ],
-                        num: [1, 2, 3, 4],
-                    },
-                },
+                coreVehicles(),
                 {
                     p: "The vehicle table gives no SP (Armored Chassis adds SP13). Glass has no HP and gives no cover until Bulletproof Glass. The Everyday Life chapter (pp. 322–325) has background on each type; a few of its numbers differ from this table, which is the one Vehicle Combat uses.",
                     muted: true,
                 },
+                {
+                    p: "{pill|BC} Black Chrome's 31 named vehicles, with their Nomad Access, are on [Vehicles](/reference/vehicles#black-chrome); the Vehiclemas DLC's are in [the vehicles compendium](/compendium/vehicles).",
+                    muted: true,
+                },
             ],
-            source: 'Core Rulebook pp. 189–191',
+            source: 'Core Rulebook pp. 189–191; Black Chrome pp. 57–84',
         },
         {
             id: 'upgrades',
@@ -169,60 +185,16 @@ export const nomad: RefContent = {
             blocks: [
                 { p: 'One of each per vehicle unless it says otherwise. Mounted weapons can\'t be removed (except the Heavy Weapon Mount) and take no attachments; the driver fires them with an Action and can\'t reload them while driving.' },
                 { h3: 'Any vehicle' },
-                {
-                    table: {
-                        head: ['Upgrade', 'Moto', 'Effect'],
-                        rows: [
-                            ['Bulletproof Glass', '1', 'All glass becomes cover: Thin Bulletproof Glass (15 HP). Take it again for Thick (30 HP). Each window is damaged separately.'],
-                            ['Communications Center', '1', 'Touchscreen console with an Agent, plus 6 Radio Communicators, 6 Scrambler/Descramblers, Radio Scanner/Music Player, Homing Tracer with 6 linked tracers, Audio Recorder.'],
-                            ['NOS', '1', 'Use your Action for an extra Move Action while driving. One tank, once per day; each extra copy adds a tank. Refills itself.'],
-                            ['Onboard Flamethrower', '1', 'Front, side or rear mount. Stackable.'],
-                            ['Onboard Machine Gun', '1', 'Front mount. An Assault Rifle with 30 rounds that can only Autofire. Stackable.'],
-                            ['Seating Upgrade', '1', '+2 seats (a sidecar if you like). Any seat can be an ejector seat: 10 m straight up through the roof. Stackable except on bikes, jetskis, gyrocopters.'],
-                            ['Smuggling Upgrade', '1', 'Two Hidden Holsters (driver + one passenger) and one large hidden compartment; finding them is DV17 Conceal/Reveal Object. Stackable except on bikes, jetskis, gyrocopters.'],
-                            ['Armored Chassis', '5', 'Vehicle gets **SP13**. Glass unaffected.'],
-                            ['Security Upgrade', '5', 'DNA locks: open with the biometric key or DV17 Electronics/Security Tech. A wrong key or failed check within 2 m hits like a Stun Baton to the body. Plus a cloak while stationary: DV17 Perception to spot, takes a minute to engage.'],
-                        ],
-                        num: [1],
-                    },
-                },
+                upgrades((f) => f.startsWith('Any vehicle')),
                 { h3: 'Not bikes, jetskis or gyrocopters' },
-                {
-                    table: {
-                        head: ['Upgrade', 'Moto', 'Effect'],
-                        rows: [
-                            ['Heavy Chassis', '1', '**+20 SDP** (not glass). Tows up to 10 tons. Needed for the heavier upgrades.'],
-                            ['Onboard Rocket Pod', '5', 'Front mount. A Rocket Launcher with a 3-rocket drum. Stackable. Needs Heavy Chassis.'],
-                            ['Vehicle Heavy Weapon Mount', '5', 'A seat becomes a swivel mount for any two-handed ranged weapon. A **passenger** fires it with their Action and can reload on the move; Action to remove or refit. The first one comes with a Family gift: Tsunami Arms Helix, Rhinemetall EMG-86 Railgun or Militech "Cowboy" U-56 Grenade Launcher. Gets a glass bubble if the vehicle has Bulletproof Glass. Several only on Cabin Cruisers, Yachts, Aerozeps and Groundcars with Housing Capacity. Needs Heavy Chassis.'],
-                        ],
-                        num: [1],
-                    },
-                },
+                upgrades((f) => f.startsWith('Not bikes')),
                 { h3: 'Land and sea vehicles' },
-                {
-                    table: {
-                        head: ['Upgrade', 'Moto', 'Fits', 'Effect'],
-                        rows: [
-                            ['Onboard Melee Weapon', '1', 'Land and sea', 'Front, side or rear mount. A Very Heavy Melee Weapon the driver attacks with using their Action. Stackable.'],
-                            ['Combat Plow', '1', 'Land and sea, not bikes or jetskis', 'Ram with the front and your vehicle takes no damage and nobody inside gets Whiplash. If NOS boosted you that Turn, the ram does +2d6.'],
-                            ['Hover Upgrade', '5', 'Land', 'Fans let it cross water at Cabin Cruiser speed.'],
-                            ['AV-4 Engine Upgrade', '7', 'Land', 'It flies: moves as an AV-4 in the air, piloted with Pilot Air Vehicle.'],
-                        ],
-                        num: [1],
-                    },
-                },
+                upgrades((f) => f.startsWith('Land')),
                 { h3: 'Specific vehicles' },
-                {
-                    table: {
-                        head: ['Upgrade', 'Moto', 'Fits', 'Effect'],
-                        rows: [
-                            ['Deployable Spike Strip', '1', 'Groundcars', 'Driver deploys with an Action. Closely trailing vehicles with tyres make DV17 Drive Land Vehicle or take 4d6 to a weak point (damage through SP ×2). Refills 10eb; can\'t reload while moving. Extra copies hold more strips.'],
-                            ['Housing Capacity', '1', 'Groundcars, AV-4, Cabin Cruiser, Yacht, Aerozep', 'Groundcar or AV-4: bed, toilet, shower, small kitchen (a Kombi). Boats and Aerozep: one more room. Compact and High Performance Groundcars need Heavy Chassis first.'],
-                            ['Enhanced Interface Plug Integration', '5', 'Bikes', 'Driving by Interface Plugs with REF 8+: dodge attacks on you, your passenger or the bike with Evasion as on foot. Your dodge counts for your passenger; a successful dodge swerves the bike out of a blast.'],
-                        ],
-                        num: [1],
-                    },
-                },
+                upgrades((f) => !/^(Any vehicle|Not bikes|Land)/.test(f)),
+                { h3: 'Vehicle rooms {pill|Vehiclemas}' },
+                itemBlock('vehicle-upgrades', { filter: (e) => e.category === 'Vehicle room', columns: ['Fits'], cost: false }),
+                { p: 'What they cost on the open market, and the invented upgrades: [Vehicle upgrades](/reference/vehicles#upgrades), [every vehicle upgrade in the compendium](/compendium/vehicle-upgrades).', muted: true },
                 {
                     cards: [
                         {
@@ -239,10 +211,22 @@ export const nomad: RefContent = {
                                 },
                             ],
                         },
+                        {
+                            title: 'More upgrades {pill|Vehiclemas}',
+                            tone: 'note',
+                            blocks: [
+                                {
+                                    p: 'Six more Moto upgrades: **Reinforced Hull/Tires** (Moto 1), **Sealed Environment** (1), **Submersible Upgrade** (5), **Aerozep Selfsealing Gasbag** (7), **Hangar** (7), **Titanic Hull** (7). Effects: [vehicle upgrades](/compendium/vehicle-upgrades).',
+                                },
+                                {
+                                    p: '**Rooms**: when building a vehicle with rooms, any room can be a **Luxury Room** (looks only, fit for a CEO) for double its cost, or a **Complex Room** (a large multi-use room with three times a room\'s seats: bar, cargo bay, bunkhouse…) for triple. **Housing Capacity** taken at **Moto 5+** can turn an existing room Luxury instead of adding one, and at **Moto 7+** Complex.',
+                                },
+                            ],
+                        },
                     ],
                 },
             ],
-            source: 'Core Rulebook pp. 163–165; weapons pp. 171, 173, 176, 348',
+            source: 'Core Rulebook pp. 163–165; weapons pp. 171, 173, 176, 348; 12 Days of Vehiclemas DLC (December 2025) p. 16',
         },
         {
             id: 'driving',
@@ -319,8 +303,33 @@ export const nomad: RefContent = {
                 {
                     p: '{pill|IR5} **Powered armour (ACPA)**: piloting one over 4 hours in a day normally costs −1 to all checks until a day\'s rest; Moto (or Interface) 4+ spares you that. Everyone takes −2 after 8 hours.',
                 },
+                {
+                    p: '{pill|Hot Pursuit} **Chases**: optional rules on a grid of range bands, where drivers gain ground with a Positioning Check each Round (a Drive or Pilot check, so Moto adds) and get chase Maneuvers. **NOS** in a chase is a DV13 Maneuver that moves you **+1 square** automatically; the check only keeps control. Full rules: [Chases](/reference/vehicles#chases).',
+                },
             ],
-            source: 'Core Rulebook pp. 161, 191–192; ACPAs Interface RED vol. 5 p. 134 (Solo of Fortune 2045)',
+            source: 'Core Rulebook pp. 161, 191–192; ACPAs Interface RED vol. 5 p. 134 (Solo of Fortune 2045); Hot Pursuit DLC pp. 3, 5',
+        },
+        {
+            id: 'hustle',
+            title: 'Nomad Hustle',
+            source: 'Core Rulebook pp. 381, 385',
+            blocks: [
+                { p: 'With seven free days, roll `1d6` for what you earned that week.' },
+                {
+                    table: {
+                        head: ['d6', 'Work', 'Moto 1–4', 'Moto 5–7', 'Moto 8–10'],
+                        rows: [
+                            ['1', 'Made a legit shipment.', '100eb', '200eb', '500eb'],
+                            ['2', 'Protected a shipment.', '100eb', '200eb', '500eb'],
+                            ['3', 'Smuggled some small contraband.', '100eb', '200eb', '500eb'],
+                            ['4', 'Smuggled a huge shipment.', '200eb', '300eb', '600eb'],
+                            ['5', 'Delivered a client safely to their destination.', '100eb', '200eb', '500eb'],
+                            ['6', 'No work this week, legit or otherwise.', '0eb', '100eb', '300eb'],
+                        ],
+                        num: [2, 3, 4],
+                    },
+                },
+            ],
         },
         {
             id: 'lifepath',
@@ -343,8 +352,56 @@ export const nomad: RefContent = {
                 {
                     p: '**Land pack does** (`1d10`): 1 Gogang, 2 Passenger transport, 3 Chautauqua/school, 4 Traveling show/carnival, 5 Migrant farmers, 6 Cargo transport, 7 Shipment protection, 8 Smuggling, 9 Mercenary army, 10 Construction work gang.',
                 },
+                {
+                    p: 'Nomads in the City (2045): they control the highways and sea lanes, run ports and depots and do much of the City\'s construction; several Families keep permanent enclaves in or near Night City (the Aldecaldos, helping rebuild; the Jodes, ex-Midwest farmers; the Blood Nation, travelling entertainment; the Meta, ex-military abandoned after the SouthAm Wars). The book suggests tying your Nomad to the crew personally.',
+                    muted: true,
+                },
             ],
             source: 'Core Rulebook pp. 68–69',
+        },
+        {
+            id: 'starting',
+            title: 'Starting out {pill|Streetrat · Edgerunner}',
+            source: 'Core Rulebook pp. 73, 77 (STAT templates), 87 (Skills), 98 (weapons and armour), 117 (cyberware)',
+            blocks: [
+                {
+                    p: '**Streetrat**: roll `1d10` once and copy that whole row, in order. **Edgerunner**: roll `1d10` separately for each STAT and take that STAT from the row rolled.',
+                },
+                {
+                    table: {
+                        head: ['1d10', 'INT', 'REF', 'DEX', 'TECH', 'COOL', 'WILL', 'LUCK', 'MOVE', 'BODY', 'EMP'],
+                        rows: [
+                            ['1', '6', '6', '8', '3', '6', '7', '6', '6', '6', '4'],
+                            ['2', '5', '7', '6', '5', '8', '8', '8', '7', '5', '4'],
+                            ['3', '5', '8', '6', '3', '8', '7', '6', '5', '6', '5'],
+                            ['4', '5', '8', '7', '4', '8', '6', '7', '7', '7', '5'],
+                            ['5', '6', '6', '6', '3', '6', '7', '6', '7', '7', '4'],
+                            ['6', '7', '6', '8', '4', '6', '7', '6', '5', '6', '5'],
+                            ['7', '6', '7', '8', '4', '6', '6', '7', '5', '7', '5'],
+                            ['8', '5', '7', '8', '3', '8', '6', '7', '5', '5', '5'],
+                            ['9', '6', '7', '6', '4', '8', '6', '6', '6', '6', '6'],
+                            ['10', '5', '6', '7', '4', '7', '8', '7', '7', '7', '4'],
+                        ],
+                        num: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+                    },
+                },
+                {
+                    table: {
+                        head: ['Package', 'What you get'],
+                        rows: [
+                            ['Skills', 'Athletics 2, Brawling 6, Concentration 2, Conversation 2, Education 2, Evasion 6, First Aid 6, Human Perception 2, Language (Streetslang) 2, Local Expert (your home) 2, Perception 4, Persuasion 2, Stealth 6, Animal Handling 6, Drive Land Vehicle 6, Handgun 6, Melee Weapon 6, Tracking 6, Trading 6, Wilderness Survival 6. Plus 4 Levels in your Cultural Origin language.'],
+                            ['Weapons and armour', '[Heavy Pistol](/compendium/weapons/heavy-pistol) or [Very Heavy Pistol](/compendium/weapons/very-heavy-pistol); 100 [Basic](/compendium/ammo/basic-ammunition) H Pistol or 100 Basic VH Pistol rounds; [Heavy Melee Weapon](/compendium/weapons/heavy-melee-weapon) or Heavy Pistol; [Light Armorjack](/compendium/armor/light-armorjack) body and head (SP11).'],
+                            ['Cyberware', '[Interface Plugs](/compendium/cyberware/interface-plugs) or [Wolvers](/compendium/cyberware/wolvers), [Neural Link](/compendium/cyberware/neural-link). **14 Humanity Loss (−2 EMP)**.'],
+                            ['Vehicles', 'Four Motorpool picks from starting at Moto 4 ([above](#moto)), and a vehicle with Housing Capacity as an extra housing option ([motorpool](#motorpool)).'],
+                            ['Money', '500eb to spend on other items or keep.'],
+                        ],
+                    },
+                },
+                {
+                    p: 'Edgerunners take the same 20 Skills but spread **86 points** over them: each between 2 and 6, x2 Skills costing double. Gear and fashion: [Starting outfits](/reference/gear#outfit). {warn|Mission Kit} In the 2070s a Neuroport is also free at character creation: [Cyberware](/reference/cyberware).',
+                    muted: true,
+                },
+            ],
         },
         {
             id: 'pointers',
@@ -366,10 +423,14 @@ export const nomad: RefContent = {
     sources: [
         'Cyberpunk RED Core Rulebook, pp. 39, 161–165 (Nomad, Moto, Family Motorpool, Nomad upgrades)',
         'Cyberpunk RED Core Rulebook, pp. 68–69 (Nomad lifepath)',
+        'Cyberpunk RED Core Rulebook, pp. 73, 77, 87, 98, 117 (Streetrat and Edgerunner templates), p. 385 (Nomad Hustle)',
         'Cyberpunk RED Core Rulebook, pp. 189–192 (Vehicle Combat)',
         'Cyberpunk RED Core Rulebook, pp. 105, 143, 148, 171–176, 348, 411 (housing, multiclassing, Upgrade Expertise, weapons, IP)',
         'Cyberpunk RED Core Rulebook FAQ v1.3, p. 2 (starting at Rank 4)',
         'Interface RED vol. 3 p. 77 (Spinning Your Wheels); vol. 5 p. 6 (Breaking Your Stuff), p. 134 (Solo of Fortune 2045: ACPAs)',
         'Edgerunners Mission Kit pp. 25–26 (2070s Role Tweaks, expanded availability)',
+        'Black Chrome p. 9 (Nomad Access), pp. 57–84 (vehicles)',
+        'Hot Pursuit DLC (May 2024) pp. 2–5 (chases)',
+        '12 Days of Vehiclemas DLC (December 2025) p. 16 (upgrades, vehicle rooms)',
     ],
 };

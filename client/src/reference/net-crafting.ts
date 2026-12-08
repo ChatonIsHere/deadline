@@ -27,7 +27,7 @@ export const netCrafting: RefSection = {
                 },
                 {
                     title: 'What you can craft',
-                    blocks: [{ list: ['Black ICE', 'Demons', 'Drive-ICE (floor 0)', 'Deck programs'] }, { p: 'Passwords, Files and Control Nodes are always bought.', muted: true }],
+                    blocks: [{ list: ['Black ICE', 'Demons', 'Drive-ICE (floor 0)', 'Control Nodes, Files and Passwords (priced by their DV)', 'Deck programs'] }],
                 },
                 {
                     title: 'Materials',

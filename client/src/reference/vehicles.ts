@@ -1,68 +1,64 @@
-import type { RefContent } from './types';
+import { itemBlock, itemTable } from './from-compendium';
+import type { RefBlock, RefContent, RefTable } from './types';
+
+/** The Moto Rank (or Nomad Access) in an entry's "Moto N" tag; without one, cheap rides go first and the rest last */
+const moto = (e: { tags?: string[]; cost?: number }) => {
+    const tag = e.tags?.find((t) => t.startsWith('Moto '));
+    return tag ? Number(tag.slice(5)) : e.cost != null && e.cost < 5000 ? 0 : 99;
+};
+/** By Moto Rank, then price */
+const byMoto = (a: { tags?: string[]; cost?: number }, b: { tags?: string[]; cost?: number }) => moto(a) - moto(b) || (a.cost ?? 0) - (b.cost ?? 0);
+
+const VEHICLE_COLUMNS = ['SDP', 'SP', 'Seats', 'Combat speed', 'Top speed'];
+
+// What every security drone, or every personal drone, shares: the cards and modes table above say it once.
+const DRONE_SHARED = [
+    ' Uncontrolled, it follows its trigger and chases a target to the edge of the defended area; it needs a Demon holding its Control Node, or a Netrunner running it, to stay operational. Countered with Electronics/Security Tech (5 minutes), anyone can then run it with an Agent (an Action) within 6 m/yds of an access point. Run by a Netrunner or an Agent, it attacks and dodges with **their** skills.',
+    " Linked to an Agent; relinking takes 5 uninterrupted minutes with both Agents within 6 m/yds. Countering it takes 5 minutes within 6 m/yds the whole time; then it links to your Agent with an Action. Modes (no Action to switch): **Standby** (on, can't move, attack or dodge) and **Direct Control** (an Action through the Agent, like a Netrunner's Control: your own skills, but it can't dodge ranged attacks).",
+];
+
+/** Drones from the compendium, without the shared rules in each Notes cell */
+function droneBlock(category: string): RefBlock {
+    const t: RefTable = itemTable('drones', { filter: (e) => e.category === category });
+    const last = t.head.length - 1;
+    return { table: { ...t, rows: t.rows.map((r) => r.map((c, i) => (i === last ? DRONE_SHARED.reduce((s, x) => s.replace(x, ''), c).trim() : c))) } };
+}
 
 export const vehicles: RefContent = {
     eyebrow: 'Cyberpunk RED · Kit',
-    blurb: "Every vehicle you can buy, build or ride, with stats and prices, Black Chrome's models included; upgrades on the open market; bicycles and the Punknaught; repair, maintenance and malfunctions; every drone, who controls it and how; and what it costs to get around Night City.",
+    blurb: 'Every vehicle you can buy, build or ride, with stats and prices: Core, Black Chrome, Vehiclemas and the rest; upgrades on the open market; bicycles, skates and the Punknaught; optional chase rules; repair, maintenance and malfunctions; every drone, who controls it and how; and what it costs to get around Night City.',
     sections: [
         {
             id: 'list',
             title: 'Vehicles',
             blocks: [
                 {
-                    p: "**SDP** is the vehicle's HP. **Combat MOVE** replaces the driver's MOVE in a fight; **top speed** is for travel. Moto is the Nomad Rank that unlocks it as a Family Vehicle (see [Nomad](/reference/nomad#moto)). Core vehicles have no SP until upgraded.",
+                    p: "**SDP** is the vehicle's HP. **Combat speed** is its MOVE, replacing the driver's in a fight; **top speed** is for travel. The {pill|Moto N} tag is the Nomad Rank that unlocks it as a Family Vehicle (see [Nomad](/reference/nomad#moto)). Core vehicles have no SP until upgraded. Names open the full entry: [every vehicle in the compendium](/compendium/vehicles), [every drone](/compendium/drones), [every vehicle upgrade](/compendium/vehicle-upgrades).",
+                },
+                itemBlock('vehicles', {
+                    filter: (e) => (e.sources[0].book === 'core' && e.cost != null) || ['bicycle', 'zonda-metrocar', 'punknaught', 'dinghy'].includes(e.id),
+                    columns: ['SDP', 'Seats', 'Combat speed', 'Top speed'],
+                    sort: byMoto,
+                }),
+                {
+                    p: 'Black Chrome adds 31 named models, from a 1,000eb hoverboard to a 143,000eb road train: see [Black Chrome vehicles](#black-chrome). The Vehiclemas DLC and others add more: [Vehiclemas and other models](#vehiclemas).',
                 },
                 {
-                    table: {
-                        head: ['Vehicle', 'SDP', 'Seats', 'Combat MOVE', 'Top speed', 'Cost', 'Moto', 'Notes'],
-                        rows: [
-                            ['Bicycle {pill|IR3}', '15', '1', '8 / 10 / 15', '12 / 20 / 30 mph', '100eb (Premium)', '—', "Speed by the rider's BODY. Ridden with Athletics. See [Bicycles](#bicycles)."],
-                            ['Zonda Metrocar {pill|IR4}', '25', '2', '10', '30 mph / 48 kph', '1,000eb (V. Expensive)', '1', "A Compact Groundcar. No Heavy Chassis or Seating Upgrade. Flies with the AV-4 Engine Upgrade but keeps these speeds. A Tech can't upgrade its speed."],
-                            ['Roadbike', '35', '2', '20', '100 mph / 161 kph', '20,000eb', '1', 'Common CHOOH2 bike.'],
-                            ['Compact Groundcar', '50', '4', '20', '100 mph / 161 kph', '30,000eb', '1', 'Common CHOOH2 car.'],
-                            ['Jetski', '35', '2', '20', '60 mph / 97 kph', '20,000eb', '1', 'Personal watercraft.'],
-                            ['Gyrocopter', '35', '2', '20', '100 mph / 161 kph', '20,000eb', '1', 'Tiny rotorcraft. Operational radius 50 miles.'],
-                            ['High Performance Groundcar', '50', '4', '40', '200 mph / 322 kph', '50,000eb', '5', 'Sportscar.'],
-                            ['Speedboat', '50', '4', '20', '60 mph / 97 kph', '30,000eb', '5', ''],
-                            ['Helicopter', '60', '4', '40', '200 mph / 322 kph', '40,000eb', '5', 'Tilt-rotor. Operational radius 600 miles.'],
-                            ['Superbike', '35', '2', '60', '300 mph / 483 kph', '100,000eb', '7', ''],
-                            ['Cabin Cruiser', '60', '2 per room', '10', '15 mph / 24 kph', '30,000eb per room below deck (min. 2)', '7', 'Customised rooms.'],
-                            ['AV-4', '100', '6', '40', '200 mph / 322 kph', '50,000eb', '7', 'Multipurpose aerodyne. Operational radius 400 miles.'],
-                            ['Super Groundcar', '50', '2', '60', '300 mph / 483 kph', '100,000eb', '9', ''],
-                            ['Yacht', '100', '4 per room', '10', '15 mph / 24 kph', '50,000eb per room below or above deck (min. 4)', '9', 'Customised rooms.'],
-                            ['AV-9', '60', '2', '60', '300 mph / 483 kph', '100,000eb', '9', 'Super aerodyne. Operational radius 400 miles.'],
-                            ['Aerozep', '100', '2 per room', '20', '100 mph / 161 kph', '30,000eb per room below deck (min. 2)', '9', 'Cargo blimp.'],
-                            ['Punknaught (basic) {pill|IR4}', '60', '20', '15', '60 mph / 97 kph', 'Built, not bought', '—', 'Salvaged bus on four AV engines; runs for hours, then dies. See [Punknaught](#punknaught).'],
-                        ],
-                        num: [1, 2, 3],
-                    },
-                },
-                {
-                    p: 'Black Chrome adds 31 named models, from a 1,000eb hoverboard to a 143,000eb road train: see [Black Chrome vehicles](#black-chrome).',
-                },
-                {
-                    p: 'All core vehicles are Super Luxury. Operational radii are from the Everyday Life chapter. Fast and Furriest\'s Nomad, at Moto 4, drives a Compact Groundcar with NOS, Bulletproof Glass, Communications Center, Smuggling Upgrade and Heavy Chassis {pill|DLC}.',
+                    p: 'All core vehicles are Super Luxury. Cabin Cruisers, Yachts and Aerozeps are priced and seated by the room. Operational radii are from the Everyday Life chapter. Fast and Furriest\'s Nomad, at Moto 4, drives a Compact Groundcar with NOS, Bulletproof Glass, Communications Center, Smuggling Upgrade and Heavy Chassis {pill|DLC}.',
                     muted: true,
                 },
                 { h3: 'Also in the Everyday Life chapter (no price given)' },
-                {
-                    table: {
-                        head: ['Vehicle', 'SDP', 'Crew', 'Speed', 'Notes'],
-                        rows: [
-                            ['OTEC Hammerhead Minisub', '100', '3–8', 'Surface 15 mph (10 MOVE); submerged 60 mph (20 MOVE)', 'The usual taxi sub. Two Pseudo-AIs help the crew; loud on sonar.'],
-                            ['CINO RELaCS Cargo Sub', '300', '6–36', 'Surface 15 mph (10 MOVE); submerged 60 mph (20 MOVE)', 'Over 100 m long, run by a whole Nomad clan. Quad rocket pods, a minisub bay.'],
-                            ['K151 AeroZep', '300', '2–36', '100 mph (20 MOVE)', 'Heavy-lift cargo zep, up to ten cargo modules. Kept far from combat.'],
-                            ['Delta 4 Spaceplane', '40', '1–2', 'Mach 6', 'Suborbital, twin smart rocket pods. Very rare; through world-class Fixers.'],
-                            ['Light Rail Lev Train', '100 per car', '—', '300 mph (60 MOVE)', 'Maglev; see [Getting around](#transit) for fares.'],
-                        ],
-                        num: [1],
-                    },
-                },
+                itemBlock('vehicles', {
+                    filter: (e) => e.sources[0].book === 'core' && e.cost == null,
+                    columns: ['Medium', 'SDP', 'Combat speed', 'Top speed'],
+                    cost: false,
+                }),
                 {
                     p: "The Everyday Life chapter differs from the Vehicle Combat tables in places: it prices the Helicopter at 50,000eb (40,000eb in Vehicle Combat) and gives its Aerozep, the K151, SDP 300 (the generic Aerozep is 100). Groundcars and bikes there are 100–300 mph \"depending on model\". The Vehicle Combat table is the one to play with.",
                     muted: true,
                 },
             ],
-            source: 'Core Rulebook pp. 189–191 (vehicle tables), 322–325 (How You Get Around); Interface RED vol. 3 p. 77; vol. 4 pp. 42, 68, 71; Fast and Furriest DLC',
+            source: 'Core Rulebook pp. 189–191 (vehicle tables), 322–325 (How You Get Around); Interface RED vol. 3 p. 77; vol. 4 pp. 42, 68, 71; Everyday Items DLC p. 4; Fast and Furriest DLC',
         },
         {
             id: 'black-chrome',
@@ -83,67 +79,61 @@ export const vehicles: RefContent = {
                             tone: 'ok',
                             blocks: [
                                 {
-                                    p: "When a Nomad adds a stock vehicle to the Family Motorpool by raising **Moto**, they can take any model whose Nomad Access is **equal to or below their new Moto Rank**. It arrives with all its listed upgrades, which cost no extra Moto; later upgrades are added as normal when Moto rises. See [Nomad](/reference/nomad#moto).",
+                                    p: "When a Nomad adds a stock vehicle to the Family Motorpool by raising **Moto**, they can take any model whose Nomad Access (its {pill|Moto N} tag) is **equal to or below their new Moto Rank**. It arrives with all its listed upgrades, which cost no extra Moto; later upgrades are added as normal when Moto rises. See [Nomad](/reference/nomad#moto).",
                                 },
                             ],
                         },
                     ],
                 },
                 { h3: 'Air' },
-                {
-                    table: {
-                        head: ['Vehicle', 'Type', 'SDP', 'SP', 'Seats', 'Combat MOVE', 'Top speed', 'Cost', 'Nomad Access', 'Comes with / rules'],
-                        rows: [
-                            ['SH-45 Patroller {pill|BC}', 'Gyrocopter', '35', '—', '1', '20', '100 mph / 161 kph', '16,000eb', '2', 'Dayton. Enclosed cockpit with Bulletproof Glass. No Seating Upgrade.'],
-                            ['SH-45 Patroller Law {pill|BC}', 'Gyrocopter', '35', '—', '1', '20', '100 mph / 161 kph', '21,000eb', '4', 'Police version: Bulletproof Glass ×2, Onboard Machine Gun. No Seating Upgrade.'],
-                            ['Tanson Bellhop {pill|BC}', 'Gyrocopter', '35', '—', '1', '20', '100 mph / 161 kph', '16,000eb', '1', 'Action: folds into, or out of, a wheeled carry case. No Seating Upgrade.'],
-                            ['Dayton TDT 004 {pill|BC}', 'Helicopter', '80', '—', '8', '40', '200 mph / 322 kph', '43,000eb', '7', 'Troop transport: Heavy Chassis, Seating Upgrade ×2.'],
-                            ['Zetatech Destination {pill|BC}', 'AV-4', '100', '—', '4', '40', '200 mph / 322 kph', '40,000eb', '6', 'The common compact AV. Only 4 seats; no Heavy Chassis or Seating Upgrade.'],
-                            ['Zetatech AeroVox {pill|BC}', 'AV-4', '120', '—', '6', '40', '200 mph / 322 kph', '51,000eb', '8', 'Heavy Chassis.'],
-                            ['Zetatech AeroCop {pill|BC}', 'AV-4', '120', '13', '6', '40', '200 mph / 322 kph', '58,000eb', '10', 'Heavy Chassis, Armored Chassis, Bulletproof Glass ×2, Onboard Machine Gun.'],
-                            ['Zetatech Herakles {pill|BC}', 'AV-4', '120', '13', '8', '40', '200 mph / 322 kph', '63,000eb', '10', 'Military: Armored Chassis, Bulletproof Glass, Heavy Chassis, Seating Upgrade, Onboard Machine Gun, Vehicle Heavy Weapon Mount. Not usually sold to civilians.'],
-                        ],
-                        num: [2, 3, 4, 5, 8],
-                    },
-                },
+                itemBlock('vehicles', { filter: (e) => e.sources[0].book === 'bc' && e.medium === 'Air', columns: VEHICLE_COLUMNS, sort: byMoto }),
                 { h3: 'Land' },
-                {
-                    table: {
-                        head: ['Vehicle', 'Type', 'SDP', 'SP', 'Seats', 'Combat MOVE', 'Top speed', 'Cost', 'Nomad Access', 'Comes with / rules'],
-                        rows: [
-                            ['Tanson JetBoy Hoverboard {pill|BC}', 'Land vehicle (hover)', '10', '—', '1', '15', '30 mph / 48 kph', '1,000eb (V. Expensive)', '—', 'Always ridden hands-free, as if by Interface Plugs. Maneuvers use **Athletics**; basic movement needs no minimum Skill Base. Nomads and Techs can\'t upgrade it.'],
-                            ['Zonda Molly 1K {pill|BC}', 'Compact Groundcar', '50', '—', '2', '20', '60 mph / 97 kph', '15,000eb', '1', 'Old off-road workhorse. Can\'t be driven by Interface Plugs. No Heavy Chassis or Seating Upgrade.'],
-                            ['AmeriCar EconoCompact {pill|BC}', 'Compact Groundcar', '50', '—', '3', '20', '100 mph / 161 kph', '20,000eb', '1', 'Only 3 seats; no Heavy Chassis or Seating Upgrade.'],
-                            ['Makigai Ebi {pill|BC}', 'Compact Groundcar', '35', '—', '4', '20', '100 mph / 161 kph', '23,000eb', '1', 'Plastic city hatchback: 35 SDP. No Heavy Chassis.'],
-                            ['The Harvey 100 {pill|BC}', 'Roadbike', '35', '—', '2', '20', '100 mph / 161 kph', '20,000eb', '1', 'AmeriCar. No upgrades.'],
-                            ['The Harriet 100 {pill|BC}', 'Roadbike', '35', '—', '2', '20', '100 mph / 161 kph', '21,000eb', '2', 'Smuggling Upgrade.'],
-                            ['AmeriCar Family Star Van {pill|BC}', 'Compact Groundcar', '50', '—', '6', '20', '100 mph / 161 kph', '31,000eb', '2', 'Seating Upgrade.'],
-                            ["Yang's Wheels Rickshaw {pill|BC}", 'Roadbike', '35', '—', '4', '20', '100 mph / 161 kph', '21,000eb', '2', 'Seating Upgrade, as a carriage. Action: unhitch the carriage and its 2 seats.'],
-                            ['The Harvey Merc {pill|BC}', 'Roadbike', '35', '—', '2', '20', '100 mph / 161 kph', '30,000eb', '4', 'Onboard Machine Gun, Onboard Rocket Pod.'],
-                            ['Diego Motors Range Trike {pill|BC}', 'Roadbike', '55', '13', '3', '20', '100 mph / 161 kph', '31,000eb', '4', 'Armored Chassis, Heavy Chassis. No Seating Upgrade.'],
-                            ['Diego Motors Chupacabra {pill|BC}', 'Compact Groundcar', '70', '—', '6', '20', '100 mph / 161 kph', '37,000eb', '4', 'Off-road muscle car: Heavy Chassis, NOS, Seating Upgrade. Easier to find through a Fixer with Jode contacts.'],
-                            ['The Grundy {pill|BC}', 'Compact Groundcar', '70', '13', '4', '20', '100 mph / 161 kph', '41,000eb', '4', 'Scrap-built: Heavy Chassis, Armored Chassis, Combat Plow. No bulletproof glass.'],
-                            ['Militech Gorgon Security Van {pill|BC}', 'Compact Groundcar', '50', '13', '6', '20', '100 mph / 161 kph', '37,000eb', '4', 'Armored Chassis, Bulletproof Glass, Seating Upgrade.'],
-                            ['The Zacatzontli (the Zac) {pill|BC}', 'Compact Groundcar', '70', '—', '4', '20', '100 mph / 161 kph', '27,000eb', '4', 'Ortiz pickup with a sleeper: Heavy Chassis, Housing Capacity. Comes with a WorldSat Aerial Sphere, a Mr. Biscuit and five AirWell 50s (see [Gear](/reference/gear#gear)).'],
-                            ['Zonda Sliver {pill|BC}', 'Roadbike', '35', '—', '2', '20', '100 mph / 161 kph', '27,000eb', '4', 'Communications Center, Bulletproof Glass, Security Upgrade.'],
-                            ['Highway Master Artemis {pill|BC}', 'Roadbike', '35', '13', '2', '20', '100 mph / 161 kph', '60,000eb', '5', 'Brennan. Armored Chassis. Action: raise or lower a canopy that encloses you behind 2 Bulletproof Glass upgrades. Action: **supercharge** to Superbike speeds (60 MOVE, 300 mph) for up to 10 minutes; a second supercharge the same day destroys the bike when it ends.'],
-                            ['TetraCorp Badger Corporate Bus {pill|BC}', 'Compact Groundcar', '70', '13', '12', '20', '100 mph / 161 kph', '50,000eb', '6', 'Mobile boardroom: Heavy Chassis, Armored Chassis, Bulletproof Glass, Security Upgrade, Seating Upgrade ×4. Comes with a Drink Master 3000 and two KillStrom Banshee Microphones.'],
-                            ['Kaukaz Volkhov {pill|BC}', 'Compact Groundcar', '55', '13', '4', '20', '100 mph / 161 kph', '41,000eb', '7', 'Armoured pickup, hauls 8 tons: Heavy Chassis, Armored Chassis, Vehicle Heavy Weapon Mount with a Techtronika Russia BMG-500 (Black Chrome p. 122). Comes with 500 Basic Rifle rounds and a bottle of real vodka.'],
-                            ['The Paladin 500 {pill|BC}', 'High Performance Groundcar', '50', '13', '4', '40', '200 mph / 322 kph', '59,000eb', '8', 'Turbo Neon Motors. Armored Chassis, 2 front Onboard Machine Guns, NOS ×2.'],
-                            ['Quadra Thunder-X {pill|BC}', 'High Performance Groundcar', '50', '13', '4', '40', '200 mph / 322 kph', '57,000eb', '8', 'Retro muscle car: Armored Chassis, Bulletproof Glass, NOS.'],
-                            ['Zonda Parallax Cybercycle {pill|BC}', 'Superbike', '35', '13', '2', '60', '300 mph / 483 kph', '110,000eb', '8', 'Armored Chassis, NOS, Enhanced Interface Plug Integration.'],
-                            ['Street King Combat Vehicle {pill|BC}', 'High Performance Groundcar', '70', '13', '6', '40', '200 mph / 322 kph', '63,000eb', '10', 'Turbo Neon Motors. Heavy Chassis, Armored Chassis, Bulletproof Glass ×2, Seating Upgrade, NOS.'],
-                            ['TetraCorp America MegaHauler {pill|BC}', 'Compact Groundcar', '200', '13', '4', '20', '100 mph / 161 kph', '143,000eb', '10', 'Road train for 3 cargo containers. 200 SDP includes its Heavy Chassis. Armored Chassis, Bulletproof Glass ×2, Communications Center, Combat Plow, Housing Capacity, Smuggling Upgrade ×3. Cab and containers have the Security Upgrade\'s biometric locks, not its cloak.'],
-                        ],
-                        num: [2, 3, 4, 5, 8],
-                    },
-                },
+                itemBlock('vehicles', { filter: (e) => e.sources[0].book === 'bc' && e.medium === 'Land', columns: VEHICLE_COLUMNS, sort: byMoto }),
                 {
                     p: "Where the book bends Core rules: the Range Trike has a Heavy Chassis and the Harvey Merc a Rocket Pod, though Core keeps Heavy Chassis off bikes and Rocket Pods need one. They come that way from the factory. The Lists give the Volkhov 55 SDP, though a Compact Groundcar with Heavy Chassis is 70 (the Grundy and Zac are 70). The Herakles entry calls itself \"the Destination\" in its rules line, a misprint.",
                     muted: true,
                 },
             ],
             source: 'Black Chrome pp. 9 (Nomad Access, keywords), 57–84 (Vehicles), 162–163 (Black Chrome Lists)',
+        },
+        {
+            id: 'vehiclemas',
+            title: 'Vehiclemas and other named models {pill|Vehiclemas}',
+            blocks: [
+                {
+                    p: 'More factory models built the Black Chrome way: a Core type plus the upgrades it comes with, and a Nomad Access ({pill|Moto N}). From the 12 Days of Vehiclemas DLC, the Sawtooth DLC and Danger Gal Dossier. The Dayton Sky Queen airliner has no Nomad Access: it can only be bought.',
+                },
+                { h3: 'Land' },
+                itemBlock('vehicles', {
+                    filter: (e) => ['vehiclemas', 'sawtooth', 'dgd'].includes(e.sources[0].book) && e.medium === 'Land' && e.cost != null,
+                    columns: VEHICLE_COLUMNS,
+                    sort: byMoto,
+                }),
+                { h3: 'Sea' },
+                itemBlock('vehicles', { filter: (e) => e.sources[0].book === 'vehiclemas' && e.medium === 'Sea', columns: VEHICLE_COLUMNS, sort: byMoto }),
+                { h3: 'Air' },
+                itemBlock('vehicles', { filter: (e) => ['vehiclemas', 'dgd'].includes(e.sources[0].book) && e.medium === 'Air', columns: VEHICLE_COLUMNS, sort: byMoto }),
+                {
+                    p: "Like Black Chrome's, some come with what Core wouldn't allow: the Ullapool Raider's Rocket Pod has no Heavy Chassis under it. Open-cockpit models (Autocopter, Aerojeep) can't take Bulletproof Glass, Sealed Environment or Security Upgrades.",
+                    muted: true,
+                },
+            ],
+            source: 'The 12 Days of Vehiclemas DLC pp. 3–15; The Sawtooth DLC p. 1; Danger Gal Dossier pp. 112, 120, 139; Night Market Index pp. 35–37',
+        },
+        {
+            id: 'npc-vehicles',
+            title: 'Other vehicles in the books (no price)',
+            blocks: [
+                {
+                    p: "Stat lines the adventures give for everyday and NPC rides, with no price: police cars, vans, trucks, a scooter, submarines. Most are a Core type with a few upgrades.",
+                },
+                itemBlock('vehicles', {
+                    filter: (e) => e.sources[0].book !== 'core' && e.cost == null && e.id !== 'punknaught',
+                    columns: ['Medium', ...VEHICLE_COLUMNS],
+                    cost: false,
+                }),
+            ],
+            source: 'Tales of the RED: Hope Reborn pp. 39, 61, 90, 109, 143, 175; Tales of the RED: Street Stories pp. 71, 126; Seeing Double DLC p. 8; Con Jobs DLC pp. 20, 23',
         },
         {
             id: 'driving',
@@ -183,46 +173,138 @@ export const vehicles: RefContent = {
                     ],
                 },
                 {
-                    p: "None of the supplements adds chase rules. Interface RED vol. 5's \"Chasing the Rabbit\" is roller derby.",
+                    p: "Running someone down, or getting away? The optional chase rules from the Hot Pursuit DLC (reprinted in Hope Reborn) are below: [Vehicle chases](#chases). Interface RED vol. 5's \"Chasing the Rabbit\" is roller derby, not a chase.",
                     muted: true,
                 },
             ],
             source: 'Core Rulebook pp. 191–192; Core Book FAQ v1.3; Interface RED vol. 2 p. 19 (Night City Weather)',
         },
         {
-            id: 'upgrades',
-            title: 'Vehicle upgrades on the market',
+            id: 'chases',
+            title: 'Vehicle chases {warn|optional} {pill|Hot Pursuit}',
             blocks: [
                 {
-                    p: "Bicycles and Punknaughts aside, the only vehicle upgrades in the books are the Nomad's (Black Chrome adds models, not upgrades). Their effects are on [Nomad upgrades](/reference/nomad#upgrades). Anyone can buy one when it turns up, which is rarely: **1,000eb (Very Expensive)** for those Moto Rank 1 unlocks, **5,000eb (Luxury)** for the rest. One of each per vehicle unless it stacks.",
+                    p: "An abstract layer on top of normal vehicle combat, not a replacement: quick chases where skill at the wheel counts as much as top speed. Written for land vehicles; use common sense for air and sea (leaping from one AV to another might work, between fighter jets in a dogfight it's legendary).",
+                },
+                {
+                    p: "{pill|Hope Reborn} Tales of the RED: Hope Reborn reprints these rules as **Vehicle Chases**. They're the same rules; where the two differ, Hope Reborn fixes Hot Pursuit's third range band (misprinted \"3 to 25\" m/yds) and spells two Maneuvers Pull-In Close and Pull-Ahead.",
+                    muted: true,
+                },
+                { h3: 'The Chase Grid' },
+                {
+                    p: "The GM sets how many squares apart the vehicles start. Each square is one band of the Range Table, and the grid gives the range for anything between vehicles: two squares apart is 7–12 m/yds, so a Very Heavy Pistol shoots at DV15.",
                 },
                 {
                     table: {
-                        head: ['Upgrade', 'Moto', 'Market price', 'Fits', 'A Tech can fit it'],
+                        head: ['Squares apart', 'Range band'],
                         rows: [
-                            ['Bulletproof Glass', '1', '1,000eb', 'Any', '{good|yes}'],
-                            ['Communications Center', '1', '1,000eb', 'Any', '{good|yes}'],
-                            ['NOS', '1', '1,000eb', 'Any (stacks)', '{good|yes}'],
-                            ['Onboard Flamethrower', '1', '1,000eb', 'Any (stacks)', '{good|yes}'],
-                            ['Onboard Machine Gun', '1', '1,000eb', 'Any (stacks)', '{good|yes}'],
-                            ['Seating Upgrade', '1', '1,000eb', 'Any (stacks, except bikes, jetskis, gyrocopters)', '{good|yes}'],
-                            ['Smuggling Upgrade', '1', '1,000eb', 'Any (stacks, except bikes, jetskis, gyrocopters)', '{good|yes}'],
-                            ['Heavy Chassis', '1', '1,000eb', 'Not bikes, jetskis, gyrocopters', '{good|yes}'],
-                            ['Onboard Melee Weapon', '1', '1,000eb', 'Land and sea (stacks)', '{good|yes}'],
-                            ['Combat Plow', '1', '1,000eb', 'Land and sea, not bikes or jetskis', '{good|yes}'],
-                            ['Deployable Spike Strip', '1', '1,000eb', 'Groundcars', '{good|yes}'],
-                            ['Housing Capacity', '1', '1,000eb', 'Groundcars, AV-4, Cabin Cruiser, Yacht, Aerozep', '{good|yes}'],
-                            ['Armored Chassis', '5', '5,000eb', 'Any', '{warn|no}'],
-                            ['Security Upgrade', '5', '5,000eb', 'Any', '{warn|no}'],
-                            ['Onboard Rocket Pod', '5', '5,000eb', 'Not bikes, jetskis, gyrocopters; needs Heavy Chassis', '{warn|no}'],
-                            ['Vehicle Heavy Weapon Mount', '5', '5,000eb', 'Not bikes, jetskis, gyrocopters; needs Heavy Chassis', '{warn|no}'],
-                            ['Hover Upgrade', '5', '5,000eb', 'Land', '{warn|no}'],
-                            ['Enhanced Interface Plug Integration', '5', '5,000eb', 'Bikes', '{warn|no}'],
-                            ['AV-4 Engine Upgrade', '7', '5,000eb', 'Land', '{warn|no}'],
+                            ['1', '0–6 m/yds'],
+                            ['2', '7–12 m/yds'],
+                            ['3', '13–25 m/yds'],
+                            ['4', '26–50 m/yds'],
+                            ['5', '51–100 m/yds'],
+                            ['6', '101–200 m/yds'],
+                            ['7', '201–400 m/yds'],
+                            ['8', '401–800 m/yds'],
+                        ],
+                        num: [0],
+                    },
+                },
+                { h3: 'A Chase Round' },
+                {
+                    steps: [
+                        "**Initiative**: everyone rolls, drivers (operators) too. Unlike normal vehicle combat, drivers don't jump to the top.",
+                        '**Turns**: everyone gets a Move Action and an Action, as in normal combat (below).',
+                        '**Positioning**, at the end of the Round: each driver gains ground, holds, or drops back.',
+                        "**The end**: when a vehicle can't (or won't) go on, or the vehicles are **more than 8 squares** apart: the leader has vanished into the city.",
+                    ],
+                },
+                {
+                    list: [
+                        "**Move Action**: change seats (into a turret, say), climb onto or off the roof, or leap anywhere your MOVE reaches, another vehicle in the chase included. A leap counts the **far end** of the current band, or the **near end** if a driver did Pull In Close this Round. You can hold a Move Action, but only to time it with your driver (to wait for their Maneuver, say).",
+                        '**Action**: anything you could do in normal combat, at the range the grid gives. **Melee** against another vehicle, or anyone on it, only when the two are **adjacent** and a driver has done Pull In Close.',
+                        "**Passengers** can also give a Complementary Skill Check (Core p. 130): Local Expert shouting directions (the driver's next Positioning Check), Perception watching for obstacles (the driver's next Maneuver), Tactics directing fire (an ally's attack). Creative ideas are welcome: paint on their windshield gives that driver a penalty to control checks; an obstacle thrown into the road (Athletics) forces their driver into an emergency Maneuver on their next Action.",
+                    ],
+                },
+                {
+                    cards: [
+                        {
+                            title: 'Drivers',
+                            blocks: [
+                                {
+                                    list: [
+                                        "Your Move Action doesn't move the vehicle: Positioning does, at the end of the Round. Leave the seat with a Move Action and nobody's driving until someone else takes it with theirs.",
+                                        'If `REF + control Skill + bonuses` is under 9, you get **no Action** on your Turn: it all goes on driving.',
+                                    ],
+                                },
+                            ],
+                        },
+                        {
+                            title: 'Obstacles',
+                            tone: 'threat',
+                            blocks: [
+                                {
+                                    p: 'When the GM puts an obstacle, bad terrain or a sharp turn in the way, **every driver** spends that Round\'s Action on a Maneuver (normal rules, Core p. 192). Fail: drop back 1 square, or spin out (Core p. 192); the GM picks by how badly it failed and how risky the move was.',
+                                },
+                            ],
+                        },
+                    ],
+                },
+                { h3: 'Positioning' },
+                {
+                    p: "At the end of every Round each driver picks one: **gain a square** with a Positioning Check (the vehicle's control Skill, `REF + Drive Land Vehicle + 1d10` or Pilot) against the DV for its Combat speed, staying put on a failure; **hold** where they are; or **drop back** a square. Only gaining needs a check, and it's neither an Action nor a Move Action. If the leader turns and drives straight at its pursuer, it isn't a chase any more: switch to normal vehicle combat.",
+                },
+                {
+                    table: {
+                        head: ['Combat speed (MOVE)', 'Positioning DV'],
+                        rows: [
+                            ['60', '13'],
+                            ['40', '15'],
+                            ['20', '17'],
+                            ['15', '21'],
+                            ['10', '24'],
+                            ['8', '29'],
+                        ],
+                        num: [0, 1],
+                    },
+                },
+                {
+                    callout: "Below **half its maximum SDP**, a vehicle rolls as if one speed category lower (15 MOVE rolls as 10). If that would take it below 8 MOVE, it spins out and crashes (Core p. 192).",
+                    tone: 'ice',
+                },
+                { h3: 'Chase Maneuvers' },
+                { p: "The driver's Action, `REF + control Skill + 1d10`, on top of Core's Maneuvers (Swerve, Sharp Turn and the rest)." },
+                {
+                    table: {
+                        head: ['Maneuver', 'DV', 'Effect'],
+                        rows: [
+                            ['NOS', '13', 'Needs [NOS](/compendium/vehicle-upgrades/nos). Fire it: you move **1 square forward** automatically; the check is only to keep control.'],
+                            ['PIT Maneuver', '15', "Adjacent to the target only. A tap, no damage, but at the end of the Round its driver makes the Positioning Check one speed category lower; below 8 MOVE it spins out and crashes."],
+                            ['Pull Ahead', '17', 'Adjacent to the target only. You move to **1 square ahead of** it. Fail: you spin out or hit an obstacle, oncoming traffic say (Core p. 192).'],
+                            ['Pull In Close', '13', "Until the end of the Round you're at the **near edge** of your band (7 m/yds, not 12): easier leaps between vehicles, and melee against the other vehicle becomes possible."],
+                            ['Ramming', '17', "Moving into their square isn't a ram in a chase: it takes this check to hit them and keep control. Otherwise Core's ramming rules."],
                         ],
                         num: [1],
                     },
                 },
+            ],
+            source: 'Hot Pursuit DLC (May 2024) pp. 2–5; Tales of the RED: Hope Reborn pp. 180–182 (Vehicle Chases)',
+        },
+        {
+            id: 'upgrades',
+            title: 'Vehicle upgrades on the market',
+            blocks: [
+                {
+                    p: "Bicycles and Punknaughts aside, the vehicle upgrades in the books are the Nomad's: Core's, plus six and the vehicle rooms from the Vehiclemas DLC {pill|Vehiclemas} (Black Chrome adds models, not upgrades). How Nomads get them: [Nomad upgrades](/reference/nomad#upgrades). Anyone can buy one when it turns up, which is rarely: **1,000eb (Very Expensive)** for those Nomads unlock at Moto Rank 1, which a Tech can fit, **5,000eb (Luxury)** for the rest. One of each per vehicle unless it {pill|Stacks}.",
+                },
+                itemBlock('vehicle-upgrades', { filter: (e) => e.category === 'Nomad upgrade' || e.category === 'Vehicle room', columns: ['Fits'], sort: byMoto }),
+                {
+                    p: 'Cabin Cruisers, Yachts and Aerozeps are bought by the room. While it\'s being built, any room can be made Luxury (double its cost) or Complex (triple, three times the seats); later, Housing Capacity can convert one instead of adding a room.',
+                    muted: true,
+                },
+                { h3: 'Invented upgrades {pill|Invented Tech}' },
+                { p: "Ready-designed inventions that improve an upgrade the vehicle already has (Fits). Any Tech who knows the design installs one; the price shown is the market value, not what it costs to have it fitted: see [Tech: Buying invented upgrades](/reference/tech#invented-upgrades)." },
+                itemBlock('vehicle-upgrades', { filter: (e) => e.category === 'Invented Tech upgrade', columns: ['Fits'] }),
                 {
                     cards: [
                         {
@@ -258,7 +340,7 @@ export const vehicles: RefContent = {
                             ],
                         },
                         {
-                            title: 'Petrochem Nitro Ultra9 {pill|BC}',
+                            title: '[Petrochem Nitro Ultra9](/compendium/vehicle-upgrades/petrochem-nitro-ultra9) {pill|BC}',
                             blocks: [
                                 {
                                     p: "100eb a canister. Action: pour it in the CHOOH2 tank to refill it. For 24 hours, **+5 Combat MOVE** (top speed unchanged), and any ram that would deal the vehicle `6d6` deals `12d6`.",
@@ -268,7 +350,7 @@ export const vehicles: RefContent = {
                     ],
                 },
             ],
-            source: 'Core Rulebook pp. 148, 163–165; errata v1.25 (p. 148); Interface RED vol. 3 p. 77, vol. 4 pp. 38, 68; Black Chrome p. 49; Edgerunners Mission Kit rulebook pp. 25–26',
+            source: 'Core Rulebook pp. 148, 163–165; errata v1.25 (p. 148); Interface RED vol. 3 p. 77, vol. 4 pp. 38, 68; Black Chrome p. 49; The 12 Days of Vehiclemas DLC p. 16; Invented Tech Upgrades DLC p. 8; Night Market Index pp. 37–38; Edgerunners Mission Kit rulebook pp. 25–26',
         },
         {
             id: 'bicycles',
@@ -306,43 +388,15 @@ export const vehicles: RefContent = {
                     muted: true,
                 },
                 { h3: 'Bicycle upgrades (one of each)' },
-                {
-                    table: {
-                        head: ['Upgrade', 'Cost', 'Effect'],
-                        rows: [
-                            ['Bottle Dynamo', '20eb', 'An hour\'s ride charges one battery pack (the kind Microwavers use).'],
-                            ['Bulletproof Glass', '50eb', 'The trike\'s windows become thin cover, 7 HP. Needs Enclosure.'],
-                            ['Cycle Armor', '100eb', 'The bike gets **SP7**. Needs Reinforced Frame.'],
-                            ['Electric Pedal Assist', '100eb', 'Top speed goes up a BODY tier (+5 mph / 8 kph if already at the top). **+4** to Endurance against long-ride exhaustion.'],
-                            ['Enclosure', '100eb', 'Becomes a trike with weatherproof fibreglass and plastic walls; Cycle Armor covers them too. Not with Folding Frame.'],
-                            ['Extended Seat', '20eb', 'Carries a passenger: 2 seats.'],
-                            ['Folding Frame', '100eb', 'Folds to the size of a large briefcase. Not with Enclosure, Reinforced Frame or Smuggling Compartment.'],
-                            ['Gun Mount', '100eb', 'Handlebar mount for an Assault Rifle, Heavy SMG or Shotgun: fire without a free hand, forward only. No reloading in transit. Attaching or detaching it takes an Action.'],
-                            ['Neon Lighting', '20eb', 'Counts as one Light Tattoo (the +2 Wardrobe & Style bonus) while you\'re on or near the bike.'],
-                            ['Reinforced Frame', '100eb', '**+5 SDP**; BODY 11+ can ride. Not with Folding Frame.'],
-                            ['Security System', '500eb', 'Electrified from your Agent: anyone grabbing it makes DV13 Resist Torture/Drugs or lets go. Nano-VIN: Yang\'s Wheels returns or rebuilds it free if a thief tries to sell it to them.'],
-                            ['Smuggling Compartment', '50eb', 'A hidden 2.5 × 15 cm space; DV17 Conceal/Reveal Object to find. Not with Folding Frame.'],
-                            ['Stunt Frame', '100eb', '**+2** to Athletics for Maneuvers on the bike.'],
-                            ['Trailer', '50eb', '1.5 m × 0.46 m cargo bed. Hook on or off with an Action; unhook before folding.'],
-                        ],
-                    },
-                },
+                itemBlock('vehicle-upgrades', { filter: (e) => e.category === 'Bicycle upgrade', columns: [] }),
                 {
                     p: 'Pedal assist plus an enclosure (300eb all in) makes a tiny one-person car.',
                     muted: true,
                 },
                 { h3: 'Skates and skateboards' },
+                itemBlock('vehicles', { filter: (e) => ['inline-skates', 'skateboard', 'roller-derby-skates'].includes(e.id), columns: [] }),
                 {
-                    table: {
-                        head: ['Item', 'Cost', 'Effect'],
-                        rows: [
-                            ['Inline Skates', '50eb (Costly)', '**+4 m** when you Run. Putting them on or off is an Action; options in your legs (meat or cyber) can\'t be used while you wear them.'],
-                            ['Skateboard', '50eb (Costly)', '**+4 m** when you Run, on level or downhill ground.'],
-                        ],
-                    },
-                },
-                {
-                    p: 'On either, the GM may treat tasks involving legs or balance as a Complex Task, −2.',
+                    p: 'On any of them, the GM may treat tasks involving legs or balance as a Complex Task, −2 (never during a roller derby jam).',
                     muted: true,
                 },
                 { h3: 'Tricks and Maneuvers' },
@@ -360,7 +414,7 @@ export const vehicles: RefContent = {
                     },
                 },
             ],
-            source: 'Interface RED vol. 3 pp. 75–82 (Spinning Your Wheels)',
+            source: 'Interface RED vol. 3 pp. 75–82 (Spinning Your Wheels); vol. 5 p. 21 and Tales of the RED: Hope Reborn p. 186 (Roller Derby Skates)',
         },
         {
             id: 'punknaught',
@@ -372,7 +426,7 @@ export const vehicles: RefContent = {
                 {
                     steps: [
                         '**Crew**: exactly ten, one a Tech as **Construction Boss**, one (anyone) as **Salvage Boss**. Nobody does anything else until it\'s finished or abandoned.',
-                        '**Salvage**: for each part, the Salvage Boss rolls `TECH + Basic Tech + 1d10` vs its Salvage DV. A failure still costs the part\'s time.',
+                        '**Salvage**: for each part, the Salvage Boss rolls `TECH + Basic Tech + 1d10` vs its Salvage DV. A failure still costs the part\'s time. Salvaged parts, the Core included, do nothing until they\'re bolted onto the Punknaught, and can\'t be used for anything else.',
                         '**Build time**: add up every part\'s time, failed searches included.',
                         '**Assemble**: the Construction Boss rolls `TECH + Land Vehicle Tech + Field Expertise + 1d10` vs **DV13 + every part\'s modifier**. Fail: it falls apart, every part Destroyed Beyond Repair, all the time wasted.',
                         '**Clock**: it runs for **1 hour per point** you beat the DV by, used or not. Then it starts dying.',
@@ -382,17 +436,17 @@ export const vehicles: RefContent = {
                     table: {
                         head: ['Part', 'Time', 'Salvage DV', 'Build DV', 'Effect'],
                         rows: [
-                            ['Punknaught Core', '7 days', '15', '+0', 'Required. Bus or flatbed plus four AV engines: SDP 60, 20 seats, 15 MOVE, 60 mph / 97 kph.'],
-                            ['Armor', '1 day', '13', '+1', '**SP13**, but full of gaps: a hit on a natural 10 goes straight to SDP. Take it twice to close the gaps.'],
-                            ['Buzzsaw Arm', '1 day', '9', '+1', 'Very Heavy Melee Weapon, front, side or back. A passenger extends or retracts it (Action) and attacks with it.'],
-                            ['Catapult', '1 day', '13', '+1', 'Hurls cargo up to a person: Heavy Weapons at a 2 m square, Grenade Launcher range table, max 25 m. A launched person lands on the square, then DV15 Athletics or `2d6` to HP (two Cyberlegs: no check).'],
-                            ['Cockpit Glass', '3 days', '15', '+1', 'Thick Bulletproof Glass (30 HP) over the cockpit.'],
-                            ['Combat Spikes', '3 days', '13', '+1', 'Ram with NOS boost that Turn: **+2d6** (twice: +3d6).'],
-                            ['Extra AV-4 Engine', '2 days', '15', '+2', '**+5 MOVE**, +20 mph / 32 kph. One per Extra Chassis.'],
-                            ['Extra Chassis', '3 days', '13', '+2', '**+20 SDP**, +10 seats, +1d6 ramming damage. Up to three. Makes it harder to drive (below).'],
-                            ['NOS', '1 day', '13', '+2', 'One extra Move Action in one Turn, once per tank. Stacks.'],
-                            ['Spike Strip Launcher', '1 day', '9', '+1', 'Passenger\'s Action: Heavy Weapons at a 2 m square, Grenade Launcher table, max 25 m. Tyred vehicles crossing it: DV17 Drive Land Vehicle or `4d6` to a weak point (×2 through SP). 3 strips, no reload.'],
-                            ['Turret', '1 day', '13', '+1', 'Any two-handed ranged weapon (bring your own). A passenger fires it with an Action and can reload on the move. Removing it: two Actions over two Turns, or BODY 8+ yanks it with an Action and DV15 Athletics. Up to 3 per chassis (the Core counts).'],
+                            ['[Punknaught Core](/compendium/vehicle-upgrades/punknaught-core)', '7 days', '15', '+0', 'Required. Bus or flatbed plus four AV engines: SDP 60, 20 seats, 15 MOVE, 60 mph / 97 kph.'],
+                            ['[Armor](/compendium/vehicle-upgrades/armor-punknaught)', '1 day', '13', '+1', '**SP13**, but full of gaps: a hit on a natural 10 goes straight to SDP. Take it twice to close the gaps.'],
+                            ['[Buzzsaw Arm](/compendium/vehicle-upgrades/buzzsaw-arm)', '1 day', '9', '+1', 'Very Heavy Melee Weapon, front, side or back. A passenger extends or retracts it (Action) and attacks with it.'],
+                            ['[Catapult](/compendium/vehicle-upgrades/catapult)', '1 day', '13', '+1', 'Hurls cargo up to a person: Heavy Weapons at a 2 m square, Grenade Launcher range table, max 25 m. A launched person lands on the square, then DV15 Athletics or `2d6` to HP (two Cyberlegs: no check).'],
+                            ['[Cockpit Glass](/compendium/vehicle-upgrades/cockpit-glass)', '3 days', '15', '+1', 'Thick Bulletproof Glass (30 HP) over the cockpit.'],
+                            ['[Combat Spikes](/compendium/vehicle-upgrades/combat-spikes)', '3 days', '13', '+1', 'Ram with NOS boost that Turn: **+2d6** (twice: +3d6).'],
+                            ['[Extra AV-4 Engine](/compendium/vehicle-upgrades/extra-av-4-engine)', '2 days', '15', '+2', '**+5 MOVE**, +20 mph / 32 kph. One per Extra Chassis.'],
+                            ['[Extra Chassis](/compendium/vehicle-upgrades/extra-chassis)', '3 days', '13', '+2', '**+20 SDP**, +10 seats, +1d6 ramming damage. Up to three. Makes it harder to drive (below).'],
+                            ['[NOS](/compendium/vehicle-upgrades/nos-punknaught)', '1 day', '13', '+2', 'One extra Move Action in one Turn, once per tank. Stacks.'],
+                            ['[Spike Strip Launcher](/compendium/vehicle-upgrades/spike-strip-launcher)', '1 day', '9', '+1', 'Passenger\'s Action: Heavy Weapons at a 2 m square, Grenade Launcher table, max 25 m. Tyred vehicles crossing it: DV17 Drive Land Vehicle or `4d6` to a weak point (×2 through SP). 3 strips, no reload.'],
+                            ['[Turret](/compendium/vehicle-upgrades/turret)', '1 day', '13', '+1', 'Any two-handed ranged weapon (bring your own). A passenger fires it with an Action and can reload on the move. Removing it: two Actions over two Turns, or BODY 8+ yanks it with an Action and DV15 Athletics. Up to 3 per chassis (the Core counts).'],
                         ],
                         num: [2, 3],
                     },
@@ -407,6 +461,7 @@ export const vehicles: RefContent = {
                                         'Basic driving with no roll needs Drive Land Vehicle **Base over 10** and **BODY over 5**, each +1 per Extra Chassis.',
                                         'Maneuvers: normal rules, **−1 per Extra Chassis**.',
                                         'Hovers: immune to spike strips and similar road hazards.',
+                                        '**Regular vehicle upgrades can never be added**: only Punknaught parts.',
                                     ],
                                 },
                             ],
@@ -442,7 +497,7 @@ export const vehicles: RefContent = {
                     },
                 },
                 {
-                    p: 'Its record sheet lists Drive Land Vehicle to control it and no repair skill. For an NPC Punknaught the book suggests rolling `1d6` hours of running time and Death Saves against TECH 6.',
+                    p: 'The book\'s example: Core, Armor and three Turret searches, one of them failed, take 11 days (7 + 1 + 1 + 1 + 1); assembling the Core, Armor and two Turrets is DV16 (13 + 1 + 2). Its record sheet lists Drive Land Vehicle to control it and no repair skill. The construction rules needn\'t apply to an NPC Punknaught: the book suggests rolling `1d6` hours of running time and Death Saves against TECH 6.',
                     muted: true,
                 },
             ],
@@ -554,40 +609,27 @@ export const vehicles: RefContent = {
                     p: 'Example rolls with your own skills: a drone\'s Very Heavy Pistol is `REF + Handgun + 1d10`; its melee weapon `DEX + Melee Weapon + 1d10`; its grenade launcher `REF + Heavy Weapons + 1d10`. Weapons: see [Weapons & armour](/reference/weapons). Taking a Control Node: see [Netrunner](/reference/netrunner#security).',
                     muted: true,
                 },
-                { h3: 'Every drone' },
+                { h3: 'Security drones (Active Defenses)' },
                 {
-                    table: {
-                        head: ['Drone', 'MOVE', 'SP', 'HP', 'Equipped with', 'Counter DV', 'Cost'],
-                        rows: [
-                            ['Air Swarm Drone Cloud', '8', '—', '15', 'Gnat-sized nanowire drones: one entity with a Very Heavy Melee Weapon.', '17', '5,000eb'],
-                            ['Ground Drone', '4', '—', '30', 'Rolling ball, tracked, wheeled or snake. Two of: Very Heavy Pistol (8 AP bullets), SMG (30 basic), observation camera.', '21', '10,000eb'],
-                            ['Large Air Drone', '6', '—', '20', 'Two of: Dartgun (8 poison darts), Very Heavy Pistol (8 AP bullets), observation camera.', '21', '10,000eb'],
-                            ['Mini Air Drone', '6', '—', '15', 'One of: Dartgun (8 poison darts), Very Heavy Pistol (8 AP bullets), observation camera.', '17', '5,000eb'],
-                            ['Spider Walking Drone', '4', '—', '40', 'Two of: Grenade Launcher (2 teargas), Very Heavy Melee Weapon, Heavy SMG (40 basic), observation camera.', '21', '10,000eb'],
-                            ['GRAF3 {pill|IR1}', '2', '11', '60', 'Giraffe-like construction quadruped, 5-ton crane. Very Heavy Melee Weapon (the neck), observation camera.', '17', '5,000eb (Luxury)'],
-                            ['Savannah Eagle {pill|IR1}', '6', '7', '30', 'Flying. Shrieker, SMG (30 basic or rubber), observation camera, cloaking.', '21', '15,000eb (Super Luxury)'],
-                            ['Savannah Panther {pill|IR1}', '8', '11', '40', 'Quadruped. Stun Baton, Heavy Melee Weapon, Grenade Launcher (2 teargas or incendiary), observation camera.', '21', '15,000eb (Super Luxury)'],
-                            ['Suzumebachi Assassin Drone {pill|IR4}', '6', '7', '10', 'Paperback-sized flying insect. Camera with low light / IR / UV, Dartgun (8 biotoxin darts), Airhypo. Hunts a loaded face until the target reads cold on IR or it runs dry, then flees for pickup.', '17', '5,000eb (Luxury)'],
-                            ['Zhirafa AN7-3TR {pill|IR4}', '4', '—', '15', 'Housekeeping cube, 1 m a side. Wet/dry vacuum, manipulator arms (ROF 2, `1d6`), scrubber, sprayer. Comes with its own Architecture.', '9', '5,000eb (Luxury)'],
-                            ['My First GRAF3 {pill|IR1}', '1', '—', '5', 'Personal. A 1 m toy GRAF3. Nothing else. 3 hours running, then 1 hour charging.', '9', '500eb (Expensive)'],
-                            ['Observer {pill|IR1}', '6', '—', '15', 'Personal. Quadrotor camera drone, records an hour of audio and video (also to your Agent). 48 hours running, 1 hour charging.', '17', '1,000eb (V. Expensive)'],
-                            ['Transporter {pill|IR1}', '6', '—', '20', 'Personal. Quadrotor courier: camera, gripping arms carrying up to 13.5 kg. 48 hours running, 1 hour charging.', '21', '5,000eb (Luxury)'],
-                            ['KTech Doberman 500 {pill|BC}', '8', '11', '25', 'Personal. Four-legged guard dog: bite (Exotic Very Heavy Melee Weapon), motion detector, olfactory suite. **Combat Number 10.** 48 hours running, then an hour charging in sun or at an outlet. See below.', 'Can\'t be countered', '5,000eb (Luxury)'],
-                        ],
-                        num: [1, 2, 3, 5],
-                    },
-                },
-                {
-                    p: "Core drones aren't priced individually: the core prices a defence added to a Control Node by its counter DV (DV9 500eb, DV13 1,000eb, DV17 5,000eb, DV21 10,000eb). Core drones list no SP. Every counter takes 5 minutes with Electronics/Security Tech.",
+                    p: "Stats: its Combat Number if it has one, MOVE, SP, HP and the DV to counter it (5 minutes with Electronics/Security Tech), then its weapons and kit. What every security drone shares (its trigger, who controls it, countering) is in the cards and table above, not repeated in each row.",
                     muted: true,
                 },
+                droneBlock('Active Defense'),
+                {
+                    p: "Core drones aren't priced individually: the core prices a defence added to a Control Node by its counter DV (DV9 500eb, DV13 1,000eb, DV17 5,000eb, DV21 10,000eb), which is where their prices here come from. Core drones list no SP.",
+                    muted: true,
+                },
+                { h3: 'Personal drones' },
+                { p: 'Linking, countering and modes, the same for each, are below the table.', muted: true },
+                droneBlock('Personal drone'),
                 { h3: 'Range' },
                 {
                     list: [
                         'Security drones: the perimeter of the defended area. The AN7-3TR: the apartment.',
-                        'Suzumebachi: the building\'s perimeter on a building\'s Architecture, or **50 m** from a portable Architecture.',
+                        'Suzumebachi {pill|IR4}: the building\'s perimeter when it runs from that building\'s NET Architecture, or **50 m/yds** from a portable NET Architecture. Countering it: DV17 Electronics/Security Tech, 5 minutes.',
+                        'KTech Doberman 500 {pill|BC}: never more than **50 m/yds** from you.',
                         'My First GRAF3 and Observer: a **6 m** tether to the linked Agent. Beyond it the drone stops (the Observer lands harmlessly).',
-                        'Transporter: anywhere it and its Agent share a CitiNet connection. Lose the connection and it lands to wait.',
+                        'Transporter: anywhere it and its Agent share a CitiNet connection. Lose the connection and it lands to wait. The Remote Camera Drone {pill|Street Stories} likewise flies anywhere on its Agent\'s CitiNet.',
                     ],
                 },
                 { h3: 'Personal drone modes {pill|IR1}' },
@@ -657,14 +699,14 @@ export const vehicles: RefContent = {
                     ],
                 },
             ],
-            source: 'Core Rulebook pp. 199, 212–213, 373; Core Book FAQ v1.3; Interface RED vol. 1 pp. 57–63 (All About Drones); vol. 4 pp. 7–8 (Hornet\'s Pharmacy), 52–53 (Corporate Conapts); Black Chrome pp. 9, 44–46 (KTech Doberman 500)',
+            source: 'Core Rulebook pp. 199, 212–213, 373; Core Book FAQ v1.3; Interface RED vol. 1 pp. 57–63 (All About Drones); vol. 4 pp. 7–8 (Hornet\'s Pharmacy), 52–53 (Corporate Conapts); Black Chrome pp. 9, 44–46 (KTech Doberman 500); Danger Gal Dossier p. 42; Tales of the RED: Street Stories pp. 70, 126; Hope Reborn p. 61; Seeing Double DLC p. 9; Con Jobs DLC p. 22; Night City 2045 p. 253',
         },
         {
             id: 'transit',
             title: 'Getting around',
             blocks: [
                 {
-                    callout: '**In the 2070s {warn|Mission Kit}**, where the campaign is set: walking is still the commonest way around; **NCART** (Night Corp since 2068, after poison-gas attacks on the subway) is cheap and reliable; **Combat Cab** and **Delamain** (an AI-run cab company) taxis and AVs for those with money. Driving through your Personal Link (Interface Plug) works, but the NCPD frowns on hands-free driving. The Mission Kit gives no fares, times or licence costs, so the Core and Night City 2045 numbers below still apply. More: [Night City now](/reference/living#nightcity2070s).',
+                    callout: '**In the 2070s {warn|Mission Kit}**, where the campaign is set: walking is still the commonest way around; **NCART** (Night Corp since 2068, after poison-gas attacks on the subway) is cheap and reliable; **Combat Cab** and **Delamain** (an AI-run cab company) taxis and AVs for those with money. Driving through your Personal Link (Interface Plug) works, but the NCPD frowns on hands-free driving. The Mission Kit gives no fares, times or licence costs, so the Core and Night City 2045 numbers below still apply. More: [Night City now](/reference/night-city#now).',
                 },
                 {
                     table: {
@@ -763,6 +805,7 @@ export const vehicles: RefContent = {
                         '[Netrunner](/reference/netrunner#security): Control Nodes, Demons and the turrets beside the drones.',
                         '[Cyberware](/reference/cyberware): Interface Plugs for hands-free driving, and cyberchairs.',
                         '[Wounds](/reference/general#wounds): Whiplash and Death Saves.',
+                        'The compendium: [every vehicle](/compendium/vehicles), [every drone](/compendium/drones) and [every vehicle upgrade](/compendium/vehicle-upgrades), searchable.',
                     ],
                 },
             ],
@@ -778,7 +821,13 @@ export const vehicles: RefContent = {
         "Interface RED vol. 4: Hornet's Pharmacy, The Dreaded Punknaught, Corporate Conapts & Studio Apartments, 12 Days of Gearmas",
         'Interface RED vol. 5: Breaking Your Stuff',
         'Fast and Furriest DLC (pregenerated Nomad)',
-        'Night City 2045, pp. 16–19 (travel, getting around Night City)',
+        'Hot Pursuit DLC (May 2024), pp. 2–5 (chase rules)',
+        'Tales of the RED: Hope Reborn, pp. 39, 61, 90, 109, 143, 175 (vehicles), 180–182 (Vehicle Chases), 186 (Roller Derby Skates)',
+        'Tales of the RED: Street Stories, pp. 70–71, 126 (submarines, drones)',
+        'The 12 Days of Vehiclemas DLC; The Sawtooth DLC; Everyday Items DLC; Invented Tech Upgrades DLC; Seeing Double DLC; Con Jobs DLC; Night Market Index',
+        'Danger Gal Dossier pp. 42, 112, 120, 139',
+        'Interface RED vol. 5 p. 21 (Roller Derby Skates)',
+        'Night City 2045, pp. 16–19 (travel, getting around Night City), 253 (Racing Drone)',
         'Black Chrome pp. 9 (Nomad Access), 44–46 (KTech Doberman 500), 49 (Petrochem Nitro Ultra9), 57–84 (Vehicles), 162–163 (Black Chrome Lists)',
         'Edgerunners Mission Kit: rulebook pp. 25–26 (2070s Role Tweaks, Expanded Availability); sourcebook p. 30 (How You Get Around)',
     ],

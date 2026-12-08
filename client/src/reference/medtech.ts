@@ -1,8 +1,16 @@
-import type { RefContent } from './types';
+import { itemTable } from './from-compendium';
+import type { RefBlock, RefContent } from './types';
+
+/** Medtech-made drugs from the compendium, without the synthesis rules each entry repeats (the Making them card has them) */
+function pharmaBlock(): RefBlock {
+    const t = itemTable('drugs', { filter: (e) => e.category === 'Pharmaceutical' && e.id !== 'lemon-aid-rx', columns: ['Effect', 'Lasts'], cost: false });
+    const making = / ?(A Medtech synthesizes it: .*$|Synthesized like the Core pharmaceuticals\.)/;
+    return { table: { ...t, rows: t.rows.map((r) => r.map((c, i) => (i === r.length - 1 ? c.replace(making, '').trim() || '–' : c))) } };
+}
 
 export const medtech: RefContent = {
     eyebrow: 'Cyberpunk RED · Medicine',
-    blurb: 'Medicine and its three specialties, pharmaceuticals and cryotanks, stabilization and Critical Injury DVs, installing cyberware, and therapy for Humanity and addiction.',
+    blurb: 'Medicine and its three specialties, pharmaceuticals and cryotanks, stabilization and Critical Injury DVs, installing cyberware, therapy for Humanity and addiction, the Medtech lifepath and the Streetrat starting package.',
     sections: [
         {
             id: 'medicine',
@@ -67,7 +75,7 @@ export const medtech: RefContent = {
                     table: {
                         head: ['Rule', 'In play', 'More'],
                         rows: [
-                            ['Neuroport', 'Free at character creation. Needed before any non-Medical-grade cyberware goes in. Bought later: 1,000eb, **Hospital** install, 7 (2d6) Humanity Loss.', '[Cyberware](/reference/cyberware)'],
+                            ['[Neuroport](/compendium/cyberware/neuroport)', 'Free at character creation. Needed before any non-Medical-grade cyberware goes in. Bought later: 1,000eb, **Hospital** install, 7 (2d6) Humanity Loss.', '[Cyberware](/reference/cyberware)'],
                             ['Immunoblockers', 'A street drug that restores 2d6 Humanity for a month, with a nasty crash on a failed DV21.', '[Street drugs](#drugs)'],
                             ['Humanity Gain', 'Patients regain Humanity from good months and good moments as well as therapy, never above the therapy maximum.', '[Humanity](/reference/general#humanity)'],
                         ],
@@ -110,20 +118,7 @@ export const medtech: RefContent = {
             source: 'Core Rulebook pp. 149–150, 352; Sedative and Veritas Interface RED vol. 4 p. 6 (Hornet\'s Pharmacy)',
             blocks: [
                 { p: 'Each point in Pharmaceuticals unlocks one of these: the Core five, plus two more if your table uses Interface RED.' },
-                {
-                    table: {
-                        head: ['Drug', 'Effect', 'Limit'],
-                        rows: [
-                            ['Antibiotic', 'Target already naturally healing heals **+2 HP every day for a week**.', 'One use at a time.'],
-                            ['Rapidetox', 'Immediately purges the effects of a drug, poison or intoxicant.', '—'],
-                            ['Speedheal', 'Immediately heals **BODY + WILL** HP. Not on a Mortally Wounded target.', 'Once per day.'],
-                            ['Stim', 'Ignore all Seriously Wounded penalties for an hour.', 'Once per day.'],
-                            ['Surge', 'Function unimpaired without sleep for 24 hours.', 'Once per week.'],
-                            ['Sedative {pill|IR4}', 'Willing: unconscious for 4 hours, and Treatments on them get **+2** to the Surgery check. Unwilling: DV15 Resist Torture/Drugs or unconscious for 1 minute, or until damaged or roused by someone\'s Action.', '—'],
-                            ['Veritas {pill|IR4}', 'DV17 Resist Torture/Drugs or a hazy, suggestible state for 10 minutes: **−5** to Acting, Concentration, Conversation, Deduction, Human Perception and Persuasion.', '—'],
-                        ],
-                    },
-                },
+                pharmaBlock(),
                 {
                     cards: [
                         {
@@ -492,29 +487,13 @@ export const medtech: RefContent = {
         {
             id: 'drugs',
             title: 'Street drugs',
-            source: 'Core Rulebook pp. 227–229; Berserker, Prime Time, Sixgun and Timewarp Interface RED vol. 4 pp. 4–5 (Hornet\'s Pharmacy); Immunoblockers Edgerunners Mission Kit p. 30',
+            source: 'Core Rulebook pp. 227–229; Berserker, Prime Time, Sixgun and Timewarp Interface RED vol. 4 pp. 4–5 (Hornet\'s Pharmacy); Immunoblockers Edgerunners Mission Kit p. 30; Emerald City Interface RED vol. 2 p. 24; Piranha Smash Black Chrome+ pp. 4–5, Interface RED vol. 4 p. 12; Red and White Lace Solo of Fortune 2045 pp. 128–129',
             blocks: [
                 {
                     p: 'Not something Pharmaceuticals can make, but a Medtech cleans up after them: Rapidetox purges them, Addiction therapy cures the habit. Dosed: Primary Effect at once. When it ends: `WILL + Resist Torture/Drugs + 1d10` vs the Secondary DV, or the Secondary Effect is permanent until therapy. More doses extend the Primary Effect by its full duration.',
                 },
-                {
-                    table: {
-                        head: ['Drug', 'Dose', 'Primary', 'Secondary DV', 'Addicted'],
-                        rows: [
-                            ['Black Lace', '50eb (Costly)', '24 hours: ignore Seriously Wounded. 2d6 Humanity Loss, returned if you beat the Secondary.', '17', 'Humanity not returned; REF −2 except while on it.'],
-                            ['Blue Glass', '20eb (Everyday)', '4 hours: occasional "flash outs", losing your Action that Turn.', '15', 'Flash outs about hourly; on Blue Glass you\'re immune to them instead.'],
-                            ['Boost', '50eb (Costly)', '24 hours: INT +2 (can exceed 8).', '17', 'INT −2.'],
-                            ['Smash', '10eb (Cheap)', '4 hours: +2 Dance, Contortionist, Conversation, Human Perception, Persuasion, Acting.', '15', '−2 to those Skills; cravings.'],
-                            ['Synthcoke', '20eb (Everyday)', '4 hours: REF +1 (can exceed 8); paranoia.', '15', 'REF −2 except while on it; cravings.'],
-                            ['Berserker {pill|IR4}', '100eb (Premium)', '10 minutes: no bonus damage from Critical Injuries; Wound State and lost-Facedown penalties halved; aggressive.', '17', '2 Humanity Loss; base Death Save penalty +1 while addicted.'],
-                            ['Prime Time {pill|IR4}', '50eb (Costly)', '4 hours: COOL and WILL +2 (no extra HP); 4d6 Humanity Loss, returned when it ends (not below 0); emotions repressed.', '17', '1 Humanity Loss; COOL −2 except while on it.'],
-                            ['Sixgun {pill|IR4}', '100eb (Premium)', '4 hours: MOVE and REF −2 (min 1); +2 Speed while Jacked In; Unsafe Jack Outs not caused by programs count as Safe; once per Turn, 1 Humanity Loss for an extra NET Action.', '17', '−2 Speed while Jacked In except while on it.'],
-                            ['Immunoblockers {warn|Mission Kit}', '100eb (Premium)', '1 month: regain 2d6 Humanity, not above the therapy maximum; may wear off early at a stressful moment.', '21', 'Not addictive. Fail: lose the Humanity it gave, −2 to all checks for 60 s, and 4d6 Humanity Loss (not lowering maximum) unless 2 more doses go in within that time, as an Action. Below 0 from it: extreme cyberpsychosis.'],
-                            ['Timewarp {pill|IR4}', '100eb (Premium)', '1 minute: +3 to Initiative (+3 to your current Initiative if already in the queue).', '17', '−2 to Initiative rolls except while on it.'],
-                        ],
-                        num: [3],
-                    },
-                },
+                { table: itemTable('drugs', { filter: (e) => e.category === 'Street drug', columns: ['Effect', 'Secondary', 'Lasts'], text: false }) },
+                { p: 'Poisons, combat chemistry and drinks too: [every drug in the compendium](/compendium/drugs).', muted: true },
             ],
         },
         {
@@ -546,10 +525,10 @@ export const medtech: RefContent = {
                             blocks: [
                                 {
                                     list: [
-                                        '**Medtech Bag** 100eb (Premium): the full toolkit.',
-                                        '**Medscanner** 1,000eb (V. Expensive): +2 First Aid and Paramedic, doesn\'t stack.',
-                                        '**Airhypo** 50eb (Costly): doses as an Action.',
-                                        '**Cryopump / Cryotank** 5,000eb (Luxury) each.',
+                                        '**[Medtech Bag](/compendium/gear/medtech-bag)** 100eb (Premium): the full toolkit.',
+                                        '**[Medscanner](/compendium/gear/medscanner)** 1,000eb (V. Expensive): +2 First Aid and Paramedic, doesn\'t stack.',
+                                        '**[Airhypo](/compendium/gear/airhypo)** 50eb (Costly): doses as an Action.',
+                                        '**[Cryopump](/compendium/gear/cryopump) / [Cryotank](/compendium/gear/cryotank)** 5,000eb (Luxury) each.',
                                     ],
                                 },
                             ],
@@ -583,6 +562,75 @@ export const medtech: RefContent = {
             ],
         },
         {
+            id: 'lifepath',
+            title: 'Medtech lifepath',
+            source: 'Core Rulebook pp. 60–61; Workspaces p. 59',
+            blocks: [
+                {
+                    p: '**What kind of Medtech** (`1d10`, or choose with the GM): 1 Surgeon · 2 General Practitioner · 3 Trauma Medic · 4 Psychiatrist · 5 Cyberpsycho Therapist · 6 Ripperdoc · 7 Cryosystems Operator · 8 Pharmacist · 9 Bodysculptor · 10 Forensic Pathologist.',
+                },
+                { p: 'Then roll `1d6` on each, or choose. Partner(s): decide first whether you have any or work alone.' },
+                {
+                    table: {
+                        head: ['Question', '1', '2', '3', '4', '5', '6'],
+                        rows: [
+                            ['Partner(s)', 'A Trauma Team group', 'Old friend', 'Possible romantic partner too', 'Family member', 'Secret partner with mob/gang connections', 'Secret partner with Corporate connections'],
+                            ['Workspace', 'Sterilized every morning like clockwork', 'Not state-of-the-art any more, but comfortable', 'Your cryo gear also chills the drinks', 'Everything single-use, stored compacted until needed', 'Not as clean as your patients hoped', 'Meticulously organized, sharpened and sterilized'],
+                            ['Main clients', 'Local Fixers who send you clients', 'Local gangers who protect your area or home in exchange for medical help', 'Corporate Execs: "black project" medical work', 'Local Solos and combat types', 'Local Nomads and Fixers bringing wounded clients', 'Trauma Team paramedical work'],
+                            ['Where you get supplies', 'Scavenging medical stashes in abandoned City Zones', 'Stripping parts from bodies after firefights', 'A local Fixer, in exchange for medical work', 'Corporate Execs or Trauma Team, for your services', 'A backdoor into Corporate or hospital warehouses', 'Night Markets, whenever you can'],
+                        ],
+                    },
+                },
+                {
+                    p: 'Core has no "who\'s gunning for you" table for Medtechs. A Workspace is wherever you set up to work, not property you own, and **never counts as Housing** by itself; sleeping in one that isn\'t part of your paid Housing counts as sleeping in a vehicle for a good night\'s sleep. [Housing](/reference/living)',
+                    muted: true,
+                },
+            ],
+        },
+        {
+            id: 'starting',
+            title: 'Starting out {pill|Streetrat · Edgerunner}',
+            source: 'Core Rulebook pp. 73–75 (STAT templates), 86 (Skills), 98 (weapons and armour), 117 (cyberware)',
+            blocks: [
+                {
+                    p: '**Streetrat**: roll `1d10` once and copy that whole row, in order. **Edgerunner**: roll `1d10` separately for each STAT and take that STAT from the row rolled.',
+                },
+                {
+                    table: {
+                        head: ['1d10', 'INT', 'REF', 'DEX', 'TECH', 'COOL', 'WILL', 'LUCK', 'MOVE', 'BODY', 'EMP'],
+                        rows: [
+                            ['1', '7', '5', '6', '7', '5', '3', '8', '5', '5', '7'],
+                            ['2', '6', '7', '7', '7', '4', '4', '6', '7', '7', '7'],
+                            ['3', '6', '5', '5', '8', '5', '3', '8', '5', '7', '8'],
+                            ['4', '8', '7', '6', '8', '3', '5', '6', '6', '5', '7'],
+                            ['5', '6', '7', '5', '7', '5', '5', '8', '7', '6', '8'],
+                            ['6', '8', '5', '5', '8', '5', '5', '6', '6', '5', '6'],
+                            ['7', '8', '6', '5', '8', '5', '4', '8', '5', '7', '7'],
+                            ['8', '6', '5', '7', '7', '3', '5', '8', '5', '5', '8'],
+                            ['9', '6', '6', '7', '7', '5', '4', '6', '6', '5', '6'],
+                            ['10', '8', '7', '6', '6', '3', '4', '8', '7', '6', '7'],
+                        ],
+                        num: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+                    },
+                },
+                {
+                    table: {
+                        head: ['Package', 'What you get'],
+                        rows: [
+                            ['Skills', 'Athletics 2, Brawling 2, Concentration 2, Conversation 6, Education 6, Evasion 6, First Aid 2, Human Perception 6, Language (Streetslang) 2, Local Expert (your home) 2, Perception 2, Persuasion 2, Stealth 2, Basic Tech 6, Cybertech 4, Deduction 6, Paramedic (x2) 6, Resist Torture/Drugs 4, Science (choose 1) 6, Shoulder Arms 6. Plus 4 Levels in your Cultural Origin language. Surgery and Medical Tech come from [Medicine](#medicine).'],
+                            ['Weapons and armour', '[Shotgun](/compendium/weapons/shotgun) or [Assault Rifle](/compendium/weapons/assault-rifle); 100 [Basic](/compendium/ammo/basic-ammunition) Shotgun Shells or 100 Basic Rifle rounds; 10 [Incendiary](/compendium/ammo/incendiary-ammunition) Shotgun Shells or 10 Incendiary Rifle rounds; [Smoke Grenade](/compendium/ammo/smoke-grenade) ×2; [Light Armorjack](/compendium/armor/light-armorjack) body and head (SP11); [Bulletproof Shield](/compendium/armor/bulletproof-shield).'],
+                            ['Cyberware', '[Biomonitor](/compendium/cyberware/biomonitor), [Cybereye](/compendium/cyberware/cybereye) with [TeleOptics](/compendium/cyberware/teleoptics), [Nasal Filters](/compendium/cyberware/nasal-filters) or [Toxin Binders](/compendium/cyberware/toxin-binders). **12 Humanity Loss (−2 EMP)**.'],
+                            ['Money', '500eb to spend on other items or keep.'],
+                        ],
+                    },
+                },
+                {
+                    p: 'Edgerunners take the same 20 Skills but spread **86 points** over them: each between 2 and 6, x2 Skills costing double. Gear and fashion: [Starting outfits](/reference/gear#outfit). {warn|Mission Kit} In the 2070s a Neuroport is also free at character creation ([above](#missionkit)).',
+                    muted: true,
+                },
+            ],
+        },
+        {
             id: 'pointers',
             title: 'Pointers',
             blocks: [
@@ -594,7 +642,7 @@ export const medtech: RefContent = {
                         '[Skill checks](/reference/general#skills): DVs, complementary skills, trying again.',
                         '[Tech](/reference/tech#repair): repairing cyberware and medical machinery.',
                         '{pill|IR5} [Maintenance](/reference/general#maintenance): gear from your Role Ability (cryopumps, cryotanks) never needs maintaining.',
-                        '{pill|IR5} [Investigations](/reference/general#investigation): Autopsy clues use Paramedic or Surgery (3d6; a Fumble damages the body, −4 to further checks on it).',
+                        '{pill|IR5} [Investigations](/reference/general#investigation): Autopsy clues use Paramedic or Surgery: 4d6 clue damage; failure deals 3d6 Focus Damage, and a Fumble damages the body (−4 to further Evidence Checks on it).',
                     ],
                 },
             ],
@@ -602,13 +650,15 @@ export const medtech: RefContent = {
         },
     ],
     sources: [
-        'Cyberpunk RED Core Rulebook, p. 34 (Medtech role)',
+        'Cyberpunk RED Core Rulebook, p. 34 (Medtech role), pp. 59–61 (Medtech lifepath, Workspaces)',
+        'Core Rulebook, pp. 73–75, 86, 98, 117 (Streetrat and Edgerunner templates)',
         'Core Rulebook, pp. 109–111 (cyberware installation, Humanity)',
         'Core Rulebook, pp. 140–142, 149–150 (healing Skills, Medicine)',
         'Core Rulebook, pp. 219–232 (Trauma Team: wounds, Critical Injuries, stabilization, hospitals, cyberware surgery, Bodysculpting, street drugs, therapy, cyberpsychosis)',
         'Core Rulebook, pp. 351–354, 381–383 (medical gear, hustle)',
         'Cyberpunk RED Core Rulebook FAQ v1.3, pp. 2, 6 (starting Rank, reinstalling cyberware)',
-        'Interface RED vol. 3 pp. 93–94 (Going Metal); vol. 4 pp. 4–6 (Hornet\'s Pharmacy); vol. 5 pp. 6, 65 (Breaking Your Stuff, Did Someone Say Murder?)',
+        'Interface RED vol. 2 p. 24 (Emerald City); vol. 3 pp. 93–94 (Going Metal); vol. 4 pp. 4–6 (Hornet\'s Pharmacy), p. 12 (Piranha Smash); vol. 5 pp. 6, 65 (Breaking Your Stuff, Did Someone Say Murder?: Clue Examples)',
+        'Solo of Fortune 2045 pp. 128–129 (Red Lace, White Lace); Black Chrome+ DLC pp. 4–5 (Piranha Smash)',
         'Cyberchairs DLC pp. 2–3',
         'Edgerunners Mission Kit pp. 13–14 (box-set wound notes), 25–30 (2070s, Humanity Loss and Gain, Immunoblockers), 35 (Neuroport)',
     ],

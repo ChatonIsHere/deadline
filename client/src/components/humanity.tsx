@@ -4,17 +4,19 @@ import type { HumanityView, RunnerView } from '@shared/schemas';
 import { HUMANITY_LOSS_DICE, type HumanityLossDice, type QuinnRoll } from '@shared/dice';
 import { DropdownMenu as M } from 'radix-ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Help, Say } from '@/components/common';
 import { Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Combobox } from '@/components/ui/combobox';
 import { Card, CardTitle, headingClass } from '@/components/ui/card';
 import { MoreMenu } from '@/components/ui/menu';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label, stepButtonClass } from '@/components/ui/input';
 import { optionClass, panelClass } from '@/components/ui/select';
 import { api, useAction, useHumanityHistory, useQuinnOn, useUser } from '@/lib/api';
+import { itemKey, useItemCatalog } from '@/lib/items';
 import { formatDay, useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
@@ -390,6 +392,18 @@ function RestoreForm({ url, dice, max, canRoll }: { url: string; dice: string; m
 function ChangeForm({ url, current, max, onDone }: { url: string; current: number; max: number; onDone: () => void }) {
     const [amount, setAmount] = useState('');
     const [note, setNote] = useState('');
+    // Cyberware from the compendium to suggest for what happened, with its Humanity Loss. Any text is still fine.
+    const catalog = useItemCatalog();
+    const ware = useMemo(() => (catalog?.items ?? []).filter((i) => i.hl && i.hl !== '—'), [catalog]);
+    const suggestions = useMemo(() => ware.map((i) => ({ value: i.name, hint: `HL ${i.hl}` })), [ware]);
+    const piece = ware.find((i) => itemKey(i.name) === itemKey(note));
+    const pickNote = (value: string) => {
+        setNote(value);
+        // A piece picked with no change typed yet: its average Humanity Loss, which they can take instead of rolling
+        const picked = ware.find((i) => itemKey(i.name) === itemKey(value));
+        const average = picked?.hl ? lossAverage(picked.hl) : 0;
+        if (amount === '' && average > 0) setAmount(String(-Math.min(average, current)));
+    };
     const n = Number(amount);
     // Down to 0 and up to the maximum, no further
     const valid = amount !== '' && Number.isInteger(n) && n !== 0 && n >= -current && n <= max - current && !!note.trim();
@@ -410,10 +424,17 @@ function ChangeForm({ url, current, max, onDone }: { url: string; current: numbe
                     <Input id="humanity-change" type="number" min={-current} max={max - current} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="-4" autoFocus />
                 </div>
                 <div>
-                    <Label htmlFor="humanity-note">What happened</Label>
-                    <Input id="humanity-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="Watched a friend flatline" />
+                    <Label htmlFor="humanity-note" help="what caused it. a piece of cyberware's name suggests it from the compendium and fills in its average Humanity Loss, if the change is empty: change it to what they rolled.">
+                        What happened
+                    </Label>
+                    <Combobox id="humanity-note" value={note} onChange={pickNote} suggestions={suggestions} maxLength={200} placeholder="Watched a friend flatline" />
                 </div>
             </div>
+            {piece?.hl && (
+                <p className="text-sm text-muted-foreground">
+                    {piece.name}: Humanity Loss {piece.hl}.{/d/.test(piece.hl) && ' Roll the dice, or take the number.'}
+                </p>
+            )}
             <div className="flex justify-end gap-2">
                 <Button type="button" variant="ghost" onClick={onDone}>
                     Cancel
@@ -424,4 +445,16 @@ function ChangeForm({ url, current, max, onDone }: { url: string; current: numbe
             </div>
         </form>
     );
+}
+
+/** The number a Humanity Loss takes without rolling: "7 (2d6)" and "2d6" 7, "1d6/2" 2, "4" 4 (the average, rounded down as Core does). 0 if it can't tell. */
+function lossAverage(hl: string): number {
+    const m = /^(\d+)?d(\d+)(\/2)?/.exec(hl.trim());
+    if (!m) {
+        const n = Number.parseInt(hl, 10);
+        return Number.isFinite(n) ? n : 0;
+    }
+    const average = Math.floor(((m[1] ? Number(m[1]) : 1) * (Number(m[2]) + 1)) / 2);
+    // Halved dice round up
+    return m[3] ? Math.ceil(average / 2) : average;
 }

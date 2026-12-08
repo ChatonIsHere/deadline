@@ -2,7 +2,7 @@ import type { RefContent } from './types';
 
 export const lawman: RefContent = {
     eyebrow: 'Cyberpunk RED · Backup',
-    blurb: 'Backup rank by rank: who answers the call, what they carry and arrive in, and how the call and the wait are rolled.',
+    blurb: 'Backup rank by rank: who answers the call, what they carry and arrive in, and how the call and the wait are rolled. Plus working a case, the Lawman hustle, your lifepath and starting package.',
     sections: [
         {
             id: 'backup',
@@ -152,11 +152,11 @@ export const lawman: RefContent = {
                     table: {
                         head: ['Weapon', 'Damage', 'ROF', 'Magazine', 'Notes', 'Carried by'],
                         rows: [
-                            ['Heavy Pistol', '3d6', '2', '8', '—', 'Ranks 1–7'],
-                            ['Very Heavy Pistol', '4d6', '1', '8', '—', 'Ranks 8, 10'],
-                            ['Assault Rifle', '5d6', '1', '25', 'Autofire (4), Suppressive Fire', 'Ranks 5–10'],
-                            ['Grenade Launcher', '6d6', '1', '2', 'Explosive', 'Rank 8'],
-                            ['Rocket Launcher', '8d6', '1', '1', 'Explosive', 'Rank 9'],
+                            ['[Heavy Pistol](/compendium/weapons/heavy-pistol)', '3d6', '2', '8', '—', 'Ranks 1–7'],
+                            ['[Very Heavy Pistol](/compendium/weapons/very-heavy-pistol)', '4d6', '1', '8', '—', 'Ranks 8, 10'],
+                            ['[Assault Rifle](/compendium/weapons/assault-rifle)', '5d6', '1', '25', 'Autofire (4), Suppressive Fire', 'Ranks 5–10'],
+                            ['[Grenade Launcher](/compendium/weapons/grenade-launcher)', '6d6', '1', '2', 'Explosive', 'Rank 8'],
+                            ['[Rocket Launcher](/compendium/weapons/rocket-launcher)', '8d6', '1', '1', 'Explosive', 'Rank 9'],
                         ],
                         num: [1, 2, 3],
                     },
@@ -166,11 +166,11 @@ export const lawman: RefContent = {
                     table: {
                         head: ['Armour', 'SP', 'Penalty', 'Worn by'],
                         rows: [
-                            ['Kevlar', '7', 'None', 'Ranks 1–4'],
-                            ['Light Armorjack', '11', 'None', 'Rank 10'],
-                            ['Heavy Armorjack', '13', '−2 REF, DEX, MOVE', 'Ranks 5–7'],
-                            ['Flak', '15', '−4 REF, DEX, MOVE', 'Rank 8'],
-                            ['Metalgear', '18', '−4 REF, DEX, MOVE', 'Rank 9'],
+                            ['[Kevlar](/compendium/armor/kevlar)', '7', 'None', 'Ranks 1–4'],
+                            ['[Light Armorjack](/compendium/armor/light-armorjack)', '11', 'None', 'Rank 10'],
+                            ['[Heavy Armorjack](/compendium/armor/heavy-armorjack)', '13', '−2 REF, DEX, MOVE', 'Ranks 5–7'],
+                            ['[Flak](/compendium/armor/flak)', '15', '−4 REF, DEX, MOVE', 'Rank 8'],
+                            ['[Metalgear](/compendium/armor/metalgear)', '18', '−4 REF, DEX, MOVE', 'Rank 9'],
                         ],
                         num: [1],
                     },
@@ -184,10 +184,10 @@ export const lawman: RefContent = {
                     table: {
                         head: ['Vehicle', 'SDP', 'Seats', 'Combat MOVE', 'Ranks'],
                         rows: [
-                            ['Compact Groundcar', '50', '4', '20', '3–4 (two of them)'],
-                            ['High Performance Groundcar', '50', '4', '40', '5–7'],
-                            ['Superbike', '35', '2', '60', '8'],
-                            ['AV-4', '100', '6', '40', '9–10'],
+                            ['[Compact Groundcar](/compendium/vehicles/compact-groundcar)', '50', '4', '20', '3–4 (two of them)'],
+                            ['[High Performance Groundcar](/compendium/vehicles/high-performance-groundcar)', '50', '4', '40', '5–7'],
+                            ['[Superbike](/compendium/vehicles/superbike)', '35', '2', '60', '8'],
+                            ['[AV-4](/compendium/vehicles/av-4)', '100', '6', '40', '9–10'],
                         ],
                         num: [1, 2, 3],
                     },
@@ -210,12 +210,12 @@ export const lawman: RefContent = {
                     table: {
                         head: ['Clue', 'Skills', 'Damage', 'Fumble'],
                         rows: [
-                            ['Forensics', 'Criminology, Deduction', '3d6', 'Key evidence Destroyed Beyond Repair'],
-                            ['Interrogation', 'Human Perception, Interrogation', '2d6', 'Nobody in the Crew can retry it'],
+                            ['Forensics', 'Criminology, Deduction', '4d6', 'Key evidence Destroyed Beyond Repair'],
+                            ['Interrogation', 'Human Perception, Interrogation', '3d6', 'Nobody in the Crew can retry it'],
                             ['Observation', 'Human Perception, Perception', '2d6', '—'],
                             ['Tracking', 'Tracking', '2d6', '—'],
                             ['Tailing', 'Stealth', '3d6', 'The subject turns aggressive or scared'],
-                            ['Autopsy', 'Paramedic, Surgery', '3d6', 'Body damaged: −4 to further checks on it'],
+                            ['Autopsy', 'Paramedic, Surgery', '4d6', 'Body damaged: −4 to further checks on it'],
                         ],
                         num: [2],
                     },
@@ -226,6 +226,29 @@ export const lawman: RefContent = {
                 },
             ],
             source: 'Interface RED vol. 5 pp. 63–66 (Did Someone Say Murder?)',
+        },
+        {
+            id: 'hustle',
+            title: 'The Lawman hustle',
+            blocks: [
+                { p: 'With a full seven days free, hustle: roll `1d6` and take the pay for your Backup Rank. Hustle pay is meant to be low; the real money is crew Jobs.' },
+                {
+                    table: {
+                        head: ['1d6', 'That week', 'Rank 1–4', 'Rank 5–7', 'Rank 8–10'],
+                        rows: [
+                            ['1', 'A few minor busts, business as usual.', '100eb', '200eb', '500eb'],
+                            ['2', 'A reward from a grateful citizen. Or was it a bribe?', '200eb', '300eb', '600eb'],
+                            ['3', 'A bust went bad, and it came out of your salary.', '0eb', '100eb', '300eb'],
+                            ['4', 'Nothing much happened; you collected a paycheck.', '100eb', '200eb', '500eb'],
+                            ['5', 'A major drug or smuggling bust, and a bonus from the boss.', '200eb', '300eb', '600eb'],
+                            ['6', 'Took down a big gang and got a share of the "civil seizure".', '200eb', '300eb', '600eb'],
+                        ],
+                        num: [0, 2, 3, 4],
+                    },
+                },
+                { p: 'What everyone else earns, and the rules for it: [The hustle](/reference/living#hustle).', muted: true },
+            ],
+            source: 'Core Rulebook pp. 381, 384',
         },
         {
             id: 'lifepath',
@@ -248,6 +271,43 @@ export const lawman: RefContent = {
             source: 'Core Rulebook p. 65',
         },
         {
+            id: 'starting',
+            title: 'Starting out {pill|Streetrat · Edgerunner}',
+            blocks: [
+                {
+                    p: '**Streetrat**: roll `1d10` and copy that row of STATs as written (no moving them round), and take the Skill levels below. **Edgerunner**: roll `1d10` separately for each STAT and take that STAT from the row rolled; take the same 20 Skills, but you spread **86 points** among them yourself, each Skill 2 to 6; Autofire costs 2 points a level. Both start at Backup 4 with your Cultural Origin language at 4, and get the kit below plus **500eb**.',
+                },
+                {
+                    table: {
+                        head: ['1d10', 'INT', 'REF', 'DEX', 'TECH', 'COOL', 'WILL', 'LUCK', 'MOVE', 'BODY', 'EMP'],
+                        rows: [
+                            ['1', '5', '6', '7', '5', '7', '8', '5', '6', '5', '6'],
+                            ['2', '6', '6', '6', '5', '6', '8', '5', '7', '5', '5'],
+                            ['3', '5', '7', '7', '7', '6', '7', '5', '5', '7', '6'],
+                            ['4', '6', '6', '7', '6', '6', '8', '5', '7', '7', '6'],
+                            ['5', '6', '6', '7', '6', '7', '7', '6', '5', '5', '6'],
+                            ['6', '7', '6', '5', '5', '7', '8', '5', '6', '7', '4'],
+                            ['7', '7', '8', '7', '5', '6', '8', '7', '6', '5', '4'],
+                            ['8', '5', '6', '6', '5', '6', '8', '5', '7', '6', '4'],
+                            ['9', '7', '7', '5', '5', '7', '7', '6', '5', '5', '6'],
+                            ['10', '6', '6', '5', '6', '8', '7', '5', '7', '6', '6'],
+                        ],
+                        num: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+                    },
+                },
+                {
+                    list: [
+                        '**Skills, Streetrat levels**. **6**: Autofire (×2), Brawling, Conversation, Criminology, Deduction, Evasion, Handgun, Interrogation, Shoulder Arms, Tracking. **2**: Athletics, Concentration, Education, First Aid, Human Perception, Language (Streetslang), Local Expert (Your Home), Perception, Persuasion, Stealth.',
+                        '**Weapons and armour**: an [Assault Rifle](/compendium/weapons/assault-rifle) or a [Shotgun](/compendium/weapons/shotgun), a [Heavy Pistol](/compendium/weapons/heavy-pistol), 100 [Basic](/compendium/ammo/basic-ammunition) Rifle rounds or 100 Basic Shotgun Shells or 100 Basic Slugs, 30 Basic H Pistol rounds, a [Bulletproof Shield](/compendium/armor/bulletproof-shield) or 2 [Smoke Grenades](/compendium/ammo/smoke-grenade), [Light Armorjack](/compendium/armor/light-armorjack) body and head (SP11).',
+                        '**Cyberware**: [Hidden Holster](/compendium/cyberware/hidden-holster), [Subdermal Pocket](/compendium/cyberware/subdermal-pocket). **10 Humanity Loss** already worked out: −1 EMP from the row you rolled.',
+                        '**Outfit**: [starting gear and fashion](/reference/gear#outfit). **Housing**: a Cargo Container on Kibble, first month free ([Living](/reference/living#month)).',
+                    ],
+                },
+                { p: 'Complete Package instead: buy your STATs, put 86 Skill points anywhere (Basic Skills at least 2, none over 6) and buy everything from 2,550eb, plus 800eb for fashion. Items: [weapons](/compendium/weapons), [cyberware](/compendium/cyberware).', muted: true },
+            ],
+            source: 'Core Rulebook pp. 41–42, 76, 86–88, 98, 117',
+        },
+        {
             id: 'pointers',
             title: 'Pointers',
             blocks: [
@@ -267,7 +327,8 @@ export const lawman: RefContent = {
     ],
     sources: [
         'Cyberpunk RED Core Rulebook, pp. 37, 158–159 (Lawman, Backup)',
-        'Cyberpunk RED Core Rulebook, p. 65 (Lawman lifepath)',
+        'Cyberpunk RED Core Rulebook, p. 65 (Lawman lifepath), pp. 41–42, 76, 86–88, 98, 117 (Streetrat and Edgerunner templates)',
+        'Cyberpunk RED Core Rulebook, pp. 381, 384 (the Hustle)',
         'Cyberpunk RED Core Rulebook, pp. 171, 185, 190–191 (weapons, armour, vehicles)',
         'Cyberpunk RED Core Rulebook, pp. 143, 411 (multiclassing, Improvement Points)',
         'Cyberpunk RED Core Rulebook FAQ v1.3, p. 9 (calling for Backup)',

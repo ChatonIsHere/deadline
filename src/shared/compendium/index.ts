@@ -1,0 +1,214 @@
+// The compendium's kinds, their columns, and helpers. Big: import it lazily on the client.
+
+import { AMMO } from './ammo';
+import { ARMOR } from './armor';
+import { ATTACHMENTS } from './attachments';
+import { BOOKS, type BookId } from './books';
+import { CYBERWARE } from './cyberware';
+import { DRONES } from './drones';
+import { DRUGS } from './drugs';
+import { GEAR } from './gear';
+import { HARDWARE } from './hardware';
+import { NPCS } from './npcs';
+import { NPCS_2045 } from './npcs-2045';
+import { PROGRAMS } from './programs';
+import { PRICE_CATEGORIES, type Entry, type Kind, type PriceCategory } from './types';
+import { VEHICLE_UPGRADES } from './vehicle-upgrades';
+import { VEHICLES } from './vehicles';
+import { WEAPONS } from './weapons';
+
+export * from './types';
+export { BOOKS, type BookId } from './books';
+
+export interface Column<E extends Entry = Entry> {
+    label: string;
+    /** Text (inline markup allowed) or a number; undefined shows a dash */
+    value: (e: E) => string | number | undefined;
+    /** A number column: centred, sorted as numbers */
+    num?: boolean;
+    /** Sort by this instead of value */
+    sort?: (e: E) => string | number;
+}
+
+export const COMPENDIUM_GROUPS = ['Weapons & armour', 'Chrome', 'Gear', 'Vehicles', 'NET', 'People'] as const;
+
+export interface KindInfo<E extends Entry = Entry> {
+    kind: E['kind'];
+    title: string;
+    /** One of them: "weapon" */
+    one: string;
+    group: (typeof COMPENDIUM_GROUPS)[number];
+    blurb: string;
+    entries: E[];
+    /** Columns after the name and category, before cost and source */
+    columns: Column<E>[];
+}
+
+type Of<K extends Kind> = Extract<Entry, { kind: K }>;
+const kind = <K extends Kind>(info: KindInfo<Of<K>> & { kind: K }) => info as unknown as KindInfo;
+
+const yes = (b: boolean) => (b ? 'Yes' : 'No');
+
+export const KINDS: KindInfo[] = [
+    kind<'weapons'>({
+        kind: 'weapons',
+        title: 'Weapons',
+        one: 'weapon',
+        group: 'Weapons & armour',
+        blurb: 'Every gun, blade, bow and exotic: the Core types and every named model.',
+        entries: WEAPONS,
+        columns: [
+            { label: 'DMG', value: (e) => e.dmg },
+            { label: 'ROF', value: (e) => e.rof, num: true },
+            { label: 'Mag', value: (e) => e.mag, num: true },
+            { label: 'Hands', value: (e) => e.hands, num: true },
+            { label: 'Conceal', value: (e) => yes(e.concealable) },
+            { label: 'Skill', value: (e) => e.skill },
+        ],
+    }),
+    kind<'ammo'>({ kind: 'ammo', title: 'Ammunition', one: 'ammunition', group: 'Weapons & armour', blurb: 'Rounds, shells, arrows, grenades and rockets.', entries: AMMO, columns: [{ label: 'Fits', value: (e) => e.fits.join(', ') }] }),
+    kind<'attachments'>({
+        kind: 'attachments',
+        title: 'Attachments',
+        one: 'attachment',
+        group: 'Weapons & armour',
+        blurb: 'Scopes, magazines, underbarrels and the rest.',
+        entries: ATTACHMENTS,
+        columns: [
+            { label: 'Fits', value: (e) => e.fits },
+            { label: 'Slots', value: (e) => e.slots, num: true },
+        ],
+    }),
+    kind<'armor'>({
+        kind: 'armor',
+        title: 'Armour & shields',
+        one: 'armour',
+        group: 'Weapons & armour',
+        blurb: 'Body and head armour, armoured fashion and shields.',
+        entries: ARMOR,
+        columns: [
+            { label: 'SP', value: (e) => e.sp, num: true },
+            { label: 'Penalty', value: (e) => (e.penalty ? `−${e.penalty}` : '0'), num: true, sort: (e) => e.penalty },
+            { label: 'Worn', value: (e) => e.location },
+            { label: 'HP', value: (e) => e.hp, num: true },
+        ],
+    }),
+    kind<'cyberware'>({
+        kind: 'cyberware',
+        title: 'Cyberware',
+        one: 'cyberware',
+        group: 'Chrome',
+        blurb: 'Every piece of chrome: fashionware to borgware, with Humanity Loss and where it goes in.',
+        entries: CYBERWARE,
+        columns: [
+            { label: 'Install', value: (e) => e.install },
+            { label: 'HL', value: (e) => e.hl, num: true, sort: (e) => humanityAverage(e.hl) },
+            { label: 'Slots', value: (e) => e.slots ?? (e.holds ? `holds ${e.holds}` : undefined), num: true, sort: (e) => e.slots ?? 0 },
+            { label: 'Needs', value: (e) => e.needs },
+        ],
+    }),
+    kind<'gear'>({ kind: 'gear', title: 'Gear', one: 'item', group: 'Gear', blurb: 'Tools, electronics, fashion, apps, food, pets and everything else.', entries: GEAR, columns: [] }),
+    kind<'drugs'>({
+        kind: 'drugs',
+        title: 'Drugs & drinks',
+        one: 'drug',
+        group: 'Gear',
+        blurb: 'Pharmaceuticals, street drugs, poisons, combat chemistry and drinks.',
+        entries: DRUGS,
+        columns: [
+            { label: 'Effect', value: (e) => e.primary },
+            { label: 'Secondary', value: (e) => e.secondary },
+            { label: 'Lasts', value: (e) => e.duration },
+        ],
+    }),
+    kind<'vehicles'>({
+        kind: 'vehicles',
+        title: 'Vehicles',
+        one: 'vehicle',
+        group: 'Vehicles',
+        blurb: 'Cars, bikes, boats, AVs and everything else that moves people.',
+        entries: VEHICLES,
+        columns: [
+            { label: 'Medium', value: (e) => e.medium },
+            { label: 'SDP', value: (e) => e.sdp || undefined, num: true, sort: (e) => e.sdp },
+            // 0 where the book prints none
+            { label: 'SP', value: (e) => e.sp || undefined, num: true, sort: (e) => e.sp ?? 0 },
+            { label: 'Seats', value: (e) => e.seats, num: true },
+            { label: 'Combat speed', value: (e) => e.combatSpeed, num: true },
+            { label: 'Top speed', value: (e) => e.topSpeed },
+        ],
+    }),
+    kind<'drones'>({ kind: 'drones', title: 'Drones', one: 'drone', group: 'Vehicles', blurb: 'Drones, remotes and robots, with their stat lines.', entries: DRONES, columns: [{ label: 'Stats', value: (e) => e.stats }] }),
+    kind<'vehicle-upgrades'>({ kind: 'vehicle-upgrades', title: 'Vehicle upgrades', one: 'upgrade', group: 'Vehicles', blurb: 'Upgrades for vehicles and drones, on the market and from Nomads.', entries: VEHICLE_UPGRADES, columns: [{ label: 'Fits', value: (e) => e.fits }] }),
+    kind<'programs'>({
+        kind: 'programs',
+        title: 'Programs & Black ICE',
+        one: 'program',
+        group: 'NET',
+        blurb: 'Boosters, Defenders, Attackers and every Black ICE.',
+        entries: PROGRAMS,
+        columns: [
+            { label: 'PER', value: (e) => e.per, num: true },
+            { label: 'SPD', value: (e) => e.spd, num: true },
+            { label: 'ATK', value: (e) => e.atk, num: true },
+            { label: 'DEF', value: (e) => e.def, num: true },
+            { label: 'REZ', value: (e) => e.rez, num: true },
+        ],
+    }),
+    kind<'hardware'>({ kind: 'hardware', title: 'Cyberdecks & hardware', one: 'hardware', group: 'NET', blurb: 'Cyberdecks and the hardware that goes in them.', entries: HARDWARE, columns: [{ label: 'Slots', value: (e) => e.slots, num: true }] }),
+    kind<'npcs'>({
+        kind: 'npcs',
+        title: 'NPCs',
+        one: 'NPC',
+        group: 'People',
+        blurb: 'Ready-to-run stat blocks: mooks, lieutenants, mini-bosses, everyday people and creatures.',
+        entries: [...NPCS, ...NPCS_2045],
+        columns: [
+            { label: 'Level', value: (e) => e.level },
+            { label: 'Role', value: (e) => e.role },
+            { label: 'HP', value: (e) => e.hp, num: true },
+            { label: 'SP', value: (e) => `${e.armor.head}/${e.armor.body}`, num: true, sort: (e) => e.armor.body },
+            { label: 'REF', value: (e) => e.stats.REF || undefined, num: true, sort: (e) => e.stats.REF },
+        ],
+    }),
+];
+
+export const KIND_BY_ID = Object.fromEntries(KINDS.map((k) => [k.kind, k])) as Record<Kind, KindInfo>;
+
+export const compendiumUrl = (kind?: Kind, id?: string) => (kind ? `/compendium/${kind}${id ? `/${id}` : ''}` : '/compendium');
+
+/** The entry by kind and id */
+export const findEntry = (kind: Kind, id: string): Entry | undefined => KIND_BY_ID[kind]?.entries.find((e) => e.id === id);
+
+/** Shown by default: printed (or reprinted) in a book the campaign uses */
+export const inPlay = (e: Entry) => e.sources.some((s) => BOOKS[s.book].inPlay);
+
+/** "50eb (Costly)", "500eb", "Costly", or undefined */
+export function priceText(e: Entry): string | undefined {
+    if (e.cost === 0) return `Free${e.unit ? ` (${e.unit})` : ''}`;
+    const eb = e.cost != null ? `${e.cost.toLocaleString('en-GB')}eb` : e.price ? `${PRICE_CATEGORIES[e.price].toLocaleString('en-GB')}eb` : undefined;
+    // No eb price: what's printed instead ("500gp in game"), if anything
+    if (!eb) return e.unit;
+    const cat = e.price ?? category(e.cost);
+    return `${eb}${cat ? ` (${cat})` : ''}${e.unit ? ` ${e.unit}` : ''}`;
+}
+
+/** The category a price falls in, when it's exactly one */
+const category = (eb?: number): PriceCategory | undefined => (eb == null ? undefined : (Object.entries(PRICE_CATEGORIES).find(([, v]) => v === eb)?.[0] as PriceCategory | undefined));
+
+/** For sorting: what it costs, or what its category means */
+export const costOf = (e: Entry) => e.cost ?? (e.price ? PRICE_CATEGORIES[e.price] : Infinity);
+
+/** "BC p. 102" */
+export const sourceText = (s: { book: BookId; page?: string }) => `${BOOKS[s.book].tag}${s.page ? ` p. ${s.page}` : ''}`;
+
+/** Average of a Humanity Loss like "2d6" or "4", for sorting */
+export function humanityAverage(hl: string): number {
+    const m = /^(\d+)d(\d+)(?:\s*\+\s*(\d+))?/.exec(hl.trim());
+    if (m) return (Number(m[1]) * (Number(m[2]) + 1)) / 2 + Number(m[3] ?? 0);
+    const n = Number.parseFloat(hl);
+    return Number.isNaN(n) ? 0 : n;
+}
+
+/** Every entry, for search and suggestions */
+export const ALL_ENTRIES: Entry[] = KINDS.flatMap((k) => k.entries);

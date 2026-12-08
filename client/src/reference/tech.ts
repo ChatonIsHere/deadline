@@ -1,8 +1,9 @@
+import { itemBlock } from './from-compendium';
 import type { RefContent } from './types';
 
 export const tech: RefContent = {
     eyebrow: 'Cyberpunk RED · Maker',
-    blurb: 'Maker and its four Expertises, the DV, time and material cost of every repair, upgrade, fabrication and invention, jury-rigging, and the TECH Skills behind them; plus salvaging, gear maintenance and building a Punknaught from Interface RED.',
+    blurb: 'Maker and its four Expertises, the DV, time and material cost of every repair, upgrade, fabrication and invention, buying invented upgrades from NPC Techs, jury-rigging, and the TECH Skills behind them; plus salvaging, gear maintenance, building a Punknaught, the Tech lifepath and the Streetrat starting package.',
     sections: [
         {
             id: 'maker',
@@ -87,7 +88,7 @@ export const tech: RefContent = {
                             title: 'Upgrade materials',
                             blocks: [
                                 {
-                                    p: 'Same price category as the item, used up by the upgrade. **Vehicle upgrades** always count as 1,000eb (Very Expensive): DV24, 2 weeks, 1,000eb. An invented upgrade costs its own category\'s materials on top.',
+                                    p: 'Same price category as the item, used up by the upgrade. **Vehicle upgrades** always count as 1,000eb (Very Expensive): DV24, 2 weeks, 1,000eb. An invented upgrade costs its own category\'s materials on top ([buying one](#invented-upgrades)).',
                                 },
                             ],
                         },
@@ -191,7 +192,7 @@ export const tech: RefContent = {
         {
             id: 'upgrade',
             title: 'Upgrade Expertise',
-            source: 'Core Rulebook pp. 148, 163–165, 342',
+            source: 'Core Rulebook pp. 148, 163–165, 342; 12 Days of Vehiclemas DLC p. 16 (Reinforced Hull/Tires, Sealed Environment)',
             blocks: [
                 { p: 'One upgrade per item from this Expertise, ever. Choose from:' },
                 {
@@ -207,30 +208,12 @@ export const tech: RefContent = {
                             ['Non-Basic ammo', 'Exotic Weapon', 'Can fire one variety of Non-Basic Ammunition of its ammunition type.'],
                             ['+1 SP', 'Item that already has SP', 'SP up by 1.'],
                             ['Vehicle upgrade', 'Vehicle', 'One Nomad upgrade that needs only Moto Rank 1 (list below). Counts as 1,000eb (Very Expensive).'],
-                            ['Invented upgrade', 'Whatever it was designed for', 'One you invented. Extra materials of its own price category.'],
+                            ['Invented upgrade', 'Whatever it was designed for', 'One you invented, or one another Tech invented and showed you. Extra materials of its own price category. [Buying invented upgrades](#invented-upgrades)'],
                         ],
                     },
                 },
                 { h3: 'Vehicle upgrades a Tech can fit (Moto Rank 1)' },
-                {
-                    table: {
-                        head: ['Upgrade', 'Vehicles', 'Effect'],
-                        rows: [
-                            ['Bulletproof Glass', 'All', 'Glass becomes cover: Thin Bulletproof Glass (15 HP).'],
-                            ['Communications Center', 'All', 'Console with Agent, 6 Radio Communicators, 6 Scrambler/Descramblers, Radio Scanner/Music Player, Homing Tracer with 6 tracers, Audio Recorder.'],
-                            ['NOS', 'All', 'Use your Action for an extra Move Action while driving. Once per day per tank; refills itself.'],
-                            ['Onboard Flamethrower', 'All', 'Mounted Flamethrower, driver fires with an Action. No reloading while driving.'],
-                            ['Onboard Machine Gun', 'All', 'Front-facing Assault Rifle, 30 rounds, Autofire only. Driver fires with an Action.'],
-                            ['Seating Upgrade', 'All but Bikes, Jetskis, Gyrocopters', '+2 seats (sidecar optional); seats can be rigged as ejector seats.'],
-                            ['Smuggling Upgrade', 'All but Bikes, Jetskis, Gyrocopters', '2 Hidden Holsters and a hidden cargo space (DV17 Conceal/Reveal Object to find).'],
-                            ['Heavy Chassis', 'All but Bikes, Jetskis, Gyrocopters', '+20 SDP, tows 10 tons. Prerequisite for heavier upgrades.'],
-                            ['Onboard Melee Weapon', 'Land and sea', 'Mounted Very Heavy Melee Weapon.'],
-                            ['Combat Plow', 'Land and sea, not Bikes or Jetskis', 'Ramming cover, vehicles or objects with the front: no damage to you, no Whiplash.'],
-                            ['Deployable Spike Strip', 'Groundcars', 'Action to drop; trailing vehicles DV17 Drive Land Vehicle or 4d6 to weak point. Refills 10eb.'],
-                            ['Housing Capacity', 'Groundcars, AV-4, Cabin Cruiser, Yacht, Aerozep', 'Groundcar/AV-4 becomes a Kombi (bed, toilet, shower, kitchen); boats and Aerozeps gain a room. Compact and High Performance Groundcars need Heavy Chassis.'],
-                        ],
-                    },
-                },
+                itemBlock('vehicle-upgrades', { filter: (e) => e.category === 'Nomad upgrade' && !!e.tags?.includes('Moto 1'), columns: ['Fits'], cost: false }),
                 {
                     p: 'The book allows a Tech one Upgrade Expertise upgrade per item, so one of these per vehicle. On the open market Moto Rank 1 upgrades sell at Very Expensive when you can find them.',
                     muted: true,
@@ -285,9 +268,111 @@ export const tech: RefContent = {
             ],
         },
         {
+            id: 'invented-upgrades',
+            title: 'Buying invented upgrades {pill|DLC}',
+            source: 'Invented Tech Upgrades DLC v1.1 (March 2026) pp. 3–9',
+            blocks: [
+                {
+                    p: 'Installing an invented upgrade (Upgrade Expertise\'s last option) needs *a* Tech who knows the design, not necessarily a player character. Plenty of NPC Techs have already done the Invention, so a crew can skip that stage, with or without a Tech of its own. The GM decides who has which upgrades and whether they sell them, keep them for trusted friends, or nobody has invented it yet.',
+                },
+                {
+                    cards: [
+                        {
+                            title: 'Two material costs',
+                            blocks: [
+                                {
+                                    list: [
+                                        '**Cost #1**: materials equal to the cost of the item being upgraded, as for any upgrade.',
+                                        '**Cost #2**: materials equal to the price category the GM set for the upgrade when it was invented (see the Thermometer below).',
+                                    ],
+                                },
+                            ],
+                        },
+                        {
+                            title: 'Hire the Tech',
+                            blocks: [
+                                {
+                                    p: 'Drop the item off, wait the usual time for the upgrade ([table](#costs)), pay in money, goods or services, collect it. The book suggests the NPC Tech simply succeeds: no Check.',
+                                },
+                            ],
+                        },
+                        {
+                            title: 'Buy a materials kit',
+                            tone: 'ok',
+                            blocks: [
+                                {
+                                    p: 'Pay Cost #2 for the kit and take it home; your crew\'s Tech installs it, paying Cost #1 and making the Check. Succeed and they now understand the upgrade: they can fit it to other items later at the same costs, no outside Tech needed.',
+                                },
+                            ],
+                        },
+                        {
+                            title: 'Labour fee',
+                            tone: 'threat',
+                            blocks: [
+                                {
+                                    p: 'An NPC Tech also charges **50% of (Cost #1 + Cost #2)** for the work, instead of the Services table rates. It comes on top of whatever a Fixer contact or scavenging saved you on materials. Some Techs set a minimum (GM\'s call).',
+                                },
+                            ],
+                        },
+                    ],
+                },
+                {
+                    p: 'Example: a Counterweight System on a 500eb rifle, installed by Jack Sawyer: 500eb (Cost #1) + 500eb (Cost #2) + 500eb labour = **1,500eb**.',
+                    muted: true,
+                },
+                { h3: 'Pricing an invention: the Thermometer' },
+                {
+                    p: 'A guide to Cost #2 for any invented upgrade, yours or an NPC\'s. Cost #1 normally stays the cost of the item being upgraded. The GM can adjust it, invent new lines, or say no.',
+                },
+                {
+                    table: {
+                        head: ['Heat', 'Cost #2', 'Example effects'],
+                        rows: [
+                            ['Diablo', '5,000eb+ (Super Luxury)', 'As strong as another Super Luxury item. Anything that improves a STAT (except MOVE). More ROF with a manageable downside.'],
+                            ['Extra Hot', '5,000eb (Luxury)', 'More ROF with significant downsides. Partly simulates or grants a Role Ability. Reproduces an effect otherwise found only in Borgware. Raises Skills in a way that stacks with other Skill increases. +1 MOVE (doesn\'t stack with other MOVE increases).'],
+                            ['Hot', '1,000eb (Very Expensive)', 'Makes a dangerous mechanic (addiction, say) less dangerous. A universally useful defensive upgrade. A straightforward offensive upgrade, with a downside, that brings a weapon up to a 5,000eb weapon\'s power. Two Medium/Mild invented upgrades in one, with an added downside. Two more of an item\'s existing slots, with a downside.'],
+                            ['Medium', '500eb (Expensive)', 'A situational defensive upgrade. Raises Skills in a way that doesn\'t stack. Economic upgrades (faster repairs, fewer bullets per Autofire). A straightforward offensive upgrade bringing a weapon up to a 1,000eb weapon\'s power. Situational weapon versatility: concealable, a different Range Table, the effect of an Underbarrel. More capacity where tiny capacity isn\'t the weapon\'s main downside. Reduces (doesn\'t remove) a weapon\'s downside: a high BODY requirement, a punishing jam, poor ammo efficiency. Two attachment slots for an Exotic weapon that has none. Two lesser items combined into one.'],
+                            ['Mild', '100eb (Premium)', 'Flavour or a minor situational benefit. A fashion benefit. A Skill bonus for one situation unlikely to come up again.'],
+                        ],
+                    },
+                },
+                { p: 'The DLC lays the Hot and Medium lines out in one column; the split above follows its worked examples (a situational defensive upgrade is priced at 500eb, a universally useful one at 1,000eb).', muted: true },
+                { h3: 'Upgrades on sale in Night City' },
+                {
+                    p: 'Six NPC Techs and three upgrades each. Every one is an Invented Tech Upgrade; Cost #1 is the cost of the item being upgraded unless the row says otherwise. Upgrade DVs are as printed for each, not taken from the item\'s price category.',
+                },
+                {
+                    table: {
+                        head: ['Upgrade', 'Tech', 'DV', 'Cost #2', 'Goes in', 'Effect'],
+                        rows: [
+                            ['Double Chip', 'Android Ace (Cyborg Station, Kabuki)', '24', '1,000eb', 'Two Skill Chips (Cost #1: the dearer chip)', 'Combines them into one chip, Humanity Loss 7 (2d6). In a Chipware Socket it gives both chips\' benefits; two chips for the same Skill give it at **+4** instead of +3. Buy both chips first.'],
+                            ['Foundational Tuning', 'Android Ace', '24', '1,000eb', 'Non-borgware cyberware with Option Slots or that takes Cyberfingers', 'The Humanity Depression (how far each option lowers Maximum Humanity for regaining Humanity) of every option installed in it drops by 1.'],
+                            ['Rocket Runner', 'Android Ace', '24', '500eb (halved: you need two)', 'A Skate Foot', '**+1 MOVE** for Move Actions, only as a pair: one in each Skate Foot of two separate Cyberlegs. Each bought and installed separately. Not in cyberware-equivalent gear like Cyberchairs.'],
+                            ['[Combined Underbarrel](/compendium/attachments/combined-underbarrel)', 'Jack Sawyer (weaponsmith, works with Faisal)', '21', '500eb', 'Two Underbarrel attachments (Cost #1: the dearer one)', 'One attachment doing both, taking the slots of the larger. Pick which function each time; ammo for each bought and loaded separately. The firearm must accept both. Buy both first.'],
+                            ['[Counterweight System](/compendium/attachments/counterweight-system)', 'Jack Sawyer', '21', '500eb', 'A weapon', 'Any BODY requirement to wield it or use its functions drops by **3**.'],
+                            ['Optimized Popup', 'Jack Sawyer', '24', '1,000eb', 'A Cyberarm', 'Takes one ranged popup weapon without spending Option Slots. Weapon bought separately; no attachments that use weapon slots except a Smartgun Link. Humanity Loss unchanged. Not in cyberware-equivalent gear like a Battleglove.'],
+                            ['[Function Driver](/compendium/hardware/function-driver)', 'Lotos (Netrunner-Tech, Downtown)', '17', '500eb', 'A cyberdeck', 'Runs one 1-slot, non-Black ICE program without using a slot. It can be derezzed but not destroyed by a program effect. Program bought separately.'],
+                            ['[Netsuit Insulation](/compendium/hardware/netsuit-insulation)', 'Lotos', '21', '500eb', 'A Bodyweight Suit or similar armour', 'The Insulated Wiring benefit without using the suit\'s Hardware-only Option Slot.'],
+                            ['[Super Slide](/compendium/hardware/super-slide)', 'Lotos', '24', '1,000eb', 'A Speedy Gonzalvez or Worm program', 'While it\'s active you can **Slide twice per Turn**.'],
+                            ['[Experimental Load](/compendium/ammo/experimental-load)', 'Never Naughty Nedd (GunMart Museum of Movie Weapons, Playland by the Sea)', '21', '500eb per 10 rounds', 'Two kinds of non-smart, non-explosive ammo (Cost #1: the dearer)', 'One round with both ammo types\' effects on a hit; **−4** to Attack Checks with it. The weapon must fire both types. Never grenades or rockets.'],
+                            ['[Stun Bunny](/compendium/attachments/stun-bunny)', 'Never Naughty Nedd', '21', '1,000eb', 'A firearm', 'Besides firing normally it works as a Microwaver or a Stun Gun: base weapon\'s Skill, **Pistol** Range Table. Both modes share one 8-shot battery, recharged in 1 hour; spare battery 50eb (Costly).'],
+                            ['[Vorpal Coating](/compendium/attachments/vorpal-coating)', 'Never Naughty Nedd', '24', '1,000eb', 'A bladed Melee Weapon', 'When it inflicts a random Critical Injury, roll twice on the table and the attacker picks.'],
+                            ['[Flashbulb Beacon](/compendium/vehicle-upgrades/flashbulb-beacon)', 'Troy Gordon (garage, Reclamation Zone)', '21', '500eb', 'A Heavy Chassis vehicle upgrade', 'Action (driver or front passenger): one target within 50 m/yds with working meat eyes or cyberoptics makes a DV15 Resist Torture/Drugs Check (no Check for the user); failure is a Damaged Eye Critical Injury for 1 minute. Anti-Dazzle or similar protects.'],
+                            ['[MetalGear® Coating](/compendium/vehicle-upgrades/metalgear-coating)', 'Troy Gordon', '24', '1,000eb', 'An Armored Chassis vehicle upgrade', 'Armored Chassis **SP +3**; the vehicle\'s Combat MOVE **−5**.'],
+                            ['[Self-Driving Vehicle](/compendium/vehicle-upgrades/self-driving-vehicle)', 'Troy Gordon', '24', '1,000eb', 'A Communications Center vehicle upgrade', 'The console Agent\'s SAAI can drive the vehicle by itself, effective Skill Base 10.'],
+                            ['Calibrated Medscanner', 'Tweak (Byte & Switch, North Heywood)', '21', '500eb', 'A Medscanner', 'When it guides a Speedheal injection, treat the patient\'s BODY as **+3** for HP healed.'],
+                            ['Shredding Ax', 'Tweak', '17', '100eb', 'An electric guitar, keytar or similar instrument', 'Also a Heavy Melee Weapon; on a KillStrom Power Chord (Hope Reborn+ DLC) a Very Heavy Melee Weapon.'],
+                            ['Superscanner', 'Tweak', '21', '500eb', 'A Techscanner', 'Guides a Microwaver or similar weapon against one target at **−4** to the Attack Check; on a hit the attacker, not the GM, picks which cyberware is disabled. Non-foundational cyberware only.'],
+                        ],
+                        num: [2],
+                    },
+                },
+            ],
+        },
+        {
             id: 'repair',
             title: 'Repairing',
-            source: 'Core Rulebook pp. 140, 186, 191, 223, 226, 351–355, 364; armour and parts Core FAQ v1.3 p. 10; Cyberchairs DLC pp. 2–3; Interface RED vol. 3 p. 94 (Going Metal)',
+            source: 'Core Rulebook pp. 140, 186, 191, 223, 226, 351–355, 364; armour and parts Core FAQ v1.3 p. 10; Cyberchairs DLC pp. 2–3; Interface RED vol. 3 p. 94 (Going Metal), vol. 4 p. 67 (Master Mechanic\'s Tool Kit)',
             blocks: [
                 {
                     cards: [
@@ -343,16 +428,7 @@ export const tech: RefContent = {
                     ],
                 },
                 { h3: 'Kit' },
-                {
-                    table: {
-                        head: ['Item', 'Cost', 'Effect'],
-                        rows: [
-                            ['Techscanner', '1,000eb (V. Expensive)', '+2 to Basic Tech, Cybertech, Land/Sea/Air Vehicle Tech, Electronics/Security Tech and Weaponstech. Doesn\'t stack with itself.'],
-                            ['Tech Bag', '500eb (Expensive)', 'Tools for electronics and machines: Techtool, tape, wire, screws, repair modules, heat torch, 2 prybars, hammer.'],
-                            ['Techtool', '100eb (Premium)', 'All-in-one folding tool.'],
-                        ],
-                    },
-                },
+                itemBlock('gear', { filter: (e) => ['techscanner', 'tech-bag', 'techtool', 'master-mechanics-tool-kit'].includes(e.id) }),
             ],
         },
         {
@@ -464,6 +540,76 @@ export const tech: RefContent = {
             ],
         },
         {
+            id: 'lifepath',
+            title: 'Tech lifepath',
+            source: 'Core Rulebook pp. 58–59',
+            blocks: [
+                {
+                    p: '**What kind of Tech** (`1d10`, or choose): 1 Cyberware Technician · 2 Vehicle Mechanic · 3 Jack of All Trades · 4 Small Electronics Technician · 5 Weaponsmith · 6 Crazy Inventor · 7 Robot and Drone Mechanic · 8 Heavy Machinery Mechanic · 9 Scavenger · 10 Nautical Mechanic.',
+                },
+                { p: 'Then roll `1d6` on each, or choose. Partner: decide first whether you have one or work alone.' },
+                {
+                    table: {
+                        head: ['Question', '1', '2', '3', '4', '5', '6'],
+                        rows: [
+                            ['Workspace', 'A mess strewn with blueprint paper', 'Colour-coded, still a nightmare', 'Totally digital, obsessively backed up daily', 'You design everything on your Agent', 'You keep everything, just in case', 'Only you understand the filing system'],
+                            ['Partner', 'Family member', 'Old friend', 'Possible romantic partner too', 'Mentor', 'Secret partner with mob/gang connections', 'Secret partner with Corporate connections'],
+                            ['Main clients', 'Local Fixers who send you clients', 'Local gangers who also protect your work area or home', 'Corporate Execs: "black project" work', 'Local Solos and combat types: weapon upkeep', 'Local Nomads and Fixers bringing "found" tech to repair', 'Yourself: you sell what you invent or repair'],
+                            ['Where you get supplies', 'Scavenging wrecks in abandoned City Zones', 'Stripping gear from bodies after firefights', 'A local Fixer, in exchange for repairs', 'Corporate Execs, in exchange for services', 'A backdoor into a few Corporate warehouses', 'Night Markets, whenever you can'],
+                            ["Who's gunning for you", 'Combat Zone gangers who want you exclusively', 'A rival Tech stealing your customers', 'Corporates who want you exclusively', 'A larger manufacturer threatened by your mods', 'An old client who thinks you screwed them', 'A rival Tech competing for resources and parts'],
+                        ],
+                    },
+                },
+                {
+                    p: 'A Workspace is wherever you set up to work (a curtained corner, a desk at a partner\'s), not property you own, and it **never counts as Housing** by itself. Sleeping in one that isn\'t part of your paid Housing counts as sleeping in a vehicle for whether you got a good night\'s sleep. [Housing](/reference/living)',
+                    muted: true,
+                },
+            ],
+        },
+        {
+            id: 'starting',
+            title: 'Starting out {pill|Streetrat · Edgerunner}',
+            source: 'Core Rulebook pp. 73–75 (STAT templates), 86 (Skills), 98 (weapons and armour), 117 (cyberware)',
+            blocks: [
+                {
+                    p: '**Streetrat**: roll `1d10` once and copy that whole row, in order. **Edgerunner**: roll `1d10` separately for each STAT and take that STAT from the row rolled.',
+                },
+                {
+                    table: {
+                        head: ['1d10', 'INT', 'REF', 'DEX', 'TECH', 'COOL', 'WILL', 'LUCK', 'MOVE', 'BODY', 'EMP'],
+                        rows: [
+                            ['1', '6', '7', '7', '8', '4', '4', '5', '5', '7', '6'],
+                            ['2', '7', '6', '6', '7', '5', '3', '7', '7', '5', '5'],
+                            ['3', '8', '6', '5', '7', '5', '4', '7', '7', '5', '7'],
+                            ['4', '7', '8', '7', '8', '4', '4', '6', '5', '6', '7'],
+                            ['5', '6', '6', '7', '6', '4', '3', '7', '7', '6', '6'],
+                            ['6', '8', '7', '5', '6', '3', '3', '7', '6', '6', '7'],
+                            ['7', '8', '6', '7', '8', '4', '4', '7', '6', '7', '6'],
+                            ['8', '8', '8', '7', '8', '5', '4', '6', '5', '6', '6'],
+                            ['9', '6', '6', '7', '8', '3', '3', '5', '7', '7', '7'],
+                            ['10', '8', '8', '5', '6', '4', '4', '6', '5', '6', '6'],
+                        ],
+                        num: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+                    },
+                },
+                {
+                    table: {
+                        head: ['Package', 'What you get'],
+                        rows: [
+                            ['Skills', 'Athletics 2, Brawling 2, Concentration 2, Conversation 2, Education 6, Evasion 6, First Aid 6, Human Perception 2, Language (Streetslang) 2, Local Expert (your home) 2, Perception 2, Persuasion 2, Stealth 2, Basic Tech 6, Cybertech 6, Electronics/Security Tech (x2) 6, Land Vehicle Tech 6, Shoulder Arms 6, Science (choose 1) 6, Weaponstech 6. Plus 4 Levels in your Cultural Origin language.'],
+                            ['Weapons and armour', '[Shotgun](/compendium/weapons/shotgun) or [Assault Rifle](/compendium/weapons/assault-rifle); 100 [Basic](/compendium/ammo/basic-ammunition) Shotgun Shells or 100 Basic Rifle rounds; [Flashbang Grenade](/compendium/ammo/flashbang-grenade); [Light Armorjack](/compendium/armor/light-armorjack) body and head (SP11).'],
+                            ['Cyberware', '[Cybereye](/compendium/cyberware/cybereye) with [MicroOptics](/compendium/cyberware/microoptics), [Skinwatch](/compendium/cyberware/skinwatch), [Tool Hand](/compendium/cyberware/tool-hand). **12 Humanity Loss (−2 EMP)**.'],
+                            ['Money', '500eb to spend on other items or keep.'],
+                        ],
+                    },
+                },
+                {
+                    p: 'Edgerunners take the same 20 Skills but spread **86 points** over them: each between 2 and 6, x2 Skills costing double. Gear and fashion: [Starting outfits](/reference/gear#outfit). {warn|Mission Kit} In the 2070s a Neuroport is also free at character creation: [Cyberware](/reference/cyberware).',
+                    muted: true,
+                },
+            ],
+        },
+        {
             id: 'pointers',
             title: 'Pointers',
             blocks: [
@@ -474,21 +620,24 @@ export const tech: RefContent = {
                         '[Vehicles](/reference/general#vehicles): SDP, weak points, combat.',
                         '[Explosives](/reference/general#explosives): what Demolitions is for.',
                         '[Medtech](/reference/medtech#criticals): Critical Injury DVs, including the Cybertech ones.',
-                        '{pill|IR5} [Investigations](/reference/general#investigation): Chemical Analysis (Basic Tech) and Digital Scavenging (Electronics/Security Tech) clues.',
+                        '{pill|IR5} [Investigations](/reference/general#investigation): Chemical Analysis (Basic Tech or a Science) and Digital Scavenging (Electronics/Security Tech) clues.',
                     ],
                 },
             ],
         },
     ],
     sources: [
-        'Cyberpunk RED Core Rulebook, p. 33 (Tech role)',
+        'Cyberpunk RED Core Rulebook, p. 33 (Tech role), pp. 58–59 (Tech lifepath)',
+        'Core Rulebook, pp. 73–75, 86, 98, 117 (Streetrat and Edgerunner templates)',
         'Core Rulebook, pp. 140–142 (TECH Skills, repair DVs and times)',
         'Core Rulebook, pp. 147–149 (Maker), pp. 163–165 (Nomad vehicle upgrades)',
         'Core Rulebook, pp. 186, 191, 223, 226 (armor ablation, vehicle SDP, cyber Critical Injuries, harvesting)',
         'Core Rulebook, pp. 342, 351–355, 364, 381–385 (weapon quality, gear, hustle, price categories)',
         'Cyberpunk RED Core Rulebook FAQ v1.3, p. 10 (Maker Skills, armour repair, parts)',
-        'Interface RED vol. 3 pp. 34–35 (Salvaging Night City), p. 94 (Going Metal); vol. 4 pp. 38–43 (The Dreaded Punknaught); vol. 5 pp. 5–8 (Breaking Your Stuff)',
+        'Interface RED vol. 3 pp. 34–35 (Salvaging Night City), p. 94 (Going Metal); vol. 4 pp. 38–43 (The Dreaded Punknaught), p. 67 (Master Mechanic\'s Tool Kit); vol. 5 pp. 5–8 (Breaking Your Stuff)',
         'Cyberchairs DLC pp. 2–3',
+        'Invented Tech Upgrades DLC v1.1 (March 2026) pp. 3–9',
         'Edgerunners Mission Kit pp. 25–26 (Role Tweaks, expanded availability), p. 30 (Rebuilds)',
+        '12 Days of Vehiclemas DLC (December 2025) p. 16 (Moto 1 upgrades)',
     ],
 };

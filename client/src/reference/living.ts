@@ -1,11 +1,18 @@
-import type { RefContent } from './types';
+import { itemBlock, itemTable } from './from-compendium';
+import type { RefBlock, RefContent, RefTable } from './types';
 
-// Lifestyle: rent, food, fun, money, Improvement Points and the city itself.
+/** Item tables of different kinds with the same columns, as one */
+const joined = (...tables: RefTable[]): RefBlock => ({ table: { ...tables[0], rows: tables.flatMap((t) => t.rows) } });
+/** In the order given */
+const byIds = (ids: string[]) => (a: { id: string }, b: { id: string }) => ids.indexOf(a.id) - ids.indexOf(b.id);
+const ELFLINES_COSTS = ["segotari-rush-revolution", "elflines-online", "elflines-online-subscription", "elflines-online-gold", "rank-10-elo-character", "spellstone", "spellstone-set-of-10"];
+
+// Lifestyle: rent, food, fun, money, Improvement Points and the weather. The city itself is on night-city.ts and districts.ts.
 // The campaign is set in the 2070s: Mission Kit lore is how Night City is now; Night City 2045 is background where it's silent.
 // Core Rulebook first; Interface RED, the FAQ, Night City 2045, Black Chrome and Mission Kit rows are tagged.
 export const living: RefContent = {
     eyebrow: "Cyberpunk RED · Lifestyle",
-    blurb: "Rent and Lifestyle (and what it covers), monthly Humanity, housing, food, fun, getting the word, the street economy and where to shop, the Hustle, Improvement Points, and Night City in the 2070s, where the campaign is set, with Night City 2045 as background for districts, transit, licences, the law and the weather.",
+    blurb: "Rent and Lifestyle (and what it covers), monthly Humanity, housing and safehouses, food, fun and 2045 prices, pastimes (Elflines Online, its card game, Stickball and roller derby), getting the word, the street economy and where to shop, the Hustle, Improvement Points and the playstyle quiz, and Night City's weather. The city itself (history, corporations, gangs, the law, transit and papers) has its own pages, Night City and Districts.",
     sections: [
         {
             id: "month",
@@ -100,6 +107,7 @@ export const living: RefContent = {
                     },
                 },
                 { p: "One payment covers all of it; anything beyond comes out of your pocket. The perks add up to more than the price on purpose: bulk buying, service contracts and class discounts. They assume you play nice: wreck the rented Compact Groundcar and they won't rent you one next month. This is Black Chrome's breakdown of the Core Lifestyles above; where Core's \"going out\" is vaguer (a good bar every weekend), use these allowances.", muted: true },
+                { p: "Generic Prepak and up also pays an Elflines Online subscription (one character; any number from Good Prepak): [Elflines Online](#elflines). {pill|Elflines}", muted: true },
                 {
                     cards: [
                         {
@@ -125,27 +133,7 @@ export const living: RefContent = {
                     ],
                 },
                 { h3: "Food off the shelf" },
-                {
-                    table: {
-                        head: ["Item", "Cost"],
-                        rows: [
-                            ["Kibble Pack (one meal)", "10eb (Cheap)"],
-                            ["MRE (self-heating meal)", "10eb (Cheap)"],
-                            ["Canned, packaged or frozen goods", "10eb (Cheap)"],
-                            ["Bags of grain", "20eb (Everyday)"],
-                            ["Bags of Prepak", "20eb (Everyday)"],
-                            ["Root vegetables", "20eb (Everyday)"],
-                            ["Fresh fruit or vegetables", "50eb (Costly)"],
-                            ["Live chicken or fish", "50eb (Costly)"],
-                            ["Live pig", "100eb (Premium)"],
-                            ["Exotic fruit or vegetables", "100eb (Premium)"],
-                            ["Poor quality alcohol", "10eb (Cheap)"],
-                            ["Alcohol", "20eb (Everyday)"],
-                            ["Excellent quality alcohol", "100eb (Premium)"],
-                            ["Koff Pops, pack of 10 (Oasis only; included in Kibble) {pill|IR2}", "10eb (Cheap)"],
-                        ],
-                    },
-                },
+                itemBlock("gear", { filter: (e) => e.category === "Food & drink" && (e.sources[0].page === "339" || ["kibble-pack", "mre", "koff-pops"].includes(e.id)) }),
                 { p: "Restaurant meals and bar drinks are under [Fun and services](#services).", muted: true },
             ],
             source: "Core Rulebook pp. 328–329, 331, 338–339, 351, 377; Black Chrome p. 130 (Lifestyles in Detail); Edgerunners Mission Kit p. 29 and Edgerunner's Handbook pp. 29–30; Night City 2045 p. 14; Interface RED vol. 2 p. 37",
@@ -173,7 +161,7 @@ export const living: RefContent = {
                         num: [1, 2],
                     },
                 },
-                { p: "Zones are Threat Ratings: see [Districts](#districts) for which district is which.", muted: true },
+                { p: "Zones are Threat Ratings: see [Districts](/reference/districts) for which district is which.", muted: true },
                 {
                     callout: "**In the 2070s {warn|Mission Kit}**: the poor live on the lower floors of megabuildings (shared bathroom, a lock on the door) or in trailer camps outside the city; middle floors have apartments with their own bathrooms, some with only wall-mounted vending machines for a kitchen. Corps subsidise flats for middle managers and small homes in Rancho Coronado for factory staff. The rich live on skyscraper top floors or in houses in Charter Hill and North Oak. The Mission Kit gives no rents, so the prices above stand. Sleeping mostly in a Cube Hotel costs `1d6` Humanity a month; a Corporate Conapt or better gains `2d6` ([start of the month](#month)).",
                 },
@@ -205,37 +193,13 @@ export const living: RefContent = {
                     ],
                 },
                 { h3: "Furnishing it" },
-                {
-                    table: {
-                        head: ["Furniture set", "Cost", "For", "What it is"],
-                        rows: [
-                            ["Second-hand Special {pill|IR2}", "50eb (Costly)", "Cargo Container", "Cot, card table, crates for a dresser, a stained armchair."],
-                            ["Cargo Container Chic {pill|IR2}", "100eb (Premium)", "Cargo Container", "Single bed, plastic dresser, desk and shelves, armchair. Most containers come with this; the landlord won't replace it."],
-                            ["A Touch of Luxury {pill|IR2}", "500eb (Expensive)", "Cargo Container", "Nearly real furniture and some art. The local gangs notice."],
-                            ["Creative Couture {pill|IR4}", "100eb per room", "Studio or Conapt", "Surplus beds, tag-sale desk, Kibble-crate shelves."],
-                            ["Apartment Affability {pill|IR4}", "500eb per room", "Studio or Conapt", "Flat-pack, but every room has what it needs. Most Studios and Corporate Conapts come with this; the landlord charges if you sell it."],
-                            ["Desirous Decoration {pill|IR4}", "1,000eb per room", "Studio or Conapt", "Real sofa, headboard, kitchen that doesn't spark, local original art."],
-                        ],
-                    },
-                },
-                {
-                    table: {
-                        head: ["Home extra", "Cost", "What it does"],
-                        rows: [
-                            ["Wall Art {pill|IR2}", "20eb (Everyday)", "A framed print."],
-                            ["Koff Popper {pill|IR2}", "50eb (Costly)", "Thermos that brews a Koff Pop into 8 oz of something like coffee."],
-                            ["Fire Safe {pill|IR2}", "100eb (Premium)", "1 ft lockbox, fireproof, Thick Steel (50 HP). Lock: `DV15 Pick Lock`. Has a carry handle."],
-                            ["Hidden Compartment {pill|IR2}", "100eb (Premium)", "6×12×3 inch space in a piece of furniture. Finding it: `DV15 Conceal/Reveal Object`."],
-                            ["Smart Vanity {pill|IR2}", "500eb (Expensive)", "Grooming station with a mirror that shows filters and styles live."],
-                            ["Real Instant Coffee {pill|IR4}", "100eb (Premium)", "A brick of real coffee: 24 cups."],
-                            ["PressureTech Shower Head {pill|IR4}", "500eb (Expensive)", "On high, 1 damage per 20 minutes to anyone unarmoured; no damage through armour, Skinweave or Subdermal Armor."],
-                            ["Virtual Barbeque {pill|IR4}", "500eb (Expensive)", "A multiplayer game. Doesn't teach grilling; makes Exec friends."],
-                            ["SmartOven {pill|IR4}", "1,000eb (Very Expensive)", "Cooks Kibble into something vaguely better. Refills are covered by any Lifestyle; doesn't improve it."],
-                            ["Soundproofing {pill|IR4}", "1,000eb per room", "Listening through the wall is impossible without Amplified Hearing or similar. Tip the installer 20eb."],
-                            ["Zhirafa AN7-3TR {pill|IR4}", "5,000eb (Luxury)", "Robot housekeeper drone (4 MOVE, 15 HP, manipulator arms ROF2 1d6) with its own 2-floor NET Architecture."],
-                        ],
-                    },
-                },
+                itemBlock("gear", { filter: (e) => e.category === "Home" && /^Furniture/.test(e.text) }),
+                { h3: "Home extras" },
+                joined(
+                    itemTable("gear", { filter: (e) => (e.category === "Home" && !/^Furniture/.test(e.text) && ["ir2", "ir4"].includes(e.sources[0].book)) || e.id === "real-instant-coffee" }),
+                    itemTable("drones", { filter: (e) => e.id === "zhirafa-an7-3tr", columns: [] }),
+                ),
+                { p: "Everything else for the home (Drink Masters, stoves, hammocks…): [home gear in the compendium](/compendium/gear?cat=Home).", muted: true },
                 { h3: "Where exactly? Roll 1d10 or pick" },
                 {
                     table: {
@@ -256,8 +220,38 @@ export const living: RefContent = {
                     },
                 },
                 { p: "Flavour, no rules: Cubeland by the Sea and Playhouse get half-price weekday entry to Playland by the Sea; the Unnamed Cube Hotel evicts with ceiling water jets. Interface RED vol. 4 places Dock 14 in South Night City in its text and in the Port in its table.", muted: true },
+                { h3: "Safehouses and odd lodgings, 2045 {pill|Data Pack}" },
+                { p: "Places to lie low, roll `1d100` or pick. **Counts as**: the book marks these as fit for living in long term, as that Housing type (its rent, comfort and sleep); the rest are for hiding a while on the deal given. Where they are: [Districts & places](/reference/districts)." },
+                {
+                    table: {
+                        head: ["1d100", "Safehouse", "The deal", "Counts as"],
+                        rows: [
+                            ["1–5", "Garment sweatshop", "Bribe the manager: hide `1d6` days in the dorm or under the cutting tables. Overpriced food Vendits, sewing machines going day and night.", "—"],
+                            ["6–10", "Bodega back room", "The owner has to like you. Water and power; food if you pay. 2 Edgerunners at most.", "Cargo Container"],
+                            ["11–15", "NCU theatre costume store", "A 12 × 8 m cage of costumes under a stage: Vendits, power, backstage showers. Bribe security and the supervisor; tip the student workers 10–20eb (Cheap–Everyday).", "—"],
+                            ["16–20", "Evergreen Apartments", "Tenements in an old warehouse store. Bribe the slumlord to evict a family (`1d6` people) and take their cube; the ex-freezer cubes have thick walls.", "Cube Hotel"],
+                            ["21–25", "Princessland!", "A Princesses of Justice shelter. No bribes: you earn your place with favours, usually dealing with someone's abusive partner.", "—"],
+                            ["26–30", "Dead subway stations", "Bribe maintenance workers to let you in through the tunnels. Bring food; the restrooms work.", "—"],
+                            ["31–35", "L'Ermitage", "Discreet luxury short lets: **5,000eb (Luxury) deposit per apartment**, rent and damage taken out of it. Sleeps 4 in style; delivery at a mark-up.", "Two-Bedroom Apartment"],
+                            ["36–40", "The Garden of Earthly Delights", "A bordello: pay the entrance fee; the dearest thing on the menu is a private room with no joytoy. Bathhouse; someone will do food runs.", "—"],
+                            ["41–45", "The Street Queens", "Couch-surf around their network. They'll call in favours (protecting their kids, say).", "—"],
+                            ["46–50", "Honest Hiro's Used Cars", "Rent one of `1d6` used Kombis on his lot; water and power hooked up for a fee.", "—"],
+                            ["51–55", "Lola Lola's Atelier", "An eccentric artist hosts you lavishly (booze, caviar, synthcoke) while painting you, for `2d10` days.", "—"],
+                            ["56–60", "Dilly's (love hotel)", "Book at the lobby Vendit: **10eb (Cheap) an hour, 20eb (Everyday) 2 hours, 100eb (Premium) 24 hours**. Room for two, soundproof; housekeeping only after you leave. Blocks of rooms for groups.", "—"],
+                            ["61–65", "Greenbox Storage Units", "2 × 2 × 2 m climate-controlled units, a monthly fee. Bored, underpaid guards; Vendit and toilet at the guard post.", "Cube Hotel"],
+                            ["66–70", "Herschel's Crematorium", "Rent space among the dead (it funds charity funerals); vegetarian meals. An unregistered cremation of a fallen comrade costs extra.", "—"],
+                            ["71–75", "Night City Animal Shelter", "A ripperdoc rents converted pens as recovery rooms when business is slow. Kibble and hose water.", "—"],
+                            ["76–80", "The Dirty Hippies", "Food, lodging and ganja in exchange for firepower and protection.", "—"],
+                            ["81–85", "The Flotsam", "Sea Nomad boats and container-port homes: seaweed, fish, reverse-osmosis water.", "Cargo Container"],
+                            ["86–90", "The Boneyard", "Sinful Adams' graveyard shantytown: plain healthy food. Stay if you make no trouble, pay a small tribute (liquor, eb) and promise to defend it. Local bar: The Crypt.", "—"],
+                            ["91–95", "The Signboards", "Converted spaces between highway billboards: 4 people with minimal gear. No water, plumbing or food.", "—"],
+                            ["96–100", "HTown", "Gentrifying tract housing: rent a subdivided house, or an HOA gang may offer you a room.", "Upscale Conapt"],
+                        ],
+                        num: [0],
+                    },
+                },
             ],
-            source: "Core Rulebook pp. 59, 377–380; Interface RED vol. 2 \"Cargo Containers & Cube Hotels\" pp. 33–37; vol. 4 \"Corporate Conapts & Studio Apartments\" pp. 45–53; Edgerunners Mission Kit pp. 28–29, Edgerunner's Handbook p. 29",
+            source: "Core Rulebook pp. 59, 377–380; Interface RED vol. 2 \"Cargo Containers & Cube Hotels\" pp. 33–37; vol. 4 \"Corporate Conapts & Studio Apartments\" pp. 45–53; Edgerunners Mission Kit pp. 28–29, Edgerunner's Handbook p. 29; Data Pack Booklet pp. 27–31 (safehouses)",
         },
         {
             id: "services",
@@ -272,10 +266,10 @@ export const living: RefContent = {
                             ["Interactive Braindance", "50eb (Costly)"],
                             ["Video Game", "50eb (Costly)"],
                             ["Live Concert / Sporting Event", "100eb (Premium)"],
-                            ["Drink, Dive Bar", "10eb (Cheap)"],
-                            ["Drink, Good Bar", "10eb (Cheap)"],
-                            ["Drink, Excellent Bar", "20eb (Everyday)"],
-                            ["Drink, Executive Bar", "50eb (Costly)"],
+                            ["[Drink, Dive Bar](/compendium/drugs/drink-dive-bar)", "10eb (Cheap)"],
+                            ["[Drink, Good Bar](/compendium/drugs/drink-good-bar)", "10eb (Cheap)"],
+                            ["[Drink, Excellent Bar](/compendium/drugs/drink-excellent-bar)", "20eb (Everyday)"],
+                            ["[Drink, Executive Bar](/compendium/drugs/drink-executive-bar)", "50eb (Costly)"],
                             ["Restaurant Meal, Fast Food", "10eb (Cheap)"],
                             ["Restaurant Meal, Good", "20eb (Everyday)"],
                             ["Restaurant Meal, Excellent", "50eb (Costly)"],
@@ -304,6 +298,30 @@ export const living: RefContent = {
                         ],
                     },
                 },
+                { p: "Bar menus with each drink's effect (the Data Pack's bars, Mixing Drinks' cocktails): [Drugs & drinks](/compendium/drugs).", muted: true },
+                { h3: "Night City prices, 2045 {pill|NC2045}" },
+                { p: "What Night City 2045's places charge: benchmarks for anything the table above doesn't cover. The places are on [Districts & places](/reference/districts).", muted: true },
+                {
+                    table: {
+                        head: ["What", "Cost", "Where (2045)"],
+                        rows: [
+                            ["Automated motel room", "10eb an hour, 100eb a day (overstay and the sedative gas comes on)", "No-Tell Motel, Kabuki"],
+                            ["Capsule bed", "50eb a night", "Gatcha Hotel (100 capsules), Santo Domingo"],
+                            ["Game-themed cube bed", "20eb a night", "Elfhold, under EXCEL-1, Kabuki"],
+                            ["Roadside motel room", "20eb a night", "Sunshine Motel, Outskirts"],
+                            ["Resort hotel, per night", "200–500eb (Island Dreams 200, Grand 250, Autumn Palace 350, Wharf Hotel 500)", "Playland by the Sea"],
+                            ["Armoured automated parking", "20eb an hour or 100eb a day; a week unpaid and the vehicle is forfeit", "Nakagawa Garage Tower, Kabuki"],
+                            ["Yacht berth", "1,000eb a month", "Obsidian Equinox Marina, Pacifica"],
+                            ["Entertainment complex", "20eb an hour to get in; arcade and claw games 5eb a go", "Segotari Station EXCEL-1, Kabuki"],
+                            ["Theme park", "100eb entry (200eb on event days). Ride wristband for the day: A 10 / B 20 / C 50 / D 100 / E 200eb; one ride: A 1 / B 5 / C 10 / D 20 / E 50eb", "Playland by the Sea"],
+                            ["Private school (residents)", "100eb a month, K–12 plus daycare", "Nakagawa Academy, Kabuki"],
+                            ["Afternoon tea, maid café", "50eb", "Rokumei-kan, Kabuki"],
+                            ["Conveyor-belt meal", "10eb (Kibble) to 200eb (real-fish sushi)", "Mister Rice Guy, Pacifica"],
+                            ["Rental car for a gig", "50–100eb", "Honest Hiro's Used Cars"],
+                            ["Sweatshop wage", "About 0.5eb an hour", "Rancho Coronado maquiladoras"],
+                        ],
+                    },
+                },
                 {
                     cards: [
                         {
@@ -325,7 +343,162 @@ export const living: RefContent = {
                     ],
                 },
             ],
-            source: "Core Rulebook pp. 329–331, 351, 376; Night City 2045 p. 25",
+            source: "Core Rulebook pp. 329–331, 351, 376; Night City 2045 p. 25 and pp. 202–205, 270, 276–282, 299, 302–310 (2045 prices)",
+        },
+        {
+            id: "elflines",
+            title: "Elflines Online {pill|Elflines}",
+            blocks: [
+                { p: "Segotari's MMO, the launch title for its **RUSH REVOLUTION Interactive Braindance headset** and Night City's favourite game: you play an elf fighting monster hordes, and other players, on CitiNet servers (Night City has its own airgapped one). Guilds are called **Elflines**. Spin-offs everywhere: Network 55's show *The Elflines Online! Chronicles*, plushies, Continental Brands' \"Sacred Herbs\" Kibble, and [the card game](#elflines-tcg)." },
+                itemBlock("gear", { filter: (e) => ELFLINES_COSTS.includes(e.id), sort: byIds(ELFLINES_COSTS) }),
+                {
+                    cards: [
+                        {
+                            title: "Your elf",
+                            blocks: [{ p: "A second character with no Role: 50 STAT points (each 3–8), 60 Skill points from the game's own Skill list (none above 6), no LUCK, Language (Elven) 4 free, and 200gp of gear. Rank 0 to Rank 10, about a Rank per quest or dungeon cleared; at Rank 3 the elf takes a Title for the STAT it raised most (Sage, Bowmaster, Bladedancer, Quickhand, Warmheart, Wildblood, Windkin, Barkshield, Druid, or Wayfarer for an even spread)." }],
+                        },
+                        {
+                            title: "The Miasma",
+                            tone: "threat",
+                            blocks: [{ p: "Everywhere but the Major Cities and the camps players make. Out there PvP is on, there are no Treatments, and no quick healing once you're stabilized. Killed by a player outside your Elfline, they get 1,000gp of what you pay to come back." }],
+                        },
+                        {
+                            title: "Dying",
+                            blocks: [{ p: "Respawn at your last camp and pay a **2,000gp death tax**. Can't? **Revive Sickness** (MOVE 1) until you do. On Good Prepak or better you pay it off without noticing." }],
+                        },
+                        {
+                            title: "Loot is money",
+                            tone: "ok",
+                            blocks: [{ p: "Everything in the game can be traded, so good loot sells on the Street like any other commodity: call your Fixer. Gold farmers pay their rent this way." }],
+                        },
+                        {
+                            title: "Two worlds",
+                            blocks: [{ p: "Dealing with another player directly (talking a guildmate round, haggling outside the game's systems) uses your RED character's Skills. Dealing with the game's NPCs uses your elf's." }],
+                        },
+                    ],
+                },
+                { p: "Making an elf, the Armory, combat, Ranks, the Night City server's players and Magic Returns' spells: [Elflines Online on Gear](/reference/gear#elflines).", muted: true },
+            ],
+            source: "Interface RED vol. 1 \"Elflines Online\" pp. 40–44; Elflines Online DLC pp. 2–5; Elflines Online Expansion Pack 1; Elflines Online: Magic Returns p. 5",
+        },
+        {
+            id: "elflines-tcg",
+            title: "Elflines Online: the TCG {pill|IR3}",
+            blocks: [
+                { p: "Night City's hottest trading card game, spun off the MMO; no headset or CitiNet needed. Playable at your real table with a poker deck, in or out of character. Some packs carry codes for Elflines Online items that change the game, to the MMO players' annoyance." },
+                {
+                    cards: [
+                        {
+                            title: "Buying",
+                            blocks: [{ p: "A **pack** is 10eb (Cheap): 10 cards, 1 face card and 9 number cards. A **booster box** is 100eb (Premium): 10 packs and a random bonus face card. Singles need a card dealer: find one with `DV13 Streetwise` or `DV9 Local Expert (Elflands)`." }],
+                        },
+                        {
+                            title: "Packs at the real table",
+                            blocks: [{ p: "Split a poker deck into face cards and number cards plus jokers; shuffle each; deal 1 face and 9 from the number pile, face down. One deck makes 4 packs; the leftovers are singles to sell. A joker in a pack is a loot code (below). Mark your cards so they don't get mixed up." }],
+                        },
+                        {
+                            title: "Decks",
+                            blocks: [{ p: "**Limited** (quick game): take out the jokers, split the deck by suit; each player shuffles two suits together, a 26-card deck. **Constructed**: only cards you own; 26 cards, exactly 20 number cards (no more than two of any number; two suits recommended) and 6 face cards of any suit. Aces are number cards worth 1. Some face cards are limited to 2 a deck." }],
+                        },
+                    ],
+                },
+                {
+                    table: {
+                        head: ["Single", "Cost"],
+                        rows: [
+                            ["[Number cards](/compendium/gear/elo-tcg-number-cards)", "5eb (Dirt Cheap) for 10"],
+                            ["Jack of Clubs, Jack of Diamonds", "5eb (Dirt Cheap)"],
+                            ["Jack of Hearts, Jack of Spades", "10eb (Cheap)"],
+                            ["Any Queen or King", "5eb (Dirt Cheap)"],
+                            ["Joker (loot code)", "5eb (Dirt Cheap) to 100eb (Premium), by item"],
+                        ],
+                    },
+                },
+                { p: "Packs, boxes and every card: [the TCG in the compendium](/compendium/gear?cat=Elflines%20TCG).", muted: true },
+                { h3: "Playing" },
+                { p: "Pick the first player at random: they start with **20 Elf Points**, the other with **24**. The moment a player hits 0 Elf Points, they lose." },
+                {
+                    steps: [
+                        "**Draw**: in round 1 the first player draws 6, the second 7; after that both draw back up to 7. An empty deck reshuffles its discard pile.",
+                        "**Play**: the first player takes their turn, then the other. On your turn, take any of the actions below as often as you can pay for them; pass when you can't or don't want to.",
+                    ],
+                },
+                {
+                    table: {
+                        head: ["Action", "Pay", "Does"],
+                        rows: [
+                            ["Summon", "Discard number cards adding up exactly to a number card in your hand", "Put that card down as a summoned creature (discard a 2 and a 4 to summon a 6)."],
+                            ["Attack", "With a creature that hasn't attacked this turn: discard two cards of its suit, or one number card of its number", "Either discard every opposing creature of its number or lower, or deal its number in damage to the opponent's Elf Points."],
+                            ["Remove", "Discard four cards of one suit", "Send one opposing creature to the discard pile."],
+                            ["Activate Face Card", "Play it", "Its effect, at once or lasting. When it ends, the card leaves the game (it isn't discarded)."],
+                        ],
+                    },
+                },
+                { p: "Tournaments: turns under a minute, matches best of five, the loser of a game goes first in the next.", muted: true },
+                { p: "**Number cards** (suit doesn't matter): Ace (1) Elf · 2 Slime · 3 Gremlin · 4 Cursed Head · 5 Draglin · 6 Restless Spirit · 7 Bearwolf · 8 Zazzolif · 9 Golem · 10 Dragon." },
+                {
+                    table: {
+                        head: ["Face card", "Name", "Effect"],
+                        rows: [
+                            ["Jack of Clubs", "[Spreading Slime](/compendium/gear/elo-tcg-jack-of-clubs)", "Each player discards one of their summoned creatures. Limit 2."],
+                            ["Jack of Diamonds", "[Gather the Elflines](/compendium/gear/elo-tcg-jack-of-diamonds)", "Swap a number card in your hand for one of your choice from your discard pile."],
+                            ["Jack of Hearts", "[Hero's Tutor](/compendium/gear/elo-tcg-jack-of-hearts)", "Search your deck for a card, shuffle, put that card on top."],
+                            ["Jack of Spades", "[Pot of Miasma](/compendium/gear/elo-tcg-jack-of-spades)", "Draw two cards. Limit 2."],
+                            ["Queen of Clubs", "[Curse of Enthernox](/compendium/gear/elo-tcg-queen-of-clubs)", "A player loses 5 Elf Points. Limit 2."],
+                            ["Queen of Diamonds", "[Blessing of Arvish](/compendium/gear/elo-tcg-queen-of-diamonds)", "Heal 7 Elf Points, not above your starting total. Limit 2."],
+                            ["Queen of Hearts", "[Rank Up!](/compendium/gear/elo-tcg-queen-of-hearts)", "Discard one of your creatures, then summon one with a higher number from your hand."],
+                            ["Queen of Spades", "[Rise from Bog](/compendium/gear/elo-tcg-queen-of-spades)", "Summon a card numbered 5 or less from your discard pile. Limit 2."],
+                            ["King of Clubs", "[Flight of Dragons](/compendium/gear/elo-tcg-king-of-clubs)", "Discard every summoned creature numbered 6 or higher, yours too. Limit 2."],
+                            ["King of Diamonds", "[Zazzolite Aura](/compendium/gear/elo-tcg-king-of-diamonds)", "Shield: lay it sideways on a creature; the next time it would be discarded, remove this card instead. One per creature."],
+                            ["King of Hearts", "[Hero's Reversal](/compendium/gear/elo-tcg-king-of-hearts)", "Play when your opponent Activates a Face Card: it does nothing and leaves the game, unless they answer with their own Hero's Reversal (then play goes on and both Reversals leave the game). Limit 2."],
+                            ["King of Spades", "[Warlock's Wrath](/compendium/gear/elo-tcg-king-of-spades)", "Discard every summoned creature, yours too. Limit 2."],
+                        ],
+                    },
+                },
+                { h3: "Jokers: loot codes" },
+                { p: "A joker unlocks an item in Elflines Online. Roll `2d6` for which.", muted: true },
+                {
+                    table: {
+                        head: ["2d6", "Loot", "In the game", "As a single"],
+                        rows: [
+                            ["2", "[Super Repair Hammer](/compendium/gear/elo-tcg-loot-super-repair-hammer)", "Repairs are instant and cost half the gold.", "100eb (Premium)"],
+                            ["3", "[Tiny Tent](/compendium/gear/elo-tcg-loot-tiny-tent)", "One per player. Once per 24 hours, 1 minute to pitch (taking damage stops it): clears a small area of Miasma for 10 minutes. A cute tent in your colour.", "50eb (Costly)"],
+                            ["4", "[Duel Flag](/compendium/gear/elo-tcg-loot-duel-flag)", "Agreed duels outside the Miasma: the loser drops to 1 HP instead of dying, the winner heals fully.", "50eb (Costly)"],
+                            ["5", "[Weapon Glow Vial](/compendium/gear/elo-tcg-loot-weapon-glow-vial)", "One use: a weapon glows the colour you choose. Useless, coveted.", "50eb (Costly)"],
+                            ["6", "[Revive Sickness Cure](/compendium/gear/elo-tcg-loot-revive-sickness-cure)", "Ends Revive Sickness without paying 2,000gp.", "20eb (Everyday)"],
+                            ["7", "[500 gold](/compendium/gear/elo-tcg-loot-500-gold)", "500gp.", "5eb (Dirt Cheap)"],
+                            ["8", "[10 Sacred Herbs](/compendium/gear/elo-tcg-loot-10-sacred-herbs)", "Ten healing herbs.", "5eb (Dirt Cheap)"],
+                            ["9", "[Weapon Polish](/compendium/gear/elo-tcg-loot-weapon-polish)", "One use: a weapon becomes Excellent Quality.", "20eb (Everyday)"],
+                            ["10", "[Rank Up Elixir](/compendium/gear/elo-tcg-loot-rank-up-elixir)", "One use: your elf gains a Rank (not past 10).", "20eb (Everyday)"],
+                            ["11", "[Tiny Draglin](/compendium/gear/elo-tcg-loot-tiny-draglin)", "Cosmetic pet that follows and emotes; sad when you fight Draglins.", "50eb (Costly)"],
+                            ["12", "[Dungeonstone](/compendium/gear/elo-tcg-loot-dungeonstone)", "You and up to 6 others teleport to the entrance of a dungeon you've cleared: a full minute, the Elflines 1 theme playing loudly, cancelled if anyone involved takes damage.", "100eb (Premium)"],
+                        ],
+                        num: [0],
+                    },
+                },
+                { h3: "Facedowns and cheating" },
+                { p: "Intimidating an opponent gets you disqualified at a tournament, but street games often start with a [Facedown](/reference/general#social), and beating someone at the game counts as defeating them for shaking off a lost Facedown's effect." },
+                { p: "**Cheating** works for any street card game (poker too): `INT + Gamble + 1d10` (or the Skill given) against the DV below. Fail and your opponent and anyone watching see it. Once per game, after a cheat, a player or onlooker may oppose that roll with `Concentration`, `Gamble` or `Streetwise`; if they beat it, you're caught: thrown out of a tournament, violence on the street." },
+                {
+                    table: {
+                        head: ["DV", "Cheat"],
+                        rows: [
+                            ["13", "Secretly see an opponent's hand (onlookers can too; Stealth may replace Gamble)."],
+                            ["13", "Signal someone with a prepared code (onlookers can; spotting it can use Cryptography instead of Gamble)."],
+                            ["15", "Palm a card, or swap a card in your hand for a palmed one (Conceal/Reveal Object may replace Gamble)."],
+                            ["15", "Draw from the bottom instead of the top whenever you like this turn."],
+                            ["15", "Any other Easy cheat the GM allows."],
+                            ["17", "Stack the top or bottom eight cards while shuffling."],
+                            ["17", "Slide a card from your hand to the bottom of your deck and draw one."],
+                            ["17", "Any other Standard cheat the GM allows."],
+                            ["21", "Swap in a prepared deck (Conceal/Reveal Object may replace Gamble)."],
+                            ["24", "Any other Extreme cheat the GM allows."],
+                        ],
+                        num: [0],
+                    },
+                },
+            ],
+            source: "Interface RED vol. 3 \"Elflines Online: the TCG\" pp. 66–73",
         },
         {
             id: "stickball",
@@ -353,12 +526,13 @@ export const living: RefContent = {
                             blocks: [
                                 {
                                     list: [
-                                        "**Pick Up** (half a ROF2 Attack): lock a ball within 2 m/yds into your Stick or a free hand.",
-                                        "**Guarding** (half a ROF2 Attack, Stick in hand): contested `Athletics` against someone within 2 m/yds. Win and you shadow them (up to double your MOVE) till your next Turn, matching any Trick's DV to keep up. Guarded players take −2 to pass, steal or be passed to.",
-                                        "**Passing/Shooting** (half a ROF2 Attack): `Athletics` against a DV by distance (16 / 15 / 15 / 17 / 20 / 22 / 25 from 0–6 to 201–400 m/yds); by hand 24 m/yds at most. Miss and the GM drops it in that range band.",
+                                        "**Pick Up** (half a ROF2 Attack): lock a ball within 2 m/yds into your Stick or a free hand (a hand gets shocked: Bare hands, below).",
+                                        "**Guarding** (half a ROF2 Attack, Stick in hand): contested `Athletics` against someone within 2 m/yds. Win and you shadow them (up to double your MOVE) till your next Turn, matching any Trick's DV to keep up. Guarded players take −2 to pass, shoot, steal or be passed to.",
+                                        "**Passing/Shooting** (half a ROF2 Attack): `Athletics` against a DV by distance (16 / 15 / 15 / 17 / 20 / 22 / 25 from 0–6 to 201–400 m/yds); by hand 24 m/yds at most. A good pass is caught automatically (Stick or hand; a hand gets shocked as for Pick Up). Miss and the GM drops it in that range band.",
                                         "**Stealing** (an Action, Stick in hand): ROF1 Attack with any weapon vs the target's `Athletics`, within 2 m/yds. Win: take one of their balls. Or Grab it barehanded.",
                                     ],
                                 },
+                                { p: "Half a ROF2 Attack: do it plus one other half-ROF2 thing in the same Action (say, one Heavy Pistol shot).", muted: true },
                             ],
                         },
                         {
@@ -368,13 +542,157 @@ export const living: RefContent = {
                         },
                         {
                             title: "Challenges",
-                            blocks: [{ p: "Either side of a **Facedown** can call a match (the loser instead of Backing Down's −2). Violence before the match is cowardly. Losing, refusing or not showing: **−1 Reputation** each. The winner can escalate with a condition (no armour, home turf, 100eb, shaved heads…): −2 Reputation for losing that one. [Facedown](/reference/general#social)" }],
+                            blocks: [{ p: "Either side of a **Facedown** can call a match (the loser instead of Backing Down's −2). Violence before the match is cowardly. Losing, refusing or not showing: **−1 Reputation** for everyone on that team. The Facedown's winner may demand an escalated match instead (roll or pick below): **−2 Reputation** for losing that one. A match that gets interrupted (the NCPD turns up) can be rescheduled by either side, as often as it takes. [Facedown](/reference/general#social)" }],
+                        },
+                        {
+                            title: "Setting up",
+                            blocks: [{ p: "Ideally a neutral third party paints the three circles and the six starting Xs; otherwise the challenged team does. Obstacles stay where they are. Night games use glow paint and Laser Light jackets." }],
                         },
                     ],
                 },
-                { p: "Gear: Stickball Stick 100eb (Light Melee, can't conceal, no Criticals, can't drop anyone below 1 HP; +1d6 damage per ball it carries, max 3d6). Sanctioned Rubber Ammunition 10eb for 10.", muted: true },
+                {
+                    table: {
+                        head: ["1d10", "Escalation"],
+                        rows: [
+                            ["1", "No armour."],
+                            ["2", "On our home turf."],
+                            ["3", "In a restricted area."],
+                            ["4", "You get an extra player."],
+                            ["5", "100eb on it."],
+                            ["6", "We play with one hand cuffed behind our backs."],
+                            ["7", "Streamed on the Data Pool."],
+                            ["8", "Your best three against my best three."],
+                            ["9", "For something symbolic to your gang: the winner keeps it as a trophy."],
+                            ["10", "Losers shave their heads and bodies."],
+                        ],
+                        num: [0],
+                    },
+                },
+                { p: "Gear: **Stickball Stick** 100eb (Premium): Tech-Upgraded all-metal electromagnetic lacrosse stick; One-Handed Light Melee Weapon, can't be concealed, can't cause Critical Injuries, damage that would drop someone below 1 HP leaves them Unconscious at 1 HP; in a game +1d6 damage per ball it carries (max 3d6); can't take Poison or Biotoxin. **Stickball Sanctioned Rubber Ammunition** 10eb (Cheap) for 10 arrows, bullets or slugs: Tech-Upgraded Rubber ammo, no Critical Injuries, same Unconscious-at-1-HP rule. Popular kit: Microwavers, Acid Paintballs, Heavy Pistols with sanctioned rubber, Smoke Grenades, Stun Batons, Stun Guns, Sticks; armour is standard unless the match bans it.", muted: true },
             ],
             source: "Interface RED vol. 4 \"Stickball\" pp. 31–34",
+        },
+        {
+            id: "derby",
+            title: "Roller derby {pill|IR5} {pill|Hope Reborn}",
+            blocks: [
+                { p: "Rabbit roller derby: each squad's **rabbit** wears a sensor target on their back, and the other squad's jammers score by hitting it with a fist or a weapon. Night City's scene restarted in 2040; the **Night City Wonderland League** runs 12 squads (plus bar, gang, youth and Elfline teams outside it), season April to November, championship bout in December. High-level amateurs: low wages, squads live on sponsors, merch and on-site betting (Fixers run the books). No squad is single-gender. Played as combat, with the changes below." },
+                {
+                    cards: [
+                        {
+                            title: "The squad",
+                            blocks: [{ p: "Five players, all on skates (Roller Derby Skates or Skate Feet). **2 Jammers** (offence: tag the other rabbit), **2 Blockers** (protect your own), **1 Rabbit** (wears the target: each hit on it is a point). Blunt weapons only: bats, batons, Big Knucks. League rule: everyone wears Roller Derby Padding. No substitutes: lose a player and you play short." }],
+                        },
+                        {
+                            title: "Winning",
+                            tone: "ok",
+                            blocks: [{ p: "A **jam** is won at **10 points**, or when the other squad surrenders. A squad must surrender if it can't field a Rabbit and at least one Jammer, or racks up **9 penalties** in one jam. A **bout** is several jams back to back; most jams won takes it." }],
+                        },
+                        {
+                            title: "Flow of play",
+                            blocks: [{ p: "Line up at the start line: Rabbits in front, Blockers in the middle, Jammers at the back. First whistle: everyone skates **counter-clockwise**, no contact for **2 Rounds** (6 seconds). Second whistle: play. After any pause (a penalty, a player down) everyone lines up again and the no-contact start repeats." }],
+                        },
+                        {
+                            title: "Derby combat",
+                            blocks: [
+                                {
+                                    list: [
+                                        "Initiative is **MOVE + 1d10**, not REF.",
+                                        "No Run Action. Move up to your MOVE; the derby moves below change it.",
+                                        "0 HP: out of the game.",
+                                        "Up to **2 Critical Injuries** and you play on; a **third** and you're ejected.",
+                                        "Partial squares count as whole ones.",
+                                    ],
+                                },
+                            ],
+                        },
+                        {
+                            title: "Penalties",
+                            tone: "threat",
+                            blocks: [
+                                {
+                                    list: [
+                                        "**Illegal Maneuver**: a move your position can't use (Guard or Whip, say).",
+                                        "**Illegal Action**: contact between the whistles; aiming for the head or legs (no Aimed Shots there); attacking or Bumping a player your position can't; grabbing or grappling.",
+                                        "**Improper Movement**: more than 4 m/yds (2 squares) clockwise; leaving the track on purpose; stopped for more than 1 Round (prone or stopped, you must move 2 m/yds within a Round).",
+                                    ],
+                                },
+                                { p: "Play pauses; the offender sits in the box beside the start line for **4 Rounds** (12 s) after the next first whistle, then skates back in. **3 penalties in one jam**: ejected for that jam (later jams of the bout are fine)." },
+                            ],
+                        },
+                        {
+                            title: "Replacing players",
+                            blocks: [{ p: "Rabbit out (badly hurt, down, penalised, ejected): play pauses and a Blocker becomes the Rabbit (a Jammer if there's no Blocker). Jammer out: you may move a Blocker up. Blocker out: you may move a Jammer back; a squad can play with no Blockers. A penalised player comes back in the position of whoever replaced them. No Rabbit or no Jammer: surrender." }],
+                        },
+                    ],
+                },
+                {
+                    table: {
+                        head: ["Position", "May attack", "May Bump"],
+                        rows: [
+                            ["Jammer", "Opposing Blockers and the Rabbit (not Jammers)", "Anyone"],
+                            ["Blocker", "Opposing Jammers only", "Opposing Jammers and Blockers (not the Rabbit)"],
+                            ["Rabbit", "Opposing Jammers only", "Anyone"],
+                        ],
+                    },
+                },
+                { p: "Only Jammers score, and only by hitting the target on the Rabbit's back. Anything else on this table is a penalty.", muted: true },
+                {
+                    table: {
+                        head: ["Move", "Who", "Effect"],
+                        rows: [
+                            ["Bump", "Anyone", "An Action: opposed `Brawling` vs `Evasion` against someone adjacent. Win: no damage, push them 4 m/yds (2 squares) any way you like (not off the track or into an occupied square). If they roll a 1 on Evasion they also end prone."],
+                            ["Guard", "Blockers within 4 m/yds (2 squares) of their Rabbit", "A special Held Action that goes off when a Jammer attacks your Rabbit: first move next to the Jammer (even if you've moved this Round) and attack with any weapon. Hit: their whole Attack Action is cancelled, whatever its ROF; they take the damage and are pushed 2 m/yds (1 square) away from the Rabbit, your choice of direction."],
+                            ["Skate or Die", "Anyone", "Give up every other Action this Turn: `DV13 Athletics`. Success: MOVE +2 this Turn; failure: MOVE −2 (minimum 1)."],
+                            ["Whip", "Blockers and Jammers", "An Action, no Check: sling an adjacent willing squadmate up to 8 m/yds (4 squares) further, even if their Turn is over. Never a Rabbit: whip one and you're both penalised."],
+                        ],
+                    },
+                },
+                {
+                    cards: [
+                        {
+                            title: "More players",
+                            blocks: [{ p: "6 a side: add a **Switch**, who picks Jammer or Blocker at the start of each of their Turns and plays as it till their next. 7: a Switch and a second Rabbit, and a jam takes **15** points. 8: as 7 with no Switch but a third Blocker and a third Jammer. 9 or more: make your own changes." }],
+                        },
+                        {
+                            title: "Spicing it up",
+                            blocks: [{ p: "Obstacles rising and falling on the rink. Dodging, jumping or ducking one mid-move isn't an Action but needs a Skill Check and may slow you ([other forms of movement](/reference/general#turn), Core p. 169)." }],
+                        },
+                        {
+                            title: "Quick version",
+                            tone: "note",
+                            blocks: [{ p: "No time for a full jam: every skater makes an `Athletics` check; pair the squads' highest with highest, next with next. The squad winning more pairs wins." }],
+                        },
+                        {
+                            title: "No Trauma Team",
+                            tone: "threat",
+                            blocks: [{ p: "League rule: **Trauma Team contracts are suspended** during a match (an AV once crashed into an arena and opened fire on the other squad). Hosts keep a Medtech on standby." }],
+                        },
+                    ],
+                },
+                { p: "Gear: **Roller Derby Padding** (and helmet), SP7, 50eb (Costly) each for head or body, in team colours. **Roller Derby Skates**, 50eb (Costly): quad skates with a stopper, +4 m/yds when you Run; putting them on or off is an Action; options in a leg (cyber or meat) can't be used while you wear them; the GM may make leg or balance tasks in skates a Complex Task (−2), never during a jam. Betting: favourites might pay 1.5 : 1 and underdogs 3 : 1, 500eb top bet. Slang: an **intern** has skated under a year; a **hitbitch** takes a penalty on purpose to take someone down; **watersliding** is sending someone skidding hard along the track.", muted: true },
+                { h3: "Night City Wonderland League, 2045" },
+                {
+                    table: {
+                        head: ["Squad", "Colours", "Logo", "Who they are"],
+                        rows: [
+                            ["Aldecaldo Warriors", "Blue and yellow", "Blue lightning bolt, yellow outline", "All Nomads (not all Aldecaldos), lineup always changing. Rarely top of the table, famous for tailgate parties, often with a Night Market run by their sponsor, the Fixer Woodchipper."],
+                            ["Biotechnica Biohazards", "Neon green and black", "Laser warning symbol", "All Biotechnica staff, corp-sponsored. Train at McCartney Field Stadium but only play away. Rivals of the NCU Mortarboards."],
+                            ["Combat Zone Cannons", "Copper and red", "Bullet bursting out of an explosion", "Abandoned warehouse in the Old Combat Zone. Founded and funded by a part-time Solo's crew (he owns Jesse James' Kosher Deli); a young squad that keeps OCZ kids out of gangs."],
+                            ["Dockside Billhooks", "Black on ocean blue", "Sailor's billhook", "Upper Marina and Heywood Industrial dockworkers; track at the edge of a container yard. Sell homebrew booze, take a big cut of the betting, play notoriously rough on and off the track."],
+                            ["Executive Zone Unicorns", "Iridescent rainbow stripes", "Unicorn head", "Corp scions with every advantage, mediocre for lack of passion, disliked. Last season Lazarus troops attacked the visiting Skidz (3 dead); several squads now refuse to play on their track."],
+                            ["Industrial Zone Skidz", "Grey and black", "Tyre treads", "Recruited from a bike courier network run by the Fixer Fixie (on the drydocked D.V. Rambling Rose, Heywood Industrial). Fearless, cheerful, decide things together; a grudge against the Unicorns."],
+                            ["NCU Mortarboards", "Black and yellow", "Mortarboard cap", "NCU grad students and young professors: keener than they are good, and rules lawyers. NCU keeps their fans and the Biohazards' apart before bouts."],
+                            ["Pacifica Sea Shells", "Teal and sandy yellow", "Pointed spiral shell", "All Playland by the Sea staff; train like boot camp. Top three every season since 2040; current champions."],
+                            ["Rancho Coronado Roosters", "Orange and red", "Orange cock's comb rising from a white egg", "From Rancho Coronado's tent cities: aggressive scrappers. Fans paint their faces white with orange mohawks."],
+                            ["Trauma Team Tower Sirens", "Blue and white", "Dome light with blue flash lines", "Trauma Team staff, lineup set by shifts; play for fun. Opponents like them: medical care at their bouts is shared, so healing afterwards is cheaper."],
+                            ["Watson Whammers", "Red on black", "Baseball bat with speed lines", "A founding team, champions twice; league ambassadors who play friendlies against bar and youth teams. Garden Patch VIP prize draws, Adopt-a-Whammer subscriptions."],
+                            ["Woodland Park Muses", "Gold and white", "Stylised lyre", "Woodland Park (New Westbrook/North Heywood border). A squad and a poser gang (1980s big hair meets ancient Greece); parties at the Xanadu, their arena and nightclub."],
+                        ],
+                    },
+                },
+            ],
+            source: "Interface RED vol. 5 \"Chasing the Rabbit\" pp. 13–22; Tales of the RED: Hope Reborn pp. 80–81, 183–186 (reprint, with the Trauma Team rule and the quick version)",
         },
         {
             id: "comms",
@@ -400,11 +718,11 @@ export const living: RefContent = {
                         },
                         {
                             title: "The Data Pool",
-                            blocks: [{ p: "Each city's LAN, mostly built by Ziggurat; you need an account. Strictly, the CitiNet is the wires and the Data Pool what's on it. Night City's is the fastest in North America, and drops out often. {warn|Mission Kit} By the 2070s Netwatch runs the CitiNets and throttles them: the open Data Pool is gone, netsites are dry text and images. Calls and email inside Night City are free on your plan; outside costs a small fortune ([Night City now](#nightcity2070s))." }],
+                            blocks: [{ p: "Each city's LAN, mostly built by Ziggurat; you need an account. Strictly, the CitiNet is the wires and the Data Pool what's on it. Night City's is the fastest in North America, and drops out often. {warn|Mission Kit} By the 2070s Netwatch runs the CitiNets and throttles them: the open Data Pool is gone, netsites are dry text and images. Calls and email inside Night City are free on your plan; outside costs a small fortune ([Night City now](/reference/night-city#now))." }],
                         },
                         {
                             title: "911",
-                            blocks: [{ p: "An automated SAAI takes your SIN, location and emergency, then passes it on. Medical calls go to REO Meatwagon (Trauma Team clients call their own). Roughly 70% accurate, not Ziggurat's claimed 97%. {pill|NC2045} {warn|Mission Kit} Now: the privatised NCPD charges **5eb a minute** for a 911 call ([Night City now](#nightcity2070s))." }],
+                            blocks: [{ p: "An automated SAAI takes your SIN, location and emergency, then passes it on. Medical calls go to REO Meatwagon (Trauma Team clients call their own). Roughly 70% accurate, not Ziggurat's claimed 97%. {pill|NC2045} {warn|Mission Kit} Now: the privatised NCPD charges **5eb a minute** for a 911 call ([Night City now](/reference/night-city#now))." }],
                         },
                     ],
                 },
@@ -421,7 +739,7 @@ export const living: RefContent = {
                             ["94.4", "NCU Radio", "Local bands, experimental"],
                             ["96.1", "Fever Dream", "Reckoner sermons, melodic techno"],
                             ["98.6", "Shiv FM", "Pop-techno, live DJ parties"],
-                            ["100.3", "G3 Gun-Gal", "Anime soundtracks and talk"],
+                            ["100.0", "G3 Gun-Gal", "Anime soundtracks and talk"],
                             ["100.8", "WNS", "Corporate pop, WNS news"],
                             ["101.1", "Killzone", "Hard rock, rare singles, imports"],
                             ["101.9", "The Dirge", "Hip hop, Zoner speeches"],
@@ -455,13 +773,13 @@ export const living: RefContent = {
                             ["Asia Pop", "Bright, costume-like, youthful", "20–100eb"],
                             ["Urban Flash", "Flashy, technological, streetwear", "20–100eb"],
                             ["Businesswear", "Leadership, presence, authority", "50–500eb; jewellery 5,000eb"],
-                            ["High Fashion", "Exclusive, designer, couture", "500–5,000eb; jewellery 50,000eb"],
+                            ["High Fashion", "Exclusive, designer, couture", "500–5,000eb; jewellery 5,000eb (Luxury)"],
                         ],
                     },
                 },
                 { p: "Complete Package characters get an extra 800eb for Fashion and Fashionware at creation; what's unspent is lost.", muted: true },
             ],
-            source: "Core Rulebook pp. 105, 328, 356",
+            source: "Core Rulebook pp. 105, 328, 356; Core errata v1.25 (High Fashion jewellery)",
         },
         {
             id: "economy",
@@ -472,6 +790,7 @@ export const living: RefContent = {
                     table: {
                         head: ["Price category", "Market price"],
                         rows: [
+                            ["Dirt Cheap {pill|IR3}", "5eb"],
                             ["Cheap", "10eb"],
                             ["Everyday", "20eb"],
                             ["Costly", "50eb"],
@@ -512,13 +831,17 @@ export const living: RefContent = {
                             blocks: [{ p: "Day to day: Vendits, all-night bodegas, Oasis (Continental Brands) and Hundred Under Haven (Petrochem). Rich? You'll be invited to a Midnight Market. {pill|NC2045} {warn|Mission Kit} Now also chain stores (All Foods, Kiroshi outlets), dataterm orders with delivery, and the black markets of Kabuki and Dogtown." }],
                         },
                         {
+                            title: "Chops {pill|Everyday Items}",
+                            blocks: [{ p: "Credit chips: 1eb for the chip plus whatever's loaded (that you get back). **WORM** (write once, read many): preloaded at an Oasis or bodega; slot it as often as you like till it's empty, then bin it; sometimes passcode or biometric locked. **R/WM** (read/write many): rarer, from banks, a portable account you reload through an app like BangMe!; almost always locked. Cracking a locked Chop: `Electronics/Security Tech` against its encryption (a bodega WORM about DV13, a fancy Eurobank R/WM DV21+); then you can set your own passcode or biometric." }],
+                        },
+                        {
                             title: "Banks {pill|NC2045}",
                             blocks: [{ p: "Legal and posh: 1st Night City or EuroBank. Legal: small banks that lend under 50,000eb. Not legal: payday lenders and loan sharks." }],
                         },
                     ],
                 },
             ],
-            source: "Core Rulebook pp. 333–338, 381, 385; FAQ v1.3 pp. 6–7; Night City 2045 pp. 23–25; Black Chrome pp. 125–129; Edgerunners Mission Kit p. 26",
+            source: "Core Rulebook pp. 333–338, 381, 385; FAQ v1.3 pp. 6–7; Night City 2045 pp. 23–25; Black Chrome pp. 125–129; Edgerunners Mission Kit p. 26; Interface RED vol. 3 p. 67 (Dirt Cheap); Everyday Items DLC p. 3 (Chops)",
         },
         {
             id: "shopping",
@@ -592,7 +915,7 @@ export const living: RefContent = {
                         num: [0, 1, 2],
                     },
                 },
-                { p: "What happened that week is on the role pages: [Rockerboy](/reference/rockerboy#gigs), [Tech](/reference/tech#hustle), [Medtech](/reference/medtech#money), [Media](/reference/media#hustle), [Exec](/reference/exec#hustle), [Fixer](/reference/fixer#hustle).", muted: true },
+                { p: "What happened that week is on the role pages: [Rockerboy](/reference/rockerboy#gigs), [Solo](/reference/solo#hustle), [Netrunner](/reference/netrunner#hustle), [Tech](/reference/tech#hustle), [Medtech](/reference/medtech#money), [Media](/reference/media#hustle), [Lawman](/reference/lawman#hustle), [Exec](/reference/exec#hustle), [Fixer](/reference/fixer#hustle), [Nomad](/reference/nomad#hustle).", muted: true },
             ],
             source: "Core Rulebook pp. 381–385",
         },
@@ -660,323 +983,31 @@ export const living: RefContent = {
                         ],
                     },
                 },
-                { p: "After character creation, pick the 5 things you care about most from the Core Rulebook's quiz (p. 409): the playstyle with the most is your primary, the next your secondary.", muted: true },
+                { h3: "What kind of player are you?" },
+                { p: "After character creation, pick the **5** things below you care about most when you play. The column with the most picks is your primary playstyle, the next your secondary." },
+                {
+                    table: {
+                        head: ["Warrior", "Explorer", "Socializer", "Roleplayer"],
+                        rows: [
+                            ["Defeat an enemy in battle", "Find a new place on the map", "Reminisce about a favourite game moment", "Have a picture of your Character"],
+                            ["Gain a powerful tool or weapon", "Meet someone new in the world", "Tell other people about the games you're in", "Write up your Character's background"],
+                            ["Prove your Skill in battle", "Solve a difficult puzzle", "Contribute to the group's success", "Create an extended family around your Character"],
+                            ["The thrill of the hunt", "Learn about the world and its lore", "Team up to beat a challenge", "Know their pets, favourite things, friends and enemies"],
+                            ["Make the most powerful Character or tool", "Establish a place or alliance", "Make friends outside the game", "Act out your Character's accent and mannerisms"],
+                            ["Establish a stronghold", "Contribute to the history of the world", "Be part of the group", ""],
+                            ["Have a nemesis to beat", "", "", ""],
+                        ],
+                    },
+                },
+                { p: "The book's layout splits the boxes oddly; \"Establish a stronghold\" and \"Have a nemesis to beat\" sit in the Warrior box.", muted: true },
             ],
-            source: "Core Rulebook pp. 143, 408–411",
-        },
-        {
-            id: "nightcity2070s",
-            title: "Night City in the 2070s {warn|Mission Kit}",
-            blocks: [
-                { callout: "**The campaign is set in the 2070s.** This is Night City as it is now. The Night City 2045 sections below are background: use them where the Mission Kit is silent (prices, papers, licences, travel times, the courts), and this section wherever they disagree." },
-                { p: "After the Unification War NUSA troops reached the outskirts in 2070; councilman Lucius Rhyne called in Arasaka, whose supercarrier in Coronado Bay sent them home. Under the **Arvin Accord** Night City is an **international free city**, part of neither North California nor the NUSA. **Mayor Lucius Rhyne** runs it, Arasaka dominates its politics and is its largest employer, and the megacorps bought their seats on the City Council. The Mission Kit sets lore, not prices: the costs elsewhere on this page still apply unless noted." },
-                {
-                    table: {
-                        head: ["District", "Subdistrict", "What it's like", "Worth knowing"],
-                        rows: [
-                            ["City Center", "Corporate Plaza", "Megacorp regional HQs (Arasaka, Biotechnica, Kang Tao, Militech, Petrochem). Few places are more secure: NCPD and Corp guards everywhere.", "The View: luxury mall. Arasaka Memorial under Arasaka Tower."],
-                            ["City Center", "Downtown", "Two worlds: gleaming avenues, dark alleys where rich and poor mix.", "Electric Orgasm: unlisted bar where edgerunners plan gigs. 7th Hell club. Jinguji clothing. N54 and Night Corp HQs."],
-                            ["Heywood", "The Glen", "Seat of city government; tidy round Reconciliation Park, shabby at the edges. NCPD protects the government first.", "City Hall. El Coyote Cojo (Valentinos bar). Embers (exec club). Time Machine music store."],
-                            ["Heywood", "Vista del Rey", "Heywood's poorest, Valentinos turf, gangs nibbling at the edges.", "Delamain HQ (the AI-run cab company). Mercado Sonora market by Megabuilding H5."],
-                            ["Heywood", "Wellsprings", "Safe middle-class housing by the City Center; old and shabby further out.", "Bulwark shopping centre. The defunct water treatment plant is a quiet meeting spot."],
-                            ["Pacifica", "Coastview and West Wind", "**Combat zone.** The half-built resort the city abandoned; the Council cut water, power and CitiNet. The Voodoo Boys run it as a de facto government.", "Batty's Hotel: Voodoo Boys base with a local market. Grand Imperial Mall (unfinished). Pacifica Serenity Bible Church (Haitian community)."],
-                            ["Pacifica", "Dogtown", "**Combat zone** held by Colonel Kurt Hansen's BARGHEST militia. The black-market heart of the West Coast: anything, if you'll pay.", "EBM Petrochem Stadium: the black market, powered by a crashed aerozep's fission engine. Black Sapphire tower and its elite club. Heavy Hearts."],
-                            ["Santo Domingo", "Arroyo", "Automated factories under constant retooling; tight Corp security.", "Dewdrop Inn: low-rent motel to lie low, unless 6th Street is after you. Night City Prison. Red Dirt bar."],
-                            ["Santo Domingo", "Rancho Coronado", "Corp-built suburb for Arroyo's workers, slowly crumbling.", "A real public high school. Psychiatric Health centre (cyberpsychosis). Tripple Xtreme gym and fight pit (Animals)."],
-                            ["Watson", "Arasaka Waterfront", "Arasaka's main western port, locked down. Not Arasaka, not getting in.", "Konpeki Plaza: the city's most exclusive hotel."],
-                            ["Watson", "Kabuki", "Chinese-diaspora bazaar almost as illicit as Dogtown: buy anything but safety.", "Kabuki Roundabout stalls (brands cheap). Ho-Oh (Tyger Claws casino). Lizzie's Bar (Mox BD club). No-Tell Motel (automated)."],
-                            ["Watson", "Little China", "The first megabuildings; condos beside brothels and gambling dens.", "**The Afterlife**: Rogue's edgerunner bar, prove yourself to get in. Night City Medical Center (Trauma Team). Urmland Street: clothes, flashy cyberware. Tom's Diner. Riot."],
-                            ["Watson", "Northside Industrial", "Dead Co-Prosperity Sphere factories, now gang hideouts and warehouses.", "Maelstrom's All Foods factory. Totentanz (any gang welcome under Maelstrom's rules)."],
-                            ["Westbrook", "Charter Hill", "Clean, safe and lower-upper class: proof you've climbed out.", "Kiroshi campus. Dynalar HQ. Red Queen's Race (invite-only BD club)."],
-                            ["Westbrook", "Japantown", "Entertainment hub; the Tyger Claws take a cut of every eddie.", "Cherry Blossom market (goods found nowhere else). Jig-Jig Street. Clouds. Dark Matter."],
-                            ["Westbrook", "North Oak", "Estates of the super-rich, private security that shoots first. No invite, no entry.", "Columbarium. Chram Denya Jinja shrine. North Oak Casino and Country Club (AV only)."],
-                        ],
-                    },
-                },
-                {
-                    cards: [
-                        {
-                            title: "Getting stuff",
-                            blocks: [{ p: "With the eddies, just buy it: chain stores (All Foods, a Kiroshi outlet), or remote order from a dataterm if you'll pay delivery. Scarce or illegal? A Fixer, or the black markets of **Kabuki** or **Dogtown**. Beyond your reach, the manufacturer sells at double ([Fixer](/reference/fixer#sourcing))." }],
-                        },
-                        {
-                            title: "Getting around",
-                            blocks: [{ p: "Walking is still the commonest way. **NCART** is cheap and reliable; Night Corp bought it in 2068 after poison-gas attacks on the subway. Driving through your Personal Link is possible but the NCPD frowns on it. Taxis: **Combat Cab** or **Delamain** (run by an AI). AVs are for the rich. The Mission Kit gives no fares or times: use the 2045 ones in [Night City 2045](#nightcity)." }],
-                        },
-                        {
-                            title: "Staying in touch",
-                            blocks: [{ p: "Your Neuroport has a holophone: calls with a reconstructed face in your HUD, and texts. Handheld holophones serve as second lines or burners. Calls and email **inside Night City are free** on your plan; outside goes by satellite and costs a small fortune (Netwatch probably reads your mail). Public dataterms charge by the minute. Letters need a private courier: a few eddies for a street kid, a few hundred for an armed, reputable one." }],
-                        },
-                        {
-                            title: "News and fun",
-                            blocks: [{ p: "N54 and WNS own broadcast and cable and sell packaged news to almost everyone else. Netwatch throttles the CitiNets, so netsites are dry text. At least 14 radio stations (Morro Rock Radio, 107.3), pirate stations, clubs, casinos and BDs (90% porn). XBDs are illegal black-market braindances with limiters off." }],
-                        },
-                        {
-                            title: "The NCPD",
-                            tone: "threat",
-                            blocks: [{ p: "Privatised under a non-cop CEO: half the force fired, patrols cut, tickets over solving crimes. **911 costs 5eb a minute**, and investigations run on \"donations\". Still armed like a small army, and **MaxTac** (anti-cyberpsycho) now answers calls well outside its brief." }],
-                        },
-                        {
-                            title: "REO Meatwagon",
-                            tone: "threat",
-                            blocks: [{ p: "The city's cut-rate ambulance contractor for everyone Trauma Team won't touch: old ambulances, half the patients dead before the hospital, rumoured links to scavs." }],
-                        },
-                    ],
-                },
-                { p: "What changed since 2045: the city is no longer a free port inside the Free State of NorCal; 911 is no longer a free automated service; the NCPD went private; districts moved or were renamed (today's Heywood stands on the old South Night City, the nuked Corporate Center is now the Corporate Plaza, Pacifica's resort became two combat zones, the old Executive Zone and New Westbrook became Westbrook). The 2045 districts and their Security and Utility Codes are in [Districts and codes, 2045](#districts).", muted: true },
-            ],
-            source: "Edgerunners Mission Kit, Edgerunner's Handbook pp. 15–23 (Night City, the districts, Pacifica), p. 28 (NCPD, REO Meatwagon), pp. 29–32 (Everyday Life)",
-        },
-        {
-            id: "nightcity",
-            title: "Night City 2045 {pill|NC2045}",
-            blocks: [
-                { p: "**2045 background**: still useful where the Mission Kit is silent. Where they disagree, the 2070s is how it is now: [Night City now](#nightcity2070s).", muted: true },
-                { p: "About three million people, no real census. A third live month to month in two metres of rented space. In 2045, an independent free port at the south end of the Free State of Northern California, part of the Pacifica Confederation: looser corporate law, **no income tax** (the city lives on licences, property taxes, corporate contributions and fees). Four regions: the Island, Northside, the Mainland and Southside. {warn|Mission Kit} Now an international free city under the Arvin Accord, part of neither NorCal nor the NUSA, with a different district map: [Night City now](#nightcity2070s)." },
-                { h3: "Papers" },
-                {
-                    table: {
-                        head: ["Thing", "Cost", "How"],
-                        rows: [
-                            ["SIN (citizenship)", "100eb", "At City Hall with a pre-4th Corp War SIN card or a notarized letter from a NorCal citizen; biometrics recorded. Needed for a legal job, licences, registering property, guns or vehicles, voting, suing, legal contracts. Anyone arraigned without one gets one on their bill."],
-                            ["CIN", "—", "Corporate ID with your employment record. If the Corp sits on the City Council it works as a SIN in NorCal."],
-                            ["Nomad Temporary ID", "—", "AllNations Construction, Aldecaldo Camp: name and fingerprint, wiped after a month. Comes with diplomatic plates; hand both back when you leave."],
-                            ["ID Scanner", "500eb + 100eb a year", "From City Hall when in stock; useless without the NorCal Identity Database subscription."],
-                            ["Driver's / small boat licence", "100eb", "DMV, with a SIN, age 16+. No test. Other Pacifica Confederation licences count."],
-                            ["Temporary licence (foreigner)", "50eb", "One month, with a passport: consulate, DMV or some hotel desks."],
-                            ["Pilot's licence (air or large boat)", "500eb", "DMV, with a SIN, after a `DV17 Pilot Air Vehicle` or `Pilot Sea Vehicle` practical exam."],
-                            ["Plates: land vehicle or small boat", "100eb", "Register within 30 days of buying. Visitors' one-month tag: 50eb."],
-                            ["Plates: air vehicle or large boat", "500eb", "As above. Visitors' one-month tag: 100eb."],
-                        ],
-                    },
-                },
-                { h3: "Getting here" },
-                {
-                    table: {
-                        head: ["Way", "Cost", "Notes"],
-                        rows: [
-                            ["Nomad caravan", "100–500eb", "From the Aldecaldo and Jodes camps several times a week. 100eb with your own vehicle and supplies, 500eb if they feed and carry you. Cheaper if you work."],
-                            ["Jackson Plains Regional Airport", "500eb / 1,000eb", "Economy / first class to LA, Portland, Seattle, Vancouver. Charters, orbital included, from 5,000eb."],
-                            ["Sky Queen aerozeps", "100eb / 500eb per stop", "Steerage / first class. Milwaukee (to Washington D.C.) and Omaha (Vancouver to Mexico City), monthly, about 30 days round trip."],
-                            ["Snake Nation trains", "20eb / 50eb per stop", "Bench / sleeper. About four days end to end."],
-                            ["Thelas ferry", "20eb / 50eb per stop", "Cot / cabin, Anchorage to Acapulco, about 10 days. Across the Pacific: a berth, about 500eb."],
-                            ["Driving", "—", "Highway 101 and Interstate 9. NorCal Marshals patrol, but Raffen Shiv and bandits still hit them."],
-                        ],
-                    },
-                },
-                { h3: "Getting around" },
-                {
-                    table: {
-                        head: ["Travel time per district", "Security Code 6+", "4–5", "3 or lower"],
-                        rows: [
-                            ["Driving", "15 min", "20 min", "30 min"],
-                            ["AV or gyro", "8 min", "10 min", "15 min"],
-                            ["Walking", "45 min", "60 min", "90 min"],
-                            ["NCART", "20 min", "30 min", "40 min"],
-                            ["Corporate monorail", "10 min", "10 min", "10 min"],
-                        ],
-                        num: [1, 2, 3],
-                    },
-                },
-                { p: "AV and gyro: half the driving time, rounded up. Walking: triple it.", muted: true },
-                {
-                    cards: [
-                        {
-                            title: "NCART",
-                            blocks: [{ p: "Subway and buses, rerouted daily by floods (get the app). **1eb a stop** or **20eb a month**; a Lifestyle of Kibble or better includes a free monthly pass. Some cars seal and fill with sleep gas when a gunshot is detected or the driver hits the panic button. (Core: lev trains 1eb per station.) {warn|Mission Kit} Now owned by Night Corp (since 2068, after poison-gas attacks on the subway), cheap and reliable; the fares above still stand." }],
-                        },
-                        {
-                            title: "Corporate monorail",
-                            blocks: [{ p: "Exec Zone to certain Corp HQs, for well-paid employees (Exec Rank 4+). CIN and biometrics; Lazarus guards it. Can't be bought." }],
-                        },
-                        {
-                            title: "Checkpoints",
-                            blocks: [{ p: "At district borders. Official ones pass legal traffic in minutes (a few eb speeds it up). Gang ones, mostly in combat zones: **10–20eb per wheel**." }],
-                        },
-                        {
-                            title: "Parking",
-                            blocks: [{ p: "Kerbside in Security Code 6+ districts: 5eb an hour. Often free elsewhere, at your risk. Lot or garage: 10eb an hour, 50eb a day. AV pad: 20eb an hour, 100eb a day." }],
-                        },
-                        {
-                            title: "Towed",
-                            tone: "threat",
-                            blocks: [{ p: "Impound behind the Hall of Justice: fines plus **500eb** to get it back (the book labels it Premium). Not paid in 48 hours: the NCPD strips or sells it." }],
-                        },
-                    ],
-                },
-                {
-                    table: {
-                        head: ["Taxi", "Where", "Arrives in", "Cost"],
-                        rows: [
-                            ["Combat Cab and Delamain {warn|Mission Kit}", "The taxis the Mission Kit names; Delamain is run by an AI (HQ in Vista del Rey)", "—", "No fares given: use the 2045 fares below (Combat Cabb's for Combat Cab)"],
-                            ["Red Cab", "Security Code 6+ districts only; ground and AV", "5 min", "5eb per district (min 10eb); by air 20eb per district (min 50eb); airport 50eb"],
-                            ["Combat Cabb", "Anywhere in the city, combat zones too, and 10 miles out; armed and armoured", "10 min", "20eb per district; 100eb outside the city"],
-                            ["Aerocab", "AV only, landing pads in Security Code 5+ districts", "5 min", "50eb per district (min 100eb); airport 100eb"],
-                            ["Tyger Cab", "Kabuki, Watson, Old Japantown (Tyger Claws)", "10 min", "10eb per district; Kabuki–New Westbrook shuttle 20eb"],
-                            ["Pedicab", "Within one district", "20 min (or flag one)", "20eb a trip"],
-                            ["Water taxi", "Del Coronado Bay, Morro Canal, San Morro Bay", "10 min", "20eb a trip"],
-                        ],
-                    },
-                },
-                { h3: "Services" },
-                {
-                    list: [
-                        "**Medical**: the rich at Trauma Team Tower, Kosmos or City Medical; with money, Crisis Medical or Hiroto Miyamoto Memorial; everyone else, a ripperdoc. {warn|Mission Kit} Now: Trauma Team's Night City Medical Center in Little China, REO Meatwagon for everyone else ([Night City now](#nightcity2070s)).",
-                        "**Utilities**: blackouts are common; water and sewer always under repair. Rubbish collection daily in the Exec Zone, weekly in places like Charter Hill, Kabuki and Little Europe, monthly in the better combat zones, otherwise haul it yourself.",
-                        "**Schools**: public ones only in the NorCal Military Base, Old Combat Zone, Reclamation Zone and Santo Domingo; elsewhere private academies or braindance home learning. Night City University and Watson Community College (Megabuilding H10).",
-                    ],
-                },
-            ],
-            source: "Night City 2045 pp. 14–26; Core Rulebook p. 325",
-        },
-        {
-            id: "law",
-            title: "The law, 2045 {pill|NC2045}",
-            blocks: [
-                { p: "**2045 background**: still useful where the Mission Kit is silent. Where they disagree, the 2070s is how it is now: [Night City now](#nightcity2070s).", muted: true },
-                {
-                    cards: [
-                        {
-                            title: "Cops",
-                            blocks: [{ p: "The NCPD can go almost anywhere; City Managers also deputize private firms. Private cops can hold you **5 days** before handing you over, and many take a 'fine' instead. The NorCal Military Base is COG Military Police territory under military law. {warn|Mission Kit} Now the NCPD is private: half the force fired, tickets before solving crimes, investigations paid by donations, and MaxTac answering calls outside its brief ([Night City now](#nightcity2070s))." }],
-                        },
-                        {
-                            title: "Weapons",
-                            blocks: [{ p: "Only citizens may carry (visitors with credentials who check in with the NCPD get leeway). Non-automatic handguns, rifles and shotguns: no licence, no registration. **Automatic weapons, sniper rifles, heavy weapons**: licence 500eb a year plus 100eb registration each. **Grenades and explosives**: demolitions licence, 1,000eb a year. Melee weapons: no laws. Businesses can refuse you." }],
-                        },
-                        {
-                            title: "Drugs and XBDs",
-                            blocks: [{ p: "Most drugs are legal. Not combat drugs: Berserker, Black Lace, Prime Time, anything that causes Humanity Loss. XBDs (limiters lowered or removed) are illegal. Selling drugs, BDs, sex or gambling needs a city licence. Drinking and drug age: 19." }],
-                        },
-                        {
-                            title: "Court",
-                            blocks: [
-                                {
-                                    steps: [
-                                        "Arrested; no rights read. Fee-only crimes just get a court date.",
-                                        "Arraignment 3–5 days later. Bail, if any, is high and due then.",
-                                        "Trial about a month later before **The Judge** (an AI, Netrunner 10): one hour to three days. No public defenders, no insanity plea, guilty until proven innocent, no appeal.",
-                                        "Sentence: fine, labour in the Hall of Justice (with a brain bomb), state prison (braindance up to 12 hours a day), exile (cortex bomb), or execution within 48 hours.",
-                                    ],
-                                },
-                            ],
-                        },
-                        {
-                            title: "Paying it off in lashes",
-                            tone: "threat",
-                            blocks: [{ p: "Public electro-whipping outside the Hall of Justice: each lash does **3d6 Melee damage** and takes **25eb** off your fine. Linear frame? They may use the heavy whip: **6d6**." }],
-                        },
-                        {
-                            title: "Running",
-                            tone: "threat",
-                            blocks: [{ p: "Trial in absentia always ends in a death sentence, carried out by the City Executioner, who hunts people for a living." }],
-                        },
-                    ],
-                },
-                {
-                    table: {
-                        head: ["Crime", "Usual sentence"],
-                        rows: [
-                            ["Accessing the Old NET", "1 year labour"],
-                            ["Arson", "Execution"],
-                            ["Assault", "5 years labour or 10 years prison"],
-                            ["Burglary/Robbery (under 500eb)", "500eb fine or 1 year labour"],
-                            ["Burglary/Robbery (over 500eb)", "5 years prison"],
-                            ["Counterfeiting", "Execution"],
-                            ["Defiling or dumping a corpse", "100eb fine or 6 months labour"],
-                            ["Disturbing the peace", "100eb fine"],
-                            ["Espionage", "Remanded to state custody"],
-                            ["Extortion", "5 years prison"],
-                            ["Fraud/Embezzlement (corporate)", "Handed to the corporation"],
-                            ["Fraud/Embezzlement (other)", "1 year labour"],
-                            ["Grand Theft Auto", "5–10 years prison"],
-                            ["Intellectual property infringement", "1–5 years labour"],
-                            ["Kidnapping", "5–10 years prison"],
-                            ["Manslaughter", "1–5 years labour"],
-                            ["Murder", "Execution"],
-                            ["Obstruction of justice", "100eb fine or 6 months labour"],
-                            ["Possessing an illegal weapon", "1 year labour"],
-                            ["Possessing stolen goods", "100eb fine per item"],
-                            ["Rape", "Execution"],
-                            ["Rioting", "1 year labour"],
-                            ["Selling without a licence", "500eb fine or 1 year labour"],
-                            ["Smuggling", "1 year prison"],
-                            ["Terrorism", "Execution"],
-                            ["Traffic offences", "100eb, then 500eb, then 6 months labour"],
-                            ["Trafficking (XBDs, illegal drugs or weapons)", "5 years labour or 10 years prison"],
-                            ["Trespassing", "1 year labour"],
-                            ["Vandalism", "500eb fine or 1 year labour"],
-                        ],
-                    },
-                },
-                { p: "The Judge often adds years, lashes or fines when the victim was an 'important member of society'. The Core Rulebook's general law (pp. 316–321) says full-auto weapons are banned outright; in Night City, use the licences above.", muted: true },
-            ],
-            source: "Night City 2045 pp. 21–23; Core Rulebook pp. 316–321",
-        },
-        {
-            id: "districts",
-            title: "Districts and codes, 2045 {pill|NC2045}",
-            blocks: [
-                { p: "**2045 background.** Today's district map is in [Night City now](#nightcity2070s); rows the Mission Kit changes say so. The Security and Utility Code mechanics still work as GM tools on the 2070s map.", muted: true },
-                {
-                    cards: [
-                        {
-                            title: "Security Code",
-                            blocks: [{ p: "Written `Security Code #: Faction, Intensity`. When something happens, the GM rolls `1d10`: **under the number**, security responds. Response time if needed: `1d6` minutes (quick) or `1d10` (slow). Locations can have their own code. Guidelines for the GM, not rules." }],
-                        },
-                        {
-                            title: "Intensity",
-                            blocks: [{ p: "**Light**: Mooks, the odd Lieutenant; count the crew as 1–2 smaller for combat difficulty. **Medium**: Mooks and Lieutenants, sometimes a Miniboss. **Heavy**: anything; count the crew as at least 1 bigger. **Hardened**: per the free Hardened NPC rules." }],
-                        },
-                        {
-                            title: "Utility Code",
-                            blocks: [{ p: "Roll `1d10` for power, water or CitiNet: **under the number**, it's down right now. Higher is worse. For flavour or an extra complication." }],
-                        },
-                    ],
-                },
-                {
-                    table: {
-                        head: ["District", "Region", "Security Code", "Utility", "Core Threat Rating", "What it is"],
-                        rows: [
-                            ["Little Europe", "Island", "7: NCPD, Hardened Medium", "3", "Corporate/Moderate", "Old brick next to corporate towers; the spaceport site across the water, the Hot Zone to the east."],
-                            ["Upper Marina", "Island", "7: NCPD, Hardened Medium", "2", "Corporate/Moderate", "Rebuilt marina: new business, sport (McCartney Field), Ziggurat's HQ. Cops with a lighter touch."],
-                            ["Downtown", "Island", "8: Whitewater, Hardened Light", "3", "—", "Cut out of Little Europe by the Chamber of Commerce in 2042; old businesses giving way to towers. {warn|Mission Kit} 2070s: Downtown, in the City Center beside the Corporate Plaza."],
-                            ["The Hot Zone", "Island", "2: NCPD, Hardened Heavy", "10", "Combat", "The nuked old Corporate Center. Still somewhat radioactive; no chrome, no neon, no CitiNet; gangs and scavengers. {warn|Mission Kit} 2070s: rebuilt as the Corporate Plaza, megacorp HQs and the tightest security in town."],
-                            ["Little China", "Island", "5: Gold Dragons, Hardened Light", "6", "Combat", "Sprawling Chinatown holding off the Combat Zone gangs; David Ling Po's district. {warn|Mission Kit} 2070s: its people moved north; Little China is now in Watson (the Afterlife), the old site is Vista del Rey."],
-                            ["University District", "Island", "6: NCU Security, Hardened Light", "5", "Corporate/Moderate", "Night City University, a walled fortress on the edge of the combat zones."],
-                            ["The Glen", "Island", "8: NCPD, Hardened Medium", "3", "Corporate/Moderate", "Government district: City Hall, the Hall of Justice. Safest in central Night City. {warn|Mission Kit} 2070s: still the seat of government, now part of Heywood."],
-                            ["Old Japantown", "Island", "5: Kimen-Gumi, Hardened Light", "7", "Combat", "Emptied Japanese quarter, now gangs; Sanroo bought the local government. {warn|Mission Kit} 2070s: its people moved north to Kabuki, then to Japantown in Westbrook."],
-                            ["South Night City", "Island", "5: Scythe Security, Medium", "6", "Combat", "Industrial sprawl; abandoned warehouses turned gang HQs. {warn|Mission Kit} 2070s: cleaned up by Reclaimers, taken over by North Heywood's people and renamed Heywood."],
-                            ["Port of Night City", "Island", "7: Thelas Marines, Heavy", "4", "—", "The harbour, run by Thelas sea nomads; split from South Night City in 2036."],
-                            ["Reclamation Zone", "Island", "8: Los Perros Guardianes, Hardened Light", "5", "—", "The Dorado nomad clan's since 2039; they run NCART."],
-                            ["Old Combat Zone", "Island", "3: ERI, Hardened Medium", "8", "Combat", "The original Combat Zone; the San Morro Industrial Zone, wrecked in the war."],
-                            ["NorCal Military Base", "Northside", "10: COG MPs, Hardened Medium", "2", "Corporate/Moderate", "Fortified base north of the city, mostly Militech troops. City law stops at the gate."],
-                            ["Watson Development", "Northside", "7: NCPD, Hardened Medium", "3", "Corporate/Moderate", "Megabuildings for the displaced (H10 first); NCCS-backed; elected a radical manager after the 2044 strike. {warn|Mission Kit} 2070s: one of the poorest districts (Kabuki, Little China, Northside Industrial, Arasaka Waterfront)."],
-                            ["Kabuki", "Northside", "8: Kimen-Gumi, Hardened Light", "2", "—", "Japantown's people rehoused by Shinobu Nakagawa and the NCCS; Tyger Claws turf. {warn|Mission Kit} 2070s: the Japanese residents left; a Chinese-diaspora bazaar almost as illicit as Dogtown."],
-                            ["New Westbrook", "Mainland", "6: NCPD, Hardened Light", "6", "Moderate/Combat", "The old Executive Zone turned refugee sprawl: tent cities, cubes, containers under corporate screens. {warn|Mission Kit} 2070s: cleared by mercenaries and gentrified into Westbrook, where the rich live."],
-                            ["Charter Hill", "Mainland", "9: Militech, Hardened Medium", "3", "—", "Split from New Westbrook in 2037; run for its property owners. {warn|Mission Kit} 2070s: part of Westbrook, home of the lower-upper class."],
-                            ["Executive Zone", "Mainland", "10: Lazarus, Hardened Heavy", "2", "Executive", "Gated Corp-elite community (Beaverville) ruled by a Home Owners Association. {warn|Mission Kit} 2070s: absorbed into Westbrook; the super-rich live in North Oak."],
-                            ["Heywood Docks", "Mainland", "6: SK Securities, Hardened Light", "4", "—", "Docks built by the Skiv Family with Arroyo Concern money; SK Securities bought the seat in 2040."],
-                            ["North Heywood", "Mainland", "6: 6th Street, Hardened Light", "5", "Moderate/Combat", "Heywood's better-off north (split 2038); 6th Street deputized. {warn|Mission Kit} 2070s: its people moved into the old South Night City and took the name Heywood with them."],
-                            ["Heywood Industrial Zone", "Mainland", "8: NCPD, Hardened Medium", "3", "Moderate/Combat", "The biggest industrial zone: the Arroyo Concern's regional hub (Militech, Petrochem, Raven, SovOil, Trauma Team)."],
-                            ["Santo Domingo", "Mainland", "7: Aldecaldo Peacekeepers", "6", "Moderate/Combat", "Heywood's poorer south; nomad-backed managers until last year. {warn|Mission Kit} 2070s: a factory district (Arroyo, Rancho Coronado); the nomads and refugees are gone."],
-                            ["Pacifica Playground", "Southside", "8: Militech, Hardened Light", "2", "Corporate/Moderate", "Corporate-sponsored district around Playland by the Sea, under heavy development. {warn|Mission Kit} 2070s: the resort collapsed in the Unification War; Pacifica is now the Coastview/West Wind and Dogtown combat zones."],
-                            ["Rancho Coronado", "Southside", "2: NCPD, Hardened Heavy", "9", "Moderate/Combat", "Old Beaverville housing overrun by tent cities; no City Manager. {warn|Mission Kit} 2070s: a Corp-built suburb for Arroyo's factory workers, slowly crumbling."],
-                            ["The Outskirts", "Outside", "5: Sheriff, Hardened Light", "Varies", "Outskirts", "San Luis Obispo County land nobody governs; enclaves, farms, wind turbines."],
-                            ["Playland by the Sea", "Outside", "6: Protective Lighting, Medium", "2", "—", "The amusement park; not a district."],
-                        ],
-                        num: [3],
-                    },
-                },
-                { p: "Core Threat Ratings come from the Core Rulebook's 2045 zones, which predate some districts (marked —). Housing availability goes by Threat Rating. Heywood in the Core became North Heywood and Santo Domingo. Night City 2045 gives Santo Domingo no intensity.", muted: true },
-            ],
-            source: "Night City 2045 pp. 5–7 (codes), 12–14 (districts); Core Rulebook pp. 295–299",
+            source: "Core Rulebook pp. 143, 408–411 (playstyle quiz p. 409)",
         },
         {
             id: "weather",
             title: "Weather {pill|IR2}",
             blocks: [
-                { p: "Optional. Roll `1d6` twice on the month's table: temperature, then conditions. **Strange** sends you to the Strange Weather table." },
+                { p: "Optional. Roll `1d6` twice on the month's table: temperature, then conditions. **Strange** sends you to the Strange Weather table. When a Strange Weather event ends, or even while it lasts, the GM may roll again for the current conditions (Overcast during Flooding, sleet in a Cold Snap). Want less randomness? Use the tables as a guide to the month's usual weather." },
                 {
                     table: {
                         head: ["1d6", "Dec–Feb", "Mar–May", "Jun–Aug", "Sep–Nov"],
@@ -1012,7 +1043,7 @@ export const living: RefContent = {
                             ["3", "Flooding", "1d6 days", "Inches at street level; basements and tunnels fill. Deep water uses 'other form of movement' (Core p. 169)."],
                             ["4", "Blood Rain", "1d6 hours", "Roll 1d6: 1–3 acts as Acid Rain; 4–6 once a minute the unprotected are dosed as by a Vial of Biotoxin. GM may give −1."],
                             ["5", "Acid Rain", "1d6 hours", "Each full minute unprotected: all worn armour ablates 1 SP."],
-                            ["6", "Deadly Thunderstorm", "1d6 × 10 min", "Every 10 minutes the GM rolls 1d6; on 4–6 lightning hits the tallest structure, or else the tallest Character or one holding a two-handed metal weapon (and anyone touching them): **6d6** and a flashbang centred there. GM may give −2."],
+                            ["6", "Deadly Thunderstorm", "1d6 × 10 min", "Every 10 minutes the GM rolls 1d6; on 1–3 it strikes far off; on 4–6 lightning hits the tallest structure, or else the tallest Character or one holding a two-handed metal weapon (and anyone touching them): **6d6** and a flashbang centred there. GM may give −2."],
                             ["7", "Inversion Smog", "1d6 days", "Over a minute without filters: as a Vial of Poison. GM may give −4 to seeing and long shots."],
                             ["8", "Cold Snap or Heat Wave", "1d6 days", "Cold Snap (if Cool or Cold): below freezing, Exposure, black ice (GM may give −2 on ice). Heat Wave (if Warm or Hot): Exposure, Armour Penalty 2 worse."],
                             ["9", "Dust Storm", "1d6 × 10 min", "Over 5 minutes without filters: Foreign Object Critical Injury (no bonus damage), untreatable till you're out. GM may give −2."],
@@ -1021,18 +1052,11 @@ export const living: RefContent = {
                         num: [0],
                     },
                 },
-                {
-                    table: {
-                        head: ["Weather gear", "Cost", "Does"],
-                        rows: [
-                            ["Umbrella", "10eb (Cheap)", "Stops Acid Rain ablation; +2 to Resist Torture/Drugs against Blood Rain. Fills a hand."],
-                            ["Waterproof Jacket Lining", "500eb (Expensive)", "On a jacket: the umbrella's protection, hands free."],
-                            ["Cold-Weather Jacket Lining", "500eb (Expensive)", "Counts as gear against Exposure to cold."],
-                            ["Hot-Weather Jacket Lining", "500eb (Expensive)", "Counts as gear against Exposure to heat; the hot-weather Armour Penalty increase is 1 smaller."],
-                            ["Militech Tactical Umbrella", "1,000eb (Very Expensive)", "An umbrella, an Excellent Exotic Heavy Melee Weapon and a Poor Exotic Heavy Pistol (2 shots, any Heavy Pistol ammo)."],
-                        ],
-                    },
-                },
+                joined(
+                    itemTable("gear", { filter: (e) => ["umbrella", "waterproof-jacket-lining", "cold-weather-jacket-lining", "hot-weather-jacket-lining"].includes(e.id) }),
+                    itemTable("weapons", { filter: (e) => e.id === "militech-tactical-umbrella", columns: [] }),
+                ),
+                { p: "Some public places (Corp HQs, upscale clubs) have wash or decon stations at the door to get toxic weather off you.", muted: true },
                 { p: "Night City 2045 describes the same climate: 40s °F in winter to 90s in summer, extremes from the 30s to 110s, yellow morning fog, about 19 inches of rain a year.", muted: true },
             ],
             source: "Interface RED vol. 2 \"Night City Weather\" pp. 15–20 (also free as RTG's Night City Weather DLC); Night City 2045 p. 15",
@@ -1040,10 +1064,18 @@ export const living: RefContent = {
     ],
     sources: [
         "Cyberpunk RED Core Rulebook: Everyday Life pp. 315–332, The New Street Economy pp. 333–339, Fashion p. 356, Services and Lifestyle & Housing pp. 376–380, Making a Living pp. 381–385, Getting Better pp. 408–411; also pp. 59, 105, 143, 295–299",
+        "Cyberpunk RED Core Rulebook errata v1.25 (High Fashion jewellery)",
         "Cyberpunk RED FAQ v1.3 pp. 6–7 (Kibble Lifestyle, buying and selling)",
+        "Interface RED vol. 1: \"Elflines Online\" pp. 40–44",
         "Interface RED vol. 2: \"Night City Weather\" pp. 15–20, \"Cargo Containers & Cube Hotels\" pp. 33–37",
+        "Interface RED vol. 3: \"Elflines Online: the TCG\" pp. 66–73",
         "Interface RED vol. 4: \"Stickball\" pp. 31–34, \"Corporate Conapts & Studio Apartments\" pp. 45–53",
-        "Night City 2045: codes pp. 5–7, Night City Facts pp. 9–26",
+        "Interface RED vol. 5: \"Chasing the Rabbit\" pp. 13–22 (roller derby)",
+        "Tales of the RED: Hope Reborn pp. 80–81, 183–186 (roller derby)",
+        "Elflines Online DLC, Elflines Online Expansion Pack 1, Elflines Online: Magic Returns (costs and how it's played)",
+        "Data Pack Booklet pp. 27–31 (safehouses)",
+        "Everyday Items DLC p. 3 (Chops)",
+        "Night City 2045: codes pp. 5–7, Night City Facts pp. 9–26, district places pp. 202–310 (2045 prices)",
         "Black Chrome: Economics 101 pp. 125–130 (finding a Fixer or Tech, Lifestyles in Detail), Other Places to Get Stuff p. 156",
         "Edgerunners Mission Kit: Expanded Availability p. 26, Humanity Loss and Gain pp. 28–29; Edgerunner's Handbook pp. 15–32 (Night City, Pacifica, Everyday Life)",
     ],

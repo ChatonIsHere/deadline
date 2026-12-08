@@ -10,7 +10,7 @@ import { MIN_SEARCH } from '@/components/ui/tag-input';
 import { api, queries, useAction, useUser } from '@/lib/api';
 import { useOldGigSearch, withOlder } from '@/lib/old-gigs';
 import { usePhone, useVisualViewport } from '@/lib/media';
-import { REFERENCE_LIST, referenceUrl } from '@/reference/list';
+import { COMPENDIUM_LIST, REFERENCE_LIST, referenceUrl } from '@/reference/list';
 import { takeTour } from '@/components/tour/tour';
 
 /**
@@ -116,6 +116,16 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                 {REFERENCE_LIST.map((p) => (
                                     <Item key={p.slug} value={`quick reference rules ${p.title} ${p.words}`} tag="RULES" onSelect={() => go(referenceUrl(p))}>
                                         {p.title} quick reference
+                                    </Item>
+                                ))}
+                            </Group>
+                            <Group heading="Compendium">
+                                <Item value="compendium items gear search everything" tag="BOOKS" onSelect={() => go('/compendium')}>
+                                    Compendium
+                                </Item>
+                                {COMPENDIUM_LIST.map((k) => (
+                                    <Item key={k.kind} value={`compendium ${k.title} ${k.words}`} tag="BOOKS" onSelect={() => go(`/compendium/${k.kind}`)}>
+                                        {k.title}
                                     </Item>
                                 ))}
                             </Group>

@@ -2,7 +2,7 @@ import type { RefContent } from './types';
 
 export const solo: RefContent = {
     eyebrow: 'Cyberpunk RED · Combat Awareness',
-    blurb: 'Combat Awareness option by option: what each costs, when you can move the points, sample loadouts by rank, and the fight rules a Solo leans on.',
+    blurb: 'Combat Awareness option by option: what each costs, when you can move the points, sample loadouts by rank, the fight rules a Solo leans on, the Solo hustle, your lifepath and starting package.',
     sections: [
         {
             id: 'awareness',
@@ -223,10 +223,49 @@ export const solo: RefContent = {
                                 { p: 'Underground armoury and range under the Hot Zone\'s west edge, entered from Little Europe\'s sewers. In by introduction, Toggle\'s invite or DV21 Streetwise (harder for cops and Corps). 20eb a visit: borrow any gun in the armoury, loaded with Basic ammo, for the range or the "crime house" course; you pay for what you break.' },
                             ],
                         },
+                        {
+                            title: 'Solo of Fortune lore {pill|IR5}',
+                            tone: 'note',
+                            blocks: [
+                                { p: '*Solo of Fortune* is the mercenary trade magazine: letters from veterans, gear ads and Hiring Hall classifieds. Background only, no rules.', muted: true },
+                                {
+                                    list: [
+                                        '**Newbie Corner** (its advice to new mercs): build about 10,000eb of starting capital. Drop your SIN, phone and documents and pay a Netrunner to burn your footprint. New face (bodysculpting), new ripperdoc, new Fixer; nondescript clothes.',
+                                        'First chrome: Enhanced Antibodies, subdermal plating, Anti-Dazzle, Nasal Filters and hardened cyberlimbs; then Muscle & Bone Lace and reinforced joints.',
+                                        'Two cargo-container safehouses in rival gangs\' turf, about 2,000eb a month together. A good rifle plus a concealed backup (a shotgun in a cyberarm); AP rounds and big magazines for full-body conversions.',
+                                        'Take only jobs at your level. Avoid Corps backed into a corner or turning on their own, and never take a contract on a fellow Solo.',
+                                        '**Solo Spotlight** (famous names): John Doe (drone surveillance and covert ops); Mister Rieper (unforgettably forgettable assassin, now said to run a NorCal gang); Queen Morosha (rose from Night City\'s streets to her own company, contracted to the Highrider Confederation in Africa); Shaitan (legendary full-body-conversion ninja, maybe alive, rumoured to be hitting Arasaka in Japan).',
+                                    ],
+                                },
+                            ],
+                        },
                     ],
                 },
             ],
-            source: 'Interface RED vol. 4 pp. 78, 81 (Cyberfists of Fury); vol. 5 p. 6 (Breaking Your Stuff), p. 37 (Toggle\'s Temple), pp. 106–108 (Solo of Fortune 2045)',
+            source: 'Interface RED vol. 4 pp. 78, 81 (Cyberfists of Fury); vol. 5 p. 6 (Breaking Your Stuff), p. 37 (Toggle\'s Temple), pp. 106–108, 130–131 (Solo of Fortune 2045)',
+        },
+        {
+            id: 'hustle',
+            title: 'The Solo hustle',
+            blocks: [
+                { p: 'With a full seven days free, hustle: roll `1d6` and take the pay for your Combat Awareness Rank. Hustle pay is meant to be low; the real money is crew Jobs.' },
+                {
+                    table: {
+                        head: ['1d6', 'That week', 'Rank 1–4', 'Rank 5–7', 'Rank 8–10'],
+                        rows: [
+                            ['1', 'Bodyguard work, low-end client.', '100eb', '200eb', '500eb'],
+                            ['2', 'Bodyguard work, high-end client.', '200eb', '300eb', '600eb'],
+                            ['3', 'A difficult hit or extraction.', '200eb', '300eb', '600eb'],
+                            ['4', 'Hired out as muscle to a Fixer, Corp or gang.', '100eb', '200eb', '500eb'],
+                            ['5', 'Drew too much attention and had to lie low.', '0eb', '100eb', '300eb'],
+                            ['6', 'Basic enforcer or hitman work for a local Corp.', '100eb', '200eb', '500eb'],
+                        ],
+                        num: [0, 2, 3, 4],
+                    },
+                },
+                { p: 'What everyone else earns, and the rules for it: [The hustle](/reference/living#hustle).', muted: true },
+            ],
+            source: 'Core Rulebook pp. 381–382',
         },
         {
             id: 'lifepath',
@@ -247,14 +286,52 @@ export const solo: RefContent = {
             ],
             source: 'Core Rulebook p. 55',
         },
+        {
+            id: 'starting',
+            title: 'Starting out {pill|Streetrat · Edgerunner}',
+            blocks: [
+                {
+                    p: '**Streetrat**: roll `1d10` and copy that row of STATs as written (no moving them round), and take the Skill levels below. **Edgerunner**: roll `1d10` separately for each STAT and take that STAT from the row rolled; take the same 20 Skills, but you spread **86 points** among them yourself, each Skill 2 to 6; Autofire costs 2 points a level. Both start at Combat Awareness 4 with your Cultural Origin language at 4, and get the kit below plus **500eb**.',
+                },
+                {
+                    table: {
+                        head: ['1d10', 'INT', 'REF', 'DEX', 'TECH', 'COOL', 'WILL', 'LUCK', 'MOVE', 'BODY', 'EMP'],
+                        rows: [
+                            ['1', '6', '7', '7', '3', '8', '6', '5', '5', '6', '5'],
+                            ['2', '7', '8', '6', '3', '6', '6', '7', '5', '6', '6'],
+                            ['3', '5', '8', '7', '4', '7', '7', '6', '7', '8', '5'],
+                            ['4', '5', '8', '6', '4', '6', '7', '6', '5', '7', '6'],
+                            ['5', '6', '6', '7', '5', '7', '6', '7', '6', '8', '4'],
+                            ['6', '7', '7', '6', '5', '7', '6', '6', '7', '7', '5'],
+                            ['7', '7', '7', '6', '5', '6', '7', '7', '6', '6', '6'],
+                            ['8', '7', '8', '7', '5', '6', '6', '5', '6', '8', '4'],
+                            ['9', '7', '7', '6', '4', '6', '6', '6', '5', '6', '5'],
+                            ['10', '6', '6', '8', '5', '6', '6', '5', '6', '6', '5'],
+                        ],
+                        num: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+                    },
+                },
+                {
+                    list: [
+                        '**Skills, Streetrat levels**. **6**: Autofire (×2), Evasion, First Aid, Handgun, Interrogation, Melee Weapon, Perception, Resist Torture/Drugs, Shoulder Arms, Tactics. **2**: Athletics, Brawling, Concentration, Conversation, Education, Human Perception, Language (Streetslang), Local Expert (Your Home), Persuasion, Stealth.',
+                        '**Weapons and armour**: [Assault Rifle](/compendium/weapons/assault-rifle), [Very Heavy Pistol](/compendium/weapons/very-heavy-pistol), a [Heavy Melee Weapon](/compendium/weapons/heavy-melee-weapon) or a [Bulletproof Shield](/compendium/armor/bulletproof-shield), 30 [Basic](/compendium/ammo/basic-ammunition) VH Pistol rounds, 70 Basic Rifle rounds, [Light Armorjack](/compendium/armor/light-armorjack) body and head (SP11).',
+                        '**Cyberware**: [Biomonitor](/compendium/cyberware/biomonitor), [Neural Link](/compendium/cyberware/neural-link), and [Sandevistan Speedware](/compendium/cyberware/sandevistan) or [Wolvers](/compendium/cyberware/wolvers). **14 Humanity Loss** already worked out: −2 EMP from the row you rolled.',
+                        '**Outfit**: [starting gear and fashion](/reference/gear#outfit). **Housing**: a Cargo Container on Kibble, first month free ([Living](/reference/living#month)).',
+                    ],
+                },
+                { p: 'Complete Package instead: buy your STATs, put 86 Skill points anywhere (Basic Skills at least 2, none over 6) and buy everything from 2,550eb, plus 800eb for fashion. Items: [weapons](/compendium/weapons), [cyberware](/compendium/cyberware).', muted: true },
+            ],
+            source: 'Core Rulebook pp. 41–42, 73–74, 86–88, 98, 117',
+        },
     ],
     sources: [
         'Cyberpunk RED Core Rulebook, pp. 31, 143, 146 (Solo, multiclassing, Combat Awareness)',
-        'Cyberpunk RED Core Rulebook, p. 55 (Solo lifepath)',
+        'Cyberpunk RED Core Rulebook, p. 55 (Solo lifepath), pp. 41–42, 73–74, 86–88, 98, 117 (Streetrat and Edgerunner templates)',
+        'Cyberpunk RED Core Rulebook, pp. 381–382 (the Hustle)',
         'Cyberpunk RED Core Rulebook, pp. 168–194 (Friday Night Firefight)',
         'Cyberpunk RED Core Rulebook, p. 411 (Improvement Points)',
         'Cyberpunk RED Core Rulebook FAQ v1.3, pp. 2, 3, 9 (starting Rank, Spot Weakness, ambushes, Threat Detection)',
-        'Interface RED vol. 4 (Cyberfists of Fury); vol. 5 (Breaking Your Stuff, Toggle\'s Temple, Solo of Fortune 2045)',
+        'Interface RED vol. 4 (Cyberfists of Fury); vol. 5 (Breaking Your Stuff, Toggle\'s Temple, Solo of Fortune 2045, Newbie Corner and Solo Spotlight)',
         'Edgerunners Mission Kit pp. 7–8 (gun types), 25 (Role Tweaks), 34–35 (Berserk Implant, Experimental Sandevistan)',
     ],
 };

@@ -12,12 +12,12 @@ const NPLH = "No Place Like Home, with the campaign's rules";
 /** Improvements whose Upgrades aren't a list of benefits */
 const UPGRADE_NOTE: Partial<Record<string, string>> = {
     'morale-boost': 'Up to 10 Upgrades: see [Morale Boost](#morale).',
-    'rent-reduction': 'Once per bed the place started with: rent one step cheaper each time.',
+    'rent-reduction': 'Up to once per bed the place started with: each adds a bed without raising the rent.',
 };
 
 export const crew: RefContent = {
     eyebrow: 'Campaign rules · No Place Like Home',
-    blurb: "The campaign's crew headquarters, downtime and NET Architecture prices: what every Improvement does, where an HQ can be, and what living costs.",
+    blurb: "The campaign's crew headquarters, downtime and NET Architecture prices: what every Improvement does, where an HQ can be, and what living costs; plus the book's own rules (losing the HQ, NPC faction HQs) where the board doesn't follow them.",
     sections: [
         {
             id: 'hq',
@@ -28,7 +28,7 @@ export const crew: RefContent = {
                     cards: [
                         { title: 'HQ IP', tone: 'ok', blocks: [{ p: `Crews earn HQ IP from gig debriefs. Every Improvement costs **${HQ_COST} HQ IP**, and so does every Upgrade. Founders (and admins) buy them, on the HQ page.` }] },
                         { title: 'Only what you can use', blocks: [{ p: "An Improvement is only offered if someone in the crew can use one of its benefits, and its Upgrade only if someone can use what the Upgrade adds. Morale Boost and Rent Reduction are always offered." }] },
-                        { title: 'Rent', tone: 'note', blocks: [{ p: 'Due on the 1st, Night City time; founders get a DM and mark it paid. **Rent Reduction** drops the rent one step down the living table (a listed property: one below the place on the living table it\'s taken as), once per bed the place started with.' }] },
+                        { title: 'Rent', tone: 'note', blocks: [{ p: 'Due on the 1st, Night City time: it comes out of the crew\'s bills account at noon, or founders mark it paid. **Rent Reduction** drops the rent one step down the living table (a listed property: one below the place on the living table it\'s taken as); each of its Upgrades adds a bed without raising the rent, up to double the beds the place started with.' }] },
                         { title: 'Crew accounts', blocks: [{ p: "Founders see every account and choose which ones members see. They can let members take out of a shown account up to an amount **each week**, like petty cash; founders have no limit. **Rent shares** split the rent between members (a percent, a fixed amount, or an even part of what's left) while it comes out of an account other than the primary. What you put in counts as yours, each month's rent takes your part, extra carries over and a shortfall shows as owing. Your share is on your bank page, and gig pay can fill it. Money to the crew as a whole (gig pay split to it, **Contribute to crew** in the Transfer shortcuts on your bank page, money sent to it, wills) goes through the founders' **income split**: accounts filled to their goals first, then percents, the primary getting the rest. A founder keeps hidden accounts on their own bank tab only if they choose to." }] },
                         { title: 'Crew accommodation', blocks: [{ p: `Install a place from the living table for its price **less ${eb(HOME_DISCOUNT)}**; upgrade later for the difference. Members claim a bed: it counts as owned, the place's DT and Humanity with no rent.` }] },
                     ],
@@ -70,18 +70,53 @@ export const crew: RefContent = {
                 },
             ],
         },
+        // Hand-written: No Place Like Home's own rules where the board doesn't track them or does it differently.
+        {
+            id: 'book',
+            title: 'The book\'s own rules',
+            source: 'No Place Like Home (R. Talsorian DLC) pp. 2–6, as printed',
+            blocks: [
+                { p: 'What No Place Like Home itself says, beside the campaign\'s rules above. Where they differ, the campaign\'s rules stand.', muted: true },
+                {
+                    cards: [
+                        { title: 'Losing the HQ', tone: 'threat', blocks: [{ p: 'Lose access to the HQ (unpaid rent is the classic way) and the crew **loses every Improvement\'s benefits** until it gets back in, and may lose them for good. If the HQ is **destroyed**, the crew starts again from nothing. The board doesn\'t switch Improvements off by itself: that\'s the GM\'s call.' }] },
+                        { title: 'Buying', blocks: [{ p: 'Each Improvement once per HQ, and Upgraded once, unless it says otherwise (Morale Boost up to 10, Rent Reduction several times). Spending HQ IP is meant to be a **team decision**. The book gives HQ IP equal to the Group IP of each mission; the campaign gives it from gig debriefs, and founders buy.' }] },
+                        { title: 'Living there', blocks: [{ p: 'The book has members who live in the HQ pay their Housing as normal. The campaign uses crew accommodation instead: a claimed bed counts as owned, with no rent.' }] },
+                        { title: 'Workstation', blocks: [{ p: 'The Improved Team Member is loyal to their **Exec, not the Corporation**, and follows the Exec to a new company. The GM decides how the IP and cash they get are spent. If the crew loses the Workstation, the Team Member stops gaining IP and pay from jobs but keeps what was already bought.' }] },
+                        { title: 'Studio', blocks: [{ p: 'A rolled 1 wipes the stacked project bonus, and a Solo\'s Fumble Recovery doesn\'t save it. **Legendary (DV29)** art always changes the world in some unexpected way; the GM should make it count, in the story and the rules.' }] },
+                        { title: 'Morale Boost', blocks: [{ p: 'Any recreational or decorative touch counts: arcade games, a liquor cabinet, a pool or ping-pong table, a sauna, a home theatre, murals, a garden. Upgrade 3\'s +1 LUCK is one of the very few ways an NPC ever gets a LUCK pool.' }] },
+                        { title: 'Lockup', tone: 'note', blocks: [{ p: 'A prisoner\'s friends may well come looking for them.' }] },
+                    ],
+                },
+            ],
+        },
         {
             id: 'places',
             title: 'Where an HQ can be',
             source: "The living table and the campaign's property listings",
             blocks: [
-                { p: 'A place on the living table or one of the listed properties. It sets the rent, the beds (Rent Reduction steps and crew accommodation) and parking. The listings give no beds or parking, so each starts with those of the place on the living table nearest its rent (the industrial ones have no parking), and its founders can change them. A crew can also set its own rent, beds and parking.' },
+                { p: 'A place on the living table or one of the listed properties. It sets the rent, the beds (how many Rent Reduction Upgrades it can take, and crew accommodation) and parking. The listings give no beds or parking, so each starts with those of the place on the living table nearest its rent (the industrial ones have no parking), and its founders can change them. A crew can also set its own rent, beds and parking.' },
                 {
                     table: {
                         head: ['Place', 'Rent / month', 'To buy', 'Beds', 'Parking', 'HQ potential', 'What\'s there'],
                         num: [3, 4, 5],
                         rows: HQ_PLACES.map((p) => [p.label, eb(p.rent), eb(p.price), p.beds === null ? '—' : String(p.beds), String(p.parking), p.stars ? `${p.stars}/5` : '—', p.features?.join(', ') ?? '']),
                     },
+                },
+            ],
+        },
+        // Hand-written: the book's rule, not tracked by the board.
+        {
+            id: 'faction-hq',
+            title: 'NPC faction HQs',
+            source: 'No Place Like Home (R. Talsorian DLC) p. 7, as printed',
+            blocks: [
+                { p: 'Nomad camps, gang hangouts and corporate offices are HQs too, owned by NPC factions: a way to show a character\'s soft power inside their faction (Execs, Lawmen and Nomads above all). With the GM\'s say-so, a character can use a faction HQ\'s benefits **even if they also have a crew HQ**.' },
+                {
+                    cards: [
+                        { title: 'The GM weighs', blocks: [{ list: ['Is the resource there for them?', 'Are they in good standing?', 'Does using it help the faction? (Your pack won\'t lend you a car for a street race.)'] }] },
+                        { title: 'Not yours', tone: 'note', blocks: [{ p: 'You **can\'t spend HQ IP** on a faction\'s HQ, and which benefits it offers is always the GM\'s call. The board doesn\'t track faction HQs.' }] },
+                    ],
                 },
             ],
         },
@@ -140,5 +175,5 @@ export const crew: RefContent = {
             ],
         },
     ],
-    sources: ["No Place Like Home (R. Talsorian DLC), with the campaign's rules", "The campaign's downtime rules and property listings", "Cyberpunk RED Core Rulebook p. 217 (NET Architecture prices), with the campaign's house rules"],
+    sources: ["No Place Like Home (R. Talsorian DLC), with the campaign's rules", "No Place Like Home pp. 2–7 (the book's own rules, as printed)", "The campaign's downtime rules and property listings", "Cyberpunk RED Core Rulebook p. 217 (NET Architecture prices), with the campaign's house rules"],
 };

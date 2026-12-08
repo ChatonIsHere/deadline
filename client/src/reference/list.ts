@@ -2,25 +2,31 @@
  * The quick reference pages by name, without their content: for the command palette, which is
  * always loaded. The pages themselves load when one is opened. Pages are listed in this order.
  */
-export const REFERENCE_GROUPS = ['Rules', 'Roles', 'Kit', 'Your crew'] as const;
+export const REFERENCE_GROUPS = ['Rules', 'Roles', 'Kit', 'World', 'Your crew'] as const;
 export type ReferenceGroup = (typeof REFERENCE_GROUPS)[number];
 
 export const REFERENCE_LIST = [
-    { slug: 'general', title: 'General', group: 'Rules', words: 'everyone combat skills guns melee grenades vehicles social' },
-    { slug: 'rockerboy', title: 'Rockerboy', group: 'Roles', words: 'charismatic impact fans' },
-    { slug: 'solo', title: 'Solo', group: 'Roles', words: 'combat awareness' },
-    { slug: 'netrunner', title: 'Netrunner', group: 'Roles', words: 'interface net ice programs quickhacking' },
-    { slug: 'tech', title: 'Tech', group: 'Roles', words: 'maker upgrade fabrication invention repair' },
-    { slug: 'medtech', title: 'Medtech', group: 'Roles', words: 'medicine surgery pharmaceuticals cryosystem' },
-    { slug: 'media', title: 'Media', group: 'Roles', words: 'credibility rumors stories' },
-    { slug: 'exec', title: 'Exec', group: 'Roles', words: 'teamwork team members loyalty' },
-    { slug: 'lawman', title: 'Lawman', group: 'Roles', words: 'backup' },
-    { slug: 'fixer', title: 'Fixer', group: 'Roles', words: 'operator haggle night market' },
-    { slug: 'nomad', title: 'Nomad', group: 'Roles', words: 'moto motorpool vehicles' },
-    { slug: 'cyberware', title: 'Cyberware', group: 'Kit', words: 'chrome humanity loss cyberlimbs borgware' },
-    { slug: 'weapons', title: 'Weapons & armour', group: 'Kit', words: 'guns ammunition armor shields exotic' },
-    { slug: 'gear', title: 'Gear', group: 'Kit', words: 'tools fashion agents drugs pets' },
-    { slug: 'vehicles', title: 'Vehicles & drones', group: 'Kit', words: 'cars bikes drones chases upgrades' },
+    { slug: 'general', title: 'General', group: 'Rules', words: 'everyone combat skills guns melee grenades vehicles social character creation lifepath streetrat edgerunner complete package flash of luck trauma team investigation hazards fire hot zone' },
+    { slug: 'house-rules', title: 'House rules', group: 'Rules', words: 'homebrew house rules gm decisions rulings campaign table rules changes' },
+    { slug: 'gm', title: 'Running the game', group: 'Rules', words: 'gm referee hooks jobs encounters beat chart capers tarot oracle single player sample architectures morale mass brawl travel' },
+    { slug: 'gm-tables', title: 'Random tables', group: 'Rules', words: 'gm roll tables names handles npc mood motivation factions locations housing hotspots safehouses vendit encounters hazards badlands waterfront mook lieutenant mission macguffin twist hooks hook book corpse loot kibble night market favours headlines screamsheet radio venues rumours verbs nouns gunpath datepath d100 d10' },
+    { slug: 'rockerboy', title: 'Rockerboy', group: 'Roles', words: 'charismatic impact fans music bands genres crowd mood gigs lifepath starting hustle' },
+    { slug: 'solo', title: 'Solo', group: 'Roles', words: 'combat awareness lifepath starting hustle' },
+    { slug: 'netrunner', title: 'Netrunner', group: 'Roles', words: 'interface net ice black ice demon programs cyberdeck deck hardware quickhacking neuroport stealth virus security turret emplaced environmental defences lifepath hustle' },
+    { slug: 'tech', title: 'Tech', group: 'Roles', words: 'maker upgrade fabrication invention invented upgrades repair thermometer lifepath starting hustle' },
+    { slug: 'medtech', title: 'Medtech', group: 'Roles', words: 'medicine surgery pharmaceuticals cryosystem booth lifepath starting hustle' },
+    { slug: 'media', title: 'Media', group: 'Roles', words: 'credibility rumors stories lifepath starting hustle' },
+    { slug: 'exec', title: 'Exec', group: 'Roles', words: 'teamwork team members loyalty lifepath starting hustle' },
+    { slug: 'lawman', title: 'Lawman', group: 'Roles', words: 'backup lifepath starting hustle' },
+    { slug: 'fixer', title: 'Fixer', group: 'Roles', words: 'operator haggle night market vendors lifepath starting hustle' },
+    { slug: 'nomad', title: 'Nomad', group: 'Roles', words: 'moto motorpool vehicles nomad access vehiclemas lifepath starting hustle' },
+    { slug: 'cyberware', title: 'Cyberware', group: 'Kit', words: 'chrome humanity loss maximum humanity cyberpsychosis cyberlimbs cyberarm cyberleg cybereye cyberaudio neuralware chipware neuroport fashionware borgware linear frame fbc full-body conversion bodysculpting bioexotics zoo cyberfingers enhancements ripperdoc' },
+    { slug: 'weapons', title: 'Weapons & armour', group: 'Kit', words: 'guns ammunition armor shields exotic attachments grenades rockets explosives acpa power armour named weapons mercenary power smart tech calibre' },
+    { slug: 'gear', title: 'Gear', group: 'Kit', words: 'tools outfit starting cyberware agents apps fashion styles going quiet stealth drugs poison combat chemistry drinks karmotrine cyberpets maintenance malfunction salvage mystery box elflines elo elf miasma spellstone spells magic' },
+    { slug: 'vehicles', title: 'Vehicles & drones', group: 'Kit', words: 'cars bikes av aerodyne boats drones chases pursuit chase grid positioning ramming upgrades vehiclemas sawtooth punknaught bicycle skates suzumebachi repair taxi ncart' },
+    { slug: 'night-city', title: 'Night City', group: 'World', words: 'setting history timeline corporations corps gangs factions media radio law slang 2045 2070s' },
+    { slug: 'districts', title: 'Districts & places', group: 'World', words: 'districts places locations map security code utility code threat rating zones city manager city center heywood pacifica dogtown santo domingo watson kabuki japantown westbrook little europe hot zone combat zone playland afterlife forlorn hope ncart atlas bars clubs shops' },
+    { slug: 'npcs', title: 'NPCs & threats', group: 'World', words: 'npc opponents enemies mooks lieutenants mini-boss boss hardened stat blocks goons gonks trauma team night market fixers kernighan gangers gangs security cops ncpd corporate everyday people civilians edgerunners pregens danger gal locals creatures elflines miasmelf traps turrets' },
     { slug: 'living', title: 'Living in Night City', group: 'Your crew', words: 'housing lifestyle improvement points night city' },
     { slug: 'crew', title: 'Crew HQ & downtime', group: 'Your crew', words: 'headquarters improvements morale downtime net architecture' },
 ] as const satisfies readonly { slug: string; title: string; group: ReferenceGroup; words: string }[];
@@ -28,3 +34,20 @@ export const REFERENCE_LIST = [
 export type ReferenceSlug = (typeof REFERENCE_LIST)[number]['slug'];
 
 export const referenceUrl = (page?: { slug: string }) => (page ? `/reference/${page.slug}` : '/reference');
+
+/** The compendium's tables by name, for the palette (the data itself loads with the page). Kept in step with KINDS in @shared/compendium. */
+export const COMPENDIUM_LIST = [
+    { kind: 'weapons', title: 'Weapons', words: 'guns pistols rifles shotguns melee blades bows exotic' },
+    { kind: 'ammo', title: 'Ammunition', words: 'rounds shells arrows grenades rockets' },
+    { kind: 'attachments', title: 'Attachments', words: 'scopes magazines underbarrel' },
+    { kind: 'armor', title: 'Armour & shields', words: 'armor kevlar metalgear helmet shield sp' },
+    { kind: 'cyberware', title: 'Cyberware', words: 'chrome humanity borgware cyberarm cybereye neuralware' },
+    { kind: 'gear', title: 'Gear', words: 'tools electronics fashion apps pets' },
+    { kind: 'drugs', title: 'Drugs & drinks', words: 'pharmaceuticals street drugs poisons drinks' },
+    { kind: 'vehicles', title: 'Vehicles', words: 'cars bikes boats av' },
+    { kind: 'drones', title: 'Drones', words: 'remotes robots' },
+    { kind: 'vehicle-upgrades', title: 'Vehicle upgrades', words: 'nomad upgrades' },
+    { kind: 'programs', title: 'Programs & Black ICE', words: 'netrunning booster defender attacker ice' },
+    { kind: 'hardware', title: 'Cyberdecks & hardware', words: 'deck netrunning' },
+    { kind: 'npcs', title: 'NPCs', words: 'stat blocks mooks lieutenants bosses enemies' },
+] as const;

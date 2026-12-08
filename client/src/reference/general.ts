@@ -1,9 +1,28 @@
-import type { RefContent } from './types';
+import { KIND_BY_ID, type Vehicle } from '@shared/compendium';
+import { itemBlock, itemTable } from './from-compendium';
+import type { RefBlock, RefContent } from './types';
 
-// Rules every character uses, whatever their role: Core Rulebook with the official FAQ, the Edgerunners Mission Kit's carryovers for Core games, plus optional rules from Interface RED and the DLCs (tagged).
+/** Core's weapon types, as the compendium has them */
+const GENERIC = new Set(["medium-pistol", "heavy-pistol", "very-heavy-pistol", "smg", "heavy-smg", "shotgun", "assault-rifle", "sniper-rifle", "bow", "crossbow", "grenade-launcher", "rocket-launcher"]);
+const GENERIC_MELEE = new Set(["light-melee-weapon", "medium-melee-weapon", "heavy-melee-weapon", "very-heavy-melee-weapon"]);
+
+/** Core's priced vehicles. Cabin Cruisers, Yachts and Aerozeps seat people by the room: the data keeps that in the text, so it goes in the Seats cell here */
+function coreVehicles(): RefBlock {
+    const vehicles = KIND_BY_ID.vehicles.entries as Vehicle[];
+    const t = itemTable("vehicles", { filter: (e) => e.sources[0].book === "core" && e.cost != null, columns: ["SDP", "Seats", "Combat speed", "Top speed"], cost: false, text: false });
+    const seats = t.head.indexOf("Seats");
+    const rows = t.rows.map((r) => {
+        const e = vehicles.find((v) => r[0].includes(`/compendium/vehicles/${v.id})`));
+        const perRoom = e && /(\d+) seats per room/.exec(e.text);
+        return perRoom && r[seats] === "–" ? r.map((c, i) => (i === seats ? `${perRoom[1]} per room` : c)) : r;
+    });
+    return { table: { ...t, rows } };
+}
+
+// Rules every character uses, whatever their role: Core Rulebook with the official FAQ, the Edgerunners Mission Kit's carryovers for Core games, plus optional rules from Interface RED, Tales of the RED and the DLCs (tagged).
 export const general: RefContent = {
     eyebrow: "Cyberpunk RED · Everyone",
-    blurb: "Skill checks, combat turns, guns, blades, armour, wounds, healing, vehicles, facedowns and the full skill list, with the official FAQ rulings and the Edgerunners Mission Kit's 2070s carryovers; plus the optional martial arts forms and investigation rules from Interface RED.",
+    blurb: "Making a character and the Lifepath, skill checks, combat turns, guns, blades, armour, wounds, healing, Trauma Team, hazards, vehicles, facedowns and the full skill list, with the official FAQ rulings and the Edgerunners Mission Kit's 2070s carryovers; plus optional rules: martial arts forms, investigations, Flash of Luck, rescues and the Hot Zone.",
     sections: [
         {
             id: "basics",
@@ -34,6 +53,7 @@ export const general: RefContent = {
                             tone: "ok",
                             blocks: [
                                 { p: "**Before** rolling, spend LUCK points from your pool: +1 per point. The pool equals your LUCK STAT and refills at the start of each session." },
+                                { p: "{pill|Hope Reborn} Optional: spend it on a flashback instead. [Flash of Luck](#flash-of-luck)", muted: true },
                             ],
                         },
                     ],
@@ -68,7 +88,10 @@ export const general: RefContent = {
                         },
                         {
                             title: "Complementary Skill",
-                            blocks: [{ p: "At the GM's call, a good roll with a related Skill (even by someone else) gives **+1** to your next check with this one. Once only; doesn't stack." }],
+                            blocks: [
+                                { p: "At the GM's call, a good roll with a related Skill (even by someone else) gives **+1** to your next check with this one. Once only; doesn't stack." },
+                                { p: "{pill|IR3} Why bother: it counts as the \"new approach\" that lets you retry a failed check; any Skill can feed another (Language (Italian) helping Bribery); one character can set up another (the Nomad gives the Tech +1 on Land Vehicle Tech); Wardrobe & Style or Personal Grooming help most social checks; Business can help a Tactics check against Corp security; Weaponstech can pick where a Melee Weapon stabs.", muted: true },
+                            ],
                         },
                         {
                             title: "Taking extra time",
@@ -126,7 +149,7 @@ export const general: RefContent = {
                     },
                 },
             ],
-            source: "Core Rulebook pp. 128–130; roll table from Core FAQ v1.3 p. 2",
+            source: "Core Rulebook pp. 128–130; roll table from Core FAQ v1.3 p. 2; Complementary Skill tips Interface RED vol. 3 p. 52",
         },
         {
             id: "missionkit",
@@ -136,7 +159,7 @@ export const general: RefContent = {
                     p: "The table plays with five things from the Edgerunners Mission Kit, its carryovers for Core games: Neuroports (with quickhacking), the 2070s Role Tweaks, expanded availability, the Humanity update, and its gear. Those are tagged {warn|Mission Kit}. The rest of its rulebook is a cut-down Core for the box set: where it words a rule differently, the **Core rule stays in play** and the box-set version is only noted, tagged {pill|Mission Kit box set}.",
                 },
                 {
-                    callout: "**The campaign is set in the 2070s.** The Mission Kit's Night City (a free city under the Arvin Accord, a privatised NCPD, today's districts, Pacifica and Dogtown) is how it is now: [Night City in the 2070s](/reference/living#nightcity2070s). Night City 2045 is background where the Mission Kit is silent.",
+                    callout: "**The campaign is set in the 2070s.** The Mission Kit's Night City (a free city under the Arvin Accord, a privatised NCPD, today's districts, Pacifica and Dogtown) is how it is now: [Night City in the 2070s](/reference/night-city#now). Night City 2045 is background where the Mission Kit is silent.",
                 },
                 { h3: "In play {warn|Mission Kit}" },
                 {
@@ -222,6 +245,399 @@ export const general: RefContent = {
             source: "Edgerunners Mission Kit pp. 6–15 (box-set combat, wounds, facedowns), 19–24 (lifepath), 25–26 (the 2070s: Neuroports, Role Tweaks, expanded availability), 35–36 (Neuroport); Core Rulebook pp. 160–161 (Operator Reach)",
         },
         {
+            id: "creation",
+            title: "Making a character",
+            blocks: [
+                { p: "Three ways to build one. Whichever you pick: choose a Role and set its Role Ability to **4**, run the general [Lifepath](#lifepath) **and** your Role's lifepath (on its role page), and take your Cultural Origin language as a Skill at **4**. {warn|Mission Kit} A [Neuroport](#missionkit) is free at creation." },
+                {
+                    cards: [
+                        {
+                            title: "Streetrat {pill|templates}",
+                            blocks: [
+                                { p: "Fastest. Roll `1d10` on your Role's STAT template and take that whole row as written (no swapping). Take the Role's fixed Skill package, weapons and armour, outfit and cyberware. Plus **500eb** to spend or keep." },
+                            ],
+                        },
+                        {
+                            title: "Edgerunner {pill|fast and dirty}",
+                            blocks: [
+                                { p: "Roll `1d10` separately for **each STAT** on your Role's template, taking that column's value. Buy Skills with **86 points** (below). Weapons and armour, outfit and cyberware as Streetrat, plus **500eb**." },
+                            ],
+                        },
+                        {
+                            title: "Complete Package {pill|calculated}",
+                            blocks: [
+                                { p: "Buy STATs with **62 points** (none above 8 or below 2). Buy Skills with **86 points** (below). Buy all weapons, armour, gear and cyberware with **2,550eb**, plus **800eb only for fashion and fashionware** (whatever of the 800eb is unspent is lost)." },
+                            ],
+                        },
+                        {
+                            title: "Role Ability 4",
+                            tone: "note",
+                            blocks: [
+                                { p: "Treat it as gaining a Rank four separate times: a Medtech gets 4 Specialty points, and so on. (Core FAQ v1.3)" },
+                            ],
+                        },
+                    ],
+                },
+                { p: "Each role page has its STAT template, Skill package, weapons, armour and cyberware for Streetrat and Edgerunner: [Rockerboy](/reference/rockerboy), [Solo](/reference/solo), [Netrunner](/reference/netrunner), [Tech](/reference/tech), [Medtech](/reference/medtech), [Media](/reference/media), [Exec](/reference/exec), [Lawman](/reference/lawman), [Fixer](/reference/fixer), [Nomad](/reference/nomad). Outfits: [Starting outfit](/reference/gear#outfit). Lifestyle and housing: [Each month](/reference/living#month).", muted: true },
+                { h3: "Steps" },
+                {
+                    table: {
+                        head: ["", "Streetrat / Edgerunner", "Complete Package"],
+                        rows: [
+                            ["1", "Role (Ability 4)", "Role (Ability 4)"],
+                            ["2", "Lifepath: general + Role", "Lifepath: general + Role"],
+                            ["3", "STATs from the template", "Buy STATs: 62 points, each 2–8"],
+                            ["4", "Derived STATs", "Derived STATs"],
+                            ["5", "Skills: the package (Streetrat) or 86 points (Edgerunner)", "Buy Skills: 86 points"],
+                            ["6", "Weapons & armour package", "Buy everything: 2,550eb + 800eb fashion"],
+                            ["7", "Outfit, + 500eb", "—"],
+                            ["8", "Cyberware package", "—"],
+                        ],
+                        num: [0],
+                    },
+                },
+                { h3: "The ten STATs" },
+                {
+                    table: {
+                        head: ["Group", "STAT", "Covers"],
+                        rows: [
+                            ["Mental", "INT", "Brightness, cleverness, awareness, perception, learning."],
+                            ["Mental", "WILL", "Determination, courage, facing danger and stress, enduring hardship. Feeds HP."],
+                            ["Mental", "COOL", "Impressing and influencing people; charisma; social dealings."],
+                            ["Mental", "EMP", "Relating to and caring for others. Sets Humanity."],
+                            ["Combat", "TECH", "Knack with tools and instruments."],
+                            ["Combat", "REF", "Response time and coordination; hitting with ranged weapons."],
+                            ["Fortune", "LUCK", "Points spent to boost rolls; the pool refills each session."],
+                            ["Physical", "BODY", "Size, toughness, staying alive and conscious. Feeds HP."],
+                            ["Physical", "DEX", "Balance, leaping, athletics; hitting in melee; dodging."],
+                            ["Physical", "MOVE", "Running, leaping and swimming speed."],
+                        ],
+                    },
+                },
+                { p: "STATs usually run 1–8 but can go higher. On the sheet: INT REF DEX TECH COOL / WILL LUCK MOVE BODY EMP.", muted: true },
+                {
+                    table: {
+                        head: ["Character", "STAT points (Complete Package)"],
+                        rows: [
+                            ["Minor Supporting Character", "50"],
+                            ["**Starting Character**", "**62**"],
+                            ["Major Supporting Character", "70"],
+                            ["Minor Hero", "75"],
+                            ["Major Hero", "80"],
+                        ],
+                        num: [1],
+                    },
+                },
+                { p: "62 points is about 6 per STAT with a couple left over. Players start at 62.", muted: true },
+                { h3: "Derived STATs" },
+                {
+                    list: [
+                        "**HP** = 10 + 5 × (BODY and WILL averaged, round up).",
+                        "**Seriously Wounded** threshold = half HP, round up.",
+                        "**Death Save** = BODY.",
+                        "**Humanity** = EMP × 10. See [Humanity](#humanity).",
+                    ],
+                },
+                {
+                    table: {
+                        head: ["HP: WILL \\ BODY", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"],
+                        rows: [
+                            ["2", "20", "25", "25", "30", "30", "35", "35", "40", "40", "45", "45", "50", "50", "55"],
+                            ["3", "25", "25", "30", "30", "35", "35", "40", "40", "45", "45", "50", "50", "55", "55"],
+                            ["4", "25", "30", "30", "35", "35", "40", "40", "45", "45", "50", "50", "55", "55", "60"],
+                            ["5", "30", "30", "35", "35", "40", "40", "45", "45", "50", "50", "55", "55", "60", "60"],
+                            ["6", "30", "35", "35", "40", "40", "45", "45", "50", "50", "55", "55", "60", "60", "65"],
+                            ["7", "35", "35", "40", "40", "45", "45", "50", "50", "55", "55", "60", "60", "65", "65"],
+                            ["8", "35", "40", "40", "45", "45", "50", "50", "55", "55", "60", "60", "65", "65", "70"],
+                            ["9", "40", "40", "45", "45", "50", "50", "55", "55", "60", "60", "65", "65", "70", "70"],
+                            ["10", "40", "45", "45", "50", "50", "55", "55", "60", "60", "65", "65", "70", "70", "75"],
+                        ],
+                        num: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+                    },
+                },
+                { h3: "Skills" },
+                {
+                    cards: [
+                        {
+                            title: "Basic Skills",
+                            blocks: [
+                                { p: "Everyone has these at **2 or more**: Athletics, Brawling, Concentration, Conversation, Education, Evasion, First Aid, Human Perception, Language (Streetslang), Local Expert (your home), Perception, Persuasion, Stealth. [Skill list](#skills)" },
+                            ],
+                        },
+                        {
+                            title: "Edgerunner: 86 points",
+                            blocks: [
+                                { p: "Only your Role's 20 Skills (the 13 Basic Skills plus the 7 on its Streetrat list). Each between **2 and 6**; {warn|x2} Skills cost 2 per level. The free cultural Language 4 is on top. About 4 per Skill with 6 left over." },
+                            ],
+                        },
+                        {
+                            title: "Complete Package: 86 points",
+                            blocks: [
+                                { p: "Any Skills you like. The 13 Basic Skills at **2 or more**, none above **6**; {warn|x2} Skills cost double. The free cultural Language 4 is on top." },
+                            ],
+                        },
+                    ],
+                },
+                { h3: "Money and cyberware at creation" },
+                {
+                    list: [
+                        "Complete Package: **2,550eb** for weapons, armour, gear and cyberware; you keep what you don't spend. Anything you can afford is allowed.",
+                        "Players **can't pool** starting money, and the book advises GMs not to hand out extra (Luxury items at creation can break the game).",
+                        "Cyberware installation is **free** at creation, and its Humanity Loss is the fixed number, not rolled.",
+                    ],
+                },
+                {
+                    cards: [
+                        {
+                            title: "Selling out for chrome",
+                            tone: "threat",
+                            blocks: [
+                                { p: "GM's call, and only if everyone at the table does it. Sign on with an employer at creation for **1,500eb of cyberware plus a free Neural Link**. Employers: the covert military (Cybergrunts in proxy wars), an organized crime family (nobody quits the Mob), or a Corporation (non-Execs work under any Exec at the table; you get the suicidal jobs)." },
+                                { p: "You serve indefinitely, and the GM picks one or more hidden holds on you without having to say which: **Hostages** (someone you love), **Blackmail** (real or fabricated), **Sabotaged cybernetics** (glitches that stop your heart or bring blinding headaches), **Monitored** (hidden trackers and sensors), **Command Kill** (a code word makes you kill whoever they name), **Company Safeguard** (harming the employer brings escalating pain, then cardiac arrest), **Remote Detonator** (an explosive hidden in your body)." },
+                            ],
+                        },
+                    ],
+                },
+            ],
+            source: "Core Rulebook pp. 29, 40–42 (methods), 72–73, 78–79 (STATs, HP), 85–90 (Skills), 95, 104–105 (money, outfit), 110–111, 118–119 (cyberware at creation, selling out); Role Ability 4 Core FAQ v1.3; Neuroport Edgerunners Mission Kit p. 26",
+        },
+        {
+            id: "lifepath",
+            title: "Lifepath",
+            blocks: [
+                { p: "Roll each table (`1d10`) or choose; change anything that doesn't fit. Run this general Lifepath, then your Role's lifepath on its role page. The Mission Kit has a shorter, role-free version: [Mission Kit rules](#missionkit)." },
+                { h3: "Cultural origins" },
+                { p: "Pick one language from your region (or another real language spoken there): you start with it at **Language 4**. Everyone also speaks Streetslang." },
+                {
+                    table: {
+                        head: ["1d10", "Region", "Languages"],
+                        rows: [
+                            ["1", "North American", "Chinese, Cree, Creole, English, French, Navajo, Spanish"],
+                            ["2", "South/Central American", "Creole, English, German, Guarani, Mayan, Portuguese, Quechua, Spanish"],
+                            ["3", "Western European", "Dutch, English, French, German, Italian, Norwegian, Portuguese, Spanish"],
+                            ["4", "Eastern European", "English, Finnish, Polish, Romanian, Russian, Ukrainian"],
+                            ["5", "Middle Eastern/North African", "Arabic, Berber, English, Farsi, French, Hebrew, Turkish"],
+                            ["6", "Sub-Saharan African", "Arabic, English, French, Hausa, Lingala, Oromo, Portuguese, Swahili, Twi, Yoruba"],
+                            ["7", "South Asian", "Bengali, Dari, English, Hindi, Nepali, Sinhalese, Tamil, Urdu"],
+                            ["8", "South East Asian", "Arabic, Burmese, English, Filipino, Hindi, Indonesian, Khmer, Malayan, Vietnamese"],
+                            ["9", "East Asian", "Cantonese Chinese, English, Japanese, Korean, Mandarin Chinese, Mongolian"],
+                            ["10", "Oceania/Pacific Islander", "English, French, Hawaiian, Maori, Pama-Nyungan, Tahitian"],
+                        ],
+                        num: [0],
+                    },
+                },
+                { h3: "Personality" },
+                {
+                    table: {
+                        head: ["1d10", "You are"],
+                        rows: [
+                            ["1", "Shy and secretive"],
+                            ["2", "Rebellious, antisocial and violent"],
+                            ["3", "Arrogant, proud and aloof"],
+                            ["4", "Moody, rash and headstrong"],
+                            ["5", "Picky, fussy and nervous"],
+                            ["6", "Stable and serious"],
+                            ["7", "Silly and fluff-headed"],
+                            ["8", "Sneaky and deceptive"],
+                            ["9", "Intellectual and detached"],
+                            ["10", "Friendly and outgoing"],
+                        ],
+                        num: [0],
+                    },
+                },
+                { h3: "Dress and personal style" },
+                {
+                    table: {
+                        head: ["1d10", "Clothing style", "Hairstyle", "Affectation you're never without"],
+                        rows: [
+                            ["1", "Generic Chic (standard, colourful, modular)", "Mohawk", "Tattoos"],
+                            ["2", "Leisurewear (comfort, agility, athleticism)", "Long and ratty", "Mirrorshades"],
+                            ["3", "Urban Flash (flashy, technological, streetwear)", "Short and spiked", "Ritual scars"],
+                            ["4", "Businesswear (leadership, presence, authority)", "Wild and all over", "Spiked gloves"],
+                            ["5", "High Fashion (exclusive, designer, couture)", "Bald", "Nose rings"],
+                            ["6", "Bohemian (folksy, retro, free-spirited)", "Striped", "Tongue or other piercings"],
+                            ["7", "Bag Lady Chic (homeless, ragged, vagrant)", "Wild colours", "Strange fingernail implants"],
+                            ["8", "Gang Colors (dangerous, violent, rebellious)", "Neat and short", "Spiked boots or heels"],
+                            ["9", "Nomad Leathers (western, rugged, tribal)", "Short and curly", "Fingerless gloves"],
+                            ["10", "Asia Pop (bright, costume-like, youthful)", "Long and straight", "Strange contacts"],
+                        ],
+                        num: [0],
+                    },
+                },
+                { p: "Roll each column separately. Clothing style is the look you favour, not specific items: [Fashion](/reference/living#fashion).", muted: true },
+                { h3: "Motivations and relationships" },
+                {
+                    table: {
+                        head: ["1d10", "What do you value most?", "How do you feel about most people?", "Most valued person", "Most valued possession"],
+                        rows: [
+                            ["1", "Money", "I stay neutral", "A parent", "A weapon"],
+                            ["2", "Honor", "I stay neutral", "A brother or sister", "A tool"],
+                            ["3", "Your word", "I like almost everyone", "A lover", "A piece of clothing"],
+                            ["4", "Honesty", "I hate almost everyone", "A friend", "A photograph"],
+                            ["5", "Knowledge", "People are tools: use them, then discard them", "Yourself", "A book or diary"],
+                            ["6", "Vengeance", "Every person is a valuable individual", "A pet", "A recording"],
+                            ["7", "Love", "People are obstacles to destroy if they cross me", "A teacher or mentor", "A musical instrument"],
+                            ["8", "Power", "People are untrustworthy; depend on no one", "A public figure", "A piece of jewelry"],
+                            ["9", "Family", "Wipe 'em all out and let the cockroaches take over", "A personal hero", "A toy"],
+                            ["10", "Friendship", "People are wonderful!", "No one", "A letter"],
+                        ],
+                        num: [0],
+                    },
+                },
+                { h3: "Original family background" },
+                {
+                    table: {
+                        head: ["1d10", "Background", "What it was like"],
+                        rows: [
+                            ["1", "Corporate Execs", "Wealthy and powerful: servants, luxury homes, private security, a big-name private school."],
+                            ["2", "Corporate Managers", "Well-to-do: large homes, safe neighbourhoods, nice cars, the odd servant; private and corporate schooling."],
+                            ["3", "Corporate Technicians", "Middle-middle class: conapts or Beaverville suburbs, corporate technical schools."],
+                            ["4", "Nomad Pack", "Trailers, vehicles and road kombis; driving and fighting young; family always there; fresh food; mostly home-schooled."],
+                            ["5", "Ganger \"Family\"", "A savage, violent home wherever the gang took over; hungry, cold, scared; parents unknown; the gang taught you to fight, kill and steal."],
+                            ["6", "Combat Zoners", "A fortified, decaying building in the Zone; sometimes hungry, but usually a bed and a meal; home-schooled."],
+                            ["7", "Urban Homeless", "Cars, dumpsters, abandoned shipping modules; hungry, cold and scared unless you were tough enough to fight for scraps."],
+                            ["8", "Megastructure Warren Rats", "A tiny conapt in a post-War megastructure; kibble and scop; maybe a school set up by residents or a Corp."],
+                            ["9", "Reclaimers", "Off the road into a ghost town to rebuild it: a dangerous pioneer life, simple food, a safe bed; home-schooled when possible."],
+                            ["10", "Edgerunners", "Home changed with your parents' current job: a luxury apartment, a conapt, or a dumpster on the run."],
+                        ],
+                        num: [0],
+                    },
+                },
+                { h3: "Childhood environment" },
+                {
+                    table: {
+                        head: ["1d10", "You grew up"],
+                        rows: [
+                            ["1", "On The Street, with no adult supervision"],
+                            ["2", "In a safe Corp Zone walled off from the City"],
+                            ["3", "In a Nomad pack moving from place to place"],
+                            ["4", "In a Nomad pack with roots in transport (ships, planes, caravans)"],
+                            ["5", "In a decaying, once-upscale neighbourhood holding off boosters"],
+                            ["6", "In the heart of the Combat Zone, in a wrecked building or squat"],
+                            ["7", "In a huge megastructure controlled by a Corp or the City"],
+                            ["8", "In the ruins of a deserted town or city taken over by Reclaimers"],
+                            ["9", "In a Drift Nation (a floating offshore city)"],
+                            ["10", "In a Corporate luxury \"starscraper\""],
+                        ],
+                        num: [0],
+                    },
+                },
+                { h3: "Family crisis" },
+                {
+                    table: {
+                        head: ["1d10", "Your family"],
+                        rows: [
+                            ["1", "Lost everything through betrayal"],
+                            ["2", "Lost everything through bad management"],
+                            ["3", "Was exiled or driven from its home, nation or Corporation"],
+                            ["4", "Was imprisoned, and you alone escaped"],
+                            ["5", "Vanished; you're the only one left"],
+                            ["6", "Was killed; you were the only survivor"],
+                            ["7", "Is caught up in a long-term conspiracy, organization or association (a crime family, a revolutionary group)"],
+                            ["8", "Was scattered to the winds by misfortune"],
+                            ["9", "Is cursed with a generations-long hereditary feud"],
+                            ["10", "Left you a family debt you must honour before you can move on"],
+                        ],
+                        num: [0],
+                    },
+                },
+                { h3: "Friends" },
+                { p: "Roll `1d10 − 7` (minimum 0) for how many. For each, roll `1d10`:" },
+                {
+                    table: {
+                        head: ["1d10", "Friend"],
+                        rows: [
+                            ["1", "Like an older sibling"],
+                            ["2", "Like a younger sibling"],
+                            ["3", "A teacher or mentor"],
+                            ["4", "A partner or coworker"],
+                            ["5", "A former lover"],
+                            ["6", "An old enemy"],
+                            ["7", "Like a parent"],
+                            ["8", "An old childhood friend"],
+                            ["9", "Someone you know from The Street"],
+                            ["10", "Someone with a common interest or goal"],
+                        ],
+                        num: [0],
+                    },
+                },
+                { h3: "Enemies" },
+                { p: "Roll `1d10 − 7` (minimum 0) for how many. For each, decide who wronged whom, roll once per column, then roll what happens when you meet." },
+                {
+                    table: {
+                        head: ["1d10", "Enemy", "What caused it", "What can they throw at you?"],
+                        rows: [
+                            ["1", "Ex-friend", "Caused the other to lose face or status", "Just themselves, and even they won't go out of their way"],
+                            ["2", "Ex-lover", "Caused the loss of a lover, friend or relative", "Just themselves"],
+                            ["3", "Estranged relative", "Caused a major public humiliation", "Themselves and a close friend"],
+                            ["4", "Childhood enemy", "Accused the other of cowardice or another major flaw", "Themselves and a few (`1d6/2`) friends"],
+                            ["5", "Person working for you", "Deserted or betrayed the other", "Themselves and a few (`1d10/2`) friends"],
+                            ["6", "Person you work for", "Turned down the other's job offer or romantic advances", "An entire gang (at least `1d10 + 5` people)"],
+                            ["7", "Partner or coworker", "You just don't like each other", "The local cops or other Lawmen"],
+                            ["8", "Corporate exec", "Romantic rivals", "A powerful gang lord or small Corporation"],
+                            ["9", "Government official", "Business rivals", "A powerful Corporation"],
+                            ["10", "Boosterganger", "One set the other up for a crime they didn't commit", "An entire city, government or agency"],
+                        ],
+                        num: [0],
+                    },
+                },
+                {
+                    table: {
+                        head: ["1d10", "Sweet revenge: when you meet, the offended party will…"],
+                        rows: [
+                            ["1–2", "Avoid the scum"],
+                            ["3–4", "Fly into a murderous rage and try to rip their face off"],
+                            ["5–6", "Backstab them indirectly"],
+                            ["7–8", "Verbally attack them"],
+                            ["9", "Set them up for a crime or transgression they didn't commit"],
+                            ["10", "Set out to murder or maim them"],
+                        ],
+                        num: [0],
+                    },
+                },
+                { h3: "Tragic love affairs" },
+                { p: "Roll `1d10 − 7` (minimum 0) for how many. For each, roll how it ended:" },
+                {
+                    table: {
+                        head: ["1d10", "It ended because"],
+                        rows: [
+                            ["1", "Your lover died in an accident"],
+                            ["2", "Your lover mysteriously vanished"],
+                            ["3", "It just didn't work out"],
+                            ["4", "A personal goal or vendetta came between you"],
+                            ["5", "Your lover was kidnapped"],
+                            ["6", "Your lover went insane or cyberpsycho"],
+                            ["7", "Your lover committed suicide"],
+                            ["8", "Your lover was killed in a fight"],
+                            ["9", "A rival cut you out of the action"],
+                            ["10", "Your lover is imprisoned or exiled"],
+                        ],
+                        num: [0],
+                    },
+                },
+                { h3: "Life goals" },
+                {
+                    table: {
+                        head: ["1d10", "You want to"],
+                        rows: [
+                            ["1", "Get rid of a bad reputation"],
+                            ["2", "Gain power and control"],
+                            ["3", "Get off The Street, no matter what"],
+                            ["4", "Cause pain and suffering to anyone who crosses you"],
+                            ["5", "Live down your past and try to forget it"],
+                            ["6", "Hunt down those responsible for your miserable life and make them pay"],
+                            ["7", "Get what's rightfully yours"],
+                            ["8", "Save, if possible, anyone else from your background (a lover, family)"],
+                            ["9", "Gain fame and recognition"],
+                            ["10", "Become feared and respected"],
+                        ],
+                        num: [0],
+                    },
+                },
+            ],
+            source: "Core Rulebook pp. 44–53",
+        },
+        {
             id: "turn",
             title: "Combat time",
             blocks: [
@@ -262,6 +678,7 @@ export const general: RefContent = {
                         "Reach is 2 m: anything further needs a longer weapon or a ranged attack.",
                     ],
                 },
+                { p: "Outside combat, movement is narrative (walking about 4 kph / 2.5 mph, running faster) or compared MOVE against MOVE for a sustained race; MOVE × 2 m per Move Action is for combat. You can interact with anything you can see, but touch only within reach. Metres and yards are interchangeable.", muted: true },
                 { h3: "Holding" },
                 {
                     p: "There's no delay rule; use the **Hold Action** Action. Name the Action, its target, and the trigger (an event or an Initiative number). When it comes, do it or let it go. You can't change the trigger, can't hold across Rounds, and Move Actions and NET Actions can't be held.",
@@ -308,8 +725,7 @@ export const general: RefContent = {
                     ],
                 },
             ],
-            source: "Core Rulebook pp. 126–127, 168–169; ambushes and defenses Core FAQ v1.3 pp. 3–4",
-        },
+            source: "Core Rulebook pp. 126–127, 168–169; ambushes and defenses Core FAQ v1.3 pp. 3–4",        },
         {
             id: "actions",
             title: "Actions",
@@ -333,7 +749,7 @@ export const general: RefContent = {
                             ["Use a Skill", "`STAT + Skill + 1d10`", "A quick task (3 s). Longer tasks take an Action every Turn; roll once the time is paid."],
                             ["Use an Object", "`none`", "Open a door, swap weapons, pick something up, press a detonator: anything quick that needs no Skill."],
                             ["Get into a Vehicle", "`none`", "Must be unlocked or you have the key. Getting **out** is just movement."],
-                            ["Start a Vehicle", "`none`", "Needs the key. Driver jumps to the top of Initiative; the vehicle's MOVE becomes yours. Stopping is also an Action."],
+                            ["Start a Vehicle", "`none`", "Needs the key. Driver jumps to the top of Initiative; the vehicle's MOVE becomes yours. Stopping is also an Action. With Interface Plugs, plugging in or out is part of it."],
                             ["Vehicle Maneuver", "`REF + Control Skill + 1d10` vs DV", "Uses your Action **and** Move Action. Fail = lose control. See [Vehicles](#vehicles)."],
                             ["Use NET Actions", "See the Netrunner page", "Netrunners only: all your NET Actions instead of another Action."],
                             ["Hold Action", "`none`", "Wait for a trigger; see [Combat time](#turn)."],
@@ -373,7 +789,7 @@ export const general: RefContent = {
                     ],
                 },
             ],
-            source: "Core Rulebook pp. 127–128, 168–170",
+            source: "Core Rulebook pp. 127–128, 168–170, 191",
         },
         {
             id: "ranged",
@@ -404,25 +820,8 @@ export const general: RefContent = {
                     ],
                 },
                 { h3: "Ranged weapons" },
-                {
-                    table: {
-                        head: ["Weapon", "Skill", "Damage", "Mag", "ROF", "Hands", "Conceal", "Alt fire"],
-                        rows: [
-                            ["Medium Pistol", "Handgun", "2d6", "12", "2", "1", "Yes", "—"],
-                            ["Heavy Pistol", "Handgun", "3d6", "8", "2", "1", "Yes", "—"],
-                            ["Very Heavy Pistol", "Handgun", "4d6", "8", "1", "1", "No", "—"],
-                            ["SMG", "Handgun", "2d6", "30", "1", "1", "Yes", "Autofire (3), Suppressive"],
-                            ["Heavy SMG", "Handgun", "3d6", "40", "1", "1", "No", "Autofire (3), Suppressive"],
-                            ["Shotgun", "Shoulder Arms", "5d6", "4", "1", "2", "No", "Shotgun Shell"],
-                            ["Assault Rifle", "Shoulder Arms", "5d6", "25", "1", "2", "No", "Autofire (4), Suppressive"],
-                            ["Sniper Rifle", "Shoulder Arms", "5d6", "4", "1", "2", "No", "—"],
-                            ["Bow / Crossbow", "Archery", "4d6", "—", "1", "2", "No", "Arrows"],
-                            ["Grenade Launcher", "Heavy Weapons", "6d6", "2", "1", "2", "No", "Explosive"],
-                            ["Rocket Launcher", "Heavy Weapons", "8d6", "1", "1", "2", "No", "Explosive"],
-                        ],
-                        num: [2, 3, 4, 5],
-                    },
-                },
+                itemBlock("weapons", { filter: (e) => GENERIC.has(e.id), columns: ["Skill", "DMG", "Mag", "ROF", "Hands", "Conceal"], cost: false }),
+                { p: "Prices, ammunition and every named model: [Weapons](/reference/weapons) and [every weapon in the compendium](/compendium/weapons).", muted: true },
                 { h3: "Single shot DV by range (m/yds)" },
                 {
                     table: {
@@ -611,14 +1010,14 @@ export const general: RefContent = {
                     table: {
                         head: ["Type", "Resist", "On a failure"],
                         rows: [
-                            ["Flashbang", "Resist Torture/Drugs DV15", "Damaged Eye + Damaged Ear for 1 minute, no bonus damage."],
-                            ["Teargas", "Resist Torture/Drugs DV13", "Meat eyes only: Damaged Eye for 1 minute, no bonus damage."],
-                            ["Sleep", "Resist Torture/Drugs DV13", "Prone and Unconscious for 1 minute, or until damaged or touched with an Action."],
-                            ["Poison", "Resist Torture/Drugs DV13", "2d6 straight to HP."],
-                            ["Biotoxin", "Resist Torture/Drugs DV15", "3d6 straight to HP."],
-                            ["EMP", "Cybertech DV15", "GM picks 2 cyberware or carried electronics: dead for 1 minute. Cyberlimbs act as dismembered."],
-                            ["Smoke", "—", "10 × 10 m of smoke for a minute (−4 to tasks obscured by it)."],
-                            ["Incendiary", "—", "Damage through armour sets them alight: 2 to HP at the end of each of their Turns until they spend an Action putting it out."],
+                            ["[Flashbang](/compendium/ammo/flashbang-grenade)", "Resist Torture/Drugs DV15", "Damaged Eye + Damaged Ear for 1 minute, no bonus damage."],
+                            ["[Teargas](/compendium/ammo/teargas-grenade)", "Resist Torture/Drugs DV13", "Meat eyes only: Damaged Eye for 1 minute, no bonus damage."],
+                            ["[Sleep](/compendium/ammo/sleep-grenade)", "Resist Torture/Drugs DV13", "Prone and Unconscious for 1 minute, or until damaged or touched with an Action."],
+                            ["[Poison](/compendium/ammo/poison-grenade)", "Resist Torture/Drugs DV13", "2d6 straight to HP."],
+                            ["[Biotoxin](/compendium/ammo/biotoxin-grenade)", "Resist Torture/Drugs DV15", "3d6 straight to HP."],
+                            ["[EMP](/compendium/ammo/emp-grenade)", "Cybertech DV15", "GM picks 2 cyberware or carried electronics: dead for 1 minute. Cyberlimbs act as dismembered."],
+                            ["[Smoke](/compendium/ammo/smoke-grenade)", "—", "10 × 10 m of smoke for a minute (−4 to tasks obscured by it)."],
+                            ["[Incendiary](/compendium/ammo/incendiary-grenade)", "—", "Damage through armour sets them alight: 2 to HP at the end of each of their Turns until they spend an Action putting it out."],
                         ],
                     },
                 },
@@ -654,18 +1053,7 @@ export const general: RefContent = {
                     ],
                 },
                 { h3: "Melee weapons" },
-                {
-                    table: {
-                        head: ["Type", "Examples", "Damage", "ROF", "Conceal"],
-                        rows: [
-                            ["Light", "Combat knife, tomahawk", "1d6", "2", "Yes"],
-                            ["Medium", "Baseball bat, crowbar, machete", "2d6", "2", "No"],
-                            ["Heavy", "Lead pipe, sword, spiked bat", "3d6", "2", "No"],
-                            ["Very Heavy", "Chainsaw, sledgehammer, naginata", "4d6", "1", "No"],
-                        ],
-                        num: [2, 3],
-                    },
-                },
+                itemBlock("weapons", { filter: (e) => GENERIC_MELEE.has(e.id), columns: ["DMG", "ROF", "Conceal"], cost: false }),
                 { p: "Hands depend on the weapon itself. BODY 8+ lets you wield a two-handed melee weapon in one hand.", muted: true },
                 { h3: "Brawling & Martial Arts damage" },
                 {
@@ -728,6 +1116,38 @@ export const general: RefContent = {
                 {
                     p: "Optional forms from *Cyberfists of Fury*. Each is its own Martial Arts Skill (x2, DEX) with two special moves, rolled `DEX + Martial Arts (that form) + 1d10` vs the DV or the target's `DEX + Evasion + 1d10`. Plain Martial Arts attacks work as in the Core Rulebook: ROF 2, BODY-based damage, half armour. A move is usable **once per your Turn** unless it says **any time**. No Aimed Shots unless the move says so.",
                 },
+                { h3: "The forms" },
+                {
+                    table: {
+                        head: ["Form", "What it is"],
+                        rows: [
+                            ["Arasaka-te", "Arasaka's pre-4th-Corporate-War style: easy to teach, franchised in strip-mall dojos."],
+                            ["Arnis", "Filipino, weapon-focused."],
+                            ["Boxing", "Punches and parries."],
+                            ["Capoeira", "Brazilian, dance-like and fluid."],
+                            ["Choy Li Fut", "Chinese, fast sweeping attacks, good against groups."],
+                            ["Drunken Fist", "Chinese, imitates a drunk."],
+                            ["Gun Fu", "Hand-to-hand plus combat handgunnery. Woo Technique is also called the Blackhand, Wick or Gibbs Technique."],
+                            ["Jujutsu", "Japanese, turns the opponent's force against them."],
+                            ["Kendo", "The Japanese way of the sword."],
+                            ["Krav Maga", "Israeli: Aikido, Boxing, Judo, Karate and Wrestling combined for real self-defence."],
+                            ["Kung Fu", "The original Chinese art."],
+                            ["Kyudo", "Japanese archery, now with hand-to-hand moves for archers. Taking a Kyudo stance counts as an aggressive act, like drawing a gun."],
+                            ["Militech Commando", "Militech's combat-knife system."],
+                            ["Muay Thai", "Thai striking with heavy conditioning (and often cyberware)."],
+                            ["Multiarm Melee", "From Alaska's Yukon Valley, made for fighting Biotechnica's augmented bears."],
+                            ["PanzerFaust", "By full borgs, for full borgs."],
+                            ["Silat", "A Southeast Asian family of styles."],
+                            ["Sov-System", "Successor to Command Sambo, pushed by SovOil to outsell Arasaka-te."],
+                            ["Sumo", "Japanese wrestling."],
+                            ["Tai Chi", "Chinese, redirects attacks."],
+                            ["Thamoc", "The \"Art of Modern Confrontation\": police weapon retention and grappling."],
+                            ["Thrash Sambo", "Command Sambo fused with Thrash Boxing from 2020s Eastern European clubs."],
+                            ["Wrestling", "Grappling and pins."],
+                        ],
+                    },
+                },
+                { h3: "Special moves" },
                 {
                     table: {
                         head: ["Move", "Form", "Needs", "Roll", "Effect"],
@@ -781,6 +1201,7 @@ export const general: RefContent = {
                         ],
                     },
                 },
+                { p: "The book's tip for GMs: give NPC martial artists a few LUCK points to spend in a fight, since moves like Lucky Stumble, Snake and Zaiteki trade on it.", muted: true },
             ],
             source: "Interface RED vol. 4 pp. 74–83 (Cyberfists of Fury)",
         },
@@ -828,22 +1249,7 @@ export const general: RefContent = {
                     ],
                 },
                 { h3: "Armour" },
-                {
-                    table: {
-                        head: ["Armour", "SP", "Penalty", "Cost"],
-                        rows: [
-                            ["Leathers", "4", "—", "20eb"],
-                            ["Kevlar", "7", "—", "50eb"],
-                            ["Light Armorjack", "11", "—", "100eb"],
-                            ["Bodyweight Suit", "11", "—", "1,000eb"],
-                            ["Medium Armorjack", "12", "−2 REF, DEX, MOVE", "100eb"],
-                            ["Heavy Armorjack", "13", "−2 REF, DEX, MOVE", "500eb"],
-                            ["Flak", "15", "−4 REF, DEX, MOVE", "500eb"],
-                            ["Metalgear", "18", "−4 REF, DEX, MOVE", "5,000eb"],
-                        ],
-                        num: [1],
-                    },
-                },
+                itemBlock("armor", { filter: (e) => e.sources[0].book === "core" && e.category !== "Shield", columns: ["SP", "Penalty"], text: false, sort: (a, b) => a.sp - b.sp }),
                 { p: "Prices are per location (body or head).", muted: true },
                 { h3: "Cover" },
                 {
@@ -1044,9 +1450,9 @@ export const general: RefContent = {
                             blocks: [
                                 {
                                     list: [
-                                        "**Speedheal**: heal BODY + WILL HP at once (not if Mortally Wounded). Once per day.",
-                                        "**Antibiotic**: +2 HP per day of natural healing for a week. One at a time.",
-                                        "**Stim**: ignore Seriously Wounded penalties for an hour. Once per day.",
+                                        "**[Speedheal](/compendium/drugs/speedheal)**: heal BODY + WILL HP at once (not if Mortally Wounded). Once per day.",
+                                        "**[Antibiotic](/compendium/drugs/antibiotic)**: +2 HP per day of natural healing for a week. One at a time.",
+                                        "**[Stim](/compendium/drugs/stim)**: ignore Seriously Wounded penalties for an hour. Once per day.",
                                     ],
                                 },
                                 { p: "Only a Medtech can administer these correctly.", muted: true },
@@ -1055,7 +1461,7 @@ export const general: RefContent = {
                         {
                             title: "Hospital",
                             blocks: [
-                                { p: "You pay only for the highest-DV stabilization or Treatment you need; the rest is free. Each Treatment is an outpatient visit of up to 4 hours. A bed is 100eb a night." },
+                                { p: "You pay only for the highest-DV stabilization or Treatment you need; the rest is free. Each Treatment is an outpatient visit of up to 4 hours: most people walk out the same day and heal at home. A bed is 100eb a night. Can't pay on the way out? A payment plan: pay at the start of next month, or collection agents come for you." },
                                 {
                                     table: {
                                         head: ["Highest DV", "Cost"],
@@ -1067,18 +1473,28 @@ export const general: RefContent = {
                                         ],
                                     },
                                 },
+                                { p: "A replacement cloned limb comes in the visit's price. Keeping your own cryochilled \"just in case\" is 50eb a limb.", muted: true },
                             ],
                         },
                         {
                             title: "Trauma Team",
                             blocks: [
-                                { p: "Silver 500eb/month, Executive 1,000eb/month (Executive includes Surgery). Calling is an Action, unless an Agent with a Biomonitor does it for you. They arrive in `1d6` Rounds, at the top of the Initiative Queue, and leave as soon as their client is aboard." },
+                                { p: "Silver 500eb/month, Executive 1,000eb/month (Executive includes Surgery). They arrive in `1d6` Rounds, at the top of the Initiative Queue, and leave as soon as their client is aboard." },
+                                {
+                                    list: [
+                                        "**Calling** is an Action, any time you're injured. With your card registered on an Agent with a linked Biomonitor, the Agent calls for you, no Action, when your **HP drop below your BODY** or a Critical Injury **dismembers** you. Register it on a friend's Agent and it calls for their injuries, on your plan.",
+                                        "**Transferable 1-for-1**: use your cover for one friend without it, but not two at once, and not if you've already called it for yourself.",
+                                        "**Silver** members who won't pay the Surgery surcharge (the hospital price) get everything Paramedic can do, then are dropped at the nearest hospital.",
+                                        "Call them for trivial injuries and they may \"forget\" your next call.",
+                                    ],
+                                },
+                                { p: "The team: Doctor, Medical Assistant, Pilot and 2 Security Officers in an AV-4 with a Vehicle Heavy Weapon Mount carrying a Tsunami Arms Helix, 4 Cryotanks and an operating table. They land as close as they can, bag every patient in a Cryopump the Turn they arrive, and leave under covering fire once all policy holders are aboard. They use Combat Numbers like a Lawman's Backup and can't dodge bullets. Stats: [NPCs](/compendium/npcs).", muted: true },
                             ],
                         },
                     ],
                 },
             ],
-            source: "Core Rulebook pp. 150, 222–225; box-set note Edgerunners Mission Kit p. 14",
+            source: "Core Rulebook pp. 150, 222–226; box-set note Edgerunners Mission Kit p. 14",
         },
         {
             id: "hazards",
@@ -1114,8 +1530,75 @@ export const general: RefContent = {
                 },
                 { p: "Environmental damage, fire, radiation, poisons and drugs can't cause Critical Injuries unless their description says they do.", muted: true },
                 { p: "Weather hazards (acid rain, ash storms, heat waves…) from the *Night City Weather* DLC: see [Weather](/reference/living#weather).", muted: true },
+                { h3: "Collapsing structures {pill|Street Stories}" },
+                {
+                    list: [
+                        "For a crumbling tunnel, wreck or ruin, give the structure an HP pool (the book's flooded tunnel has **35**). Inside it, every **missed attack** hits the structure instead; explosions damage it automatically.",
+                        "At 0 HP it starts to give. From then on, **every damaging hit or explosion** drops wreckage in a **6 m radius** of the point struck: everyone there makes **DV15 Evasion** or takes **6d6** and is pinned under rubble. Pinned: **DV15 Athletics or Contortionist** on your Turn to get free. Dust or silt there blocks sight: **−4** to anything needing it, as smoke.",
+                        "After **five** such impacts the falls are constant: everyone inside makes **DV10 Evasion** at the start of each of their Turns or is hit, and the whole space is obscured.",
+                        "**Debris-choked water** (a collapsing seawall or wreck): **DV15 Athletics** or fall in and take **1d6, ignoring armour**; trapped underwater until a **DV13 Athletics or Contortionist** check frees you.",
+                    ],
+                },
+                { h3: "Rescues: obstacles as opponents {pill|Hope Reborn}" },
+                { p: "For a burning or collapsing building, run each obstacle like an NPC and let the Crew \"attack\" it." },
+                {
+                    list: [
+                        "Attack with a fitting Skill instead of a weapon (Athletics to shift rubble, Basic Tech to lever it, Electronics/Security Tech to cut the power). On a success the damage depends on the **STAT behind that Skill**, like Brawling damage: 4 or under **1d6**, 5–6 **2d6**, 7+ **3d6**.",
+                        "Blast or hack with weapons at an obstacle pinning someone and every **5 damage** you deal also hits the trapped person with the obstacle's attack (automatic, ignores their armour). Skill \"attacks\" don't hurt them.",
+                        "At the bottom of a Round, the GM can have an obstacle attack someone working on it (dodged as melee, with Evasion).",
+                        "A fire can only be hurt by fitting means (melee, Brawling, an extinguisher; firearms do little). At the top of each Round after the first, every Spreading Fire gains **1d6 HP** (it can go over its maximum); on a 6 it also attacks someone of the GM's choice (dodged as melee). At 0 HP it's out, though the building still burns. A [Fire Extinguisher](/compendium/weapons/fire-extinguisher) damages fires and ends On Fire with one shot.",
+                        "Explosives in a damaged building can bring it down early.",
+                        "Smoke after a collapse: anyone without an Anti-Smog Mask or an air supply makes **DV13 Endurance** or takes **1d6** (no armour, no ablation).",
+                    ],
+                },
+                {
+                    table: {
+                        head: ["Obstacle", "Combat # (attack)", "Combat # (evasion)", "HP", "Attack"],
+                        rows: [
+                            ["Heavy Rubble", "12", "7", "25", "Rubble, ROF 1, 3d6"],
+                            ["Collapsed Girders", "12", "— (can't evade)", "30", "Rubble, ROF 1, 3d6"],
+                            ["Electrified stage or machinery", "12", "12", "20", "Electric arc, ROF 1, 4d6: reduced by armour but doesn't ablate it"],
+                            ["Spreading Fire", "12", "— (DV9 to hit in melee)", "20", "Fire, ROF 1, 3d6, sets the target **On Fire (Strong)**"],
+                        ],
+                        num: [1, 2, 3],
+                    },
+                },
+                { h3: "The Hot Zone {pill|Hope Reborn}" },
+                {
+                    list: [
+                        "**Comms**: disposable cell phones don't work. An Agent call or CitiNet access gets through only on a `1d6` roll of **6**. Radio communicators work inside the Zone but struggle to reach outside it.",
+                        "\"Good boots\" for the Zone means any armour of SP7+.",
+                    ],
+                },
+                {
+                    table: {
+                        head: ["1d6", "Hazard (roll up to three times for a trek)"],
+                        rows: [
+                            ["1", "**Pitfall**: DV17 Perception spots it (warn the others to go round). Otherwise everyone who steps on it makes DV15 Athletics or falls onto sharp rubble: **6d6**. No check to climb out. A Grapple Hand or a ready Grapple Gun succeeds automatically."],
+                            ["2", "**Carbon-fibre splinters**: DV13 Athletics to cross. Fail: body armour (not head) ablated by 1, or **3d6** with no body armour."],
+                            ["3", "**Ash storm**: without nasal filters, an anti-smog mask or similar, as Biotoxin (DV15 Resist Torture/Drugs or **3d6** straight to HP)."],
+                            ["4", "**Radioactive wind**: without a Radiation Suit or similar, **4 damage per Round** straight to HP for `1d6` Rounds (no armour, no ablation)."],
+                            ["5", "**Sinkhole** of sewage and mud: DV17 Perception spots it; otherwise DV15 Athletics or fall in (no check to climb out; Grapple Hand or Gun succeeds automatically). The firearms of anyone who falls in drop one quality step (Excellent → Standard → Poor → useless) until cleaned: 10 minutes, tools (a Techtool will do), DV13 Weaponstech."],
+                            ["6", "**Roving blood swarm**: a pre-war nanite fog (no NET Architecture) that clots your blood through your nose: DV15 Resist Torture/Drugs or **3d6** (no armour, no ablation). Nasal filters, an anti-smog mask or similar: immune. It attacks for 1 Round, then drifts on."],
+                        ],
+                        num: [0],
+                    },
+                },
+                { p: "**Slip**: a ruined building sheds a floor's contents onto you. DV13 Local Expert (Hot Zone) or DV17 Perception reads the warning signs (+2 if you were watching for slips): reach cover and drag one other person with you. Everyone else makes **DV17 Evasion** or is hit (body; armour reduces it and is ablated if penetrated):" },
+                {
+                    table: {
+                        head: ["1d6", "What falls", "Damage"],
+                        rows: [
+                            ["1–2", "A small chunk (concrete, a chair, a can of SCOP)", "2d6"],
+                            ["3–4", "Something sharp (rebar, glass)", "3d6, Armor-Piercing (ablates 2)"],
+                            ["5", "A big chunk (a desk, a toilet)", "4d6"],
+                            ["6", "Something huge (a fridge, an exec desk, part of an AV-4)", "6d6"],
+                        ],
+                        num: [0],
+                    },
+                },
             ],
-            source: "Core Rulebook pp. 180–181",
+            source: "Core Rulebook pp. 180–181; Tales of the RED: Street Stories pp. 55, 60 (collapse, water); Tales of the RED: Hope Reborn pp. 30–34, 40 (obstacles), 160–162 (the Hot Zone)",
         },
         {
             id: "vehicles",
@@ -1206,34 +1689,14 @@ export const general: RefContent = {
                     ],
                 },
                 { h3: "Vehicles" },
-                {
-                    table: {
-                        head: ["Vehicle", "SDP", "Seats", "Combat MOVE", "Top speed"],
-                        rows: [
-                            ["Roadbike", "35", "2", "20", "100 mph"],
-                            ["Superbike", "35", "2", "60", "300 mph"],
-                            ["Compact Groundcar", "50", "4", "20", "100 mph"],
-                            ["High Performance Groundcar", "50", "4", "40", "200 mph"],
-                            ["Super Groundcar", "50", "2", "60", "300 mph"],
-                            ["Jetski", "35", "2", "20", "60 mph"],
-                            ["Speedboat", "50", "4", "20", "60 mph"],
-                            ["Cabin Cruiser", "60", "2 per room", "10", "15 mph"],
-                            ["Yacht", "100", "4 per room", "10", "15 mph"],
-                            ["Gyrocopter", "35", "2", "20", "100 mph"],
-                            ["Helicopter", "60", "4", "40", "200 mph"],
-                            ["AV-4", "100", "6", "40", "200 mph"],
-                            ["AV-9", "60", "2", "60", "300 mph"],
-                            ["Aerozep", "100", "2 per room", "20", "100 mph"],
-                        ],
-                        num: [1, 2, 3],
-                    },
-                },
+                coreVehicles(),
                 {
                     p: "Repair with Land / Sea / Air Vehicle Tech: minor damage DV9, 3 hours; major DV13, 1 day; destroyed DV17, 1 week. Fail and you find out halfway that you have to start again. The book doesn't define minor and major.",
                     muted: true,
                 },
+                { p: "{pill|Hope Reborn} {pill|Hot Pursuit} Optional chase rules, where driving skill counts as much as speed: [Vehicle chases](/reference/vehicles#chases).", muted: true },
             ],
-            source: "Core Rulebook pp. 189–192; repair p. 140; bonus damage Core FAQ v1.3 p. 5",
+            source: "Core Rulebook pp. 189–192; repair p. 140; bonus damage Core FAQ v1.3 p. 5; chase pointer Tales of the RED: Hope Reborn p. 180, Hot Pursuit DLC p. 2",
         },
         {
             id: "social",
@@ -1503,20 +1966,7 @@ export const general: RefContent = {
                 {
                     p: "Dosing takes an Action with an Airhypo (or a melee attack on an unwilling target: a hit doses instead of damaging). The Primary Effect is automatic. When it ends, roll `WILL + Resist Torture/Drugs + 1d10` vs the Secondary Effect DV; fail and the Secondary Effect is permanent and you're addicted until therapy. Extra doses extend the Primary Effect by its full duration.",
                 },
-                {
-                    table: {
-                        head: ["Drug", "Cost", "Lasts", "Primary effect", "DV", "Addicted"],
-                        rows: [
-                            ["Black Lace", "50eb", "24 h", "Ignore Seriously Wounded. 2d6 Humanity Loss, returned if you aren't hooked.", "17", "Humanity Loss stays. −2 REF except while on it."],
-                            ["Blue Glass", "20eb", "4 h", "You randomly \"flash out\" and lose your Action that Turn.", "15", "Flash out about once an hour; while on it you don't."],
-                            ["Boost", "50eb", "24 h", "+2 INT (can exceed 8).", "17", "−2 INT."],
-                            ["Smash", "10eb", "4 h", "+2 Dance, Contortionist, Conversation, Human Perception, Persuasion, Acting.", "15", "−2 to those Skills; cravings."],
-                            ["Synthcoke", "20eb", "4 h", "+1 REF (can exceed 8); paranoia.", "15", "−2 REF except while on it; cravings."],
-                            ["Immunoblockers {warn|Mission Kit}", "100eb", "1 month", "Regain 2d6 Humanity, not above your therapy maximum. May wear off early at a stressful moment (GM).", "21", "Not addictive; the roll avoids the crash: lose the Humanity it gave, −2 to all checks for 60 s, and unless you inject 2 more doses (an Action) in that time, 4d6 Humanity Loss that doesn't lower your maximum. If that takes you below 0: extreme cyberpsychosis (the GM may give +2 to checks) until Humanity is positive again."],
-                        ],
-                        num: [4],
-                    },
-                },
+                itemBlock("drugs", { filter: (e) => ["black-lace", "blue-glass", "boost", "smash", "synthcoke", "immunoblockers"].includes(e.id), columns: ["Effect", "Secondary", "Lasts"], text: false }),                { p: "Supplement drugs (Black Chrome, Interface RED's Red and White Lace, Piranha Smash and the rest) are in [the drugs table](/compendium/drugs); combat drugs also under [Gear: drugs](/reference/gear#drugs).", muted: true },
             ],
             source: "Core Rulebook pp. 227–229; Edgerunners Mission Kit p. 30 (Immunoblockers)",
         },
@@ -1540,6 +1990,7 @@ export const general: RefContent = {
                         num: [0],
                     },
                 },
+                { p: "The Hare traits: a grandiose sense of self, a need for stimulation, cunning and manipulation, no remorse or guilt, callousness and lack of empathy, poor behavioural control, impulsivity, failing to accept responsibility, criminal versatility.", muted: true },
                 {
                     table: {
                         head: ["Trauma", "Example", "Loss"],
@@ -1592,7 +2043,7 @@ export const general: RefContent = {
                 { p: "Each piece of cyberware lowers your maximum Humanity by 2 (borgware by 4; cyberware with 0 Humanity Loss doesn't count).", muted: true },
                 { p: "Uninstall cyberware and put it back in later and you take its Humanity Loss **again**, except Chipware and Quick Change Mount arms. Reattaching a severed cyberlimb isn't reinstalling. (Core FAQ v1.3)", muted: true },
             ],
-            source: "Core Rulebook pp. 80, 229–232; reinstalling Core FAQ v1.3 p. 6; Edgerunners Mission Kit pp. 26, 28–29 (Humanity Loss and Gain)",
+            source: "Core Rulebook pp. 80, 229–232 (Hare traits p. 232); reinstalling Core FAQ v1.3 p. 6; Edgerunners Mission Kit pp. 26, 28–29 (Humanity Loss and Gain)",
         },
         {
             id: "maintenance",
@@ -1603,10 +2054,40 @@ export const general: RefContent = {
             source: "Interface RED vol. 5 pp. 4–12 (Breaking Your Stuff)",
         },
         {
+            id: "flash-of-luck",
+            title: "Flash of Luck {pill|Hope Reborn}",
+            blocks: [
+                { p: "Optional, against hours of planning: spend LUCK to retcon something your character did earlier into existence. The GM allows it only where it adds to the game; it can be too strong in combat-heavy missions." },
+                {
+                    list: [
+                        "Once per **Beat**, at most **three times per Mission**, per player. In combat it takes an **Action**.",
+                        "Spend the LUCK, then say what you did, when, and how it helps now.",
+                        "You still **pay the money** (gear bought, bribes paid, up to the level's maximum) and **pass any Checks** it needed.",
+                        "Couldn't have bought it (GM's call or the economy rules): the LUCK comes back.",
+                        "Failed a Check: the flashback still happened, you just failed it. No retry; the LUCK and the use are spent.",
+                        "The GM vetoes anything too strong or impossible: no sugar in the tank of a car you couldn't have known would race, no sniper rifle hidden in a skintight bodysuit.",
+                    ],
+                },
+                {
+                    table: {
+                        head: ["Flashback", "Max spending", "LUCK"],
+                        rows: [
+                            ["**Simple**: a task or coincidence that could easily have happened \"on camera\" in an earlier Beat (you asked a Lifepath friend to be at the club; you bought an Air Pistol at last session's Night Market)", "100eb", "2"],
+                            ["**Unlikely**: it couldn't have happened on camera (the guard plays in your weekly poker game; you stashed a rifle in a club you've never been seen in)", "500eb", "4"],
+                            ["**Improbable**: remarkable foreknowledge or luck (you beta-tested this model of safe; you once saw the club owner's exploitable gambling habit)", "1,000eb", "8"],
+                        ],
+                        num: [1, 2],
+                    },
+                },
+                { p: "Example: 2 LUCK, 100eb and a DV15 Electronics/Security Tech check to have wired a remote cut-off into the building's lights on the way in.", muted: true },
+            ],
+            source: "Tales of the RED: Hope Reborn pp. 186–187; reprinted in the Going Quiet DLC pp. 2–3",
+        },
+        {
             id: "investigation",
             title: "Investigations {pill|IR5}",
             blocks: [
-                { p: "Optional system from *Did Someone Say Murder?*: the GM builds a Mystery with Clues; the Crew rolls Evidence Checks to wear it down." },
+                { p: "Optional system from *Did Someone Say Murder?*: the GM builds a Mystery with Clues; the Crew rolls Evidence Checks to wear it down. Each Mystery has a **Goal** (the end state) and a **Complexity** (its HP): at Complexity 0 the Crew has everything it needs to solve it." },
                 {
                     cards: [
                         {
@@ -1618,30 +2099,31 @@ export const general: RefContent = {
                         {
                             title: "Evidence Check",
                             blocks: [
-                                { p: "A Skill Check vs the Clue's DV, once per Clue per person per day, and only with a reason to think it's a clue. Success: roll the Clue's damage, minus its Obfuscation, off the Mystery's Complexity. Failure: take its Focus damage. A 1 that fails is a Fumble and can make things worse (Fumble Recovery doesn't help). One success collects the Clue for the Crew." },
+                                { p: "A Skill Check vs the Clue's DV, once per Clue per person per day, and only with a reason to think it's a clue: no \"is this a clue?\" fishing. It takes as long as the GM says (an Action to glance over a scene, a full day of research). Success: roll the Clue's damage, minus its Obfuscation, off the Mystery's Complexity. Failure: take its Focus damage. A 1 that fails is a Fumble and can make things worse (Fumble Recovery doesn't help). One success collects the Clue for the Crew, but everyone who failed still takes the Focus damage. Failed? Retry on a later day; the DV or Obfuscation may have changed." },
                             ],
                         },
                         {
                             title: "Stuck?",
                             tone: "note",
                             blocks: [
-                                { p: "DV15 Deduction for a hint where the next Clue might be: 1d6 Focus either way. Obstacles (authority, legal, territory, red herrings…) cost 1d6 Focus to overcome, 2d6 if you fail." },
+                                { p: "DV15 Deduction for a hint where the next Clue might be: 1d6 Focus either way." },
                             ],
                         },
                     ],
                 },
+                { h3: "Clues" },
                 {
                     table: {
                         head: ["Clue", "Skills", "Damage", "On a failure"],
                         rows: [
                             ["Auditing", "Accounting, Bureaucracy", "3d6", "2d6 Focus"],
-                            ["Autopsy", "Paramedic, Surgery", "3d6", "3d6 Focus; Fumble: body damaged, −4 to further checks on it"],
-                            ["Chemical Analysis", "Basic Tech, a Science", "2d6", "2d6 Focus; Fumble: sample destroyed"],
+                            ["Autopsy", "Paramedic, Surgery", "4d6", "3d6 Focus; Fumble: body damaged, −4 to further checks on it"],
+                            ["Chemical Analysis", "Basic Tech, a Science", "3d6", "2d6 Focus; Fumble: sample destroyed"],
                             ["Deciphering", "Cryptography", "2d6", "1d6 Focus"],
-                            ["Digital Scavenging", "Electronics/Security Tech", "3d6", "3d6 Focus; Fumble: device Destroyed"],
-                            ["Forensics", "Criminology, Deduction", "3d6", "3d6 Focus; Fumble: key evidence Destroyed Beyond Repair"],
+                            ["Digital Scavenging", "Electronics/Security Tech", "4d6", "3d6 Focus; Fumble: device Destroyed"],
+                            ["Forensics", "Criminology, Deduction", "4d6", "3d6 Focus; Fumble: key evidence Destroyed Beyond Repair"],
                             ["Gossip", "Conversation, Persuasion, Streetwise", "2d6", "1d6 Focus"],
-                            ["Interrogation", "Human Perception, Interrogation", "2d6", "2d6 Focus; Fumble: nobody in the Crew can retry it"],
+                            ["Interrogation", "Human Perception, Interrogation", "3d6", "2d6 Focus; Fumble: nobody in the Crew can retry it"],
                             ["Observation", "Human Perception, Perception", "2d6", "1d6 Focus"],
                             ["Research", "Education, Library Search", "2d6", "1d6 Focus"],
                             ["Tailing", "Stealth", "3d6", "2d6 Focus; Fumble: the subject turns aggressive or scared"],
@@ -1650,12 +2132,71 @@ export const general: RefContent = {
                         num: [2],
                     },
                 },
+                { p: "These are examples; a Player can argue for another Skill.", muted: true },
+                { h3: "Complexity and Obfuscation" },
                 {
-                    p: "Obfuscation works like SP on the damage: None 0, Light 2, Heavy 4, Near Total 6. Complexity: Easy 25, Average 50, Challenging 100, Difficult 150, Legendary 200. These are examples; a Player can argue for another Skill.",
-                    muted: true,
+                    table: {
+                        head: ["Complexity", "HP", "For example"],
+                        rows: [
+                            ["Easy", "25", "One part of a Mission: where's the next Night Market?"],
+                            ["Average", "50", "The core of one Mission: who killed our Fixer?"],
+                            ["Challenging", "100", "Spread over several Missions: who hired the assassin?"],
+                            ["Difficult", "150", "An important campaign subplot, or a personal one (a Lifepath lover gone missing)."],
+                            ["Legendary", "200", "Underpins the whole campaign."],
+                        ],
+                        num: [1],
+                    },
+                },
+                {
+                    table: {
+                        head: ["Obfuscation", "Minus damage", "For example"],
+                        rows: [
+                            ["None", "0", "A witness who saw it moments after; a complete, good recording."],
+                            ["Light", "2", "A witness who was drunk or high at the time; a clear but partial recording."],
+                            ["Heavy", "4", "Heard it from an actual witness; a complete but poor recording."],
+                            ["Near Total", "6", "Heard a rumour; a poor, incomplete recording."],
+                        ],
+                        num: [1],
+                    },
+                },
+                { p: "Obfuscation works like SP on the Clue's damage.", muted: true },
+                { h3: "Obstacles" },
+                {
+                    p: "Something in the way of the investigation, resolved with one Skill Check at the GM's DV or a whole Beat of checks. Overcome it: **1d6 Focus**. Fail: **2d6 Focus**. Only when it fits. Kinds: **Authority** (Corps or the powerful get in the way), **Cultural Disputes** (customs hide the information), **Digital** (data locked in hard NET Architectures), **Distraction** (another event pulls focus), **Fatigue**, **Legal** (cops or peacekeepers deny access), **Location** (remote, hard to reach), **Misdirection** (the case drowned in digital gossip), **Missing Clue** (not available yet: a witness you can only reach tomorrow, or you're looking in the wrong place), **Social Engineering** (someone is steering the flow of information), **Technological Issues** (tech that's hard to interface with), **Territory Disputes** (gangs or violence keep you out), **Ticking Clock** (a deadline, known or not).",
+                },
+                {
+                    cards: [
+                        {
+                            title: "Red Herrings",
+                            tone: "threat",
+                            blocks: [
+                                { p: "Never presented as an Obstacle: you make an Evidence Check on it. Beat the DV and you know it isn't a Clue (for this Mystery). Fail and you're only told you haven't worked it out, and take Focus damage as for a failed Evidence Check." },
+                            ],
+                        },
+                        {
+                            title: "Solved it before your character?",
+                            tone: "note",
+                            blocks: [
+                                { p: "The GM may still want more evidence (the authorities or your employer need it to act), drop the Complexity to 0, or change the question (\"who killed the DJ?\" becomes \"where is the killer hiding?\"). Wrong accusations are allowed, and the GM needn't tell you." },
+                            ],
+                        },
+                        {
+                            title: "Long-term mysteries",
+                            blocks: [
+                                { p: "A side-project mystery can run at one Evidence Check a week. Clues can be part of a gig's pay." },
+                            ],
+                        },
+                        {
+                            title: "Useful chrome",
+                            tone: "ok",
+                            blocks: [
+                                { p: "Olfactory Boost, Chemical Analyzer, and skill chips for Criminology, Deduction or Tracking. [Cyberware](/reference/cyberware)" },
+                            ],
+                        },
+                    ],
                 },
             ],
-            source: "Interface RED vol. 5 pp. 63–67 (Did Someone Say Murder?)",
+            source: "Interface RED vol. 5 pp. 63–68 (Did Someone Say Murder?)",
         },
         {
             id: "achievements",
@@ -1667,15 +2208,21 @@ export const general: RefContent = {
         },
     ],
     sources: [
-        "Cyberpunk RED Core Rulebook, pp. 79–85 (hit points, Humanity, skill list)",
+        "Cyberpunk RED Core Rulebook, pp. 29, 40–53 (making a character, Lifepath), 72–79 (STATs, derived STATs)",
+        "Core Rulebook pp. 79–90 (hit points, Humanity, skill list, buying Skills)",
+        "Core Rulebook pp. 95, 104–105, 110–111, 118–119 (starting money, cyberware at creation, selling out for chrome)",
         "Core Rulebook pp. 91–97 (weapons and armour)",
         "Core Rulebook pp. 125–141, 150 (Getting it Done: actions, skill checks, skill descriptions, repair, pharmaceuticals)",
         "Core Rulebook pp. 167–194 (Friday Night Firefight: combat, damage, vehicles, reputation, facedowns)",
-        "Core Rulebook pp. 219–232 (Trauma Team: wounds, healing, street drugs, therapy, cyberpsychosis)",
+        "Core Rulebook pp. 219–232 (Trauma Team: wounds, healing, Trauma Team coverage, hospitals, street drugs, therapy, cyberpsychosis)",
         "Core Rulebook pp. 342–347 (weapon quality, ammunition)",
         "Cyberpunk RED Core Rulebook FAQ v1.3 (roll table, ambushes, dodging, area attacks, Critical Injuries, reinstalling cyberware, skill specialties, repairs)",
         "Edgerunners Mission Kit, rulebook pp. 2–15 (box-set skills, combat, wounds, facedowns: noted only), 19–24 (lifepath), 25–29 (the 2070s: Neuroports, Role Tweaks, expanded availability, Humanity Loss and Gain), 30–31 (Immunoblockers, Rebuilds, Improved Smart Ammunition), 35–36 (Neuroport); rules reference sheets",
+        "Interface RED vol. 3 p. 52 (Complementary Skill tips)",
         "Interface RED vol. 4 pp. 24–28 (Achievements and Loot Boxes), pp. 74–83 (Cyberfists of Fury)",
-        "Interface RED vol. 5 pp. 4–12 (Breaking Your Stuff), pp. 63–67 (Did Someone Say Murder?)",
+        "Interface RED vol. 5 pp. 4–12 (Breaking Your Stuff), pp. 63–68 (Did Someone Say Murder?)",
+        "Tales of the RED: Street Stories pp. 55, 60 (collapsing structures, debris-choked water)",
+        "Tales of the RED: Hope Reborn pp. 30–34, 40 (obstacles as opponents), 160–162 (Hot Zone hazards), 180 (vehicle chases, pointer), 186–187 (Flash of Luck)",
+        "Going Quiet DLC pp. 2–3 (Flash of Luck, reprinted); Hot Pursuit DLC p. 2 (chases, pointer)",
     ],
 };

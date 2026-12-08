@@ -236,7 +236,7 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
     const [error, setError] = useState('');
     const set = (patch: Partial<typeof form>) => setForm({ ...form, ...patch });
     const models = useMemo(() => (catalog?.items ?? []).filter((i) => i.kind === 'vehicle').map((i) => ({ value: i.name, hint: itemFacts(i) })), [catalog]);
-    const upgrades = useMemo(() => (catalog?.items ?? []).filter((i) => i.kind === 'upgrade').map((i) => ({ value: i.name, hint: itemFacts(i) })), [catalog]);
+    const upgrades = useMemo(() => (catalog?.items ?? []).filter((i) => i.kind === 'upgrade' && (!i.entry || i.entry.kind === 'vehicle-upgrades')).map((i) => ({ value: i.name, hint: itemFacts(i) })), [catalog]);
     const [adding, setAdding] = useState('');
     const addUpgrade = () => {
         const name = adding.trim();
