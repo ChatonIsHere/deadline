@@ -37,6 +37,7 @@ export const lawman: RefContent = {
                                         '**HP**: each member has this much.',
                                         '**MOVE & BODY**: for movement and anything keyed to them, like Death Saves.',
                                         "Backup **can't dodge bullets**.",
+                                        "Rank 10's Combat # **14** is lower than Rank 8's **16** and Rank 9's **15**: that's how Core p.159 prints it, and neither the Errata (v1.25) nor the FAQ (v1.3) changes it. Rank 10 makes up for it in other ways: they stay to investigate, keep answering on the same case and use their Combat # for 15 Skills.",
                                     ],
                                 },
                             ],
@@ -176,7 +177,7 @@ export const lawman: RefContent = {
                     },
                 },
                 {
-                    p: "Backup is listed with a single Combat # and MOVE, so use those as given; the book doesn't say whether armour penalties are already in them.",
+                    p: "Each tier's Combat # and MOVE are the numbers they roll with: Core p.158 says you add `1d10` to the Combat # to attack or defend, nothing more. Don't take their armour penalty off again.",
                     muted: true,
                 },
                 { h3: 'What they arrive in' },

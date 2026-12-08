@@ -1,4 +1,5 @@
 import { FREE_START } from '@shared/downtime';
+import { MAIN_ROLE_START } from '@shared/roles';
 import { FIXER_ROLE, runnerInput, type RunnerInput, type RunnerView } from '@shared/schemas';
 import { MAX_ART } from '@shared/images';
 import { toSlug } from '@shared/slug';
@@ -169,7 +170,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                                 </div>
                             </div>
                             <div data-tour='runner-roles'>
-                                <RoleList value={form} onChange={set} options={roleList} />
+                                <RoleList value={form} onChange={set} options={roleList} mainFrom={runner ? 1 : MAIN_ROLE_START} />
                             </div>
                         </div>
                     </Card>

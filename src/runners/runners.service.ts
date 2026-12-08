@@ -9,7 +9,7 @@ import { LibraryService } from '../library/library.service';
 import { stringList } from '../prisma/json';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
-import { orderedRoles } from '../shared/roles';
+import { MAIN_ROLE_START, orderedRoles } from '../shared/roles';
 import { canLogIn, canSeeGig } from '../shared/permissions';
 import { CREW_LIVING, type CrewHomeChoice, CUSTOM_LIVING, hasLiving, LIVING } from '../shared/downtime';
 import { config } from '../config';
@@ -210,7 +210,13 @@ export class RunnersService {
         const aliasKey = await this.aliasKey(input.handle);
         const alias = await this.alias(fields.fixerAlias, aliasKey);
         const { starts, ...living } = await this.livingFields(input, ownerId);
-        const row = await this.prisma.runner.create({ data: { ...fields, roleOrder: orderedRoles(input), roleRanks: ranksOf(input), ...alias, ...living, ownerId, slug, aliasKey, handleSetAt: new Date(), photos: { create: photoRows(artIds) } } });
+        // A player's runner starts at Rank 4 or more in their main role (the table's rule); NPCs don't need to
+        const ranks = ranksOf(input);
+        if (ownerId) {
+            if (input.roleRanks?.[input.role] === undefined) ranks[input.role] = Math.max(ranks[input.role], MAIN_ROLE_START);
+            else if (ranks[input.role] < MAIN_ROLE_START) throw new BadRequestException(`A new runner's main role starts at Rank ${MAIN_ROLE_START} or higher.`);
+        }
+        const row = await this.prisma.runner.create({ data: { ...fields, roleOrder: orderedRoles(input), roleRanks: ranks, ...alias, ...living, ownerId, slug, aliasKey, handleSetAt: new Date(), photos: { create: photoRows(artIds) } } });
         if (starts) await this.downtime.startFirstMonth(row);
         await this.library.refreshUsage([row.imageId, ...artIds]);
         await this.linkPastGigs(row);

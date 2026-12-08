@@ -970,8 +970,8 @@ function OwedBills({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcc
     const from = accounts.find((a) => a.id === picked) ?? accounts.find((a) => a.primary) ?? accounts[0];
     const pay = useAction((month: string) => api(`/api/runners/${bank.runner.id}/downtime/bills`, 'POST', { month, accountId: from?.id }), 'paid.');
     return (
-        <Card role="alert" className="max-w-2xl space-y-3 [--frame:var(--color-accent)]">
-            <CardTitle help="rent and lifestyle, each month. it comes out of the bills account (or the primary, if none is picked) at the month start when that has enough. nothing comes out of the others. skipping a month owes nothing.">Living costs due</CardTitle>
+        <Card role="alert" className="max-w-2xl space-y-3 [--frame:var(--color-destructive)]">
+            <CardTitle help="rent and lifestyle, each month. it comes out of the bills account at the month start when that has enough, otherwise out of the primary when that does. all of it from one account, never the others. skipping a month owes nothing.">Living costs due</CardTitle>
             <ul className="space-y-2">
                 {bank.owed.map((b) => (
                     <li key={b.month} className="flex flex-wrap items-center gap-3">

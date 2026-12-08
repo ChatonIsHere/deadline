@@ -33,6 +33,12 @@ export class NotifyService {
         return wanted.filter((id) => !failed.includes(id));
     }
 
+    /** DMs every admin who wants this kind. Returns who it reached. */
+    toAdmins(kind: NotifyKind, message: MessageCreateOptions): Promise<string[]> {
+        const admins = this.members.admins();
+        return admins.length ? this.send(kind, admins, message) : Promise.resolve([]);
+    }
+
     /** send(), in the background, so the action that caused it doesn't wait on Discord. */
     fire(kind: NotifyKind, userIds: (string | null | undefined)[], message: MessageCreateOptions | (() => Promise<MessageCreateOptions>)) {
         void (async () => {

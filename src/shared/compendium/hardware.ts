@@ -85,6 +85,16 @@ export const HARDWARE: Hardware[] = [
         text: 'The Excellent deck in a Neuroport Cyberdeck Port format: 9 slots, but it can\'t take Hardware of its own; slotted into the Port as an Action, it uses the Hardware in your Bodyweight (or similar) Suit and any Ex-Disks. Range 20 m to normal Architectures, 50 m to Neuroports.',
         sources: [{ book: 'mk', page: '36' }],
     },
+    {
+        kind: 'hardware',
+        id: 'paraline-mk-1-5',
+        name: 'Paraline Mk.1-5 Cyberdeck',
+        category: 'Cyberdeck',
+        tags: ['2070s'],
+        text: 'The Mission Kit Netrunner pregen\'s deck (Bluescreen\'s folio), slotted into a Neuroport Cyberdeck Port so they can Quickhack enemies and some local devices. No slots or price printed: a Neuroport-format deck as above.',
+        sources: [{ book: 'mk' }],
+        aka: ['Paraline Mk. 1-5', 'Paraline'],
+    },
 
     // Interface RED vol. 3, Midnight with the Upload
     {

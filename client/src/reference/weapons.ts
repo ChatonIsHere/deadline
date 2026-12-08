@@ -552,7 +552,7 @@ export const weapons: RefContent = {
                 {
                     p: "Rules: [Damage, armour & cover](/reference/general#armor). Bought separately for **body** and **head** (prices are per location unless noted). Only your best SP in a location counts, everything there ablates together, and you take the single worst Armor Penalty you're wearing (MOVE can hit 0). Repairs use Basic Tech and cost time, not parts (FAQ).",
                 },
-                itemBlock('armor', { filter: (e) => e.category !== 'Shield' && e.category !== 'ACPA', columns: ['SP', 'Penalty', 'Worn'] }),
+                itemBlock('armor', { filter: (e) => e.category !== 'Shield' && e.category !== 'ACPA' && e.category !== 'Armor upgrade', columns: ['SP', 'Penalty', 'Worn'] }),
                 {
                     cards: [
                         {

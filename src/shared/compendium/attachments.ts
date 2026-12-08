@@ -385,4 +385,17 @@ export const ATTACHMENTS: Attachment[] = [
         text: 'Invented Tech Upgrade (Never Naughty Nedd, DV24). When it inflicts a random Critical Injury, roll twice and the attacker picks.',
         sources: [{ book: 'invented-tech', page: '8' }],
     },
+    {
+        kind: 'attachments',
+        id: 'shredding-ax',
+        name: 'Shredding Ax',
+        category: 'Invented upgrade',
+        cost: 100,
+        price: 'Premium',
+        fits: 'An electric guitar, keytar or similar instrument',
+        slots: 0,
+        text: 'Invented Tech Upgrade (Tweak, DV17). Reinforced, with a sharp edge: the instrument also counts as a **Heavy Melee Weapon**, or a **Very Heavy Melee Weapon** if it’s a [KillStrom Power Chord](/compendium/gear/killstrom-power-chord).',
+        sources: [{ book: 'invented-tech', page: '9' }],
+        aka: ['Shredding Axe'],
+    },
 ];

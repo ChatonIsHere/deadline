@@ -222,6 +222,26 @@ export const DRONES: Drone[] = [
         text: 'An armoured Mini Air Drone. Each Acid Paint Ball hit lowers the target\'s SP by 1 and does no damage.',
         sources: [s('con-jobs', '22')],
     },
+    {
+        kind: 'drones',
+        id: 'rock-razer',
+        name: 'Rock Razer',
+        category: 'Active Defense',
+        stats: 'MOVE 4 · SP 11 · HP 30 · Counter DV21 · Excellent Quality Very Heavy Melee Weapon, Popup Shield, observation camera',
+        tags: ['Ground'],
+        text: "A patented mining robot: a Ground Drone with 11 SP and the loadout above, run by an Efreet in the NET Architecture it carries. MOVE, HP and counter DV are the Ground Drone's; the book gives only the changes. No price given.",
+        sources: [s('sof', '144–145')],
+    },
+    {
+        kind: 'drones',
+        id: 'mineral-softener',
+        name: 'Mineral Softener',
+        category: 'Active Defense',
+        stats: 'MOVE 6 · SP 11 · HP 20 · Counter DV21 · Excellent Quality Flamethrower, Grenade Launcher (incendiary grenades)',
+        tags: ['Flying'],
+        text: "A patented mining robot: a Large Air Drone with 11 SP and the loadout above, run by an Efreet in the NET Architecture it carries. MOVE, HP and counter DV are the Large Air Drone's; the book gives only the changes. No price given.",
+        sources: [s('sof', '144–145')],
+    },
 
     // ─── Personal drones ─────────────────────────────────────────────────────────────────
     {

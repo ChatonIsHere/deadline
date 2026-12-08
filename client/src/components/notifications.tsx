@@ -84,7 +84,12 @@ export function NotificationsCard({ prefs }: { prefs: Prefs | undefined }) {
                 </Group>
             )}
 
-            {me.isAdmin && <Group title="Admin">{kind('approvals', 'Gigs to approve', 'when a fixer sends in a gig for sign-off.')}</Group>}
+            {me.isAdmin && (
+                <Group title="Admin">
+                    {kind('approvals', 'Gigs to approve', 'when a fixer sends in a gig for sign-off.')}
+                    {kind('unpaidRent', 'Unpaid rent', "at each month start: runners whose living costs didn't come out of their accounts, and crews whose HQ rent didn't.")}
+                </Group>
+            )}
         </Card>
     );
 }

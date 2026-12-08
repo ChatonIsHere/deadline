@@ -23,7 +23,7 @@ export const netCrafting: RefSection = {
                 {
                     title: 'The roll',
                     tone: 'ok',
-                    blocks: [{ p: '`TECH + Electronics/Security Tech + Interface + 1d10` vs the DV for the item\'s price category. By the Core Rulebook only a Tech (Maker) can make these; at this table a Netrunner can.' }],
+                    blocks: [{ p: '`Interface + Electronics/Security Tech + 1d10` (Interface takes TECH\'s place) vs the DV for the item\'s price category. By the Core Rulebook only a Tech (Maker) can make these; at this table a Netrunner can.' }],
                 },
                 {
                     title: 'What you can craft',

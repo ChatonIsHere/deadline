@@ -6,6 +6,7 @@ import type { DowntimeEntry, Runner } from '@prisma/client';
 import { Client } from 'discord.js';
 import { BankService, owedBills } from '../bank/bank.service';
 import { config } from '../config';
+import { unpaidRentMessage, type UnpaidRent } from '../discord/crew-messages';
 import { EmojiService } from '../discord/emoji.service';
 import { type LeftoverLine, monthEndMessage, type MonthlyLine, monthlyMessage } from '../discord/gig-embed';
 import { NotifyService } from '../discord/notify.service';
@@ -139,6 +140,7 @@ export class DowntimeService {
         const due = runners.filter((r) => periodAt(now, zones.get(r.ownerId!)!) > r.downtimeGrantedFor!);
         const perks = await perksOf(this.prisma, due);
         const discounts = await this.discountsOf(this.prisma, due);
+        const unpaid: UnpaidRent[] = [];
 
         for (const r of due) {
             const period = periodAt(now, zones.get(r.ownerId!)!);
@@ -149,6 +151,7 @@ export class DowntimeService {
             const group = lines.get(r.ownerId!) ?? { period, lines: [] };
             group.lines.push(line);
             lines.set(r.ownerId!, group);
+            if (line.bill && !line.bill.paid) unpaid.push({ name: r.handle, kind: 'runner', due: line.due, period, why: `Not enough in ${line.bill.account}`, path: `/runners/${r.slug}/bank` });
         }
 
         for (const [userId, group] of lines) {
@@ -160,6 +163,8 @@ export class DowntimeService {
             const accounts = billed.flatMap(([, g]) => g.lines.flatMap((l) => (l.bill?.paid ? [l.bill.accountId] : [])));
             await this.bank.tellHolders([...new Set(accounts)], billed.map(([userId]) => userId));
         }
+        // Admins hear about bills that didn't come out (the table's rule for now: a warning, no penalty)
+        if (unpaid.length) await this.notify.toAdmins('unpaidRent', unpaidRentMessage(unpaid, config.PUBLIC_URL)).catch((err) => this.logger.error(`Couldn't tell the admins about unpaid rent: ${err}`));
     }
 
     /**
@@ -210,7 +215,7 @@ export class DowntimeService {
             // The board doesn't roll dice: it says what to roll, and the player rolls it (or Quinn does, rollRestore)
             const restore = perks.morale === null ? null : moraleRestore(perks.morale);
             const skippable = r.lastGigMonth !== previousPeriod(period);
-            // A runner who banks pays it from their bills account (or primary), when that covers it
+            // A runner who banks pays it from their bills account, or their primary when that's short
             const bill = due > 0 ? await this.billFor(tx, r, period, due, billNote(period)) : null;
             await tx.downtimeEntry.create({
                 data: {
@@ -242,19 +247,27 @@ export class DowntimeService {
     }
 
     /**
-     * A month's living costs, for a runner who banks: out of the account they pay bills from (their
-     * primary, unless they picked another) if it covers them. Nothing comes out of anywhere else:
-     * if it's short, they're owed until paid from the bank page. Null when they don't bank, and
-     * nothing changes for them.
+     * A month's living costs, for a runner who banks: out of the account they pay bills from if it
+     * covers them, otherwise out of their primary if that does (the table's rule). Never part of it,
+     * and nothing comes out of their other accounts: if neither covers it, they're owed until paid
+     * from the bank page. Null when they don't bank, and nothing changes for them.
      */
     private async billFor(tx: Tx, r: Runner, period: string, due: number, note: string): Promise<NonNullable<MonthlyLine['bill']> | null> {
         const open = { runnerId: r.id, account: { closedAt: null } };
-        const primary = (await tx.bankHolder.findFirst({ where: { ...open, bills: true }, include: { account: true } })) ?? (await tx.bankHolder.findFirst({ where: { ...open, primary: true }, include: { account: true } }));
-        if (!primary) return null;
-        await this.bank.lockAccount(tx, primary.accountId);
-        const paid = (await this.bank.balance(primary.accountId, tx)) >= due;
-        if (paid) await this.bank.debit(tx, primary.accountId, due, { kind: 'bills', note, runnerId: r.id, byName: atHandle(r) });
-        return { accountId: primary.accountId, account: primary.account.name, paid };
+        const [bills, primary] = await Promise.all([
+            tx.bankHolder.findFirst({ where: { ...open, bills: true }, include: { account: true } }),
+            tx.bankHolder.findFirst({ where: { ...open, primary: true }, include: { account: true } }),
+        ]);
+        const tries = [bills, primary].filter((h, i, all): h is NonNullable<typeof h> => !!h && all.findIndex((o) => o?.accountId === h.accountId) === i);
+        if (!tries.length) return null;
+        // Locked in a fixed order, so two bills sharing accounts never wait on each other
+        for (const id of tries.map((h) => h.accountId).sort()) await this.bank.lockAccount(tx, id);
+        for (const h of tries) {
+            if ((await this.bank.balance(h.accountId, tx)) < due) continue;
+            await this.bank.debit(tx, h.accountId, due, { kind: 'bills', note, runnerId: r.id, byName: atHandle(r) });
+            return { accountId: h.accountId, account: h.account.name, paid: true };
+        }
+        return { accountId: tries[0].accountId, account: tries.map((h) => h.account.name).join(' or '), paid: false };
     }
 
     /**

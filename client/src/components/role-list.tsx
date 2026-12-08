@@ -16,8 +16,9 @@ type Roles = Pick<RunnerInput, "role" | "extraRoles" | "roleOrder" | "roleRanks"
  * A runner's roles: a row each (at least one, each role once), in the order they show on their
  * profile, with its rank and a star for the main one, their profession (exactly one). The handle
  * on the left drags a row up or down (mouse or touch), or moves it with the arrow keys.
+ * `mainFrom`: the lowest rank the main role can have (4 for a new runner: the table's rule).
  */
-export function RoleList({ value, onChange, options }: { value: Roles; onChange: (patch: Partial<Roles>) => void; options: string[] }) {
+export function RoleList({ value, onChange, options, mainFrom = 1 }: { value: Roles; onChange: (patch: Partial<Roles>) => void; options: string[]; mainFrom?: number }) {
     const list = orderedRoles(value);
     const main = list.includes(value.role) ? value.role : (list[0] ?? "");
     const ranks = value.roleRanks ?? {};
@@ -26,7 +27,9 @@ export function RoleList({ value, onChange, options }: { value: Roles; onChange:
 
     const commit = (next: string[], star = main) => {
         const role = next.includes(star) ? star : (next[0] ?? "");
-        onChange({ roleOrder: next, role, extraRoles: next.filter((r) => r !== role) });
+        // The main role is never below its lowest rank
+        const raise = role && (ranks[role] ?? 1) < mainFrom ? { roleRanks: { ...ranks, [role]: mainFrom } } : {};
+        onChange({ roleOrder: next, role, extraRoles: next.filter((r) => r !== role), ...raise });
     };
     const move = (from: number, to: number) => {
         if (to < 0 || to >= list.length || from === to) return;
@@ -41,7 +44,7 @@ export function RoleList({ value, onChange, options }: { value: Roles; onChange:
         );
         // Its rank goes with the row
         const { [old]: rank, ...rest } = ranks;
-        if (rank) onChange({ roleRanks: { ...rest, [role]: rank } });
+        if (rank) onChange({ roleRanks: { ...rest, [role]: Math.max(rank, main === old ? mainFrom : 1) } });
     };
     const setRank = (role: string, rank: string) => onChange({ roleRanks: { ...ranks, [role]: Number(rank) || 1 } });
 
@@ -59,7 +62,7 @@ export function RoleList({ value, onChange, options }: { value: Roles; onChange:
     const unused = options.filter((r) => !list.includes(r));
     return (
         <div>
-            <Label help={`their roles, in the order they show on their profile: drag the handle to move one. the star is their main role, shown as their profession. ranks are 1 to 10.${list.includes(FIXER_ROLE) ? "" : " Fixer gives them a fixer profile."}`}>Roles</Label>
+            <Label help={`their roles, in the order they show on their profile: drag the handle to move one. the star is their main role, shown as their profession. ranks are 1 to 10${mainFrom > 1 ? `, and a new runner's main role starts at rank ${mainFrom} or higher` : ""}.${list.includes(FIXER_ROLE) ? "" : " Fixer gives them a fixer profile."}`}>Roles</Label>
             <ul className="space-y-1.5">
                 {list.map((role, i) => (
                     <li
@@ -91,7 +94,12 @@ export function RoleList({ value, onChange, options }: { value: Roles; onChange:
                             <GripVertical className="size-4" aria-hidden />
                         </button>
                         <Select className="min-w-0 flex-[2]" value={role} onChange={(r) => swap(role, r)} options={[role, ...unused].map((r) => ({ value: r, label: r }))} />
-                        <Select className="min-w-0 flex-1" value={String(ranks[role] ?? 1)} onChange={(rank) => setRank(role, rank)} options={RANK_OPTIONS} />
+                        <Select
+                            className="min-w-0 flex-1"
+                            value={String(Math.max(ranks[role] ?? 1, role === main ? mainFrom : 1))}
+                            onChange={(rank) => setRank(role, rank)}
+                            options={role === main ? RANK_OPTIONS.slice(mainFrom - 1) : RANK_OPTIONS}
+                        />
                         <Button
                             variant="ghost"
                             size="icon"

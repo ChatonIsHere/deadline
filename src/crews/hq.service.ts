@@ -6,7 +6,7 @@ import { Client } from 'discord.js';
 import { BankService, type RentShareState } from '../bank/bank.service';
 import { ChatsService } from '../chats/chats.service';
 import { config } from '../config';
-import { rentDueMessage, rentFromFundMessage } from '../discord/crew-messages';
+import { rentDueMessage, rentFromFundMessage, unpaidRentMessage, type UnpaidRent } from '../discord/crew-messages';
 import { NotifyService } from '../discord/notify.service';
 import { toCard } from '../gigs/gigs.service';
 import { LibraryService } from '../library/library.service';
@@ -810,6 +810,7 @@ export class HqService {
             where: { hqLiving: { not: null }, OR: [{ rentRemindedFor: null }, { rentRemindedFor: { lt: period } }] },
             include: { improvements: true, rentPayments: { where: { period } }, members: { include: { runner: true } } },
         });
+        const unpaid: UnpaidRent[] = [];
         for (const crew of crews) {
             const { due } = hqRent(crew, crew.improvements, this.rentDiscount(crew.id));
             const { count } = await this.prisma.crew.updateMany({ where: { id: crew.id, rentRemindedFor: crew.rentRemindedFor }, data: { rentRemindedFor: period } });
@@ -836,6 +837,7 @@ export class HqService {
                     tone: 'red',
                     tab: 'bank',
                 });
+                unpaid.push({ name: crew.name, kind: 'crew', due, period, why: `${paid.account.name} has ${eb(paid.balance)} of it`, path: `/crews/${crew.slug}/bank` });
             }
             const short = paid.charged?.shares.filter((s) => s.after < 0) ?? [];
             const owing = short.length ? `Short: ${short.map((s) => `${s.handle} owes ${eb(-s.after)}`).join(', ')}. Credit in ${paid.account.name} covered it until they pay in.` : undefined;
@@ -843,6 +845,8 @@ export class HqService {
                 paid.left === null ? rentDueMessage(crew, crew.hqName, due, period, config.PUBLIC_URL, paid.balance, paid.account.name) : rentFromFundMessage(crew, crew.hqName, due, period, paid.left, config.PUBLIC_URL, paid.account.name, owing);
             await this.notify.send('crewRent', founders, message).catch((err) => this.logger.error(`Couldn't tell ${crew.name}'s founders about the rent: ${err}`));
         }
+        // Admins hear about HQ rent that didn't come out (a warning for now, nothing locked out)
+        if (unpaid.length) await this.notify.toAdmins('unpaidRent', unpaidRentMessage(unpaid, config.PUBLIC_URL)).catch((err) => this.logger.error(`Couldn't tell the admins about unpaid HQ rent: ${err}`));
     }
 
     // Helpers

@@ -2,7 +2,9 @@ import { periodName, signed } from '@shared/downtime';
 import type { RunnerView, WillView } from '@shared/schemas';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { Eb } from '@/components/common';
+import { Link, useLocation } from 'react-router';
+import { Alert, Eb } from '@/components/common';
+import { Button } from '@/components/ui/button';
 import { PageFrame, PageHeader, PageNav } from '@/components/page-nav';
 import { RunnerAvatar } from '@/components/runner';
 import { PrivateMark } from '@/components/ui/card';
@@ -117,7 +119,34 @@ export function RunnerPage({ runner, label, secret = true, aside, gap = 'gap-5',
     return (
         <PageFrame nav={<RunnerTabs runner={runner} />} gap={gap}>
             {header}
+            <UnpaidRent runner={runner} />
             {children}
         </PageFrame>
+    );
+}
+
+/**
+ * The big red warning on every one of a runner's private pages while living costs are owed (the
+ * table's rule for now: nothing is locked out, and the admins are told at the month start).
+ */
+function UnpaidRent({ runner }: { runner: RunnerView }) {
+    const { pathname } = useLocation();
+    const owed = runner.downtime?.owed ?? [];
+    if (!owed.length) return null;
+    const bank = `/runners/${runner.slug}/bank`;
+    const total = owed.reduce((sum, b) => sum + b.amount, 0);
+    return (
+        <Alert
+            className="py-3 text-base"
+            action={
+                !pathname.endsWith('/bank') && (
+                    <Button asChild size="sm" variant="accent">
+                        <Link to={bank}>Pay it</Link>
+                    </Button>
+                )
+            }
+        >
+            <strong>Rent unpaid.</strong> <Eb amount={total} /> of living costs for {owed.map((b) => periodName(b.month)).join(', ')} didn't come out, and the GM has been told. Pay it from Banking.
+        </Alert>
     );
 }

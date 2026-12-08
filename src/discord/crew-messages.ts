@@ -24,6 +24,32 @@ export function inviteMessage(crew: { id: string; slug: string; name: string; ta
     return { embeds: [embed], components: [buttons] };
 }
 
+/** Rent that didn't come out at a month start, for the admins: who, how much, and why. */
+export interface UnpaidRent {
+    /** The runner's alias, or the crew's name */
+    name: string;
+    kind: 'runner' | 'crew';
+    due: number;
+    period: string;
+    /** Why it didn't come out: "Not enough in Rent or Main" */
+    why: string;
+    /** Board path to open: /runners/slug/bank or /crews/slug/bank */
+    path: string;
+}
+
+/** The admins' DM at a month start: rent and living costs that didn't come out. */
+export function unpaidRentMessage(items: UnpaidRent[], boardUrl: string) {
+    const lines = items.slice(0, 25).map((i) => ({ name: `${i.kind === 'crew' ? 'Crew' : 'Runner'}: ${i.name}`, value: `${eb(i.due)} for ${periodName(i.period)}. ${i.why}. [Open](${boardUrl}${i.path})` }));
+    const embed: APIEmbed = {
+        color: COLOURS.cancelled,
+        title: `Unpaid rent // ${items.length} ${items.length === 1 ? 'bill' : 'bills'}`,
+        description: "These didn't come out at the month start. Nothing is locked out: they see a red warning until it's paid.",
+        fields: lines,
+        ...(items.length > 25 && { footer: { text: `And ${items.length - 25} more.` } }),
+    };
+    return { embeds: [embed] };
+}
+
 /** Founders' DM at the turn of the Night City month: the HQ's rent is due. */
 export function rentDueMessage(crew: { slug: string; name: string }, hqName: string, due: number, period: string, boardUrl: string, fund = 0, account = 'Crew fund') {
     const line = lineEmbed(voice.rentDue(crew.name));

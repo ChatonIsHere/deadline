@@ -11,3 +11,9 @@ export function orderedRoles(r: { role: string; extraRoles: string[]; roleOrder?
     const same = order.length === roles.length && roles.every((role) => order.includes(role)) && new Set(order).size === order.length;
     return same ? [...order] : roles;
 }
+
+/**
+ * The lowest Rank a player runner's main role can be made at: the table's rule, so the Rank 4
+ * Core asks for before taking a second Role (p. 143) is always there. Later Ranks are bought with IP.
+ */
+export const MAIN_ROLE_START = 4;

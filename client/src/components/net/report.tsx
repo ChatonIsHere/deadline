@@ -161,7 +161,7 @@ export function NetCrafting({ report, crafter, crafterName, runners, canEdit, bu
 
     return (
         <Card className="space-y-4">
-            <CardTitle help="a netrunner crafts NET software with TECH + Electronics/Security Tech + Interface + 1d10, beating the DV. failing halfway means starting again: half the time lost, the materials kept.">Crafting</CardTitle>
+            <CardTitle help="a netrunner crafts NET software with Interface + Electronics/Security Tech + 1d10 (Interface takes TECH's place), beating the DV. failing halfway means starting again: half the time lost, the materials kept.">Crafting</CardTitle>
             <div className="max-w-sm">
                 <Label htmlFor="net-crafter">Crafter</Label>
                 <Select

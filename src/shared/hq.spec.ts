@@ -10,11 +10,12 @@ describe('HQ places', () => {
         assert.ok(!HQ_PLACES.some((p) => p.key.startsWith('homeless')));
     });
 
-    it("gives the listings parking from the living table's place nearest their rent, and none to the industrial ones", () => {
+    it("gives the listings parking from the living table's place nearest their rent, none to the industrial ones and a lot's worth to the Abandoned Motel", () => {
         const parking = (living: string) => placeOf({ living })!.parking;
         assert.equal(parking('luxury-penthouse'), placeOf({ living: 'high-5' })!.parking);
         assert.equal(parking('upscale-conapt'), placeOf({ living: 'middle-4' })!.parking);
         assert.deepEqual([parking('industrial-unit'), parking('abandoned-factory')], [0, 0]);
+        assert.equal(parking('abandoned-motel'), 20);
         assert.ok(HQ_PLACES.every((p) => typeof p.parking === 'number'));
     });
 

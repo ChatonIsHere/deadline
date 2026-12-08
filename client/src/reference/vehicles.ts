@@ -33,7 +33,7 @@ export const vehicles: RefContent = {
             title: 'Vehicles',
             blocks: [
                 {
-                    p: "**SDP** is the vehicle's HP. **Combat speed** is its MOVE, replacing the driver's in a fight; **top speed** is for travel. The {pill|Moto N} tag is the Nomad Rank that unlocks it as a Family Vehicle (see [Nomad](/reference/nomad#moto)). Core vehicles have no SP until upgraded. Names open the full entry: [every vehicle in the compendium](/compendium/vehicles), [every drone](/compendium/drones), [every vehicle upgrade](/compendium/vehicle-upgrades).",
+                    p: "**SDP** is the vehicle's HP. **Combat speed** is its MOVE, replacing the driver's in a fight; **top speed** is for travel. The {pill|Moto N} tag is the Nomad Rank that unlocks it as a Family Vehicle (see [Nomad](/reference/nomad#moto)). Core vehicles have no SP, so every point of damage comes off SDP, until an Armored Chassis gives them SP13; then only damage that gets through the SP does (Core pp. 163, 191). Names open the full entry: [every vehicle in the compendium](/compendium/vehicles), [every drone](/compendium/drones), [every vehicle upgrade](/compendium/vehicle-upgrades).",
                 },
                 itemBlock('vehicles', {
                     filter: (e) => (e.sources[0].book === 'core' && e.cost != null) || ['bicycle', 'zonda-metrocar', 'punknaught', 'dinghy'].includes(e.id),
@@ -164,7 +164,7 @@ export const vehicles: RefContent = {
                         },
                         {
                             title: 'EMP and Microwavers {pill|FAQ}',
-                            blocks: [{ p: "As written they only hit cyberware and **held** electronics: not vehicles or drones. Anything more is the GM's call." }],
+                            blocks: [{ p: "They only hit cyberware and **held** electronics: not vehicles, drones or other non-held devices. The FAQ (v1.3) says that's deliberate, for balance, so a gun doesn't replace a Tech countering security." }],
                         },
                         {
                             title: 'Rain {pill|IR2}',
@@ -707,6 +707,10 @@ export const vehicles: RefContent = {
             blocks: [
                 {
                     callout: '**In the 2070s {warn|Mission Kit}**, where the campaign is set: walking is still the commonest way around; **NCART** (Night Corp since 2068, after poison-gas attacks on the subway) is cheap and reliable; **Combat Cab** and **Delamain** (an AI-run cab company) taxis and AVs for those with money. Driving through your Personal Link (Interface Plug) works, but the NCPD frowns on hands-free driving. The Mission Kit gives no fares, times or licence costs, so the Core and Night City 2045 numbers below still apply. More: [Night City now](/reference/night-city#now).',
+                },
+                {
+                    p: 'A car of your own can drive itself: the [Self-Driving Vehicle](/compendium/vehicle-upgrades/self-driving-vehicle) upgrade (Invented Tech Upgrades p. 8) goes into a Communications Center and lets the onboard Agent\'s SAAI drive with an effective Skill Base of **10**. A Tech fits it at Upgrade DV24 for 1,000eb plus the cost of the Communications Center.',
+                    muted: true,
                 },
                 {
                     table: {

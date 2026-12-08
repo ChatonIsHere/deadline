@@ -2,9 +2,10 @@ import type { BookId } from './books';
 import type { Cyberware, Source } from './types';
 
 // Every piece of cyberware in the books, plus the worn "cyberware alternatives" that take cyberware options,
-// Bodysculpting, Bioexotics packages, full-body conversion bodies and the Mission Kit's Cyberware Enhancements.
+// Bodysculpting, Bioexotics packages, full-body conversion bodies, the Mission Kit's Cyberware Enhancements and
+// the Invented Tech Upgrades that go in cyberware.
 // HL is as printed: the fixed number (taken at character creation) and the dice in brackets (rolled after).
-// "—" means no Humanity Loss applies (worn gear, enhancements). Core pages are the Night Market listings (pp. 358–367).
+// "—" means no Humanity Loss applies (worn gear, enhancements); "Not stated" means the book names the chrome but prints no HL. Core pages are the Night Market listings (pp. 358–367).
 
 const s = (book: BookId, page?: string): Source => (page ? { book, page } : { book });
 const nmi = (page: string) => s('nmi', page);
@@ -271,6 +272,7 @@ const NEURALWARE: Cyberware[] = [
         tags: ['Meat arm OK'],
         text: 'Palm plate to use Smartguns without Interface Plugs. A Cyberarm option that takes a **Neuralware** slot, not an arm slot; can go in a meat arm.',
         sources: [s('core', '366'), nmi('24')],
+        aka: ['Militech Subdermal Grip'],
     },
     {
         kind: 'cyberware',
@@ -342,6 +344,7 @@ const NEURALWARE: Cyberware[] = [
         price: 'Very Expensive',
         text: 'Action: for 60 seconds (20 Rounds) ignore the effects of the Seriously and Mortally Wounded Wound States; Mortally Wounded still makes Death Saves. Then 1 hour before it works again.',
         sources: [s('mk', '34'), nmi('27')],
+        aka: ['Moore Tech Berserk'],
     },
     {
         kind: 'cyberware',
@@ -397,6 +400,7 @@ const NEURALWARE: Cyberware[] = [
         price: 'Expensive',
         text: 'Up to 3. Each adds a Passwall to your Neuroport; all its Passwalls are **DV6** with one, **DV8** with two, **DV10** with three. A hacker must Breach each, a NET Action apiece, before quickhacking you.',
         sources: [s('mk', '36'), nmi('27')],
+        aka: ['Paraline Self-ICE'],
     },
     {
         kind: 'cyberware',
@@ -662,7 +666,7 @@ const CYBEROPTICS: Cyberware[] = [
         tags: ['Paired'],
         text: 'Penalties from darkness, smoke, fog and the like drop to 0. Tells hot meat from cold metal; can\'t see through cover. 2 slots in each eye.',
         sources: [s('core', '360'), nmi('26')],
-        aka: ['LL/IR/UV'],
+        aka: ['LL/IR/UV', 'Kiroshi Starlight Eyes'],
     },
     {
         kind: 'cyberware',
@@ -988,6 +992,7 @@ const CYBERAUDIO: Cyberware[] = [
         price: 'Premium',
         text: '**+2 Human Perception and Interrogation**. Action: for a minute the GM rolls those Checks secretly and it beeps at lies (not infallible).',
         sources: [s('core', '362'), nmi('23')],
+        aka: ['Dynalar Voice Stress Analyzer'],
     },
     {
         kind: 'cyberware',
@@ -1077,6 +1082,7 @@ const INTERNAL: Cyberware[] = [
         price: 'Expensive',
         text: 'Voice synthesizer: **+2 Acting**, and **+2 Play Instrument** while singing.',
         sources: [s('core', '362'), nmi('29')],
+        aka: ['Dynalar AudioVox'],
     },
     {
         kind: 'cyberware',
@@ -1142,7 +1148,8 @@ const INTERNAL: Cyberware[] = [
         cost: 1000,
         price: 'Very Expensive',
         text: '**+2 BODY** (HP, Wound Threshold and Death Save change with it). Stacks, but not above BODY 10. Implanted Linear Frames need one or more.',
-        sources: [s('core', '363'), nmi('29')],
+        sources: [s('core', '363'), s('errata'), nmi('29')],
+        errata: 'Core Errata v1.25: multiple installs stack, and the increase also changes Wound Threshold.',
         aka: ['Muscle and Bone Lace'],
     },
     {
@@ -1369,7 +1376,7 @@ const INTERNAL: Cyberware[] = [
         cost: 1000,
         price: 'Very Expensive',
         text: 'Immune to Spinal Injury. Hardened against EMP and Non-Black ICE. **+1 Contortionist**. A Cybersnake can come out of it.',
-        sources: [s('ir5', '101'), nmi('29')],
+        sources: [s('ir5', '101'), s('ir5', '143'), nmi('29')],
     },
     {
         kind: 'cyberware',
@@ -1384,6 +1391,28 @@ const INTERNAL: Cyberware[] = [
         tags: ['Non-canon'],
         text: 'Boosts (doesn\'t replace) your liver: **+6 Resist Torture/Drugs** against getting drunk on alcohol or alcohol-mimics such as karmotrine; not against a drug\'s Secondary Effect. More installs add nothing; doesn\'t stack with other Resist Torture/Drugs bonuses such as Toxin Binders. The Night Market Index calls this DLC\'s items non-canon.',
         sources: [s('mixing-drinks', '15–16'), nmi('29')],
+    },
+    {
+        kind: 'cyberware',
+        id: 'nanoswarm-incubator',
+        name: 'Nanoswarm Incubator',
+        category: 'Internal Body',
+        install: 'Not stated',
+        hl: 'Not stated',
+        tags: ['Experimental'],
+        text: 'Rocklin prototype being field-tested in Ripper. On the first Round of combat, and each time the user\'s HP falls past another 10, it releases two nanobot swarms. **Hell Swarm** (outside): red fog over a 6 m/yd area, MOVE 5, moves on the user\'s Turn, lasts 3 Rounds, not stopped by gas filters, the user is immune; inside it **−4** to Checks that need sight, and anyone starting their Turn in it makes **DV17 Resist Torture/Drugs** or takes **4d6** straight to HP, and all their armour is ablated by 1 (overlapping swarms count once). **Repair Swarm** (inside): restores the user\'s Subdermal Armor to full. Can\'t be removed without wrecking it; rivals would still pay up to 10,000eb for the wreck. No price, install or HL printed.',
+        sources: [s('hope-reborn', '173'), nmi('29')],
+        aka: ['Nanobot Incubator'],
+    },
+    {
+        kind: 'cyberware',
+        id: 'cortex-bomb',
+        name: 'Cortex Bomb',
+        category: 'Internal Body',
+        install: 'Not stated',
+        hl: 'Not stated',
+        text: 'An explosive in the head. The owner can set it off and die on the spot, past any saving (a corporate loyalist\'s way out of capture). The NorCal Military Base implants proximity-triggered ones in exiles, set to blow if they come back on base. Named in NPC loadouts only: no price, install or HL printed.',
+        sources: [s('dgd', '163, 165'), s('nc2045', '180'), s('con-jobs', '24'), s('spm', '70')],
     },
 ];
 
@@ -1772,6 +1801,7 @@ const CYBERARM: Cyberware[] = [
         tags: ['Meat arm OK'],
         text: 'Screwdriver, wrench, drill and more in the fingers: you\'re never without a Techtool.',
         sources: [s('core', '366'), nmi('25')],
+        aka: ['Dynalar Tool Cyberarm'],
     },
     {
         kind: 'cyberware',
@@ -1802,6 +1832,7 @@ const CYBERARM: Cyberware[] = [
         tags: ['Weapon', 'Excellent'],
         text: 'Reinforced fist: Excellent Quality Heavy Melee Weapon (**3d6, ROF 2**, +1 to hit). Wield weapons in this hand as if you had BODY 11 (two-handed weapons one-handed). In two Cyberarms: also move Thick cover, pry doors, Choke and Throw (the box set\'s Slam) as if BODY 11. Takes a Cyberware Enhancement.',
         sources: [s('mk', '35'), nmi('24')],
+        aka: ['Gorilla Cyberarm'],
     },
     {
         kind: 'cyberware',
@@ -1817,6 +1848,7 @@ const CYBERARM: Cyberware[] = [
         tags: ['Weapon', 'Excellent'],
         text: 'Arm blade: one-handed Excellent Quality Heavy Melee Weapon (**3d6, ROF 2**, +1 to hit), concealed without a Check, drawn and stowed without an Action. Popped up, that hand holds nothing else. Both out in two Cyberarms: no movement penalty for climbing. Takes a Cyberware Enhancement.',
         sources: [s('mk', '35'), nmi('24')],
+        aka: ['Arasaka Mantis Blade'],
     },
     {
         kind: 'cyberware',
@@ -1954,7 +1986,7 @@ const CYBERARM: Cyberware[] = [
         price: 'Expensive',
         tags: ['Meat arm OK'],
         text: 'When you Choke in a grapple you can spend its battery instead of dealing damage (50eb, recharges in 1 hour): the target makes DV13 Resist Torture/Drugs or is Unconscious for a minute. Concealed.',
-        sources: [s('ir3', '85'), s('seeing-double'), nmi('24')],
+        sources: [s('ir3', '85'), s('seeing-double', '7'), nmi('24')],
         aka: ['Gang Jazzler'],
     },
     {
@@ -2641,7 +2673,7 @@ const BORGWARE: Cyberware[] = [
     },
 ];
 
-const FRAME_SPOT_SIGMA = 'Spotting it (Interface RED vol. 4): hidden under full, bulky clothes; with tight clothes or bare skin, DV13 Cybertech recognises it.';
+const FRAME_SPOT_SIGMA = 'Spotting it (Black Chrome+, Interface RED vol. 4): hidden under full, bulky clothes; with tight clothes or bare skin, DV13 Cybertech recognises it.';
 
 const LINEAR_FRAMES: Cyberware[] = [
     {
@@ -2656,7 +2688,7 @@ const LINEAR_FRAMES: Cyberware[] = [
         price: 'Very Expensive',
         tags: ['Borgware'],
         text: `**BODY becomes 12** (not above 12); HP and Death Save change with it. A shorted frame (EMP) drops your BODY and Death Save back to normal until it works; you keep the HP (FAQ). ${FRAME_SPOT_SIGMA}`,
-        sources: [s('core', '367'), nmi('22')],
+        sources: [s('core', '367'), s('bc-plus', '12'), s('ir4', '20'), nmi('22')],
         aka: ['Internal Linear Frame Sigma'],
     },
     {
@@ -2670,8 +2702,8 @@ const LINEAR_FRAMES: Cyberware[] = [
         cost: 5000,
         price: 'Luxury',
         tags: ['Borgware'],
-        text: '**BODY becomes 14** (not above 14); HP and Death Save change with it. A shorted frame (EMP) drops your BODY and Death Save back to normal until it works; you keep the HP (FAQ). Spotting it (Interface RED vol. 4): only thick, oversized clothes can try to hide it; DV9 Cybertech recognises it.',
-        sources: [s('core', '367'), nmi('23')],
+        text: '**BODY becomes 14** (not above 14); HP and Death Save change with it. A shorted frame (EMP) drops your BODY and Death Save back to normal until it works; you keep the HP (FAQ). Spotting it (Black Chrome+, Interface RED vol. 4): only thick, oversized clothes can try to hide it; DV9 Cybertech recognises it.',
+        sources: [s('core', '367'), s('bc-plus', '13'), s('ir4', '21'), nmi('23')],
         aka: ['Internal Linear Frame Beta'],
     },
     {
@@ -2686,7 +2718,7 @@ const LINEAR_FRAMES: Cyberware[] = [
         price: 'Super Luxury',
         tags: ['Borgware'],
         text: '**BODY becomes 16** (not above 16); HP = 10 + 5 × (BODY + WILL) ÷ 2 rounded up, Death Save = BODY. Counts as **2 borgware** for maximum Humanity (−8). Obvious to anyone, even with a Tech Upgrade (Interface RED vol. 4).',
-        sources: [s('ir3', '108'), s('ir5', '143'), nmi('23')],
+        sources: [s('ir3', '108'), s('ir5', '143'), s('ir4', '22'), nmi('23')],
     },
     {
         kind: 'cyberware',
@@ -2897,7 +2929,7 @@ const FBC_CYBERWARE: Cyberware[] = [
         needs: 'Internal Linear Frame',
         cost: 5000,
         price: 'Luxury',
-        text: 'Internal Body. As the Internal Hydraulics Upgrade, at **6**.',
+        text: 'Internal Body. As the Internal Hydraulics Upgrade, at **6**. The Night Market Index lists it as Very Expensive; Interface RED vol. 3 prints Luxury.',
         sources: [s('ir3', '107'), nmi('29')],
         aka: ['Tuned Hydraulics'],
     },
@@ -3131,6 +3163,17 @@ const BODYSCULPTING: Cyberware[] = [
         sources: [s('street-stories', '138')],
         aka: ['Megabite', 'RockXotics'],
     },
+    {
+        kind: 'cyberware',
+        id: 'upgraded-megabite',
+        name: 'Upgraded Megabite',
+        category: 'Bodysculpting',
+        install: 'Not stated',
+        hl: 'Not stated',
+        text: 'Red Knight\'s modified Megabite (Vampyres, Chemskin, Shift Tacts), forced on the Lost Kids: whoever holds the ransomware can work the fangs, the eyes and the blood temperature remotely, even to lethal levels. Its **suction pump** works like Choke: after a successful Grab, an Action on later Rounds (no Check) drains blood for damage equal to the biter\'s **BODY**, straight to HP and ignoring armour, and unlike Choke it can kill. `DV17 Cybertech` frees the user from remote control for 1 hour; removing it safely is `DV15 Surgery`, 4 hours. Not sold.',
+        sources: [s('street-stories', '138'), s('totr-plus', '3')],
+        aka: ['Megabite with Suction Pump'],
+    },
 ];
 
 const zoo = (
@@ -3290,6 +3333,88 @@ const ENHANCEMENTS: Cyberware[] = [
     enhancement('thermal-bladed', 'Thermal-Bladed', 'Monowire', 1000, '3', 'Whenever it ablates armour, it ablates 1 more SP.'),
 ];
 
+// Invented Tech Upgrades (DLC, March 2026): a Tech's own invention, fitted to cyberware. The cost is
+// the invention's materials, paid on top of materials equal to the cost of the item upgraded (an NPC
+// Tech usually charges 50% of the total again as labour).
+const invented = (id: string, name: string, needs: string, cost: number, unit: string, dv: string, page: string, text: string, hl = '—'): Cyberware => ({
+    kind: 'cyberware',
+    id,
+    name,
+    category: 'Invented Tech upgrade',
+    install: `Tech, Upgrade ${dv}`,
+    hl,
+    needs,
+    cost,
+    unit,
+    tags: ['Invented Tech'],
+    text,
+    sources: [s('invented-tech', page)],
+});
+
+const INVENTED: Cyberware[] = [
+    invented(
+        'double-chip',
+        'Double Chip',
+        'Two Skill Chips',
+        1000,
+        'plus the cost of the dearer Skill Chip',
+        'DV24',
+        '5',
+        'Two Skill Chips rebuilt into one: slotted into a Chipware Socket it gives you both. Two chips for the same Skill give it at **+4** instead of +3. Get the two chips first. The combined chip has HL **7 (2d6)**. Android Ace, Kabuki.',
+        '7 (2d6)',
+    ),
+    invented(
+        'foundational-tuning',
+        'Foundational Tuning',
+        'Non-borgware cyberware with option slots or Cyberfingers',
+        1000,
+        'plus the cost of the cyberware',
+        'DV24',
+        '5',
+        'The ripperdoc tunes the foundation to your body: every option installed in it lowers your maximum Humanity (the Humanity Depression that limits regaining Humanity) by **1 less**. Android Ace.',
+    ),
+    invented(
+        'rocket-runner',
+        'Rocket Runner',
+        'Skate Foot',
+        500,
+        'per foot, plus the Skate Foot\'s cost',
+        'DV24',
+        '5',
+        'Burst jets in a Skate Foot. With one in each of two Skate Feet on two Cyberlegs: **+1 MOVE** for Move Actions (doesn\'t stack with other MOVE increases). Each is bought and installed separately (priced at half because you need two). Not in cyberware-equivalent gear such as Cyberchairs. Android Ace.',
+    ),
+    invented(
+        'optimized-popup',
+        'Optimized Popup',
+        'Cyberarm',
+        1000,
+        'plus the Cyberarm\'s cost',
+        'DV24',
+        '6',
+        'Rebuilds a Cyberarm to hold one ranged popup weapon without using any option slots. The popup is bought separately, keeps its Humanity Loss, and takes no attachments that use weapon option slots except a Smartgun Link. Not in cyberware-equivalent gear such as a Battleglove. Jack Sawyer.',
+    ),
+    invented(
+        'calibrated-medscanner',
+        'Calibrated Medscanner',
+        'Medscanner',
+        500,
+        'plus the Medscanner\'s cost',
+        'DV21',
+        '9',
+        'When it guides a Speedheal injection, the patient\'s BODY counts as **+3** for the HP they recover. Fits the cyberarm Medscanner or the gear one. Tweak, North Heywood.',
+    ),
+    invented(
+        'superscanner',
+        'Superscanner',
+        'Techscanner',
+        500,
+        'plus the Techscanner\'s cost',
+        'DV21',
+        '9',
+        'Lets an attacker guide a Microwaver or similar weapon at one target with it, at **−4** to the Attack Check; on a hit the attacker, not the GM, picks which cyberware is disabled (non-foundational only). Fits the cyberarm Techscanner or the gear one. Tweak.',
+    ),
+];
+
 const ALTERNATIVES: Cyberware[] = [
     {
         kind: 'cyberware',
@@ -3389,6 +3514,48 @@ const ALTERNATIVES: Cyberware[] = [
         text: 'A contact lens (or monocle) with **1 Cybereye option slot**; fitting an option costs the same as in a Cybereye and the option\'s own HL applies. Options that must be paired can\'t go in. One per eye.',
         sources: [s('micro-chrome', '1'), s('dgd', '148'), nmi('31')],
     },
+    {
+        kind: 'cyberware',
+        id: 'smart-glasses',
+        name: 'Smart Glasses',
+        category: 'Cyberware Alternative',
+        install: 'Worn',
+        hl: '—',
+        holds: 2,
+        cost: 500,
+        price: 'Expensive',
+        tags: ['Worn'],
+        text: 'Glasses with **2 Cybereye option slots**; you get the options while you wear them. Options in them always count as paired, and fitting one costs the same as a single install in a Cybereye. One pair at a time. Also listed as [gear](/compendium/gear/smart-glasses).',
+        sources: [s('core', '354'), nmi('31')],
+    },
+    {
+        kind: 'cyberware',
+        id: 'battleglove',
+        name: 'Battleglove',
+        category: 'Cyberware Alternative',
+        install: 'Worn',
+        hl: '—',
+        holds: 3,
+        cost: 1000,
+        price: 'Very Expensive',
+        tags: ['Worn'],
+        text: 'Heavy gauntlet over hand and forearm with **3 slots** for Cyberarm or Cyberlimb options, usable while worn; fitting one costs the same as in a Cyberarm. On or off is an Action. Options in the arm underneath, cyber or meat, are blocked. Can\'t be concealed. Core prints it among the Exotic weapons ([Battleglove](/compendium/weapons/battleglove)).',
+        sources: [s('core', '347'), nmi('31')],
+    },
+    {
+        kind: 'cyberware',
+        id: 'husafell-hydraulic-underjack',
+        name: 'Húsafell Hydraulic Underjack',
+        category: 'Cyberware Alternative',
+        install: 'Worn',
+        hl: '—',
+        cost: 1000,
+        price: 'Very Expensive',
+        tags: ['Worn'],
+        text: 'Waterproof hydraulic undershirt, worn instead of implanted: **BODY +2**, to a maximum of 10. Doesn\'t raise HP or Death Save, and doesn\'t stack with any other BODY increase (Grafted Muscle and Bone Lace, Linear Frames...). Also listed as [gear](/compendium/gear/husafell-hydraulic-underjack).',
+        sources: [s('cutiemas', '7'), nmi('31')],
+        aka: ['Husafell Hydraulic Underjack', 'Underjack'],
+    },
 ];
 
 const MEDICAL: Cyberware[] = [
@@ -3426,6 +3593,7 @@ export const CYBERWARE: Cyberware[] = [
     ...BODYSCULPTING,
     ...BIOEXOTICS,
     ...ENHANCEMENTS,
+    ...INVENTED,
     ...ALTERNATIVES,
     ...MEDICAL,
 ];

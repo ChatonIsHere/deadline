@@ -25,6 +25,10 @@ const notify = {
         for (const user of users) sent.push({ user, message });
         return users;
     },
+    toAdmins: async (_kind: string, message: never) => {
+        sent.push({ user: 'admins', message });
+        return ['admins'];
+    },
 } as unknown as NotifyService;
 const emoji = { get: () => '' } as unknown as EmojiService;
 
@@ -431,18 +435,19 @@ describe('DowntimeService', () => {
             await assert.rejects(downtime.payBill(a, r.id, { month: '2026-12', accountId: stash }, DEC), /paid already/);
         });
 
-        it('come out of the account picked for bills instead, and only that one', async () => {
+        it('come out of the account picked for bills instead, and the primary when that is short', async () => {
             const r = await runner('a');
             const main = await account(r.id, 5000);
             const rent = await account(r.id, 1000, 'Rent');
+            const stash = await account(r.id, 9000, 'Stash');
             await bank.setBills(a, rent, r.id, true);
-            assert.deepEqual((await bank.forRunner(a, r.id)).accounts.map((x) => [x.name, x.bills]), [['Main', false], ['Rent', true]]);
+            assert.deepEqual((await bank.forRunner(a, r.id)).accounts.map((x) => [x.name, x.bills]), [['Main', false], ['Rent', true], ['Stash', false]]);
             await downtime.run(DEC);
-            // Short by 300: owed, and nothing comes out of the primary
-            assert.deepEqual([await bank.balance(main), await bank.balance(rent)], [5000, 1000]);
-            assert.match(field(r.handle), /Not enough in Rent/);
-            assert.deepEqual(await owed(r.id), [{ month: '2026-12', amount: 1300 }]);
-            await downtime.payBill(a, r.id, { month: '2026-12', accountId: main }, DEC);
+            // Rent is short by 300: the whole bill comes out of the primary instead, never the others
+            assert.deepEqual([await bank.balance(main), await bank.balance(rent), await bank.balance(stash)], [3700, 1000, 9000]);
+            assert.match(field(r.handle), /paid from Main/);
+            assert.deepEqual(await owed(r.id), []);
+            assert.deepEqual((await view(r.id)).thisMonth?.bill, { paidFrom: 'Main' });
 
             // Picking another moves it; turning it off leaves the primary paying
             const other = await account(r.id, 0, 'Other');
@@ -450,6 +455,21 @@ describe('DowntimeService', () => {
             assert.deepEqual((await bank.forRunner(a, r.id)).accounts.filter((x) => x.bills).map((x) => x.name), ['Other']);
             await bank.setBills(a, other, r.id, false);
             assert.deepEqual((await bank.forRunner(a, r.id)).accounts.filter((x) => x.bills), []);
+        });
+
+        it('are owed when neither the bills account nor the primary covers them, and nothing is split between them', async () => {
+            const r = await runner('a');
+            const main = await account(r.id, 1000);
+            const rent = await account(r.id, 1000, 'Rent');
+            await bank.setBills(a, rent, r.id, true);
+            await downtime.run(DEC);
+            assert.deepEqual([await bank.balance(main), await bank.balance(rent)], [1000, 1000]);
+            assert.match(field(r.handle), /Not enough in Rent or Main/);
+            assert.deepEqual(await owed(r.id), [{ month: '2026-12', amount: 1300 }]);
+            // The admins hear about it, with a link to the runner's bank page
+            const told = JSON.stringify(sent.filter((s) => s.user === 'admins').map((s) => s.message));
+            assert.ok(told.includes(`Runner: ${r.handle}`) && told.includes('1,300eb for December. Not enough in Rent or Main.'), told);
+            assert.ok(told.includes(`/runners/${r.slug}/bank`), told);
         });
 
         it("set the bills account's goal to a month of them, following where and how the runner lives", async () => {

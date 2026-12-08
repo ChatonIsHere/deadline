@@ -76,7 +76,6 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
 
                 {d.owed.length > 0 && (
                     <Alert
-                        tone="accent"
                         action={
                             <Button asChild variant="outline" size="sm">
                                 <Link to={`/runners/${runner.slug}/bank`}>Pay from the bank</Link>

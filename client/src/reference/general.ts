@@ -1021,7 +1021,7 @@ export const general: RefContent = {
                         ],
                     },
                 },
-                { p: "Setting and defusing explosives is Demolitions (x2, TECH). **Meat** means anything not entirely inorganic: drones and full borgs aren't; \"meat eyes\" means eyes that aren't cybernetic. EMP only affects cyberware and **held** electronics, not vehicles or non-held devices, and only for a while (FAQ: anything more is the GM's call).", muted: true },
+                { p: "Setting and defusing explosives is Demolitions (x2, TECH). **Meat** means anything not entirely inorganic: drones and full borgs aren't; \"meat eyes\" means eyes that aren't cybernetic. EMP only affects cyberware and **held** electronics, not vehicles or non-held devices, and only for a while; the FAQ (v1.3) says that limit is deliberate, for balance.", muted: true },
             ],
             source: "Core Rulebook pp. 171–174, 177; ammunition pp. 96, 345–347; Core FAQ v1.3 pp. 2, 4–5, 10; box-set notes Edgerunners Mission Kit pp. 9, 11",
         },
@@ -1313,7 +1313,7 @@ export const general: RefContent = {
                             tone: "threat",
                             blocks: [
                                 {
-                                    p: "Start of each Turn while Mortally Wounded: roll `1d10` + your Death Save penalty. **Under your BODY**: you live and take your Turn. A natural **10 always fails**. Each save adds +1 to the penalty until Stabilization brings you to 1 HP, when it resets to your base penalty (which some Critical Injuries raise permanently).",
+                                    p: "Start of each Turn while Mortally Wounded: roll `1d10` + your Death Save penalty. **Under your BODY**: you live and take your Turn. **Equal to your BODY or higher fails**, and a natural **10 always fails** (Core p.222; the Mission Kit Rule Book p.14 spells out that equal fails). Each save adds +1 to the penalty until Stabilization brings you to 1 HP, when it resets to your base penalty (which some Critical Injuries raise permanently).",
                                 },
                                 { p: "No LUCK, no critical success or failure, no Complementary Skills, situational modifiers or wound penalties: only Critical Injuries that raise the penalty change it. (Core FAQ v1.3)", muted: true },
                             ],
@@ -1670,7 +1670,7 @@ export const general: RefContent = {
                         {
                             title: "The vehicle",
                             blocks: [
-                                { p: "Its HP are **SDP**. At 0 it's Destroyed: no longer cover and won't move until repaired with the right Vehicle Tech Skill. Vehicles can't dodge, but you still roll against the range DV. Stock vehicles have no listed SP; the Nomad's Armored Chassis upgrade gives SP13." },
+                                { p: "Its HP are **SDP**. At 0 it's Destroyed: no longer cover and won't move until repaired with the right Vehicle Tech Skill. Vehicles can't dodge, but you still roll against the range DV. Its SP works like a person's armour: only damage that gets through the vehicle's SP comes off its SDP (Core p.191). Core's vehicles list no SP, so they have none and every point goes to SDP; the Nomad's Armored Chassis upgrade gives SP13, not covering the glass (p.163)." },
                             ],
                         },
                         {

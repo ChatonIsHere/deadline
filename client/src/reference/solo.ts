@@ -140,11 +140,11 @@ export const solo: RefContent = {
                 {
                     cards: [
                         {
-                            title: 'What the book leaves open',
+                            title: 'Damage Deflection and armour',
                             tone: 'note',
                             blocks: [
                                 {
-                                    p: "Damage Deflection just says the first damage you take each Round, without saying before or after armour, or how it meets Autofire's multiplied damage; the FAQ doesn't settle it. GM's call.",
+                                    p: "It lowers \"the first damage you take this Round\" (Core p.146), and in Core you only take the damage left after your SP (Taking Damage, p.186). So it comes off what would hit your HP: after armour, after Autofire's multiplier and after a head shot's doubling, once, on the first attack this Round that gets through. An Autofire burst is one attack, so it's reduced once.",
                                 },
                             ],
                         },

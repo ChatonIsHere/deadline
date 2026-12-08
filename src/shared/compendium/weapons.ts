@@ -194,7 +194,7 @@ const HEAVY_PISTOLS: Weapon[] = [
     w({
         id: 'e-tack-public-defender', name: 'E-TACK Public Defender', type: 'Heavy Pistol', skill: 'Handgun', dmg: '3d6', rof: 2, mag: 8, hands: 1, concealable: true, quality: 'Poor', ammo: 'Heavy Pistol / Battery',
         cost: 500, price: 'Expensive', tags: ['Exotic', 'Poor'],
-        text: `No trigger: a permanent Smartgun Link that works only through a **Subdermal Grip**. Each shot is lethal (a bullet) or **less-than-lethal** (a battery charge instead): no Critical Injuries or ablation, and damage that would take them below 1 HP leaves them Unconscious at 1 HP. ${BATTERY} Swapping the battery is an Action.`,
+        text: `No trigger: a permanent Smartgun Link that works only through a **Subdermal Grip**. Each shot is lethal (a bullet) or **less-than-lethal** (a battery charge instead): no Critical Injuries or ablation, and damage that would take them below 1 HP leaves them Unconscious at 1 HP. ${BATTERY} Swapping the battery is an Action. (The Night Market Index lists it at 50eb; Black Chrome's 2026 second printing keeps 500eb.)`,
         sources: [s('bc', '115'), s('nmi', '3')],
     }),
     w({
@@ -354,6 +354,12 @@ const VERY_HEAVY_PISTOLS: Weapon[] = [
         cost: 50, price: 'Costly', tags: ['Exotic'],
         text: 'Two-handed, max range 6 m. The foam damages fires that have HP (out at 0). One hit ends a target\'s On Fire condition. Recharging costs 20eb (Everyday) and 5 minutes at a charging station.',
         sources: [s('hope-reborn', '34'), s('nmi', '4')],
+    }),
+    w({
+        id: 'scrambler', name: 'Scrambler', type: 'Very Heavy Pistol', skill: 'Handgun', dmg: '—', rof: 1, mag: 8, hands: 1, concealable: false, ammo: 'Internal power supply (8 shots, not replaceable)',
+        cost: 1000, price: 'Very Expensive', tags: ['Exotic', 'Unique'],
+        text: 'Faisal\'s anti-Biodrone prototype. No damage: a hit shuts down a **Biodrone** for good (it drops, twitches and dies). Useless against anything else, including the Biodrone+ and Biodrone DJ. Its built-in power supply gives 8 shots and can\'t be replaced.',
+        sources: [s('street-stories', '110'), s('nmi', '4')],
     }),
     w({
         id: 'militech-crusher-circa-207x', name: 'Militech Crusher (circa 207X)', type: 'Very Heavy Pistol', skill: 'Handgun', dmg: '3d6 (shell)', rof: 1, mag: 12, hands: 1, concealable: false, ammo: 'Shotgun Shell',
@@ -543,7 +549,7 @@ const HEAVY_SMGS: Weapon[] = [
         id: 'malorian-arms-sub-flechette-gun', name: 'Malorian Arms Sub-Flechette Gun', type: 'Heavy SMG', skill: 'Handgun', dmg: '3d6', rof: 1, mag: 25, hands: 1, concealable: false, quality: 'Excellent', ammo: 'Own AP flechettes (priced as Armor-Piercing)',
         cost: 5000, price: 'Luxury', tags: ['Exotic', 'Excellent'],
         text: 'Built-in Smartgun Link. Autofire (4) and Suppressive Fire. Fires only its own Armor-Piercing flechettes (priced as AP), which ablate armour by **4**.',
-        sources: [s('ir2', '60'), s('nmi', '5')],
+        sources: [s('ir2', '60'), s('sof', '143'), s('nmi', '5')],
     }),
     w({
         id: 'arasaka-takanami-smg', name: 'Arasaka Takanami SMG', type: 'Heavy SMG', skill: 'Handgun', dmg: '3d6', rof: 1, mag: 50, hands: 1, concealable: false, quality: 'Excellent', slots: 2, ammo: 'Heavy Pistol',
@@ -617,7 +623,7 @@ const SHOTGUNS: Weapon[] = [
     w({
         id: 'slamdance-electromag', name: 'SlamDance ElectroMag', type: 'Shotgun', skill: 'Shoulder Arms', dmg: '5d6', rof: 1, mag: 4, hands: 2, concealable: false, slots: 2, ammo: 'Magnetic Basic or Incendiary Shotgun Shell',
         cost: 500, price: 'Expensive',
-        text: 'Fires only magnetic Basic or Incendiary shells (same price as normal ones); choose slug or shell mode each attack.',
+        text: 'Fires only [Magnetic Basic](/compendium/ammo/magnetic-basic-shotgun-shells) or [Magnetic Incendiary](/compendium/ammo/magnetic-incendiary-shotgun-shells) shells (same price as normal ones); choose slug or shell mode each attack.',
         sources: [s('ir5', '43'), s('nmi', '7')],
     }),
     w({
@@ -1060,7 +1066,7 @@ const BOWS: Weapon[] = [
         id: 'scarlet-blackbow', name: 'Scarlet Blackbow', type: 'Bow', skill: 'Archery', dmg: '4d6', rof: 1, hands: 2, concealable: false, quality: 'Poor', ammo: 'Arrow',
         cost: 50, price: 'Costly', tags: ['Exotic', 'Poor'],
         text: 'Comes with 6 Rubber Arrows. On a Critical Failure it\'s destroyed beyond repair and its battery zaps you for **6d6** (armour applies).',
-        sources: [s('ir3', '73'), s('segotari', '12'), s('nmi', '9')],
+        sources: [s('ir3', '73'), s('nmi', '9')],
     }),
 ];
 
@@ -1169,7 +1175,7 @@ const GRENADE_LAUNCHERS: Weapon[] = [
         id: 'tsunami-arms-type-18-s', name: 'Tsunami Arms Type-18-S', type: 'Grenade Launcher', skill: 'Heavy Weapons', dmg: '6d6', rof: 1, mag: 2, hands: 2, concealable: false, quality: 'Excellent', slots: 1, ammo: 'Grenade',
         cost: 1500, price: 'Very Expensive', tags: ['Excellent'],
         text: 'Comes with a Smartgun Link.',
-        sources: [s('ir5', '47'), s('nmi', '9')],
+        sources: [s('ir5', '47'), s('sof', '143'), s('nmi', '9')],
     }),
     w({
         id: 'flare-gun', name: 'Flare Gun', type: 'Grenade Launcher', skill: 'Heavy Weapons', dmg: '6d6', rof: 1, mag: 1, hands: 1, concealable: false, ammo: 'Grenade or road flare',
@@ -1259,9 +1265,10 @@ const ROCKET_LAUNCHERS: Weapon[] = [
     }),
     w({
         id: 'militech-archimedes', name: 'Militech Archimedes', type: 'Rocket Launcher', skill: 'Pilot Air Vehicle', dmg: '8d6', rof: 1, mag: 1, hands: 2, concealable: false, quality: 'Excellent', ammo: 'Smart Rocket',
-        cost: 5000, price: 'Luxury', tags: ['Exotic', 'Excellent'],
+        cost: 1000, price: 'Very Expensive', tags: ['Exotic', 'Excellent'],
         text: 'Fired with **Pilot Air Vehicle**. Smart Rockets only, and needs Targeting Scope cyberware. Comes with one Smart Rocket.',
         sources: [s('ir3', '28'), s('nmi', '10')],
+        errata: 'Night Market Index v1.24 (January 2026): 1,000eb (Very Expensive); Interface RED vol. 3 (2024) printed 5,000eb (Luxury).',
     }),
     w({
         id: 'towa-pocket-launcher', name: 'Towa Pocket Launcher', type: 'Rocket Launcher', skill: 'Heavy Weapons', dmg: '8d6', rof: 1, mag: 1, hands: 2, concealable: true, quality: 'Poor', ammo: 'Rocket',

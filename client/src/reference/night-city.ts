@@ -270,7 +270,7 @@ export const nightCity: RefContent = {
                         },
                     ],
                 },
-                { p: "The Mission Kit gives no courts or sentences: use [The law, 2045](#law-2045), with the NCPD now private.", muted: true },
+                { p: "The Mission Kit gives no courts, sentences or weapon laws: use [The law, 2045](#law-2045), with the NCPD now private.", muted: true },
             ],
             source: "Edgerunners Mission Kit, Edgerunner's Handbook pp. 9–12, 16–18, 20, 28–30, 32",
         },
@@ -984,7 +984,7 @@ export const nightCity: RefContent = {
                     cards: [
                         {
                             title: "Weapons",
-                            blocks: [{ p: "Only citizens may carry (visitors with credentials who check in with the NCPD get leeway). Non-automatic handguns, rifles and shotguns: no licence, no registration. **Automatic weapons, sniper rifles, heavy weapons**: licence 500eb a year plus 100eb registration each. **Grenades and explosives**: demolitions licence, 1,000eb a year. Melee weapons: no laws. Businesses can refuse you." }],
+                            blocks: [{ p: "Only citizens may carry (visitors with credentials who check in with the NCPD get leeway). Non-automatic handguns, rifles and shotguns: no licence, no registration. **Automatic weapons, sniper rifles, heavy weapons**: licence 500eb a year plus 100eb registration each. **Grenades and explosives**: demolitions licence, 1,000eb a year. Melee weapons: no laws. Businesses can refuse you. (Night City 2045 p.21, which replaces Core p.321's flat full-auto ban; the Mission Kit says nothing on weapon law, so this holds in the 2070s.)" }],
                         },
                         {
                             title: "Drugs and XBDs",
@@ -1059,7 +1059,7 @@ export const nightCity: RefContent = {
                         "**Self-defence**: if you had a weapon and they had a weapon, the Street calls it self-defence. Assault a **Nomad** and expect to be dragged behind a vehicle.",
                         "No plea bargains, little probation; **death is the standard sentence for murder** (a 3-month appeal for new evidence); most felonies **5–10 years**.",
                         "Punishments: **personality adjustment** (an implanted aversion with phobic side effects); **electroflogging** (minor crimes usually **three** lashes; **ten kill most people**); **exile** (an implant that hurts inside the city; codes added per city); **prison** (Low Security blocks with trustees; Top Security in near-permanent lockdown with robot sentries); **braindance** (cryotank sensory deprivation 2–3 years at a time; 15+ years breaks anyone); **execution** by the State Executioner (a .44 at point blank; also hunts Death Row escapees).",
-                        "Guns under US law, mostly ignored: concealed-carry application, a 4-day background check (refused for a criminal record or mental illness), a **25eb** fee and a serial number laser-etched into the gun and filed with its ballistics. **Federal Weapons Statute (1999)**: a gun with your ID used in a crime makes you liable unless you reported it lost or stolen first. Carrying SMGs or other full-auto weapons: **5–7 years mandatory**. In Night City, use the licences above instead.",
+                        "Guns under US law, mostly ignored: concealed-carry application, a 4-day background check (refused for a criminal record or mental illness), a **25eb** fee and a serial number laser-etched into the gun and filed with its ballistics. **Federal Weapons Statute (1999)**: a gun with your ID used in a crime makes you liable unless you reported it lost or stolen first. Carrying SMGs or other full-auto weapons: **5–7 years mandatory** (Core p.321). Night City 2045 (2026) is the later book and replaces that for NorCal and Night City: automatic weapons are legal with the licence and registration above (p.21).",
                     ],
                 },
             ],

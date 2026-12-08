@@ -25,6 +25,49 @@ const H_MINI = 'Hardened Mini-Boss: swaps in for a Core Mini-Boss, one per 3 Edg
 const TT =
     'Backup-style block, like a Lawman’s Backup: one **Combat Number** (STAT + Skill together) for attacking with its gear and for defending, `+ 1d10`. Can’t dodge bullets. A team (Doctor, Medical Assistant, Pilot, two Security Officers) lands `1d6` Rounds after the call, goes to the top of Initiative, and leaves once every client is aboard the AV-4 (Vehicle Heavy Weapon Mount with a Tsunami Arms Helix, 4 Cryotanks, an operating table). Only HP, SP, MOVE & BODY and the Combat Number are printed: the other STATs show 0, Seriously Wounded (half HP) and Death Save (= BODY) are worked out from the Core rules.';
 
+const BACKUP =
+    'Lawman’s Backup (Core): a Lawman calls as an Action, rolling equal to or under their Backup Rank on a d10; help arrives in `1d6` Rounds (on a 6, the next tier up instead; at Rank 10, two groups). One **Combat Number** (STAT + Skill together) for attacking with its gear and for defending, `+ 1d10`; Backup can’t dodge bullets. Only Combat Number, SP (head and body), HP and MOVE & BODY are printed: the other STATs show 0, Seriously Wounded is half HP and Death Save is BODY, by the Core rules.';
+
+/** A tier of the Lawman's Backup: the book's four numbers */
+function backup(o: {
+    id: string;
+    name: string;
+    category: string;
+    tags?: string[];
+    ranks: string;
+    com: number;
+    sp: number;
+    armor: string;
+    hp: number;
+    /** MOVE & BODY (one number) */
+    mb: number;
+    weapons: string[];
+    who: string;
+    page: string;
+    also?: Npc['sources'];
+    aka?: string[];
+}): Npc {
+    return {
+        kind: 'npcs',
+        id: o.id,
+        name: o.name,
+        category: o.category,
+        tags: ['Lawman Backup', ...(o.tags ?? []), 'Short block'],
+        level: `Backup Rank ${o.ranks}`,
+        stats: short(o.mb, 0, o.mb),
+        hp: o.hp,
+        seriouslyWounded: Math.ceil(o.hp / 2),
+        deathSave: o.mb,
+        armor: { head: o.sp, body: o.sp, text: o.armor },
+        weapons: o.weapons.map((w) => `${w} (Combat # ${o.com})`),
+        skills: `Combat # ${o.com}: attacks with its gear, and defence`,
+        gear: `${o.weapons.map((w) => w.replace(/ \d+d6.*/, '')).join(', ')}, ${o.armor}`,
+        text: `Backup Rank ${o.ranks}. ${o.who} ${BACKUP}`,
+        sources: [{ book: 'core', page: o.page }, ...(o.also ?? [])],
+        aka: o.aka,
+    };
+}
+
 const GANG_GUIDE =
     'Night City Gang Guide: the gang’s base-level member, set in 2045 (many of these gangs are gone or changed by the 2070s). Short block: HP (Death Save), Combat # (its attack Base for every weapon), INIT, COOL and MOVE only, so the other STATs show 0; Seriously Wounded is half HP. Who the gang is: see the Night City page.';
 
@@ -216,6 +259,59 @@ function elfMonster(o: {
 }
 
 const HR_MOOK = 'Hope Reborn mook: its Combat # covers every attack and evading melee; mooks can’t dodge ranged attacks.';
+
+const CYBERPET =
+    'Biotechnica Cyberpet: it obeys and fights for an owner whose Animal Handling Base (INT + Animal Handling) is 10 or more, as long as it’s cared for; otherwise, or if neglected, badly housed or mistreated, the GM runs it. Its Lifestyle is paid monthly on top of the owner’s (never prorated). It needs space at home: a Mook-level pet needs no extra bed, a Lieutenant one bed, a Mini-Boss two. More cyberware goes in at human DVs, but only from a Medtech with Science (Biology) 4 at a specialised facility; teaching it to use new chrome takes a day and an Animal Handling Check at the Installation DV. A Tech can Tech Upgrade one piece of its cyberware to take no slot. Each attack’s Combat # (C#) is what it adds to `1d10`.';
+
+/** A Cyberpet from Interface RED vol. 5 */
+function cyberpet(o: {
+    id: string;
+    name: string;
+    page: string;
+    level: string;
+    /** The Cyberpet+ line */
+    plus?: boolean;
+    cost: number;
+    price: Npc['price'];
+    lifestyle: string;
+    slots: number;
+    stats: Stats;
+    hp: number;
+    sw: number;
+    ds: number;
+    head: number;
+    body: number;
+    armor: string;
+    weapons: string[];
+    skills: string;
+    cyberware?: string;
+    abilities?: string;
+    text: string;
+}): Npc {
+    return {
+        kind: 'npcs',
+        id: o.id,
+        name: o.name,
+        category: 'Creature',
+        level: o.level,
+        tags: ['Cyberpet', ...(o.plus ? ['Cyberpet+'] : []), 'Biotechnica'],
+        cost: o.cost,
+        price: o.price,
+        stats: o.stats,
+        hp: o.hp,
+        seriouslyWounded: o.sw,
+        deathSave: o.ds,
+        armor: { head: o.head, body: o.body, text: o.armor },
+        weapons: o.weapons,
+        skills: o.skills,
+        gear: `Lifestyle: ${o.lifestyle}. Cyberware slots: ${o.slots}.`,
+        cyberware: o.cyberware ?? 'None',
+        abilities: o.abilities,
+        text: `${o.text} ${CYBERPET}`,
+        sources: [{ book: 'ir5', page: o.page }],
+        aka: [`${o.name}™`],
+    };
+}
 
 export const NPCS: Npc[] = [
     // ── Core Rulebook: sample NPCs (pp. 412–416) ──────────────────────────────────────────────
@@ -477,6 +573,14 @@ export const NPCS: Npc[] = [
         text: `Hired muscle; two come with every team. ${TT}`,
         sources: [{ book: 'core', page: '224' }],
     },
+
+    // ── Core Rulebook: the Lawman’s Backup (pp. 158–159) ──────────────────────────────────────
+    backup({ id: 'backup-corporate-security', name: 'Corporate Security (Lawman Backup)', category: 'Security', ranks: '1–2', com: 8, sp: 7, armor: 'Kevlar', hp: 20, mb: 4, weapons: ['Heavy Pistol 3d6 ROF 2'], who: 'Four local rent-a-cops who turn up on foot.', page: '158', aka: ['Rent-a-Cops'] }),
+    backup({ id: 'backup-local-beat-cops', name: 'Local Beat Cops (Lawman Backup)', category: 'Law', tags: ['NCPD'], ranks: '3–4', com: 10, sp: 7, armor: 'Kevlar', hp: 25, mb: 5, weapons: ['Heavy Pistol 3d6 ROF 2'], who: 'Four patrol cops who arrive in two Compact Groundcars.', page: '158', also: [{ book: 'single-shot' }, { book: 'ir1', page: '29' }], aka: ['Beat Cops'] }),
+    backup({ id: 'backup-sheriffs-department', name: 'Sheriff’s Department (Lawman Backup)', category: 'Law', ranks: '5–7', com: 14, sp: 13, armor: 'Heavy Armorjack', hp: 35, mb: 4, weapons: ['Heavy Pistol 3d6 ROF 2', 'Assault Rifle 5d6 ROF 1'], who: 'Two “County Mounties” who patrol the exurbs and highways, arriving in a High Performance Groundcar.', page: '158', aka: ['County Mounties'] }),
+    backup({ id: 'backup-recovery-zone-marshal', name: 'Recovery Zone Marshal (Lawman Backup)', category: 'Law', ranks: '8', com: 16, sp: 15, armor: 'Flak', hp: 50, mb: 6, weapons: ['Very Heavy Pistol 4d6 ROF 1', 'Assault Rifle 5d6 ROF 1', 'Grenade Launcher 6d6 ROF 1'], who: 'One lone lawman of the Recovery Zones and new cities, riding a Superbike.', page: '159' }),
+    backup({ id: 'backup-c-swat', name: 'C-SWAT (Lawman Backup)', category: 'Law', tags: ['C-SWAT', 'Psycho Squad'], ranks: '9', com: 15, sp: 18, armor: 'Metalgear', hp: 35, mb: 4, weapons: ['Assault Rifle 5d6 ROF 1', 'Rocket Launcher 8d6 ROF 1'], who: 'Two heavy hitters from the Psycho Squad, dropped in by AV-4.', page: '159', aka: ['Psycho Squad'] }),
+    backup({ id: 'backup-national-law-enforcement', name: 'National Law Enforcement (Lawman Backup)', category: 'Law', tags: ['NetWatch'], ranks: '10', com: 14, sp: 11, armor: 'Light Armorjack', hp: 35, mb: 6, weapons: ['Very Heavy Pistol 4d6 ROF 1', 'Assault Rifle 5d6 ROF 1'], who: 'A pair of national or international agents (Interpol, FBI, NetWatch) who arrive by AV-4. Unlike other Backup they stay after the fight to help investigate, and the same two answer every call tied to that case until it closes or they fall. They also use their Combat Number for Accounting, Acting, Conceal/Reveal Object, Criminology, Cryptography, Deduction, Education, Forgery, Interrogation, Paramedic, Perception, Personal Grooming, Resist Torture/Drugs, Stealth and Tracking.', page: '159', aka: ['Interpol', 'FBI', 'NetWatch agents'] }),
 
     // ── Hardened Mooks (DLC; reprinted in Interface RED vol. 2) ───────────────────────────────
     {
@@ -823,7 +927,7 @@ export const NPCS: Npc[] = [
         cyberware: 'Neuroport (can be quickhacked)',
         abilities: 'Rep 0.',
         text: 'Cut-rate ambulance crew who don’t mind fighting for a payday. Mission Kit quick NPC: its Role line is the box set’s simplified ability; in Core play treat it as flavour or use the Core ability at that Rank. HP and Death Save follow Core.',
-        sources: [{ book: 'mk', page: '35–37' }],
+        sources: [{ book: 'mk', page: '36–38' }],
     },
     {
         kind: 'npcs',
@@ -841,7 +945,7 @@ export const NPCS: Npc[] = [
         cyberware: 'Neuroport (can be quickhacked)',
         abilities: 'Rep 1. No Role.',
         text: 'Street cop. Mission Kit quick NPC; HP and Death Save follow Core.',
-        sources: [{ book: 'mk', page: '35–37' }],
+        sources: [{ book: 'mk', page: '36–38' }],
     },
     {
         kind: 'npcs',
@@ -860,7 +964,7 @@ export const NPCS: Npc[] = [
         cyberware: 'Neuroport (can be quickhacked)',
         abilities: 'Rep 1.',
         text: 'Low-rent rival merc. Mission Kit quick NPC: its Role line is the box set’s simplified ability; in Core play treat it as flavour or use the Core ability at that Rank. HP and Death Save follow Core.',
-        sources: [{ book: 'mk', page: '35–37' }],
+        sources: [{ book: 'mk', page: '36–38' }],
     },
     {
         kind: 'npcs',
@@ -879,7 +983,7 @@ export const NPCS: Npc[] = [
         cyberware: 'Neuroport with a deck in it (quickhacks)',
         abilities: 'Rep 1.',
         text: 'Quickhacking Netrunner backing up a hostile crew; in the mission it flees once Seriously Wounded. Mission Kit quick NPC: its Role line is the box set’s simplified ability; in Core play use Interface 3. HP and Death Save follow Core.',
-        sources: [{ book: 'mk', page: '35–37' }],
+        sources: [{ book: 'mk', page: '36–38' }],
     },
     {
         kind: 'npcs',
@@ -898,7 +1002,7 @@ export const NPCS: Npc[] = [
         cyberware: 'Neuroport; Self-ICE ×2 (two DV8 Passwalls against quickhacks)',
         abilities: 'Rep 2.',
         text: 'Corporate trooper. Mission Kit quick NPC: its Role line is the box set’s simplified ability; in Core play treat it as flavour or use Combat Awareness 2. HP and Death Save follow Core.',
-        sources: [{ book: 'mk', page: '35–37' }],
+        sources: [{ book: 'mk', page: '36–38' }],
     },
     {
         kind: 'npcs',
@@ -917,7 +1021,52 @@ export const NPCS: Npc[] = [
         cyberware: 'Neuroport (can be quickhacked)',
         abilities: 'Rep 1.',
         text: 'Valentinos gang member. Mission Kit quick NPC: its Role line is the box set’s simplified ability; in Core play treat it as flavour or use Combat Awareness 2. HP and Death Save follow Core.',
-        sources: [{ book: 'mk', page: '35–37' }],
+        sources: [{ book: 'mk', page: '36–38' }],
+    },
+    {
+        kind: 'npcs',
+        id: 'falco',
+        name: 'Falco',
+        category: 'Nomad',
+        tags: ['2070s', 'Cyberpunk: Edgerunners'],
+        role: 'Nomad 6 (box set: +6 Drive Land Vehicle, already in the Base)',
+        stats: st(6, 8, 6, 5, 4, 6, 5, 6, 4),
+        hp: 40,
+        seriouslyWounded: 20,
+        deathSave: 6,
+        armor: { head: 11, body: 11, text: 'Light Armorjack (SP 6 vs melee and charged Tech weapons)' },
+        weapons: ['Brawling 2d6 ROF 2, Brawling 12', 'Techtronika RT-46 Burya (Tech Handgun) 4d6 ROF 1, mag 4, Handgun 14'],
+        skills: 'Athletics 8, Brawling 12, Concentration 6, Conversation 10, Deduction 10, Drive Land Vehicle 20, Education 6, Endurance 10, Evasion 12, First Aid 11, Handgun 14, Human Perception 12, Local Expert 12, Perception 12, Persuasion 8, Resist Torture/Drugs 10, Stealth 10, Streetwise 8, Tracking 12, Wardrobe & Style 8',
+        cyberware: 'Neuroport with holophone; EMP Threading; Arasaka Cyberarm (lets him fire the Burya without hurting himself)',
+        abilities: 'Rep 7.',
+        text: 'Getaway driver and fixer’s right hand from *Cyberpunk: Edgerunners*. Mission Kit stat block: its Role line is the box set’s simplified ability; in Core play use Moto 6.',
+        sources: [{ book: 'mk', page: '34' }],
+    },
+    {
+        kind: 'npcs',
+        id: 'adam-smasher',
+        name: 'Adam Smasher (2070s)',
+        category: 'Corporate',
+        level: 'Boss',
+        tags: ['2070s', 'Arasaka', 'Full Body Conversion'],
+        role: 'Solo 9 (box set: +9 Initiative, though he always goes first)',
+        stats: st(6, 8, 8, 6, 5, 8, 8, 17, 0),
+        hp: 75,
+        seriouslyWounded: 0,
+        deathSave: 17,
+        armor: { head: 18, body: 18, text: 'Adam Smasher’s Plating (also SP 18 vs melee and charged Tech weapons)' },
+        weapons: [
+            'Fists 5d6 ROF 2, Brawling 18 (halve SP)',
+            'Shoulder-Mounted Rocket Launcher (Smart, Explosive) 9d6 ROF 1, mag 4, Heavy Weapons 18',
+            'Pop-Up Autoshotgun (Power) 6d6 ROF 2, mag 16, Shoulder Arms 18',
+            'Chain Gun (Power) Autofire ×5 only, mag 80, Heavy Weapons 18',
+        ],
+        skills: 'Athletics 14, Autofire 18, Brawling 18, Bureaucracy 10, Conceal/Reveal Object 12, Concentration 16, Conversation 2, Cybertech 16, Drive Land Vehicle 12, Education 10, Electronics/Security Tech 10, Endurance 18, Evasion 18, First Aid 10, Handgun 18, Heavy Weapons 18, Human Perception 3, Interrogation 15, Local Expert 8, Melee Weapon 18, Paramedic 10, Perception 16, Persuasion 8, Resist Torture/Drugs 18, Shoulder Arms 18, Stealth 12, Streetwise 10, Tactics 13, Wardrobe & Style 12',
+        cyberware: 'Neuroport; Self-ICE ×3 with Self-ICE Regenerator; Communications Receiver with Descrambler; Jump Boosters; Armor Regeneration Matrix; FBC body; Berserk Implant; his own Sandevistan. For Core play the book adds Low Light/Infrared/UV ×2, Anti-Dazzle ×2, Hardened Shielding on everything and a Level Damper.',
+        abilities:
+            'Rep 10. All his ammunition is Armor-Piercing: armour it penetrates is ablated by 2. **Self-ICE ×3**: a Netrunner must Breach 3 Passwalls (`DV10`) to quickhack him, and at the start of his Turn anyone Jacked In is Jacked Out and the Passwalls regenerate. **Descrambler**: `DV13 Electronics/Security Tech` as an Action to listen in on holo or radio traffic within 50 m/yds. **Jump Boosters**: no movement penalties for jumps. **Armor Regeneration**: the first time he drops to 40 HP or less, his armour goes back to SP 18. **FBC**: ignores Chokes and Critical Injuries (and their bonus damage); doesn’t breathe, eat or drink. **Berserk**: no Seriously or Mortally Wounded penalties, but he still makes Death Saves at 0 HP. **Sandevistan**: always on in combat, so an extra Move or Attack Action each Turn, with no Humanity or HP cost.',
+        text: 'Arasaka’s full-borg enforcer, in the Mission Kit’s 2070s version; much of his chrome is unique. No EMP and no Seriously Wounded threshold are printed. For his 2045 block see [Adam Smasher (2045)](/compendium/npcs/adam-smasher-2045).',
+        sources: [{ book: 'mk', page: '39–40' }],
     },
     {
         kind: 'npcs',
@@ -936,7 +1085,7 @@ export const NPCS: Npc[] = [
         cyberware: 'Neuroport; Gorilla Arm cyberarm; Maelstrom Multi-Optic Mount (+2 to sight Perception, no low-light penalty; in Core, the MultiOptic Mount borgware with cybereyes in it)',
         abilities: 'Rep 1.',
         text: 'Heavily chromed Maelstrom ganger, here working a club door. Mission Kit quick NPC: its Role line is the box set’s simplified ability; in Core play treat it as flavour or use Combat Awareness 1. HP and Death Save follow Core.',
-        sources: [{ book: 'karaoke-night', page: '9' }],
+        sources: [{ book: 'karaoke-night', page: '10' }],
     },
     {
         kind: 'npcs',
@@ -1325,8 +1474,8 @@ export const NPCS: Npc[] = [
         gear: 'Arachnid Grenade, Shuriken Tornado Grenade ×3, Smoke Grenade ×2, TR-4 Detonator Fluid, Gang Colors, Disposable Cellphone, Glow Paint ×2, Lock Picking Set, Scrambler/Descrambler, Tech-Upgraded Piranha-supplied Smash (Secondary DV9)',
         cyberware: 'Contraceptive Implant, Cyberarm with Extra-Jointed Cyberlimb Upgrade and Realskinn, Cyberleg ×2 with Hardened Shielding ×2 and Realskinn ×2, Light Tattoo ×2, Neural Link with Reflex Co-Processor',
         abilities: 'Operator 6. Rep 5.',
-        text: 'Old Combat Zone Fixer who runs a Night Market. A public figure crews deal with, not a villain.',
-        sources: [{ book: 'bc', page: '141' }],
+        text: 'Old Combat Zone Fixer who runs a Night Market. A public figure crews deal with, not a villain. Interface RED vol. 2’s Jumpstart Kit Conversion Guide (first a 2021 DLC) has an older, simpler block for her: Lieutenant, Operator 4, Light Armorjack 11/11, Brawling and a Light Melee Weapon; Black Chrome’s later block wins.',
+        sources: [{ book: 'bc', page: '141' }, { book: 'ir2', page: '27' }],
     },
     {
         kind: 'npcs',
@@ -1386,8 +1535,8 @@ export const NPCS: Npc[] = [
         gear: 'Basic VH Pistol Ammo ×12, Agent, Deck of Cards, Smart Glasses with Image Enhance, TetraCorp America Badger Corporate Bus',
         cyberware: 'Contraceptive Implant, Cybereye ×2 with Hardened Cybereye Casing ×2 and Low Light/Infrared/UV ×2, Shift Tacts ×2, Subdermal Armor',
         abilities: 'Operator 8. Rep 7.',
-        text: 'Casino-owning Fixer who runs a Night Market. A public figure crews deal with, not a villain.',
-        sources: [{ book: 'bc', page: '153' }],
+        text: 'Casino-owning Fixer who runs a Night Market. A public figure crews deal with, not a villain. Interface RED vol. 2’s Jumpstart Kit Conversion Guide (first a 2021 DLC) has an older block for him: Mini-Boss, EMP 6, Light Armorjack 11/11, Excellent Quality Heavy Pistol and Kendachi Mono-Three; Black Chrome’s later block wins.',
+        sources: [{ book: 'bc', page: '153' }, { book: 'ir2', page: '28' }],
     },
 
     // ── Everyday People (DLC, pp. 3–12) ───────────────────────────────────────────────────────
@@ -1872,6 +2021,46 @@ export const NPCS: Npc[] = [
         text: 'Corporate assault trooper with a smartlinked rifle; field one fewer than the crew for an even fight.',
         sources: [{ book: 'gen-con', page: '6' }],
     },
+    {
+        kind: 'npcs',
+        id: 'adam-smasher-2045',
+        name: 'Adam Smasher (2045)',
+        category: 'Corporate',
+        tags: ['Arasaka', 'Full Body Conversion'],
+        role: 'Solo: Combat Awareness 9',
+        stats: st(6, 8, 8, 6, 5, 8, 8, 17, 0),
+        hp: 75,
+        seriouslyWounded: 0,
+        deathSave: 17,
+        armor: { head: 18, body: 18, text: 'Adam Smasher Plating' },
+        weapons: ['Panzerfaust Fists (Combat # 18) 5d6 ROF 2', 'Chain Gun (Combat # 18) Autofire only, ammo 80', 'Shoulder-Mounted Rocket Launcher (Combat # 18) 9d6 ROF 1, ammo 4', 'Pop-Up Autoshotgun (Combat # 18) 6d6 ROF 2, ammo 2'],
+        skills: 'Athletics 14, Autofire 18, Brawling 18, Bureaucracy 10, Conceal/Reveal Object 12, Concentration 16, Conversation 2, Cybertech 16, Drive Land Vehicle 12, Education 10, Endurance 18, Electronics/Security Tech 10, Evasion 18, First Aid 10, Handgun 18, Heavy Weapons 18, Human Perception 3, Interrogation 15, Local Expert 8, Melee Weapon 18, Paramedic 10, Perception 16, Persuasion 8, Resist Torture/Drugs 18, Shoulder Arms 18, Stealth 12, Streetwise 10, Tactics 13, Wardrobe & Style 12',
+        cyberware: 'FBC body packed with chrome: Anti-Dazzle, Level Dampers, Hardened Shielding on all cyberware, enhanced senses, Jump Boosters, Pain Editor, speedware',
+        abilities:
+            'Combat Awareness 9. Rep 9. **Armor Regeneration Matrix**: the first time he drops to 40 HP or less, his armour goes back to full. **Enhanced Senses**: sees in total darkness, amplified hearing. **FBC**: ignores Chokes and all Critical Injuries. **Jump Boosters**: no movement penalties for jumps. **Pain Editor**: no Seriously Wounded penalties. **Panzerfaust Fists**: Brawling attacks that halve armour like Melee Weapons. **Upgraded Armor**: his SP isn’t halved by Martial Arts or Melee attacks. **Upgraded Speedware**: always first in Initiative, and an extra Move or Attack Action on his Turn.',
+        text: 'Arasaka’s full-borg enforcer as a 2045 Cyberpunk RED boss (from a convention demo). No EMP and no Seriously Wounded threshold are printed. For the Mission Kit’s 2070s block see [Adam Smasher (2070s)](/compendium/npcs/adam-smasher).',
+        sources: [{ book: 'gen-con', page: '7' }],
+    },
+    {
+        kind: 'npcs',
+        id: 'bigfoot',
+        name: 'Bigfoot',
+        category: 'Creature',
+        level: 'Mini-Boss',
+        tags: ['Bioengineered'],
+        stats: st(3, 8, 8, 6, 5, 8, 6, 15, 5),
+        hp: 70,
+        seriouslyWounded: 0,
+        deathSave: 15,
+        armor: { head: 13, body: 13, text: 'Tech-Upgraded Subdermal Armor' },
+        weapons: ['Bear Claw (Combat # 16) 5d6 ROF 2', 'Tech-Upgraded Pop-Up Assault Rifle (Combat # 16) 5d6 ROF 1'],
+        skills: 'Athletics 14, Brawling 16, Concentration 10, Evasion 10, Human Perception 7, Martial Arts (Cyberbear) 12, Melee Weapon 16, Perception 11, Resist Torture/Drugs 15, Shoulder Arms 16, Stealth 10, Wilderness Survival 14',
+        cyberware: 'Grafted Muscle & Bone Lace, Neural Link with Chipware Socket & Pain Editor, Tech-Upgraded Enhanced Antibodies, Tech-Upgraded Subdermal Armor (+2 SP, needs BODY 10)',
+        abilities:
+            '**Three-Arm Strike** (Martial Art): once per Turn, after two Bear Claw hits (any targets), beat `DV15` with the Special Move Resolution to either attack the last target again with a Bear Claw or cut all their worn armour’s SP by 4. **Upgraded Antibodies**: heals 15 HP at the end of its Turn (not above maximum). **Chases** (Hot Pursuit rules): counts as a vehicle with Speed 40, uses Athletics for Positioning and Maneuvering, always goes for the vehicle, and can’t be stunned. **Weakness**: a hit from a Spice Ball or a Shrieker, or a loud enough noise (`DV17 Play Instrument` or `Electronics/Security Tech` with an instrument or speaker), stuns it: next Turn it moves only 1 square and can’t use Three-Arm Strike (doesn’t stack).',
+        text: 'A chromed, bioengineered cryptid, close kin to the [Cyberbear](/compendium/npcs/cyberbear). No Seriously Wounded threshold is printed.',
+        sources: [{ book: 'gen-con', page: '23' }],
+    },
 
     // ── Seeing Double (DLC, p. 8, 10) ─────────────────────────────────────────────────────────
     shortBlock({ id: 'warlord-enforcer', name: 'Warlord Enforcer (“Bobby”)', category: 'Military', level: 'Hardened Mook', role: 'Solo: Combat Awareness 2', hp: 40, ds: 6, com: 12, init: 4, cool: 4, move: 5, rep: 1, head: 11, body: 16, armor: 'Light Armorjack (head), Light Metalgear (body)', weapons: ['Brawling 2d6', 'Heavy Melee Weapon 3d6 ROF 2'], skills: 'Athletics 11, Conceal/Reveal Object 7, Concentration 8, Conversation 4, Education 6, Endurance 9, Evasion 12, First Aid 6, Human Perception 4, Interrogation 10, Local Expert 5, Perception 9, Persuasion 6, Resist Torture/Drugs 8, Stealth 9, Streetwise 7, Tactics 7', gear: 'Radio Communicator, Red Lace ×1, ID badge, a little cash', text: 'Armoured enforcer of a warlord’s private army; works for any company-town or militia muscle.', sources: [{ book: 'seeing-double', page: '8' }], aka: ['Bobby'] }),
@@ -2082,6 +2271,42 @@ export const NPCS: Npc[] = [
         text: 'Navy sailor or combat diver. Divers add a Rebreather and Flippers; some carry Assault Rifles.',
         sources: [{ book: 'street-stories', page: '69' }],
     },
+    {
+        kind: 'npcs',
+        id: 'gyrocopter-pilot',
+        name: 'Gyrocopter Pilot',
+        category: 'Edgerunner',
+        stats: st(3, 6, 5, 2, 4, 4, 4, 6, 3),
+        hp: 35,
+        seriouslyWounded: 18,
+        deathSave: 6,
+        armor: { head: 7, body: 7, text: 'Kevlar' },
+        weapons: ['Heavy Pistol 3d6 ROF 2', 'Medium Melee Weapon 2d6 ROF 2'],
+        skills: 'Air Vehicle Tech 8, Athletics 9, Brawling 11, Concentration 6, Education 5, Endurance 9, Evasion 7, First Aid 4, Handgun 10, Human Perception 5, Language (English) 7, Language (Streetslang) 7, Local Expert (Night City Skies) 5, Perception 9, Persuasion 6, Pilot Air Vehicle 11, Resist Torture/Drugs 8, Stealth 7',
+        gear: 'Heavy Pistol Ammo ×20, Agent, Gyrocopter',
+        cyberware: 'Neural Link with Interface Plugs',
+        abilities: 'Rep 1. No Role.',
+        text: 'Hired pilot who flies a gunman over the streets; pair with the [Gyrocopter Sniper](/compendium/npcs/gyrocopter-sniper).',
+        sources: [{ book: 'street-stories', page: '125' }],
+    },
+    {
+        kind: 'npcs',
+        id: 'gyrocopter-sniper',
+        name: 'Gyrocopter Sniper',
+        category: 'Edgerunner',
+        stats: st(5, 8, 8, 4, 5, 6, 6, 6, 4),
+        hp: 40,
+        seriouslyWounded: 20,
+        deathSave: 6,
+        armor: { head: 7, body: 7, text: 'Kevlar' },
+        weapons: ['Sniper Rifle with Sniping Scope 5d6 ROF 1'],
+        skills: 'Athletics 10, Brawling 10, Bribery 10, Conceal/Reveal Object 15, Concentration 10, Conversation 6, Education 9, Endurance 14, Evasion 16, First Aid 6, Human Perception 6, Language (English) 9, Language (Streetslang) 9 (printed “Streetwise”), Local Expert (Heywood) 9, Perception 13, Persuasion 9, Shoulder Arms 16, Stealth 16, Wilderness Survival 13',
+        gear: 'Armor-Piercing Rifle Ammo ×16, Agent',
+        cyberware: 'Cybereye ×2 with Low Light/Infrared/UV and Targeting Scope',
+        abilities: 'Rep 1. No Role.',
+        text: 'Hired marksman who shoots from a gyrocopter flown by a [Gyrocopter Pilot](/compendium/npcs/gyrocopter-pilot).',
+        sources: [{ book: 'street-stories', page: '126' }],
+    },
     shortBlock({ id: 'macrocheira-crabform', name: 'Macrocheira-class Crabform', category: 'Creature', hp: 60, com: 14, move: 6, rep: 0, head: 0, body: 0, armor: 'None printed', weapons: ['Claws ×2 (Very Heavy Melee Weapons, Combat # 14)'], skills: 'No skills printed.', cyberware: 'Low Light/Infrared/UV, IFF System, Olfactory Boost', abilities: 'Guards one object or place and attacks anything within **4 m/yds** that lacks a valid wartime IFF code, then goes back to guarding. Semi-organic: hacking can’t counter or alter it. Hidden under debris: `DV17 Perception` to notice. The tag that binds it is on the guarded object: `DV15 Perception` to find, then `DV17 Electronics/Security Tech` there makes it docile.', text: 'Force-grown, cyber-enhanced wartime guardian built from a giant spider crab (legs 3 m/yds long).', sources: [{ book: 'street-stories', page: '70' }] }),
 
     // ── Interface RED vol. 4 ──────────────────────────────────────────────────────────────────
@@ -2110,8 +2335,8 @@ export const NPCS: Npc[] = [
     shortBlock({ id: 'hired-muscle-hustle', name: 'Hired Muscle (Hustle)', category: 'Edgerunner', level: 'Mook', hp: 35, com: 11, init: 5, move: 5, rep: 0, head: 0, body: 4, armor: 'Leathers (body)', weapons: ['Rippers 2d6 ROF 2', 'Poor Quality Heavy Pistol 3d6 ROF 2'], skills: 'Athletics 8, Concentration 7, Conversation 5, Cybertech 8, Human Perception 5, Perception 9, Persuasion 10, Resist Torture/Drugs 10, Stealth 7', gear: 'Heavy Pistol Ammo ×16, Disposable Cellphone, 20eb', cyberware: 'Cyberarm with Rippers', text: `Cheap hired muscle. ${HR_MOOK}`, sources: [{ book: 'hope-reborn', page: '38' }] }),
     shortBlock({ id: 'xbd-technician', name: 'XBD Technician', category: 'Civilian', level: 'Mook', hp: 30, com: 10, init: 4, move: 3, rep: 1, head: 4, body: 4, armor: 'Leathers', weapons: ['Utility Knife 1d6 ROF 2', 'Poor Quality Heavy Pistol 3d6 ROF 2'], skills: 'Athletics 6, Basic Tech 10, Concentration 7, Conversation 8, Cybertech 10, Electronics/Security Tech 10, Human Perception 10, Perception 6, Resist Torture/Drugs 5, Stealth 7', gear: 'Heavy Pistol Ammo ×8, Standard Quality Agent, 50eb', cyberware: 'Cyberarm with Tool Hand', text: `Back-room braindance editor. ${HR_MOOK} INIT and MOVE are garbled in the text (possibly 3 and 4).`, sources: [{ book: 'hope-reborn', page: '38' }] }),
     shortBlock({ id: 'red-chrome-legionnaire-hr', name: 'Red Chrome Legionnaire (Hope Reborn)', category: 'Ganger', tags: ['Red Chrome Legion'], level: 'Mook', hp: 35, com: 11, init: 5, move: 4, rep: 1, head: 0, body: 7, armor: 'Kevlar (body)', weapons: ['Big Knife 2d6 ROF 2', 'Poor Quality Heavy Pistol 3d6 ROF 2'], skills: 'Athletics 8, Concentration 6, Conversation 4, Cybertech 4, Drive Land Vehicle 10, Human Perception 4, Perception 6, Persuasion 6, Resist Torture/Drugs 6, Stealth 7', gear: 'Heavy Pistol Ammo ×16, Disposable Cellphone, gang colours, 20eb', text: `${HR_MOOK}`, sources: [{ book: 'hope-reborn', page: '38' }] }),
-    shortBlock({ id: 'bar-regular', name: 'Bystander / Bar Regular', category: 'Civilian', level: 'Mook', hp: 35, com: 12, move: 5, rep: 4, head: 0, body: 7, armor: 'Kevlar (body)', weapons: ['Brawling 2d6 ROF 2', 'Heavy Pistol 3d6 ROF 2'], skills: 'Athletics, Concentration, Conversation, Cybertech, Human Perception, Perception, Persuasion, Resist Torture/Drugs and Stealth all 10', gear: 'Heavy Pistol Ammo ×8, Agent, 20eb', text: `Tough regular of an edgerunner bar who’ll pitch in. ${HR_MOOK} No INIT printed.`, sources: [{ book: 'hope-reborn', page: '40' }] }),
-    shortBlock({ id: 'scav-crew-member', name: 'Scav Crew Member', category: 'Civilian', level: 'Mook', hp: 30, com: 10, init: 4, move: 4, rep: 0, head: 4, body: 4, armor: 'Leathers', weapons: ['Poor Quality Thick Pipe 3d6 ROF 2', 'Poor Quality Heavy Pistol 3d6 ROF 2'], skills: 'Athletics 8, Basic Tech 8, Concentration 5, Conversation 6, Cybertech 8, Human Perception 6, Perception 5, Persuasion 5, Resist Torture/Drugs 3, Stealth 6', gear: 'Heavy Pistol Ammo ×16, Disposable Cellphone, Techtool, 0eb', text: `Member of a small scavenger crew. ${HR_MOOK} So You Missed Gen Con reprints it as the Hot Zone Scavver and as the Raffen Shiv (an exiled, packless Nomad killer who fights to the death, high on drugs), each with a Smoke Grenade.`, sources: [{ book: 'hope-reborn', page: '59' }, { book: 'gen-con', page: '22, 35' }], aka: ['Hot Zone Scavver', 'Raffen Shiv'] }),
+    shortBlock({ id: 'bar-regular', name: 'Bystander / Bar Regular', category: 'Civilian', level: 'Mook', hp: 35, com: 12, move: 5, rep: 4, head: 0, body: 7, armor: 'Kevlar (body)', weapons: ['Brawling 2d6 ROF 2', 'Heavy Pistol 3d6 ROF 2'], skills: 'Athletics, Concentration, Conversation, Cybertech, Human Perception, Perception, Persuasion, Resist Torture/Drugs and Stealth all 10', gear: 'Heavy Pistol Ammo ×8, Agent, 20eb', text: `Tough regular of an edgerunner bar who’ll pitch in. ${HR_MOOK} No INIT printed.`, sources: [{ book: 'hope-reborn', page: '39' }], aka: ['Forlorn Hope Survivor'] }),
+    shortBlock({ id: 'scav-crew-member', name: 'Scav Crew Member', category: 'Civilian', level: 'Mook', hp: 30, com: 10, init: 4, move: 4, rep: 0, head: 4, body: 4, armor: 'Leathers', weapons: ['Poor Quality Thick Pipe 3d6 ROF 2', 'Poor Quality Heavy Pistol 3d6 ROF 2'], skills: 'Athletics 8, Basic Tech 8, Concentration 5, Conversation 6, Cybertech 8, Human Perception 6, Perception 5, Persuasion 5, Resist Torture/Drugs 3, Stealth 6', gear: 'Heavy Pistol Ammo ×16, Disposable Cellphone, Techtool, 0eb', text: `Member of a small scavenger crew. ${HR_MOOK} So You Missed Gen Con reprints it as the Hot Zone Scavver and as the Raffen Shiv (an exiled, packless Nomad killer who fights to the death, high on drugs), each with a Smoke Grenade.`, sources: [{ book: 'hope-reborn', page: '59' }, { book: 'gen-con', page: '22, 35' }], aka: ['Crawling Cobra', 'Hot Zone Scavver', 'Raffen Shiv'] }),
     shortBlock({ id: 'bozo-circus-clown', name: 'Bozo Circus Clown', category: 'Ganger', tags: ['The Bozos'], level: 'Mook', hp: 35, com: 12, init: 5, move: 6, rep: 1, head: 0, body: 7, armor: 'Kevlar (body)', weapons: ['Gymnast’s Baton 3d6 ROF 2', 'Poor Quality Assault Rifle 5d6 ROF 1'], skills: 'Athletics 10, Concentration 5, Contortionist 10, Conversation 5, Cybertech 10, Human Perception 6, Perception 5, Persuasion 5, Resist Torture/Drugs 3, Stealth 6', gear: 'Rifle Ammo ×25, Disposable Cellphone, 100eb in board-game money', cyberware: 'Exotic Bodysculpt', text: `${HR_MOOK}`, sources: [{ book: 'hope-reborn', page: '59' }] }),
     shortBlock({ id: 'bozo-driver', name: 'Bozo Driver', category: 'Ganger', tags: ['The Bozos'], level: 'Mook', hp: 30, com: 10, init: 5, move: 6, rep: 1, head: 0, body: 7, armor: 'Kevlar (body)', weapons: ['Gymnast’s Baton 3d6 ROF 2', 'Poor Quality Heavy Pistol 3d6 ROF 2'], skills: 'Athletics 8, Concentration 6, Conversation 6, Cybertech 8, Drive Land Vehicle 12, Human Perception 5, Perception 5, Persuasion 6, Resist Torture/Drugs 4, Stealth 5', gear: 'Heavy Pistol Ammo ×8, Disposable Cellphone', text: `${HR_MOOK}`, sources: [{ book: 'hope-reborn', page: '59' }] }),
     shortBlock({ id: 'roller-derby-skater', name: 'Roller Derby Skater', category: 'Ganger', tags: ['The Muses'], level: 'Mook', hp: 35, com: 14, init: 6, move: 6, rep: 3, head: 7, body: 7, armor: 'Derby helmet (head), derby padding (body)', weapons: ['Brawling 2d6 ROF 2', 'Rhinestone Club 3d6 ROF 2'], skills: 'Athletics 12, Conceal/Reveal Object 10, Concentration 9, Conversation 8, Cybertech 8, Dance 12, Human Perception 8, Perception 8, Persuasion 10, Resist Torture/Drugs 10, Stealth 6', gear: 'Roller Skates, 20eb', cyberware: 'Bodysculpt, Cybereye with Color Shift ×2, Neural Link with Chipware Socket & Pain Editor, Techhair', text: `Derby skater or poser of the Muses. ${HR_MOOK}`, sources: [{ book: 'hope-reborn', page: '90' }] }),
@@ -2131,6 +2356,182 @@ export const NPCS: Npc[] = [
     shortBlock({ id: 'hired-driver', name: 'Hired Driver', category: 'Edgerunner', level: 'Mook', role: 'Nomad: Moto 2', hp: 25, com: 10, init: 6, move: 4, rep: 1, head: 11, body: 11, armor: 'Light Armorjack', weapons: ['Brawling 2d6 ROF 2', 'Heavy Pistol 3d6 ROF 2'], skills: 'Athletics 8, Concentration 12, Conversation 6, Cybertech 4, Drive Land Vehicle 13, Human Perception 6, Perception 10, Persuasion 5, Resist Torture/Drugs 10, Stealth 8', gear: 'Heavy Pistol Ammo ×8, Standard Quality Agent, Radio, 100eb', text: `${HR_MOOK}`, sources: [{ book: 'hope-reborn', page: '171' }] }),
     shortBlock({ id: 'hot-zone-scav-worker', name: 'Hot Zone Scav Worker', category: 'Civilian', level: 'Mook', role: 'Tech: Maker 1 (Field Expertise 1, Upgrade Expertise 1)', hp: 30, com: 10, init: 4, move: 4, rep: 0, head: 0, body: 7, armor: 'Leathers (body; SP 7 as printed, Leathers is normally SP 4)', weapons: ['Poor Quality Hammer 3d6 ROF 2', 'Poor Quality Heavy Pistol 3d6 ROF 2'], skills: 'Athletics 10, Basic Tech 12, Concentration 5, Conversation 6, Cybertech 6, Human Perception 6, Perception 5, Persuasion 5, Resist Torture/Drugs 3, Stealth 12, Wilderness Survival 10', gear: 'Heavy Pistol Ammo ×8, tools, junk, 0eb', text: `Digs salvage out of the Hot Zone. ${HR_MOOK}`, sources: [{ book: 'hope-reborn', page: '171' }] }),
     shortBlock({ id: 'hot-zone-scav-guard', name: 'Hot Zone Scav Guard', category: 'Security', level: 'Mook', role: 'Solo: Combat Awareness 2', hp: 45, com: 15, init: 5, move: 5, rep: 2, head: 7, body: 11, armor: 'Kevlar (head), Scavenged Armor (body: patched-together armour)', weapons: ['Repurposed Rebar 3d6 ROF 2', 'Assault Rifle 5d6 ROF 1'], skills: 'Athletics 8, Basic Tech 10, Concentration 8, Conversation 4, Cybertech 8, Human Perception 4, Perception 12, Persuasion 8, Resist Torture/Drugs 14, Stealth 10, Wilderness Survival 10', gear: 'Rifle Ammo ×25, 10eb', cyberware: 'Grafted Muscle & Bone Lace', text: `Guards a Hot Zone salvage operation. ${HR_MOOK}`, sources: [{ book: 'hope-reborn', page: '171' }] }),
+
+    // ── Interface RED vol. 5: Biotechnica Cyberpets (pp. 74–81) ───────────────────────────────
+    cyberpet({ id: 'datarabbit', name: 'Datarabbit', page: '74', level: 'Mook', cost: 1000, price: 'Very Expensive', lifestyle: 'Generic Prepak', slots: 2, stats: st(2, 8, 8, 2, 2, 2, 10, 3, 2), hp: 10, sw: 5, ds: 5, head: 11, body: 11, armor: 'Subdermal Armor', weapons: ['Teeth (Combat # 8) 2d6 ROF 2', 'Brawling (Combat # 8) 1d6 ROF 2'], skills: 'Athletics 10, Endurance 8, Evasion 12, Human Perception 8, Perception 10, Stealth 10, Wilderness Survival 10', cyberware: 'Tech-Upgraded (independent mounting) Homing Tracer Cyberfinger; Tech-Upgraded (+1 option slot) Cybereye with Chipware Compartment & Hardened Cybereye Casing; Subdermal Armor', text: 'Fast data courier: a memory chip rides in its EMP-proof eye socket, and it can be let loose to hide and found again later by its tracker.' }),
+    cyberpet({ id: 'forever-turtle', name: 'Forever Turtle', page: '75', level: 'Hardened Mook', cost: 2000, price: 'Very Expensive', lifestyle: 'Good Prepak', slots: 2, stats: st(2, 2, 3, 2, 3, 4, 3, 2, 2), hp: 15, sw: 7, ds: 2, head: 0, body: 11, armor: 'Hardened Shell (Subdermal Armor; body only until it withdraws)', weapons: ['Combat Jaw (Combat # 8) 4d6 ROF 1', 'Brawling (Combat # 5) 1d6 ROF 2'], skills: 'Athletics 5, Brawling 5, Evasion 12, Human Perception 8, Melee Weapon 8, Perception 10, Stealth 10, Wilderness Survival 10', cyberware: 'Combat Jaw, Hardened Shell (Subdermal Armor), Trauma Response Nanomatrix', abilities: '**Protection**: it can pull its head and limbs into its shell; its shell’s SP then covers its head too and it can’t be hit by Aimed Shots.', text: 'One of the original Cyberpets, now a long-lived turtle spliced from six species. The book’s cost category: price it as Very Expensive for availability.' }),
+    cyberpet({ id: 'neon-newt', name: 'Neon Newt', page: '76', level: 'Hardened Mook', cost: 2000, price: 'Very Expensive', lifestyle: 'Good Prepak', slots: 1, stats: st(1, 4, 5, 2, 3, 2, 5, 2, 2), hp: 20, sw: 10, ds: 3, head: 0, body: 0, armor: 'None', weapons: ['Flamebreath (Combat # 8) 1d6 ROF 2', 'Acid Secretion (Combat # 5) no damage ROF 2'], skills: 'Athletics 5, Brawling 5, Contortionist 12, Evasion 12, Human Perception 4, Heavy Weapons 8, Melee Weapon 7, Perception 12, Stealth 10, Wilderness Survival 10', abilities: '**Flamebreath**: works like a [Flamethrower](/compendium/weapons/flamethrower); not usable if it breathed fire on its last Turn. **Acid Secretion**: a Brawling attack that does no damage but lowers the SP of all the target’s worn armour by 1.', text: 'Pocket-sized, neon-coloured bio-flamethrower that breathes fire when squeezed or upset.' }),
+    cyberpet({ id: 'obsidian-ocelot', name: 'Obsidian Ocelot', page: '77', level: 'Hardened Lieutenant', cost: 4000, price: 'Luxury', lifestyle: 'Fresh Food', slots: 3, stats: st(3, 9, 8, 2, 2, 4, 8, 5, 2), hp: 40, sw: 20, ds: 5, head: 12, body: 12, armor: 'Tech-Upgraded Subdermal Armor', weapons: ['Combat Jaw (Combat # 15) 4d6 ROF 1', 'Cat Claws (Combat # 15) 3d6 ROF 2'], skills: 'Athletics 16, Brawling 13, Endurance 8, Evasion 15, Human Perception 8, Melee Weapon 15, Perception 12, Stealth 15, Tactics 12, Tracking 13, Wilderness Survival 10', cyberware: 'Combat Jaw, Tech-Upgraded (animal compatible) FBC Chameleon Coating, Tech-Upgraded (+1 SP) Subdermal Armor', abilities: '**Combat Awareness 5**, though it isn’t a Solo.', text: 'Pampered luxury predator; a few are trained to go along on assassinations.' }),
+    cyberpet({ id: 'cyberbear', name: 'Cyberbear', page: '78', level: 'Mini-Boss', plus: true, cost: 20000, price: 'Super Luxury', lifestyle: 'Fresh Food ×2', slots: 3, stats: st(3, 8, 8, 6, 5, 8, 6, 10, 5), hp: 55, sw: 28, ds: 10, head: 13, body: 13, armor: 'Tech-Upgraded Subdermal Armor', weapons: ['Bear Claw (Combat # 16) 3d6 ROF 2', 'Combat Jaw (Combat # 16) 4d6 ROF 1'], skills: 'Athletics 14, Brawling 16, Concentration 10, Evasion 10, Human Perception 7, Martial Arts (Cyberbear) 10, Melee Weapon 16, Perception 11, Persuasion 7, Resist Torture/Drugs 15, Stealth 10, Wilderness Survival 14', cyberware: 'Combat Jaw, Grafted Muscle & Bone Lace, Neural Link with Chipware Socket & Pain Editor, Tech-Upgraded (+2 SP, needs BODY 10) Subdermal Armor', abilities: '**Cyberbear Martial Art** (innate, can’t be learned). *Recovery*: when knocked Prone, beat `DV13` with the Special Move Resolution and its Get Up costs no Action. *Three-Arm Strike*: once per Turn, after two Bear Claw hits on the same target, beat `DV15` to grapple or end a grapple with that target, attack it again (Claw or Jaw), give it a random Body Critical Injury, or cut all its worn armour’s SP by 4; on a failure the brain tumour deals it 5 damage straight to HP.', text: 'Three-armed meat-shredder (the third arm is natural). Some escaped and went feral in the Yukon.' }),
+    cyberpet({ id: 'cyberboa', name: 'Cyberboa', page: '79', level: 'Hardened Lieutenant', plus: true, cost: 4000, price: 'Luxury', lifestyle: 'Fresh Food', slots: 3, stats: st(3, 5, 9, 3, 4, 4, 4, 7, 1), hp: 40, sw: 20, ds: 7, head: 12, body: 12, armor: 'Tech-Upgraded Subdermal Armor', weapons: ['Tech-Upgraded (Airhypo) Vampyres (Combat # 15) 1d6 ROF 2', 'Brawling (Combat # 16) 3d6 ROF 2'], skills: 'Athletics 11, Brawling 16, Contortionist 11, Endurance 8, Evasion 14, Human Perception 4, Melee Weapon 15, Perception 10, Stealth 13, Tracking 10, Wilderness Survival 12', cyberware: 'Tech-Upgraded (“third eye”) Flashbulb, Neural Link with Chipware Socket & Pain Editor, Tech-Upgraded (+1 SP) Subdermal Armor, Tech-Upgraded (Airhypo) Vampyres', abilities: '**Airhypo Vampyres**: any hit with its Vampyres, even for no damage, injects a dose of what it’s loaded with: up to 5 doses of one Biotoxin, Poison or Street Drug in a hidden mouth compartment.', text: 'Sold as a search-and-rescue serpent; really every deadly snake’s DNA in one body.' }),
+    cyberpet({ id: 'cyberrat', name: 'Cyberrat', page: '80', level: 'Mook', plus: true, cost: 1000, price: 'Very Expensive', lifestyle: 'Generic Prepak', slots: 2, stats: st(3, 6, 8, 3, 2, 4, 9, 3, 2), hp: 10, sw: 5, ds: 5, head: 7, body: 7, armor: 'Skinweave', weapons: ['Venom Fangs/Claws (Combat # 12) 1d6 ROF 2', 'Brawling (Combat # 5) 1d6 ROF 2'], skills: 'Athletics 10, Brawling 5, Concentration 8, Endurance 6, Evasion 12, Human Perception 8, Melee Weapon 12, Perception 10, Stealth 15, Wilderness Survival 10', cyberware: 'Cyberaudio with Audio Recorder, Cybereye with MicroVideo, Neural Link with Chipware Socket & Memory Chip, Skinweave', abilities: '**Venom**: any hit with its Fangs/Claws, even for no damage, forces a `DV13 Resist Torture/Drugs` Check or `1d6` more damage straight to HP. Its low Brawling is on purpose: it’s tiny.', text: 'Venomous espionage rat that records what it sees and hears.' }),
+    cyberpet({ id: 'cyberwolf', name: 'Cyberwolf', page: '81', level: 'Hardened Lieutenant', plus: true, cost: 4000, price: 'Luxury', lifestyle: 'Good Prepak', slots: 3, stats: st(3, 7, 8, 2, 2, 4, 7, 5, 2), hp: 40, sw: 20, ds: 5, head: 0, body: 11, armor: 'Light Armorjack (body; a custom-fitted one comes free)', weapons: ['Tech-Upgraded Combat Jaw (Combat # 12) 4d6 ROF 1 (+1d6 against a target it’s grappling)', 'Claws (Combat # 12) 2d6 ROF 2'], skills: 'Athletics 13, Brawling 14, Concentration 6, Endurance 8, Evasion 13, Human Perception 8, Melee Weapon 12, Perception 10, Stealth 10, Tactics 14, Tracking 16, Wilderness Survival 12', cyberware: 'Tech-Upgraded Combat Jaw, Cyberaudio Suite with Internal Agent, Cybereye with Chyron & Targeting Scope', abilities: '**Combat Awareness 3**, though it isn’t a Solo, while within 20 m/yds of another Cyberwolf of its pack.', text: 'Pack-hunting “Custom Security Canine”; packs link up through their internal Agents.' }),
+
+    // ── Mixing Drinks, Changing Lives (VA-11 HALL-A crossover DLC, pp. 5–10) ───────────────────
+    {
+        kind: 'npcs',
+        id: 'dana-zane',
+        name: 'Dana Zane',
+        category: 'Edgerunner',
+        level: 'Hardened Boss',
+        tags: ['VA-11 HALL-A', 'Glitch City'],
+        role: 'Solo: Combat Awareness 8',
+        stats: st(6, 8, 8, 6, 8, 6, 8, 14, 5),
+        hp: 60,
+        seriouslyWounded: 30,
+        deathSave: 14,
+        armor: { head: 7, body: 7, text: 'Skinweave' },
+        weapons: ['Zankantou (Excellent Quality Very Heavy Melee Weapon) 4d6 ROF 1', 'Brawling 4d6 ROF 2'],
+        skills: 'Accounting 10, Animal Handling 12, Athletics 18, Basic Tech 12, Brawling 18, Bureaucracy 10, Business 10, Concentration 10, Conversation 10, Criminology 10, Deduction 12, Drive Land Vehicle 10, Education 10, Endurance 16, Evasion 18, First Aid 10, Human Perception 12, Interrogation 10, Language (English) 10, Language (Streetslang) 8, Local Expert (Glitch City) 8, Melee Weapon 16, Perception 12, Personal Grooming 10, Persuasion 10, Resist Torture/Drugs 14, Stealth 10, Streetwise 12, Tactics 10, Tracking 10, Trading 10, Wardrobe & Style 10, Wilderness Survival 12',
+        gear: 'Agent, VA-11 HALL-A keys',
+        cyberware: 'Contraceptive Implant, Cyberarm with Superchrome Covering, Cyberleg with Jump Booster ×2, Enhanced Antibodies, Grafted Muscle & Bone Lace ×2, Tech-Upgraded (smaller look) Implanted Linear Frame Beta, Neural Link with Chipware Socket, Kerenzikov & Pain Editor, Toxin Binders, Skinweave',
+        abilities: 'Combat Awareness 8. Rep 7.',
+        text: 'Retired legend (wrestling champ, underground gladiator, war veteran) who owns the VA-11 HALL-A bar.',
+        sources: [{ book: 'mixing-drinks', page: '5' }],
+    },
+    {
+        kind: 'npcs',
+        id: 'alma-armas',
+        name: 'Alma Armas',
+        category: 'Netrunner',
+        level: 'Boss',
+        tags: ['VA-11 HALL-A'],
+        role: 'Netrunner: Interface 6',
+        stats: st(8, 5, 6, 8, 6, 6, 6, 6, 6),
+        hp: 40,
+        seriouslyWounded: 20,
+        deathSave: 6,
+        armor: { head: 11, body: 11, text: 'Bodyweight Suit' },
+        weapons: ['Excellent Quality Heavy Pistol 3d6 ROF 2', 'Brawling 2d6 ROF 2'],
+        skills: 'Acting 10, Athletics 8, Basic Tech 12, Brawling 8, Bribery 12, Bureaucracy 12, Business 12, Composition 12, Conceal/Reveal Object 12, Concentration 8, Conversation 10, Cryptography 16, Cybertech 13, Deduction 12, Education 12, Electronics/Security Tech 16, Evasion 12, First Aid 10, Forgery 16, Handgun 12, Human Perception 8, Language (English) 12, Language (Streetslang) 10, Local Expert (Watson) 12, Perception 10, Personal Grooming 10, Persuasion 10, Photography/Film 12, Pick Lock 12, Resist Torture/Drugs 10, Stealth 14, Streetwise 10, Trading 10, Wardrobe & Style 10',
+        gear: 'Armor-Piercing Heavy Pistol Ammo ×16, Agent ×2, Breacher, Lock Picking Set, Tech-Upgraded (+1 slot) Smart Glasses with Low Light/Infrared/UV & Virtuality, Techscanner, Techtool, Excellent Quality Cyberdeck with Armor, Eraser, Sword ×2, Crunch Whistle, DNA Lock, KRASH Barrier, Hardened Circuitry, Insulated Wiring & Range Upgrade',
+        cyberware: 'Contraceptive Implant, Dynalar Professional Cyberhand ×2, Neural Link with Interface Plugs',
+        abilities: 'Interface 6. Rep 5.',
+        text: 'Freelance netrunner and security consultant, a VA-11 HALL-A regular.',
+        sources: [{ book: 'mixing-drinks', page: '6' }],
+    },
+    {
+        kind: 'npcs',
+        id: 'sei-asagiri',
+        name: 'Sei Asagiri',
+        category: 'Security',
+        level: 'Hardened Mini-Boss',
+        tags: ['VA-11 HALL-A'],
+        role: 'Medtech: Medicine 6 (Surgery 2, Medical Tech [Cryo] 4)',
+        stats: st(4, 8, 8, 6, 4, 6, 8, 10, 6),
+        hp: 50,
+        seriouslyWounded: 25,
+        deathSave: 10,
+        armor: { head: 11, body: 11, text: 'Light Armorjack' },
+        weapons: ['Brawling 3d6 ROF 2', 'Martial Arts 3d6 ROF 2'],
+        skills: 'Animal Handling 8, Athletics 14, Basic Tech 10, Brawling 15, Bureaucracy 10, Concentration 8, Conversation 8, Cybertech 8, Drive Land Vehicle 12, Education 8, Endurance 14, Evasion 15, First Aid 8, Human Perception 8, Language (English) 8, Language (Streetslang) 6, Local Expert (Watson) 6, Martial Arts (Aikido) 14, Medical Tech 10, Perception 10, Persuasion 6, Play Instrument (Harmonica) 10, Resist Torture/Drugs 10, Stealth 10, Streetwise 10, Surgery 10',
+        gear: 'Agent, Medscanner, Medtech Bag',
+        cyberware: 'Contraceptive Implant, Enhanced Antibodies, Grafted Muscle & Bone Lace ×2, Medical Grade Neurochemical Regulator (helps prevent PTSD episodes), Nasal Filters, Neural Link with Chipware Socket & Tactile Boost',
+        abilities: 'Medicine 6. Rep 4.',
+        text: 'Former White Knight rescue worker, now a rich heiress’s bodyguard.',
+        sources: [{ book: 'mixing-drinks', page: '7' }],
+    },
+    {
+        kind: 'npcs',
+        id: 'dorothy-haze',
+        name: 'Dorothy Haze',
+        category: 'Civilian',
+        level: 'Mini-Boss',
+        tags: ['VA-11 HALL-A', 'Full Body Conversion'],
+        role: 'Fixer: Operator 4',
+        stats: st(6, 6, 6, 4, 8, 6, 6, 12, 5),
+        hp: 55,
+        seriouslyWounded: 28,
+        deathSave: 12,
+        armor: { head: 11, body: 11, text: 'Subdermal Armor' },
+        weapons: ['MIRD113 Gun Hand ×2 2d6 ROF 2', 'Brawling 4d6 ROF 2'],
+        skills: 'Accounting 10, Acting 12, Athletics 8, Brawling 10, Bribery 10, Business 10, Concentration 10, Conversation 11, Cybertech 10, Education 8, Electronics/Security Tech 8, Endurance 10, Evasion 14, First Aid 10, Gamble 10, Handgun 14, Human Perception 11, Interrogation 10, Language (English) 10, Language (Japanese) 10, Language (Streetslang) 8, Local Expert (Watson) 10, Perception 12, Personal Grooming 12, Persuasion 12, Resist Torture/Drugs 10, Stealth 8, Streetwise 12, Wardrobe & Style 14',
+        gear: 'Expansive Medium Pistol Ammo ×10, Agent, Disposable Cellphone, assorted sex toys and accessories',
+        cyberware: 'FBC (Rocklin Augmentics Alpha); Cyberarm ×2 with Rocklin Augmentics MIRD113 Gun Hand and Extra-Jointed Cyberlimb Upgrade (one Tech-Upgraded to link to a medscanner in her tongue); Cyberaudio Suite with Signal Jammer & Voice Stress Analyzer; Cybereye; Cybereye with VIC Jammer; Cyberleg ×2 with Extra-Jointed Cyberlimb Upgrade; Cyberskull; Tech-Upgraded (smaller) Implanted Linear Frame Sigma; Tech-Upgraded Midnight Lady and Mr. Studd Sexual Implants; Neural Link with Interface Plugs; Subdermal Armor',
+        abilities: 'Operator 4. Rep 5.',
+        text: 'Cheerful full-borg sex worker with a pair of gun hands; a loyal VA-11 HALL-A regular.',
+        sources: [{ book: 'mixing-drinks', page: '8' }],
+    },
+    {
+        kind: 'npcs',
+        id: 'jill-stingray',
+        name: 'Jill Stingray',
+        category: 'Civilian',
+        level: 'Lieutenant',
+        tags: ['VA-11 HALL-A', 'Glitch City'],
+        role: 'Tech: Maker 4 (Field Expertise 4, Fabrication Expertise 4)',
+        stats: st(7, 4, 4, 6, 6, 5, 4, 4, 6),
+        hp: 35,
+        seriouslyWounded: 18,
+        deathSave: 4,
+        armor: { head: 0, body: 7, text: 'Kevlar (body)' },
+        weapons: ['Brawling 1d6 ROF 2'],
+        skills: 'Acting 10, Animal Handling 8, Athletics 6, Basic Tech 10, Brawling 6, Bureaucracy 10, Business 10, Concentration 7, Conversation 16, Deduction 10, Education 12, Evasion 7, First Aid 8, Human Perception 12, Language (English) 11, Language (French) 8, Language (Streetslang) 9, Local Expert (Glitch City) 9, Perception 10, Personal Grooming 10, Persuasion 12, Play Instrument (Violin) 10, Resist Torture/Drugs 10, Science (Biochemistry) 12, Stealth 6, Streetwise 10, Wardrobe & Style 10',
+        gear: 'Agent, cat toys, collection of antique liquor, lighter, pack of cigarettes',
+        cyberware: 'Biomonitor, Contraceptive Implant, Hammered Industries Cyberliver',
+        abilities: 'Maker 4. Rep 2.',
+        text: 'VA-11 HALL-A’s bartender: a great listener who keeps her customers’ secrets.',
+        sources: [{ book: 'mixing-drinks', page: '9' }],
+    },
+    {
+        kind: 'npcs',
+        id: 'stella-hoshii',
+        name: 'Stella Hoshii',
+        category: 'Corporate',
+        level: 'Lieutenant',
+        tags: ['VA-11 HALL-A', 'Exotic'],
+        role: 'Exec: Teamwork 4',
+        stats: st(5, 4, 4, 4, 5, 6, 6, 4, 6),
+        hp: 35,
+        seriouslyWounded: 18,
+        deathSave: 4,
+        armor: { head: 7, body: 11, text: 'Skinweave (head); Light Armorjack (body)' },
+        weapons: ['Brawling 1d6 ROF 2'],
+        skills: 'Accounting 10, Athletics 6, Brawling 10, Bureaucracy 10, Business 12, Concentration 10, Conversation 10, Dance 8, Education 10, Endurance 10, Evasion 10, First Aid 8, Human Perception 8, Language (English) 9, Language (Streetslang) 7, Local Expert (Executive Zone) 7, Perception 7, Personal Grooming 11, Persuasion 11, Resist Torture/Drugs 8, Stealth 6, Wardrobe & Style 11',
+        gear: 'Agent, Anti-Smog Breathing Mask, Personal CarePak, Trauma Team (Executive)',
+        cyberware: 'Exotic Biosculpting, Contraceptive Implant, Cybereye with Chyron, Skinweave',
+        abilities: 'Teamwork 4. Rep 5.',
+        text: 'Generous, catgirl-sculpted heiress of a Night Corp exec family; Sei Asagiri is her bodyguard.',
+        sources: [{ book: 'mixing-drinks', page: '10' }],
+    },
+
+    // ── Night City Nightmares (DLC, pp. 11–12): optional urban-legend creatures ────────────────
+    {
+        kind: 'npcs',
+        id: 'badlands-werewolf',
+        name: 'Badlands Werewolf (Wolf State)',
+        category: 'Creature',
+        level: 'Hardened Lieutenant',
+        tags: ['Urban legend'],
+        stats: st(3, 7, 8, 2, 2, 4, 8, 5, 2),
+        hp: 40,
+        seriouslyWounded: 0,
+        deathSave: 5,
+        armor: { head: 0, body: 0, text: 'None' },
+        weapons: ['Fangs (Combat # 12) 2d6 ROF 1', 'Claws (Combat # 12) 4d6 ROF 2'],
+        skills: 'Athletics 13, Brawling 14, Concentration 12, Endurance 12, Evasion 13, Human Perception 8, Melee Weapon 12, Perception 10, Resist Torture/Drugs 14, Stealth 10, Tactics 10, Tracking 16, Wilderness Survival 12',
+        abilities: '**Combat Awareness 3**, though not a Solo, while within 20 m/yds of another Badlands Werewolf. **Natural Weapons**: can’t be disarmed. **Primal Protection**: immune to non-mortal Wound States.',
+        text: 'An Outskirts wanderer of a pack who believe they turn into wolves under the moon, and then try to rip apart anyone they meet. The cause (and whether it spreads) is the GM’s call. Seriously Wounded doesn’t affect it, so none is printed.',
+        sources: [{ book: 'nightmares', page: '11' }],
+    },
+    {
+        kind: 'npcs',
+        id: 'hot-zone-lurker',
+        name: 'Hot Zone Lurker',
+        category: 'Creature',
+        level: 'Hardened Boss',
+        tags: ['Urban legend'],
+        stats: st(3, 8, 8, 6, 5, 8, 6, 15, 0),
+        hp: 70,
+        seriouslyWounded: 0,
+        deathSave: 10,
+        armor: { head: 12, body: 12, text: 'Lurker Flesh' },
+        weapons: ['Brawling (Combat # 18) 5d6 ROF 2'],
+        skills: 'Athletics 16, Brawling 18, Concentration 10, Endurance 18, Evasion 16, Local Expert (Hot Zone) 13, Perception 11, Stealth 18, Tracking 13, Wilderness Survival 16',
+        abilities: '**Lurker Protection**: immune to poisons and toxins, Choke damage, non-mortal Wound States and Critical Injuries. At 0 HP it isn’t Mortally Wounded: it’s driven off into the Hot Zone, and damage alone can never kill it. **Melting Hand**: its Grab clamps a hand on the target’s face (Grappled as normal); on later Turns, instead of a Choke, it can deal `8d6` straight to the target’s HP (not doubled for the head).',
+        text: 'Something from the Hot Zone that ignores the laws of nature, Night City and the rules. No EMP and no Seriously Wounded threshold are printed.',
+        sources: [{ book: 'nightmares', page: '12' }],
+    },
 
     // ── Elflines Online monsters (Interface RED vol. 2, pp. 50–55) ────────────────────────────
     elfMonster({ id: 'bearwolf', name: 'Bearwolf', book: 'ir2', page: '50', stats: st(2, 5, 7, 2, 3, 4, 4, 7, 3), hp: 40, sw: 20, ds: 7, sp: 5, armor: 'Hide', weapons: ['Claws 4d6 ROF 1 (half SP)'], skills: 'Athletics/Contortionist 11, Brawling 11, Endurance/Resist 12, Evasion/Dance 11, Melee Weapon 13, Perception 10, Tracking 10', abilities: 'Apex predator; Gremlins ride stolen cubs. **Elite**: 50 HP, SP 7.', text: `${ELO} ${ELO_DS}` }),

@@ -399,7 +399,7 @@ export const netrunner: RefContent = {
                             title: "Kicked out",
                             tone: "threat",
                             blocks: [
-                                { p: "Booted from a Neuroport any way but your own Jack Out (being ejected, say) is an **Unsafe Jack Out**, with the usual consequences, and you can't hack that target again for 60 minutes." },
+                                { p: "Booted from a Neuroport any way but your own Jack Out (a successful Eject, say) is an **Unsafe Jack Out**, with the usual consequences, and you can't hack that target again for 60 minutes (Mission Kit p. 26)." },
                             ],
                         },
                         {
@@ -486,17 +486,6 @@ export const netrunner: RefContent = {
                 itemBlock("programs", { filter: (e) => e.category === "Anti-Program Attacker", columns: ["ATK", "DEF", "REZ"] }),
                 { h3: "Anti-Personnel Attackers {ice|hit Netrunners}" },
                 itemBlock("programs", { filter: (e) => e.category === "Anti-Personnel Attacker", columns: ["ATK", "DEF", "REZ"] }),
-                { h3: "Expansion programs {pill|Elflines}" },
-                {
-                    table: {
-                        head: ["Program", "Class", "ATK", "DEF", "REZ", "Cost", "Effect"],
-                        rows: [
-                            ["Magic Sword {pill|Elflines}", "Anti-Program", "2", "0", "0", "100eb", "As Sword with ATK 2."],
-                            ["Vortal {pill|Elflines}", "Anti-Personnel", "1", "0", "0", "50eb", "Target −2 INT for 1 hour, non-stacking."],
-                        ],
-                        num: [2, 3, 4],
-                    },
-                },
             ],
             source: "Core Rulebook pp. 201–204; Night Market Index pp. 41–42 (prices); Elflines Online for the two expansion rows",
         },
@@ -787,7 +776,7 @@ export const netrunner: RefContent = {
         "Cyberpunk RED Core Rulebook, pp. 56–57 (Netrunner lifepath), 41–42, 73–74, 77, 86–88, 98, 103, 117 (Streetrat and Edgerunner templates), 353, 364 (cyberdecks), 373–375 (security price list), 381–382 (the Hustle)",
         "Cyberpunk RED Core Rulebook FAQ v1.3, pp. 8–9 (access points, team netrunning, what can't be netrun, Black ICE lying in wait)",
         "Night Market Index, pp. 40–43 (program, hardware and security prices)",
-        "Interface RED vol. 3: Midnight with the Upload (decks, hardware), Elflines Online (Magic Sword, Vortal)",
+        "Interface RED vol. 3: Midnight with the Upload (decks, hardware)",
         "Interface RED vol. 1: All About Drones",
         "Black Chrome p. 19 (Integrated Cyberdeck Upgrade); Solo of Fortune 2045 pp. 29, 101 (Crunch Whistle, Zetatech CyberConductor); Tales of the RED: Hope Reborn p. 179 (Crunch Whistle); Invented Tech Upgrades, free RTG DLC, pp. 6–7",
         "Going Quiet, free RTG DLC, July 2025 (stealth netrunning)",

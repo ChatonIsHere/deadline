@@ -102,7 +102,7 @@ export const media: RefContent = {
                 {
                     steps: [
                         "Publish it. Your [Audience](#ability) is who it reaches.",
-                        "Roll `1d10` for Believability: your Rank gives the chance, 2 in 10 at Rank 1–2 up to 7 in 10 at Rank 10. Evidence raises it (below). **No LUCK on Believability.**",
+                        "Roll `1d10` for Believability: your Rank gives the chance, 2 in 10 at Rank 1–2 up to 7 in 10 at Rank 10, and they believe it on that number or under. Evidence raises it (below). **No LUCK on Believability.**",
                         "Make the same roll any time you want to know whether a particular person or group believes the story.",
                         "The GM decides what changes, scaled by your Rank's Impact.",
                         "You can't publish another story on the exact same topic unless you have new information to add.",
@@ -120,7 +120,7 @@ export const media: RefContent = {
                     },
                 },
                 {
-                    p: "The book gives Believability as \"N out of 10\" and says to roll 1d10, without saying which faces count, and the Core FAQ doesn't settle it. Reading it as roll N or under, with evidence raising N, fits the wording.",
+                    p: "Core p.151–152 gives Believability as an \"N out of 10 chance the audience buys it\", rolled on `1d10`: roll **N or under** and they believe it. Evidence raises N (\"the chance … is 1 higher\"), so at Rank 3–4 with one easy piece of evidence, 4 or under works.",
                     muted: true,
                 },
                 {

@@ -323,7 +323,7 @@ export function RentCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const [splitting, setSplitting] = useState(false);
     return (
         <Card className="space-y-3">
-            <CardTitle help="at noon on the 1st (Night City time) the rent comes out of the crew's bills account if there's enough (nothing comes out of the others), and founders get a DM either way. otherwise a founder pays it on the HQ page, from any account.">Rent</CardTitle>
+            <CardTitle help="at noon on the 1st (Night City time) the rent comes out of the crew's bills account if there's enough (nothing comes out of the others), and founders get a DM either way. otherwise the admins are told too, and a founder pays it on the HQ page, from any account.">Rent</CardTitle>
             <Stat value={<Eb amount={hq.rent.due} />} label="a month" />
             {hq.payments.length ? (
                 <ul className="space-y-1 text-sm">

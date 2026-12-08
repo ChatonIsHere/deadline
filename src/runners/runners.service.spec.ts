@@ -85,11 +85,19 @@ describe('RunnersService', () => {
         assert.throws(() => runnerInput.parse({ ...input({ handle: 'Zed' }), roleRanks: { Netrunner: 11 } }));
     });
 
+    it("makes a player's new runner at Rank 4 or more in their main role, and lets it come down later", async () => {
+        await assert.rejects(runners.create(players[1], input({ handle: 'Low', slug: 'low', roleRanks: { Netrunner: 3 } })), /main role starts at Rank 4/);
+        const vex = await runners.create(players[1], input({ extraRoles: ['Tech'], roleRanks: { Tech: 1 } }));
+        assert.deepEqual(vex.ranks, { Netrunner: 4, Tech: 1 });
+        const after = await runners.update(players[1], vex.id, input({ extraRoles: ['Tech'], roleRanks: { Netrunner: 2, Tech: 1 } }));
+        assert.equal(after.ranks.Netrunner, 2);
+    });
+
     it('keeps the roles in the order their player put them, the main one anywhere, each once', async () => {
         const vex = await runners.create(players[1], input({ role: 'Tech', extraRoles: ['Solo', 'Medtech'], roleOrder: ['Solo', 'Tech', 'Medtech'] }));
         assert.deepEqual([vex.role, vex.extraRoles, vex.roles], ['Tech', ['Solo', 'Medtech'], ['Solo', 'Tech', 'Medtech']]);
-        // No ranks given: 1 each
-        assert.deepEqual(vex.ranks, { Tech: 1, Solo: 1, Medtech: 1 });
+        // No ranks given: the main role starts at Rank 4 (the table's rule), the rest at 1
+        assert.deepEqual(vex.ranks, { Tech: 4, Solo: 1, Medtech: 1 });
         // An order that isn't their roles is ignored: the main one first
         const after = await runners.update(players[1], vex.id, input({ role: 'Tech', extraRoles: ['Solo'], roleOrder: ['Solo', 'Nomad'] }));
         assert.deepEqual(after.roles, ['Tech', 'Solo']);

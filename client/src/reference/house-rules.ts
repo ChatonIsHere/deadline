@@ -4,6 +4,7 @@ import { roleCost, skillCost } from '@shared/ip';
 import { LOAN_GRACE } from '@shared/loans';
 import { DRIVE_ICE_MAX, DRIVE_ICE_PRICE, driveIceDv, MONTH_DAYS, NET_HOUSE, type NetSettings, TIERS, VEHICLE_MAX_FLOORS } from '@shared/net';
 import { DEFAULT_FIXER_CUT, MAX_ACCOUNTS, MAX_LOAN_WEEKS } from '@shared/schemas';
+import { MAIN_ROLE_START } from '@shared/roles';
 import { MAX_BEQUESTS } from '@shared/will';
 import type { RefContent } from './types';
 
@@ -38,12 +39,12 @@ const penthouse = HQ_LISTINGS.reduce((a, b) => (b.rent > a.rent ? b : a));
 const NET_ROWS: [keyof NetSettings, string, string, string, string][] = [
     ['tieredPricing', 'Floor prices', "Every floor costs the rate for the whole architecture's size (Core p. 217).", `Each floor costs its own tier's rate: ${TIERS.map((t) => `floors ${t.from}–${t.to} ${eb(t.rate)}`).join(', ')}. Floor 8 of 8 costs the 7–12 rate; floors 1–6 still cost the first.`, '[Prices](/reference/crew#net)'],
     ['addFloorsLater', 'Adding floors', 'An architecture is bought at its size (Core).', "Floors can be added later, paying for what's new.", '[Floors](/reference/crew#net)'],
-    ['twoNodes', 'Two on a floor', 'A floor holds one thing (Core).', "A Control Node or File fills a floor; the shared-floor upgrade (half the floor's rate) fits two, in any mix. Black ICE and a Demon don't take that room.", '[Floors](/reference/crew#net)'],
+    ['twoNodes', 'Two on a floor', 'A floor holds one thing (Core).', "A Control Node or File fills a floor; the shared-floor upgrade (half the floor's rate) fits two, in any mix (two Files too). Black ICE and a Demon don't take that room.", '[Floors](/reference/crew#net)'],
     ['passwordBarriers', 'Passwords', 'A Password takes a floor of its own (Core).', 'A Password sits between floors, before floor 1 too.', '[Floors](/reference/crew#net)'],
     ['iceSharing', 'Black ICE with company', 'Black ICE waits on an open floor (Core).', 'Up to three Black ICE can share a floor with a Password, File, Control Node or Demon.', '[Floors](/reference/crew#net)'],
     ['vehicleCap', 'Vehicle architectures', 'No architectures for vehicles.', `A vehicle's has to be portable: ${VEHICLE_MAX_FLOORS} floors at most.`, '[Vehicle quickhacking](/reference/netrunner#vehicles)'],
     ['floorZero', 'Floor 0 and Drive-ICE', 'No floor 0.', `A vehicle has a floor 0 for up to ${DRIVE_ICE_MAX} Drive-ICE (${eb(DRIVE_ICE_PRICE)} each; breach DV ${Array.from({ length: DRIVE_ICE_MAX }, (_, i) => driveIceDv(i + 1)).join(' / ')}), modelled on Self-ICE (Mission Kit p. 36).`, '[Drive-ICE](/reference/netrunner#crafting)'],
-    ['netrunnerCrafting', 'Netrunners crafting', 'Only a Tech (Maker) makes these (Core p. 148).', "A Netrunner can craft Black ICE, Demons, Drive-ICE and deck programs, and Control Nodes, Files and Passwords priced by their DV: `TECH + Electronics/Security Tech + Interface + 1d10` vs the price category's DV. Failing shows halfway: half the time lost, the materials kept.", '[Crafting](/reference/netrunner#crafting)'],
+    ['netrunnerCrafting', 'Netrunners crafting', 'Only a Tech (Maker) makes these (Core p. 148).', "A Netrunner can craft Black ICE, Demons, Drive-ICE and deck programs, and Control Nodes, Files and Passwords priced by their DV: `Interface + Electronics/Security Tech + 1d10` (Interface takes TECH's place) vs the price category's DV. Failing shows halfway: half the time lost, the materials kept.", '[Crafting](/reference/netrunner#crafting)'],
     ['materials', 'Materials', "The Maker's table (Core p. 148).", 'Materials cost one price category below the item (10eb for Cheap/Everyday); the GM may waive them. Crafted items cost their materials, not their price, stacked Black ICE included.', '[Crafting](/reference/netrunner#crafting)'],
 ];
 
@@ -87,7 +88,7 @@ export const houseRules: RefContent = {
                         rows: [
                             ['Raising a Skill {good|Table rule}', 'Pay for the next Level only; no skipping (Core p. 411).', `Buy it straight up to any Level for **that Level's cost alone**: Level 6 is ${skillCost(6, false)} IP (${skillCost(6, true)} for a ×2 Skill) from any Level below.`, '[Improvement Points](/reference/living#ip)'],
                             ['Raising a Rank {good|Table rule}', 'One Rank at a time, 60 IP × the new Rank (Core p. 411).', `Any higher Rank for that Rank's cost alone: Rank 10 is ${roleCost(10)} IP from Rank 4 or Rank 9.`, '[Improvement Points](/reference/living#ip)'],
-                            ['Roles', 'One Role; a second through multiclassing (Core p. 143).', 'A runner has one or more Roles, each once and each with its own Rank (1 to start). One is starred as the profession others see; none is "primary".', '[A second Role](/reference/living#ip)'],
+                            ['Roles', 'One Role; a second through multiclassing (Core p. 143).', `A runner has one or more Roles, each once and each with its own Rank. One is starred as the profession others see; none is "primary". A new runner's starred Role starts at **Rank ${MAIN_ROLE_START}** or higher (picked at character creation), so the Rank 4 a second Role needs is always there; others start at 1.`, '[A second Role](/reference/living#ip)'],
                             ['A new Role', 'At Rank 4+, buy Rank 1 of another Role\'s Ability for 60 IP (Core p. 143).', 'Buy any Rank of it outright, 1 to 10, for 60 IP × that Rank. Fixer comes with a fixer profile instead (added on the edit page).', '[A second Role](/reference/living#ip)'],
                             [
                                 'Monthly Humanity',
@@ -153,13 +154,14 @@ export const houseRules: RefContent = {
                         rows: [
                             ['HQ IP', 'Whenever the crew gets Group IP for a mission, it gets the same in HQ IP (p. 3).', "The GM gives each crew on a gig (a crew slot, or any of its runners) its own amount at the debrief. Only admins add it outside a gig.", '[How the HQ works](/reference/crew#hq)'],
                             ['Who spends it', 'Always a team decision, never one player (p. 3).', 'Founders (and admins) buy, after a confirmation on the page; one founder is enough. Members can look.', '[How the HQ works](/reference/crew#hq)'],
-                            ["What's offered", 'Any Improvement on the list (p. 3).', 'Only what someone in the crew can use, an Upgrade only if someone can use what it adds (the Evidence Wall needs a Lawman or Media). Morale Boost and Rent Reduction always.', '[How the HQ works](/reference/crew#hq)'],
-                            ['Where', 'Any space the crew controls; members living there pay Housing Costs (p. 3).', `A place on the living table, one of ${HQ_LISTINGS.length} listed properties, or the crew's own rent and beds. A listing's beds and parking start as the living-table place nearest its rent (industrial ones get no parking); founders can change both.`, '[Where an HQ can be](/reference/crew#places)'],
-                            ['Rent', 'Not paying is a good way to lose access, and losing access loses the benefits (p. 2).', "Due on the 1st, Night City time, from the month after it's set. Paid at noon from the rent account if it holds it all; if not, founders are told and pay it. Nothing is locked out: just a red warning.", '[How the HQ works](/reference/crew#hq)'],
+                            ["What's offered", 'Any Improvement on the list (p. 3).', 'Only what someone in the crew can use, an Upgrade only if someone can use what it adds (the Evidence Wall needs a Lawman or Media). Morale Boost and Rent Reduction always. Once bought it stays installed, even if whoever could use it leaves.', '[How the HQ works](/reference/crew#hq)'],
+                            ['Where', 'Any space the crew controls; members living there pay Housing Costs (p. 3).', `A place on the living table, one of ${HQ_LISTINGS.length} listed properties, or the crew's own rent and beds. A listing's beds and parking start as the living-table place nearest its rent (industrial ones get no parking, the Abandoned Motel's lot holds 20); founders can change both. No HQ without a place: the homeless rows aren't offered.`, '[Where an HQ can be](/reference/crew#places)'],
+                            ['Rent', 'Not paying is a good way to lose access, and losing access loses the benefits (p. 2).', "Due on the 1st, Night City time, from the month after it's set. Paid at noon from the rent account if it holds it all; if not, founders and the admins are told, and a founder pays it. Nothing is locked out: just a big red warning.", '[How the HQ works](/reference/crew#hq)'],
                             ['Rent Reduction', 'Rent as one category lower on the Core Real Estate table, skipping Corp rows; a Cube Hotel drops to 100eb (p. 4).', `One step down the living table. A listing steps down from the place it's taken as: a ${penthouse.label} at ${eb(penthouse.rent)} drops to ${eb(reducedRent(penthouse.rent, penthouse.key))}. The GM's discount comes off after. Upgrades add beds, as in the book.`, '[Improvements](/reference/crew#improvements)'],
-                            ['Crew accommodation', 'None: members living in the HQ pay Housing Costs (p. 3).', `Install a living-table place at its price **less ${eb(HOME_DISCOUNT)}**; upgrade later for the full difference. A member claims a bed: the place's DT and Humanity, no rent; Lifestyle stays theirs. Retiring or dying frees it.`, '[How the HQ works](/reference/crew#hq)'],
+                            ['Crew accommodation', 'None: members living in the HQ pay Housing Costs (p. 3).', `Install a living-table place at its price **less ${eb(HOME_DISCOUNT)}**; upgrade later for the full difference. A member claims a bed: the place's DT and Humanity, no rent; Lifestyle stays theirs. Retiring, dying or leaving the crew frees it.`, '[How the HQ works](/reference/crew#hq)'],
                             ['Server Room', `${eb(SERVER_ROOM_BUDGET)} for a NET Architecture from Home Security 2045 (Core p. 217); nothing resold or removed, unspent money lost (p. 4).`, `Set up straight away from the ${eb(SERVER_ROOM_BUDGET)}, at the campaign's [NET prices](#net): bought only, nothing crafted. Leftover is lost, overspend is the crew's to pay; after that, changes cost as normal.`, '[NET Architectures](/reference/crew#net)'],
                             ['Server Room Upgrade', 'A Netrunner makes cyberdecks, hardware and programs as a Tech with Maker (p. 5).', 'With a Workshop too, the Netrunner also gets the Workshop\'s benefits as a Tech does.', '[Improvements](/reference/crew#improvements)'],
+                            ['Morale Boost in two crews', 'One crew per HQ (p. 3).', 'A runner in more than one crew gets the best Morale Boost of them, once: they never stack.', '[Improvements](/reference/crew#improvements)'],
                         ],
                     },
                 },
@@ -176,6 +178,7 @@ export const houseRules: RefContent = {
                         head: HEAD,
                         rows: [
                             ...NET_ROWS.filter(([key]) => NET_HOUSE[key]).map(([, label, books, ours, more]) => [label, books, ours, more]),
+                            ['Kicked out of a Neuroport {warn|Mission Kit}', "Booted any way but your own Jack Out is an Unsafe Jack Out, and you can't hack that target again for 60 minutes (Mission Kit p. 26).", "As the book, confirmed by the GM: a target who successfully ejects you locks you out of them for 60 minutes.", '[Kicked out](/reference/netrunner#quickhack)'],
                             ['Vehicle quickhacking {warn|table homebrew}', 'Quickhacking is for Neuroports only (Mission Kit pp. 15–17).', 'Breach a vehicle from 50 m at DV 6 (+2 per Drive-ICE), then one quickhack per vehicle per turn, DV 6 to 14. A manual reboot throws the Netrunner out.', '[Vehicle quickhacking](/reference/netrunner#vehicles)'],
                         ],
                     },
@@ -226,7 +229,7 @@ export const houseRules: RefContent = {
                         },
                         {
                             title: 'Banking',
-                            blocks: [{ p: `Opt in by opening an account (a starting balance only on the first); up to ${MAX_ACCOUNTS}. Gig pay lands in your primary: accounts with a goal fill first, in your order, then percents of the rest; the primary takes what's left. A goal only caps the split. Living costs come out of your bills account on the 1st (its goal follows them); if it's short, nothing comes out and the month stays owed. Gig pay goes to a crew only as a whole, through its income split.` }],
+                            blocks: [{ p: `Opt in by opening an account (a starting balance only on the first); up to ${MAX_ACCOUNTS}. Gig pay lands in your primary: accounts with a goal fill first, in your order, then percents of the rest; the primary takes what's left. A goal only caps the split. Living costs come out of your bills account on the 1st (its goal follows them), or all of them out of your primary if the bills account is short. If neither covers them, nothing comes out, the month stays owed, your runner's pages show a big red warning and the admins are told; nothing else happens for now. Gig pay goes to a crew only as a whole, through its income split.` }],
                         },
                         {
                             title: 'Crew money',

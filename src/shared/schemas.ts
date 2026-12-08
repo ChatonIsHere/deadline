@@ -405,9 +405,10 @@ const timezone = z.string().max(64).refine(isTimeZone, 'Unknown timezone');
  * founders, when their crew's HQ rent is due. bank: money into your runners' accounts, and
  * invites to share one. loans: every step of a loan, either side, and reminders when payments are due.
  * fixerApprovals, fixerRatings: gigs you put out. approvals: admins, gigs waiting for sign-off.
+ * unpaidRent: admins, at each month start, runners' living costs and crews' HQ rent that didn't come out.
  * Nobody is told about things they did themselves.
  */
-export const NOTIFY_KINDS = ['gigUpdates', 'payouts', 'downtime', 'crewInvites', 'crewRent', 'bank', 'loans', 'fixerApprovals', 'fixerRatings', 'approvals'] as const;
+export const NOTIFY_KINDS = ['gigUpdates', 'payouts', 'downtime', 'crewInvites', 'crewRent', 'bank', 'loans', 'fixerApprovals', 'fixerRatings', 'approvals', 'unpaidRent'] as const;
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 
 /** New gig heads-ups: none, every gig, gigs with slots for your crews, or gigs from fixers you pick. */
@@ -431,6 +432,7 @@ export const NOTIFY_DEFAULTS: NotifySettings = {
     fixerApprovals: true,
     fixerRatings: true,
     approvals: true,
+    unpaidRent: true,
     newGigs: 'off',
     newGigFixers: [],
 };

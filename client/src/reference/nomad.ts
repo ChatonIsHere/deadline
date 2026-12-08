@@ -297,7 +297,7 @@ export const nomad: RefContent = {
                     ],
                 },
                 {
-                    p: 'Moto adds to Drive and Pilot *checks*. The book doesn\'t say whether it also counts toward the "over 9" test for basic driving, which isn\'t a roll, and the FAQ doesn\'t cover it. Vehicle SP is also left as is: stock vehicles list none.',
+                    p: 'Moto adds to Drive and Pilot *Skill Checks* (Core p.161). The "over 9" test for basic driving is your REF + control Skill, not a check (p.192), so Moto doesn\'t count toward it. Vehicle SP: stock vehicles have none, so damage goes straight to SDP; with an Armored Chassis (SP13) only damage that gets through comes off (p.191).',
                     muted: true,
                 },
                 {

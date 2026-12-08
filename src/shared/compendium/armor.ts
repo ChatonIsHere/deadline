@@ -2,7 +2,8 @@ import type { Armor } from './types';
 
 // Body and head armour, armour that looks like Fashion, shields and ACPA.
 // Categories: Armor (Core and supplement armour), Armored fashion (Black Chrome armour "with the Appearance of"
-// a Fashion), Full suit (one piece worn on body and head together), Shield, ACPA (frames, shells, production models).
+// a Fashion), Full suit (one piece worn on body and head together), Armor upgrade (Invented Tech upgrades for worn
+// armour), Shield, ACPA (frames, shells, production models).
 // `penalty` is the REF, DEX and MOVE penalty; where the three differ it holds the worst one and the text says each.
 // Core rule: bought separately for body and head, prices per location unless noted; only the best SP in a location
 // counts, and you take the single worst Armor Penalty you wear.
@@ -135,8 +136,8 @@ export const ARMOR: Armor[] = [
         cost: 50,
         price: 'Costly',
         text: 'Night City Wonderland League regulation padding (body) or helmet (head), bought separately, always in team colours.',
-        sources: [{ book: 'ir5', page: '21' }, { book: 'hope-reborn', page: '185' }, NMI15],
-        aka: ['Roller Derby Helmet'],
+        sources: [{ book: 'hope-reborn', page: '185' }, { book: 'ir5', page: '21' }, NMI15],
+        aka: ['Roller Derby Helmet', 'Roller Derby Helmet/Padding'],
     },
     {
         kind: 'armor',
@@ -177,7 +178,7 @@ export const ARMOR: Armor[] = [
         cost: 1000,
         price: 'Very Expensive',
         text: 'Segmented Metalgear®. **−3** REF, DEX and MOVE.',
-        sources: [{ book: 'ir5', page: '99' }, { book: 'sof', page: '123' }, NMI15],
+        sources: [{ book: 'ir5', page: '99' }, { book: 'sof', page: '123' }, { book: 'seeing-double', page: '7' }, NMI15],
     },
     {
         kind: 'armor',
@@ -426,6 +427,22 @@ export const ARMOR: Armor[] = [
         text: 'Flak head armour with built-in Tech-upgraded Smart Glasses holding Chyron and Low Light / Infrared / UV. **−4** REF, DEX and MOVE.',
         sources: [{ book: 'bc', page: '37' }, NMI15],
         aka: ['MechaMan Helmet'],
+    },
+
+    // Armour upgrades
+    {
+        kind: 'armor',
+        id: 'netsuit-insulation',
+        name: 'Netsuit Insulation',
+        category: 'Armor upgrade',
+        sp: 0,
+        penalty: 0,
+        location: 'Body or head',
+        cost: 500,
+        unit: 'plus the suit’s cost',
+        tags: ['Invented Tech'],
+        text: 'Invented Tech Upgrade for a [Bodyweight Suit](/compendium/armor/bodyweight-suit) or similar armour: you get the benefit of Insulated Wiring, and it doesn’t use the suit’s Hardware-only slot. Upgrade `DV21` (Lotos).',
+        sources: [{ book: 'invented-tech', page: '7' }],
     },
 
     // Shields
