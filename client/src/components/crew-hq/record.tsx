@@ -1,5 +1,5 @@
 import { canManageCrew } from '@shared/permissions';
-import { CUSTOM_LIMITS, CUSTOM_LIVING, periodName } from '@shared/downtime';
+import { CUSTOM_LIMITS, CUSTOM_LIVING, nextPeriod, periodName } from '@shared/downtime';
 import { bedsEntered, HQ_LISTINGS, HQ_PLACES, type HqLocation, placeOf } from '@shared/hq';
 import { type CrewAccountView, type CrewHqView, type CrewView, MAX_BANK_AMOUNT, MAX_FUND_DONATION, MAX_GOAL, MAX_RENT_SHARES, MAX_SPLITS, type RentShareMode } from '@shared/schemas';
 import { splitGigPay } from '@shared/pay';
@@ -140,9 +140,32 @@ export function HqRecord({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                 <Fact label="Beds">{hq.beds ?? '—'}</Fact>
                 <Fact label="Parking">{hq.parking ?? '—'}</Fact>
             </dl>
+            <NextRent crew={crew} hq={hq} />
             <Listing place={place} />
             {!hq.living && <Say>no place picked yet.</Say>}
         </Card>
+    );
+}
+
+/**
+ * Whether the rent account covers the next rent, on the 1st it comes out. Only once this month's
+ * is paid (until then RentWarning says it), and only to those who see the rent account. Red in
+ * the last three days before it comes out.
+ */
+function NextRent({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
+    const me = useUser();
+    const bills = hq.accounts.find((a) => a.bills) ?? (canManageCrew(me, crew) ? hq.accounts[0] : undefined);
+    const due = hq.rent.due;
+    if (!hq.rentPaid || due <= 0 || !bills) return null;
+    const period = hq.rentFrom && hq.rentFrom > hq.rentMonth ? hq.rentFrom : nextPeriod(hq.rentMonth);
+    const [year, month] = period.split('-').map(Number);
+    const soon = new Date(year, month - 1, 1, 12).getTime() - Date.now() < 3 * 86_400_000;
+    const covered = bills.balance >= due;
+    const when = `1 ${periodName(period)}`;
+    return (
+        <p className={cn('text-sm', !covered && soon ? 'text-destructive' : 'text-muted-foreground')}>
+            {covered ? `${bills.name} covers the ${eb(due)} rent that comes out on ${when}.` : `${bills.name} needs ${eb(due - bills.balance)} more before the ${eb(due)} rent comes out on ${when}.`}
+        </p>
     );
 }
 
@@ -772,23 +795,14 @@ function IncomeSplitForm({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView;
     );
 }
 
-/** The crew's money over time, then what came in and went out of its accounts, newest first, and whether the rent account covers the rent. */
+/** The crew's money over time, then what came in and went out of its accounts, newest first. */
 export function CrewHistory({ crew, hq, className }: { crew: CrewView; hq: CrewHqView; className?: string }) {
     const tz = useTimeZone();
-    const me = useUser();
-    // Members don't see the rent account unless it's shown to them
-    const bills = hq.accounts.find((a) => a.bills) ?? (canManageCrew(me, crew) ? hq.accounts[0] : undefined);
-    const due = hq.rent.due;
     return (
         <div className={cn('space-y-5', className)}>
             <CrewMoneyChart crewId={crew.id} />
             <Card className="space-y-4">
                 <CardTitle help="money the crew keeps together. any member puts money in; founders take it out and move it around. money sent to the crew lands in the primary one, and at noon on the 1st the HQ's rent comes out of the rent one if it covers it.">History</CardTitle>
-                {due > 0 && bills && (
-                    <p className={cn('text-xs uppercase', bills.balance >= due ? 'text-muted-foreground' : 'text-destructive')}>
-                        {bills.name} {bills.balance >= due ? `covers the ${eb(due)} rent` : `is ${eb(due - bills.balance)} short of the ${eb(due)} rent`}
-                    </p>
-                )}
                 {hq.fund.entries.length ? (
                     <ul className="space-y-1 text-sm">
                         {hq.fund.entries.map((e) => (
