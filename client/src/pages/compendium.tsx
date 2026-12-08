@@ -175,11 +175,14 @@ export function CompendiumKindPage() {
             <div className="space-y-5">
                 <Header />
                 <KindLinks />
-                <div className={cn('grid grid-cols-1 items-start gap-6', open && 'xl:grid-cols-[minmax(0,1fr)_26rem]')}>
-                    <div className={cn('min-w-0', open && 'hidden xl:block')}>
-                        <KindTable key={info.kind} info={info} openId={id} />
+                {/* The entry beside the table only when the page itself is wide enough (it sits between the side panels); otherwise on its own, with Close */}
+                <div className="@container">
+                    <div className={cn('grid grid-cols-1 items-start gap-6', open && '@6xl:grid-cols-[minmax(0,1fr)_26rem]')}>
+                        <div className={cn('min-w-0', open && 'hidden @6xl:block')}>
+                            <KindTable key={info.kind} info={info} openId={id} />
+                        </div>
+                        {open ? <EntryPanel entry={open} /> : id ? <Say>no {info.one} by that name.</Say> : null}
                     </div>
-                    {open ? <EntryPanel entry={open} /> : id ? <Say>no {info.one} by that name.</Say> : null}
                 </div>
             </div>
         </DiceFor.Provider>
@@ -291,7 +294,7 @@ function EntryPanel({ entry }: { entry: Entry }) {
     const { search } = useFilters();
     const price = priceText(entry);
     return (
-        <article className="cut-frame space-y-3 p-4 text-sm xl:sticky xl:top-4">
+        <article className="cut-frame space-y-3 p-4 text-sm @6xl:sticky @6xl:top-4">
             <div className="flex items-start justify-between gap-3">
                 <div>
                     <p className="text-xs tracking-widest text-muted-foreground uppercase">
