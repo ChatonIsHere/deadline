@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Entry } from '@shared/compendium';
+import type { BookId } from '@shared/compendium/books';
+import { useHiddenBooks } from './addons';
 import foundryUrl from './cpr-items.json?url';
 
 // Cyberpunk RED's items, for the board's name boxes to suggest: everything in the compendium
@@ -22,6 +24,8 @@ export interface CatalogItem {
     entry?: { kind: Entry['kind']; id: string };
     /** Cyberware: its Humanity Loss as printed ("2d6", "7") */
     hl?: string;
+    /** The books it's in, for hiding an add-on that's off. None for names only Foundry has. */
+    books?: BookId[];
 }
 
 export interface Catalog {
@@ -98,7 +102,7 @@ function foundry(): Promise<CatalogItem[]> {
 
 function load(): Promise<Catalog> {
     loading ??= Promise.all([import('@shared/compendium'), foundry()])
-        .then(([{ ALL_ENTRIES, BOOKS, PRICE_CATEGORIES, inPlay }, extra]) => {
+        .then(([{ ALL_ENTRIES, BOOKS, PRICE_CATEGORIES, inPlay, checkWithGm }, extra]) => {
             // Books the campaign uses first, so their spelling of a name wins
             const entries = [...ALL_ENTRIES].sort((a, b) => Number(inPlay(b)) - Number(inPlay(a)));
             const items: CatalogItem[] = [];
@@ -111,7 +115,8 @@ function load(): Promise<Catalog> {
                     kind,
                     price: e.cost ?? (e.price ? PRICE_CATEGORIES[e.price] : 0),
                     per,
-                    book: BOOKS[e.sources[0].book].title,
+                    book: BOOKS[e.sources[0].book].title + (checkWithGm(e) ? ' (check with GM)' : ''),
+                    books: e.sources.map((s) => s.book),
                     entry: { kind: e.kind, id: e.id },
                     hl: e.kind === 'cyberware' ? e.hl : undefined,
                 });
@@ -135,9 +140,10 @@ function load(): Promise<Catalog> {
     return loading;
 }
 
-/** The item list, or null while it loads (or if it couldn't). */
+/** The item list, or null while it loads (or if it couldn't). Without add-on books that are off. */
 export function useItemCatalog(): Catalog | null {
     const [loaded, setLoaded] = useState(catalog);
+    const hidden = useHiddenBooks();
     useEffect(() => {
         if (loaded) return;
         let live = true;
@@ -149,7 +155,15 @@ export function useItemCatalog(): Catalog | null {
             live = false;
         };
     }, [loaded]);
-    return loaded;
+    return useMemo(() => {
+        if (!loaded || !hidden.size) return loaded;
+        const off = (item: CatalogItem) => !!item.books?.length && item.books.every((b) => hidden.has(b));
+        if (!loaded.items.some(off)) return loaded;
+        const items = loaded.items.filter((item) => !off(item));
+        const byName = new Map<string, CatalogItem>();
+        for (const item of items) if (!byName.has(itemKey(item.name))) byName.set(itemKey(item.name), item);
+        return { items, byName };
+    }, [loaded, hidden]);
 }
 
 /** "500eb", "10eb per 10", or nothing where the book gives no price. */

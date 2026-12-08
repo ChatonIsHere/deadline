@@ -4,7 +4,8 @@ import { useQuinnOn } from '@/lib/api';
 import { LinkCard, Say } from '@/components/common';
 import { Input } from '@/components/ui/input';
 import { cn, searchable } from '@/lib/utils';
-import { REFERENCE_BY_GROUP, REFERENCE_PAGES, referenceUrl } from '@/reference';
+import { referenceUrl } from '@/reference';
+import { useReferencePages } from '@/reference/addons';
 import type { RefBlock, RefCard, RefPage, RefSection, RefTable, RefText } from '@/reference/types';
 import { bareTitle, CARD_FRAMES, DiceFor, JumpLink, Lines, ResultPage, Text } from '@/components/ref-text';
 
@@ -209,12 +210,13 @@ const Blocks = memo(function Blocks({ blocks }: { blocks: RefBlock[] }) {
 
 /** The pages there are, by group, each its own URL. They wrap rather than scroll, so every page is in sight. */
 function PageLinks() {
+    const { groups } = useReferencePages();
     return (
         <nav className="flex flex-wrap items-baseline gap-x-5 gap-y-1 border-b-2 border-border pb-2" aria-label="Quick reference pages">
             <Link to={referenceUrl()} className="font-display text-sm tracking-wider text-muted-foreground uppercase hover:text-foreground">
                 Search
             </Link>
-            {REFERENCE_BY_GROUP.map((g) => (
+            {groups.map((g) => (
                 <div key={g.name} className="flex flex-wrap items-baseline gap-x-1">
                     <span className="mr-1 text-xs tracking-widest text-muted-foreground/70 uppercase">{g.name}</span>
                     {g.pages.map((p) => (
@@ -239,7 +241,8 @@ const MAX_RESULTS = 25;
 export function ReferenceIndexPage() {
     const quinnOn = useQuinnOn();
     const { text, setText, deferred, query } = useUrlSearch();
-    const results = useMemo(() => (query.length ? REFERENCE_PAGES.flatMap((page) => matchingSections(page, query).map((m) => ({ page, ...m }))) : []), [query]);
+    const { pages } = useReferencePages();
+    const results = useMemo(() => (query.length ? pages.flatMap((page) => matchingSections(page, query).map((m) => ({ page, ...m }))) : []), [query, pages]);
 
     return (
         <div className="space-y-5">
@@ -288,9 +291,10 @@ export function ReferenceIndexPage() {
 
 /** Every page, by group. */
 function Contents() {
+    const { groups } = useReferencePages();
     return (
         <div className="space-y-6">
-            {REFERENCE_BY_GROUP.map((g) => (
+            {groups.map((g) => (
                 <section key={g.name} className="space-y-2">
                     <h2 className="text-xs tracking-widest text-accent uppercase">{g.name}</h2>
                     <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -312,7 +316,8 @@ function Contents() {
 /** /reference/:page: one page, its sections down the side, and a search for every table on it. */
 export function ReferencePage() {
     const { page: slug } = useParams();
-    const page = REFERENCE_PAGES.find((p) => p.slug === slug);
+    const { pages } = useReferencePages();
+    const page = pages.find((p) => p.slug === slug);
     const quinnOn = useQuinnOn();
     if (!page) return <Say>no quick reference by that name.</Say>;
     return (

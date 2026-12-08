@@ -10,7 +10,9 @@ import { MIN_SEARCH } from '@/components/ui/tag-input';
 import { api, queries, useAction, useUser } from '@/lib/api';
 import { useOldGigSearch, withOlder } from '@/lib/old-gigs';
 import { usePhone, useVisualViewport } from '@/lib/media';
-import { COMPENDIUM_LIST, REFERENCE_LIST, referenceUrl } from '@/reference/list';
+import { COMPENDIUM_LIST, pageAddon, REFERENCE_LIST, referenceUrl } from '@/reference/list';
+import { useHiddenBooks } from '@/lib/addons';
+import type { BookId } from '@shared/compendium/books';
 import { takeTour } from '@/components/tour/tour';
 
 /**
@@ -20,6 +22,8 @@ import { takeTour } from '@/components/tour/tour';
  * only kept up while it's open, so a closed palette never makes the board fetch.
  */
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+    const hiddenBooks = useHiddenBooks();
+    const isHidden = (book?: BookId) => !!book && hiddenBooks.has(book);
     const me = useUser();
     const phone = usePhone();
     const visible = useVisualViewport();
@@ -113,7 +117,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                 <Item value="quick reference rules contents" tag="RULES" onSelect={() => go(referenceUrl())}>
                                     Quick reference
                                 </Item>
-                                {REFERENCE_LIST.map((p) => (
+                                {REFERENCE_LIST.filter((p) => !isHidden(pageAddon(p.slug))).map((p) => (
                                     <Item key={p.slug} value={`quick reference rules ${p.title} ${p.words}`} tag="RULES" onSelect={() => go(referenceUrl(p))}>
                                         {p.title} quick reference
                                     </Item>

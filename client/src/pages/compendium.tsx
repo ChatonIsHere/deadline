@@ -1,7 +1,8 @@
 import { useDeferredValue, useMemo } from 'react';
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
-import { ALL_ENTRIES, BOOKS, type BookId, COMPENDIUM_GROUPS, type Column, compendiumUrl, costOf, type Entry, inPlay, KIND_BY_ID, KINDS, type Kind, type KindInfo, type Npc, priceLines, priceText, sourceText } from '@shared/compendium';
+import { ALL_ENTRIES, BOOKS, type BookId, CHECK_WITH_GM, checkWithGm, COMPENDIUM_GROUPS, type Column, compendiumUrl, costOf, type Entry, inPlay, KIND_BY_ID, KINDS, type Kind, type KindInfo, type Npc, priceLines, priceText, shown, sourceText } from '@shared/compendium';
+import { useHiddenBooks } from '@/lib/addons';
 import { LinkCard, Say } from '@/components/common';
 import { DiceFor, Lines, Text } from '@/components/ref-text';
 import { Button } from '@/components/ui/button';
@@ -55,14 +56,16 @@ function columnsOf(info: KindInfo): FullColumn[] {
     ];
 }
 
-const tags = (e: Entry) => (e.tags ?? []).map((t) => ` {pill|${t}}`).join('');
+/** Its tags, and Check with GM on anything above the campaign's level (Solo of Fortune) */
+const tags = (e: Entry) => (e.tags ?? []).map((t) => ` {pill|${t}}`).join('') + (checkWithGm(e) ? ` {warn|${CHECK_WITH_GM}}` : '');
 
 /** /compendium: the kinds by group, and a search across all of them */
 export function CompendiumIndexPage() {
     const { q, all, set } = useFilters();
     const deferred = useDeferredValue(q);
     const query = useMemo(() => words(deferred), [deferred]);
-    const results = useMemo(() => (query.length ? ALL_ENTRIES.filter((e) => (all || inPlay(e)) && matches(e, query)).slice(0, 100) : []), [query, all]);
+    const hidden = useHiddenBooks();
+    const results = useMemo(() => (query.length ? ALL_ENTRIES.filter((e) => shown(e, hidden) && (all || inPlay(e)) && matches(e, query)).slice(0, 100) : []), [query, all, hidden]);
     return (
         <div className="space-y-5">
             <Header />
@@ -101,7 +104,7 @@ export function CompendiumIndexPage() {
                                     <li key={k.kind}>
                                         <LinkCard to={compendiumUrl(k.kind)} className="h-full">
                                             <span className="font-display tracking-wider text-primary uppercase">{k.title}</span>
-                                            <span className="ml-2 text-xs text-muted-foreground">{k.entries.length}</span>
+                                            <span className="ml-2 text-xs text-muted-foreground">{hidden.size ? k.entries.filter((e) => shown(e, hidden)).length : k.entries.length}</span>
                                             <span className="mt-1 block text-sm text-muted-foreground">{k.blurb}</span>
                                         </LinkCard>
                                     </li>
@@ -168,8 +171,9 @@ export function CompendiumKindPage() {
     const { kind, id } = useParams();
     const info = KIND_BY_ID[kind as Kind] as KindInfo | undefined;
     const quinnOn = useQuinnOn();
+    const hidden = useHiddenBooks();
     if (!info) return <Say>no compendium table by that name.</Say>;
-    const open = id ? info.entries.find((e) => e.id === id) : undefined;
+    const open = id ? info.entries.find((e) => e.id === id && shown(e, hidden)) : undefined;
     return (
         <DiceFor.Provider value={quinnOn ? info.title : null}>
             <div className="space-y-5">
@@ -195,7 +199,8 @@ function KindTable({ info, openId }: { info: KindInfo; openId?: string }) {
     const deferred = useDeferredValue(q);
     const query = useMemo(() => words(deferred), [deferred]);
     const columns = useMemo(() => columnsOf(info), [info]);
-    const pool = useMemo(() => info.entries.filter((e) => all || inPlay(e)), [info, all]);
+    const hidden = useHiddenBooks();
+    const pool = useMemo(() => info.entries.filter((e) => shown(e, hidden) && (all || inPlay(e))), [info, all, hidden]);
     const categories = useMemo(() => [...new Set(pool.map((e) => e.category))].sort(), [pool]);
     const books = useMemo(() => [...new Set(pool.flatMap((e) => e.sources.map((s) => s.book)))].sort((a, b) => BOOKS[a].title.localeCompare(BOOKS[b].title)), [pool]);
     const rows = useMemo(() => {
@@ -335,6 +340,11 @@ function EntryPanel({ entry }: { entry: Entry }) {
             <p className="whitespace-pre-line">
                 <Text>{entry.text}</Text>
             </p>
+            {checkWithGm(entry) && (
+                <p className="border-l-3 border-destructive bg-destructive/10 px-3 py-2 text-xs">
+                    <Text>{"**Check with the GM first.** Solo of Fortune 2045's own GM WARNING: its gear is above most Street Level campaigns. Allowing it pushes the game toward mercenary stories, so the GM may keep it to a one-off or rule it out (Interface RED vol. 5 p. 105)."}</Text>
+                </p>
+            )}
             {entry.errata && <p className="border-l-3 border-accent bg-muted/40 px-3 py-2 text-xs"><Text>{`**Errata:** ${entry.errata}`}</Text></p>}
             <p className="font-mono text-xs text-muted-foreground">{entry.sources.map((s) => `${BOOKS[s.book].title}${s.page ? ` p. ${s.page}` : ''}`).join(' · ')}</p>
             {!inPlay(entry) && <p className="text-xs text-accent">From a book the campaign doesn't use: at the GM's say.</p>}

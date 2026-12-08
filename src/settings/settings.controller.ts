@@ -4,7 +4,7 @@ import { BotProfileService } from '../discord/bot-profile.service';
 import { GigPostService } from '../discord/gig-post.service';
 import { MembersService } from '../discord/members.service';
 import { config } from '../config';
-import { botProfileInput, type BotProfileInput, discountInput, type DiscountInput, type DiscountsView, giphyKeyInput, type Me, quinnCampaignInput, type Settings, settingsInput, type SettingsView } from '../shared/schemas';
+import { addonsInput, type AddonsView, botProfileInput, type BotProfileInput, discountInput, type DiscountInput, type DiscountsView, giphyKeyInput, type Me, quinnCampaignInput, type Settings, settingsInput, type SettingsView } from '../shared/schemas';
 import type { QuinnSettingsView } from '../shared/dice';
 import { QuinnService } from '../dice/quinn.service';
 import { GifsService } from '../chats/gifs.service';
@@ -58,6 +58,18 @@ export class SettingsController {
         if (key && !(await this.gifs.check(key))) throw new BadRequestException("GIPHY didn't accept that key.");
         await this.settings.setGiphyKey(user, key);
         return { configured: !!key };
+    }
+
+    /** The add-on books (the table's homebrew) turned on. Everyone's pages need it, to show or hide them. */
+    @Get('addons')
+    addonsView(): AddonsView {
+        return { enabled: this.settings.addons() };
+    }
+
+    @Put('addons')
+    async setAddons(@CurrentUser() user: Me, @Body(new ZodPipe(addonsInput)) body: AddonsView): Promise<AddonsView> {
+        await this.settings.setAddons(user, body.enabled);
+        return this.addonsView();
     }
 
     /** Discounts on living costs: everyone's, and players' and crews' own. */

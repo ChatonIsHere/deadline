@@ -3,6 +3,7 @@ import { ChannelType, Client, PermissionFlagsBits } from 'discord.js';
 import { z } from 'zod';
 import { CacheService } from '../cache/cache.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { ADDONS } from '../shared/compendium/books';
 import { CORE_ROLES, FIXER_ROLE, type GuildOptions, type Me, type Option, type Settings } from '../shared/schemas';
 
 const roleList = z.array(z.string());
@@ -33,6 +34,8 @@ export class SettingsService implements OnModuleInit {
     private giphy: string | null = null;
     /** The Dox Box campaign for Roll with Quinn: also kept apart, it has its own page section */
     private quinnCampaign: string | null = null;
+    /** Add-on books turned on: kept apart too, everyone reads them */
+    private addonIds: string[] = [];
     /** Told after each save (the chat relay picks up a new DM channel). */
     private readonly listeners: ((next: Settings, before: Settings) => void)[] = [];
 
@@ -45,11 +48,27 @@ export class SettingsService implements OnModuleInit {
     async onModuleInit() {
         const row = await this.prisma.settings.findUnique({ where: { id: 1 } });
         if (row) {
-            const { id: _, runnerRoles, giphyKey, quinnCampaignId, ...rest } = row;
+            const { id: _, runnerRoles, giphyKey, quinnCampaignId, addons, ...rest } = row;
             this.cached = { ...rest, runnerRoles: roleList.parse(runnerRoles) };
             this.giphy = giphyKey;
             this.quinnCampaign = quinnCampaignId;
+            this.addonIds = addons.filter((a) => (ADDONS as readonly string[]).includes(a));
         }
+    }
+
+    /** The add-on books an admin has turned on */
+    addons(): string[] {
+        return this.addonIds;
+    }
+
+    /** Turns add-on books on (the ones listed) and off (the rest). Admins only. */
+    async setAddons(user: Me, enabled: string[]) {
+        if (!user.isAdmin) throw new ForbiddenException();
+        const unknown = enabled.filter((a) => !(ADDONS as readonly string[]).includes(a));
+        if (unknown.length) throw new BadRequestException(`Not an add-on: ${unknown.join(', ')}.`);
+        const addons = [...new Set(enabled)];
+        await this.prisma.settings.upsert({ where: { id: 1 }, create: { id: 1, ...this.cached, addons }, update: { addons } });
+        this.addonIds = addons;
     }
 
     get(): Settings {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { ALL_ENTRIES, BOOKS, KINDS, priceText } from './index';
+import { ADDONS, ALL_ENTRIES, type Book, BOOKS, type BookId, checkWithGm, hiddenAddons, KINDS, priceLines, priceText, shown } from './index';
 
 describe('compendium', () => {
     it('gives every entry an id of its own within its kind', () => {
@@ -34,5 +34,37 @@ describe('compendium', () => {
         assert.equal(priceText({ ...base, kind: 'gear', price: 'Premium' } as never), '100eb (Premium)');
         assert.equal(priceText({ ...base, kind: 'gear', cost: 0 } as never), 'Free');
         assert.equal(priceText({ ...base, kind: 'gear' } as never), undefined);
+    });
+
+    it('puts each cost on a line of its own for tables', () => {
+        const base = { id: 'x', name: 'X', category: 'Test', text: '', sources: [{ book: 'core' as const }] };
+        assert.deepEqual(priceLines({ ...base, kind: 'gear', cost: 20, unit: 'Basic or Rubber; 50eb (Costly) loaded with AP' } as never), ['20eb (Everyday) Basic or Rubber', '50eb (Costly) loaded with AP']);
+        assert.deepEqual(priceLines({ ...base, kind: 'gear' } as never), []);
+    });
+
+    it("tags Solo of Fortune's entries Check with GM, and nothing from other books", () => {
+        const sof = ALL_ENTRIES.filter((e) => e.sources.some((s) => s.book === 'sof'));
+        assert.ok(sof.length > 0);
+        assert.ok(sof.every(checkWithGm));
+        assert.ok(!ALL_ENTRIES.filter((e) => !e.sources.some((s) => s.book === 'sof')).some(checkWithGm));
+    });
+
+    it("hides what's only in an add-on that's off, and keeps what another book prints too", () => {
+        const hidden = new Set(['bc'] as BookId[]);
+        const base = { id: 'x', name: 'X', category: 'Test', text: '', kind: 'gear' as const };
+        assert.equal(shown({ ...base, sources: [{ book: 'bc' }] } as never, hidden), false);
+        assert.equal(shown({ ...base, sources: [{ book: 'bc' }, { book: 'core' }] } as never, hidden), true);
+        assert.equal(shown({ ...base, sources: [{ book: 'bc' }] } as never, new Set()), true);
+        // Every add-on is hidden until it's turned on, and only add-ons ever are
+        assert.deepEqual([...hiddenAddons([])].sort(), [...ADDONS].sort());
+        assert.deepEqual([...hiddenAddons(ADDONS)], []);
+        assert.deepEqual([...hiddenAddons(['core'])].sort(), [...ADDONS].sort());
+    });
+
+    it("gives each add-on a tag no other book uses, since the quick reference hides an add-on's rows by its tag", () => {
+        for (const id of ADDONS) {
+            const others = (Object.keys(BOOKS) as BookId[]).filter((b) => b !== id && (BOOKS[b] as Book).tag === BOOKS[id].tag);
+            assert.deepEqual(others, [], id);
+        }
     });
 });

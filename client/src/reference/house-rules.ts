@@ -202,6 +202,7 @@ export const houseRules: RefContent = {
                             ['Reach {warn|Mission Kit}', 'Fixers only, and lower (Core pp. 160–161).', 'The 2070s Role Tweaks: Fixers reach Expensive from Operator 1; Execs, Medias and Rockerboys source Expensive items from Rank 4, Lawmen job gear; Nomads any vehicle from Moto 1.', '[Role Tweaks](/reference/general#missionkit)'],
                             ['Mission Kit gear {warn|Mission Kit}', 'Box-set gear.', "Its weapons, Rebuilds, cyberware and drugs are fair game; only its box-set rules aren't.", '[Weapons](/reference/weapons)'],
                             ['Improved Smart Ammunition {warn|Mission Kit}', "The rule book lets LUCK add to the second shot's `14 + 1d10` (p. 31); the reference sheet says no bonuses apply.", 'The rule book: LUCK can be added.', '[Smart weapons](/reference/weapons#firearm-types)'],
+                            ['Solo of Fortune gear {warn|Check with GM}', "Its own GM WARNING: above most Street Level campaigns, and allowing it pushes the game toward mercenary stories (Interface RED vol. 5 p. 105).", 'Everything from it carries **Check with GM**, in the compendium and here: ask before buying or using it.', '[Mercenary Level](/reference/gm#mercenary)'],
                             ['Drive-ICE {warn|House rule}', '—', `${eb(DRIVE_ICE_PRICE)}, bought or crafted; goes on a vehicle's floor 0.`, '[Drive-ICE](/reference/netrunner#crafting)'],
                         ],
                     },
@@ -231,6 +232,10 @@ export const houseRules: RefContent = {
                         {
                             title: 'Item lists suggest',
                             blocks: [{ p: 'Gear, cyberware and the like are autocomplete, never a fixed choice: anything typed is accepted (a Tech can invent things no list has).' }],
+                        },
+                        {
+                            title: 'Add-ons',
+                            blocks: [{ p: "The table's own homebrew books. An admin turns each on or off in Settings: on, it's in the compendium, the quick reference and the item suggestions like any book; off, it's hidden from everyone." }],
                         },
                         {
                             title: 'Banking',

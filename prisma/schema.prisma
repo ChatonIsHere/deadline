@@ -98,6 +98,8 @@ model Settings {
   giphyKey         String? @map("giphy_key")
   /// The Dox Box campaign Roll with Quinn rolls are filed under, and posted to its Quinn channels (for its members)
   quinnCampaignId  String? @map("quinn_campaign_id")
+  /// Add-on books (homebrew) an admin has turned on, by their id in src/shared/compendium/books.ts. Off ones are hidden.
+  addons           String[] @default([])
 
   @@map("settings")
 }

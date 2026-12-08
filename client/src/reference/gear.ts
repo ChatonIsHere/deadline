@@ -330,7 +330,7 @@ export const gear: RefContent = {
         },
         {
             id: "combat-chemistry",
-            title: "Combat chemistry {warn|IR5 SoF}",
+            title: "Combat chemistry {pill|IR5 SoF} {warn|Check with GM}",
             source: "Interface RED vol. 5 Solo of Fortune 2045 “Better Killing Through Chemistry” pp. 125–129; Seeing Double p. 7",
             blocks: [
                 { p: "Six military chemical weapons. They work like street drugs: the Primary Effect on the dose, then `WILL + Resist Torture/Drugs + 1d10` vs the Secondary DV when it ends (Anti-Cerebral has no duration: roll at once). **None is addictive**, but several hit harder if you lack a particular piece of chrome (Pain Editor, Cyberspine, Speedware or a Berserk Implant). Red Lace and White Lace, from the same article, are street drugs: [above](#drugs)." },

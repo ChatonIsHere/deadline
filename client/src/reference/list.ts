@@ -1,3 +1,5 @@
+import type { BookId } from '@shared/compendium/books';
+
 /**
  * The quick reference pages by name, without their content: for the command palette, which is
  * always loaded. The pages themselves load when one is opened. Pages are listed in this order.
@@ -29,7 +31,10 @@ export const REFERENCE_LIST = [
     { slug: 'npcs', title: 'NPCs & threats', group: 'World', words: 'npc opponents enemies mooks lieutenants mini-boss boss hardened stat blocks goons gonks trauma team night market fixers kernighan gangers gangs security cops ncpd corporate everyday people civilians edgerunners pregens danger gal locals creatures elflines miasmelf traps turrets' },
     { slug: 'living', title: 'Living in Night City', group: 'Your crew', words: 'housing lifestyle rent food improvement points ip safehouse elflines tcg stickball roller derby comms shopping economy hustle playstyle quiz weather' },
     { slug: 'crew', title: 'Crew HQ & downtime', group: 'Your crew', words: 'headquarters improvements morale downtime net architecture' },
-] as const satisfies readonly { slug: string; title: string; group: ReferenceGroup; words: string }[];
+] as const satisfies readonly { slug: string; title: string; group: ReferenceGroup; words: string; addon?: BookId }[];
+
+/** The add-on book a whole page belongs to (`addon` above), if any: it's gone while that's off */
+export const pageAddon = (slug: string): BookId | undefined => (REFERENCE_LIST.find((l) => l.slug === slug) as { addon?: BookId } | undefined)?.addon;
 
 export type ReferenceSlug = (typeof REFERENCE_LIST)[number]['slug'];
 

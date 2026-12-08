@@ -565,6 +565,10 @@ export const settingsInput = z.object({
 });
 export type Settings = z.infer<typeof settingsInput>;
 
+/** The add-on books (the table's homebrew) turned on, by id. Everyone reads it; admins change it. */
+export const addonsInput = z.object({ enabled: z.array(z.string().max(60)).max(50) });
+export type AddonsView = z.infer<typeof addonsInput>;
+
 /** The bot's Discord profile. About me is the app's description (400 characters max). */
 export const botProfileInput = z.object({
     about: z.string().trim().max(400),

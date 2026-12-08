@@ -512,7 +512,7 @@ export const cyberware: RefContent = {
                 },
                 itemBlock("cyberware", { filter: (e) => e.category === "Linear Frame" && e.sources[0].book === "bc", columns: ["Install", "HL", "Needs"] }),
                 {
-                    p: "Core's external frames are worn gear: [Linear Frame Sigma](/compendium/gear/linear-frame-sigma) (BODY 12, one Interface Plugs installation), [Beta](/compendium/gear/linear-frame-beta) (BODY 14, two) and Interface RED's [Omega](/compendium/gear/linear-frame-omega) (BODY 16, three); none changes HP or Death Save. An [Authorization Handshake Port](/compendium/gear/authorization-handshake-port) {pill|IR5 SoF} locks an ACPA or any external frame that uses Interface Plugs to pilots with current credentials.",
+                    p: "Core's external frames are worn gear: [Linear Frame Sigma](/compendium/gear/linear-frame-sigma) (BODY 12, one Interface Plugs installation), [Beta](/compendium/gear/linear-frame-beta) (BODY 14, two) and Interface RED's [Omega](/compendium/gear/linear-frame-omega) (BODY 16, three); none changes HP or Death Save. An [Authorization Handshake Port](/compendium/gear/authorization-handshake-port) {pill|IR5 SoF} {warn|Check with GM} locks an ACPA or any external frame that uses Interface Plugs to pilots with current credentials.",
                     muted: true,
                 },
             ],

@@ -9,6 +9,13 @@ export interface Book {
     inPlay: boolean;
     /** A free R. Talsorian DLC */
     dlc?: boolean;
+    /**
+     * The table's own add-on (homebrew): hidden everywhere (compendium, quick reference, name
+     * suggestions) until an admin turns it on in Settings, then shown like any other book.
+     */
+    addon?: boolean;
+    /** Above the campaign's level: its entries carry a Check with the GM tag (Solo of Fortune's GM WARNING) */
+    checkWithGm?: boolean;
 }
 
 export const BOOKS = {
@@ -26,7 +33,7 @@ export const BOOKS = {
     ir3: { title: 'Interface RED vol. 3', tag: 'IR3', inPlay: true },
     ir4: { title: 'Interface RED vol. 4', tag: 'IR4', inPlay: true },
     ir5: { title: 'Interface RED vol. 5', tag: 'IR5', inPlay: true },
-    sof: { title: 'Solo of Fortune 2045 (Interface RED vol. 5)', tag: 'IR5 SoF', inPlay: true },
+    sof: { title: 'Solo of Fortune 2045 (Interface RED vol. 5)', tag: 'IR5 SoF', inPlay: true, checkWithGm: true },
     nc2045: { title: 'Night City 2045', tag: 'NC2045', inPlay: true },
     dgd: { title: 'Danger Gal Dossier', tag: 'DGD', inPlay: true },
     'dgd-plus': { title: 'Danger Gal Dossier+', tag: 'DGD+', inPlay: true, dlc: true },
@@ -80,3 +87,9 @@ export const BOOKS = {
 } as const satisfies Record<string, Book>;
 
 export type BookId = keyof typeof BOOKS;
+
+/** The add-on books, which an admin turns on and off */
+export const ADDONS = (Object.keys(BOOKS) as BookId[]).filter((id) => (BOOKS[id] as Book).addon);
+
+/** The add-on books that are off, given the ones turned on: everything from only these is hidden */
+export const hiddenAddons = (enabled: readonly string[]): ReadonlySet<BookId> => new Set(ADDONS.filter((id) => !enabled.includes(id)));

@@ -1,6 +1,8 @@
-import { type BotProfile, FIXER_ROLE, type GuildOptions, type Option, type Settings, type SettingsView, settingsInput } from '@shared/schemas';
+import { type AddonsView, type BotProfile, FIXER_ROLE, type GuildOptions, type Option, type Settings, type SettingsView, settingsInput } from '@shared/schemas';
 import type { QuinnSettingsView } from '@shared/dice';
-import { useQuery } from '@tanstack/react-query';
+import { ADDONS, BOOKS } from '@shared/compendium/books';
+import { Toggle } from '@/components/notifications';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ComponentProps, type FormEvent, useState } from 'react';
 import { ConfirmButton, FieldError, Loading, Say } from '@/components/common';
 import { AdminTabs } from '@/components/admin-tabs';
@@ -10,7 +12,7 @@ import { BalancedColumns } from '@/components/balanced-columns';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select, type SelectOption } from '@/components/ui/select';
-import { api, imageUrl, thumbUrl, useAction, useLibrary, useSettings, useUser } from '@/lib/api';
+import { api, imageUrl, thumbUrl, useAction, useAddons, useLibrary, useSettings, useUser } from '@/lib/api';
 import { useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 
@@ -35,6 +37,7 @@ export function SettingsPage() {
                     <ConfigForm view={data} isOwner={me.isOwner} />
                     <div className="flex flex-col gap-5">
                         <BotProfileCard />
+                        <AddonsCard />
                         <GifsCard />
                         <QuinnCard />
                     </div>
@@ -301,6 +304,38 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
 }
 
 const toOptions = (list: Option[]): SelectOption[] => list.map((o) => ({ value: o.id, label: o.name, color: o.color }));
+
+/** Add-on books (the table's homebrew): on, they're in the compendium, quick reference and name boxes like any book. */
+function AddonsCard() {
+    const { data } = useAddons(ADDONS.length > 0);
+    const queryClient = useQueryClient();
+    const save = useAction(
+        (enabled: string[]) => api<AddonsView>('/api/settings/addons', 'PUT', { enabled }),
+        'Add-ons saved.',
+        (view) => queryClient.setQueryData(['settings', 'addons'], view),
+    );
+    const enabled = data?.enabled ?? [];
+    return (
+        <Card className="space-y-3">
+            <CardTitle help="the table's own books. on, one shows everywhere the official books do: the compendium, the quick reference and the item boxes' suggestions. off, it's hidden from everyone. nothing anyone saved with its items changes.">Add-ons</CardTitle>
+            {ADDONS.length ? (
+                <div className="space-y-2">
+                    {ADDONS.map((id) => (
+                        <Toggle
+                            key={id}
+                            title={BOOKS[id].title}
+                            hint={`shown as ${BOOKS[id].tag} in the quick reference and compendium.`}
+                            on={enabled.includes(id)}
+                            onChange={(on) => !save.isPending && save.mutate(on ? [...enabled, id] : enabled.filter((x) => x !== id))}
+                        />
+                    ))}
+                </div>
+            ) : (
+                <p className="text-sm text-muted-foreground">No add-ons yet.</p>
+            )}
+        </Card>
+    );
+}
 
 /** The GIPHY key for the chat's GIF keyboard. Saved after GIPHY accepts it; never shown again. */
 function GifsCard() {

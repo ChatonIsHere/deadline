@@ -21,7 +21,7 @@ import { VEHICLES } from './vehicles';
 import { WEAPONS } from './weapons';
 
 export * from './types';
-export { BOOKS, type BookId } from './books';
+export { ADDONS, BOOKS, type Book, type BookId, hiddenAddons } from './books';
 
 export interface Column<E extends Entry = Entry> {
     label: string;
@@ -185,6 +185,15 @@ export const findEntry = (kind: Kind, id: string): Entry | undefined => KIND_BY_
 
 /** Shown by default: printed (or reprinted) in a book the campaign uses */
 export const inPlay = (e: Entry) => e.sources.some((s) => BOOKS[s.book].inPlay);
+
+/** Whether an entry shows, with these add-on books off: one from only those is hidden */
+export const shown = (e: Entry, hidden: ReadonlySet<BookId>) => !hidden.size || e.sources.some((s) => !hidden.has(s.book));
+
+/** The tag on anything above the campaign's level (Solo of Fortune), which players clear with the GM first */
+export const CHECK_WITH_GM = 'Check with GM';
+
+/** Whether an entry comes from a book that says to clear it with the GM (Solo of Fortune's GM WARNING) */
+export const checkWithGm = (e: Entry) => e.sources.some((s) => (BOOKS[s.book] as { checkWithGm?: boolean }).checkWithGm);
 
 /** "50eb (Costly)", "500eb", "Costly", or undefined */
 export function priceText(e: Entry): string | undefined {

@@ -33,7 +33,8 @@ function nameOf(e: Npc, hide: string[]): string {
     const b = book(e);
     const bookTag = b && b !== 'core' ? BOOKS[b].tag : undefined;
     const tags = (e.tags ?? []).filter((t) => !hide.includes(t) && !QUIET.includes(t) && t !== bookTag);
-    const showBook = bookTag && !hide.includes(bookTag);
+    // An add-on's tag always shows: it's how the page hides the add-on while it's off
+    const showBook = bookTag && (!hide.includes(bookTag) || (BOOKS[b] as { addon?: boolean }).addon);
     return `[${e.name}](${compendiumUrl('npcs', e.id)})${tags.map((t) => ` {pill|${t}}`).join('')}${showBook ? ` {pill|${bookTag}}` : ''}`;
 }
 

@@ -1,4 +1,4 @@
-import { BOOKS, compendiumUrl, type Entry, inPlay, KIND_BY_ID, type Kind, priceLines } from '@shared/compendium';
+import { BOOKS, CHECK_WITH_GM, checkWithGm, compendiumUrl, type Entry, inPlay, KIND_BY_ID, type Kind, priceLines } from '@shared/compendium';
 import type { RefBlock, RefTable } from './types';
 
 // Item tables for the quick reference, built from the compendium so both always agree.
@@ -26,12 +26,13 @@ const bookTag = (e: Entry) => {
     return b && b !== 'core' ? ` {pill|${BOOKS[b].tag}}` : '';
 };
 
-/** "[Name](/compendium/kind/id) {pill|Exotic} {pill|BC}" */
+/** "[Name](/compendium/kind/id) {pill|Exotic} {pill|BC}", and {warn|Check with GM} on Solo of Fortune's */
 export const itemName = (e: Entry) => {
     const book = bookTag(e);
     // A tag that only repeats the book's isn't shown twice
     const tags = (e.tags ?? []).filter((t) => ` {pill|${t}}` !== book);
-    return `[${e.name}](${compendiumUrl(e.kind, e.id)})${tags.map((t) => ` {pill|${t}}`).join('')}${book}`;
+    const gm = checkWithGm(e) ? ` {warn|${CHECK_WITH_GM}}` : '';
+    return `[${e.name}](${compendiumUrl(e.kind, e.id)})${tags.map((t) => ` {pill|${t}}`).join('')}${book}${gm}`;
 };
 
 /** The entries of a kind, as a quick reference table. Each name links to its compendium entry. */

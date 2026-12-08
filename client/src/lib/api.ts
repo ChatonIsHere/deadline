@@ -1,7 +1,7 @@
 import { keepPreviousData, type QueryClient, type QueryKey, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NetSummary, NetView } from '@shared/net';
 import type { DiceAccount, DiceStatus } from '@shared/dice';
-import type { GifResults, DowntimeMonthView, HumanityView, BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, RunnerLoansView, WillView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView } from '@shared/schemas';
+import type { GifResults, DowntimeMonthView, HumanityView, BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, RunnerLoansView, WillView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewItem, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView, AddonsView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
 import { toast } from 'sonner';
 import { LIVE_TOPICS } from '@shared/schemas';
@@ -160,6 +160,9 @@ export const useRunnerHq = (runnerId: string | undefined, enabled = true) =>
 /** What's in a crew's hideout. Only its players (and admins) can see it. */
 export const crewInventoryKey = (crewId: string) => ['crews', crewId, 'inventory'];
 export const useCrewInventory = (crewId: string) => useQuery({ queryKey: crewInventoryKey(crewId), queryFn: () => api<CrewItem[]>(`/api/crews/${crewId}/inventory`), retry: false });
+/** The add-on books (the table's homebrew) an admin has turned on. Refreshes with the settings topic. */
+export const useAddons = (enabled = true) => useQuery({ queryKey: ['settings', 'addons'], queryFn: () => api<AddonsView>('/api/settings/addons'), enabled, staleTime: 5 * 60_000 });
+
 export const useSettings = (enabled = true) =>
     useQuery({ queryKey: ['settings'], queryFn: () => api<SettingsView>('/api/settings'), enabled });
 export const useLibrary = () => useQuery({ queryKey: ['library'], queryFn: () => api<LibraryView>('/api/library') });

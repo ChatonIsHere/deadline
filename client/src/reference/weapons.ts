@@ -205,7 +205,7 @@ export const weapons: RefContent = {
                         num: [1, 2, 3],
                     },
                 },
-                { h3: "Gunsmith kits {warn|IR5 SoF}" },
+                { h3: "Gunsmith kits {pill|IR5 SoF} {warn|Check with GM}" },
                 {
                     p: "From Solo of Fortune 2045. None of these use a slot and all can go on Exotic weapons unless noted. The DV17 ones are fitted with a Weaponstech Check.",
                 },
@@ -428,7 +428,7 @@ export const weapons: RefContent = {
             blocks: [
                 weaponBlock({ filter: named('Assault Rifle', 'Machine Gun'), columns: ['DMG', 'ROF', 'Mag', 'Skill'] }, [TYPE, SLOTS]),
                 {
-                    p: "None are concealable (the SurvivalMaster only when stripped). **Machine Guns** {warn|IR5 SoF} are a new category: each is unique, fires Assault Rifle ammo unless stated and takes attachments as an Assault Rifle. A Nomad can take the Victoria, Midnight Assault HB, MK.27, BMG-500 or Scatter Ratter when first installing a Vehicle Heavy Weapon Mount.",
+                    p: "None are concealable (the SurvivalMaster only when stripped). **Machine Guns** {pill|IR5 SoF} {warn|Check with GM} are a new category: each is unique, fires Assault Rifle ammo unless stated and takes attachments as an Assault Rifle. A Nomad can take the Victoria, Midnight Assault HB, MK.27, BMG-500 or Scatter Ratter when first installing a Vehicle Heavy Weapon Mount.",
                     muted: true,
                 },
                 { p: "Midnight Arms is NorCal's exclusive licensed maker and dealer of three designers' techprints: Koshiro Yuzu (the Helix Citrus Edition), BlueRaven (the Scatter Ratter and the Sewer Rat ACPA) and Aleksandr Petrov (the BMG-500 Silver Edition). Buy licensed, not bootleg prints.", muted: true },
@@ -482,7 +482,7 @@ export const weapons: RefContent = {
             title: "Range tables",
             blocks: [
                 { p: "The core single-shot and Autofire DV tables are on [Ranged combat](/reference/general#ranged) and [Autofire](/reference/general#autofire). Solo of Fortune expands them; the core rows are unchanged." },
-                { h3: "Expanded single shot DVs {warn|IR5 SoF}" },
+                { h3: "Expanded single shot DVs {pill|IR5 SoF} {warn|Check with GM}" },
                 {
                     table: {
                         head: ["Range table", "0–6", "7–12", "13–25", "26–50", "51–100", "101–200", "201–400", "401–800"],
@@ -513,7 +513,7 @@ export const weapons: RefContent = {
                     },
                 },
                 { p: "Its Pistol row adds 35 at 101–200 m where the core table has 30. Nat's Long-Barreled Pistol (REDmas) prints its own, different long-barrel row.", muted: true },
-                { h3: "Expanded Autofire DVs {warn|IR5 SoF}" },
+                { h3: "Expanded Autofire DVs {pill|IR5 SoF} {warn|Check with GM}" },
                 {
                     table: {
                         head: ["Autofire row", "0–6", "7–12", "13–25", "26–50", "51–100"],
@@ -526,7 +526,7 @@ export const weapons: RefContent = {
                         num: [1, 2, 3, 4, 5],
                     },
                 },
-                { h3: "Range Table Modifications {warn|IR5 SoF}" },
+                { h3: "Range Table Modifications {pill|IR5 SoF} {warn|Check with GM}" },
                 {
                     table: {
                         head: ["Weapons", "Kits (range table it gives)"],
@@ -577,7 +577,7 @@ export const weapons: RefContent = {
         },
         {
             id: "acpa",
-            title: "ACPA power armour {warn|IR5 SoF}",
+            title: "ACPA power armour {pill|IR5 SoF} {warn|Check with GM}",
             blocks: [
                 {
                     p: "Assisted Combat Power Armor: a Metalgear clamshell around a step-in Linear Frame. A siege tool for urban war, priced for corporations and militaries.",
