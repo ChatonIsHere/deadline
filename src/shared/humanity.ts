@@ -21,8 +21,17 @@ export const MAX_HUMANITY_LOSS = 60;
 /** What each piece of borgware takes off maximum Humanity: twice cyberware's. */
 export const BORGWARE_MAX_LOSS = 4;
 
-/** What original Humanity is left after the chrome: below 0 is more chrome than they have Humanity for. */
-export const chromeRoom = (base: number, cyberware: number, borgware = 0) => base - cyberware * CYBERWARE_MAX_LOSS - borgware * BORGWARE_MAX_LOSS;
+/** What one piece takes off the maximum: 2, or 4 for borgware. */
+export const pieceLoss = (borg: boolean) => (borg ? BORGWARE_MAX_LOSS : CYBERWARE_MAX_LOSS);
 
-/** Maximum Humanity: their original Humanity less 2 for each piece of cyberware and 4 for each of borgware, never below 0. */
-export const humanityMaxFrom = (base: number, cyberware: number, borgware = 0) => Math.max(0, chromeRoom(base, cyberware, borgware));
+/** What the chrome takes off the maximum: as set by hand (`manual`), or counted, 2 a piece of cyberware and 4 of borgware. */
+export const chromeLoss = (cyberware: number, borgware = 0, manual: number | null = null) => manual ?? cyberware * CYBERWARE_MAX_LOSS + borgware * BORGWARE_MAX_LOSS;
+
+/** What original Humanity is left after the chrome: below 0 is more chrome than they have Humanity for. */
+export const chromeRoom = (base: number, cyberware: number, borgware = 0, manual: number | null = null) => base - chromeLoss(cyberware, borgware, manual);
+
+/** Maximum Humanity: their original Humanity less what the chrome takes, never below 0. */
+export const humanityMaxFrom = (base: number, cyberware: number, borgware = 0, manual: number | null = null) => Math.max(0, chromeRoom(base, cyberware, borgware, manual));
+
+/** A hand-set loss after a piece goes in (+1) or comes out (−1): moved by that piece's 2 or 4, never below 0. Counted (null) stays counted. */
+export const shiftLoss = (manual: number | null, borg: boolean, by: 1 | -1) => (manual === null ? null : Math.max(0, manual + by * pieceLoss(borg)));

@@ -17,7 +17,7 @@ import { perksFor, perksOf, type RunnerPerks } from '../crews/hq-perks';
 import { type Discount, FREE_START, hasLiving, LIFESTYLES, NO_DISCOUNT, periodAt, periodName, previousPeriod, signed, totals } from '../shared/downtime';
 import { DiscountsService } from '../settings/discounts.service';
 import { moraleRestore } from '../shared/hq';
-import { applyHumanity, chromeRoom, humanityMaxFrom, MAX_CYBERWARE, restoreMax } from '../shared/humanity';
+import { applyHumanity, chromeRoom, humanityMaxFrom, MAX_CYBERWARE, restoreMax, shiftLoss } from '../shared/humanity';
 import { bandPay, type EntryRoll, type EntryRolled, hustlePay, hustleTwice, type QuinnRoll } from '../shared/dice';
 import { type DiceRoller, QuinnService } from '../dice/quinn.service';
 import { activitiesFor } from './activities.service';
@@ -512,6 +512,7 @@ export class DowntimeService {
             cyberware: r.cyberware,
             borgware: r.borgware,
             borgwareOn: r.borgwareOn,
+            chromeLoss: r.chromeLoss,
             monthly: totals(choice).humanity,
             restore: dice && monthly?.restore === null ? { dice, max: restoreMax(dice) } : null,
             restored: monthly?.restore ?? null,
@@ -584,14 +585,15 @@ export class DowntimeService {
             const cyberware = input.cyberware ?? runner.cyberware;
             const borgwareOn = input.borgwareOn ?? runner.borgwareOn;
             const borgware = borgwareOn ? (input.borgware ?? runner.borgware) : 0;
-            if (chromeRoom(base, cyberware, borgware) < 0) throw new BadRequestException(`That much chrome takes more than ${base} Humanity.`);
-            const max = humanityMaxFrom(base, cyberware, borgware);
+            const manual = input.chromeLoss === undefined ? runner.chromeLoss : input.chromeLoss;
+            if (chromeRoom(base, cyberware, borgware, manual) < 0) throw new BadRequestException(`That much chrome takes more than ${base} Humanity.`);
+            const max = humanityMaxFrom(base, cyberware, borgware, manual);
             if (current > max) throw new BadRequestException(`Humanity can't be above its maximum (${max}).`);
-            if (runner.humanity === current && runner.humanityBase === base && runner.cyberware === cyberware && runner.borgware === borgware && runner.borgwareOn === borgwareOn && runner.humanityMax === max) return;
-            await tx.runner.update({ where: { id: runnerId }, data: { humanity: current, humanityBase: base, cyberware, borgware, borgwareOn, humanityMax: max } });
+            if (runner.humanity === current && runner.humanityBase === base && runner.cyberware === cyberware && runner.borgware === borgware && runner.borgwareOn === borgwareOn && runner.chromeLoss === manual && runner.humanityMax === max) return;
+            await tx.runner.update({ where: { id: runnerId }, data: { humanity: current, humanityBase: base, cyberware, borgware, borgwareOn, chromeLoss: manual, humanityMax: max } });
             const pieces = (n: number, of: string) => `${n} piece${n === 1 ? '' : 's'} of ${of}`;
-            const less = [cyberware && pieces(cyberware, 'cyberware'), borgware && pieces(borgware, 'borgware')].filter(Boolean).join(' and ');
-            const chrome = ` (original ${base}${less ? `, less ${less}` : ''})`;
+            const less = manual !== null ? `less ${manual} for chrome, set by hand` : [cyberware && pieces(cyberware, 'cyberware'), borgware && pieces(borgware, 'borgware')].filter(Boolean).join(' and ').replace(/^(.)/, 'less $1');
+            const chrome = ` (original ${base}${less ? `, ${less}` : ''})`;
             await tx.humanityEntry.create({ data: { runnerId, amount: current - (runner.humanity ?? current), kind: 'set', note: `Set to ${current} of ${max}${chrome}`, createdBy: user.id } });
         });
     }
@@ -610,7 +612,7 @@ export class DowntimeService {
             const runner = await this.rollerRunner(user, runnerId);
             if (runner.humanity === null || runner.humanityBase === null) throw new BadRequestException('Set their Humanity first.');
             if (borg && !runner.borgwareOn) throw new BadRequestException('Turn borgware on under Edit first.');
-            if (chromeRoom(runner.humanityBase, runner.cyberware + (borg ? 0 : 1), runner.borgware + (borg ? 1 : 0)) < 0) throw new BadRequestException('Their maximum Humanity has no room for another piece.');
+            if (chromeRoom(runner.humanityBase, runner.cyberware + (borg ? 0 : 1), runner.borgware + (borg ? 1 : 0), shiftLoss(runner.chromeLoss, !!borg, 1)) < 0) throw new BadRequestException('Their maximum Humanity has no room for another piece.');
             rolled = await this.dice!.roll(user.id, dice, `${runner.handle}: Humanity Loss for ${note || (borg ? 'borgware' : 'cyberware')}`);
         }
         const humanityLoss = rolled ? rolled.total : typed;
@@ -621,10 +623,12 @@ export class DowntimeService {
             if (borg && !runner.borgwareOn) throw new BadRequestException('Turn borgware on under Edit first.');
             const [cyberware, borgware] = borg ? [runner.cyberware, runner.borgware + 1] : [runner.cyberware + 1, runner.borgware];
             if (Math.max(cyberware, borgware) > MAX_CYBERWARE) throw new BadRequestException(`${MAX_CYBERWARE} pieces at most.`);
-            if (chromeRoom(runner.humanityBase, cyberware, borgware) < 0) throw new BadRequestException('Their maximum Humanity has no room for another piece.');
-            const max = humanityMaxFrom(runner.humanityBase, cyberware, borgware);
+            // Set by hand: moved by the piece's 2 or 4, which they can change for chrome that costs less
+            const manual = shiftLoss(runner.chromeLoss, !!borg, 1);
+            if (chromeRoom(runner.humanityBase, cyberware, borgware, manual) < 0) throw new BadRequestException('Their maximum Humanity has no room for another piece.');
+            const max = humanityMaxFrom(runner.humanityBase, cyberware, borgware, manual);
             const next = applyHumanity(runner.humanity, max, -humanityLoss);
-            await tx.runner.update({ where: { id: runnerId }, data: { humanity: next, humanityMax: max, cyberware, borgware } });
+            await tx.runner.update({ where: { id: runnerId }, data: { humanity: next, humanityMax: max, cyberware, borgware, chromeLoss: manual } });
             if (humanityLoss) await tx.humanityEntry.create({ data: { runnerId, amount: next - runner.humanity, kind: 'change', note: `${note || (borg ? 'Borgware' : 'Cyberware')}: ${humanityLoss} Humanity Loss${how}`, createdBy: user.id } });
         });
         return rolled;
@@ -637,7 +641,8 @@ export class DowntimeService {
             if (runner.humanity === null || runner.humanityBase === null) throw new BadRequestException('Set their Humanity first.');
             if (!(borg ? runner.borgware : runner.cyberware)) throw new BadRequestException(borg ? 'No borgware counted.' : 'No cyberware counted.');
             const [cyberware, borgware] = borg ? [runner.cyberware, runner.borgware - 1] : [runner.cyberware - 1, runner.borgware];
-            await tx.runner.update({ where: { id: runnerId }, data: { humanityMax: humanityMaxFrom(runner.humanityBase, cyberware, borgware), cyberware, borgware } });
+            const manual = shiftLoss(runner.chromeLoss, !!borg, -1);
+            await tx.runner.update({ where: { id: runnerId }, data: { humanityMax: humanityMaxFrom(runner.humanityBase, cyberware, borgware, manual), cyberware, borgware, chromeLoss: manual } });
         });
     }
 

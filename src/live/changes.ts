@@ -117,6 +117,7 @@ export const RUNNER_OWN = new Set([
     'cyberware',
     'borgware',
     'borgwareOn',
+    'chromeLoss',
     'ip',
     'ipEarned',
     'willNote',

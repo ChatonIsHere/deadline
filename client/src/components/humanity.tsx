@@ -1,5 +1,5 @@
 import { signed } from '@shared/downtime';
-import { BORGWARE_MAX_LOSS, chromeRoom, CYBERWARE_MAX_LOSS, empFromHumanity, humanityMaxFrom, MAX_CYBERWARE, MAX_HUMANITY } from '@shared/humanity';
+import { BORGWARE_MAX_LOSS, chromeLoss, chromeRoom, CYBERWARE_MAX_LOSS, empFromHumanity, humanityMaxFrom, MAX_CYBERWARE, MAX_HUMANITY, pieceLoss, shiftLoss } from '@shared/humanity';
 import type { HumanityView, RunnerView } from '@shared/schemas';
 import { HUMANITY_LOSS_DICE, type HumanityLossDice, type QuinnRoll } from '@shared/dice';
 import { DropdownMenu as M } from 'radix-ui';
@@ -61,7 +61,7 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
                         </>
                     )
                 }
-                help="set it up once from the character sheet: original Humanity, cyberware (and borgware, if they have any) and Humanity now. living and lifestyle change it at noon on the 1st, your time, never past the maximum (original Humanity, less 2 for each piece of cyberware and 4 for each of borgware). EMP is a tenth of Humanity now. you roll and record what you got, or switch on Roll with Quinn on the Me page and Quinn rolls for you.">
+                help="set it up once from the character sheet: original Humanity, cyberware (and borgware, if they have any) and Humanity now. living and lifestyle change it at noon on the 1st, your time, never past the maximum (original Humanity, less 2 for each piece of cyberware and 4 for each of borgware, or what you set by hand under Edit for chrome that costs less). EMP is a tenth of Humanity now. you roll and record what you got, or switch on Roll with Quinn on the Me page and Quinn rolls for you.">
                 Humanity
             </CardTitle>
 
@@ -160,7 +160,7 @@ function CyberwareCounter({ runnerId, h, borg = false, canRoll = false }: { runn
     const key = ['cyberware', runnerId];
     const count = borg ? h.borgware : h.cyberware;
     // Room on the maximum for one more: it can't go below 0
-    const room = h.base !== null && chromeRoom(h.base, h.cyberware, h.borgware) >= (borg ? BORGWARE_MAX_LOSS : CYBERWARE_MAX_LOSS);
+    const room = h.base !== null && chromeRoom(h.base, h.cyberware + (borg ? 0 : 1), h.borgware + (borg ? 1 : 0), shiftLoss(h.chromeLoss, borg, 1)) >= 0;
     // The runner as cached (by ID or by slug): its count, maximum and Humanity moved by a piece
     const shift = (by: 1 | -1) =>
         queryClient.setQueriesData<RunnerView>({ queryKey: ['runners'] }, (old) => {
@@ -168,8 +168,9 @@ function CyberwareCounter({ runnerId, h, borg = false, canRoll = false }: { runn
             if (!now || now.base === null || now.current === null) return old;
             const cyberware = now.cyberware + (borg ? 0 : by);
             const borgware = now.borgware + (borg ? by : 0);
-            const max = humanityMaxFrom(now.base, cyberware, borgware);
-            return { ...old!, humanity: { ...now, cyberware, borgware, max, current: Math.min(now.current, max) } };
+            const manual = shiftLoss(now.chromeLoss, borg, by);
+            const max = humanityMaxFrom(now.base, cyberware, borgware, manual);
+            return { ...old!, humanity: { ...now, cyberware, borgware, chromeLoss: manual, max, current: Math.min(now.current, max) } };
         });
     const step = useMutation({
         mutationKey: key,
@@ -197,6 +198,8 @@ function CyberwareCounter({ runnerId, h, borg = false, canRoll = false }: { runn
         },
         (n) => `took ${n} Humanity Loss.`,
     );
+    // With the loss set by hand, a piece still moves it by its 2 or 4
+    const byHand = h.chromeLoss !== null ? ` the loss is set by hand: a piece in or out still moves it by ${pieceLoss(borg)}; Edit changes it.` : '';
     const plusDisabled = count >= MAX_CYBERWARE || !room || rollIn.isPending || takeIn.isPending;
     const plusLabel = borg ? 'One piece of borgware in' : 'One piece in';
     const plusTitle = room ? 'One piece in' : 'No room on their maximum for another piece';
@@ -246,9 +249,9 @@ function CyberwareCounter({ runnerId, h, borg = false, canRoll = false }: { runn
             </div>
             <div className={underNumber}>
                 {borg ? (
-                    <Label help={`pieces of borgware (the character sheet has the list), each 4 off the maximum. + for one going in (${canRoll ? 'pick its Humanity Loss dice and Quinn rolls them, or take the fixed number at character creation or in a full-body conversion' : 'record its Humanity Loss with Record a change'}), − for one coming out.`}>Borgware</Label>
+                    <Label help={`pieces of borgware (the character sheet has the list), each 4 off the maximum. + for one going in (${canRoll ? 'pick its Humanity Loss dice and Quinn rolls them, or take the fixed number at character creation or in a full-body conversion' : 'record its Humanity Loss with Record a change'}), − for one coming out.${byHand}`}>Borgware</Label>
                 ) : (
-                    <Label help={`pieces of cyberware with Humanity Loss (the character sheet has the list), each 2 off the maximum. + for one going in (${canRoll ? 'pick its Humanity Loss dice and Quinn rolls them, or take the fixed number at character creation or in a full-body conversion' : 'record its Humanity Loss with Record a change'}), − for one coming out. medical-grade chrome and a starting Neuroport don't count.`}>
+                    <Label help={`pieces of cyberware with Humanity Loss (the character sheet has the list), each 2 off the maximum. + for one going in (${canRoll ? 'pick its Humanity Loss dice and Quinn rolls them, or take the fixed number at character creation or in a full-body conversion' : 'record its Humanity Loss with Record a change'}), − for one coming out. medical-grade chrome and a starting Neuroport don't count.${byHand}`}>
                         Cyberware
                     </Label>
                 )}
@@ -267,6 +270,9 @@ function HumanityForm({ url, h, button, onDone }: { url: string; h: HumanityView
     const [ware, setWare] = useState(String(h.cyberware));
     const [borgOn, setBorgOn] = useState(h.borgwareOn);
     const [borg, setBorg] = useState(String(h.borgware));
+    // What chrome takes off the maximum, set by hand: for chrome that costs less than the rules count
+    const [lossOn, setLossOn] = useState(h.chromeLoss !== null);
+    const [loss, setLoss] = useState(h.chromeLoss === null ? '' : String(h.chromeLoss));
     // Empty: the same as the maximum, until they type something else
     const [current, setCurrent] = useState(h.current === null ? '' : String(h.current));
     const o = Number(original);
@@ -276,14 +282,24 @@ function HumanityForm({ url, h, button, onDone }: { url: string; h: HumanityView
     // Borgware off counts none
     const b = borgOn ? Number(borg) : 0;
     const borgValid = !borgOn || (borg !== '' && Number.isInteger(b) && b >= 0 && b <= MAX_CYBERWARE);
-    // Each count only as high as the original Humanity has room for, with the other's pieces
-    const wareMax = originalValid ? Math.max(0, Math.min(MAX_CYBERWARE, Math.floor(chromeRoom(o, 0, b) / CYBERWARE_MAX_LOSS))) : MAX_CYBERWARE;
-    const borgMax = originalValid ? Math.max(0, Math.min(MAX_CYBERWARE, Math.floor(chromeRoom(o, w, 0) / BORGWARE_MAX_LOSS))) : MAX_CYBERWARE;
-    const fits = originalValid && chromeRoom(o, w, b) >= 0;
-    const m = originalValid && wareValid && borgValid && fits ? humanityMaxFrom(o, w, b) : null;
+    const l = Number(loss);
+    const manual = lossOn ? l : null;
+    const lossValid = !lossOn || (loss !== '' && Number.isInteger(l) && l >= 0 && l <= MAX_HUMANITY);
+    // Each count only as high as the original Humanity has room for, with the other's pieces (any count, with the loss set by hand)
+    const wareMax = originalValid && !lossOn ? Math.max(0, Math.min(MAX_CYBERWARE, Math.floor(chromeRoom(o, 0, b) / CYBERWARE_MAX_LOSS))) : MAX_CYBERWARE;
+    const borgMax = originalValid && !lossOn ? Math.max(0, Math.min(MAX_CYBERWARE, Math.floor(chromeRoom(o, w, 0) / BORGWARE_MAX_LOSS))) : MAX_CYBERWARE;
+    const inputsValid = originalValid && wareValid && borgValid && lossValid;
+    const fits = originalValid && chromeRoom(o, w, b, manual) >= 0;
+    const m = inputsValid && fits ? humanityMaxFrom(o, w, b, manual) : null;
     const c = current === '' ? m : Number(current);
     const valid = m !== null && c !== null && Number.isInteger(c) && c >= 0 && c <= m;
-    const save = useAction(() => api(url, 'PUT', { current: c, base: o, cyberware: w, borgwareOn: borgOn, borgware: b }), 'humanity saved.', onDone);
+    // Turning it on starts from what the pieces count to
+    const toggleLoss = (on: boolean) => {
+        setLossOn(on);
+        if (on && loss === '') setLoss(String(chromeLoss(wareValid ? w : 0, borgValid ? b : 0)));
+    };
+    const save = useAction(() => api(url, 'PUT', { current: c, base: o, cyberware: w, borgwareOn: borgOn, borgware: b, chromeLoss: manual }), 'humanity saved.', onDone);
+    const fields = 3 + (borgOn ? 1 : 0) + (lossOn ? 1 : 0);
     const submit = (ev: FormEvent) => {
         ev.preventDefault();
         if (valid) save.mutate();
@@ -292,7 +308,7 @@ function HumanityForm({ url, h, button, onDone }: { url: string; h: HumanityView
         <form onSubmit={submit} className="space-y-3">
             {h.current === null && <Say>set it up once from the character sheet. after that the board keeps it.</Say>}
             {/* Bottoms lined up, so a label that wraps (Original Humanity) doesn't push its counter down */}
-            <div className={cn('grid items-end gap-3', borgOn ? 'grid-cols-2 sm:grid-cols-4' : 'sm:grid-cols-3')}>
+            <div className={cn('grid items-end gap-3', fields === 3 ? 'sm:grid-cols-3' : fields === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-5')}>
                 <div>
                     <Label htmlFor="humanity-original" help="Humanity before any chrome: ten times their starting EMP.">
                         Original Humanity
@@ -313,6 +329,14 @@ function HumanityForm({ url, h, button, onDone }: { url: string; h: HumanityView
                         <Input id="humanity-borg" type="number" inputMode="numeric" min={0} max={borgMax} value={borg} onChange={(ev) => setBorg(ev.target.value)} />
                     </div>
                 )}
+                {lossOn && (
+                    <div>
+                        <Label htmlFor="humanity-loss" help="what all their chrome takes off the maximum, in place of 2 a piece of cyberware and 4 of borgware: for chrome that costs less. a piece in or out on the card still moves it by 2 (4 for borgware).">
+                            Lost to chrome
+                        </Label>
+                        <Input id="humanity-loss" type="number" inputMode="numeric" min={0} max={originalValid ? o : MAX_HUMANITY} value={loss} onChange={(ev) => setLoss(ev.target.value)} />
+                    </div>
+                )}
                 <div>
                     <Label htmlFor="humanity-now" help="what the sheet says now. empty: the maximum.">
                         Humanity now
@@ -327,15 +351,24 @@ function HumanityForm({ url, h, button, onDone }: { url: string; h: HumanityView
                 </label>
                 <Help>count borgware apart from cyberware: each piece takes 4 off the maximum. the card gets a Borgware counter. off clears the count.</Help>
             </div>
+            <div className="flex items-center gap-2">
+                <label className="flex cursor-pointer items-center gap-2 text-sm">
+                    <input type="checkbox" checked={lossOn} onChange={(ev) => toggleLoss(ev.target.checked)} className="accent-primary" />
+                    Set the loss to chrome by hand
+                </label>
+                <Help>for chrome that takes less off the maximum than the rules count: type what all of it takes, and that's the maximum's loss. pieces are still counted, and one in or out still moves it by 2 (4 for borgware). off: counted from the pieces again.</Help>
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className={cn('text-sm', (m !== null && c !== null && c > m) || (originalValid && wareValid && borgValid && !fits) ? 'text-destructive' : 'text-muted-foreground')}>
-                    {originalValid && wareValid && borgValid && !fits
+                <p className={cn('text-sm', (m !== null && c !== null && c > m) || (inputsValid && !fits) ? 'text-destructive' : 'text-muted-foreground')}>
+                    {inputsValid && !fits
                         ? `that much chrome takes more than ${o} Humanity.`
                         : m === null
-                        ? `maximum: original Humanity, less 2 a piece of cyberware${borgOn ? ' and 4 a piece of borgware' : ''}.`
+                        ? lossOn
+                            ? 'maximum: original Humanity, less what you set for chrome.'
+                            : `maximum: original Humanity, less 2 a piece of cyberware${borgOn ? ' and 4 a piece of borgware' : ''}.`
                         : c !== null && c > m
                           ? `Humanity can't be above its maximum (${m}).`
-                          : `maximum ${m}${w || b ? ` (${o} less ${w * CYBERWARE_MAX_LOSS + b * BORGWARE_MAX_LOSS})` : ''}, EMP ${empFromHumanity(c ?? m)}.`}
+                          : `maximum ${m}${o !== m ? ` (${o} less ${o - m}${lossOn ? ', set by hand' : ''})` : ''}, EMP ${empFromHumanity(c ?? m)}.`}
                 </p>
                 <Button type="submit" disabled={!valid || save.isPending}>
                     {button}

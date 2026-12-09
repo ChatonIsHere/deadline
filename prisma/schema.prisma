@@ -307,6 +307,8 @@ model Runner {
   borgware           Int          @default(0)
   /// Their player counts borgware: the Humanity card shows a Borgware counter
   borgwareOn         Boolean      @default(false) @map("borgware_on")
+  /// What chrome takes off maximum Humanity, set by hand by their player (chrome that costs less than the rules count). Null: counted, 2 a piece of cyberware and 4 of borgware. A piece in or out still moves it by those.
+  chromeLoss         Int?         @map("chrome_loss")
   /// Improvement Points to spend, and all earned since tracking started. Null until their player sets them.
   ip                 Int?
   ipEarned           Int?         @map("ip_earned")

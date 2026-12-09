@@ -294,6 +294,8 @@ export const humanitySetInput = z.object({
     borgwareOn: z.boolean().optional(),
     /** Left out: as it was */
     borgware: z.number().int().min(0).max(MAX_CYBERWARE).optional(),
+    /** What chrome takes off the maximum, set by hand; null: counted from the pieces. Left out: as it was. */
+    chromeLoss: z.number().int().min(0).max(MAX_HUMANITY).nullable().optional(),
 });
 export type HumanitySetInput = z.infer<typeof humanitySetInput>;
 
@@ -860,6 +862,8 @@ export interface HumanityView {
     /** Pieces of borgware: 4 off the maximum each. Only counted with borgwareOn. */
     borgware: number;
     borgwareOn: boolean;
+    /** What chrome takes off the maximum, set by hand; null: counted from the pieces */
+    chromeLoss: number | null;
     /** The latest three changes, newest first */
     entries: { id: string; amount: number; kind: 'monthly' | 'crew' | 'change' | 'set' | 'cyberware'; note: string | null; at: number }[];
     /** There are older ones, in the history (GET /api/runners/:id/humanity/history) */

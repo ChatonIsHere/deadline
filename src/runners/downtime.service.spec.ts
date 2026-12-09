@@ -376,6 +376,32 @@ describe('DowntimeService', () => {
             await assert.rejects(downtime.removeCyberware(a, r.id, cyberwareRemoveInput.parse({ borg: true }), DEC), /No borgware/);
         });
 
+        it('takes the loss to chrome as set by hand, moved by a piece in or out, until counted again', async () => {
+            const r = await runner('a');
+            // 5 pieces would be 10 off; cheap chrome takes 3 in all
+            await downtime.setHumanity(a, r.id, { current: 50, base: 60, cyberware: 5, chromeLoss: 3 }, DEC);
+            let v = await hview(r.id);
+            assert.deepEqual([v.max, v.cyberware, v.chromeLoss], [57, 5, 3]);
+            assert.ok(kinds(v.entries).includes('set 0 Set to 50 of 57 (original 60, less 3 for chrome, set by hand)'));
+            // A piece in or out still moves it by 2, never below 0
+            await downtime.installCyberware(a, r.id, cyberwareInstallInput.parse({}), DEC);
+            v = await hview(r.id);
+            assert.deepEqual([v.max, v.cyberware, v.chromeLoss], [55, 6, 5]);
+            await downtime.removeCyberware(a, r.id, cyberwareRemoveInput.parse({}), DEC);
+            await downtime.removeCyberware(a, r.id, cyberwareRemoveInput.parse({}), DEC);
+            await downtime.removeCyberware(a, r.id, cyberwareRemoveInput.parse({}), DEC);
+            v = await hview(r.id);
+            assert.deepEqual([v.max, v.cyberware, v.chromeLoss], [60, 3, 0]);
+            // Left out of a later edit, it stays; more than the original Humanity is refused
+            await downtime.setHumanity(a, r.id, { current: 50, base: 60 }, DEC);
+            assert.equal((await hview(r.id)).chromeLoss, 0);
+            await assert.rejects(downtime.setHumanity(a, r.id, { current: 0, base: 60, chromeLoss: 61 }, DEC), /more than 60 Humanity/);
+            // Null: counted from the pieces again
+            await downtime.setHumanity(a, r.id, { current: 50, base: 60, chromeLoss: null }, DEC);
+            v = await hview(r.id);
+            assert.deepEqual([v.max, v.chromeLoss], [54, null]);
+        });
+
         it('takes no more chrome than the maximum has room for', async () => {
             const r = await runner('a');
             await assert.rejects(downtime.setHumanity(a, r.id, { current: 0, base: 10, cyberware: 6 }, DEC), /more than 10 Humanity/);
