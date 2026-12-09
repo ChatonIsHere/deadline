@@ -66,12 +66,20 @@ export function useScrollMemory(scroller: RefObject<HTMLDivElement | null>) {
         // Only a new page or section; a changed ?query (a tab, a filter) stays put, and so does a
         // link that asks to (a compendium row opening its entry beside the table)
         if (!moved || (location.state as { keepScroll?: boolean } | null)?.keepScroll) return;
-        const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
-        if (target) target.scrollIntoView({ block: 'start' });
-        else {
-            el?.scrollTo(0, 0);
-            window.scrollTo(0, 0);
-        }
+        el?.scrollTo(0, 0);
+        window.scrollTo(0, 0);
+        if (!location.hash) return;
+        // The section may not be there yet (an add-on's, once the add-ons have loaded): keep looking for a moment
+        const id = decodeURIComponent(location.hash.slice(1));
+        const start = performance.now();
+        let frame = 0;
+        const find = (now: number) => {
+            const target = document.getElementById(id);
+            if (target) target.scrollIntoView({ block: 'start' });
+            else if (now - start < 2000) frame = requestAnimationFrame(find);
+        };
+        find(start);
+        return () => cancelAnimationFrame(frame);
     }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 

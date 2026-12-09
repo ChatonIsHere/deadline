@@ -8,7 +8,8 @@ export const REFERENCE_GROUPS = ['Rules', 'Roles', 'Kit', 'World', 'Your crew'] 
 export type ReferenceGroup = (typeof REFERENCE_GROUPS)[number];
 
 export const REFERENCE_LIST = [
-    { slug: 'general', title: 'General', group: 'Rules', words: 'everyone combat skills guns melee grenades vehicles social character creation lifepath streetrat edgerunner complete package flash of luck trauma team investigation hazards fire hot zone' },
+    { slug: 'general', title: 'Core rules', group: 'Rules', words: 'everyone basics skill checks skills dv luck social facedowns reputation character creation lifepath streetrat edgerunner complete package street drugs humanity therapy maintenance flash of luck investigation achievements mission kit 2070s carryovers' },
+    { slug: 'combat', title: 'Combat', group: 'Rules', words: 'fight initiative turn actions move attack ranged melee brawling martial arts autofire suppressive fire grenades explosives damage armor armour sp ablation cover wounds critical injuries death save stabilization healing hospital trauma team hazards fire falling drowning vehicle combat ramming' },
     { slug: 'house-rules', title: 'House rules', group: 'Rules', words: 'homebrew house rules gm decisions rulings campaign table rules changes' },
     { slug: 'gm', title: 'Running the game', group: 'Rules', words: 'gm referee hooks jobs encounters beat chart capers tarot oracle single player sample architectures morale mass brawl travel' },
     { slug: 'gm-tables', title: 'Random tables', group: 'Rules', words: 'gm roll tables names handles npc mood motivation factions locations housing hotspots safehouses vendit encounters hazards badlands waterfront mook lieutenant mission macguffin twist hooks hook book corpse loot kibble night market favours headlines screamsheet radio venues rumours verbs nouns gunpath datepath d100 d10' },

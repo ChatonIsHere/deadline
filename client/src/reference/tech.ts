@@ -49,7 +49,7 @@ export const tech: RefContent = {
                 { p: 'Techs get no 2070s Role Tweak: Maker works as below. What the Mission Kit adds for a Tech:' },
                 {
                     list: [
-                        '**Rebuilds**: attachments (1,000eb each, 2 slots) that turn an ordinary gun into a Power, Smart or Tech weapon (Tech: not grenade or rocket launchers). Fitting or removing one takes 1 hour; one per weapon. [Weapons](/reference/weapons), [firearm types](/reference/general#ranged)',
+                        '**Rebuilds**: attachments (1,000eb each, 2 slots) that turn an ordinary gun into a Power, Smart or Tech weapon (Tech: not grenade or rocket launchers). Fitting or removing one takes 1 hour; one per weapon. [Weapons](/reference/weapons), [firearm types](/reference/combat#ranged)',
                         'Anything in the Mission Kit can exist in 2045 too: somebody had to invent it, and the book says to call a Tech.',
                         'Cyberware now runs through a **Neuroport**, and older cyberware has been retrofitted to need one. [Cyberware](/reference/cyberware)',
                         'Parts out of reach can be bought direct from the maker at **double** price. [Mission Kit rules](/reference/general#missionkit)',
@@ -616,9 +616,9 @@ export const tech: RefContent = {
                 {
                     list: [
                         '[Skill checks](/reference/general#skills): DVs, complementary skills, taking extra time, trying again.',
-                        '[Armor](/reference/general#armor): SP, ablation, layering.',
-                        '[Vehicles](/reference/general#vehicles): SDP, weak points, combat.',
-                        '[Explosives](/reference/general#explosives): what Demolitions is for.',
+                        '[Armor](/reference/combat#armor): SP, ablation, layering.',
+                        '[Vehicles](/reference/combat#vehicles): SDP, weak points, combat.',
+                        '[Explosives](/reference/combat#explosives): what Demolitions is for.',
                         '[Medtech](/reference/medtech#criticals): Critical Injury DVs, including the Cybertech ones.',
                         '{pill|IR5} [Investigations](/reference/general#investigation): Chemical Analysis (Basic Tech or a Science) and Digital Scavenging (Electronics/Security Tech) clues.',
                     ],

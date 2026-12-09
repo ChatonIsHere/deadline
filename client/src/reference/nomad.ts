@@ -409,11 +409,11 @@ export const nomad: RefContent = {
             blocks: [
                 {
                     list: [
-                        '[Vehicles](/reference/general#vehicles): the general vehicle combat rules.',
-                        '[Your turn](/reference/general#turn) and [Actions](/reference/general#actions): starting a vehicle and maneuvers eat Actions; NOS turns an Action into a Move.',
-                        '[Autofire](/reference/general#autofire): the Onboard Machine Gun only fires this way.',
-                        '[Explosives](/reference/general#explosives): Rocket Pod and a mounted grenade launcher.',
-                        '[Wounds](/reference/general#wounds): Whiplash and the other Critical Injuries.',
+                        '[Vehicles](/reference/combat#vehicles): the general vehicle combat rules.',
+                        '[Your turn](/reference/combat#turn) and [Actions](/reference/combat#actions): starting a vehicle and maneuvers eat Actions; NOS turns an Action into a Move.',
+                        '[Autofire](/reference/combat#autofire): the Onboard Machine Gun only fires this way.',
+                        '[Explosives](/reference/combat#explosives): Rocket Pod and a mounted grenade launcher.',
+                        '[Wounds](/reference/combat#wounds): Whiplash and the other Critical Injuries.',
                         '[Skills](/reference/general#skills): Drive Land Vehicle, Pilot Air Vehicle (×2 cost), Pilot Sea Vehicle and the Vehicle Tech skills, all with Moto added.',
                     ],
                 },

@@ -539,6 +539,9 @@ export const netrunner: RefContent = {
                 },
                 { h3: "Demons {ice|run the building}" },
                 itemBlock("programs", { filter: (e) => e.category === "Demon", columns: ["REZ"], sort: byCost }),
+                { h3: "AIs {pill|Street Stories}" },
+                { p: "The Reaper's three, from *Reaping the Reaper*: an AI isn't a program you can buy. Run them as the adventure says.", muted: true },
+                itemBlock("programs", { filter: (e) => e.category === "AI", columns: ["REZ"] }),
                 {
                     cards: [
                         {

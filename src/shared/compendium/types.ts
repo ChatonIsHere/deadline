@@ -3,7 +3,7 @@
 // (never a fixed list: anything typed is still fine).
 //
 // Text fields take the quick reference's inline markup: `a roll`, **bold**, *emphasis*,
-// [a link](/reference/general#combat) or [an item](/compendium/weapons/heavy-pistol), {tone|a tag}.
+// [a link](/reference/combat#ranged) or [an item](/compendium/weapons/heavy-pistol), {tone|a tag}.
 // Descriptions are in our own words, never the book's.
 
 import type { BookId } from './books';

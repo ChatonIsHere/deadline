@@ -10,6 +10,8 @@ const moto = (e: { tags?: string[]; cost?: number }) => {
 const byMoto = (a: { tags?: string[]; cost?: number }, b: { tags?: string[]; cost?: number }) => moto(a) - moto(b) || (a.cost ?? 0) - (b.cost ?? 0);
 
 const VEHICLE_COLUMNS = ['SDP', 'SP', 'Seats', 'Combat speed', 'Top speed'];
+/** Corgo 77's vehicles print no SP, and their notes list what's fitted: room for those */
+const CORGO_COLUMNS = ['SDP', 'Seats', 'Combat speed', 'Top speed'];
 
 // What every security drone, or every personal drone, shares: the cards and modes table above say it once.
 const DRONE_SHARED = [
@@ -121,6 +123,26 @@ export const vehicles: RefContent = {
             source: 'The 12 Days of Vehiclemas DLC pp. 3–15; The Sawtooth DLC p. 1; Danger Gal Dossier pp. 112, 120, 139; Night Market Index pp. 35–37',
         },
         {
+            id: 'corgo77',
+            title: 'Corgo 77 vehicles {pill|Corgo 77}',
+            blocks: [
+                { p: "Corgo's 77 Collection's 2070s models, by class. Their keywords, the NewDash and the iconic vehicles' rules: [Corgo's 77: Vehicles](/reference/corgo77#vehicles). Attachments and enhancements for them: [Upgrades](#upgrades).", muted: true },
+                { h3: 'Bikes' },
+                itemBlock('vehicles', { filter: (e) => e.sources[0].book === 'corgo77' && ['Roadbike', 'Superbike'].includes(e.category ?? ''), columns: CORGO_COLUMNS, sort: byMoto }),
+                { h3: 'Compact groundcars' },
+                itemBlock('vehicles', { filter: (e) => e.sources[0].book === 'corgo77' && e.category === 'Compact Groundcar', columns: CORGO_COLUMNS, sort: byMoto }),
+                { h3: 'High performance groundcars' },
+                itemBlock('vehicles', { filter: (e) => e.sources[0].book === 'corgo77' && e.category === 'High Performance Groundcar', columns: CORGO_COLUMNS, sort: byMoto }),
+                { h3: 'Super groundcars' },
+                itemBlock('vehicles', { filter: (e) => e.sources[0].book === 'corgo77' && e.category === 'Super Groundcar', columns: CORGO_COLUMNS, sort: byMoto }),
+                { h3: 'Sea' },
+                itemBlock('vehicles', { filter: (e) => e.sources[0].book === 'corgo77' && e.medium === 'Sea', columns: CORGO_COLUMNS, sort: byMoto }),
+                { h3: 'Air' },
+                itemBlock('vehicles', { filter: (e) => e.sources[0].book === 'corgo77' && e.medium === 'Air', columns: CORGO_COLUMNS, sort: byMoto }),
+            ],
+            source: "Corgo's 77 Collection V3",
+        },
+        {
             id: 'npc-vehicles',
             title: 'Other vehicles in the books (no price)',
             blocks: [
@@ -140,7 +162,7 @@ export const vehicles: RefContent = {
             title: 'Driving and vehicle combat',
             blocks: [
                 {
-                    p: "The full rules are on [General: Vehicle combat](/reference/general#vehicles) (getting in, starting, Maneuvers, ramming, weak points) and [Nomad: Driving in a fight](/reference/nomad#driving). The short version:",
+                    p: "The full rules are on [General: Vehicle combat](/reference/combat#vehicles) (getting in, starting, Maneuvers, ramming, weak points) and [Nomad: Driving in a fight](/reference/nomad#driving). The short version:",
                 },
                 {
                     table: {
@@ -809,12 +831,12 @@ export const vehicles: RefContent = {
             blocks: [
                 {
                     list: [
-                        '[General: Vehicle combat](/reference/general#vehicles): the full core driving and ramming rules.',
+                        '[General: Vehicle combat](/reference/combat#vehicles): the full core driving and ramming rules.',
                         '[Nomad](/reference/nomad): Moto, the Family Motorpool and every Nomad upgrade\'s effect.',
                         '[Tech](/reference/tech): upgrading, fabricating and repairing vehicles.',
                         '[Netrunner](/reference/netrunner#security): Control Nodes, Demons and the turrets beside the drones.',
                         '[Cyberware](/reference/cyberware): Interface Plugs for hands-free driving, and cyberchairs.',
-                        '[Wounds](/reference/general#wounds): Whiplash and Death Saves.',
+                        '[Wounds](/reference/combat#wounds): Whiplash and Death Saves.',
                         'The compendium: [every vehicle](/compendium/vehicles), [every drone](/compendium/drones) and [every vehicle upgrade](/compendium/vehicle-upgrades), searchable.',
                     ],
                 },

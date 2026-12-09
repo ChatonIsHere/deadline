@@ -656,7 +656,7 @@ export const living: RefContent = {
                         },
                         {
                             title: "Spicing it up",
-                            blocks: [{ p: "Obstacles rising and falling on the rink. Dodging, jumping or ducking one mid-move isn't an Action but needs a Skill Check and may slow you ([other forms of movement](/reference/general#turn), Core p. 169)." }],
+                            blocks: [{ p: "Obstacles rising and falling on the rink. Dodging, jumping or ducking one mid-move isn't an Action but needs a Skill Check and may slow you ([other forms of movement](/reference/combat#turn), Core p. 169)." }],
                         },
                         {
                             title: "Quick version",

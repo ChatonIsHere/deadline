@@ -194,7 +194,7 @@ export const lawman: RefContent = {
                     },
                 },
                 {
-                    p: 'Vehicles make cover until their SDP runs out. See [Vehicles](/reference/general#vehicles).',
+                    p: 'Vehicles make cover until their SDP runs out. See [Vehicles](/reference/combat#vehicles).',
                     muted: true,
                 },
             ],
@@ -314,10 +314,10 @@ export const lawman: RefContent = {
             blocks: [
                 {
                     list: [
-                        "[Your turn](/reference/general#turn): calling backup takes your Action, so that turn you still get your Move. Use it to reach cover.",
-                        '[Ranged combat](/reference/general#ranged) and [Autofire](/reference/general#autofire): how the backup\'s rifles hit, and how you\'re hit while you wait.',
-                        '[Explosives](/reference/general#explosives): the Marshal\'s grenade launcher and C-SWAT\'s rockets hit a 10 × 10 m area. Mind the Crew.',
-                        "[Armour](/reference/general#armor) and [Wounds](/reference/general#wounds): backup's BODY is listed for things like Death Saves.",
+                        "[Your turn](/reference/combat#turn): calling backup takes your Action, so that turn you still get your Move. Use it to reach cover.",
+                        '[Ranged combat](/reference/combat#ranged) and [Autofire](/reference/combat#autofire): how the backup\'s rifles hit, and how you\'re hit while you wait.',
+                        '[Explosives](/reference/combat#explosives): the Marshal\'s grenade launcher and C-SWAT\'s rockets hit a 10 × 10 m area. Mind the Crew.',
+                        "[Armour](/reference/combat#armor) and [Wounds](/reference/combat#wounds): backup's BODY is listed for things like Death Saves.",
                         '[Skills](/reference/general#skills) and [Social](/reference/general#social): Criminology, Interrogation, Perception and the rest of the day job.',
                         '{pill|IR5} With the optional [maintenance rules](/reference/general#maintenance), your Lifestyle counts one level higher for maintaining weapons and armour.',
                     ],

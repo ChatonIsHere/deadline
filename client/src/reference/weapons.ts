@@ -60,7 +60,7 @@ export const weapons: RefContent = {
             title: "Ranged weapons",
             blocks: [
                 {
-                    p: "How to shoot: [Ranged combat](/reference/general#ranged), [Autofire](/reference/general#autofire), [Explosives](/reference/general#explosives). Weapon Skills are linked to REF. Range DVs: [Range tables](#ranges). Every item on this page links to its compendium entry; the full lists: [every weapon in the compendium](/compendium/weapons), [ammunition](/compendium/ammo), [attachments](/compendium/attachments), [armour & shields](/compendium/armor).",
+                    p: "How to shoot: [Ranged combat](/reference/combat#ranged), [Autofire](/reference/combat#autofire), [Explosives](/reference/combat#explosives). Weapon Skills are linked to REF. Range DVs: [Range tables](#ranges). Every item on this page links to its compendium entry; the full lists: [every weapon in the compendium](/compendium/weapons), [ammunition](/compendium/ammo), [attachments](/compendium/attachments), [armour & shields](/compendium/armor).",
                 },
                 weaponBlock({ filter: (e) => GENERIC.has(e.id), columns: ['DMG', 'ROF', 'Mag', 'Hands', 'Conceal', 'Skill'] }, [AMMO]),
                 {
@@ -106,7 +106,7 @@ export const weapons: RefContent = {
             id: "melee",
             title: "Melee weapons",
             blocks: [
-                { p: "Rules: [Melee combat](/reference/general#melee). `DEX + Melee Weapon + 1d10`; melee ignores half the target's SP. Hands depend on the actual weapon, not its class." },
+                { p: "Rules: [Melee combat](/reference/combat#melee). `DEX + Melee Weapon + 1d10`; melee ignores half the target's SP. Hands depend on the actual weapon, not its class." },
                 weaponBlock({ filter: (e) => GENERIC_MELEE.has(e.id), columns: ['DMG', 'ROF', 'Hands', 'Conceal'] }, []),
                 { p: "Something not on the list? The GM picks the nearest class (the book's own call: a bronze khopesh is Heavy). Named blades: [Named melee weapons](#named-melee).", muted: true },
             ],
@@ -226,7 +226,7 @@ export const weapons: RefContent = {
             title: "Power, Smart & Tech {warn|Mission Kit}",
             blocks: [
                 {
-                    p: "In the 2070s every gun is one of three kinds. The Mission Kit's own guns come built that way (marked Power, Smart or Tech in the tables below); any other non-Exotic gun can be converted with a Rebuild ([Attachments](#attachments)). Full combat rules: [Ranged combat](/reference/general#ranged).",
+                    p: "In the 2070s every gun is one of three kinds. The Mission Kit's own guns come built that way (marked Power, Smart or Tech in the tables below); any other non-Exotic gun can be converted with a Rebuild ([Attachments](#attachments)). Full combat rules: [Ranged combat](/reference/combat#ranged).",
                 },
                 {
                     cards: [
@@ -275,7 +275,7 @@ export const weapons: RefContent = {
                         },
                     ],
                 },
-                { p: "Core rules still in play: a Smartgun Link attachment gives +1 but isn't a Smart weapon, and core Smart Ammunition needs Targeting Scope cyberware and rerolls with 10. \"Thin\" cover is the Thin HP column under [Damage, armour & cover](/reference/general#armor).", muted: true },
+                { p: "Core rules still in play: a Smartgun Link attachment gives +1 but isn't a Smart weapon, and core Smart Ammunition needs Targeting Scope cyberware and rerolls with 10. \"Thin\" cover is the Thin HP column under [Damage, armour & cover](/reference/combat#armor).", muted: true },
             ],
             source: "Edgerunners Mission Kit pp. 7–8, 30–31",
         },
@@ -320,7 +320,7 @@ export const weapons: RefContent = {
             title: "Grenades & explosives",
             blocks: [
                 {
-                    p: "Grenades are ammunition (bought one at a time): thrown with `DEX + Athletics + 1d10` up to 25 m, or launched. Blast area, misses and dodging: [Grenades & explosives](/reference/general#explosives). Setting and defusing charges is Demolitions.",
+                    p: "Grenades are ammunition (bought one at a time): thrown with `DEX + Athletics + 1d10` up to 25 m, or launched. Blast area, misses and dodging: [Grenades & explosives](/reference/combat#explosives). Setting and defusing charges is Demolitions.",
                 },
                 { h3: "Grenades" },
                 itemBlock('ammo', { filter: (e) => e.category === 'Grenade', columns: [] }),
@@ -484,7 +484,7 @@ export const weapons: RefContent = {
             id: "ranges",
             title: "Range tables",
             blocks: [
-                { p: "The core single-shot and Autofire DV tables are on [Ranged combat](/reference/general#ranged) and [Autofire](/reference/general#autofire). Solo of Fortune expands them; the core rows are unchanged." },
+                { p: "The core single-shot and Autofire DV tables are on [Ranged combat](/reference/combat#ranged) and [Autofire](/reference/combat#autofire). Solo of Fortune expands them; the core rows are unchanged." },
                 { h3: "Expanded single shot DVs {pill|IR5 SoF} {warn|Check with GM}" },
                 {
                     table: {
@@ -553,7 +553,7 @@ export const weapons: RefContent = {
             title: "Armour & shields",
             blocks: [
                 {
-                    p: "Rules: [Damage, armour & cover](/reference/general#armor). Bought separately for **body** and **head** (prices are per location unless noted). Only your best SP in a location counts, everything there ablates together, and you take the single worst Armor Penalty you're wearing (MOVE can hit 0). Repairs use Basic Tech and cost time, not parts (FAQ).",
+                    p: "Rules: [Damage, armour & cover](/reference/combat#armor). Bought separately for **body** and **head** (prices are per location unless noted). Only your best SP in a location counts, everything there ablates together, and you take the single worst Armor Penalty you're wearing (MOVE can hit 0). Repairs use Basic Tech and cost time, not parts (FAQ).",
                 },
                 itemBlock('armor', { filter: (e) => e.category !== 'Shield' && e.category !== 'ACPA' && e.category !== 'Armor upgrade', columns: ['SP', 'Penalty', 'Worn'] }),
                 {
@@ -571,7 +571,7 @@ export const weapons: RefContent = {
                 },
                 { h3: "Shields" },
                 {
-                    p: "Equipping or dropping one is an Action and it fills that hand. While it has HP you're in cover; against an attacker you can see, interpose it instead of dodging and it takes the whole hit. At 0 HP it's useless until repaired. Full rules: [Shields](/reference/general#armor).",
+                    p: "Equipping or dropping one is an Action and it fills that hand. While it has HP you're in cover; against an attacker you can see, interpose it instead of dodging and it takes the whole hit. At 0 HP it's useless until repaired. Full rules: [Shields](/reference/combat#armor).",
                 },
                 itemBlock('armor', { filter: (e) => e.category === 'Shield', columns: ['HP'] }),
                 { p: "Implanted armour (Subdermal Armor, Skin Weave, Dragoon Plating, Cyberskull) is on [Cyberware](/reference/cyberware). Black Chrome's MechaMan Smart Glove (a Subdermal Grip and an option slot, no SP) and its plain fashion are on [Gear](/reference/gear#fashion); so is the [Húsafell Hydraulic Underjack](/compendium/gear/husafell-hydraulic-underjack) (BODY +2, no SP).", muted: true },

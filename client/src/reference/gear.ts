@@ -357,10 +357,10 @@ export const gear: RefContent = {
         },
         {
             id: "drinks",
-            title: "Drinks and getting drunk {pill|VA-11}",
-            source: "Mixing Drinks, Changing Lives (VA-11 HALL-A) pp. 15–18; Core Rulebook p. 130",
+            title: "Drinks and getting drunk",
+            source: "Mixing Drinks, Changing Lives (VA-11 HALL-A) pp. 15–18; Core Rulebook p. 130; Black Chrome; Everyday Items; Interface RED vol. 4; Tales of the RED: Street Stories; Night City 2045; Data Pack",
             blocks: [
-                { p: "Drinks mixed by a [Drink Master 5000](/compendium/gear/the-drink-master-5000) from five chemicals: Adelhyde (sweet), Powdered Delta (sour), Bronson Extract (bitter), Flanergide (spicy) and Karmotrine (the alcohol). A bartender programs it; a canister of one chemical is 100eb (Premium), about 100 units. Bar drinks and Night City's signature drinks: [Living](/reference/living#services) and [the compendium](/compendium/drugs?cat=Drink)." },
+                { p: "Drinks mixed by a [Drink Master 5000](/compendium/gear/the-drink-master-5000) from five chemicals: Adelhyde (sweet), Powdered Delta (sour), Bronson Extract (bitter), Flanergide (spicy) and Karmotrine (the alcohol). A bartender programs it; a canister of one chemical is 100eb (Premium), about 100 units. Bar prices by kind of place: [Living](/reference/living#services)." },
                 {
                     cards: [
                         {
@@ -376,7 +376,11 @@ export const gear: RefContent = {
                         },
                     ],
                 },
+                { h3: "Drink Master 5000 drinks {pill|VA-11}" },
                 itemBlock('drugs', { filter: (e) => firstBook(e) === 'mixing-drinks', columns: ['Effect'] }),
+                { h3: "Bar and signature drinks" },
+                { p: "Everything else poured in Night City, from Core's bar drinks to the house specials of Night City 2045's and the Data Pack's venues. Where to drink: [Districts & places](/reference/districts).", muted: true },
+                itemBlock('drugs', { filter: (e) => e.category === 'Drink' && firstBook(e) !== 'mixing-drinks', columns: ['Effect'] }),
             ],
         },
         {
@@ -572,7 +576,7 @@ export const gear: RefContent = {
                             ["3", "High Level Radiation for 1d10 Rounds. A Radiation Suit negates it."],
                             ["4", "Floor gives way: 30 m fall, 6d6 (armour applies), unless you have a Grapple Hand or Gun or catch the edge."],
                             ["5", "Toxic gas for 1 Round, as a Vial of Biotoxin. A breathing mask or air supply negates it."],
-                            ["6", "Live wire: electrocuted for 1 Round. See [Hazards](/reference/general#hazards)."],
+                            ["6", "Live wire: electrocuted for 1 Round. See [Hazards](/reference/combat#hazards)."],
                         ],
                         num: [0],
                     },

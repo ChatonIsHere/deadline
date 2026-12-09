@@ -222,7 +222,7 @@ export const npcs: RefContent = {
                             tone: 'note',
                             blocks: [
                                 {
-                                    p: "Their rides: [Vehicles: Other vehicles in the books](/reference/vehicles#npc-vehicles). Drones: [Vehicles: Drones](/reference/vehicles#drones). Demons and NET defences: [Netrunner: Physical security](/reference/netrunner#security) and [every Demon](/compendium/programs). Obstacles run as NPCs: [General: Other ways to get hurt](/reference/general#hazards).",
+                                    p: "Their rides: [Vehicles: Other vehicles in the books](/reference/vehicles#npc-vehicles). Drones: [Vehicles: Drones](/reference/vehicles#drones). Demons and NET defences: [Netrunner: Physical security](/reference/netrunner#security) and [every Demon](/compendium/programs). Obstacles run as NPCs: [General: Other ways to get hurt](/reference/combat#hazards).",
                                 },
                             ],
                         },
@@ -353,7 +353,7 @@ export const npcs: RefContent = {
             title: 'Trauma Team',
             blocks: [
                 {
-                    p: "Coverage, prices and calling them: [General: Trauma Team](/reference/general#healing). The 2070s company, Trauma Team International: [Night City: Corporations now](/reference/night-city#corps-now).",
+                    p: "Coverage, prices and calling them: [General: Trauma Team](/reference/combat#healing). The 2070s company, Trauma Team International: [Night City: Corporations now](/reference/night-city#corps-now).",
                 },
                 {
                     list: [
@@ -387,12 +387,14 @@ export const npcs: RefContent = {
                     p: "The six Fixers who run Black Chrome's Night Markets: public figures crews deal with, not villains. Where and when each market runs, and its house rules: [Fixer: The markets](/reference/fixer#markets); how a Night Market works: [Fixer: Night Markets](/reference/fixer#nightmarket). *TUp* in their gear = improved by a Tech's Maker.",
                 },
                 block(ALL.filter(fromBook('bc')), { columns: ['Role', 'HP', 'SP', 'REF', 'Weapons', 'Notes'], hide: ['Night Market', 'BC'] }),
+                { h3: 'More Fixers' },
+                block(rest('Fixer').sort(byLevel), { columns: ['Level', 'HP', 'SP', 'REF', 'Weapons'] }),
                 {
-                    p: 'More Fixers with stat blocks: [the Minimallism Fixer](/compendium/npcs/minimallism-fixer-nc2045) {pill|NC2045}; where the market Fixers hang out: [Districts & places](/reference/districts).',
+                    p: 'Also the [Minimallism Fixer](/compendium/npcs/minimallism-fixer-nc2045) {pill|NC2045}; where the market Fixers hang out: [Districts & places](/reference/districts).',
                     muted: true,
                 },
             ],
-            source: 'Black Chrome pp. 133–153 (v1.5)',
+            source: 'Black Chrome pp. 133–153 (v1.5); Tales of the RED: Street Stories; Seeing Double DLC',
         },
         {
             id: 'gangers',
@@ -463,8 +465,10 @@ export const npcs: RefContent = {
                     muted: true,
                 },
                 block(ALL.filter(fromBook('single-shot')), { columns: ['Role', 'HP', 'SP', 'REF', 'Weapons'], hide: ['Pregen', 'Single Shot'] }),
+                { h3: 'Fast and Furriest pregens {pill|Fast and Furriest}' },
+                block(ALL.filter((e) => fromBook('fast-furriest')(e) && e.category === 'Pregen'), { columns: ['Role', 'HP', 'SP', 'REF', 'Weapons'], hide: ['Fast and Furriest', 'Crossover'] }),
             ],
-            source: 'Single Shot Pack p. 2; Interface RED vol. 1 pp. 9–31; Tales of the RED: Hope Reborn; So You Missed Gen Con DLC',
+            source: 'Single Shot Pack p. 2; Fast and Furriest DLC; Interface RED vol. 1 pp. 9–31; Tales of the RED: Hope Reborn; So You Missed Gen Con DLC',
         },
         {
             id: 'dgd',
@@ -519,6 +523,9 @@ export const npcs: RefContent = {
                 block(ALL.filter((e) => isElflines(e) && !tagged(e, 'Miasmelf')), { columns: ['HP', 'SP', 'REF', 'Weapons'], hide: ['Elflines'] }),
                 { h3: 'The Miasmelves {pill|Magic Returns}' },
                 block(ALL.filter((e) => isElflines(e) && tagged(e, 'Miasmelf')), { columns: ['Level', 'HP', 'SP', 'REF', 'Weapons'], hide: ['Elflines', 'Miasmelf'] }),
+                { h3: 'Rank 0 player pregens {pill|Elflines}' },
+                { p: "Ready-made characters for players logging in, one per class. Playing the game, classes and magic: [Gear: Elflines Online](/reference/gear#elflines).", muted: true },
+                block(ALL.filter((e) => e.category === 'Pregen' && tagged(e, 'Elflines Online')), { columns: ['HP', 'SP', 'REF', 'Weapons'], hide: ['Elflines Online', 'Rank 0'] }),
             ],
             source: 'Interface RED vol. 2 (Elflines Online); Elflines Online: Magic Returns DLC',
         },
@@ -548,6 +555,7 @@ export const npcs: RefContent = {
                         ],
                     },
                 },
+                { p: "Hope Reborn's, as compendium entries: [Electrical Flooring Trap](/compendium/drones/electrical-flooring-trap-flooded-room-hr), [Biotoxin Bomb](/compendium/drones/biotoxin-bomb-hr), [Vox & Populi's Mine](/compendium/drones/vox-and-populis-mine-hr), [Electrified Stage](/compendium/drones/electrified-stage-hr) and the [Optional Advanced Automated Turret](/compendium/drones/optional-advanced-automated-turret-hr).", muted: true },
             ],
             source: 'So You Missed Gen Con DLC pp. 10–13, 20–22; Seeing Double DLC p. 9; Con Jobs DLC p. 22; Tales of the RED: Hope Reborn pp. 59, 111, 137, 143, 172',
         },

@@ -6,7 +6,7 @@ import type { RefContent } from './types';
 // Core first; supplements are tagged. Other GMs' house rules (Listen Up, Segotari Power) are marked optional: the campaign hasn't adopted them.
 export const gm: RefContent = {
     eyebrow: "Cyberpunk RED · GM",
-    blurb: "Running the game: advice from the Core Rulebook and the Mission Kit, campaign frames, Beat Charts and how to build a job, NPC levels, Hardened opposition, morale and mass brawls, building and pricing NET Architectures (with six ready-made ones), Elflines Online, Single Player Mode for solo or GM-less play, the Night City Tarot, quick rulings and other table tools. Every rolled table is on [Random tables](/reference/gm-tables).",
+    blurb: "Running the game: advice from the Core Rulebook and the Mission Kit, campaign frames, Beat Charts and how to build a job, NPC levels, Hardened opposition, morale and mass brawls, building and pricing NET Architectures (with six ready-made ones), Elflines Online, Single Player Mode for solo or GM-less play, the Night City Tarot, quick rulings and other table tools. Every rolled table is on Random tables.",
     sections: [
         // ── Running the game ──────────────────────────────────────────────
         {
@@ -1258,7 +1258,7 @@ export const gm: RefContent = {
                         ],
                     },
                 },
-                { p: "The Critical Injury tables: [Wounds](/reference/general#wounds).", muted: true },
+                { p: "The Critical Injury tables: [Wounds](/reference/combat#wounds).", muted: true },
             ],
             source: "Night City Tarot (DLC, October 2021) pp. 2–5",
         },

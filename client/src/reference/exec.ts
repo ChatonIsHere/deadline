@@ -439,8 +439,8 @@ export const exec: RefContent = {
             blocks: [
                 {
                     list: [
-                        "**Trauma Team** arrives in `1d6` Rounds and goes to the top of Initiative. Calling is an Action, unless your card is registered on an Agent with a linked Biomonitor, which calls for you when you drop below your BODY in HP or lose a body part. Cover can be used for one friend instead of yourself, not two. [Healing](/reference/general#healing)",
-                        "**Team Members in a fight** use the normal combat rules, HP and wounds like a PC. [Wounds](/reference/general#wounds)",
+                        "**Trauma Team** arrives in `1d6` Rounds and goes to the top of Initiative. Calling is an Action, unless your card is registered on an Agent with a linked Biomonitor, which calls for you when you drop below your BODY in HP or lose a body part. Cover can be used for one friend instead of yourself, not two. [Healing](/reference/combat#healing)",
+                        "**Team Members in a fight** use the normal combat rules, HP and wounds like a PC. [Wounds](/reference/combat#wounds)",
                         "**Social skills** an Exec leans on: Bureaucracy, Business, Persuasion, Human Perception. [Skills](/reference/general#skills), [Facedown](/reference/general#social)",
                         "{pill|IR5} With the optional [maintenance rules](/reference/general#maintenance), gear your employer assigns the team never needs maintaining.",
                         "{pill|IR5} [Investigations](/reference/general#investigation): Auditing clues use Accounting or Bureaucracy (3d6).",

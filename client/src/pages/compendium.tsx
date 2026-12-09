@@ -1,9 +1,10 @@
-import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useMemo } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Search, X } from 'lucide-react';
 import { DropdownMenu as M } from 'radix-ui';
 import { ALL_ENTRIES, BOOKS, type BookId, CHECK_WITH_GM, checkWithGm, COMPENDIUM_GROUPS, type Column, compendiumUrl, costOf, type Entry, inPlay, KIND_BY_ID, KINDS, type Kind, type KindInfo, type Npc, priceLines, priceText, shown, sourceText } from '@shared/compendium';
 import { useHiddenBooks } from '@/lib/addons';
+import { useFillHeight } from '@/lib/fill-height';
 import { Help, LinkCard, Say } from '@/components/common';
 import { DiceFor, Lines, Text } from '@/components/ref-text';
 import { Button } from '@/components/ui/button';
@@ -32,35 +33,6 @@ const matches = (e: Entry, q: string[]) => q.every((w) => searchText(e).includes
 /** Opening or closing an entry from the table: the page stays where it is (useScrollMemory) */
 const KEEP_SCROLL = { keepScroll: true };
 
-/**
- * A box's height from its top to the bottom of the window, above the prompt bar (desktop) or the
- * channel bar (phones), less a gap: the table and the entry scroll inside it, not the page.
- */
-function useFillHeight<T extends HTMLElement>() {
-    const ref = useRef<T>(null);
-    const [height, setHeight] = useState<number>();
-    useLayoutEffect(() => {
-        const el = ref.current;
-        if (!el) return;
-        const measure = () => {
-            let bottom = window.innerHeight;
-            for (const bar of ['[data-tour="prompt-bar"]', '[data-tour="channels"]']) {
-                const r = document.querySelector(bar)?.getBoundingClientRect();
-                if (r?.height && r.top > window.innerHeight / 2) bottom = Math.min(bottom, r.top);
-            }
-            // Where its top is with nothing scrolled (phones scroll inside the layout's scroller)
-            const scroller = document.querySelector('main')?.parentElement;
-            const top = el.getBoundingClientRect().top + window.scrollY + (scroller?.scrollTop ?? 0);
-            // Less the page's own bottom padding, so the page itself doesn't scroll
-            setHeight(Math.max(280, Math.floor(bottom - top - 24)));
-        };
-        measure();
-        const watch = new ResizeObserver(measure);
-        watch.observe(document.body);
-        return () => watch.disconnect();
-    }, []);
-    return [ref, height] as const;
-}
 
 /** The URL's filters: ?q= words, ?cat= category, ?book= one book, ?all=1 every book, ?sort=label, ?desc=1 */
 function useFilters() {

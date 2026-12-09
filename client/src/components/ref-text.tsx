@@ -1,4 +1,4 @@
-import { createContext, Fragment, type ReactNode, useContext } from 'react';
+import { type ComponentProps, createContext, Fragment, type ReactNode, useContext } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -56,13 +56,9 @@ export const bareTitle = (t: RefText) => t.replace(/\s*\{[^}]*\}/g, '');
  * A link to a section of this page. The layout scrolls to whatever the URL's #hash names, so this
  * only changes the hash (keeping any search), and Back doesn't fill up with section jumps.
  */
-export function JumpLink({ id, className, children }: { id: string; className?: string; children: ReactNode }) {
+export function JumpLink({ id, ...rest }: { id: string } & Omit<ComponentProps<typeof Link>, 'to' | 'replace'>) {
     const { search } = useLocation();
-    return (
-        <Link to={{ search, hash: id }} replace className={className}>
-            {children}
-        </Link>
-    );
+    return <Link to={{ search, hash: id }} replace {...rest} />;
 }
 
 // A price at the start of a line: "1,000eb (Very Expensive)", "50–500eb", kept on one line

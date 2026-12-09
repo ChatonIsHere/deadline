@@ -636,9 +636,9 @@ export const medtech: RefContent = {
             blocks: [
                 {
                     list: [
-                        '[Wound States and Death Saves](/reference/general#wounds)',
-                        '[Healing](/reference/general#healing)',
-                        '[Melee](/reference/general#melee): the Airhypo attack on an unwilling target.',
+                        '[Wound States and Death Saves](/reference/combat#wounds)',
+                        '[Healing](/reference/combat#healing)',
+                        '[Melee](/reference/combat#melee): the Airhypo attack on an unwilling target.',
                         '[Skill checks](/reference/general#skills): DVs, complementary skills, trying again.',
                         '[Tech](/reference/tech#repair): repairing cyberware and medical machinery.',
                         '{pill|IR5} [Maintenance](/reference/general#maintenance): gear from your Role Ability (cryopumps, cryotanks) never needs maintaining.',

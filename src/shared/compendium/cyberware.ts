@@ -314,7 +314,7 @@ const NEURALWARE: Cyberware[] = [
         needs: 'Neural Link',
         cost: 500,
         price: 'Expensive',
-        text: 'You can dodge bullets whatever your REF ([ranged combat](/reference/general#ranged)).',
+        text: 'You can dodge bullets whatever your REF ([ranged combat](/reference/combat#ranged)).',
         sources: [s('bc', '21'), s('ir2', '73'), s('dgd', '146'), s('ir5', '143'), nmi('27')],
     },
     {
