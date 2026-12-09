@@ -641,6 +641,32 @@ interface V {
     notes?: string;
     aka?: string[];
 }
+/** One item of a list, split at its top-level commas */
+function items(list: string): string[] {
+    const out: string[] = [];
+    let depth = 0;
+    let cur = '';
+    for (const ch of list) {
+        if (ch === '(') depth++;
+        if (ch === ')') depth--;
+        if (ch === ',' && depth === 0) {
+            out.push(cur.trim());
+            cur = '';
+        } else cur += ch;
+    }
+    return [...out, cur.trim()].filter(Boolean);
+}
+
+/** What it comes with, for a vehicle's upgrades: a short note kept ("Security Upgrade (Complex)"), a long one left to the entry */
+const fittedOf = (e: V) =>
+    [e.att, e.enh, e.ups]
+        .filter((l): l is string => !!l)
+        .flatMap(items)
+        .map((item) => {
+            const m = /^(.*?) \((.*)\)(.*)$/.exec(item);
+            return m && (m[2].length > 24 || m[2].includes(':')) ? `${m[1]}${m[3]}`.trim() : item;
+        });
+
 const v = (e: V): Vehicle => ({
     kind: 'vehicles',
     id: e.id,
@@ -666,6 +692,7 @@ const v = (e: V): Vehicle => ({
         .join(' '),
     sources: s(e.page),
     ...(e.aka ? { aka: e.aka } : {}),
+    ...(e.ups || e.att || e.enh ? { fitted: fittedOf(e) } : {}),
 });
 
 const AV4 = 'AV-4';

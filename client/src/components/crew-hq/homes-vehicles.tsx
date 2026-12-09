@@ -21,6 +21,9 @@ import { eb } from './record';
 
 const base = (crew: CrewView) => `/api/crews/${crew.id}/hq`;
 
+/** Most upgrades a vehicle lists (vehicleInput) */
+const MAX_UPGRADES = 20;
+
 /** What the Garage's car always is, whichever model */
 const GARAGE_TYPE = 'Compact Groundcar';
 const placeOf = (key: string) => LIVING.find((l) => l.key === key)!;
@@ -269,7 +272,7 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
         <form onSubmit={submit} className="cut-frame space-y-2 p-3 [--cut:8px] [--frame:var(--color-primary)]">
             <div className="grid gap-2 sm:grid-cols-3">
                 <div>
-                    <Label htmlFor="vehicle-name" help="the make and model: one from the books fills in its type and stats, which can still be changed. a name of your own is fine.">
+                    <Label htmlFor="vehicle-name" help="the make and model: one from the books fills in its type, stats and the upgrades it comes with, which can still be changed. a name of your own is fine.">
                         Model
                     </Label>
                     <Combobox
@@ -279,7 +282,18 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
                             const book = vehicleStats(name);
                             set(
                                 book
-                                    ? { name, category: vehicle?.garage ? GARAGE_TYPE : book.category || form.category, type: book.type, sdp: book.sdp, sp: book.sp, seats: book.seats, combatSpeed: book.combatSpeed, topSpeed: book.topSpeed }
+                                    ? {
+                                          name,
+                                          category: vehicle?.garage ? GARAGE_TYPE : book.category || form.category,
+                                          type: book.type,
+                                          sdp: book.sdp,
+                                          sp: book.sp,
+                                          seats: book.seats,
+                                          combatSpeed: book.combatSpeed,
+                                          topSpeed: book.topSpeed,
+                                          // What it comes with, joining any already fitted
+                                          upgrades: [...form.upgrades, ...book.upgrades.filter((u) => !form.upgrades.includes(u))].slice(0, MAX_UPGRADES),
+                                      }
                                     : { name },
                             );
                         }}
@@ -340,7 +354,7 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
                     <div className="flex-1">
                         <Combobox id="vehicle-upgrade" value={adding} onChange={setAdding} suggestions={upgrades} maxLength={80} placeholder="e.g. Bulletproof Glass" />
                     </div>
-                    <Button type="button" variant="outline" size="sm" disabled={!adding.trim() || form.upgrades.length >= 20} onClick={addUpgrade}>
+                    <Button type="button" variant="outline" size="sm" disabled={!adding.trim() || form.upgrades.length >= MAX_UPGRADES} onClick={addUpgrade}>
                         Fit
                     </Button>
                 </div>

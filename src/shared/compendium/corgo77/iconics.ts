@@ -1190,6 +1190,7 @@ const FIXER = 'A Fixer haggling beside it with someone who believes they own it 
 const VEHICLES: Vehicle[] = [
     car({
         id: 'chevillon-legatus-450-aquila-c77', name: 'Chevillon Legatus 450 Aquila', category: 'Compact Groundcar', medium: 'Land',
+        fitted: ['Armored Chassis (+1 SP)', 'Autopilot Terminal', 'Bulletproof Glass', 'Bulwark Armor', 'Combat Plow (+2d6 ramming)', 'Heavy Chassis (+30 SDP)', 'NOS', 'Onboard Machine Gun ×2 (Armor-Piercing)', 'Reinforced Tires', 'Sealed Environment', 'Smuggling Upgrade'],
         sdp: 100, sp: 16, seats: 4, combatSpeed: 20, topSpeed: '100 mph (161 kph)',
         price: 'Super Luxury',
         text: `${fab(29, '30,000', '6 months')} ${MOTO(8)} Upgrades: Armored Chassis (Tech Upgraded: +1 SP), Bulletproof Glass, Bulwark Armor, Combat Plow (Tech Upgraded: ramming +2d6, so 8d6, 10d6 with NOS), Heavy Chassis (Tech Upgraded: +30 SDP), NOS, two Onboard Machine Guns (Tech Upgraded: every round Armor-Piercing), Reinforced Tires, Sealed Environment, Smuggling Upgrade. A dumb autopilot drives it at Drive Land Vehicle base **10**, on basic directions only, no maneuvers (Autopilot Terminal). Unmodified, it counts as a huge set of Animals Gang Colors.`,
@@ -1197,6 +1198,7 @@ const VEHICLES: Vehicle[] = [
     }),
     car({
         id: 'mints-yaiba-semimaru-c77', name: "Mint's Yaiba Semimaru", category: 'Super Groundcar', medium: 'Land',
+        fitted: ['Improved Racing Tires', 'Bulletproof Glass', 'Communications Center', 'Deployable Spike Strip ×2', 'Enhanced Interface Plug Integration', 'Improved Engine', 'Light Armored Chassis', 'NOS ×3', 'Reinforced Tires', 'Security Upgrade (Advanced, Hardwired Locks)'],
         sdp: 50, sp: 10, seats: 2, combatSpeed: 70, topSpeed: '350 mph (563 kph)',
         price: 'Super Luxury',
         text: `${noFab('only gifted or taken')} ${MOTO(10)} Enhancement: Improved Racing Tires. Upgrades: Bulletproof Glass, Communications Center, two Deployable Spike Strips, Enhanced Interface Plug Integration (Tech Upgraded: works in a groundcar), Improved Engine, Light Armored Chassis, three NOS, Reinforced Tires, Security Upgrade (Advanced; Tech Upgraded: Hardwired Locks). Takes no Heavy Chassis or Seating Upgrade. ${RACING} Plugged in, a Maneuver takes only your Action, not your Move Action too. Without REF 8+ or active Speedware, **−8** to Drive Land Vehicle in it. A failed Drive Land Vehicle Check missed by 5 or less can be rerolled by its guidance computer at base **14**. With Hot Pursuit, once per chase a DV15 Positioning Check moves it 2 squares up the Chase Grid.`,
@@ -1205,6 +1207,7 @@ const VEHICLES: Vehicle[] = [
     }),
     car({
         id: 'quadra-sport-r-7-sterling-c77', name: 'Quadra Sport R-7 "Sterling" (Mr. Hands\' Car)', category: 'High Performance Groundcar', medium: 'Land',
+        fitted: ['Climate Control', 'Bulletproof Glass', 'NOS', 'Sealed Environment', 'Smuggling Upgrade ×2', 'Stealth Plating'],
         sdp: 50, seats: 4, combatSpeed: 40, topSpeed: '200 mph (322 kph)',
         price: 'Super Luxury',
         text: `${fab(29, '25,000', '5 months')} ${MOTO(7)} No SP printed. Attachment: Climate Control. Upgrades: Bulletproof Glass, NOS, Sealed Environment, two Smuggling Upgrades, Stealth Plating. ${CLIMATE} ${STEALTH_PLATING} Used for an Interrogation or Persuasion Check for information from someone in Dogtown or Pacifica: +2. ${FIXER}`,
@@ -1213,6 +1216,7 @@ const VEHICLES: Vehicle[] = [
     }),
     car({
         id: 'quadra-type-66-bulitt-c77', name: 'Quadra Type-66 "Bulitt" (Dino\'s Car)', category: 'High Performance Groundcar', medium: 'Land',
+        fitted: ['Climate Control', 'Bulletproof Glass', 'CrystalCoat', 'Improved Engine', 'Light Armored Chassis', 'NOS'],
         sdp: 50, sp: 10, seats: 2, combatSpeed: 50, topSpeed: '250 mph (402 kph)',
         price: 'Super Luxury',
         text: `${fab(29, '25,000', '5 months')} ${MOTO(6)} Attachment: Climate Control. Upgrades: Bulletproof Glass, CrystalCoat, Improved Engine, Light Armored Chassis, NOS. ${CLIMATE} Used for an Interrogation or Persuasion Check for information from someone in City Center or Heywood: +2. ${FIXER}`,
@@ -1221,6 +1225,7 @@ const VEHICLES: Vehicle[] = [
     }),
     car({
         id: 'quadra-type-66-cthulhu-c77', name: 'Quadra Type-66 "Cthulhu" (Sampson\'s Car)', category: 'High Performance Groundcar', medium: 'Land',
+        fitted: ['Improved Racing Tires', 'Bulletproof Glass', 'Crash Control System', 'Improved Engine (Turbocharged)', 'Light Armored Chassis (+1 SP)', 'NOS ×2', 'Reinforced Tires', 'Security Upgrade (Simple)'],
         sdp: 50, sp: 11, seats: 2, combatSpeed: 60, topSpeed: '300 mph (482 kph)',
         price: 'Super Luxury',
         text: `${fab(29, '30,000', '6 months')} ${MOTO(7)} Enhancement: Improved Racing Tires. Upgrades: Bulletproof Glass, Crash Control System, Improved Engine (Tech Upgraded: Turbocharged), Light Armored Chassis (Tech Upgraded: +1 SP), two NOS (Tech Upgraded: no Action to fire), Reinforced Tires, Security Upgrade (Simple). ${RACING} Just driving it takes Drive Land Vehicle base **16**; below that, every Turn you drive it costs an Action and a DV15 Drive Land Vehicle Check to keep control.`,
@@ -1229,6 +1234,7 @@ const VEHICLES: Vehicle[] = [
     }),
     car({
         id: 'quadra-type-66-mistral-c77', name: 'Quadra Type-66 "Mistral" (Rogue\'s Car)', category: 'High Performance Groundcar', medium: 'Land',
+        fitted: ['Climate Control', 'Improved Racing Tires', 'Armored Chassis (+1 SP, Stalwart Shell)', 'Bulletproof Glass ×2', 'Combat Plow', 'Communications Center (Scrambled)', 'CrystalCoat', 'Deployable Spike Strip ×2', 'Heavy Chassis', 'Improved Engine (Turbocharged)', 'NOS ×2', 'Security Upgrade (Advanced, Hardwired Locks)', 'Smuggling Upgrade'],
         sdp: 70, sp: 14, seats: 2, combatSpeed: 50, topSpeed: '250 mph (402 kph)',
         price: 'Super Luxury',
         text: `${noFab('only gifted or taken from Rogue Amendiares')} ${MOTO(10)} Attachment: Climate Control. Enhancement: Improved Racing Tires. Upgrades, many Tech Upgraded for a reduced visual footprint: Armored Chassis (+1 SP) with Stalwart Shell, two Bulletproof Glass, Combat Plow, Communications Center (every radio signal Scrambled), CrystalCoat, two Deployable Spike Strips (5d6), Heavy Chassis, Improved Engine (Turbocharged), two NOS, Security Upgrade (Advanced; Hardwired Locks), Smuggling Upgrade (hides two-handed weapons). ${CLIMATE} ${RACING} ${STALWART} Used for an Interrogation or Persuasion Check on someone in Night City who knows whose car it is: +4. Owning it gives +2 Reputation, to a maximum of 8. The holoradio starts on whatever station is playing Samurai.`,
@@ -1237,6 +1243,7 @@ const VEHICLES: Vehicle[] = [
     }),
     car({
         id: 'rayfield-caliburn-mordred-c77', name: 'Rayfield Caliburn "Mordred" (Yorinobu\'s Car)', category: 'Super Groundcar', medium: 'Land',
+        fitted: ['Climate Control', 'Armored Chassis (+1 SP, Stalwart Shell)', 'Autopilot Terminal (Enhanced)', 'Bulletproof Glass ×2', 'Bulwark Armor', 'Combat Plow', 'Communications Center (Self-Driving)', 'CrystalDome', 'NOS ×4', 'Onboard Machine Gun ×2 (Autoloaders, Autofire)', 'Reinforced Tires', 'Sealed Environment', 'Security Upgrade (Advanced, Hardwired Locks)', 'Smuggling Upgrade', 'Stealth Plating'],
         sdp: 50, sp: 16, seats: 2, combatSpeed: 60, topSpeed: '300 mph (483 kph)',
         price: 'Super Luxury',
         text: `${noFab('only gifted or taken (be Saburo\'s son)')} ${MOTO(10)} Attachment: Climate Control. Upgrades: Armored Chassis (Tech Upgraded: +1 SP) with Stalwart Shell, Autopilot Terminal (Enhanced), two Bulletproof Glass, Bulwark Armor, Combat Plow (reduced visual footprint), Communications Center (Self-Driving Vehicle), CrystalDome, four NOS, two Onboard Machine Guns with Autoloaders (Tech Upgraded: Autofire, Machine Gun 5), Reinforced Tires, Sealed Environment, Security Upgrade (Advanced; Hardwired Locks), Smuggling Upgrade, Stealth Plating. ${CLIMATE} ${STALWART} Drives itself at Drive Land Vehicle base **16** on basic directions, with no maneuver but Emergency Stop. ${STEALTH_PLATING} Comes with a Hammered Industries Drinkmaster 3000. Arasaka who recognise it will likely open fire.`,
@@ -1245,6 +1252,7 @@ const VEHICLES: Vehicle[] = [
     }),
     car({
         id: 'thorton-mackinaw-beast-c77', name: 'Thorton Mackinaw "Beast"', category: 'Compact Groundcar', medium: 'Land',
+        fitted: ['Diagnostic Monitor', 'Trailer Hitch', 'Hybrid Racing Tires', 'Armored Chassis (+1 SP)', 'Bulletproof Glass', 'Bulwark Armor', 'Combat Plow', 'Copilot Seat', 'Communications Center', 'Crash Control System', 'Heavy Chassis', 'Improved Engine (Turbocharged)', 'NOS ×2', 'Smuggling Upgrade'],
         sdp: 70, sp: 16, seats: 3, combatSpeed: 30, topSpeed: '150 mph (241 kph)',
         price: 'Super Luxury',
         text: `${fab(29, '30,000', '6 months')} ${MOTO(9)} Attachments: Diagnostic Monitor, Trailer Hitch. Enhancement: Hybrid Racing Tires. Upgrades: Armored Chassis (Tech Upgraded: +1 SP), Bulletproof Glass, Bulwark Armor, Combat Plow, Copilot Seat (front passenger), Communications Center, Crash Control System, Heavy Chassis, Improved Engine (Tech Upgraded: Turbocharged), two NOS, Smuggling Upgrade. +2 to Maneuver Checks on any surface (Hybrid Racing Tires).`,
@@ -1253,6 +1261,7 @@ const VEHICLES: Vehicle[] = [
     }),
     car({
         id: 'thorton-mackinaw-demiurge-c77', name: 'Thorton Mackinaw "Demiurge"', category: 'Compact Groundcar', medium: 'Land',
+        fitted: ['Oversized Offroad Tires', 'Combat Plow', 'Crash Control System', 'Heavy Chassis (Flashbulb Beacon)', 'Improved Engine (Ultra Turbocharged)', 'NOS', 'Reinforced Tires', 'Smuggling Upgrade'],
         sdp: 70, seats: 2, combatSpeed: 35, topSpeed: '175 mph (282 kph)',
         price: 'Super Luxury',
         text: `${fab(29, '30,000', '6 months')} ${MOTO(8)} A monster truck; no SP printed. Enhancement: Oversized Offroad Tires. Upgrades: Combat Plow, Crash Control System, Heavy Chassis (Tech Upgraded: Flashbulb Beacon), Improved Engine (Tech Upgraded: Ultra Turbocharged), NOS, Reinforced Tires, Smuggling Upgrade. Off-road, **+3** to Maneuver Checks. Dodging its ram is at −2, and dodging it doesn't let you end up on top unless you have paired Jump Boosters.`,
@@ -1261,6 +1270,7 @@ const VEHICLES: Vehicle[] = [
     }),
     car({
         id: 'thorton-mackinaw-saguaro-c77', name: 'Thorton Mackinaw "Saguaro"', category: 'Compact Groundcar', medium: 'Land',
+        fitted: ['Diagnostic Monitor', 'Trailer Hitch', 'Improved Offroad Tires', 'Armored Chassis', 'Bulletproof Glass', 'Bulwark Armor', 'Combat Plow', 'Communications Center', 'Crash Control System', 'Heavy Chassis', 'NOS (+10 MOVE when fired)', 'Reinforced Tires', 'Smuggling Upgrade'],
         sdp: 70, sp: 15, seats: 3, combatSpeed: 20, topSpeed: '100 mph (161 kph)',
         price: 'Super Luxury',
         text: `${fab(29, '25,000', '5 months')} ${MOTO(8)} Attachments: Diagnostic Monitor, Trailer Hitch. Enhancement: Improved Offroad Tires. Upgrades: Armored Chassis, Bulletproof Glass, Bulwark Armor, Combat Plow, Communications Center, Crash Control System, Heavy Chassis, NOS (Tech Upgraded: also +10 combat MOVE the Round it fires), Reinforced Tires, Smuggling Upgrade. Off-road, +2 to Maneuver Checks. A Tech with Maker 5+ upgrades it and its Vehicle Upgrades at Expensive DV and time (DV21, 1 week) instead of Very Expensive; materials and fabrication are unchanged.`,

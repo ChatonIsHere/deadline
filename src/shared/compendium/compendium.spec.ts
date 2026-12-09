@@ -67,4 +67,21 @@ describe('compendium', () => {
             assert.deepEqual(others, [], id);
         }
     });
+
+    it("lists a vehicle's built-in upgrades so they fit a crew vehicle's (20 at most, 80 characters each)", () => {
+        const vehicles = ALL_ENTRIES.filter((e) => e.kind === 'vehicles');
+        for (const e of vehicles) {
+            if (e.kind !== 'vehicles' || !e.fitted) continue;
+            assert.ok(e.fitted.length > 0 && e.fitted.length <= 20, e.id);
+            for (const u of e.fitted) assert.ok(u.length > 0 && u.length <= 80, `${e.id}: ${u}`);
+        }
+        // The book's lists, where it prints them, and none where a vehicle comes bare
+        const fitted = (id: string) => {
+            const e = vehicles.find((x) => x.id === id);
+            return e?.kind === 'vehicles' ? e.fitted : undefined;
+        };
+        assert.deepEqual(fitted('americar-family-star-van'), ['Seating Upgrade']);
+        assert.deepEqual(fitted('rayfield-honoree-c77'), ['Autopilot Terminal', 'Bulletproof Glass', 'Improved Engine', 'Sealed Environment', 'Security Upgrade (Complex)']);
+        assert.equal(fitted('compact-groundcar'), undefined);
+    });
 });

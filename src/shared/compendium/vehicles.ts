@@ -145,6 +145,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'the-harriet-100',
+        fitted: ['Smuggling Upgrade'],
         name: 'The Harriet 100',
         category: 'Roadbike',
         medium: 'Land',
@@ -162,6 +163,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'yang-s-wheels-rickshaw',
+        fitted: ['Seating Upgrade (carriage)'],
         name: "Yang's Wheels Rickshaw",
         category: 'Roadbike',
         medium: 'Land',
@@ -179,6 +181,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'the-harvey-merc',
+        fitted: ['Onboard Machine Gun', 'Onboard Rocket Pod'],
         name: 'The Harvey Merc',
         category: 'Roadbike',
         medium: 'Land',
@@ -196,6 +199,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'diego-motors-range-trike',
+        fitted: ['Armored Chassis', 'Heavy Chassis'],
         name: 'Diego Motors Range Trike',
         category: 'Roadbike',
         medium: 'Land',
@@ -214,6 +218,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'zonda-sliver',
+        fitted: ['Communications Center', 'Bulletproof Glass', 'Security Upgrade'],
         name: 'Zonda Sliver',
         category: 'Roadbike',
         medium: 'Land',
@@ -230,6 +235,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'highway-master-artemis',
+        fitted: ['Armored Chassis', 'Bulletproof Glass ×2 (canopy)'],
         name: 'Highway Master Artemis',
         category: 'Roadbike',
         medium: 'Land',
@@ -264,6 +270,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'zonda-parallax-cybercycle',
+        fitted: ['Armored Chassis', 'NOS', 'Enhanced Interface Plug Integration'],
         name: 'Zonda Parallax Cybercycle',
         category: 'Superbike',
         medium: 'Land',
@@ -295,6 +302,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'red-ride',
+        fitted: ['Armored Chassis', 'Enhanced Interface Plug Integration', 'NOS ×2', 'Onboard Flamethrower', 'Onboard Melee Weapon', 'Reinforced Hull/Tires', 'Security Upgrade'],
         name: 'Red Ride',
         category: 'Superbike',
         medium: 'Land',
@@ -397,6 +405,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'americar-family-star-van',
+        fitted: ['Seating Upgrade'],
         name: 'AmeriCar Family Star Van',
         category: 'Compact Groundcar',
         medium: 'Land',
@@ -414,6 +423,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'diego-motors-chupacabra',
+        fitted: ['Heavy Chassis', 'NOS', 'Seating Upgrade'],
         name: 'Diego Motors Chupacabra',
         category: 'Compact Groundcar',
         medium: 'Land',
@@ -431,6 +441,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'the-grundy',
+        fitted: ['Heavy Chassis', 'Armored Chassis', 'Combat Plow'],
         name: 'The Grundy',
         category: 'Compact Groundcar',
         medium: 'Land',
@@ -449,6 +460,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'militech-gorgon-security-van',
+        fitted: ['Armored Chassis', 'Bulletproof Glass', 'Seating Upgrade'],
         name: 'Militech Gorgon Security Van',
         category: 'Compact Groundcar',
         medium: 'Land',
@@ -467,6 +479,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'the-zacatzontli',
+        fitted: ['Heavy Chassis', 'Housing Capacity'],
         name: 'The Zacatzontli',
         category: 'Compact Groundcar',
         medium: 'Land',
@@ -484,6 +497,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'diego-motors-chupacabra-combat-plow',
+        fitted: ['Combat Plow', 'NOS', 'Heavy Chassis', 'Seating Upgrade'],
         name: 'Diego Motors Chupacabra with Combat Plow',
         category: 'Compact Groundcar',
         medium: 'Land',
@@ -500,6 +514,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'tetracorp-america-luxus-15',
+        fitted: ['Armored Chassis', 'Bulletproof Glass ×2', 'Sealed Environment', 'Security Upgrade (no cloak)'],
         name: 'TetraCorp America Luxus 15',
         category: 'Compact Groundcar',
         medium: 'Land',
@@ -518,6 +533,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'tetracorp-badger-corporate-bus',
+        fitted: ['Heavy Chassis', 'Armored Chassis', 'Bulletproof Glass', 'Security Upgrade', 'Seating Upgrade ×4'],
         name: 'TetraCorp Badger Corporate Bus',
         category: 'Compact Groundcar',
         medium: 'Land',
@@ -536,6 +552,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'americar-armadillo',
+        fitted: ['Armored Chassis', 'Bulletproof Glass ×2', 'Heavy Chassis', 'Housing Capacity', 'Reinforced Hull/Tires', 'Seating Upgrade'],
         name: 'AmeriCar Armadillo',
         category: 'Compact Groundcar',
         medium: 'Land',
@@ -554,6 +571,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'kaukaz-volkhov',
+        fitted: ['Heavy Chassis', 'Armored Chassis', 'Vehicle Heavy Weapon Mount (BMG-500)'],
         name: 'Kaukaz Volkhov',
         category: 'Compact Groundcar',
         medium: 'Land',
@@ -572,6 +590,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'new-american-motors-ambunaught-m2',
+        fitted: ['Armored Chassis', 'Bulletproof Glass', 'Heavy Chassis', 'Hover Upgrade', 'Reinforced Hull/Tires', 'Sealed Environment'],
         name: 'New American Motors Ambunaught m2',
         category: 'Compact Groundcar',
         medium: 'Land',
@@ -590,6 +609,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'tetracorp-america-megahauler',
+        fitted: ['Heavy Chassis', 'Armored Chassis', 'Bulletproof Glass ×2', 'Communications Center', 'Combat Plow', 'Housing Capacity', 'Smuggling Upgrade ×3'],
         name: 'TetraCorp America MegaHauler',
         category: 'Compact Groundcar',
         medium: 'Land',
@@ -608,6 +628,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'ncpd-cruiser',
+        fitted: ['Armored Chassis', 'Bulletproof Glass (15 HP)'],
         name: 'NCPD Cruiser',
         category: 'Compact Groundcar',
         medium: 'Land',
@@ -622,6 +643,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'ncpd-patrol-car',
+        fitted: ['Armored Chassis', 'Bulletproof Glass (15 HP)'],
         name: 'NCPD Patrol Car',
         category: 'Compact Groundcar',
         medium: 'Land',
@@ -636,6 +658,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'anvils-ride',
+        fitted: ['NOS'],
         name: "Anvil's Ride",
         category: 'Compact Groundcar',
         medium: 'Land',
@@ -666,6 +689,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'quadra-thunder-x',
+        fitted: ['Armored Chassis', 'Bulletproof Glass', 'NOS'],
         name: 'Quadra Thunder-X',
         category: 'High Performance Groundcar',
         medium: 'Land',
@@ -684,6 +708,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'the-paladin-500',
+        fitted: ['Armored Chassis', 'Onboard Machine Gun ×2', 'NOS ×2'],
         name: 'The Paladin 500',
         category: 'High Performance Groundcar',
         medium: 'Land',
@@ -702,6 +727,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'street-king-combat-vehicle',
+        fitted: ['Heavy Chassis', 'Armored Chassis', 'Bulletproof Glass ×2', 'Seating Upgrade', 'NOS'],
         name: 'Street King Combat Vehicle',
         category: 'High Performance Groundcar',
         medium: 'Land',
@@ -737,6 +763,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'the-sawtooth',
+        fitted: ['Heavy Chassis', 'Armored Chassis', 'Bulletproof Glass', 'NOS', 'Combat Plow', 'Onboard Machine Gun ×3', 'Onboard Melee Weapon (Bonesaw)'],
         name: 'The Sawtooth',
         category: 'Super Groundcar',
         medium: 'Land',
@@ -785,6 +812,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'pickup-truck-with-nos',
+        fitted: ['NOS'],
         name: 'Pickup Truck with NOS',
         category: 'Truck & van',
         medium: 'Land',
@@ -825,6 +853,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'armored-service-van',
+        fitted: ['Armored Chassis', 'Bulletproof Glass (15 HP)'],
         name: 'Armored Service Van',
         category: 'Truck & van',
         medium: 'Land',
@@ -852,6 +881,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'open-top-truck',
+        fitted: ['Seating Upgrade ×2'],
         name: 'Open-Top Truck',
         category: 'Truck & van',
         medium: 'Land',
@@ -879,6 +909,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'supply-truck',
+        fitted: ['Heavy Chassis', 'Smuggling Upgrade (crew-sized)'],
         name: 'Supply Truck',
         category: 'Truck & van',
         medium: 'Land',
@@ -892,6 +923,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'patrol-vehicle',
+        fitted: ['Heavy Chassis', 'Seating Upgrade'],
         name: 'Patrol Vehicle',
         category: 'Truck & van',
         medium: 'Land',
@@ -905,6 +937,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'armored-semi-truck',
+        fitted: ['Armored Chassis', 'Bulletproof Glass (15 HP)', 'Heavy Chassis'],
         name: 'Armored Semi-Truck',
         category: 'Truck & van',
         medium: 'Land',
@@ -966,6 +999,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'hydrosubsidium-bimac',
+        fitted: ['Enhanced Interface Plug Integration', 'NOS', 'Onboard Machine Gun', 'Security Upgrade'],
         name: 'Hydrosubsidium Bimac',
         category: 'Jetski',
         medium: 'Sea',
@@ -1017,6 +1051,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'highland-defense-ullapool-raider',
+        fitted: ['Armored Chassis', 'Onboard Rocket Pod'],
         name: 'Highland Defense Ullapool Raider',
         category: 'Speedboat',
         medium: 'Sea',
@@ -1035,6 +1070,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'thelas-traina-patrol-boat',
+        fitted: ['Armored Chassis', 'Bulletproof Glass', 'Combat Plow', 'Onboard Machine Gun ×2', 'Reinforced Hull/Tires', 'Sealed Environment', 'Seating Upgrade'],
         name: 'Thelas Tráina Patrol Boat',
         category: 'Speedboat',
         medium: 'Sea',
@@ -1053,6 +1089,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'zetatech-moray',
+        fitted: ['Heavy Chassis', 'NOS', 'Onboard Rocket Pod (torpedoes)', 'Submersible Upgrade'],
         name: 'Zetatech Moray',
         category: 'Speedboat',
         medium: 'Sea',
@@ -1117,6 +1154,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'work-submersible',
+        fitted: ['Seating Upgrade ×2'],
         name: 'Work Submersible',
         category: 'Submarine',
         medium: 'Sea',
@@ -1132,6 +1170,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'militech-ssci-garfish-stealth-submarine',
+        fitted: ['Armored Chassis', 'Communications Center', 'Heavy Chassis', 'Security Upgrade', 'Onboard Rocket Pod ×3 (torpedoes)'],
         name: 'Militech SSCI Garfish Stealth Submarine',
         category: 'Submarine',
         medium: 'Sea',
@@ -1197,6 +1236,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'sh-45-patroller',
+        fitted: ['Bulletproof Glass'],
         name: 'SH-45 Patroller',
         category: 'Gyrocopter',
         medium: 'Air',
@@ -1214,6 +1254,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'sh-45-patroller-law',
+        fitted: ['Bulletproof Glass ×2', 'Onboard Machine Gun'],
         name: 'SH-45 Patroller Law',
         category: 'Gyrocopter',
         medium: 'Air',
@@ -1248,6 +1289,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'militech-f-152-autocopter',
+        fitted: ['Onboard Machine Gun'],
         name: 'Militech F-152 Autocopter',
         category: 'Helicopter',
         medium: 'Air',
@@ -1266,6 +1308,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'dayton-tdt-004',
+        fitted: ['Heavy Chassis', 'Seating Upgrade ×2'],
         name: 'Dayton TDT 004',
         category: 'Helicopter',
         medium: 'Air',
@@ -1317,6 +1360,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'zetatech-aerovox',
+        fitted: ['Heavy Chassis'],
         name: 'Zetatech AeroVox',
         category: 'AV-4',
         medium: 'Air',
@@ -1334,6 +1378,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'zetatech-aerocop',
+        fitted: ['Heavy Chassis', 'Armored Chassis', 'Bulletproof Glass ×2', 'Onboard Machine Gun'],
         name: 'Zetatech AeroCop',
         category: 'AV-4',
         medium: 'Air',
@@ -1352,6 +1397,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'zetatech-herakles',
+        fitted: ['Armored Chassis', 'Bulletproof Glass', 'Heavy Chassis', 'Seating Upgrade', 'Onboard Machine Gun', 'Vehicle Heavy Weapon Mount'],
         name: 'Zetatech Herakles',
         category: 'AV-4',
         medium: 'Air',
@@ -1370,6 +1416,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'sovoil-mi-60',
+        fitted: ['Armored Chassis', 'Bulletproof Glass', 'Heavy Chassis', 'NOS', 'Onboard Machine Gun', 'Onboard Rocket Pod', 'Seating Upgrade'],
         name: 'SovOil Mi-60',
         category: 'AV-4',
         medium: 'Air',
@@ -1388,6 +1435,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'armored-service-av-4',
+        fitted: ['Armored Chassis', 'Bulletproof Glass (15 HP)'],
         name: 'Armored Service AV-4',
         category: 'AV-4',
         medium: 'Air',
@@ -1402,6 +1450,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'vmw-aerojeep',
+        fitted: ['AV-4 Engine Upgrade', 'Heavy Chassis', 'Seating Upgrade', 'Vehicle Heavy Weapon Mount (empty)'],
         name: 'VMW Aerojeep',
         category: 'Compact Groundcar',
         medium: 'Air',
@@ -1454,6 +1503,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'dayton-m405-adzep',
+        fitted: ['Communications Center'],
         name: 'Dayton M405 AdZep',
         category: 'Aerozep',
         medium: 'Air',
@@ -1485,6 +1535,7 @@ export const VEHICLES: Vehicle[] = [
     {
         kind: 'vehicles',
         id: 'dayton-sky-queen',
+        fitted: ['Aerozep Selfsealing Gasbag', 'Armored Chassis', 'Bulletproof Glass ×2', 'Communications Center', 'Hangar ×2', 'Heavy Chassis', 'Onboard Rocket Pod ×4', 'Sealed Environment', 'Titanic Hull', 'Vehicle Heavy Weapon Mount ×2 (railguns)'],
         name: 'Dayton Sky Queen',
         category: 'Aerozep',
         medium: 'Air',

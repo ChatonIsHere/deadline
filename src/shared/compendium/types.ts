@@ -135,6 +135,8 @@ export interface Vehicle extends Base {
     topSpeed?: string;
     /** Land, Sea, Air, Drone */
     medium: 'Land' | 'Sea' | 'Air' | 'Space';
+    /** The upgrades, attachments and enhancements it comes with, as the book lists them: "Bulletproof Glass ×2", "Security Upgrade (Complex)" */
+    fitted?: string[];
 }
 
 export interface Drone extends Base {

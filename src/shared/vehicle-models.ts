@@ -22,6 +22,8 @@ export interface VehicleStats {
     combatSpeed: number | null;
     /** Narrative speed: top speed in mph */
     topSpeed: number | null;
+    /** The upgrades it comes with: "Bulletproof Glass ×2" */
+    upgrades: string[];
 }
 
 /** Top speed in mph from the book's "100 mph (161 kph)"; none where it varies ("12, 20 or 30 mph by BODY") */
@@ -39,6 +41,7 @@ const toStats = (v: Vehicle): VehicleStats => ({
     seats: v.seats ?? null,
     combatSpeed: v.combatSpeed ?? null,
     topSpeed: mphOf(v.topSpeed),
+    upgrades: v.fitted ?? [],
 });
 
 const isVehicle = (e: Entry): e is Vehicle => e.kind === 'vehicles';
