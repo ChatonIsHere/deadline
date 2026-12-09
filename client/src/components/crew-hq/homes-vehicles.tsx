@@ -2,7 +2,8 @@ import { HOME_PLACES, installCost, upgradeCost } from '@shared/hq';
 import { LIVING } from '@shared/downtime';
 import { canKeepInventory, canManageCrew } from '@shared/permissions';
 import { type CrewHqView, type CrewVehicleView, type CrewView, vehicleInput } from '@shared/schemas';
-import { MAX_VEHICLE_PHOTOS, narrativeSpeed, VEHICLE_TYPE_NAMES, VEHICLE_TYPES, type VehicleType, vehicleStats } from '@shared/vehicles';
+import { VEHICLE_CATEGORIES, vehicleStats } from '@shared/vehicle-models';
+import { MAX_VEHICLE_PHOTOS, narrativeSpeed, VEHICLE_TYPE_NAMES, VEHICLE_TYPES, type VehicleType } from '@shared/vehicles';
 import { Pencil, X } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { ArtField, ArtGallery } from '@/components/art';
@@ -19,6 +20,9 @@ import { cn, firstIssue } from '@/lib/utils';
 import { eb } from './record';
 
 const base = (crew: CrewView) => `/api/crews/${crew.id}/hq`;
+
+/** What the Garage's car always is, whichever model */
+const GARAGE_TYPE = 'Compact Groundcar';
 const placeOf = (key: string) => LIVING.find((l) => l.key === key)!;
 
 /**
@@ -127,7 +131,7 @@ export function Vehicles({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     return (
         <Card className="space-y-3">
             <CardTitle
-                help="vehicles the crew keeps. the Garage comes with a Compact Groundcar, which goes with the Garage."
+                help="vehicles the crew keeps. the Garage comes with a Compact Groundcar, which goes with the Garage: say which model it is under Edit."
                 actions={
                     <span className="flex items-center gap-3">
                         {hq.parking !== null && (
@@ -146,10 +150,10 @@ export function Vehicles({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                 Vehicles
             </CardTitle>
             {!hq.vehicles.length && <Say>no vehicles.</Say>}
-            <ul className="grid gap-4 md:grid-cols-2">
+            <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {hq.vehicles.map((v) =>
                     editing === v.id ? (
-                        <li key={v.id} className="md:col-span-2">
+                        <li key={v.id} className="md:col-span-2 xl:col-span-3">
                             <VehicleForm crew={crew} vehicle={v} onDone={() => setEditing(null)} />
                         </li>
                     ) : (
@@ -159,8 +163,7 @@ export function Vehicles({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                                 <div className="min-w-0 flex-1">
                                     <p className="font-display text-primary">{v.nickname || v.name}</p>
                                     <p className="text-xs text-muted-foreground">
-                                        {v.nickname && `${v.name} · `}
-                                        {v.garage ? "the Garage's" : `added by ${v.by ?? 'someone'}`}
+                                        {[v.nickname && v.name, v.category !== v.name && v.category, v.garage ? "the Garage's" : `added by ${v.by ?? 'someone'}`].filter(Boolean).join(' · ')}
                                     </p>
                                 </div>
                                 {keep && (
@@ -223,6 +226,7 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
     const catalog = useItemCatalog();
     const [form, setForm] = useState({
         name: vehicle?.name ?? '',
+        category: vehicle?.garage ? GARAGE_TYPE : (vehicle?.category ?? ''),
         nickname: vehicle?.nickname ?? '',
         upgrades: vehicle?.upgrades ?? [],
         note: vehicle?.note ?? '',
@@ -235,7 +239,14 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
     });
     const [error, setError] = useState('');
     const set = (patch: Partial<typeof form>) => setForm({ ...form, ...patch });
-    const models = useMemo(() => (catalog?.items ?? []).filter((i) => i.kind === 'vehicle').map((i) => ({ value: i.name, hint: itemFacts(i) })), [catalog]);
+    // The Garage's car is a Compact Groundcar: its models first, then the rest; a typed name is fine too
+    const models = useMemo(() => {
+        const all = (catalog?.items ?? []).filter((i) => i.kind === 'vehicle');
+        const fits = (name: string) => vehicleStats(name)?.category === GARAGE_TYPE;
+        const ordered = vehicle?.garage ? [...all.filter((i) => fits(i.name)), ...all.filter((i) => !fits(i.name))] : all;
+        return ordered.map((i) => ({ value: i.name, hint: [vehicleStats(i.name)?.category, itemFacts(i)].filter(Boolean).join(' · ') }));
+    }, [catalog, vehicle?.garage]);
+    const categories = useMemo(() => VEHICLE_CATEGORIES.map((c) => ({ value: c })), []);
     const upgrades = useMemo(() => (catalog?.items ?? []).filter((i) => i.kind === 'upgrade' && (!i.entry || i.entry.kind === 'vehicle-upgrades')).map((i) => ({ value: i.name, hint: itemFacts(i) })), [catalog]);
     const [adding, setAdding] = useState('');
     const addUpgrade = () => {
@@ -252,24 +263,35 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
     };
     return (
         <form onSubmit={submit} className="cut-frame space-y-2 p-3 [--cut:8px] [--frame:var(--color-primary)]">
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-2 sm:grid-cols-3">
                 <div>
-                    <Label htmlFor="vehicle-name">Model</Label>
+                    <Label htmlFor="vehicle-name" help="the make and model: one from the books fills in its type and stats, which can still be changed. a name of your own is fine.">
+                        Model
+                    </Label>
+                    <Combobox
+                        id="vehicle-name"
+                        value={form.name}
+                        onChange={(name) => {
+                            const book = vehicleStats(name);
+                            set(
+                                book
+                                    ? { name, category: vehicle?.garage ? GARAGE_TYPE : book.category || form.category, type: book.type, sdp: book.sdp, sp: book.sp, combatSpeed: book.combatSpeed, topSpeed: book.topSpeed }
+                                    : { name },
+                            );
+                        }}
+                        suggestions={models}
+                        maxLength={80}
+                        placeholder={vehicle?.garage ? 'e.g. AmeriCar EconoCompact' : 'e.g. Yamaha Kawasaki Roadbike'}
+                    />
+                </div>
+                <div>
+                    <Label htmlFor="vehicle-category" help={vehicle?.garage ? "the Garage's car is a Compact Groundcar, whichever model it is." : 'what kind of vehicle: Compact Groundcar, Superbike, AV-4...'}>
+                        Type
+                    </Label>
                     {vehicle?.garage ? (
-                        <Input id="vehicle-name" value={form.name} disabled />
+                        <Input id="vehicle-category" value={GARAGE_TYPE} disabled />
                     ) : (
-                        // A book model fills in its stats, which can still be changed
-                        <Combobox
-                            id="vehicle-name"
-                            value={form.name}
-                            onChange={(name) => {
-                                const book = vehicleStats(name);
-                                set(book ? { name, type: book.type, sdp: book.sdp, sp: book.sp, combatSpeed: book.combatSpeed, topSpeed: book.topSpeed } : { name });
-                            }}
-                            suggestions={models}
-                            maxLength={80}
-                            placeholder="e.g. Roadbike"
-                        />
+                        <Combobox id="vehicle-category" value={form.category} onChange={(category) => set({ category })} suggestions={categories} maxLength={60} placeholder="e.g. Compact Groundcar" />
                     )}
                 </div>
                 <div>
@@ -279,7 +301,7 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                 <div>
-                    <Label htmlFor="vehicle-type">Type</Label>
+                    <Label htmlFor="vehicle-type">Medium</Label>
                     <Select id="vehicle-type" value={form.type} onChange={(type) => set({ type: type as VehicleType })} options={VEHICLE_TYPES.map((t) => ({ value: t, label: VEHICLE_TYPE_NAMES[t] }))} />
                 </div>
                 <NumberField id="vehicle-sdp" label="SDP" value={form.sdp} onChange={(sdp) => set({ sdp })} max={1000} />

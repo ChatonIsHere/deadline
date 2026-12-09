@@ -1103,7 +1103,10 @@ export interface CrewHomeView {
 
 export interface CrewVehicleView {
     id: string;
+    /** The model */
     name: string;
+    /** Its type: "Compact Groundcar"; empty where nobody's said and the model isn't a book one */
+    category: string;
     nickname: string;
     upgrades: string[];
     note: string;
@@ -1187,6 +1190,8 @@ export const homeInput = z.object({ living: z.enum(LIVING.filter((l) => l.price 
 
 export const vehicleInput = z.object({
     name: text(80),
+    /** Its type: "Compact Groundcar", "Superbike" (the Garage's stays a Compact Groundcar) */
+    category: z.string().trim().max(60).default(''),
     nickname: z.string().trim().max(60).default(''),
     upgrades: z.array(text(80)).max(20).default([]),
     note: z.string().trim().max(500).default(''),

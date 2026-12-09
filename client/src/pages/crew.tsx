@@ -55,8 +55,8 @@ export function Crew() {
     });
     // Only the crew's players (and admins) have the other pages
     if (tabParam && !inside) return <Navigate to={`/crews/${crew.slug}`} replace />;
-    // The HQ's page was /hq
-    if (tabParam === 'hq') return <Navigate to={hqUrl(crew)} replace />;
+    // The HQ's page was /hq; Living's accommodation is on the HQ's page now, its vehicles in Inventory
+    if (tabParam === 'hq' || tabParam === 'living') return <Navigate to={hqUrl(crew)} replace />;
     const known = HQ_TABS.includes(tabParam ?? '') || extraTabs.some((t) => t.path === tabParam);
     // Members, unless the address names a tab; an Improvement's tab only once the HQ shows the crew has it
     const tab = !tabParam ? 'members' : tabParam === 'headquarters' ? 'overview' : tabParam === 'bank' || tabParam === 'membership' || !hq || known ? tabParam : 'members';
@@ -64,7 +64,7 @@ export function Crew() {
     // Beside the record sheet for the crew, stacked; in the side column for everyone else
     const ipCard = (
         <Live value={[crew.hqIp, crew.hqLog.length]}>
-            <HqCard crew={crew} url={url} canSpend={canManage} canAdd={me.isAdmin} stacked />
+            <HqCard crew={crew} url={url} canSpend={canManage} canAdd={me.isAdmin} />
         </Live>
     );
     const at = (t: string) => hqUrl(crew, t === 'overview' ? undefined : t);
@@ -80,7 +80,6 @@ export function Crew() {
                 ...(hq
                     ? [
                           { to: at('improvements'), label: 'Improvements', extra: hq.improvements.length, active: tab === 'improvements' },
-                          { to: at('living'), label: 'Living', active: tab === 'living' },
                           { to: at('inventory'), label: 'Inventory', active: tab === 'inventory' },
                           ...extraTabs.map((t) => ({ to: at(t.path), label: t.label, extra: t.key === 'lockup' ? hq.prisoners.length : undefined, active: tab === t.path })),
                           { to: at('net'), label: 'NET', active: tab === 'net' },
@@ -126,7 +125,10 @@ export function Crew() {
             ) : tab === 'overview' ? (
                 <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                     <HqRecord crew={crew} hq={hq} />
-                    {ipCard}
+                    <div className="space-y-5">
+                        {ipCard}
+                        <Homes crew={crew} hq={hq} />
+                    </div>
                 </div>
             ) : tab === 'bank' ? (
                 // Laid out like a runner's bank page: accounts, history and the money card, about 1 : 3 : 1
@@ -140,13 +142,12 @@ export function Crew() {
                 </div>
             ) : tab === 'improvements' ? (
                 <Improvements crew={crew} hq={hq} />
-            ) : tab === 'living' ? (
-                <div className="grid items-start gap-5 lg:grid-cols-2">
-                    <Homes crew={crew} hq={hq} />
+            ) : tab === 'inventory' ? (
+                // The crew's gear, then its vehicles, a row each
+                <div className="space-y-5">
+                    <CrewInventory crew={crew} />
                     <Vehicles crew={crew} hq={hq} />
                 </div>
-            ) : tab === 'inventory' ? (
-                <CrewInventory crew={crew} />
             ) : tab === 'net' ? (
                 <NetList crew={crew} hq={hq} />
             ) : (
@@ -362,9 +363,9 @@ export function OldCrewTab() {
 }
 
 /** The HQ tabs that are always there for the crew, by their place in the address. */
-const HQ_TABS = ['improvements', 'living', 'inventory', 'net'];
+const HQ_TABS = ['improvements', 'inventory', 'net'];
 /** What each HQ page is, under the tabs */
-const HQ_LABELS: Record<string, string> = { overview: 'HEADQUARTERS', bank: 'BANKING', membership: 'MEMBERSHIP', improvements: 'IMPROVEMENTS', living: 'LIVING AND VEHICLES', inventory: 'INVENTORY', net: 'NET' };
+const HQ_LABELS: Record<string, string> = { overview: 'HEADQUARTERS', bank: 'BANKING', membership: 'MEMBERSHIP', improvements: 'IMPROVEMENTS', inventory: 'INVENTORY AND VEHICLES', net: 'NET' };
 
 /** Invites by DM. Says so when the player's DMs are closed: they'll find it on their Me page. */
 function useInvite(url: string) {

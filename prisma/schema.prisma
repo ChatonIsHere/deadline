@@ -588,8 +588,10 @@ model CrewHome {
 model CrewVehicle {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   crewId      String   @map("crew_id") @db.Uuid
-  /// The model ("Compact Groundcar")
+  /// The model ("AmeriCar EconoCompact", or one of Core's own types, "Compact Groundcar")
   name        String
+  /// Its type ("Compact Groundcar", "Superbike"). Empty: the book's, from the model, where it's one
+  category    String   @default("")
   nickname    String   @default("")
   /// Vehicle Upgrades fitted (string[])
   upgrades    Json     @default("[]")

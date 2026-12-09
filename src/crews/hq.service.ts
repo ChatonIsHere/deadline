@@ -46,13 +46,14 @@ import { canKeepInventory, canManageCrew, canSeeInventory, isFounderRank } from 
 import { type BuyInput, type ChatMoneyView, type ChatNoticeView, type CrewAccountPatch, type CrewAccountView, type CrewHqView, type CrewIncomeInput, type CrewMoveInput, type CrewView, type FundInput, type FundWithdrawInput, type HqDetailsInput, type ImprovementInput, MAX_CREW_ACCOUNTS, type Me, type CrewRentShareView, type RentInput, type RentSharesInput, type NoticeTone, type RunnerHqPerks, type VehicleInput } from '../shared/schemas';
 import { DiscountsService } from '../settings/discounts.service';
 import { NIGHT_CITY_TZ } from '../shared/time';
-import { VEHICLE_TYPES, type VehicleType, vehicleStats } from '../shared/vehicles';
+import { vehicleStats } from '../shared/vehicle-models';
+import { VEHICLE_TYPES, type VehicleType } from '../shared/vehicles';
 import { CrewsService, hqRent } from './crews.service';
 import { rentCharged, rentSharesProblem, shareDues, type ShareCharged } from './rent-shares';
 
-/** The Garage's groundcar, with its book stats. */
-const { name: _, ...garageStats } = vehicleStats('Compact Groundcar')!;
-const GARAGE_CAR = { name: 'Compact Groundcar', ...garageStats };
+/** The Garage's groundcar, with its book stats: a Compact Groundcar, whatever model the crew says it is. */
+const GARAGE_TYPE = 'Compact Groundcar';
+const GARAGE_CAR = vehicleStats(GARAGE_TYPE)!;
 
 const photoRows = (imageIds: string[]) => imageIds.map((imageId, position) => ({ imageId, position }));
 
@@ -639,7 +640,7 @@ export class HqService {
         return this.show(user, crewId, now);
     }
 
-    /** The Garage's groundcar keeps its model; everything else about it can change. */
+    /** The Garage's groundcar stays a Compact Groundcar; which model it is, and everything else, can change. */
     async updateVehicle(user: Me, crewId: string, vehicleId: string, input: VehicleInput, now = Date.now()): Promise<CrewHqView> {
         await this.keep(user, crewId);
         const vehicle = await this.prisma.crewVehicle.findFirst({ where: { id: vehicleId, crewId } });
@@ -649,7 +650,7 @@ export class HqService {
         await this.checkPhotos(photoIds, had);
         await this.prisma.crewVehicle.update({
             where: { id: vehicleId },
-            data: { ...fields, name: vehicle.garage ? vehicle.name : input.name, byName: user.name, photos: { deleteMany: {}, create: photoRows(photoIds) } },
+            data: { ...fields, category: vehicle.garage ? GARAGE_TYPE : input.category, byName: user.name, photos: { deleteMany: {}, create: photoRows(photoIds) } },
         });
         await this.library.refreshUsage([...photoIds, ...had]);
         return this.show(user, crewId, now);
@@ -1120,6 +1121,7 @@ export class HqService {
             vehicles: c.vehicles.map((v) => ({
                 id: v.id,
                 name: v.name,
+                category: v.category || vehicleStats(v.name)?.category || '',
                 nickname: v.nickname,
                 upgrades: stringList(v.upgrades),
                 note: v.note,
