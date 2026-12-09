@@ -1,5 +1,5 @@
 import { MAX_ART } from '@shared/images';
-import { X } from 'lucide-react';
+import { Star, X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -17,14 +17,31 @@ export function ArtField({ value, onChange, max = MAX_ART, title = 'Gallery', ba
     const room = max - value.length;
     return (
         <Frame bare={bare}>
-            <CardTitle help={`up to ${max} pictures, any shape, 15 MB each. they're scaled to 2000px on the longest side and compressed. the first one shows first.`}>
+            <CardTitle
+                help={`up to ${max} pictures, any shape, 15 MB each. they're scaled to 2000px on the longest side and compressed. the starred one is the main picture: it shows first. tap another's star to make it the main one.`}
+            >
                 {title}
             </CardTitle>
             {value.length > 0 && (
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-1.5">
-                    {value.map((id) => (
-                        <div key={id} className="relative">
+                    {value.map((id, i) => (
+                        <div key={id} className={cn('relative', i === 0 && value.length > 1 && 'outline-2 outline-primary')}>
                             <img src={artThumbUrl(id)} alt="" loading="lazy" decoding="async" className="aspect-square w-full object-cover" />
+                            {value.length > 1 && (
+                                <button
+                                    type="button"
+                                    aria-label={i === 0 ? 'Main picture' : 'Make this the main picture'}
+                                    aria-pressed={i === 0}
+                                    title={i === 0 ? 'main picture' : 'make main'}
+                                    onClick={() => i > 0 && onChange([id, ...value.filter((other) => other !== id)])}
+                                    className={cn(
+                                        'absolute top-0 left-0 grid size-5 place-items-center bg-background/85',
+                                        i === 0 ? 'text-primary' : 'cursor-pointer text-foreground hover:text-primary',
+                                    )}
+                                >
+                                    <Star className={cn('size-3.5', i === 0 && 'fill-current')} />
+                                </button>
+                            )}
                             <button
                                 type="button"
                                 aria-label="Remove picture"
