@@ -52,7 +52,7 @@ export const vehicles: RefContent = {
                 { h3: 'Also in the Everyday Life chapter (no price given)' },
                 itemBlock('vehicles', {
                     filter: (e) => e.sources[0].book === 'core' && e.cost == null,
-                    columns: ['Medium', 'SDP', 'Combat speed', 'Top speed'],
+                    columns: ['Medium', 'SDP', 'Seats', 'Combat speed', 'Top speed'],
                     cost: false,
                 }),
                 {

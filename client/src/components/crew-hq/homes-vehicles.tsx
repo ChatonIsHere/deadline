@@ -200,12 +200,13 @@ export function Vehicles({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     );
 }
 
-/** Its kind and stats in a line: "Land · SDP 50 · SP 13 · MOVE 20 · 100 mph / 161 kph". */
+/** Its kind and stats in a line: "Land · SDP 50 · SP 13 · 4 seats · MOVE 20 · 100 mph / 161 kph". */
 function VehicleStatsLine({ vehicle: v }: { vehicle: CrewVehicleView }) {
     const stats = [
         VEHICLE_TYPE_NAMES[v.type],
         v.sdp !== null && `SDP ${v.sdp}`,
         v.sp !== null && `SP ${v.sp}`,
+        v.seats !== null && `${v.seats} seat${v.seats === 1 ? '' : 's'}`,
         v.combatSpeed !== null && `MOVE ${v.combatSpeed}`,
         v.topSpeed !== null && narrativeSpeed(v.topSpeed),
     ].filter(Boolean);
@@ -213,10 +214,12 @@ function VehicleStatsLine({ vehicle: v }: { vehicle: CrewVehicleView }) {
 }
 
 /** A number field that can be left empty. */
-function NumberField({ id, label, value, onChange, max, hint }: { id: string; label: string; value: number | null; onChange: (n: number | null) => void; max: number; hint?: string }) {
+function NumberField({ id, label, value, onChange, max, hint, help }: { id: string; label: string; value: number | null; onChange: (n: number | null) => void; max: number; hint?: string; help?: string }) {
     return (
         <div>
-            <Label htmlFor={id}>{label}</Label>
+            <Label htmlFor={id} help={help}>
+                {label}
+            </Label>
             <Input id={id} type="number" inputMode="numeric" min={0} max={max} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))))} placeholder={hint} />
         </div>
     );
@@ -233,6 +236,7 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
         type: vehicle?.type ?? ('land' as VehicleType),
         sdp: vehicle?.sdp ?? null,
         sp: vehicle?.sp ?? null,
+        seats: vehicle?.seats ?? null,
         combatSpeed: vehicle?.combatSpeed ?? null,
         topSpeed: vehicle?.topSpeed ?? null,
         photoIds: vehicle?.photos ?? [],
@@ -275,7 +279,7 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
                             const book = vehicleStats(name);
                             set(
                                 book
-                                    ? { name, category: vehicle?.garage ? GARAGE_TYPE : book.category || form.category, type: book.type, sdp: book.sdp, sp: book.sp, combatSpeed: book.combatSpeed, topSpeed: book.topSpeed }
+                                    ? { name, category: vehicle?.garage ? GARAGE_TYPE : book.category || form.category, type: book.type, sdp: book.sdp, sp: book.sp, seats: book.seats, combatSpeed: book.combatSpeed, topSpeed: book.topSpeed }
                                     : { name },
                             );
                         }}
@@ -299,13 +303,21 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
                     <Input id="vehicle-nickname" value={form.nickname} onChange={(e) => set({ nickname: e.target.value })} maxLength={60} placeholder="optional" />
                 </div>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <div>
                     <Label htmlFor="vehicle-type">Medium</Label>
                     <Select id="vehicle-type" value={form.type} onChange={(type) => set({ type: type as VehicleType })} options={VEHICLE_TYPES.map((t) => ({ value: t, label: VEHICLE_TYPE_NAMES[t] }))} />
                 </div>
                 <NumberField id="vehicle-sdp" label="SDP" value={form.sdp} onChange={(sdp) => set({ sdp })} max={1000} />
                 <NumberField id="vehicle-sp" label="SP" value={form.sp} onChange={(sp) => set({ sp })} max={100} hint="none" />
+                <NumberField
+                    id="vehicle-seats"
+                    label="Seats"
+                    help="seats, the driver's included. a Seating Upgrade adds 2, an Extended Seat makes a bike's 2. boats and zeps the book seats by the room: count them."
+                    value={form.seats}
+                    onChange={(seats) => set({ seats })}
+                    max={1000}
+                />
                 <NumberField id="vehicle-combat" label="Combat speed" value={form.combatSpeed} onChange={(combatSpeed) => set({ combatSpeed })} max={500} hint="MOVE" />
                 <NumberField id="vehicle-top" label="Narrative (mph)" value={form.topSpeed} onChange={(topSpeed) => set({ topSpeed })} max={5000} hint="top speed" />
             </div>

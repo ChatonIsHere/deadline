@@ -1113,6 +1113,8 @@ export interface CrewVehicleView {
     type: VehicleType;
     sdp: number | null;
     sp: number | null;
+    /** Seats, driver's included: as set, or the book model's */
+    seats: number | null;
     /** MOVE in combat */
     combatSpeed: number | null;
     /** Top speed in mph */
@@ -1198,6 +1200,8 @@ export const vehicleInput = z.object({
     type: z.enum(VEHICLE_TYPES).default('land'),
     sdp: z.number().int().min(0).max(1000).nullable().default(null),
     sp: z.number().int().min(0).max(100).nullable().default(null),
+    /** Seats, driver's included */
+    seats: z.number().int().min(0).max(1000).nullable().default(null),
     combatSpeed: z.number().int().min(0).max(500).nullable().default(null),
     topSpeed: z.number().int().min(0).max(5000).nullable().default(null),
     photoIds: z.array(id).max(MAX_VEHICLE_PHOTOS).default([]),

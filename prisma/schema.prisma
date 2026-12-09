@@ -601,6 +601,8 @@ model CrewVehicle {
   /// Structural Damage Points
   sdp         Int?
   sp          Int?
+  /// Seats, driver's included. Empty: the book model's, where it's one
+  seats       Int?
   /// Combat speed: MOVE in combat
   combatSpeed Int?     @map("combat_speed")
   /// Narrative speed: top speed in mph

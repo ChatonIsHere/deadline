@@ -16,6 +16,8 @@ export interface VehicleStats {
     sdp: number;
     /** Armour, where it has any (Armored Chassis is SP13) */
     sp: number | null;
+    /** Seats, driver's included; none where the book counts by the room or the crew */
+    seats: number | null;
     /** Combat speed: its MOVE in combat */
     combatSpeed: number | null;
     /** Narrative speed: top speed in mph */
@@ -34,6 +36,7 @@ const toStats = (v: Vehicle): VehicleStats => ({
     type: v.medium === 'Sea' ? 'sea' : v.medium === 'Land' ? 'land' : 'air',
     sdp: v.sdp,
     sp: v.sp ?? null,
+    seats: v.seats ?? null,
     combatSpeed: v.combatSpeed ?? null,
     topSpeed: mphOf(v.topSpeed),
 });

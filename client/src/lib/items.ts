@@ -24,6 +24,8 @@ export interface CatalogItem {
     entry?: { kind: Entry['kind']; id: string };
     /** Cyberware: its Humanity Loss as printed ("2d6", "7") */
     hl?: string;
+    /** Vehicles: seats, the driver's included */
+    seats?: number;
     /** The books it's in, for hiding an add-on that's off. None for names only Foundry has. */
     books?: BookId[];
 }
@@ -119,6 +121,7 @@ function load(): Promise<Catalog> {
                     books: e.sources.map((s) => s.book),
                     entry: { kind: e.kind, id: e.id },
                     hl: e.kind === 'cyberware' ? e.hl : undefined,
+                    seats: e.kind === 'vehicles' ? e.seats : undefined,
                 });
             }
             const byName = new Map<string, CatalogItem>();
@@ -170,4 +173,5 @@ export function useItemCatalog(): Catalog | null {
 export const ebPrice = (item: Pick<CatalogItem, 'price' | 'per'>) => (item.price ? `${item.price.toLocaleString('en-GB')}eb${item.per > 1 ? ` per ${item.per}` : ''}` : '');
 
 /** "Weapon · 500eb", and the book when asked for. */
-export const itemFacts = (item: CatalogItem, book = false) => [KINDS[item.kind].one, ebPrice(item), book ? item.book : ''].filter(Boolean).join(' · ');
+export const itemFacts = (item: CatalogItem, book = false) =>
+    [KINDS[item.kind].one, item.seats !== undefined && `${item.seats} seat${item.seats === 1 ? '' : 's'}`, ebPrice(item), book ? item.book : ''].filter(Boolean).join(' · ');

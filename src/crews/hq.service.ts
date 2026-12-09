@@ -1128,6 +1128,7 @@ export class HqService {
                 type: (VEHICLE_TYPES as readonly string[]).includes(v.type) ? (v.type as VehicleType) : 'land',
                 sdp: v.sdp,
                 sp: v.sp,
+                seats: v.seats ?? vehicleStats(v.name)?.seats ?? null,
                 combatSpeed: v.combatSpeed,
                 topSpeed: v.topSpeed,
                 photos: v.photos.map((p) => p.imageId),
