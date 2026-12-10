@@ -893,14 +893,14 @@ export interface HumanityView {
     entries: { id: string; amount: number; kind: 'monthly' | 'crew' | 'change' | 'set' | 'cyberware' | 'incident' | 'environment'; note: string | null; at: number }[];
     /** There are older ones, in the history (GET /api/runners/:id/humanity/history) */
     more: boolean;
-    /** This month's Long Term Environmental Effects are still to tick (see HumanityDue) */
-    effectsDue: boolean;
+    /** The month just gone, "2026-12", while its Long Term Environmental Effects are still to tick (see HumanityDue); null otherwise */
+    effectsDue: string | null;
 }
 
 /**
- * One of the signed in player's runners whose Long Term Environmental Effects for this month are
- * still to do: the month has started for them (and isn't skipped or their first), their Humanity is
- * tracked (at its maximum too, for the Loss), and they haven't been done yet.
+ * One of the signed in player's runners whose Long Term Environmental Effects for the month just
+ * gone are still to do: this month has started for them (and isn't skipped or their first), their
+ * Humanity is tracked (at its maximum too, for the Loss), and they haven't been done yet.
  */
 export interface HumanityDue {
     id: string;
@@ -909,8 +909,10 @@ export interface HumanityDue {
     imageId: string | null;
     current: number;
     max: number;
-    /** The DT month, "2027-01" */
+    /** The DT month, "2027-01", whose start asks */
     month: string;
+    /** The month just gone that they're about, "2026-12" */
+    about: string;
 }
 
 export interface Review {

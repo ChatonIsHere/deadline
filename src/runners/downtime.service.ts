@@ -18,7 +18,7 @@ import { type Discount, FREE_START, hasLiving, LIFESTYLES, NO_DISCOUNT, periodAt
 import { DiscountsService } from '../settings/discounts.service';
 import { moraleRestore } from '../shared/hq';
 import { applyHumanity, chromeRoom, humanityMaxFrom, MAX_CYBERWARE, restoreMax, shiftLoss } from '../shared/humanity';
-import { fitsDice, type HumanityEffect, incidentOf, monthlyDice } from '../shared/humanity-effects';
+import { EFFECTS_FROM, fitsDice, type HumanityEffect, incidentOf, monthlyDice } from '../shared/humanity-effects';
 import { bandPay, type EntryRoll, type EntryRolled, hustlePay, hustleTwice, type QuinnRoll } from '../shared/dice';
 import { type DiceRoller, QuinnService } from '../dice/quinn.service';
 import { activitiesFor } from './activities.service';
@@ -521,7 +521,7 @@ export class DowntimeService {
             pending: r.humanity !== null && monthly && !monthly.note && monthly.humanity && !applied ? monthly.humanity : null,
             entries: entries.slice(0, 3).map(humanityEntryView),
             more: entries.length > 3,
-            effectsDue: effectsDue(r, monthly, !!effectsDone),
+            effectsDue: effectsDue(r, monthly, !!effectsDone) ? previousPeriod(month) : null,
         };
     }
 
@@ -537,7 +537,7 @@ export class DowntimeService {
         ]);
         return runners
             .filter((r) => effectsDue(r, monthlies.find((m) => m.runnerId === r.id), done.some((d) => d.runnerId === r.id)))
-            .map((r) => ({ id: r.id, handle: r.handle, slug: r.slug, imageId: r.imageId, current: r.humanity!, max: r.humanityMax!, month }));
+            .map((r) => ({ id: r.id, handle: r.handle, slug: r.slug, imageId: r.imageId, current: r.humanity!, max: r.humanityMax!, month, about: previousPeriod(month) }));
     }
 
     /** Every change to their Humanity, newest first, for the history window. Their player or an admin. */
@@ -761,7 +761,7 @@ export class DowntimeService {
         const { runner, month } = await this.open(tx, user, runnerId, now);
         if (runner.humanity === null || runner.humanityMax === null) throw new BadRequestException('Set their Humanity first.');
         const monthly = await tx.downtimeEntry.findFirst({ where: { runnerId, month, kind: 'monthly' } });
-        if (!monthly || monthly.first || monthly.note) throw new BadRequestException('No long term effects to record this month.');
+        if (!monthly || monthly.first || monthly.note || month < EFFECTS_FROM) throw new BadRequestException('No long term effects to record this month.');
         if (await tx.humanityEntry.count({ where: { runnerId, month, kind: 'environment' } })) throw new ConflictException("This month's long term effects are already recorded.");
         return { runner, month };
     }
@@ -771,7 +771,9 @@ export class DowntimeService {
         const next = applyHumanity(runner.humanity!, runner.humanityMax!, gain - loss);
         if (next !== runner.humanity) await tx.runner.update({ where: { id: runner.id }, data: { humanity: next } });
         const parts = [dice.loss && `${loss} Loss on ${dice.loss}d6`, dice.gain && `${gain} Gain on ${dice.gain}d6${dice.goodLife ? ' (the good life included)' : ''}`].filter(Boolean);
-        const note = parts.length ? `Long term effects: rolled ${parts.join(' and ')}${quinn ? ' (Quinn)' : ''}` : 'Long term effects: none this month';
+        // About the month just gone
+        const about = `Long term effects, ${periodName(previousPeriod(month))}`;
+        const note = parts.length ? `${about}: rolled ${parts.join(' and ')}${quinn ? ' (Quinn)' : ''}` : `${about}: none`;
         await tx.humanityEntry.create({ data: { runnerId: runner.id, amount: next - runner.humanity!, kind: 'environment', month, effects, note, createdBy: by } });
         return next - runner.humanity!;
     }
@@ -918,11 +920,12 @@ export class DowntimeService {
 }
 
 /**
- * Whether a runner's long term effects for this month are still to tick: active, Humanity tracked
- * (at its maximum too: there's Loss to count), the month started for them (not their first, not skipped), and not done.
+ * Whether a runner's long term effects for the month just gone are still to tick: active, Humanity
+ * tracked (at its maximum too: there's Loss to count), this month started for them (not their first,
+ * not skipped, from EFFECTS_FROM on), and not done.
  */
 const effectsDue = (r: Runner, monthly: DowntimeEntry | null | undefined, done: boolean) =>
-    r.status === 'active' && r.humanity !== null && r.humanityMax !== null && !!monthly && !monthly.first && !monthly.note && !done;
+    r.status === 'active' && r.humanity !== null && r.humanityMax !== null && !!monthly && monthly.month >= EFFECTS_FROM && !monthly.first && !monthly.note && !done;
 
 /** A change to a runner's Humanity, as the card and its history show it. Cyberware lines are left out before this. */
 const humanityEntryView = (e: { id: string; amount: number; kind: string; note: string | null; createdAt: Date }): HumanityView['entries'][number] => ({

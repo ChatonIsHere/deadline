@@ -1,4 +1,4 @@
-import { signed } from '@shared/downtime';
+import { periodName, signed } from '@shared/downtime';
 import { BORGWARE_MAX_LOSS, chromeLoss, chromeRoom, CYBERWARE_MAX_LOSS, empFromHumanity, humanityMaxFrom, MAX_CYBERWARE, MAX_HUMANITY, pieceLoss, shiftLoss } from '@shared/humanity';
 import type { HumanityView, RunnerView } from '@shared/schemas';
 import { HUMANITY_LOSS_DICE, type HumanityLossDice, type QuinnRoll } from '@shared/dice';
@@ -140,15 +140,15 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
             </Dialog>
             <Dialog open={panel === 'effects'} onOpenChange={(open) => setPanel(open ? 'effects' : null)}>
                 <DialogContent className="max-w-4xl" aria-describedby={undefined}>
-                    <DialogTitle help="the Mission Kit's Long Term Environmental Effects, worked out at the start of each month: tick each that applies. all but the Kibble Lifestyle are about last month. Loss and Gain are rolled together, and the good life counts on its own.">
-                        Long term effects
+                    <DialogTitle help="the Mission Kit's Long Term Environmental Effects, worked out at the start of each month for the month just gone: tick each that applies. the Kibble Lifestyle is the one about this month. Loss and Gain are rolled together, and the good life counts on its own.">
+                        Long term effects{h.effectsDue && `: ${periodName(h.effectsDue)}`}
                     </DialogTitle>
                     <div className="mt-4">{panel === 'effects' && <EffectsForm url={url} handle={runner.handle} current={h.current ?? 0} max={h.max ?? 0} canRoll={canRoll} onDone={() => setPanel(null)} />}</div>
                 </DialogContent>
             </Dialog>
 
             {tracked && h.pending !== null && <ApplyMonthly url={url} change={h.pending} />}
-            {tracked && h.effectsDue && <EffectsDue onOpen={() => setPanel('effects')} />}
+            {tracked && h.effectsDue && <EffectsDue about={h.effectsDue} onOpen={() => setPanel('effects')} />}
             {tracked && h.restore && <RestoreForm url={url} dice={h.restore.dice} max={h.restore.max} canRoll={canRoll} />}
             {h.restored !== null && <p className="text-sm">This month's crew Morale Boost roll: {h.restored}.</p>}
 

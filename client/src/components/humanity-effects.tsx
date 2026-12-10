@@ -267,9 +267,9 @@ export function EffectsPrompt() {
         <Dialog open onOpenChange={() => {}}>
             <DialogContent className="max-w-4xl" onEscapeKeyDown={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
                 <DialogTitle help="the Mission Kit's Long Term Environmental Effects, worked out at the start of each month, after you pay your Lifestyle: tick each that applies. Loss and Gain are rolled together, and Gain never takes them above their maximum. the good life counts on its own. it stays until each runner's done.">
-                    Long term effects: {periodName(r.month)}
+                    Long term effects: {periodName(r.about)}
                 </DialogTitle>
-                <DialogDescription>Tick what applies. All but the Kibble Lifestyle are about last month.</DialogDescription>
+                <DialogDescription>Tick what applied in {periodName(r.about)}. The Kibble Lifestyle is the one about this month.</DialogDescription>
                 <div className="mt-4 mb-3 flex items-center gap-3">
                     <RunnerAvatar runner={r} className="size-10 [--cut:6px]" />
                     <div className="min-w-0 flex-1">
@@ -288,14 +288,14 @@ export function EffectsPrompt() {
 }
 
 /** The card's reminder, for an admin or the player on the runner's page: this month's effects still to tick. */
-export function EffectsDue({ onOpen }: { onOpen: () => void }) {
+export function EffectsDue({ about, onOpen }: { about: string; onOpen: () => void }) {
     return (
         // Blue: waiting on them
         <div className="cut-frame flex flex-wrap items-center gap-3 px-4 py-3 [--cut:8px] [--frame:var(--color-accent)]">
             <p className="min-w-0 flex-1 text-sm">
-                This month's long term effects are still to tick.{' '}
+                {periodName(about)}'s long term effects are still to tick.{' '}
                 <span className="ml-1 inline-block align-middle">
-                    <Help>the Mission Kit's Long Term Environmental Effects: what last month did to their Humanity, Loss and Gain together.</Help>
+                    <Help>the Mission Kit's Long Term Environmental Effects: what the month just gone did to their Humanity, Loss and Gain together.</Help>
                 </span>
             </p>
             <Button variant="accent" size="sm" onClick={onOpen}>

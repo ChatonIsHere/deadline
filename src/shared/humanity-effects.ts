@@ -62,6 +62,12 @@ export const MONTHLY_EFFECTS: HumanityEffect[] = [
     gain('conapt', 2, 'Mostly sleeping in a Corporate Conapt or better'),
 ];
 
+/**
+ * The first DT month whose start asks for them: January 2027's, about December. Months before
+ * came before the board asked, so they're never due.
+ */
+export const EFFECTS_FROM = '2027-01';
+
 /** The good life: 3d6 Gain, counted on its own. */
 export const GOOD_LIFE = { dice: 3, text: 'The good life', needGains: 4, lossesUnder: 3 } as const;
 
