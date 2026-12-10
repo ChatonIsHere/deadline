@@ -528,15 +528,14 @@ export class DowntimeService {
     /** The player's runners whose long term effects for this month are still to tick (see HumanityDue), for the window that asks. */
     async humanityDue(userId: string, now = Date.now()): Promise<HumanityDue[]> {
         const runners = await this.prisma.runner.findMany({ where: { ownerId: userId, status: 'active', humanity: { not: null }, humanityMax: { not: null } }, orderBy: { createdAt: 'asc' } });
-        const below = runners.filter((r) => r.humanity! < r.humanityMax!);
-        if (!below.length) return [];
+        if (!runners.length) return [];
         const month = await this.period(this.prisma, userId, now);
-        const ids = below.map((r) => r.id);
+        const ids = runners.map((r) => r.id);
         const [monthlies, done] = await Promise.all([
             this.prisma.downtimeEntry.findMany({ where: { runnerId: { in: ids }, month, kind: 'monthly' } }),
             this.prisma.humanityEntry.findMany({ where: { runnerId: { in: ids }, month, kind: 'environment' }, select: { runnerId: true } }),
         ]);
-        return below
+        return runners
             .filter((r) => effectsDue(r, monthlies.find((m) => m.runnerId === r.id), done.some((d) => d.runnerId === r.id)))
             .map((r) => ({ id: r.id, handle: r.handle, slug: r.slug, imageId: r.imageId, current: r.humanity!, max: r.humanityMax!, month }));
     }
@@ -920,10 +919,10 @@ export class DowntimeService {
 
 /**
  * Whether a runner's long term effects for this month are still to tick: active, Humanity tracked
- * and below its maximum, the month started for them (not their first, not skipped), and not done.
+ * (at its maximum too: there's Loss to count), the month started for them (not their first, not skipped), and not done.
  */
 const effectsDue = (r: Runner, monthly: DowntimeEntry | null | undefined, done: boolean) =>
-    r.status === 'active' && r.humanity !== null && r.humanityMax !== null && r.humanity < r.humanityMax && !!monthly && !monthly.first && !monthly.note && !done;
+    r.status === 'active' && r.humanity !== null && r.humanityMax !== null && !!monthly && !monthly.first && !monthly.note && !done;
 
 /** A change to a runner's Humanity, as the card and its history show it. Cyberware lines are left out before this. */
 const humanityEntryView = (e: { id: string; amount: number; kind: string; note: string | null; createdAt: Date }): HumanityView['entries'][number] => ({

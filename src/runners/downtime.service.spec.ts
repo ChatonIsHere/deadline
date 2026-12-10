@@ -334,14 +334,14 @@ describe('DowntimeService', () => {
             );
         });
 
-        it("asks for the month's long term effects once it has started, until they're done or Humanity is at its maximum", async () => {
+        it("asks for the month's long term effects once it has started, until they're done, at the maximum too", async () => {
             const r = await runner('a', { humanity: 30, humanityMax: 40 });
-            await runner('a', { humanity: 40, humanityMax: 40 });
+            const maxed = await runner('a', { humanity: 40, humanityMax: 40 });
             const fresh = await runner('a', { humanity: 20, humanityMax: 40, downtimeGrantedFor: null, living: 'coffin' });
             assert.deepEqual(await downtime.humanityDue('a', NOV), []);
             await assert.rejects(downtime.recordEnvironment(a, r.id, { effects: [] }, NOV), /No long term effects/);
             await downtime.run(DEC);
-            assert.deepEqual((await downtime.humanityDue('a', DEC)).map((d) => [d.id, d.current, d.max, d.month]), [[r.id, 30, 40, '2026-12']]);
+            assert.deepEqual((await downtime.humanityDue('a', DEC)).map((d) => [d.id, d.current, d.max, d.month]), [[r.id, 30, 40, '2026-12'], [maxed.id, 40, 40, '2026-12']]);
             assert.equal((await hview(r.id)).effectsDue, true);
             assert.equal((await hview(fresh.id)).effectsDue, false);
             // Kibble (1d6) and wounded (2d6): 3d6 of Loss
@@ -351,10 +351,10 @@ describe('DowntimeService', () => {
             await assert.rejects(downtime.recordEnvironment(a, r.id, { effects: [] }, DEC), /already recorded/);
             const v = await hview(r.id);
             assert.deepEqual([v.current, v.effectsDue, kinds(v.entries)], [40, false, ['environment 10 Long term effects: rolled 5 Loss on 2d6 and 20 Gain on 8d6 (the good life included)']]);
-            assert.deepEqual(await downtime.humanityDue('a', DEC), []);
+            assert.deepEqual((await downtime.humanityDue('a', DEC)).map((d) => d.id), [maxed.id]);
             // A skipped month takes them back off, and doesn't ask again
             await downtime.skip(a, r.id, undefined, DEC);
-            assert.deepEqual([(await hview(r.id)).current, await downtime.humanityDue('a', DEC)], [30, []]);
+            assert.deepEqual([(await hview(r.id)).current, (await downtime.humanityDue('a', DEC)).map((d) => d.id)], [30, [maxed.id]]);
         });
 
         it('records a month with no long term effects as done', async () => {

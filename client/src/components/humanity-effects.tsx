@@ -256,7 +256,7 @@ export function EffectsForm({ url, handle, current, max, canRoll, onDone }: { ur
 /**
  * The first time a player is on the board after their month turns over (noon on the 1st, their
  * time): each of their runners' Long Term Environmental Effects, one after another. It can't be put
- * off: it stays until each one's done, or their Humanity is at its maximum.
+ * off: it stays until each one's done, at their maximum Humanity too (there's Loss to count).
  */
 export function EffectsPrompt() {
     const { data: due } = useQuery({ queryKey: HUMANITY_DUE_KEY, queryFn: () => api<HumanityDue[]>('/api/runners/humanity/due'), staleTime: 60_000 });

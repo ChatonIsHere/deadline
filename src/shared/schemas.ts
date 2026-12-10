@@ -900,7 +900,7 @@ export interface HumanityView {
 /**
  * One of the signed in player's runners whose Long Term Environmental Effects for this month are
  * still to do: the month has started for them (and isn't skipped or their first), their Humanity is
- * tracked and below its maximum, and they haven't been done yet.
+ * tracked (at its maximum too, for the Loss), and they haven't been done yet.
  */
 export interface HumanityDue {
     id: string;
