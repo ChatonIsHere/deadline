@@ -5,6 +5,7 @@ import { DropdownMenu as M } from 'radix-ui';
 import { ALL_ENTRIES, BOOKS, type BookId, CHECK_WITH_GM, checkWithGm, COMPENDIUM_GROUPS, type Column, compendiumUrl, costOf, type Entry, inPlay, KIND_BY_ID, KINDS, type Kind, type KindInfo, type Npc, priceLines, priceText, shown, sourceText } from '@shared/compendium';
 import { useHiddenBooks } from '@/lib/addons';
 import { useFillHeight } from '@/lib/fill-height';
+import { Gallery, type GalleryPicture } from '@/components/art';
 import { Help, LinkCard, Say } from '@/components/common';
 import { DiceFor, Lines, Text } from '@/components/ref-text';
 import { Button } from '@/components/ui/button';
@@ -12,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { optionClass, panelClass, Select } from '@/components/ui/select';
 import { useQuinnOn } from '@/lib/api';
 import { cn, searchable } from '@/lib/utils';
+import { COMPENDIUM_ART } from '@/reference/compendium-art';
 
 // The compendium: every item, program, vehicle and NPC in the books, one sortable table per kind.
 
@@ -324,6 +326,14 @@ function EntrySpace({ missing }: { missing: string | null }) {
     );
 }
 
+/** An entry's pictures from the book, in assets/compendium-art (the first <id>.webp, then <id>~2.webp...) */
+function pictures(entry: Entry): GalleryPicture[] {
+    return Array.from({ length: COMPENDIUM_ART[`${entry.kind}/${entry.id}`] ?? 0 }, (_, i) => {
+        const url = `/compendium-art/${entry.kind}/${entry.id}${i ? `~${i + 1}` : ''}.webp`;
+        return { key: url, full: url, preview: url, thumb: url };
+    });
+}
+
 function EntryPanel({ entry }: { entry: Entry }) {
     const info = KIND_BY_ID[entry.kind];
     const { search } = useFilters();
@@ -381,6 +391,10 @@ function EntryPanel({ entry }: { entry: Entry }) {
             {entry.errata && <p className="border-l-3 border-accent bg-muted/40 px-3 py-2 text-xs"><Text>{`**Errata:** ${entry.errata}`}</Text></p>}
             <p className="font-mono text-xs text-muted-foreground">{entry.sources.map((s) => `${BOOKS[s.book].title}${s.page ? ` p. ${s.page}` : ''}`).join(' · ')}</p>
             {!inPlay(entry) && <p className="text-xs text-accent">From a book the campaign doesn't use: at the GM's say.</p>}
+            {/* As wide as the side column even when the entry has the page to itself */}
+            <div className="max-w-md">
+                <Gallery bare title fit pictures={pictures(entry)} name={entry.name} />
+            </div>
         </article>
     );
 }

@@ -63,19 +63,35 @@ export function ArtField({ value, onChange, max = MAX_ART, title = 'Gallery', ba
 }
 
 /**
- * A gallery: one big picture, which opens full size, and a row to pick from. A runner's on their
- * profile; a crew vehicle's (`bare`, wide pictures) in the HQ's list.
+ * A gallery of uploaded pictures: a runner's on their profile; a crew vehicle's (`bare`, wide
+ * pictures) in the HQ's list.
  */
 export function ArtGallery({ artIds, name, gone, bare, wide }: { artIds: string[]; name: string; gone?: boolean; bare?: boolean; wide?: boolean }) {
+    return <Gallery pictures={artIds.map((id) => ({ key: id, full: artUrl(id), preview: artPreviewUrl(id), thumb: artThumbUrl(id) }))} name={name} gone={gone} bare={bare} wide={wide} />;
+}
+
+export interface GalleryPicture {
+    key: string;
+    full: string;
+    preview: string;
+    thumb: string;
+}
+
+/**
+ * A gallery: one big picture, which opens full size, and a row to pick from. Uploaded pictures
+ * (ArtGallery), or any others: the compendium's (`fit`: wide, the whole picture shown).
+ */
+export function Gallery({ pictures, name, gone, bare, wide, fit, title }: { pictures: GalleryPicture[]; name: string; gone?: boolean; bare?: boolean; wide?: boolean; /** Wide, but the whole picture shown rather than cropped to fill */ fit?: boolean; /** A title in `bare` mode too */ title?: boolean }) {
     const [picked, setPicked] = useState(0);
     // Pictures can go while the page is open
-    const index = Math.min(picked, artIds.length - 1);
-    const shown = artIds[index];
+    const index = Math.min(picked, pictures.length - 1);
+    const shown = pictures[index];
     const fade = gone && 'grayscale';
+    if (!shown) return null;
 
     return (
         <Frame bare={bare} className="[--frame:var(--color-accent)]">
-            {!bare && <CardTitle>Gallery</CardTitle>}
+            {(!bare || title) && <CardTitle>Gallery</CardTitle>}
             <Dialog>
                 <DialogTrigger asChild>
                     <button
@@ -84,22 +100,22 @@ export function ArtGallery({ artIds, name, gone, bare, wide }: { artIds: string[
                         className="cut-frame block w-full cursor-zoom-in p-1 [--cut:14px] [--fill:var(--color-background)] [--frame:var(--color-primary)]"
                     >
                         {/* A fixed shape, so changing picture doesn't move the page */}
-                        <img src={artPreviewUrl(shown)} alt="" className={cn('w-full', wide ? 'aspect-video object-cover' : 'aspect-[3/4] object-contain', fade)} />
+                        <img src={shown.preview} alt="" className={cn('w-full', fit ? 'aspect-video object-contain' : wide ? 'aspect-video object-cover' : 'aspect-[3/4] object-contain', fade)} />
                     </button>
                 </DialogTrigger>
                 <DialogContent className="max-w-[95vw] sm:max-w-fit">
                     <DialogTitle className="sr-only">{name}</DialogTitle>
                     <DialogDescription className="sr-only">Full size picture</DialogDescription>
-                    <img src={artUrl(shown)} alt="" className={cn('mx-auto max-h-[85vh] max-w-full object-contain', fade)} />
+                    <img src={shown.full} alt="" className={cn('mx-auto max-h-[85vh] max-w-full object-contain', fade)} />
                 </DialogContent>
             </Dialog>
-            {artIds.length > 1 && (
-                <div className={cn('grid gap-2', wide ? 'grid-cols-6' : 'grid-cols-4')}>
-                    {artIds.map((id, i) => (
+            {pictures.length > 1 && (
+                <div className={cn('grid gap-2', wide || fit ? 'grid-cols-6' : 'grid-cols-4')}>
+                    {pictures.map((p, i) => (
                         <button
-                            key={id}
+                            key={p.key}
                             type="button"
-                            aria-label={`Picture ${i + 1} of ${artIds.length}`}
+                            aria-label={`Picture ${i + 1} of ${pictures.length}`}
                             aria-pressed={i === index}
                             onClick={() => setPicked(i)}
                             className={cn(
@@ -107,7 +123,7 @@ export function ArtGallery({ artIds, name, gone, bare, wide }: { artIds: string[
                                 i === index ? '[--frame:var(--color-primary)]' : 'opacity-70 hover:opacity-100 hover:[--frame:var(--color-accent)]',
                             )}
                         >
-                            <img src={artThumbUrl(id)} alt="" loading="lazy" className={cn('aspect-square w-full object-cover', fade)} />
+                            <img src={p.thumb} alt="" loading="lazy" className={cn('aspect-square w-full object-cover', fade)} />
                         </button>
                     ))}
                 </div>
