@@ -4,6 +4,7 @@ import { HQ_PLACES, type ImprovementKey } from './hq';
 import type { ChatEmoji, ChatSticker } from './chat-text';
 import { MAX_CYBERWARE, MAX_HUMANITY, MAX_HUMANITY_LOSS } from './humanity';
 import { bandPay, DICE_NOTATION, HUMANITY_LOSS_DICE, ROLL_USES, type RollUse } from './dice';
+import { INCIDENTS, MONTHLY_EFFECTS } from './humanity-effects';
 import { MAX_IP } from './ip';
 import { MAX_BEQUESTS, MAX_WILL_NOTE } from './will';
 import { MAX_ART } from './images';
@@ -339,6 +340,30 @@ export type IpSpendInput = z.infer<typeof ipSpendInput>;
 
 /** What a crew Morale Boost's Humanity roll came to. */
 export const humanityRestoreInput = z.object({ amount: z.number().int().min(1).max(6) });
+
+/** A d6 total from the Mission Kit's tables: up to 3d6 for an incident, more for a month's effects together. */
+const d6Total = z.number().int().min(0).max(6 * 40);
+
+/**
+ * An incident from the Mission Kit's table: what its dice came to, or `roll` for Quinn to roll
+ * them (their own player, with Roll with Quinn on). A note to add to what the table says.
+ */
+export const humanityIncidentInput = z
+    .object({ effect: z.enum(INCIDENTS.map((e) => e.key) as [string, ...string[]]), amount: d6Total.optional(), roll: z.boolean().optional(), note: z.string().trim().max(200).optional() })
+    .refine((v) => v.roll || v.amount !== undefined, { message: 'Say what the dice came to, or roll with Quinn.', path: ['amount'] });
+export type HumanityIncidentInput = z.infer<typeof humanityIncidentInput>;
+
+/**
+ * The month's Long Term Environmental Effects: which apply (none is fine), and what the Loss and
+ * Gain dice came to, or `roll` for Quinn to roll them. The good life is counted, not ticked.
+ */
+export const humanityEnvironmentInput = z.object({
+    effects: z.array(z.enum(MONTHLY_EFFECTS.map((e) => e.key) as [string, ...string[]])).max(MONTHLY_EFFECTS.length).refine((keys) => new Set(keys).size === keys.length, 'Each effect once.'),
+    loss: d6Total.optional(),
+    gain: d6Total.optional(),
+    roll: z.boolean().optional(),
+});
+export type HumanityEnvironmentInput = z.infer<typeof humanityEnvironmentInput>;
 
 /** Retiring a runner, killing them off (with an obituary), or bringing a retired one back. */
 export const retireInput = z.discriminatedUnion('status', [
@@ -865,9 +890,27 @@ export interface HumanityView {
     /** What chrome takes off the maximum, set by hand; null: counted from the pieces */
     chromeLoss: number | null;
     /** The latest three changes, newest first */
-    entries: { id: string; amount: number; kind: 'monthly' | 'crew' | 'change' | 'set' | 'cyberware'; note: string | null; at: number }[];
+    entries: { id: string; amount: number; kind: 'monthly' | 'crew' | 'change' | 'set' | 'cyberware' | 'incident' | 'environment'; note: string | null; at: number }[];
     /** There are older ones, in the history (GET /api/runners/:id/humanity/history) */
     more: boolean;
+    /** This month's Long Term Environmental Effects are still to tick (see HumanityDue) */
+    effectsDue: boolean;
+}
+
+/**
+ * One of the signed in player's runners whose Long Term Environmental Effects for this month are
+ * still to do: the month has started for them (and isn't skipped or their first), their Humanity is
+ * tracked and below its maximum, and they haven't been done yet.
+ */
+export interface HumanityDue {
+    id: string;
+    handle: string;
+    slug: string;
+    imageId: string | null;
+    current: number;
+    max: number;
+    /** The DT month, "2027-01" */
+    month: string;
 }
 
 export interface Review {

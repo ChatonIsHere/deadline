@@ -70,6 +70,10 @@ enum HumanityKind {
   change
   set
   cyberware
+  /// One from the Mission Kit's incident table, rolled
+  incident
+  /// The month's Long Term Environmental Effects, rolled
+  environment
 
   @@map("humanity_kind")
 }
@@ -899,9 +903,11 @@ model HumanityEntry {
   runnerId  String       @map("runner_id") @db.Uuid
   amount    Int
   kind      HumanityKind
-  /// The DT month it came with: monthly and crew
+  /// The DT month it came with: monthly, crew, incident and environment
   month     String?
   note      String?
+  /// The Mission Kit effects it counted (incident and environment): their keys from shared/humanity-effects
+  effects   String[]     @default([])
   createdBy String?      @map("created_by")
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
 

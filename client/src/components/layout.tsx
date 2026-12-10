@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 // Last: they reach into lib/api, which has to load in the order the rest of the imports give it
 import { CanonicalRunnerPath } from '@/components/canonical-path';
 import { HandlePrompt } from '@/components/handle-prompt';
+import { EffectsPrompt } from '@/components/humanity-effects';
 import { Tour } from '@/components/tour/tour';
 
 /** Signs out, and wipes what this device saved of the board for offline use. */
@@ -183,6 +184,8 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
             <ChatFlyout />
             {/* Runners from before handles were fixed: their handles, picked once */}
             <HandlePrompt />
+            {/* The month's long term Humanity effects for each runner, the first time in after it turns over */}
+            <EffectsPrompt />
             {/* An old runner or fixer link: the address swaps to their handle's */}
             <CanonicalRunnerPath />
             {/* The walkthrough: everyone's first visit, and whenever they ask for it again */}

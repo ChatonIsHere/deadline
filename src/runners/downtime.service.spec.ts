@@ -310,6 +310,61 @@ describe('DowntimeService', () => {
             assert.ok(kinds(v.entries).includes('monthly 0 Living and lifestyle (+4) left out: already counted'));
         });
 
+        it('records incidents from the table: their dice checked, Loss off, Gain up to the maximum, partying once a week', async () => {
+            const r = await runner('a', { humanity: 30, humanityMax: 40 });
+            await assert.rejects(downtime.recordIncident(a, r.id, { effect: 'first-kill', amount: 1 }, DEC), /2d6 can't come to 1/);
+            await assert.rejects(downtime.recordIncident(person('b'), r.id, { effect: 'first-kill', amount: 7 }, DEC));
+            await downtime.recordIncident(a, r.id, { effect: 'first-kill', amount: 7 }, DEC);
+            await downtime.recordIncident(a, r.id, { effect: 'life-event', amount: 18, note: 'married Juno' }, DEC);
+            await downtime.recordIncident(a, r.id, { effect: 'party', amount: 6 }, DEC);
+            await assert.rejects(downtime.recordIncident(a, r.id, { effect: 'party', amount: 6 }, DEC + 6 * 86_400_000), /once a week/);
+            await downtime.recordIncident(a, r.id, { effect: 'party', amount: 6 }, DEC + 8 * 86_400_000);
+            const v = await hview(r.id);
+            assert.deepEqual(
+                [v.current, kinds(v.entries)],
+                [
+                    40,
+                    [
+                        'incident -7 Killing for the first time: rolled 7 on 2d6',
+                        'incident 0 A day partying with up to ten friends: rolled 6 on 2d6',
+                        'incident 0 A day partying with up to ten friends: rolled 6 on 2d6',
+                        'incident 17 A major life-affirming event (married Juno): rolled 18 on 3d6',
+                    ],
+                ],
+            );
+        });
+
+        it("asks for the month's long term effects once it has started, until they're done or Humanity is at its maximum", async () => {
+            const r = await runner('a', { humanity: 30, humanityMax: 40 });
+            await runner('a', { humanity: 40, humanityMax: 40 });
+            const fresh = await runner('a', { humanity: 20, humanityMax: 40, downtimeGrantedFor: null, living: 'coffin' });
+            assert.deepEqual(await downtime.humanityDue('a', NOV), []);
+            await assert.rejects(downtime.recordEnvironment(a, r.id, { effects: [] }, NOV), /No long term effects/);
+            await downtime.run(DEC);
+            assert.deepEqual((await downtime.humanityDue('a', DEC)).map((d) => [d.id, d.current, d.max, d.month]), [[r.id, 30, 40, '2026-12']]);
+            assert.equal((await hview(r.id)).effectsDue, true);
+            assert.equal((await hview(fresh.id)).effectsDue, false);
+            // Kibble (1d6) and wounded (2d6): 3d6 of Loss
+            await assert.rejects(downtime.recordEnvironment(a, r.id, { effects: ['kibble', 'wounded'], loss: 2 }, DEC), /3d6 of Loss can't come to 2/);
+            // Four Gain with two Loss: the good life (3d6) counts too
+            await downtime.recordEnvironment(a, r.id, { effects: ['friend-time', 'family-time', 'week-off', 'fresh-food', 'kibble', 'corp'], loss: 5, gain: 20 }, DEC);
+            await assert.rejects(downtime.recordEnvironment(a, r.id, { effects: [] }, DEC), /already recorded/);
+            const v = await hview(r.id);
+            assert.deepEqual([v.current, v.effectsDue, kinds(v.entries)], [40, false, ['environment 10 Long term effects: rolled 5 Loss on 2d6 and 20 Gain on 8d6 (the good life included)']]);
+            assert.deepEqual(await downtime.humanityDue('a', DEC), []);
+            // A skipped month takes them back off, and doesn't ask again
+            await downtime.skip(a, r.id, undefined, DEC);
+            assert.deepEqual([(await hview(r.id)).current, await downtime.humanityDue('a', DEC)], [30, []]);
+        });
+
+        it('records a month with no long term effects as done', async () => {
+            const r = await runner('a', { humanity: 30, humanityMax: 40 });
+            await downtime.run(DEC);
+            await downtime.recordEnvironment(a, r.id, { effects: [] }, DEC);
+            const v = await hview(r.id);
+            assert.deepEqual([v.current, v.effectsDue, kinds(v.entries)], [30, false, ['environment 0 Long term effects: none this month']]);
+        });
+
         it('is set and changed by their player or an admin, kept within 0 and the maximum', async () => {
             const r = await runner('a');
             await assert.rejects(downtime.changeHumanity(a, r.id, { amount: -5, note: 'Cyberarm' }, DEC), /Set their Humanity first/);
@@ -657,6 +712,26 @@ describe('DowntimeService', () => {
             asked = [];
             down = false;
             downtime = new DowntimeService(prisma, notify, emoji, { isReady: () => true } as unknown as Client, bank, undefined, quinn);
+        });
+
+        it("rolls an incident's dice and the month's long term effects, once, and lets the month go again if Quinn can't roll", async () => {
+            const r = await runner('a', { humanity: 30, humanityMax: 40 });
+            faces = [[4, 5]];
+            assert.equal((await downtime.recordIncident(a, r.id, { effect: 'first-kill', roll: true }, DEC))?.total, 9);
+            assert.equal(await humanityOf(r.id), 21);
+            await downtime.run(DEC);
+            down = true;
+            await assert.rejects(downtime.recordEnvironment(a, r.id, { effects: ['kibble', 'fresh-food'], roll: true }, DEC), /couldn't roll/);
+            assert.equal((await downtime.humanityDue('a', DEC)).length, 1);
+            down = false;
+            faces = [[2], [6, 6]];
+            const done = await downtime.recordEnvironment(a, r.id, { effects: ['kibble', 'fresh-food'], roll: true }, DEC);
+            assert.deepEqual([done.loss?.total, done.gain?.total, done.change, await humanityOf(r.id)], [2, 12, 10, 31]);
+            assert.deepEqual(
+                asked.map((q) => q.dice + ' ' + q.description),
+                [`2d6 ${r.handle}: Killing for the first time`, `1d6 ${r.handle}: long term effects, Humanity Loss`, `2d6 ${r.handle}: long term effects, Humanity Gain`],
+            );
+            await assert.rejects(downtime.recordEnvironment(a, r.id, { effects: [], roll: true }, DEC), /already recorded/);
         });
 
         it("makes the month's crew Morale Boost roll once, in the player's name", async () => {

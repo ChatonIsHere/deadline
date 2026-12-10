@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { MembersService } from '../discord/members.service';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
-import { cyberwareInstallInput, type CyberwareInstallInput, cyberwareRemoveInput, type CyberwareRemoveInput, DOWNTIME_MONTH, downtimeInput, type DowntimeInput, humanityChangeInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, hustleInput, type HustleInput, type HustleResult, fixerCutInput, type FixerCutInput, foundInput, ipSetInput, type IpSetInput, ipSpendInput, type IpSpendInput, type FoundInput, handleInput, type HandleInput, livingInput, type LivingInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
+import { cyberwareInstallInput, type CyberwareInstallInput, cyberwareRemoveInput, type CyberwareRemoveInput, DOWNTIME_MONTH, downtimeInput, type DowntimeInput, humanityChangeInput, humanityEnvironmentInput, type HumanityEnvironmentInput, humanityIncidentInput, type HumanityIncidentInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, hustleInput, type HustleInput, type HustleResult, fixerCutInput, type FixerCutInput, foundInput, ipSetInput, type IpSetInput, ipSpendInput, type IpSpendInput, type FoundInput, handleInput, type HandleInput, livingInput, type LivingInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
 import type { EntryRolled, QuinnRoll } from '../shared/dice';
 import { ZodPipe } from '../zod.pipe';
 import { HqService } from '../crews/hq.service';
@@ -35,6 +35,12 @@ export class RunnersController {
     @Get('runners/handles/unset')
     unsetHandles(@CurrentUser() user: Me) {
         return this.runners.unsetHandles(user.id);
+    }
+
+    /** The signed in player's runners whose long term Humanity effects for this month are still to tick. */
+    @Get('runners/humanity/due')
+    humanityDue(@CurrentUser() user: Me) {
+        return this.downtime.humanityDue(user.id);
     }
 
     /** Whether a handle is free, as it's typed. */
@@ -161,6 +167,20 @@ export class RunnersController {
     @HttpCode(204)
     changeHumanity(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(humanityChangeInput)) body: HumanityChangeInput) {
         return this.downtime.changeHumanity(user, id, body);
+    }
+
+    /** An incident from the Mission Kit's table, with what its dice came to; `roll`: Quinn rolls them (their player), and what it rolled comes back. */
+    @Post('runners/:id/humanity/incident')
+    @HttpCode(200)
+    async recordIncident(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(humanityIncidentInput)) body: HumanityIncidentInput): Promise<{ roll: QuinnRoll | null }> {
+        return { roll: await this.downtime.recordIncident(user, id, body) };
+    }
+
+    /** This month's Long Term Environmental Effects, Loss and Gain together. Once a month. */
+    @Post('runners/:id/humanity/effects')
+    @HttpCode(200)
+    recordEnvironment(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(humanityEnvironmentInput)) body: HumanityEnvironmentInput) {
+        return this.downtime.recordEnvironment(user, id, body);
     }
 
     /** This month's living change, for a runner whose Humanity wasn't tracked when the month started. */

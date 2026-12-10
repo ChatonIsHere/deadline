@@ -13,6 +13,8 @@ import { Combobox } from '@/components/ui/combobox';
 import { Card, CardTitle, headingClass } from '@/components/ui/card';
 import { MoreMenu } from '@/components/ui/menu';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { EffectsDue, EffectsForm, IncidentForm, IncidentPicker } from '@/components/humanity-effects';
+import type { HumanityEffect } from '@shared/humanity-effects';
 import { Input, Label, stepButtonClass } from '@/components/ui/input';
 import { optionClass, panelClass } from '@/components/ui/select';
 import { api, useAction, useHumanityHistory, useQuinnOn, useUser } from '@/lib/api';
@@ -25,7 +27,7 @@ const third = 'grid grid-rows-[3rem_1.5rem] items-center justify-items-center px
 const bigNumber = 'font-display text-4xl leading-none';
 const underNumber = 'flex items-center whitespace-nowrap text-xs text-muted-foreground [&>div]:mb-0';
 
-const KIND_LABEL: Record<HumanityView['entries'][number]['kind'], string> = { monthly: 'Month start', crew: 'Crew', change: 'Recorded', set: 'Set', cyberware: 'Cyberware' };
+const KIND_LABEL: Record<HumanityView['entries'][number]['kind'], string> = { monthly: 'Month start', crew: 'Crew', change: 'Recorded', set: 'Set', cyberware: 'Cyberware', incident: 'Incident', environment: 'Long term' };
 
 /**
  * A runner's Humanity: now and its maximum, what living does to it each month, this month's crew
@@ -38,7 +40,9 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
     const quinnOn = useQuinnOn();
     const canRoll = quinnOn && runner.ownerId === me.id;
     // Correcting it, or recording a change, in a window so the card doesn't change shape
-    const [panel, setPanel] = useState<'correct' | 'change' | 'log' | null>(null);
+    const [panel, setPanel] = useState<'correct' | 'change' | 'effects' | 'log' | null>(null);
+    // An incident picked under Record a change
+    const [incident, setIncident] = useState<HumanityEffect | null>(null);
     if (!h) return null;
     const url = `/api/runners/${runner.id}/humanity`;
     const tracked = h.current !== null && h.max !== null;
@@ -61,7 +65,7 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
                         </>
                     )
                 }
-                help="set it up once from the character sheet: original Humanity, cyberware (and borgware, if they have any) and Humanity now. living and lifestyle change it at noon on the 1st, your time, never past the maximum (original Humanity, less 2 for each piece of cyberware and 4 for each of borgware, or what you set by hand under Edit for chrome that costs less). EMP is a tenth of Humanity now. you roll and record what you got, or switch on Roll with Quinn on the Me page and Quinn rolls for you.">
+                help="set it up once from the character sheet: original Humanity, cyberware (and borgware, if they have any) and Humanity now. living and lifestyle change it at noon on the 1st, your time, then you tick the month's long term effects, never past the maximum (original Humanity, less 2 for each piece of cyberware and 4 for each of borgware, or what you set by hand under Edit for chrome that costs less). EMP is a tenth of Humanity now. you roll and record what you got, or switch on Roll with Quinn on the Me page and Quinn rolls for you.">
                 Humanity
             </CardTitle>
 
@@ -93,14 +97,58 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
                     <div className="mt-4">{panel === 'correct' && <HumanityForm url={url} h={h} button="Save" onDone={() => setPanel(null)} />}</div>
                 </DialogContent>
             </Dialog>
-            <Dialog open={panel === 'change'} onOpenChange={(open) => setPanel(open ? 'change' : null)}>
-                <DialogContent aria-describedby={undefined}>
-                    <DialogTitle help="negative for a loss (trauma, a new piece of cyberware's Humanity Loss), positive for a gain (therapy).">Record a Humanity change</DialogTitle>
-                    <div className="mt-4">{panel === 'change' && <ChangeForm url={url} current={h.current ?? 0} max={h.max ?? 0} onDone={() => setPanel(null)} />}</div>
+            <Dialog
+                open={panel === 'change'}
+                onOpenChange={(open) => {
+                    setPanel(open ? 'change' : null);
+                    if (!open) setIncident(null);
+                }}
+            >
+                {/* Room for the incidents two to a row with their names whole */}
+                <DialogContent className="max-w-3xl" aria-describedby={undefined}>
+                    {panel === 'change' &&
+                        (incident ? (
+                            <IncidentForm
+                                key={incident.key}
+                                url={url}
+                                effect={incident}
+                                current={h.current ?? 0}
+                                max={h.max ?? 0}
+                                canRoll={canRoll}
+                                onBack={() => setIncident(null)}
+                                onDone={() => {
+                                    setIncident(null);
+                                    setPanel(null);
+                                }}
+                            />
+                        ) : (
+                            <>
+                                <DialogTitle help="negative for a loss (trauma, a new piece of cyberware's Humanity Loss), positive for a gain (therapy).">Record a Humanity change</DialogTitle>
+                                <div className="mt-4">
+                                    <ChangeForm url={url} current={h.current ?? 0} max={h.max ?? 0} onDone={() => setPanel(null)} />
+                                </div>
+                                <section className="mt-5 space-y-2 border-t border-border pt-4">
+                                    <div className="flex items-center gap-2">
+                                        <h3 className={headingClass}>Or an incident</h3>
+                                        <Help>{`the Mission Kit's Humanity Loss and Gain incidents, which count when they happen. pick one to roll its dice: ${canRoll ? 'Quinn rolls them, or you type what you rolled.' : 'roll them and type what they came to.'} the list is examples: anything else goes in the change above.`}</Help>
+                                    </div>
+                                    <IncidentPicker onPick={setIncident} />
+                                </section>
+                            </>
+                        ))}
+                </DialogContent>
+            </Dialog>
+            <Dialog open={panel === 'effects'} onOpenChange={(open) => setPanel(open ? 'effects' : null)}>
+                <DialogContent className="max-w-4xl" aria-describedby={undefined}>
+                    <DialogTitle help="the Mission Kit's Long Term Environmental Effects, worked out at the start of each month: tick each that applies. all but the Kibble Lifestyle are about last month. Loss and Gain are rolled together, and the good life counts on its own.">
+                        Long term effects
+                    </DialogTitle>
+                    <div className="mt-4">{panel === 'effects' && <EffectsForm url={url} handle={runner.handle} current={h.current ?? 0} max={h.max ?? 0} canRoll={canRoll} onDone={() => setPanel(null)} />}</div>
                 </DialogContent>
             </Dialog>
 
             {tracked && h.pending !== null && <ApplyMonthly url={url} change={h.pending} />}
+            {tracked && h.effectsDue && <EffectsDue onOpen={() => setPanel('effects')} />}
             {tracked && h.restore && <RestoreForm url={url} dice={h.restore.dice} max={h.restore.max} canRoll={canRoll} />}
             {h.restored !== null && <p className="text-sm">This month's crew Morale Boost roll: {h.restored}.</p>}
 

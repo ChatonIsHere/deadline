@@ -18,11 +18,12 @@ import { type Discount, FREE_START, hasLiving, LIFESTYLES, NO_DISCOUNT, periodAt
 import { DiscountsService } from '../settings/discounts.service';
 import { moraleRestore } from '../shared/hq';
 import { applyHumanity, chromeRoom, humanityMaxFrom, MAX_CYBERWARE, restoreMax, shiftLoss } from '../shared/humanity';
+import { fitsDice, type HumanityEffect, incidentOf, monthlyDice } from '../shared/humanity-effects';
 import { bandPay, type EntryRoll, type EntryRolled, hustlePay, hustleTwice, type QuinnRoll } from '../shared/dice';
 import { type DiceRoller, QuinnService } from '../dice/quinn.service';
 import { activitiesFor } from './activities.service';
 import { choiceOf, discountsOf, monthlyDue } from './living';
-import type { CyberwareInstallInput, CyberwareRemoveInput, DowntimeEntryView, DowntimeInput, DowntimeMonthView, DowntimeStart, DowntimeView, HumanityChangeInput, HumanitySetInput, HumanityView, HustleResult, Me, PayBillInput } from '../shared/schemas';
+import type { CyberwareInstallInput, CyberwareRemoveInput, DowntimeEntryView, DowntimeInput, DowntimeMonthView, DowntimeStart, DowntimeView, HumanityChangeInput, HumanityDue, HumanityEnvironmentInput, HumanityIncidentInput, HumanitySetInput, HumanityView, HustleResult, Me, PayBillInput } from '../shared/schemas';
 
 /** How many of the latest log entries (any month) the downtime card shows. */
 const RECENT_ENTRIES = 3;
@@ -478,8 +479,8 @@ export class DowntimeService {
                     refunded = (await this.bank.depositPrimary(tx, runnerId, monthly.rent, entry))?.id ?? null;
                 }
             }
-            // The month's Humanity change, and any crew roll recorded, go with it
-            const changes = await tx.humanityEntry.findMany({ where: { runnerId, month, kind: { in: ['monthly', 'crew'] } } });
+            // The month's Humanity change, any crew roll recorded and its long term effects go with it
+            const changes = await tx.humanityEntry.findMany({ where: { runnerId, month, kind: { in: ['monthly', 'crew', 'environment'] } } });
             if (changes.length && runner.humanity !== null && runner.humanityMax !== null) {
                 const undone = applyHumanity(runner.humanity, runner.humanityMax, -changes.reduce((sum, c) => sum + c.amount, 0));
                 await tx.runner.update({ where: { id: runnerId }, data: { humanity: undone } });
@@ -497,11 +498,12 @@ export class DowntimeService {
     /** Their Humanity panel. Only call for their player or an admin. */
     async humanityView(r: Runner, now = Date.now(), shared?: PanelContext): Promise<HumanityView> {
         const { month, perks } = shared ?? (await this.panelContext(r, now));
-        const [monthly, entries, applied] = await Promise.all([
+        const [monthly, entries, applied, effectsDone] = await Promise.all([
             this.prisma.downtimeEntry.findFirst({ where: { runnerId: r.id, month, kind: 'monthly' } }),
             // The latest three; the rest are in the history (humanityHistory)
             this.prisma.humanityEntry.findMany({ where: { runnerId: r.id, kind: { not: 'cyberware' } }, orderBy: { createdAt: 'desc' }, take: 4 }),
             this.prisma.humanityEntry.count({ where: { runnerId: r.id, month, kind: 'monthly' } }),
+            this.prisma.humanityEntry.count({ where: { runnerId: r.id, month, kind: 'environment' } }),
         ]);
         const choice = choiceOf(r, perks.crewHome);
         const dice = monthly?.restoreDice ?? null;
@@ -519,7 +521,24 @@ export class DowntimeService {
             pending: r.humanity !== null && monthly && !monthly.note && monthly.humanity && !applied ? monthly.humanity : null,
             entries: entries.slice(0, 3).map(humanityEntryView),
             more: entries.length > 3,
+            effectsDue: effectsDue(r, monthly, !!effectsDone),
         };
+    }
+
+    /** The player's runners whose long term effects for this month are still to tick (see HumanityDue), for the window that asks. */
+    async humanityDue(userId: string, now = Date.now()): Promise<HumanityDue[]> {
+        const runners = await this.prisma.runner.findMany({ where: { ownerId: userId, status: 'active', humanity: { not: null }, humanityMax: { not: null } }, orderBy: { createdAt: 'asc' } });
+        const below = runners.filter((r) => r.humanity! < r.humanityMax!);
+        if (!below.length) return [];
+        const month = await this.period(this.prisma, userId, now);
+        const ids = below.map((r) => r.id);
+        const [monthlies, done] = await Promise.all([
+            this.prisma.downtimeEntry.findMany({ where: { runnerId: { in: ids }, month, kind: 'monthly' } }),
+            this.prisma.humanityEntry.findMany({ where: { runnerId: { in: ids }, month, kind: 'environment' }, select: { runnerId: true } }),
+        ]);
+        return below
+            .filter((r) => effectsDue(r, monthlies.find((m) => m.runnerId === r.id), done.some((d) => d.runnerId === r.id)))
+            .map((r) => ({ id: r.id, handle: r.handle, slug: r.slug, imageId: r.imageId, current: r.humanity!, max: r.humanityMax!, month }));
     }
 
     /** Every change to their Humanity, newest first, for the history window. Their player or an admin. */
@@ -655,6 +674,107 @@ export class DowntimeService {
             await tx.runner.update({ where: { id: runnerId }, data: { humanity: next } });
             await tx.humanityEntry.create({ data: { runnerId, amount: next - runner.humanity, kind: 'change', note, createdBy: user.id } });
         });
+    }
+
+    // The Mission Kit's Humanity Loss and Gain: incidents as they happen, and each month's Long Term
+    // Environmental Effects. The board says what to roll; the player rolls, or Quinn does.
+
+    /**
+     * An incident from the table: what its dice came to off their Humanity (a Loss) or onto it, up to
+     * their maximum (a Gain). With `roll`, Quinn rolls the dice first, checked before it rolls; what it
+     * rolled comes back. A day partying counts once a week, partying hard once a month.
+     */
+    async recordIncident(user: Me, runnerId: string, { effect, amount, roll, note }: HumanityIncidentInput, now = Date.now()): Promise<QuinnRoll | null> {
+        const e = incidentOf(effect);
+        if (!e) throw new BadRequestException('No such incident.');
+        const dice = `${e.dice}d6`;
+        let rolled: QuinnRoll | null = null;
+        if (roll) {
+            const runner = await this.rollerRunner(user, runnerId);
+            if (runner.humanity === null || runner.humanityMax === null) throw new BadRequestException('Set their Humanity first.');
+            await this.incidentLimit(this.prisma, runnerId, e, await this.period(this.prisma, runner.ownerId!, now), now);
+            rolled = await this.dice!.roll(user.id, dice, `${runner.handle}: ${e.text}`);
+        }
+        const total = rolled ? rolled.total : amount!;
+        if (!fitsDice(e.dice, total)) throw new BadRequestException(`${dice} can't come to ${total}.`);
+        const extra = note?.trim();
+        await this.prisma.$transaction(async (tx) => {
+            const { runner, month } = await this.open(tx, user, runnerId, now);
+            if (runner.humanity === null || runner.humanityMax === null) throw new BadRequestException('Set their Humanity first.');
+            await this.incidentLimit(tx, runnerId, e, month, now);
+            const next = applyHumanity(runner.humanity, runner.humanityMax, e.side === 'loss' ? -total : total);
+            await tx.runner.update({ where: { id: runnerId }, data: { humanity: next } });
+            await tx.humanityEntry.create({
+                data: { runnerId, amount: next - runner.humanity, kind: 'incident', month, effects: [e.key], createdAt: new Date(now), note: `${e.text}${extra ? ` (${extra})` : ''}: rolled ${total} on ${dice}${rolled ? ' (Quinn)' : ''}`, createdBy: user.id },
+            });
+        });
+        return rolled;
+    }
+
+    /** Refuses an incident that counts once a week or a month and already has. */
+    private async incidentLimit(db: Db, runnerId: string, e: HumanityEffect, month: string, now: number) {
+        if (!e.limit) return;
+        const when = e.limit === 'week' ? { createdAt: { gt: new Date(now - 7 * 86_400_000) } } : { month };
+        if (await db.humanityEntry.count({ where: { runnerId, kind: 'incident', effects: { has: e.key }, ...when } })) throw new ConflictException(`${e.text}: once a ${e.limit}, and it's counted already.`);
+    }
+
+    /**
+     * This month's Long Term Environmental Effects, Loss and Gain together: what the Loss dice came to
+     * off their Humanity and the Gain dice onto it, up to the maximum. None ticked is fine, and counts
+     * as done. Once a month, once the month has started for them. With `roll`, Quinn rolls both: the
+     * month is claimed first, so it's rolled once, and let go again if Quinn couldn't roll.
+     */
+    async recordEnvironment(user: Me, runnerId: string, { effects, loss, gain, roll }: HumanityEnvironmentInput, now = Date.now()): Promise<{ loss: QuinnRoll | null; gain: QuinnRoll | null; change: number }> {
+        const dice = monthlyDice(effects);
+        if (!roll) {
+            if (!fitsDice(dice.loss, loss ?? 0)) throw new BadRequestException(`${dice.loss}d6 of Loss can't come to ${loss ?? 0}.`);
+            if (!fitsDice(dice.gain, gain ?? 0)) throw new BadRequestException(`${dice.gain}d6 of Gain can't come to ${gain ?? 0}.`);
+            const change = await this.prisma.$transaction(async (tx) => {
+                const { runner, month } = await this.effectsMonth(tx, user, runnerId, now);
+                return this.applyEnvironment(tx, runner, month, effects, dice, loss ?? 0, gain ?? 0, false, user.id);
+            });
+            return { loss: null, gain: null, change };
+        }
+        const roller = await this.rollerRunner(user, runnerId);
+        const claim = await this.prisma.$transaction(async (tx) => {
+            const { month } = await this.effectsMonth(tx, user, runnerId, now);
+            return tx.humanityEntry.create({ data: { runnerId, amount: 0, kind: 'environment', month, effects, note: 'Long term effects: Quinn is rolling', createdBy: user.id } });
+        });
+        let lossRoll: QuinnRoll | null = null;
+        let gainRoll: QuinnRoll | null = null;
+        try {
+            if (dice.loss) lossRoll = await this.dice!.roll(user.id, `${dice.loss}d6`, `${roller.handle}: long term effects, Humanity Loss`);
+            if (dice.gain) gainRoll = await this.dice!.roll(user.id, `${dice.gain}d6`, `${roller.handle}: long term effects, Humanity Gain`);
+        } catch (err) {
+            await this.prisma.humanityEntry.delete({ where: { id: claim.id } });
+            throw err;
+        }
+        const change = await this.prisma.$transaction(async (tx) => {
+            const { runner } = await this.open(tx, user, runnerId, now);
+            await tx.humanityEntry.delete({ where: { id: claim.id } });
+            return this.applyEnvironment(tx, runner, claim.month!, effects, dice, lossRoll?.total ?? 0, gainRoll?.total ?? 0, true, user.id);
+        });
+        return { loss: lossRoll, gain: gainRoll, change };
+    }
+
+    /** The runner, locked, if this month's long term effects can be recorded for them now. */
+    private async effectsMonth(tx: Tx, user: Me, runnerId: string, now: number) {
+        const { runner, month } = await this.open(tx, user, runnerId, now);
+        if (runner.humanity === null || runner.humanityMax === null) throw new BadRequestException('Set their Humanity first.');
+        const monthly = await tx.downtimeEntry.findFirst({ where: { runnerId, month, kind: 'monthly' } });
+        if (!monthly || monthly.first || monthly.note) throw new BadRequestException('No long term effects to record this month.');
+        if (await tx.humanityEntry.count({ where: { runnerId, month, kind: 'environment' } })) throw new ConflictException("This month's long term effects are already recorded.");
+        return { runner, month };
+    }
+
+    /** The month's effects applied and written down. The change it made. */
+    private async applyEnvironment(tx: Tx, runner: Runner, month: string, effects: string[], dice: ReturnType<typeof monthlyDice>, loss: number, gain: number, quinn: boolean, by: string): Promise<number> {
+        const next = applyHumanity(runner.humanity!, runner.humanityMax!, gain - loss);
+        if (next !== runner.humanity) await tx.runner.update({ where: { id: runner.id }, data: { humanity: next } });
+        const parts = [dice.loss && `${loss} Loss on ${dice.loss}d6`, dice.gain && `${gain} Gain on ${dice.gain}d6${dice.goodLife ? ' (the good life included)' : ''}`].filter(Boolean);
+        const note = parts.length ? `Long term effects: rolled ${parts.join(' and ')}${quinn ? ' (Quinn)' : ''}` : 'Long term effects: none this month';
+        await tx.humanityEntry.create({ data: { runnerId: runner.id, amount: next - runner.humanity!, kind: 'environment', month, effects, note, createdBy: by } });
+        return next - runner.humanity!;
     }
 
     /** What this month's crew Morale Boost roll came to: once a month, up to their maximum. */
@@ -797,6 +917,13 @@ export class DowntimeService {
         }
     }
 }
+
+/**
+ * Whether a runner's long term effects for this month are still to tick: active, Humanity tracked
+ * and below its maximum, the month started for them (not their first, not skipped), and not done.
+ */
+const effectsDue = (r: Runner, monthly: DowntimeEntry | null | undefined, done: boolean) =>
+    r.status === 'active' && r.humanity !== null && r.humanityMax !== null && r.humanity < r.humanityMax && !!monthly && !monthly.first && !monthly.note && !done;
 
 /** A change to a runner's Humanity, as the card and its history show it. Cyberware lines are left out before this. */
 const humanityEntryView = (e: { id: string; amount: number; kind: string; note: string | null; createdAt: Date }): HumanityView['entries'][number] => ({
