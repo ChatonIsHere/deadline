@@ -15,6 +15,29 @@ import { useHiddenBooks } from '@/lib/addons';
 import type { BookId } from '@shared/compendium/books';
 import { takeTour } from '@/components/tour/tour';
 
+/** Records, as against pages: their values start with what they are */
+const RECORD = /^(gig|runner|fixer|crew) /;
+/** Lowercase words with anything but letters and numbers between them, padded with a space so ` ${word}` finds a word's start */
+const words = (text: string) => ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
+
+/**
+ * cmdk's own filter matches the letters in order anywhere, so three letters found most pages
+ * through their search words and a runner sank under them. Here each typed word has to start a
+ * word (a record's name may also hold what's typed anywhere, as the pickers find it), and records
+ * come before pages. A record's first keyword is its name.
+ */
+export function paletteMatch(value: string, search: string, keywords: string[] = []): number {
+    const typed = words(search).trim();
+    if (!typed) return 1;
+    const record = RECORD.test(value);
+    const name = words(keywords[0] ?? '').trim();
+    if (record && name.startsWith(typed)) return 1;
+    if (record && name.includes(typed)) return 0.9;
+    const all = words([value, ...keywords].join(' '));
+    if (!typed.split(' ').every((w) => all.includes(` ${w}`))) return 0;
+    return record ? 0.8 : 0.5;
+}
+
 /**
  * Ctrl+K (or a click on the prompt bar): type to jump to any page, gig, runner, fixer or
  * crew. Built on cmdk, the library behind shadcn's Command component. Pages are there from
@@ -88,7 +111,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                     onInteractOutside={onNotification}
                 >
                     <D.Title className="sr-only">Jump to</D.Title>
-                    <Command loop className="flex max-h-[70vh] flex-col" style={phone && visible ? { maxHeight: visible.height - 32 } : undefined}>
+                    <Command loop filter={paletteMatch} className="flex max-h-[70vh] flex-col" style={phone && visible ? { maxHeight: visible.height - 32 } : undefined}>
                         <div className="flex items-center gap-2 border-b-2 border-border px-4">
                             <span className="font-display text-primary">&gt;</span>
                             <Command.Input autoFocus value={typed} onValueChange={setTyped} placeholder="jump to..." className="h-12 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
@@ -96,6 +119,42 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                         </div>
                         <Command.List className="overflow-y-auto p-2">
                             <Command.Empty className="px-3 py-6 text-center text-sm text-muted-foreground">{!searching ? `// DEADLINE: type ${MIN_SEARCH} letters to search records.` : loading ? '// DEADLINE: pulling records...' : '// DEADLINE: no match on the wire.'}</Command.Empty>
+                            {/* Records first once searching: someone typing a name wants them over the pages */}
+                            {searching && (
+                                <>
+                            <Group heading="Gigs">
+                                {sortedGigs.map((g) => (
+                                    <Item key={g.id} value={`gig ${g.ref}`} keywords={[g.name, g.fixerName, g.location]} tag={g.status.toUpperCase()} onSelect={() => go(`/gigs/${g.ref}`)}>
+                                        {g.name}
+                                    </Item>
+                                ))}
+                            </Group>
+                            <Group heading="Runners">
+                                {runners.map((r) => (
+                                    <Item key={r.id} value={`runner ${r.slug}`} keywords={[r.handle, r.role]} tag={r.role.toUpperCase()} onSelect={() => go(`/runners/${r.slug}`)}>
+                                        {r.handle}
+                                    </Item>
+                                ))}
+                            </Group>
+                            <Group heading="Fixers">
+                                {/* Player fixers without an alias are under Runners, with the same name */}
+                                {fixers
+                                    .filter((f) => !f.ownerId || f.fixerName !== f.handle)
+                                    .map((f) => (
+                                        <Item key={f.id} value={`fixer ${f.fixerSlug}`} keywords={[f.fixerName]} tag={f.ownerId ? 'FIXER' : 'NPC'} onSelect={() => go(`/fixers/${f.fixerSlug}`)}>
+                                            {f.fixerName}
+                                        </Item>
+                                    ))}
+                            </Group>
+                            <Group heading="Crews">
+                                {crews.map((c) => (
+                                    <Item key={c.id} value={`crew ${c.slug}`} keywords={[c.name]} tag="CREW" onSelect={() => go(`/crews/${c.slug}`)}>
+                                        {c.name}
+                                    </Item>
+                                ))}
+                            </Group>
+                                </>
+                            )}
                             <Group heading="Pages">
                                 {pages.map((p) => (
                                     <Item key={p.to} value={`page ${p.label}`} tag="PAGE" onSelect={() => go(p.to)}>
@@ -133,41 +192,6 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                     </Item>
                                 ))}
                             </Group>
-                            {searching && (
-                                <>
-                            <Group heading="Gigs">
-                                {sortedGigs.map((g) => (
-                                    <Item key={g.id} value={`gig ${g.ref} ${g.name} ${g.fixerName} ${g.location}`} tag={g.status.toUpperCase()} onSelect={() => go(`/gigs/${g.ref}`)}>
-                                        {g.name}
-                                    </Item>
-                                ))}
-                            </Group>
-                            <Group heading="Runners">
-                                {runners.map((r) => (
-                                    <Item key={r.id} value={`runner ${r.id} ${r.slug} ${r.handle} ${r.role}`} tag={r.role.toUpperCase()} onSelect={() => go(`/runners/${r.slug}`)}>
-                                        {r.handle}
-                                    </Item>
-                                ))}
-                            </Group>
-                            <Group heading="Fixers">
-                                {/* Player fixers without an alias are under Runners, with the same name */}
-                                {fixers
-                                    .filter((f) => !f.ownerId || f.fixerName !== f.handle)
-                                    .map((f) => (
-                                        <Item key={f.id} value={`fixer ${f.id} ${f.fixerSlug} ${f.fixerName}`} tag={f.ownerId ? 'FIXER' : 'NPC'} onSelect={() => go(`/fixers/${f.fixerSlug}`)}>
-                                            {f.fixerName}
-                                        </Item>
-                                    ))}
-                            </Group>
-                            <Group heading="Crews">
-                                {crews.map((c) => (
-                                    <Item key={c.id} value={`crew ${c.id} ${c.slug} ${c.name}`} tag="CREW" onSelect={() => go(`/crews/${c.slug}`)}>
-                                        {c.name}
-                                    </Item>
-                                ))}
-                            </Group>
-                                </>
-                            )}
                             <Group heading="Session">
                                 {me.isOwner && (
                                     <Item
@@ -204,10 +228,11 @@ function Group({ heading, children }: { heading: string; children: ReactNode }) 
     );
 }
 
-function Item({ value, tag, onSelect, children }: { value: string; tag: string; onSelect: () => void; children: ReactNode }) {
+function Item({ value, keywords, tag, onSelect, children }: { value: string; /** A record's name first, then what else finds it */ keywords?: (string | null)[]; tag: string; onSelect: () => void; children: ReactNode }) {
     return (
         <Command.Item
             value={value}
+            keywords={keywords?.filter((k): k is string => !!k)}
             onSelect={onSelect}
             // One highlight, as in every menu (optionClass): the mouse moves the selection here too
             className="group flex cursor-pointer items-center gap-3 px-3 py-1.5 text-sm outline-none data-[selected=true]:bg-primary data-[selected=true]:text-primary-foreground"
