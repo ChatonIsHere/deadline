@@ -392,8 +392,9 @@ function EntryPanel({ entry }: { entry: Entry }) {
             <p className="font-mono text-xs text-muted-foreground">{entry.sources.map((s) => `${BOOKS[s.book].title}${s.page ? ` p. ${s.page}` : ''}`).join(' · ')}</p>
             {!inPlay(entry) && <p className="text-xs text-accent">From a book the campaign doesn't use: at the GM's say.</p>}
             {/* As wide as the side column even when the entry has the page to itself */}
-            <div className="max-w-md">
-                <Gallery bare title fit pictures={pictures(entry)} name={entry.name} />
+            <div className={entry.kind === 'npcs' ? 'max-w-xs' : 'max-w-md'}>
+                {/* NPCs are people, standing: the runner pages' tall frame. Things are mostly wide */}
+                <Gallery bare title fit={entry.kind !== 'npcs'} pictures={pictures(entry)} name={entry.name} />
             </div>
         </article>
     );
