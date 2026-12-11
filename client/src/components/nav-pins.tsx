@@ -17,7 +17,10 @@ import {
     Newspaper,
     Package,
     Pencil,
-    PinOff,
+    Check,
+    ChevronLeft,
+    ChevronRight,
+    X,
     Plus,
     RotateCcw,
     Shield,
@@ -28,7 +31,7 @@ import {
     Wrench,
 } from 'lucide-react';
 import { Dialog as D } from 'radix-ui';
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { EbMark, Help } from '@/components/common';
 import { Button } from '@/components/ui/button';
@@ -37,7 +40,8 @@ import { DEFAULT_PINS } from '@shared/schemas';
 import { openPalette, type Pin, usePins, useSetPins } from '@/lib/pins';
 import { cn } from '@/lib/utils';
 
-const icon = 'size-8';
+/** Big, in the middle of the square: a third of it on phones, more on wider screens */
+const icon = 'size-11 sm:size-14 xl:size-16';
 
 /** A pin's icon, from where it goes: the eb mark for anything to do with money, and so on */
 export function pinIcon(to: string): ReactNode {
@@ -99,39 +103,116 @@ function usePictures(pins: Pin[]) {
     };
 }
 
+/** A tile's look: its icon in the middle and its name at the bottom, over the faded picture */
+const tileClass = 'cut-frame flex h-full flex-col overflow-hidden p-2.5 outline-none sm:p-3';
+
+function TileBody({ pin, image }: { pin: Pin; image: string | null }) {
+    return (
+        <>
+            {image && <img src={mediumUrl(image)} alt="" loading="lazy" className="cut pointer-events-none absolute inset-0 size-full object-cover opacity-50 [--cut:10px]" />}
+            <span className="relative grid flex-1 place-items-center text-primary drop-shadow-[0_1px_2px_var(--color-background)]">{pinIcon(pin.to)}</span>
+            <span className="relative min-w-0 drop-shadow-[0_1px_2px_var(--color-background)]">
+                <span className="line-clamp-3 font-display text-sm leading-tight tracking-normal [overflow-wrap:anywhere] uppercase sm:tracking-wider">{pin.label}</span>
+                <span className="text-2xs tracking-widest text-muted-foreground">{pin.tag}</span>
+            </span>
+        </>
+    );
+}
+
 /**
  * The pins, as a grid of squares: each its icon, name and the palette's tag for it, over the
- * picture of the runner, fixer or crew it's about. `onGo`: after one is picked (the tray closes).
+ * picture of the runner, fixer or crew it's about. Editing, they don't open: each has a remove
+ * button and buttons to move it earlier or later. `onGo`: after one is picked (the tray closes).
  */
-export function PinGrid({ onGo, className }: { onGo?: () => void; className?: string }) {
+function PinGrid({ editing, onGo }: { editing: boolean; onGo?: () => void }) {
     const pins = usePins();
-    const { toggle } = useSetPins();
+    const { save } = useSetPins();
     const picture = usePictures(pins);
+    const move = (from: number, to: number) => {
+        const next = [...pins];
+        next.splice(to, 0, ...next.splice(from, 1));
+        save(next, `moved ${pins[from].label}.`);
+    };
+    const remove = (pin: Pin) => save(pins.filter((p) => p.to !== pin.to), `unpinned ${pin.label}.`);
     return (
-        <ul className={cn('grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5 3xl:grid-cols-6', className)}>
-            {pins.map((p) => {
-                const image = picture(p.to);
-                return (
-                    <li key={p.to} className="relative aspect-square">
+        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5 3xl:grid-cols-6">
+            {pins.map((p, i) => (
+                <li key={p.to} className="relative aspect-square">
+                    {editing ? (
+                        <div className={cn(tileClass, '[--frame:var(--color-primary)]')}>
+                            <TileBody pin={p} image={picture(p.to)} />
+                        </div>
+                    ) : (
                         <Link
                             to={p.to}
                             onClick={onGo}
-                            className="cut-frame flex h-full flex-col justify-between overflow-hidden p-2.5 outline-none sm:p-3 motion-safe:hover:-translate-y-0.5 hover:[--fill:var(--color-muted)] hover:[--frame:var(--color-primary)] focus-visible:[--fill:var(--color-muted)] focus-visible:[--frame:var(--color-accent)]"
+                            className={cn(tileClass, 'motion-safe:hover:-translate-y-0.5 hover:[--fill:var(--color-muted)] hover:[--frame:var(--color-primary)] focus-visible:[--fill:var(--color-muted)] focus-visible:[--frame:var(--color-accent)]')}
                         >
-                            {image && <img src={mediumUrl(image)} alt="" loading="lazy" className="cut pointer-events-none absolute inset-0 size-full object-cover opacity-50 [--cut:10px]" />}
-                            <span className="relative text-primary drop-shadow-[0_1px_2px_var(--color-background)]">{pinIcon(p.to)}</span>
-                            <span className="relative min-w-0 drop-shadow-[0_1px_2px_var(--color-background)]">
-                                <span className="line-clamp-3 font-display text-sm leading-tight tracking-normal [overflow-wrap:anywhere] uppercase sm:tracking-wider">{p.label}</span>
-                                <span className="text-2xs tracking-widest text-muted-foreground">{p.tag}</span>
-                            </span>
+                            <TileBody pin={p} image={picture(p.to)} />
                         </Link>
-                        <Button variant="ghost" size="icon-sm" aria-label={`Unpin ${p.label}`} title="Unpin" onClick={() => toggle(p)} className="absolute top-1.5 right-1.5 z-10">
-                            <PinOff />
-                        </Button>
-                    </li>
-                );
-            })}
+                    )}
+                    {editing && (
+                        <>
+                            <Button variant="danger" size="icon-sm" aria-label={`Remove ${p.label}`} title="Remove" onClick={() => remove(p)} className="absolute top-1.5 right-1.5 z-10">
+                                <X />
+                            </Button>
+                            <div className="absolute top-1.5 left-1.5 z-10 flex gap-1">
+                                <Button variant="outline" size="icon-sm" aria-label={`Move ${p.label} earlier`} title="Earlier" disabled={i === 0} onClick={() => move(i, i - 1)}>
+                                    <ChevronLeft />
+                                </Button>
+                                <Button variant="outline" size="icon-sm" aria-label={`Move ${p.label} later`} title="Later" disabled={i === pins.length - 1} onClick={() => move(i, i + 1)}>
+                                    <ChevronRight />
+                                </Button>
+                            </div>
+                        </>
+                    )}
+                </li>
+            ))}
         </ul>
+    );
+}
+
+/**
+ * The grid and the buttons under it: Edit, or while editing Defaults (once changed), Pin more
+ * (the palette) and Done, the main action last. `onGo`: after a pin is picked or Pin more pressed.
+ */
+export function PinBoard({ onGo }: { onGo?: () => void }) {
+    const pins = usePins();
+    const { save } = useSetPins();
+    const [editing, setEditing] = useState(false);
+    const same = pins.length === DEFAULT_PINS.length && pins.every((p, i) => p.to === DEFAULT_PINS[i].to);
+    return (
+        <div className="space-y-4">
+            {pins.length ? <PinGrid editing={editing} onGo={onGo} /> : <p className="py-10 text-center text-sm text-muted-foreground">// nothing pinned. pin anything from Ctrl+K.</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+                {editing ? (
+                    <>
+                        {!same && (
+                            <Button variant="outline" onClick={() => save(DEFAULT_PINS, 'navigation back to the defaults.')}>
+                                <RotateCcw /> Defaults
+                            </Button>
+                        )}
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setEditing(false);
+                                onGo?.();
+                                openPalette();
+                            }}
+                        >
+                            <Plus /> Pin more
+                        </Button>
+                        <Button onClick={() => setEditing(false)}>
+                            <Check /> Done
+                        </Button>
+                    </>
+                ) : (
+                    <Button onClick={() => setEditing(true)}>
+                        <Pencil /> Edit
+                    </Button>
+                )}
+            </div>
+        </div>
     );
 }
 
@@ -180,31 +261,7 @@ export function useSwipeUp(onUp: () => void) {
 
 /** What the pins are and how to add them, behind the ? */
 export const PINS_HELP =
-    'Your own page of shortcuts. Pin anything you can reach from Ctrl+K (the prompt bar): a page, a gig, a runner, a crew, or one of their tabs, such as a runner\'s Banking. In the palette, press the pin beside it, or Shift+Enter on the highlighted one. The pin on a square here takes it off. On phones, swipe the channel bar up to open them.';
-
-/** Under the grid: back to the defaults, and Pin more (the palette), the main action last */
-export function PinActions({ onPinMore }: { onPinMore?: () => void }) {
-    const pins = usePins();
-    const { save } = useSetPins();
-    const same = pins.length === DEFAULT_PINS.length && pins.every((p, i) => p.to === DEFAULT_PINS[i].to);
-    return (
-        <div className="flex flex-wrap justify-end gap-2">
-            {!same && (
-                <Button variant="outline" onClick={() => save(DEFAULT_PINS, 'navigation back to the defaults.')}>
-                    <RotateCcw /> Defaults
-                </Button>
-            )}
-            <Button
-                onClick={() => {
-                    onPinMore?.();
-                    openPalette();
-                }}
-            >
-                <Plus /> Pin more
-            </Button>
-        </div>
-    );
-}
+    'Your own page of shortcuts. Pin anything you can reach from Ctrl+K (the prompt bar): a page, a gig, a runner, a crew, or one of their tabs, such as a runner\'s Banking. In the palette, press the pin beside it, or Shift+Enter on the highlighted one. Edit moves them around and takes them off. On phones, swipe the channel bar up to open them.';
 
 /** Phones: the pins in a tray that slides up over the channel bar */
 export function NavTray({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -228,7 +285,6 @@ export function NavTray({ open, onOpenChange }: { open: boolean; onOpenChange: (
             start.current = null;
         },
     };
-    const pins = usePins();
     return (
         <D.Root open={open} onOpenChange={onOpenChange}>
             <D.Portal>
@@ -241,9 +297,8 @@ export function NavTray({ open, onOpenChange }: { open: boolean; onOpenChange: (
                             <Help end>{PINS_HELP}</Help>
                         </div>
                     </div>
-                    <div className="min-h-0 space-y-4 overflow-y-auto px-4 pb-4">
-                        {pins.length ? <PinGrid onGo={close} /> : <p className="py-6 text-center text-sm text-muted-foreground">// nothing pinned.</p>}
-                        <PinActions onPinMore={close} />
+                    <div className="min-h-0 overflow-y-auto px-4 pb-4">
+                        <PinBoard onGo={close} />
                     </div>
                 </D.Content>
             </D.Portal>

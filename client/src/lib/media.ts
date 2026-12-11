@@ -21,6 +21,8 @@ export const isTouchKeyboard = () => window.matchMedia(TOUCH).matches;
 
 /** Phones and small tablets: below Tailwind's md breakpoint. */
 export const usePhone = () => useMediaQuery('(max-width: 767.98px)');
+/** A touch screen: a page's search doesn't take focus as it opens, or the keyboard would cover it */
+export const useTouch = () => useMediaQuery('(pointer: coarse)');
 
 /**
  * The part of the page that's actually on screen. On phones the keyboard covers the bottom

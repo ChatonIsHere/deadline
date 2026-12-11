@@ -48,7 +48,7 @@ export function Board() {
             }
             tabs={TABS.map((t) => {
                 const list = all.filter((g) => t.filter(g, me.id));
-                const cards = <CardPages id={`gigs-${t.key}`} items={list} className="card-rows sm:[--cols:2] lg:[--cols:3] 3xl:[--cols:4]" card={(g) => <GigCard key={liveKey(g.id, g)} gig={g} isNew={fresh.has(g.id)} />} />;
+                const cards = <CardPages id={`gigs-${t.key}`} items={list} className="card-rows sm:[--cols:2] lg:[--cols:3] 3xl:[--cols:5]" card={(g) => <GigCard key={liveKey(g.id, g)} gig={g} isNew={fresh.has(g.id)} />} />;
                 return {
                     key: t.key,
                     label: t.label,

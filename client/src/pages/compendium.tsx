@@ -14,6 +14,8 @@ import { optionClass, panelClass, Select } from '@/components/ui/select';
 import { useQuinnOn } from '@/lib/api';
 import { cn, searchable } from '@/lib/utils';
 import { COMPENDIUM_ART } from '@/reference/compendium-art';
+import { useTouch } from '@/lib/media';
+
 
 // The compendium: every item, program, vehicle and NPC in the books, one sortable table per kind.
 
@@ -74,6 +76,7 @@ const tags = (e: Entry) => (e.tags ?? []).map((t) => ` {pill|${t}}`).join('') + 
 /** /compendium: the kinds by group, and a search across all of them */
 export function CompendiumIndexPage() {
     const { q, all, set } = useFilters();
+    const touch = useTouch();
     const deferred = useDeferredValue(q);
     const query = useMemo(() => words(deferred), [deferred]);
     const hidden = useHiddenBooks();
@@ -82,7 +85,7 @@ export function CompendiumIndexPage() {
         <div className="space-y-3">
             <KindNav />
             <div className="flex flex-wrap items-center gap-3">
-                <Input type="search" autoFocus value={q} onChange={(e) => set('q', e.target.value)} placeholder="search everything: monowire, smart, borgware..." aria-label="Search the compendium" className="max-w-xl flex-1" />
+                <Input type="search" autoFocus={!touch} value={q} onChange={(e) => set('q', e.target.value)} placeholder="search everything: monowire, smart, borgware..." aria-label="Search the compendium" className="max-w-xl flex-1" />
                 <BooksToggle />
             </div>
             {query.length ? (

@@ -13,6 +13,8 @@ import { referenceUrl } from '@/reference';
 import { useReferencePages } from '@/reference/addons';
 import type { RefBlock, RefCard, RefPage, RefSection, RefTable, RefText } from '@/reference/types';
 import { bareTitle, CARD_FRAMES, DiceFor, JumpLink, Lines, ResultPage, Text } from '@/components/ref-text';
+import { useTouch } from '@/lib/media';
+
 
 // ---- Search: every word somewhere in a row or card, in any order, matched as the combobox matches
 
@@ -286,6 +288,7 @@ const MAX_RESULTS = 25;
 export function ReferenceIndexPage() {
     const quinnOn = useQuinnOn();
     const { text, setText, deferred, query } = useUrlSearch();
+    const touch = useTouch();
     const { pages } = useReferencePages();
     const results = useMemo(() => (query.length ? pages.flatMap((page) => matchingSections(page, query).map((m) => ({ page, ...m }))) : []), [query, pages]);
 
@@ -297,7 +300,7 @@ export function ReferenceIndexPage() {
                     Quick reference
                     <Help>The rules you reach for at the table: the core rules and combat, a page for each role, kit, the world and your crew. Type to search every page at once, or pick a page from the menus. Every item, program and NPC is in the compendium.</Help>
                 </h1>
-                <Input type="search" autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="search the rules: slide, autofire, death save..." aria-label="Search the quick reference" className="h-9 min-w-44 flex-1" />
+                <Input type="search" autoFocus={!touch} value={text} onChange={(e) => setText(e.target.value)} placeholder="search the rules: slide, autofire, death save..." aria-label="Search the quick reference" className="h-9 min-w-44 flex-1" />
             </div>
             {query.length > 0 ? (
                 results.length ? (
