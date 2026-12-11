@@ -130,10 +130,18 @@ describe('ChatsService', () => {
             assert.notEqual(one.id, two.id);
         });
 
-        it("won't start as someone else's character, or with your own", async () => {
+        it("won't start as someone else's character", async () => {
             await assert.rejects(chats.create(a, { asRunnerId: ids.b, recipientIds: [ids.c], name: null }), /your own characters/);
+        });
+
+        it('lets your characters message each other, and you speak as either', async () => {
             await addRunner('a', 'a2');
-            await assert.rejects(chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.a2], name: null }), /your own character/);
+            const chat = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.a2], name: null });
+            assert.equal(chat.kind, 'direct');
+            assert.deepEqual([...chat.speakable].sort(), [ids.a, ids.a2].sort());
+            assert.ok((await chats.characters(a, 'to')).some((r) => r.id === ids.a2));
+            // The same pair, either way round, is the same chat
+            assert.equal((await chats.create(a, { asRunnerId: ids.a2, recipientIds: [ids.a], name: null })).id, chat.id);
         });
 
         it('needs active characters on both sides', async () => {

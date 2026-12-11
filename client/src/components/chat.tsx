@@ -76,12 +76,14 @@ export function usePinnedChats(chats: ChatSummary[] | undefined): { pinned: Chat
     const crew = useCrew(kind === 'crews' && record ? ref : undefined).data;
     const gig = useGig(kind === 'gigs' && record ? ref : undefined).data;
     const runner = useRunner((kind === 'runners' || kind === 'fixers') && record ? ref : undefined).data;
+    const { data: mine } = useChatCharacters('as');
     if (!chats) return { pinned: [], start: null };
     if (crew) return { pinned: chats.filter((c) => c.crewId === crew.id), start: null };
     if (gig) return { pinned: chats.filter((c) => c.gigId === gig.id), start: null };
     if (runner) {
         const pinned = chats.filter((c) => c.kind === 'direct' && c.directWith === runner.id);
-        const canStart = !pinned.length && runner.status === 'active' && runner.ownerId !== me.id;
+        // Your own character too, from another of yours
+        const canStart = !pinned.length && runner.status === 'active' && (runner.ownerId !== me.id || (mine ?? []).some((r) => r.id !== runner.id));
         return { pinned, start: canStart ? { id: runner.id, handle: runner.ownerId ? runner.handle : runner.fixerName, status: runner.status, ownerId: runner.ownerId } : null };
     }
     return { pinned: [], start: null };
@@ -311,12 +313,11 @@ export function NewChatDialog({ open, onOpenChange, recipient, onStarted }: { op
  * chat with them; otherwise it asks which.
  */
 export function MessageButton({ runner }: { runner: { id: string; status: string; ownerId: string | null } }) {
-    const me = useUser();
     const { data: mine } = useChatCharacters('as');
     const [open, setOpen] = useState(false);
     const { start, busy } = useStartChat();
     const own = (mine ?? []).filter((r) => r.id !== runner.id);
-    if (runner.status !== 'active' || runner.ownerId === me.id || !own.length) return null;
+    if (runner.status !== 'active' || !own.length) return null;
     return (
         <>
             <Button variant="outline" size="action" disabled={busy} onClick={() => (own.length === 1 ? void start(own[0].id, [runner.id]) : setOpen(true))}>

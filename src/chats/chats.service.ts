@@ -349,7 +349,7 @@ export class ChatsService {
 
     /**
      * Characters for the pickers, active ones only. "as": who someone can start a chat as (their
-     * own; admins also NPC fixers). "to": who they can message (anyone else's, NPC fixers included).
+     * own; admins also NPC fixers). "to": who they can message (anyone active: their own other characters, everyone else's, NPC fixers).
      */
     async characters(user: Actor, side: 'as' | 'to', typed = ''): Promise<ChatRunner[]> {
         const mine: Prisma.RunnerWhereInput = user.isAdmin ? { OR: [{ ownerId: user.id }, { ownerId: null }] } : { ownerId: user.id };
@@ -357,7 +357,7 @@ export class ChatsService {
             where: {
                 status: 'active',
                 ...(typed.trim() && { handle: { contains: typed.trim(), mode: 'insensitive' } }),
-                ...(side === 'as' ? mine : { OR: [{ ownerId: null }, { ownerId: { not: user.id } }] }),
+                ...(side === 'as' && mine),
             },
             orderBy: { handle: 'asc' },
         });
@@ -380,7 +380,6 @@ export class ChatsService {
         const recipients = await this.prisma.runner.findMany({ where: { id: { in: recipientIds } } });
         if (recipients.length !== recipientIds.length) throw new NotFoundException('No such character.');
         for (const r of recipients) {
-            if (r.ownerId === user.id) throw new BadRequestException(`${r.handle} is your own character.`);
             if (r.status !== 'active') throw new BadRequestException(`${r.handle} is ${r.status}.`);
         }
 
