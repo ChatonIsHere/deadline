@@ -1,0 +1,1254 @@
+{
+ "ammo/emp-grenade": {
+  "page": "EMP Grenade",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/cf/GrenadeEMPRegular.png/revision/latest?cb=20240511123912"
+ },
+ "ammo/smoke-grenade": {
+  "page": "Smoke Grenade",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/59/GrenadeSmokeRegular.png/revision/latest?cb=20240511124010"
+ },
+ "armor/corporate-island": {
+  "page": "Corporate Island",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/7f/Corporate_Island_CPRED.jpeg/revision/latest?cb=20250405154329"
+ },
+ "armor/esporma-environment-suit": {
+  "page": "Esporma Environment Suit (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/88/Esporma_Environment_Suit_%28Rough_image%29.jpeg/revision/latest?cb=20231214234235"
+ },
+ "armor/executive-armor": {
+  "page": "Torrell & Chiang Executive Armor",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/8d/T%26C_Executive_Armor_CPRED.jpeg/revision/latest?cb=20250405154750"
+ },
+ "armor/fire-brand-bunker-gear": {
+  "page": "Fire Brand Bunker Gear",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/77/Fire_Brand_Bunker_Gear_%28Rough_image%29.jpeg/revision/latest?cb=20250430020439"
+ },
+ "armor/laser-light-street-jacket": {
+  "page": "Laser Light Street Jacket",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/6/66/Street_Jacket_%28Rough_image%29.jpeg/revision/latest?cb=20250430024957"
+ },
+ "armor/light-metalgear": {
+  "page": "Light Metalgear",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/e0/Light_Metalgear_CPRED.jpeg/revision/latest?cb=20250121051043"
+ },
+ "armor/lotos-netsuit": {
+  "page": "Lotos Netsuit",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/de/Netsuit_%28Rough_image%29.jpeg/revision/latest?cb=20250430024649"
+ },
+ "armor/masetto-airrider": {
+  "page": "Masetto AirRider",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/53/AirRider_%28Rough_image%29.jpeg/revision/latest?cb=20250430031609"
+ },
+ "armor/mechaman-motorcycle-helmet": {
+  "page": "MechaMan Motorcycle Helmet",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/9/9f/MechaMan_Motorcycle_Helmet_CPRED.jpg/revision/latest?cb=20250405160110"
+ },
+ "armor/mimic-clothing-kit": {
+  "page": "Mimic Clothing Kit",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/c6/Mimic_Clothing_Kit_%28Rough_image%29.jpeg/revision/latest?cb=20250430031434"
+ },
+ "armor/montage-variable-clothing-line": {
+  "page": "Montage Variable Clothing Line",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/6/6d/Variable_Clothing_%28Rough_image%29.jpeg/revision/latest?cb=20250430030825"
+ },
+ "armor/skidrow-packshield": {
+  "page": "SkidRow PackShield",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/4/47/SkidRow_PackShield_%28Rough_image%29.jpeg/revision/latest?cb=20231214234652"
+ },
+ "armor/skidrow-trench": {
+  "page": "SkidRow Trench",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/85/SkidRow_Trench_%28Rough_image%29.jpeg/revision/latest?cb=20250430030648"
+ },
+ "armor/street-viper-riding-suit": {
+  "page": "Zonda Street Viper Riding Suit",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/7c/Street_Viper_Riding_Suit_CPRED.jpeg/revision/latest?cb=20250405155244"
+ },
+ "attachments/airstrike-c77": {
+  "page": "Airstrike",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/3e/MeleeMod1.png/revision/latest?cb=20230923071545"
+ },
+ "attachments/autoloader-c77": {
+  "page": "Autoloader",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/cb/Wmod_simple16.png/revision/latest?cb=20211217102311"
+ },
+ "attachments/bleedout-c77": {
+  "page": "Bleedout",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/4/45/BladeMod2.png/revision/latest?cb=20230923071326"
+ },
+ "attachments/boomerang-c77": {
+  "page": "Boomerang",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/2/24/ThrowMod1.png/revision/latest?cb=20231005085355"
+ },
+ "attachments/c-thru-c77": {
+  "page": "C-Thru",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/1/1e/TechMod1.png/revision/latest?cb=20230923072137"
+ },
+ "attachments/critochet-c77": {
+  "page": "Critochet",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/31/PowerMod3.png/revision/latest?cb=20230923082612"
+ },
+ "attachments/cyclone-c77": {
+  "page": "Cyclone",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/e1/MeleeMod2.png/revision/latest?cb=20230923071605"
+ },
+ "attachments/equalizer-c77": {
+  "page": "Equalizer",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/59/RangedMod2.png/revision/latest?cb=20230923071221"
+ },
+ "attachments/gambiteer-c77": {
+  "page": "Gambiteer",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/dc/SmartMod2.png/revision/latest?cb=20230923071739"
+ },
+ "attachments/haemocide-c77": {
+  "page": "Haemocide",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/3e/BladeMod1.png/revision/latest?cb=20230923071250"
+ },
+ "attachments/headhopper-c77": {
+  "page": "Headhopper",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/9/9a/SmartMod1.png/revision/latest?cb=20231005085912"
+ },
+ "attachments/headtoll-c77": {
+  "page": "Headtoll",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/ed/PRSRMod2.png/revision/latest?cb=20230923082703"
+ },
+ "attachments/javelin-c77": {
+  "page": "Javelin",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/1/14/ThrowMod3.png/revision/latest?cb=20231005085442"
+ },
+ "attachments/kneel-c77": {
+  "page": "Kneel!",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/2/24/ShotgunMod2.png/revision/latest?cb=20231005085958"
+ },
+ "attachments/ko-c77": {
+  "page": "K.O.",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/6/60/BluntMod1.png/revision/latest?cb=20230923071507"
+ },
+ "attachments/panorama-c77": {
+  "page": "Panorama",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/5f/SmartMod3.png/revision/latest?cb=20230923071919"
+ },
+ "attachments/parallax-c77": {
+  "page": "Parallax",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/c4/HGMod3.png/revision/latest?cb=20230923071622"
+ },
+ "attachments/pax-c77": {
+  "page": "Pax",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/02/GenericMod1.png/revision/latest?cb=20230923083705"
+ },
+ "attachments/pyro-c77": {
+  "page": "Pyro",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/8b/PowerMod1.png/revision/latest?cb=20230923071707"
+ },
+ "attachments/shuffler-c77": {
+  "page": "Shuffler",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/1/13/RangedMod1.png/revision/latest?cb=20230923071208"
+ },
+ "attachments/slice-em-up-c77": {
+  "page": "Slice 'Em Up",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/b/bd/BladeMod3.png/revision/latest?cb=20230923071345"
+ },
+ "attachments/spinetickler-c77": {
+  "page": "Spinetickler",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/6/6a/TechMod2.png/revision/latest?cb=20230923072151"
+ },
+ "attachments/supercharger-c77": {
+  "page": "Supercharger",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/c8/TechMod3.png/revision/latest?cb=20230923072251"
+ },
+ "attachments/swiss-cheese-c77": {
+  "page": "Swiss Cheese",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/2/2a/PowerMod2.png/revision/latest?cb=20231005085832"
+ },
+ "attachments/vivisector-c77": {
+  "page": "Vivisector",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/f/f1/ShotgunMod1.png/revision/latest?cb=20230923082641"
+ },
+ "attachments/zenith-c77": {
+  "page": "Zenith",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/86/HGMod2.png/revision/latest?cb=20230923071650"
+ },
+ "attachments/zero-g-c77": {
+  "page": "Zero-G",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/7a/ThrowMod2.png/revision/latest?cb=20231005085516"
+ },
+ "cyberware/adreno-trigger-c77": {
+  "page": "Adreno-trigger",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/03/DetectorRush.png/revision/latest?cb=20230929124054"
+ },
+ "cyberware/atomic-sensors-c77": {
+  "page": "Atomic Sensors",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/f/f0/TroubleFinder.png/revision/latest?cb=20230929125428"
+ },
+ "cyberware/axolotl-c77": {
+  "page": "Axolotl",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/9/90/SubdermalCoProcessor.png/revision/latest?cb=20210528115501"
+ },
+ "cyberware/ballistic-coprocessor-c77": {
+  "page": "Ballistic Coprocessor",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/52/PowerGrip.png/revision/latest?cb=20230928134324"
+ },
+ "cyberware/behavioral-imprint-synced-faceplate-c77": {
+  "page": "Behavioral Imprint-synced Faceplate",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d8/MaskCW.png/revision/latest?cb=20230930114713"
+ },
+ "cyberware/berserk-implant": {
+  "page": "Moore Tech Berserk",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/2/25/BerserkC1.png/revision/latest?cb=20230925065354"
+ },
+ "cyberware/bioconductor-c77": {
+  "page": "Bioconductor",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/4/42/BioConductors.png/revision/latest?cb=20230925192348"
+ },
+ "cyberware/biomonitor": {
+  "page": "Biomonitor",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/53/Biomonitor.png/revision/latest?cb=20230929161644"
+ },
+ "cyberware/bionic-joints-c77": {
+  "page": "Bionic Joints",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/f/fa/BionicJoints.png/revision/latest?cb=20230928123825"
+ },
+ "cyberware/blood-pump-c77": {
+  "page": "Blood Pump",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d9/BloodPump.png/revision/latest?cb=20230929170919"
+ },
+ "cyberware/chainripp": {
+  "page": "ChainRipp (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/f/fe/Cybermas_ChainRipp.jpeg/revision/latest?cb=20230513015111"
+ },
+ "cyberware/chitin-c77": {
+  "page": "Chitin",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/75/Chiton.png/revision/latest?cb=20230929180815"
+ },
+ "cyberware/chrome-compressor-c77": {
+  "page": "Chrome Compressor",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/7c/CyberwareCapacityBooster.png/revision/latest?cb=20230930113934"
+ },
+ "cyberware/clutch-padding-c77": {
+  "page": "Clutch Padding",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/71/ShockAbsorber.png/revision/latest?cb=20230929162534"
+ },
+ "cyberware/cogito-lattice-c77": {
+  "page": "Cogito Lattice",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/6/6c/CogitoFrame.png/revision/latest?cb=20231206100750"
+ },
+ "cyberware/countershell-c77": {
+  "page": "Countershell",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/c3/SuddenAid.png/revision/latest?cb=20230929195325"
+ },
+ "cyberware/cox-2-cybersomatic-optimizer-c77": {
+  "page": "COX-2 Cybersomatic Optimizer",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/4/42/BioConductors.png/revision/latest?cb=20230925192348"
+ },
+ "cyberware/cyberarm": {
+  "page": "Cyberlimb",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/8e/Equipment_Profile_CyberArm.png/revision/latest?cb=20150412063733"
+ },
+ "cyberware/cybermatrix-gang-jazzler": {
+  "page": "Cybermatrix Gang Jazzler (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/2/2a/Cybermas_Gang_Jazzler.jpeg/revision/latest?cb=20230513015457"
+ },
+ "cyberware/cybersnake": {
+  "page": "Cybersnake (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/7f/Cybersnake_CPRED.jpeg/revision/latest?cb=20240625233127"
+ },
+ "cyberware/cyclops-international-bug-eye": {
+  "page": "Cyclops International Bug Eye (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/88/Cybermas_Bug_Eye.jpeg/revision/latest?cb=20230513015335"
+ },
+ "cyberware/davids-experimental-sandevistan": {
+  "page": "David's Experimental Sandevistan",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/af/Neuralport_%26_Sandevistan_CPEDGE.jpg/revision/latest?cb=20230917180702"
+ },
+ "cyberware/deathtrance": {
+  "page": "DeathTrance (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/3c/Cybermas_DeathTrance.jpeg/revision/latest?cb=20230513015145"
+ },
+ "cyberware/deep-field-visual-interface-c77": {
+  "page": "Deep-field Visual Interface",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/b/bb/VisualCortexSupport.png/revision/latest?cb=20230929130541"
+ },
+ "cyberware/defenzikov-c77": {
+  "page": "Defenzikov",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/ed/PlatingGlitch.png/revision/latest?cb=20230929192017"
+ },
+ "cyberware/dense-marrow-c77": {
+  "page": "Dense Marrow",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/c9/DenseMarrow.png/revision/latest?cb=20230928130629"
+ },
+ "cyberware/dynalar-aquarius": {
+  "page": "Dynalar Aquarius (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/dc/Dynalar_Aquarius_CPRED.png/revision/latest?cb=20240612134624"
+ },
+ "cyberware/dynalar-brimstone": {
+  "page": "Dynalar Brimstone (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/70/Dynalar_Brimstone_CPRED.png/revision/latest?cb=20240612134816"
+ },
+ "cyberware/dynalar-modular-finger-enthusiast-cyberhand": {
+  "page": "Dynalar Modular Finger Enthusiast Cyberhand",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/2/22/Cyberfingers.jpeg/revision/latest?cb=20230511113926"
+ },
+ "cyberware/dynalar-xtra-dex-smart-glove": {
+  "page": "Dynalar Xtra-Dex Smart Glove",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/4/4b/Dynalar_Xtra-Dex_Smart_Gloves_%28Rough_image%29.jpeg/revision/latest?cb=20231214234137"
+ },
+ "cyberware/electromag-recycler-c77": {
+  "page": "Electromag Recycler",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/ca/DischargeConnector.png/revision/latest?cb=20230929163314"
+ },
+ "cyberware/epimorphic-skeleton-c77": {
+  "page": "Epimorphic Skeleton",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/cb/Endoskeleton.png/revision/latest?cb=20230928115034"
+ },
+ "cyberware/ex-disk": {
+  "page": "Ex-Disk",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/05/ExDisk.png/revision/latest?cb=20230928104613"
+ },
+ "cyberware/feedback-circuit-c77": {
+  "page": "Feedback Circuit",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/ca/DischargeConnector.png/revision/latest?cb=20230929163314"
+ },
+ "cyberware/feen-x-c77": {
+  "page": "Feen-X",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d3/NeuroMatrix.png/revision/latest?cb=20231206100722"
+ },
+ "cyberware/flashbulb": {
+  "page": "Flashbulb (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/54/Flashbulb.jpg/revision/latest?cb=20220101050129"
+ },
+ "cyberware/fortified-ankles-c77": {
+  "page": "Fortified Ankles",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/9/96/ReinforcedMuscles.png/revision/latest?cb=20230926075549"
+ },
+ "cyberware/gorilla-arm": {
+  "page": "Gorilla Arm (CEMK)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/34/Rebecca_Gorilla_Arm_01_CPEDGE.png/revision/latest?cb=20250414162202"
+ },
+ "cyberware/gorilla-arm-c77": {
+  "page": "Gorilla Arm (CEMK)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/34/Rebecca_Gorilla_Arm_01_CPEDGE.png/revision/latest?cb=20250414162202"
+ },
+ "cyberware/handle-wrap-c77": {
+  "page": "Handle Wrap",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/f/fa/KnifeSharpener.png/revision/latest?cb=20230928152953"
+ },
+ "cyberware/immovable-force-c77": {
+  "page": "Immovable Force",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/9/98/GunStabilizer.png/revision/latest?cb=20230928152648"
+ },
+ "cyberware/isometric-stabilizer-c77": {
+  "page": "Isometric Stabilizer",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/71/ShockAbsorber.png/revision/latest?cb=20230929162534"
+ },
+ "cyberware/jenkins-tendons-c77": {
+  "page": "Jenkins' Tendons",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/6/65/JenkinsTendons.png/revision/latest?cb=20230926081535"
+ },
+ "cyberware/kerenzikov": {
+  "page": "Kerenzikov",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/1/1d/Kerenzikov.png/revision/latest?cb=20230929133137"
+ },
+ "cyberware/kerenzikov-boost-system-c77": {
+  "page": "Kerenzikov Boost System",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/dd/KerenziovBoostSystem.png/revision/latest?cb=20230927062938"
+ },
+ "cyberware/kerenzikov-c77": {
+  "page": "Kerenzikov",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/1/1d/Kerenzikov.png/revision/latest?cb=20230929133137"
+ },
+ "cyberware/kinetic-frame-c77": {
+  "page": "Kinetic Frame",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/34/BoneMarrowCells.png/revision/latest?cb=20230928112027"
+ },
+ "cyberware/kiroshi-monovision": {
+  "page": "Kiroshi MonoVision (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/f/f7/Cybermas_MonoVision.jpeg/revision/latest?cb=20230513015414"
+ },
+ "cyberware/kiroshi-optishield": {
+  "page": "Kiroshi OptiShield (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/33/Cybermas_OptiShields.jpeg/revision/latest?cb=20230513015223"
+ },
+ "cyberware/leeroy-ligament-system-c77": {
+  "page": "Leeroy Ligament System",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/0a/IconicJenkinsTendons.png/revision/latest?cb=20230926075537"
+ },
+ "cyberware/lynx-paws-c77": {
+  "page": "Lynx Paws",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/09/CatPaws.png/revision/latest?cb=20230926075604"
+ },
+ "cyberware/mantis-blade": {
+  "page": "Mantis blade",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/8b/Ben-andrews-ben-andrews-mantis-blade-cyberpunk2077.jpg/revision/latest?cb=20210825014327"
+ },
+ "cyberware/mantis-blade-c77": {
+  "page": "Mantis blade",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/8b/Ben-andrews-ben-andrews-mantis-blade-cyberpunk2077.jpg/revision/latest?cb=20210825014327"
+ },
+ "cyberware/mechaman-smart-glove": {
+  "page": "MechaMan Smart Glove",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/7a/MechaMan_Smart_Glove_CPRED.jpg/revision/latest?cb=20250405160942"
+ },
+ "cyberware/mechatronic-core-c77": {
+  "page": "Mechatronic Core",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/ab/MechatronicCore.png/revision/latest?cb=20210618191028"
+ },
+ "cyberware/memory-boost-c77": {
+  "page": "Memory Boost",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/b/b5/MemoryBoost.png/revision/latest?cb=20230925180303"
+ },
+ "cyberware/microrotors-c77": {
+  "page": "Microrotors",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/b/b0/CyberRotors.png/revision/latest?cb=20230929155636"
+ },
+ "cyberware/microwaldo": {
+  "page": "Raven Microcybernetics MicroWaldo (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d5/Cybermas_MicroWaldo.jpeg/revision/latest?cb=20230513015611"
+ },
+ "cyberware/militech-dragoon-revised-war-platform": {
+  "page": "Militech Dragoon Revised",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/9/9f/Militech_Dragoon_CPRED.png/revision/latest?cb=20240612135149"
+ },
+ "cyberware/militech-eclipse": {
+  "page": "Militech Eclipse (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/4/41/Militech_Eclipse_CPRED.png/revision/latest?cb=20240612135326"
+ },
+ "cyberware/militech-enforcer": {
+  "page": "Militech Enforcer (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/04/Militech_Enforcer_CPRED.png/revision/latest?cb=20240612135429"
+ },
+ "cyberware/militech-spyder-2-0": {
+  "page": "Militech Spyder 2.0",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/8a/Militech_Spyder_2.0_CPRED.png/revision/latest?cb=20240612135759"
+ },
+ "cyberware/monowire": {
+  "page": "Monowire (CEMK)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/ee/Lucy%27s_Monowire_01_EP2_CPEDGE.png/revision/latest?cb=20261101121724"
+ },
+ "cyberware/moore-technologies-sheol": {
+  "page": "Moore Technologies Sheol (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/f/f7/Moore_Technologies_Sheol_CPRED.png/revision/latest?cb=20240612135635"
+ },
+ "cyberware/nano-plating-c77": {
+  "page": "Nano-plating",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/ab/NanoTechPlates.png/revision/latest?cb=20230929180320"
+ },
+ "cyberware/nasal-filters": {
+  "page": "Nasal Filters (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/6/61/Nasal_Filters_2013.jpeg/revision/latest?cb=20230519092603"
+ },
+ "cyberware/neo-soviet-cyberarm": {
+  "page": "Neo-Soviet Cyberarm",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/ad/Neo-Soviet_Cyberarm_CPRED.png/revision/latest?cb=20250929034136"
+ },
+ "cyberware/neofiber-c77": {
+  "page": "NeoFiber",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/e5/NeoFiber.png/revision/latest?cb=20230929133707"
+ },
+ "cyberware/newton-module-c77": {
+  "page": "Newton Module",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/9/90/SubdermalCoProcessor.png/revision/latest?cb=20210528115501"
+ },
+ "cyberware/noveltech-samson": {
+  "page": "NovelTech Samson (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/ab/NovelTech_Samson_CPRED.png/revision/latest?cb=20240612140432"
+ },
+ "cyberware/optical-camo-c77": {
+  "page": "Optical Camo",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/ec/OpticalCamo.png/revision/latest?cb=20230929181756"
+ },
+ "cyberware/pain-editor": {
+  "page": "Pain Editor",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d2/PainReductor.png/revision/latest?cb=20230929200416"
+ },
+ "cyberware/painducer-c77": {
+  "page": "Painducer",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/eb/BloodDepleter.png/revision/latest?cb=20230929193057"
+ },
+ "cyberware/para-bellum-c77": {
+  "page": "Para Bellum",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/e8/T1000.png/revision/latest?cb=20230928110241"
+ },
+ "cyberware/peripheral-inverse-c77": {
+  "page": "Peripheral Inverse",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/cd/ProximityReducer.png/revision/latest?cb=20230929173352"
+ },
+ "cyberware/projectile-launch-system": {
+  "page": "Projectile Launch System (CEMK)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/4/49/Cyberpunk_Edgerunners_Official_Trailer_Image_02.jpg/revision/latest?cb=20220901202305"
+ },
+ "cyberware/proxishield-c77": {
+  "page": "ProxiShield",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/cd/ProximityReducer.png/revision/latest?cb=20230929173352"
+ },
+ "cyberware/psiberstuff-watch-man": {
+  "page": "Psiberstuff Watch-Man (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/e2/Cybermas_Watch-Man.jpeg/revision/latest?cb=20230513015815"
+ },
+ "cyberware/quantum-tuner-c77": {
+  "page": "Quantum Tuner",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/e1/TimeBank.png/revision/latest?cb=20230925191101"
+ },
+ "cyberware/ram-reallocator-c77": {
+  "page": "RAM Reallocator",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/df/CamilloRamManager.png/revision/latest?cb=20230925174523"
+ },
+ "cyberware/ram-recoup-c77": {
+  "page": "RAM Recoup",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/1/1d/CompilingSkeleton.png/revision/latest?cb=20230928120949"
+ },
+ "cyberware/ram-upgrade-c77": {
+  "page": "RAM Upgrade",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/71/RamUpgrade.png/revision/latest?cb=20230925182209"
+ },
+ "cyberware/rangeguard-c77": {
+  "page": "RangeGuard",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/e3/Cw_integumentary_extra.png/revision/latest?cb=20260212095538"
+ },
+ "cyberware/rara-avis-c77": {
+  "page": "Rara Avis",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/e8/T1000.png/revision/latest?cb=20230928110241"
+ },
+ "cyberware/raven-microcybernetics-gemini": {
+  "page": "Raven Microcybernetics Gemini (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/b/b2/Raven_Microcybenetics_Gemini_CPRED.png/revision/latest?cb=20240612140036"
+ },
+ "cyberware/raven-microcybernetics-wiseman": {
+  "page": "Raven Microcybernetics Wiseman (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/e5/Raven_Microcybernetics_Wiseman_CPRED.png/revision/latest?cb=20240612140351"
+ },
+ "cyberware/reflex-tuner-c77": {
+  "page": "Reflex Tuner",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d4/ReflexRecorder.png/revision/latest?cb=20230929122745"
+ },
+ "cyberware/reinforced-tendons-c77": {
+  "page": "Reinforced Tendons",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/55/BoostedTendons.png/revision/latest?cb=20230926075449"
+ },
+ "cyberware/relic-biochip-2-0-c77": {
+  "page": "Relic",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/5f/CP2077_Relic.png/revision/latest?cb=20200627175318"
+ },
+ "cyberware/revulsor-c77": {
+  "page": "Revulsor",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d4/ReflexRecorder.png/revision/latest?cb=20230929122745"
+ },
+ "cyberware/rippers": {
+  "page": "Rippers (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/f/fc/Rippers.png/revision/latest?cb=20250425100244"
+ },
+ "cyberware/rocklin-augmentics-alpha-class": {
+  "page": "Rocklin Augmentics Alpha Class",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/a3/Rocklin_Augmentics_Alpha_Class.png/revision/latest?cb=20240612134437"
+ },
+ "cyberware/sandevistan": {
+  "page": "Sandevistan",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/af/Neuralport_%26_Sandevistan_CPEDGE.jpg/revision/latest?cb=20230917180702"
+ },
+ "cyberware/sandevistan-c77": {
+  "page": "Sandevistan",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/af/Neuralport_%26_Sandevistan_CPEDGE.jpg/revision/latest?cb=20230917180702"
+ },
+ "cyberware/scar-coalescer-c77": {
+  "page": "Scar Coalescer",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/2/22/NoPainNoGain.png/revision/latest?cb=20230928103409"
+ },
+ "cyberware/scarab-c77": {
+  "page": "Scarab",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/59/RapidMuscleNurish.png/revision/latest?cb=20230928113956"
+ },
+ "cyberware/scratchers": {
+  "page": "Scratchers (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/1/15/Scratchers_CP2020.png/revision/latest?cb=20250425095454"
+ },
+ "cyberware/second-heart-c77": {
+  "page": "Second Heart",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/1/1e/SecondHeart.png/revision/latest?cb=20230929160656"
+ },
+ "cyberware/self-ice": {
+  "page": "Self-ICE",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/9/99/SelfIce.png/revision/latest?cb=20230928104725"
+ },
+ "cyberware/shock-absorber-c77": {
+  "page": "Shock Absorber",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/b/b6/JointLock.png/revision/latest?cb=20230928151931"
+ },
+ "cyberware/skate-foot": {
+  "page": "Skate Foot (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/dc/Skate_Foot.jpg/revision/latest?cb=20220101043436"
+ },
+ "cyberware/spider-cyberchair": {
+  "page": "Rocklin Spider Cyberchair",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/ca/Rocklin_Spider_Cyberchair.JPG/revision/latest?cb=20250430064015"
+ },
+ "cyberware/spring-joints-c77": {
+  "page": "Spring Joints",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/2/25/AgileJoints.png/revision/latest?cb=20230928124128"
+ },
+ "cyberware/stabber-c77": {
+  "page": "Stabber",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/ad/OilDispenser.png/revision/latest?cb=20230929133811"
+ },
+ "cyberware/subdermal-armor": {
+  "page": "Subdermal Armor",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/81/BoringPlating.png/revision/latest?cb=20230929180739"
+ },
+ "cyberware/sycust-fleshweave": {
+  "page": "Sycust FleshWeave (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/73/Cybermas_Fleshweave.jpeg/revision/latest?cb=20230513015926"
+ },
+ "cyberware/syn-lungs-c77": {
+  "page": "Syn-Lungs",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/a0/IronLungs_Icon_CP2077.png/revision/latest?cb=20210619104922"
+ },
+ "cyberware/synaptic-accelerator-c77": {
+  "page": "Synaptic Accelerator",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/a4/SynapticAccelerator.png/revision/latest?cb=20230929133717"
+ },
+ "cyberware/threatevac-c77": {
+  "page": "ThreatEvac",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/88/CatchMeIfYouCan.png/revision/latest?cb=20230929160404"
+ },
+ "cyberware/titanium-bones-c77": {
+  "page": "Titanium Bones",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/4/49/TitaniumInfusedBones.png/revision/latest?cb=20230928113307"
+ },
+ "cyberware/trauma-team-kildare": {
+  "page": "Trauma Team Kildare",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/39/Trauma_Team_Kildare_CPRED.png/revision/latest?cb=20240612140217"
+ },
+ "cyberware/universal-booster-c77": {
+  "page": "Universal Booster",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/b/bf/EnhancedBloodVessels.png/revision/latest?cb=20250121065009"
+ },
+ "cyberware/visual-cortex-support-c77": {
+  "page": "Visual Cortex Support",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/b/bb/VisualCortexSupport.png/revision/latest?cb=20230929130541"
+ },
+ "cyberware/wolvers": {
+  "page": "Wolvers (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/b/b1/Wolvers.png/revision/latest?cb=20210405131740"
+ },
+ "drones/graf3": {
+  "page": "Zhirafa GRAF3",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/73/Zhirafa_GRAF3_Infobox_CPRED.jpg/revision/latest?cb=20241016191216"
+ },
+ "drones/savannah-eagle": {
+  "page": "Zhirafa Savannah Eagle",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/c2/Savannah_Eagle_Concept_Render_01_CPRED.jpg/revision/latest?cb=20250410052848"
+ },
+ "drones/spider-walking-drone": {
+  "page": "Spider Walking Drone",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d3/Spider_Walking_Drone.jpeg/revision/latest?cb=20230706112912"
+ },
+ "drones/suzumebachi-assassin-drone": {
+  "page": "Arasaka Suzumebachi",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/1/14/Suzumebachi_Assassin_Drone_Infobox_CPRED.png/revision/latest?cb=20230520131538"
+ },
+ "drugs/black-lace": {
+  "page": "Black Lace",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/db/BlackLace.png/revision/latest?cb=20240502123036"
+ },
+ "drugs/continental-brands-enduru": {
+  "page": "Continental Brands EndurU",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/76/EndurU.jpeg/revision/latest?cb=20261121225407"
+ },
+ "drugs/smash": {
+  "page": "Smash",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/ea/Smash_Logo_CPRED.png/revision/latest?cb=20250223002614"
+ },
+ "drugs/triti-fizz": {
+  "page": "Triti-Fizz",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/6/60/Triti-Fizz_Logo_CPRED.png/revision/latest?cb=20250223002358"
+ },
+ "gear/4tify": {
+  "page": "4tify",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/30/4tify_Icon.png/revision/latest?cb=20241113205110"
+ },
+ "gear/agent": {
+  "page": "Agent",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/82/Zetatech_Agents.jpeg/revision/latest?cb=20240322081432"
+ },
+ "gear/airhypo": {
+  "page": "Airhypo",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/c2/Airhypo_Image.jpeg/revision/latest?cb=20230510104147"
+ },
+ "gear/bicycle": {
+  "page": "Bicycle",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/06/Yangs_Wheels_Bicycle_CPRED.JPG/revision/latest?cb=20221220055333"
+ },
+ "gear/braindance": {
+  "page": "Braindance",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/4/45/Braindance_Database_CP2077.png/revision/latest?cb=20210604091114"
+ },
+ "gear/continental-brands-enduru": {
+  "page": "Continental Brands EndurU",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/76/EndurU.jpeg/revision/latest?cb=20261121225407"
+ },
+ "gear/cyberbear": {
+  "page": "Cyberbear",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/b/bb/Cyberbear_CPRED.jpeg/revision/latest?cb=20241011134346"
+ },
+ "gear/cybercam-ex-1": {
+  "page": "Cybercam EX-1",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/f/fb/Cybercam_EX-1_%28Rough_image%29.jpeg/revision/latest?cb=20231214233908"
+ },
+ "gear/cyberdude-smart-glove": {
+  "page": "CyberDude Smart Glove",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/6/65/CyberDude_Smart_Glove.jpeg/revision/latest?cb=20250121050957"
+ },
+ "gear/cyberscanner": {
+  "page": "Cyberscanner",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/da/Cyberscanner_%28Rough_image%29.jpeg/revision/latest?cb=20231214234003"
+ },
+ "gear/datatel-image-wallet": {
+  "page": "DataTel Image Wallet (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/c2/DataTel_Image_Wallet.png/revision/latest?cb=20250227014034"
+ },
+ "gear/doberman-500-marking-scent": {
+  "page": "Doberman 500 Marking Scent",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/79/Marking_Scent_%28Rough_image%29.jpeg/revision/latest?cb=20230524064410"
+ },
+ "gear/dpi-smartsticks": {
+  "page": "DPI Smartsticks (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/da/DPI_Smart_Sticks_%28Rough_image%29.jpeg/revision/latest?cb=20231214234049"
+ },
+ "gear/dynalar-xtra-dex-smart-glove": {
+  "page": "Dynalar Xtra-Dex Smart Glove",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/4/4b/Dynalar_Xtra-Dex_Smart_Gloves_%28Rough_image%29.jpeg/revision/latest?cb=20231214234137"
+ },
+ "gear/el-f4-nt-linear-frame": {
+  "page": "Zhirafa EL-F4-NT",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/59/ELF4NT_Linear_Frame.png/revision/latest?cb=20250430052654"
+ },
+ "gear/esporma-environment-suit": {
+  "page": "Esporma Environment Suit (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/88/Esporma_Environment_Suit_%28Rough_image%29.jpeg/revision/latest?cb=20231214234235"
+ },
+ "gear/fuma-kotaro-linear-frame": {
+  "page": "Fūma Kotarō Linear Frame",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d8/Yakuza_Linear_Frame_%28Rough_image%29.jpeg/revision/latest?cb=20230513105336"
+ },
+ "gear/iec-micro-mate-blender": {
+  "page": "IEC Micro-Mate Blender (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/4/4a/IEC_Micro-Mate_Blender.jpeg/revision/latest?cb=20230627094850"
+ },
+ "gear/ion-cuffs": {
+  "page": "Ion Cuffs (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/8f/Ion_Cuffs_%28Rough_image%29.jpeg/revision/latest?cb=20231214234348"
+ },
+ "gear/kibble-pack": {
+  "page": "Kibble",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/f/f5/Continental_Brands_Pro_Kibble_Advertisement_CPRED.jpg/revision/latest?cb=20210502025633"
+ },
+ "gear/koff-pops": {
+  "page": "Continental Brands Koff Pops",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/51/Koff_Pops_Logo_CPRED.png/revision/latest?cb=20250223002402"
+ },
+ "gear/masetto-holo-wear": {
+  "page": "Masetto Holo-Wear",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/ca/Masetto_Holo-Wear_CPRED.jpeg/revision/latest?cb=20250405154210"
+ },
+ "gear/master-mechanics-tool-kit": {
+  "page": "Master Mechanic's Tool Kit (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/f/f0/Master_Mechanic%27s_Tool_Kit_%28Rough_image%29.jpeg/revision/latest?cb=20231214234430"
+ },
+ "gear/mechaman-smart-glove": {
+  "page": "MechaMan Smart Glove",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/7a/MechaMan_Smart_Glove_CPRED.jpg/revision/latest?cb=20250405160942"
+ },
+ "gear/nymph-perfume": {
+  "page": "Nymph Perfume (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/1/16/Nymph_Perfume.png/revision/latest?cb=20220916012720"
+ },
+ "gear/optitech-magviewer": {
+  "page": "Optitech MagViewer (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/b/be/Optitech_MagViewer_%28Rough_image%29.jpeg/revision/latest?cb=20231214234612"
+ },
+ "gear/retina-scanner": {
+  "page": "Retina Scanner (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/2/2f/Retina_Scanner.jpeg/revision/latest?cb=20230630102349"
+ },
+ "gear/roach-race": {
+  "page": "Roach Race",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/ea/Roach_Race_Logo_CP2077.png/revision/latest?cb=20231011111251"
+ },
+ "gear/skidrow-packshield": {
+  "page": "SkidRow PackShield",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/4/47/SkidRow_PackShield_%28Rough_image%29.jpeg/revision/latest?cb=20231214234652"
+ },
+ "gear/smart-ears": {
+  "page": "Smart Ears",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/01/Smart_Ears.jpeg/revision/latest?cb=20250410074033"
+ },
+ "gear/sovoil-lubricant": {
+  "page": "SovOil Lubricant",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/8a/SovOil_Lubricant.jpeg/revision/latest?cb=20230513110741"
+ },
+ "gear/sovoil-neochew": {
+  "page": "SovOil NeoChew",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/df/NeoChew.jpeg/revision/latest?cb=20261121233233"
+ },
+ "gear/spider-cyberchair": {
+  "page": "Rocklin Spider Cyberchair",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/ca/Rocklin_Spider_Cyberchair.JPG/revision/latest?cb=20250430064015"
+ },
+ "gear/the-garden": {
+  "page": "The Garden (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/3b/Garden_Logo_CPRED.png/revision/latest?cb=20250223000239"
+ },
+ "gear/triti-fizz": {
+  "page": "Triti-Fizz",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/6/60/Triti-Fizz_Logo_CPRED.png/revision/latest?cb=20250223002358"
+ },
+ "gear/virtuality-goggles": {
+  "page": "Virtuality Goggles",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/5f/Virtuality_Goggles.jpeg/revision/latest?cb=20230515091252"
+ },
+ "npcs/aldecaldo-peacekeeper-nc2045": {
+  "page": "Aldecaldo Peacekeepers",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/ee/Aldecaldo_Peacekeepers_Logo_CPRED.png/revision/latest?cb=20260625033739"
+ },
+ "npcs/bozo": {
+  "page": "Bozos",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/74/Bozos_Logo_CPRED.png/revision/latest?cb=20260702020458"
+ },
+ "npcs/cyberbear": {
+  "page": "Cyberbear",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/b/bb/Cyberbear_CPRED.jpeg/revision/latest?cb=20241011134346"
+ },
+ "npcs/fife-ss": {
+  "page": "Fife",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/86/Fife_Infobox_CPRED.jpeg/revision/latest?cb=20230623103929"
+ },
+ "npcs/fixie-totrp": {
+  "page": "Fixie",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/e9/Fixie_Infobox_CPRED.png/revision/latest?cb=20241002214640"
+ },
+ "npcs/michael-deckard-totrp": {
+  "page": "Michael Deckard",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/a5/Michael_Deckard_Infobox_CPRED.png/revision/latest?cb=20230131141613"
+ },
+ "npcs/nat-ss": {
+  "page": "Nat",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/0b/Nat_Infobox_CPRED.png/revision/latest?cb=20241002205457"
+ },
+ "npcs/ripper-boss-hr": {
+  "page": "Ripper (Maelstrom)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/31/Ripper_Infobox_CPRED.png/revision/latest?cb=20240919202450"
+ },
+ "npcs/ripper-hardened-hr": {
+  "page": "Ripper (Maelstrom)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/31/Ripper_Infobox_CPRED.png/revision/latest?cb=20240919202450"
+ },
+ "npcs/skippy-hr": {
+  "page": "Skippy (Maelstrom)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/79/Skippy_REDTOTRHR.jpg/revision/latest?cb=20241023001158"
+ },
+ "npcs/trace-santiago-totrp": {
+  "page": "Trace Santiago",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/4/41/Trace_Santiago_CPRED.jpg/revision/latest?cb=20210307215330"
+ },
+ "npcs/vox-hr": {
+  "page": "Jennifer Hausser",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/6/67/Jennifer_Hausser_%28Annie-Vox%29_REDTOTRHR.jpg/revision/latest?cb=20241019031739"
+ },
+ "programs/asp": {
+  "page": "Asp (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d7/Asp_Program.jpeg/revision/latest?cb=20230805033551"
+ },
+ "programs/imp": {
+  "page": "Imp (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/7f/Imp_Program.jpeg/revision/latest?cb=20230804071526"
+ },
+ "programs/liche": {
+  "page": "Liche (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/b/b8/Liche_Program.jpeg/revision/latest?cb=20230804034013"
+ },
+ "programs/raven": {
+  "page": "Raven (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/f/f7/Raven_Program.jpeg/revision/latest?cb=20230804032328"
+ },
+ "programs/shield": {
+  "page": "Shield (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/0c/Shield_Program.jpeg/revision/latest?cb=20230804030816"
+ },
+ "programs/sword": {
+  "page": "Sword (Program) (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/6/6a/Sword_Program.jpeg/revision/latest?cb=20230805052310"
+ },
+ "programs/worm": {
+  "page": "Worm",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/58/Worm_Program.jpeg/revision/latest?cb=20230804001947"
+ },
+ "vehicle-upgrades/crystalcoat-c77": {
+  "page": "CrystalCoat",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/a1/CrystalCoat_Animation.png/revision/latest?cb=20240401075942"
+ },
+ "vehicle-upgrades/crystaldome-c77": {
+  "page": "CrystalDome",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/6/6e/Rayfield_Caliburn_Front_quarter.png/revision/latest?cb=20210302163356"
+ },
+ "vehicle-upgrades/petrochem-nitro-ultra9": {
+  "page": "Petrochem Nitro Ultra9",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/34/Nitro_Ultra9_CPRED.jpeg/revision/latest?cb=20250404051333"
+ },
+ "vehicles/aerozep": {
+  "page": "Aerozep",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/c0/Airship_Concept_Art_01_CP2077PL.jpg/revision/latest?cb=20240731163943"
+ },
+ "vehicles/av-4": {
+  "page": "Aerodyne",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d1/CP2077_Corporate_AV_concept.jpg/revision/latest?cb=20210523225620"
+ },
+ "vehicles/av-9": {
+  "page": "AV-9 Super Aerodyne",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/f/fa/AV-9_Super_Aerodyne.PNG/revision/latest?cb=20211005142502"
+ },
+ "vehicles/bicycle": {
+  "page": "Bicycle",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/06/Yangs_Wheels_Bicycle_CPRED.JPG/revision/latest?cb=20221220055333"
+ },
+ "vehicles/delta-4-spaceplane": {
+  "page": "Delta",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/1/1c/Delta.png/revision/latest?cb=20210904132841"
+ },
+ "vehicles/light-rail-lev-train": {
+  "page": "Maglev Train",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/e0/Planetran_Maglev_Concept_Art_01_CP2077.jpg/revision/latest?cb=20220911063507"
+ },
+ "vehicles/militech-ssci-garfish-stealth-submarine": {
+  "page": "Militech SSCI Garfish Stealth Submarine",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/9/94/SS_MacDonnelson_BothFloors.jpeg/revision/latest?cb=20230830072142"
+ },
+ "vehicles/mizutani-shion-mz2-c77": {
+  "page": "Mizutani Shion MZ2",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/cc/Mizutani_Shion_MZ2_%282060%29_Database_CP2077.png/revision/latest?cb=20210222114804"
+ },
+ "vehicles/punknaught": {
+  "page": "Punknaught (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d7/Punknaught_CPRED.jpg/revision/latest?cb=20260618204230"
+ },
+ "vehicles/sovoil-mi-60": {
+  "page": "SovOil Mi-60",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/cf/SovOil_Mi-60_CPRED.png/revision/latest?cb=20240925002951"
+ },
+ "vehicles/tanson-jetboy-hoverboard": {
+  "page": "Tanson JetBoy Hoverboard",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/ae/Tanson_JetBoy_Hoverboard_CPRED.jpeg/revision/latest?cb=20250404053456"
+ },
+ "vehicles/zonda-metrocar": {
+  "page": "Zonda Metrocar",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/cd/Zonda_Metrocar_%28Rough_image%29.jpeg/revision/latest?cb=20231214235100"
+ },
+ "vehicles/zonda-r400-trail": {
+  "page": "Zonda R400 Trail",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/06/Zonda_R400_Trail_RED12VM.jpeg/revision/latest?cb=20260315233525"
+ },
+ "weapons/achilles-x-mod2-c77": {
+  "page": "Achilles x-MOD2",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/f/f2/Achilles_Collectible.png/revision/latest?cb=20231206233513"
+ },
+ "weapons/alabai-c77": {
+  "page": "Alabai",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/4/43/Pozhar_AirDrop.png/revision/latest?cb=20231027091113"
+ },
+ "weapons/amstaff-c77": {
+  "page": "Amstaff",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/70/Crusher_Amazon.png/revision/latest?cb=20231031120027"
+ },
+ "weapons/arasaka-hjke-11-yukimura": {
+  "page": "Arasaka HJKE-11 Yukimura",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/1/19/Yukimura_Default.png/revision/latest?cb=20231030123311"
+ },
+ "weapons/arasaka-minami-10": {
+  "page": "Arasaka Minami 10 (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/c5/Arasaka_WMA_Minami_10.png/revision/latest?cb=20180615205135"
+ },
+ "weapons/arasaka-prototype-variable-assault-rifle": {
+  "page": "Arasaka Prototype Variable Assault Rifle",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/04/Variable_Assault_Rifle_RAW.jpeg/revision/latest?cb=20230511112713"
+ },
+ "weapons/arasaka-waa-bullpup-assault-weapon": {
+  "page": "Arasaka WAA Bullpup Assault Weapon (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/6/6e/Arasaka_WAA_Bullpup_Assault_Weapon_CPRED.JPG/revision/latest?cb=20220814030309"
+ },
+ "weapons/arasaka-weeping-reaver-katana": {
+  "page": "Arasaka Weeping Reaver Katana",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/9/99/Arasaka_Reaping_Weaver_Katana_%28Rough_image%29.jpeg/revision/latest?cb=20230529101907"
+ },
+ "weapons/arasaka-wss-sniper-system": {
+  "page": "Arasaka WSSA Sniper System (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/ae/Arasaka_WSSA_2020.png/revision/latest?cb=20200529220629"
+ },
+ "weapons/baseball-bat-x-mod2-c77": {
+  "page": "Baseball Bat x-MOD2",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/07/Baseball_Bat_Legendary.png/revision/latest?cb=20231027153051"
+ },
+ "weapons/borzaya-c77": {
+  "page": "Borzaya",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/4/43/Grad_AirDrop.png/revision/latest?cb=20231006210444"
+ },
+ "weapons/budget-arms-carnage": {
+  "page": "Budget Arms Carnage",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/b/ba/Carnage_Default.png/revision/latest?cb=20231031114857"
+ },
+ "weapons/catahoula-c77": {
+  "page": "Catahoula",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/ac/Grit_Amazon.png/revision/latest?cb=20231004083122"
+ },
+ "weapons/chadran-arms-jungle-reaper": {
+  "page": "Chadran Arms Jungle Reaper (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/e4/Chadran_Arms_Jungle_Reaper.png/revision/latest?cb=20200707044528"
+ },
+ "weapons/chesapeake-c77": {
+  "page": "Chesapeake",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/ce/Warden_Amazon.png/revision/latest?cb=20230927164213"
+ },
+ "weapons/chinook-c77": {
+  "page": "Chinook",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/ac/Kyubi_Amazon.png/revision/latest?cb=20231031170733"
+ },
+ "weapons/claw-x-mod2-c77": {
+  "page": "Claw x-MOD2",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d7/Fanged_Axe_Collectible.png/revision/latest?cb=20231206233507"
+ },
+ "weapons/constitution-arms-hurricane-assault-weapon": {
+  "page": "Constitution Arms Hurricane Assault Weapon (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/73/Constitution_Arms_Hurricane_Assault_Weapon.png/revision/latest?cb=20200708215808"
+ },
+ "weapons/constitutional-arms-multiple-ammunition-pistol": {
+  "page": "Constitutional Arms Multiple Ammunition Pistol",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/4/4e/Constitutional_Arms_Multi-Ammunition_Pistol_CPRED.JPG/revision/latest?cb=20220809052647"
+ },
+ "weapons/constitutional-arms-unity": {
+  "page": "Constitutional Arms Unity (CEMK)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/9/90/Constitutional_Arms_Unity_01_EP5_CPEDGE.png/revision/latest?cb=20261102120835"
+ },
+ "weapons/cut-o-matic-x-mod2-c77": {
+  "page": "Cut-o-Matic x-MOD2",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/0d/Chainsword_Legendary.png/revision/latest?cb=20231101111305"
+ },
+ "weapons/dai-lung-magnum": {
+  "page": "Dai Lung Magnum (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d4/Dai_Lung_Magnum.png/revision/latest?cb=20200207203453"
+ },
+ "weapons/foxhound-c77": {
+  "page": "Foxhound",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/ab/Nekomata_Amazon.png/revision/latest?cb=20231031211443"
+ },
+ "weapons/guillotine-x-mod2-c77": {
+  "page": "Guillotine x-MOD2",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/2/2e/Guillotine_Legendary.png/revision/latest?cb=20231012170540"
+ },
+ "weapons/gunmart-engage-rocket-launcher": {
+  "page": "GunMart Engage Rocket Launcher",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/c3/GunMart_Engage_Rocket_Launcher_%28Rough_image%29.jpeg/revision/latest?cb=20250430013907"
+ },
+ "weapons/gunmart-overlord-handcannon": {
+  "page": "GunMart Overlord Handcannon",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/72/Overlord_Handcannon_%28Rough_image%29.jpeg/revision/latest?cb=20230529102744"
+ },
+ "weapons/imi-chainknife": {
+  "page": "IMI Chainknife (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/2/25/IMI_Chainknife_CPRED.JPG/revision/latest?cb=20220814031705"
+ },
+ "weapons/kang-tao-l-69-zhuo": {
+  "page": "Kang Tao L-69 Zhuo",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/eb/Zhuo_Default.png/revision/latest?cb=20231031134310"
+ },
+ "weapons/kappa-x-mod2-c77": {
+  "page": "Kappa x-MOD2",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/9/93/Kappa_Legendary.png/revision/latest?cb=20231030130905"
+ },
+ "weapons/kendachi-dragon-flamethrower": {
+  "page": "Kendachi Dragon Flamethrower",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/04/Kendachi_Dragon_Flamethrower_CPRED.JPG/revision/latest?cb=20220823113420"
+ },
+ "weapons/kyubi-x-mod2-c77": {
+  "page": "Kyubi x-MOD2",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/ed/Kyubi_Legendary.png/revision/latest?cb=20231031170835"
+ },
+ "weapons/laika-c77": {
+  "page": "Laika",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/9/99/Burya_AirDrop.png/revision/latest?cb=20231003205509"
+ },
+ "weapons/lexington-x-mod2-c77": {
+  "page": "Lexington x-MOD2",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/9/9c/Lexington_Shooting_Competition.png/revision/latest?cb=20230923201115"
+ },
+ "weapons/ma70-hb-x-mod2-c77": {
+  "page": "MA70 HB x-MOD2",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/4/45/MA70_Collectible.png/revision/latest?cb=20231206233500"
+ },
+ "weapons/magnum-opus-hellbringer": {
+  "page": "Magnum Opus Hellbringer (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/0d/Magnum_Opus_Hellbringer_CPRED.jpg/revision/latest?cb=20220809055158"
+ },
+ "weapons/malorian-arms-3516": {
+  "page": "Malorian Arms 3516",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/5d/Johnny_Silverhand%27s_Malorian_Database_CP2077.png/revision/latest?cb=20210102112511"
+ },
+ "weapons/malorian-arms-sub-flechette-gun": {
+  "page": "Malorian Arms Sub-Flechette Gun (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/9/9f/Malorian_Arms_Sub-Flechette_Gun_CPRED.JPG/revision/latest?cb=20220809050419"
+ },
+ "weapons/metacorp-hades-multipurpose-assault-shotgun": {
+  "page": "Hades Multipurpose Assault Shotgun",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/c1/Hades_Multipurpose_Assault_Shotgun_%28Rough_image%29.jpeg/revision/latest?cb=20230529103040"
+ },
+ "weapons/midnight-arms-beast-shotgun": {
+  "page": "Midnight Arms Beast Shotgun",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/30/Midnight_Arms_Beast_Shotgun_CPRED.jpeg/revision/latest?cb=20250426051559"
+ },
+ "weapons/midnight-arms-sdf-45": {
+  "page": "Midnight Arms SDF-45",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/ac/Tetra_Infobox_CPRED.png/revision/latest?cb=20240925005546"
+ },
+ "weapons/militech-avenger": {
+  "page": "Militech Avenger (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d6/Militech_Arms_Avenger.PNG/revision/latest?cb=20180614191348"
+ },
+ "weapons/militech-bulldog": {
+  "page": "Militech Bulldog (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/32/Militech_Bulldog_2020.png/revision/latest?cb=20200529212317"
+ },
+ "weapons/militech-crusher": {
+  "page": "Militech Crusher (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d3/Militech_Crusher_CPRED.JPG/revision/latest?cb=20220522140429"
+ },
+ "weapons/militech-dragon": {
+  "page": "Militech Dragon (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/aa/Militech_Dragon_2020.png/revision/latest?cb=20200529172844"
+ },
+ "weapons/militech-hotshot-l-atgm": {
+  "page": "Militech Hotshot L-ATGM (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/5c/Militech_Hotshot_L-ATGM.JPG/revision/latest?cb=20231008110540"
+ },
+ "weapons/militech-m-10af-lexington": {
+  "page": "Militech M-10AF Lexington (CEMK)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/56/Militech_M-10AF_Lexington_David_EP4_CPEDGE.jpg/revision/latest?cb=20240721190422"
+ },
+ "weapons/militech-m-76e-omaha": {
+  "page": "Militech M-76e Omaha (CEMK)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/37/Let_You_Down_Sasha_2.jpg/revision/latest?cb=20221231214352"
+ },
+ "weapons/militech-mini-gat": {
+  "page": "Militech Mini-Gat (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/c7/Militech_Mini-Gat_Machine_Carbine.jpg/revision/latest?cb=20220828090832"
+ },
+ "weapons/militech-mini-grenade": {
+  "page": "Militech Mini-Grenade (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/0/0e/Militech_Mini-Grenade_Launcher_2020C1.png/revision/latest?cb=20210902005340"
+ },
+ "weapons/militech-ronin": {
+  "page": "Militech Ronin (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/6/61/Militech_Romin_Light_Assault_Rifle.PNG/revision/latest?cb=20190620010432"
+ },
+ "weapons/militech-urban": {
+  "page": "Militech Urban (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/a9/Militech_Urban_Missile_Launcher.jpg/revision/latest?cb=20220828090942"
+ },
+ "weapons/militech-viper": {
+  "page": "Militech Viper (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/cf/Militech_Viper_2020.png/revision/latest?cb=20200529173119"
+ },
+ "weapons/mustang-arms-mark-ii": {
+  "page": "Mustang Arms Mark II (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/33/Mustang_Arms.png/revision/latest?cb=20200714153909"
+ },
+ "weapons/nats-long-barreled-pistol": {
+  "page": "Nat's Long-Barreled Pistol",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d0/Nat%27s_Long-Barreled_Pistol.jpeg/revision/latest?cb=20250121051335"
+ },
+ "weapons/nomad-long-rifle": {
+  "page": "Nomad Long Rifle (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/e7/Nomad_15mm_Long_Rifle.png/revision/latest?cb=20200708030905"
+ },
+ "weapons/nomad-pneumatic-bolt-gun": {
+  "page": "Nomad Pneumatic Bolt Gun (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d0/Nomad_Pneumatic_Bolt_Gun_CPRED.JPG/revision/latest?cb=20220810014940"
+ },
+ "weapons/nova-model-757-cityhunter": {
+  "page": "Nova Model 757 Cityhunter (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/5b/Nova_Model_757_Cityhunter_CPRED.JPG/revision/latest?cb=20220809061042"
+ },
+ "weapons/pit-bull-c77": {
+  "page": "Pit Bull",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/2/2b/Ajax_Amazon.png/revision/latest?cb=20231019232609"
+ },
+ "weapons/pozhar-x-mod2-c77": {
+  "page": "Pozhar x-MOD2",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/a6/Pozhar_Legendary.png/revision/latest?cb=20231027091025"
+ },
+ "weapons/ranger-combat-boomerang": {
+  "page": "Ranger Combat Boomerang",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/d1/Ranger_Combat_Boomerang_%28Rough_image%29.jpeg/revision/latest?cb=20230529102315"
+ },
+ "weapons/rostovi-db-2-satara": {
+  "page": "Rostović DB-2 Satara",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/8/85/Satara_Military.png/revision/latest?cb=20231031123206"
+ },
+ "weapons/sanroo-hello-cutie-ultra-k8-assault-pistol": {
+  "page": "Sanroo Hello Cutie Ultra-K8 Assault Pistol",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/1/14/Sanroo_HelloCutie_%28Cyberpunk_RED%29.png/revision/latest?cb=20210901135859"
+ },
+ "weapons/sternmeyer-m-04-variable-assault": {
+  "page": "Sternmeyer M-04 Variable Assault",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/a2/Sternmeyer_M-04_Variable_Assault_CPRED.jpeg/revision/latest?cb=20250426051205"
+ },
+ "weapons/sternmeyer-m-95a4-assault-weapon": {
+  "page": "Sternmeyer M-95A4 Assault Weapon (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/2/20/CP2020_Sternmeyer_CG-13.png/revision/latest?cb=20170313012126"
+ },
+ "weapons/sternmeyer-p-35": {
+  "page": "Sternmeyer P-35 (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/a/a4/Sternmeyer_Type_35_Pistol_2020CR1.JPG/revision/latest?cb=20221121061528"
+ },
+ "weapons/sternmeyer-smg-21": {
+  "page": "Sternmeyer SMG-21 (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/d/da/Sternmeyer_SMG-21.png/revision/latest?cb=20200715095042"
+ },
+ "weapons/stickball-stick": {
+  "page": "Stickball Stick",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/3d/Stickball_Stick.jpeg/revision/latest?cb=20230531115046"
+ },
+ "weapons/stolbovoy-st-5-assault-rifle": {
+  "page": "Stolbovoy ST-5 Assault Rifle (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/b/bf/Stolbovoy_ST-5_Assault_Rifle_CPRED.JPG/revision/latest?cb=20220814025103"
+ },
+ "weapons/taigan-c77": {
+  "page": "Taigan",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/c/c2/Metel_AirDrop.png/revision/latest?cb=20230929084306"
+ },
+ "weapons/techtronika-rt-46-burya": {
+  "page": "Techtronika RT-46 Burya",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/2/2f/Burya_Default.png/revision/latest?cb=20231030171630"
+ },
+ "weapons/techtronika-russia-bmg-500": {
+  "page": "Techtronika Russia BMG-500",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/56/Techtronika_Russia_BMG-500_%28Rough_image%29.jpeg/revision/latest?cb=20230529104150"
+ },
+ "weapons/techtronika-spt32-grad": {
+  "page": "Techtronika SPT32 Grad",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/7/7d/Grad_Military.png/revision/latest?cb=20231031213936"
+ },
+ "weapons/teen-dreem": {
+  "page": "Teen Dreem (RED)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/3/3b/Teen_Dreem_CPRED.JPG/revision/latest?cb=20220522141250"
+ },
+ "weapons/tsunami-arms-helix": {
+  "page": "Tsunami Arms Helix (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/e/ec/Tsunami-arms-helix.webp/revision/latest?cb=20230812225230"
+ },
+ "weapons/tsunami-arms-type-18": {
+  "page": "Tsunami Arms Type-18 (2020)",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/54/Tsunami_Arms_Type-18_Automatic_Grenade_Launcher.png/revision/latest?cb=20200707040131"
+ },
+ "weapons/umbra-x-mod2-c77": {
+  "page": "Umbra x-MOD2",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/b/b4/Umbra_Legendary.png/revision/latest?cb=20231026183814"
+ },
+ "weapons/volkodav-c77": {
+  "page": "Volkodav",
+  "image": "https://static.wikia.nocookie.net/cyberpunk/images/5/57/Machete_Borg_AirDrop.png/revision/latest?cb=20231002173246"
+ }
+}
