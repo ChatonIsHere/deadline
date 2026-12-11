@@ -1,7 +1,11 @@
+import { skillTable } from './compendium-rules';
 import { itemBlock } from './from-compendium';
 import type { RefContent } from './types';
 
 // Rules every character uses, whatever their role (fighting is on the Combat page): Core Rulebook with the official FAQ, the Edgerunners Mission Kit's carryovers for Core games, plus optional rules from Interface RED, Tales of the RED and the DLCs (tagged).
+/** The social skills, in the order the facedown section talks about them */
+const SOCIAL_SKILLS = ['persuasion', 'human-perception', 'conversation', 'interrogation', 'bribery', 'trading', 'streetwise', 'wardrobe-style', 'personal-grooming', 'acting'];
+
 export const general: RefContent = {
     eyebrow: "Cyberpunk RED · Everyone",
     blurb: "Skill checks, making a character and the Lifepath, facedowns and reputation, the full skill list, street drugs, Humanity and damaged gear, with the official FAQ rulings and the Edgerunners Mission Kit's 2070s carryovers; plus optional rules: investigations, Flash of Luck and Achievements. Fighting has its own page, Combat.",
@@ -668,23 +672,7 @@ export const general: RefContent = {
                 {
                     p: "The Core Rulebook doesn't pair each social skill with a set opposing roll: the GM sets a DV, or calls an opposed check against the target's relevant `STAT + Skill + 1d10` (defender wins ties). Where the book does name one, it's below.",
                 },
-                {
-                    table: {
-                        head: ["Skill", "STAT", "What it's for", "Book notes"],
-                        rows: [
-                            ["Persuasion {pill|basic}", "COOL", "Convincing, persuading, influencing; talking people into what you want. Works on one person or a crowd.", "—"],
-                            ["Human Perception {pill|basic}", "EMP", "Reading faces and body language: emotional state, lies, deception.", "At Base 18 you can tell roughly what they're hiding."],
-                            ["Conversation {pill|basic}", "EMP", "Getting information out of someone through careful talk, without them noticing.", "—"],
-                            ["Interrogation", "COOL", "Forcibly extracting information.", "Resist Torture/Drugs (WILL) is described as the skill for resisting interrogation and torture."],
-                            ["Bribery", "COOL", "Knowing when to bribe, how to approach, and how much to offer.", "—"],
-                            ["Trading", "COOL", "Striking a good bargain with a merchant or customer.", "—"],
-                            ["Streetwise", "COOL", "Finding contraband and illegal goods, dealing with criminals, staying out of trouble in bad areas.", "—"],
-                            ["Wardrobe & Style", "COOL", "The right clothes for the moment; looking cool even in a spacesuit.", "—"],
-                            ["Personal Grooming", "COOL", "Grooming and styling to look your best.", "The book says it improves your chances at seduction or persuasion."],
-                            ["Acting", "COOL", "Playing a role, disguise, faking emotions.", "—"],
-                        ],
-                    },
-                },
+                { table: skillTable({ ids: SOCIAL_SKILLS, textHead: "What it's for" }) },
                 {
                     cards: [
                         {
@@ -722,143 +710,23 @@ export const general: RefContent = {
                 },
                 { p: "{pill|Mission Kit box set} lists a subset of these with the same STATs, but throws with REF; in play it's DEX, as here.", muted: true },
                 { h3: "Awareness" },
-                {
-                    table: {
-                        head: ["Skill", "STAT", "For"],
-                        rows: [
-                            ["Concentration {pill|basic}", "WILL", "Focus, memory, keeping your head under fire. Resists Suppressive Fire."],
-                            ["Conceal/Reveal Object", "INT", "Hiding objects (weapons under clothes) and finding hidden ones."],
-                            ["Lip Reading", "INT", "Reading what someone says from their lips."],
-                            ["Perception {pill|basic}", "INT", "Spotting clues, traps and people using Stealth (not hidden objects)."],
-                            ["Tracking", "INT", "Following a trail."],
-                        ],
-                    },
-                },
+                { table: skillTable({ filter: (e) => e.category === "Awareness" }) },
                 { h3: "Body" },
-                {
-                    table: {
-                        head: ["Skill", "STAT", "For"],
-                        rows: [
-                            ["Athletics {pill|basic}", "DEX", "Jumping, climbing, swimming, lifting, throwing: also thrown weapons and grenades."],
-                            ["Contortionist", "DEX", "Slipping cuffs and bindings, squeezing into tight spaces."],
-                            ["Dance", "DEX", "Dancing at a professional level."],
-                            ["Endurance", "WILL", "Harsh conditions and hardship; going without food, sleep or water."],
-                            ["Resist Torture/Drugs", "WILL", "Resisting interrogation, torture, drugs and poisons."],
-                            ["Stealth {pill|basic}", "DEX", "Moving quietly, hiding, doing things discreetly. Opposed by Perception."],
-                        ],
-                    },
-                },
+                { table: skillTable({ filter: (e) => e.category === "Body" }) },
                 { h3: "Control" },
-                {
-                    table: {
-                        head: ["Skill", "STAT", "For"],
-                        rows: [
-                            ["Drive Land Vehicle", "REF", "Cars and bikes."],
-                            ["Pilot Air Vehicle {warn|x2}", "REF", "AVs, helicopters, gyrocopters."],
-                            ["Pilot Sea Vehicle", "REF", "Boats."],
-                            ["Riding", "REF", "Riding an animal trained for it."],
-                        ],
-                    },
-                },
+                { table: skillTable({ filter: (e) => e.category === "Control" }) },
                 { h3: "Education" },
-                {
-                    table: {
-                        head: ["Skill", "STAT", "For"],
-                        rows: [
-                            ["Accounting", "INT", "Books, budgets, false books and spotting them."],
-                            ["Animal Handling", "INT", "Handling, training and caring for animals."],
-                            ["Bureaucracy", "INT", "Working a bureaucracy: who to talk to, getting information out of it."],
-                            ["Business", "INT", "Business practice, supply and demand, management, sales."],
-                            ["Composition", "INT", "Writing songs, articles or stories professionally."],
-                            ["Criminology", "INT", "Fingerprints, ballistics, evidence, police records."],
-                            ["Cryptography", "INT", "Encrypting and decoding messages."],
-                            ["Deduction", "INT", "Leaping from clues to a non-obvious conclusion or diagnosis."],
-                            ["Education {pill|basic}", "INT", "General schooling: reading, writing, maths, history."],
-                            ["Gamble", "INT", "Figuring odds and winning games of chance."],
-                            ["Language", "INT", "Speaking a language. Everyone has Streetslang 2+, plus 4 in a cultural language."],
-                            ["Library Search", "INT", "Databases, Data Pools, libraries."],
-                            ["Local Expert {pill|basic}", "INT", "One neighbourhood: its places, factions and agendas."],
-                            ["Science", "INT", "A field of science: experiments, papers, hypotheses."],
-                            ["Tactics", "INT", "Directing a large-scale battle and predicting the enemy."],
-                            ["Wilderness Survival", "INT", "Living comfortably in the wild."],
-                        ],
-                    },
-                },
+                { table: skillTable({ filter: (e) => e.category === "Education" }) },
                 { h3: "Fighting" },
-                {
-                    table: {
-                        head: ["Skill", "STAT", "For"],
-                        rows: [
-                            ["Brawling {pill|basic}", "DEX", "Unarmed fighting; starting and resisting grapples."],
-                            ["Evasion {pill|basic}", "DEX", "Dodging melee; with REF 8+ also dodging ranged attacks."],
-                            ["Martial Arts {warn|x2}", "DEX", "Fighting in a form (Aikido, Karate, Judo, Taekwondo), each learned separately."],
-                            ["Melee Weapon", "DEX", "Knives, clubs, swords, anything you swing or stab with."],
-                        ],
-                    },
-                },
+                { table: skillTable({ filter: (e) => e.category === "Fighting" }) },
                 { h3: "Performance" },
-                {
-                    table: {
-                        head: ["Skill", "STAT", "For"],
-                        rows: [
-                            ["Acting", "COOL", "Roles, disguises, faking moods."],
-                            ["Play Instrument", "TECH", "Playing an instrument (or singing) professionally."],
-                        ],
-                    },
-                },
+                { table: skillTable({ filter: (e) => e.category === "Performance" }) },
                 { h3: "Ranged weapons" },
-                {
-                    table: {
-                        head: ["Skill", "STAT", "For"],
-                        rows: [
-                            ["Archery", "REF", "Bows and crossbows."],
-                            ["Autofire {warn|x2}", "REF", "Autofire and Suppressive Fire with SMGs and assault rifles."],
-                            ["Handgun", "REF", "Pistols, and SMGs on single shot."],
-                            ["Heavy Weapons {warn|x2}", "REF", "Grenade and rocket launchers, railguns."],
-                            ["Shoulder Arms", "REF", "Rifles, shotguns, sniper rifles."],
-                        ],
-                    },
-                },
+                { table: skillTable({ filter: (e) => e.category === "Ranged weapons" }) },
                 { h3: "Social" },
-                {
-                    table: {
-                        head: ["Skill", "STAT", "For"],
-                        rows: [
-                            ["Bribery", "COOL", "When, how and how much to bribe."],
-                            ["Conversation {pill|basic}", "EMP", "Drawing out information without alerting them."],
-                            ["Human Perception {pill|basic}", "EMP", "Reading emotions; spotting lies."],
-                            ["Interrogation", "COOL", "Forcibly extracting information."],
-                            ["Persuasion {pill|basic}", "COOL", "Convincing and influencing people."],
-                            ["Personal Grooming", "COOL", "Looking your best."],
-                            ["Streetwise", "COOL", "Contraband, criminal contacts, bad neighbourhoods."],
-                            ["Trading", "COOL", "Haggling."],
-                            ["Wardrobe & Style", "COOL", "Dressing right for the occasion."],
-                        ],
-                    },
-                },
+                { table: skillTable({ filter: (e) => e.category === "Social" }) },
                 { h3: "Technique" },
-                {
-                    table: {
-                        head: ["Skill", "STAT", "For"],
-                        rows: [
-                            ["Air Vehicle Tech", "TECH", "Repairing air vehicles."],
-                            ["Basic Tech", "TECH", "Simple electronic and mechanical devices; anything no other Tech skill covers."],
-                            ["Cybertech", "TECH", "Cyberware: repairs, and Quick Fixes / Treatments to cyber body parts."],
-                            ["Demolitions {warn|x2}", "TECH", "Setting and defusing explosives."],
-                            ["Electronics/Security Tech {warn|x2}", "TECH", "Computers, cyberdecks, security systems, bugs, tripwires."],
-                            ["First Aid {pill|basic}", "TECH", "Stabilizing and Quick Fixing common Critical Injuries."],
-                            ["Forgery", "TECH", "Making and spotting false documents and IDs."],
-                            ["Land Vehicle Tech", "TECH", "Repairing land vehicles."],
-                            ["Paint/Draw/Sculpt", "TECH", "Professional art."],
-                            ["Paramedic {warn|x2}", "TECH", "Stabilizing; Quick Fixing and Treating all Critical Injuries that don't need Surgery."],
-                            ["Photography/Film", "TECH", "Photos, video, braindance."],
-                            ["Pick Lock", "TECH", "Non-electronic locks."],
-                            ["Pick Pocket", "TECH", "Lifting items from people; shoplifting."],
-                            ["Sea Vehicle Tech", "TECH", "Repairing sea vehicles."],
-                            ["Weaponstech", "TECH", "Repairing and maintaining weapons."],
-                        ],
-                    },
-                },
+                { table: skillTable({ filter: (e) => e.category === "Technique" }) },
                 { p: "Surgery and Medical Tech exist only through the Medtech's Role Ability.", muted: true },
                 { h3: "Repairing an item" },
                 {

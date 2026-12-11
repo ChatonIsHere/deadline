@@ -2,7 +2,7 @@ import { useDeferredValue, useMemo } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Search, X } from 'lucide-react';
 import { DropdownMenu as M } from 'radix-ui';
-import { ALL_ENTRIES, BOOKS, type BookId, CHECK_WITH_GM, checkWithGm, COMPENDIUM_GROUPS, type Column, compendiumUrl, costOf, type Entry, inPlay, KIND_BY_ID, KINDS, type Kind, type KindInfo, type Npc, priceLines, priceText, shown, sourceText } from '@shared/compendium';
+import { ALL_ENTRIES, BOOKS, type BookId, CHECK_WITH_GM, checkWithGm, COMPENDIUM_GROUPS, type Column, compendiumUrl, costOf, type Entry, inPlay, KIND_BY_ID, KINDS, type Kind, type KindInfo, type MartialArt, type Npc, priceLines, priceText, shown, sourceText } from '@shared/compendium';
 import { useHiddenBooks } from '@/lib/addons';
 import { useFillHeight } from '@/lib/fill-height';
 import { Gallery, type GalleryPicture } from '@/components/art';
@@ -58,12 +58,12 @@ function useFilters() {
 
 type FullColumn = Column & { key: string };
 
-/** Name and category first, the kind's own columns, then price and source */
+/** Name and category first, the kind's own columns, then price (where the kind has any) and source */
 function columnsOf(info: KindInfo): FullColumn[] {
     return [
         { key: 'Category', label: 'Category', value: (e) => e.category },
         ...info.columns.map((c) => ({ ...c, key: c.label })),
-        { key: 'Cost', label: 'Cost', value: (e) => priceText(e), sort: costOf },
+        ...(info.entries.some((e) => priceText(e)) ? [{ key: 'Cost', label: 'Cost', value: (e: Entry) => priceText(e), sort: costOf }] : []),
         { key: 'Source', label: 'Source', value: (e) => sourceText(e.sources[0]) },
     ];
 }
@@ -383,6 +383,10 @@ function EntryPanel({ entry }: { entry: Entry }) {
             <p className="whitespace-pre-line">
                 <Text>{entry.text}</Text>
             </p>
+            {entry.kind === 'martial-arts' && entry.moves.length > 0 && <Moves moves={entry.moves} />}
+            {entry.kind === 'music' && entry.tracks && <p><Text>{`**Tracks:** ${entry.tracks}`}</Text></p>}
+            {entry.kind === 'spells' && entry.enhanced && <p><Text>{`**Enhanced:** ${entry.enhanced}`}</Text></p>}
+            {entry.kind === 'net-architectures' && <Floors floors={entry.floors} controls={entry.controls} />}
             {checkWithGm(entry) && (
                 <p className="border-l-3 border-destructive bg-destructive/10 px-3 py-2 text-xs">
                     <Text>{"**Check with the GM first.** Solo of Fortune 2045's own GM WARNING: its gear is above most Street Level campaigns. Allowing it pushes the game toward mercenary stories, so the GM may keep it to a one-off or rule it out (Interface RED vol. 5 p. 105)."}</Text>
@@ -397,6 +401,57 @@ function EntryPanel({ entry }: { entry: Entry }) {
                 <Gallery bare title fit={entry.kind !== 'npcs'} pictures={pictures(entry)} name={entry.name} />
             </div>
         </article>
+    );
+}
+
+/** A martial art's special moves, each with what it needs, its roll and what it does */
+function Moves({ moves }: { moves: MartialArt['moves'] }) {
+    return (
+        <section className="space-y-2">
+            <h3 className="text-2xs tracking-wider text-muted-foreground uppercase">Special moves</h3>
+            <ul className="space-y-2">
+                {moves.map((m) => (
+                    <li key={m.name} className="border-l-3 border-border pl-3">
+                        <p className="font-display text-primary">
+                            {m.name} <span className="font-mono text-xs text-muted-foreground">{m.roll}</span>
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                            <Text>{m.needs}</Text>
+                        </p>
+                        <p>
+                            <Text>{m.effect}</Text>
+                        </p>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
+/** A NET Architecture's floors, the lobby first, and what its Control Nodes run */
+function Floors({ floors, controls }: { floors: string[]; controls?: string }) {
+    return (
+        <section className="space-y-2">
+            <h3 className="text-2xs tracking-wider text-muted-foreground uppercase">Floors</h3>
+            <ol className="divide-y divide-border border-2 border-border font-mono text-xs">
+                {floors.map((f, i) => {
+                    // A branch's floors carry the label the book prints ("7a Dragon"); the main line comes first
+                    const [, label, rest] = /^(\d+[a-z])\s+(.*)$/.exec(f) ?? [, String(i + 1), f];
+                    return (
+                        <li key={i} className="flex gap-3 px-2 py-1">
+                            <span className="w-6 shrink-0 text-right text-muted-foreground">{label}</span>
+                            <Text>{rest}</Text>
+                        </li>
+                    );
+                })}
+            </ol>
+            {controls && (
+                <p className="text-xs">
+                    <span className="text-2xs tracking-wider text-muted-foreground uppercase">Control Nodes </span>
+                    <Text>{controls}</Text>
+                </p>
+            )}
+        </section>
     );
 }
 

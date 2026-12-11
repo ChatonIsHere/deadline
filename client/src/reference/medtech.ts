@@ -1,3 +1,4 @@
+import { critTable } from './compendium-rules';
 import { itemTable } from './from-compendium';
 import type { RefBlock, RefContent } from './types';
 
@@ -260,45 +261,9 @@ export const medtech: RefContent = {
                     ],
                 },
                 { h3: 'Body' },
-                {
-                    table: {
-                        head: ['2d6', 'Injury', 'Effect', 'Quick Fix', 'Treatment'],
-                        rows: [
-                            ['2', 'Dismembered Arm', 'Gone; drop what it held. Base Death Save Penalty +1.', '{ice|N/A}', 'Surgery DV17'],
-                            ['3', 'Dismembered Hand', 'Gone; drop what it held. Base Death Save Penalty +1.', '{ice|N/A}', 'Surgery DV17'],
-                            ['4', 'Collapsed Lung', '−2 MOVE (min 1). Base Death Save Penalty +1.', 'Paramedic DV15', 'Surgery DV15'],
-                            ['5', 'Broken Ribs', 'Each Turn you move over 4 m on foot, take the 5 Bonus Damage again.', 'Paramedic DV13', 'Paramedic DV15 or Surgery DV13'],
-                            ['6', 'Broken Arm', 'Arm unusable; drop what it held.', 'Paramedic DV13', 'Paramedic DV15 or Surgery DV13'],
-                            ['7', 'Foreign Object', 'Each Turn you move over 4 m on foot, take the 5 Bonus Damage again.', 'First Aid or Paramedic DV13', 'Quick Fix is permanent'],
-                            ['8', 'Broken Leg', '−4 MOVE (min 1).', 'Paramedic DV13', 'Paramedic DV15 or Surgery DV13'],
-                            ['9', 'Torn Muscle', '−2 to Melee Attacks.', 'First Aid or Paramedic DV13', 'Quick Fix is permanent'],
-                            ['10', 'Spinal Injury', 'No Action next Turn (Move Action still allowed). Base Death Save Penalty +1.', 'Paramedic DV15', 'Surgery DV15'],
-                            ['11', 'Crushed Fingers', '−4 to all Actions with that hand.', 'Paramedic DV13', 'Surgery DV15'],
-                            ['12', 'Dismembered Leg', 'Gone; −6 MOVE (min 1), can\'t dodge. Base Death Save Penalty +1.', '{ice|N/A}', 'Surgery DV17'],
-                        ],
-                        num: [0],
-                    },
-                },
+                { table: critTable('Body') },
                 { h3: 'Head' },
-                {
-                    table: {
-                        head: ['2d6', 'Injury', 'Effect', 'Quick Fix', 'Treatment'],
-                        rows: [
-                            ['2', 'Lost Eye', 'Gone; −4 to Ranged Attacks and sight-based Perception. Base Death Save Penalty +1.', '{ice|N/A}', 'Surgery DV17'],
-                            ['3', 'Brain Injury', '−2 to all Actions. Base Death Save Penalty +1.', '{ice|N/A}', 'Surgery DV17'],
-                            ['4', 'Damaged Eye', '−2 to Ranged Attacks and sight-based Perception.', 'Paramedic DV15', 'Surgery DV13'],
-                            ['5', 'Concussion', '−2 to all Actions.', 'First Aid or Paramedic DV13', 'Quick Fix is permanent'],
-                            ['6', 'Broken Jaw', '−4 to all Actions involving speech.', 'Paramedic DV13', 'Paramedic or Surgery DV13'],
-                            ['7', 'Foreign Object', 'Each Turn you move over 4 m on foot, take the 5 Bonus Damage again.', 'First Aid or Paramedic DV13', 'Quick Fix is permanent'],
-                            ['8', 'Whiplash', 'Base Death Save Penalty +1.', 'Paramedic DV13', 'Paramedic or Surgery DV13'],
-                            ['9', 'Cracked Skull', 'Aimed Shots to your head multiply damage through SP by 3, not 2. Base Death Save Penalty +1.', 'Paramedic DV15', 'Paramedic or Surgery DV15'],
-                            ['10', 'Damaged Ear', 'Move over 4 m on foot and you lose your next Move Action. −2 to hearing Perception.', 'Paramedic DV13', 'Surgery DV13'],
-                            ['11', 'Crushed Windpipe', 'Can\'t speak. Base Death Save Penalty +1.', '{ice|N/A}', 'Surgery DV15'],
-                            ['12', 'Lost Ear', 'Gone; move over 4 m on foot and you lose your next Move Action. −4 to hearing Perception. Base Death Save Penalty +1.', '{ice|N/A}', 'Surgery DV17'],
-                        ],
-                        num: [0],
-                    },
-                },
+                { table: critTable('Head') },
                 {
                     p: 'Every Critical Injury also deals 5 Bonus Damage straight to HP when suffered. Death Save penalties are listed as part of the Injury Effect. {pill|Mission Kit box set} rolls 1d6 on six of these per table instead; not in play.',
                     muted: true,

@@ -1,3 +1,4 @@
+import { printedArchitecturesTable, singleShotTable } from './compendium-net';
 import type { RefContent } from './types';
 
 // Running the game: advice, job structure, opposition, NET Architectures for GMs, solo play and table tools.
@@ -6,7 +7,7 @@ import type { RefContent } from './types';
 // Core first; supplements are tagged. Other GMs' house rules (Listen Up, Segotari Power) are marked optional: the campaign hasn't adopted them.
 export const gm: RefContent = {
     eyebrow: "Cyberpunk RED · GM",
-    blurb: "Running the game: advice from the Core Rulebook and the Mission Kit, campaign frames, Beat Charts and how to build a job, NPC levels, Hardened opposition, morale and mass brawls, building and pricing NET Architectures (with six ready-made ones), Elflines Online, Single Player Mode for solo or GM-less play, the Night City Tarot, quick rulings and other table tools. Every rolled table is on Random tables.",
+    blurb: "Running the game: advice from the Core Rulebook and the Mission Kit, campaign frames, Beat Charts and how to build a job, NPC levels, Hardened opposition, morale and mass brawls, building and pricing NET Architectures (six ready-made ones, and every one the books print), Elflines Online, Single Player Mode for solo or GM-less play, the Night City Tarot, quick rulings and other table tools. Every rolled table is on Random tables.",
     sections: [
         // ── Running the game ──────────────────────────────────────────────
         {
@@ -850,7 +851,7 @@ export const gm: RefContent = {
                         },
                     ],
                 },
-                { p: "Pre-made ones: [Ready-made NET Architectures](#sample-architectures).", muted: true },
+                { p: "Pre-made ones: [Ready-made NET Architectures](#sample-architectures), and [every one the books print](#printed-architectures).", muted: true },
             ],
             source: "Core Rulebook pp. 209–211",
         },
@@ -911,21 +912,19 @@ export const gm: RefContent = {
             title: "Ready-made NET Architectures {pill|Single Shot Pack}",
             blocks: [
                 { p: "Six plug-and-play Architectures, for a Netrunner to run or as a guide to what a place has. Floors top (1) to bottom; Black ICE has no DV. Prices are **Core prices** ([above](#home-security-core)); the campaign's own: [Crew HQ: NET Architectures](/reference/crew#net)." },
-                {
-                    table: {
-                        head: ["Architecture", "Where", "Floors", "Demons", "Core price"],
-                        rows: [
-                            ["Starter Drone Rig", "Backpack-sized; a drone hobbyist or a crew's drone", "1 Password DV6 · 2 Raven · 3 Control Node: Mini Air Drone DV6", "Imp", "**10,050eb**\n3 floors 3,000 · Password 500 · Node 500 · Raven 50 · Imp 1,000 · Mini Air Drone 5,000"],
-                            ["Conapt Security", "A successful edgerunner's conapt; bars, Nomad camps, anywhere cost or portability matter", "1 Password DV6 · 2 Wisp · 3 Control Node: Ground Drone DV6", "Imp", "**15,050eb**\n3 floors 3,000 · Password 500 · Node 500 · Wisp 50 · Imp 1,000 · Ground Drone 10,000"],
-                            ["Oasis Security", "Most Continental Brands Oasis stores; small warehouses, executive apartments, low-level Night Markets, cargo trains", "1 Password DV6 · 2 Control Node: Observation Cameras (1 in, 1 out) DV8 · 3 Password DV8 · 4 Hellhound · 5 Control Node: Automated Turret (in the store) DV8", "Imp", "**16,000eb**\n5 floors 5,000 · Password DV6 500 · Nodes DV8 ×2 2,000 · Password DV8 1,000 · Hellhound 500 · Imp 1,000 · Cameras ×2 1,000 · Turret 5,000"],
-                            ["Clinic Security", "A clinic or small two-storey business: lobby below, surgery or CEO office above", "1 Password DV6 · 2 Control Node: Observation Cameras (outside, in the elevator) DV6 · 3 File: appointment schedule DV6 · 4 Password DV6 · 5 Wisp · 6 Control Node: Sleep Gas Elevator DV8", "Imp", "**16,050eb**\n6 floors 6,000 · Passwords ×2 1,000 · Node DV6 500 · File 500 · Node DV8 1,000 · Wisp 50 · Imp 1,000 · Cameras ×2 1,000 · Sleep Gas Elevator 5,000"],
-                            ["Small Corp Facility", "A five-storey Corp research site, auxiliary office or first foothold in a district; one Architecture for the building", "1 Password DV8 · 2 File: appointment schedule DV8 · 3 Raven, then two branches. **A**: 1a Password DV8 · 2a Hellhound · 3a Control Node: Cleaning Drones DV6. **B**: 1b Password DV10 · 2b Kraken · 3b Control Node: Cameras (1 per floor) DV10 · 4b Control Node: Large Air Drone DV10", "Imp, Efreet", "**88,550eb** plus the cleaning drones: 10 floors 50,000 · Passwords DV8 ×2 2,000 · File DV8 1,000 · Node DV6 500 · Password DV10 5,000 · Nodes DV10 ×2 10,000 · Raven 50 · Hellhound 500 · Kraken 1,000 · Imp 1,000 · Efreet 5,000 · Cameras ×5 2,500 · Large Air Drone 10,000"],
-                            ["Vault", "Keeping secrets and treasures", "1 Password DV10 · 2 File: vault manifest DV6 · 3 Control Node: Observation Cameras (outside, inside the vault) DV8 · 4 Hellhound + Killer · 5 Control Node: Vault Door DV10 · 6 Control Node: Automated Blood Swarm (in the vault) DV10 · 7 Hellhound + Scorpion · 8 File: sensitive data DV10 · 9 File: very sensitive data DV12", "Balron", "**100,700eb** plus the vault door: 9 floors 45,000 · Password DV10 5,000 · File DV6 500 · Node DV8 1,000 · Nodes DV10 ×2 10,000 · File DV10 5,000 · File DV12 10,000 · Hellhounds ×2 2,000, Killer 1,000, Scorpion 200 (doubled for sharing floors) · Balron 10,000 · Cameras ×2 1,000 · Blood Swarm 10,000"],
-                        ],
-                    },
-                },
+                { table: singleShotTable() },
             ],
             source: "Single Shot Pack (free DLC, February 2021) pp. 1, 24–28; reprinted in Interface RED vol. 1 pp. 32–36",
+        },
+        {
+            id: "printed-architectures",
+            title: "NET Architectures in the books",
+            blocks: [
+                { p: "Every other Architecture printed ready to run, by book: the Core's examples, the adventures and screamsheets, and the DLCs. Each opens its compendium entry, floor by floor, with its Demons and what its Control Nodes run. Use them as they are, or as a guide to what a place like it would have." },
+                { table: printedArchitecturesTable() },
+                { p: "Floors counts every floor, branches included. The two Jumpstart Kit ones are Interface RED vol. 2's conversions to the Core rules.", muted: true },
+            ],
+            source: "Core Rulebook pp. 209, 218, 433; Tales of the RED: Street Stories and Hope Reborn; Data Pack; Red Chrome Cargo; Danger Gal Dossier; Interface RED vols. 1, 2, 4 and 5; So You Missed Gen Con; Seeing Double; Con Jobs Part 1",
         },
         {
             id: "elflines-gm",
@@ -1414,5 +1413,6 @@ export const gm: RefContent = {
         "Single Player Mode (2025) pp. 5–30, 85–90",
         "Free DLC: Old Guns Never Die (2020), Single Shot Pack (2021), Night City Tarot (2021), Listen Up! to JonJonTheWise (2023), Listen Up! to Rob Mulligan (2023), Going Quiet (2025), So You Missed Gen Con (2025), Segotari Power (2025), Con Jobs Parts 1–2 (2026)",
         "Night City 2045 pp. 302, 311",
+        "Printed NET Architectures: Core Rulebook pp. 209, 218, 433; Street Stories pp. 14–167; Hope Reborn pp. 40–175; Data Pack pp. 15–16; Red Chrome Cargo p. 3 (Interface RED vol. 1 p. 7); Interface RED vol. 2 pp. 30–31, vol. 4 p. 52, vol. 5 p. 145; Danger Gal Dossier pp. 42, 164; So You Missed Gen Con pp. 13, 23, 35; Seeing Double p. 12; Con Jobs Part 1 pp. 22–23",
     ],
 };

@@ -1,9 +1,11 @@
+import { emplacedTable, environmentalTable, quickhackTable } from './compendium-net';
 import { itemBlock } from './from-compendium';
 import { netCrafting } from './net-crafting';
 import type { RefContent } from './types';
 
 // Converted from the table's Netrunner quick reference. Program, Black ICE, Demon, deck and hardware
-// tables come from the compendium (src/shared/compendium), so both always agree.
+// tables, the quickhacks and the defences run from the NET come from the compendium (src/shared/compendium),
+// so both always agree.
 const byCost = (a: { cost?: number }, b: { cost?: number }) => (a.cost ?? 0) - (b.cost ?? 0);
 
 export const netrunner: RefContent = {
@@ -335,25 +337,7 @@ export const netrunner: RefContent = {
                     },
                 },
                 { h3: "Quickhacks" },
-                {
-                    table: {
-                        head: ["Quickhack", "DV", "Effect", "Duration"],
-                        rows: [
-                            ["Impair Movement", "6", "MOVE −1; at 0 they can't move.", "60 s (20 rounds)"],
-                            ["Sonic Shock", "6", "Damaged Ear Critical Injury effect, no bonus damage: move over 4 m on foot and they lose their next Move Action; −2 to hearing Perception.", "60 s"],
-                            ["Overheat", "8", "On fire: 4 damage straight to HP at the end of their turn, ignores armour, no ablation. Putting it out is an Action (ROF 1) on their own turn.", "Until extinguished"],
-                            ["Short Circuit", "8", "GM picks 3 pieces of cyberware (not a Cyberarm, Cyberleg, Cybereye, Cyberaudio Suite, Neuroport or Cyberdeck Port, though options in them like Mantis Blades or Low Light can be picked); they stop working.", "60 s"],
-                            ["Cyberware Malfunction", "10", "You pick 1 piece of cyberware (not the Neuroport or Cyberdeck Port) to disable, with its options. Cyberlimbs act as Broken Arm/Leg (the reference sheet says: as dismembered, hanging loose).", "60 s"],
-                            ["Lure", "10", "You dictate their Move Action at the start of their next turn. Only on an unaware target, and it doesn't alert them; can't move them into obvious danger.", "Next turn"],
-                            ["Slow", "10", "MOVE −1d6; at 0 they can't move.", "60 s"],
-                            ["Synapse Burnout", "10", "3d6 straight to HP, ignores armour, no ablation.", "Instant"],
-                            ["Puppet", "12", "You control their Action and Move Action, with their STATs and Skills: shoot their friend, pull their own grenade pin.", "Their next turn"],
-                            ["Shard Ejection", "12", "Forcibly eject 1 piece of chipware (your pick) into an adjacent square. Not through a shard slot cover, or even tape over the slot.", "Instant"],
-                            ["System Reset", "12", "Unconscious and Prone. Taking damage wakes them.", "60 s"],
-                        ],
-                        num: [1],
-                    },
-                },
+                { table: quickhackTable('Mission Kit') },
                 {
                     cards: [
                         {
@@ -428,24 +412,7 @@ export const netrunner: RefContent = {
                     },
                 },
                 { h3: "Vehicle quickhacks" },
-                {
-                    table: {
-                        head: ["Quickhack", "DV", "Effect"],
-                        rows: [
-                            ["Emergency Brake", "6", "Forces the vehicle to brake suddenly."],
-                            ["Lock Doors", "6", "Locks all vehicle doors."],
-                            ["Disable Headlights", "8", "Turns off headlights."],
-                            ["Jam Ignition", "8", "Stalls the engine for 3 rounds."],
-                            ["Open Doors", "8", "Unlocks and opens a door."],
-                            ["Engine Kill", "10", "Completely shuts down the engine."],
-                            ["Steering Lock", "10", "Prevents the vehicle from turning for 3 rounds."],
-                            ["Reverse Override", "10", "Forces the vehicle into reverse."],
-                            ["Throttle Surge", "12", "Forces maximum acceleration."],
-                            ["System Override", "14", "Takes complete control of the vehicle for 3 rounds."],
-                        ],
-                        num: [1],
-                    },
-                },
+                { table: quickhackTable('Vehicle') },
                 {
                     cards: [
                         {
@@ -653,38 +620,12 @@ export const netrunner: RefContent = {
                 },
                 { h3: "Emplaced defences" },
                 { p: "Fixed in place and need no Demon or Netrunner: left alone they attack with `Combat Number + 1d10`. They can't dodge." },
-                {
-                    table: {
-                        head: ["Defence", "What it does", "Data", "Counter", "Cost"],
-                        rows: [
-                            ["Automated Blood Swarm", "A red fog of nanites. Everyone meat in the area: `DV15 Resist Torture/Drugs` or **3d6 straight to HP**, armour not ablated. Anything that filters gas (Anti-Smog Mask, Nasal Filters) blocks it.", "One attack on every target; covers the defended area", "DV21, 5 min", "10,000eb"],
-                            ["Automated Melee Weapon", "A Very Heavy Melee Weapon striking from a corner (industrial water cutter, spinning monowire). Keeps attacking until every target is dead or out of reach, or shows the badge.", "Combat Number 14, 25 HP", "DV17, 5 min", "5,000eb"],
-                            ["Automated Turret", "Usually in the ceiling; most ranged weapons fit. Typically one of: Assault Rifle (25 basic), Flamethrower (4 incendiary shells), Dartgun (8 poison arrows), Very Heavy Pistol (8 armour-piercing), Heavy SMG (40 basic). Fires until the target is dead, out of range or shows the badge.", "Combat Number 14, 25 HP", "DV17, 5 min", "5,000eb"],
-                        ],
-                    },
-                },
+                { table: emplacedTable() },
                 { h3: "Environmental defences" },
                 {
                     p: "Built into floors, walls and ceilings, and always automatic: even a Demon or Netrunner holding the node can only switch one **on or off**, and it fires exactly on its trigger. With no Demon, switching them on at night is somebody's job. Spotting one: `Perception DV17`.",
                 },
-                {
-                    table: {
-                        head: ["Defence", "What it does", "Trigger", "HP", "Counter", "Cost"],
-                        rows: [
-                            ["Observation Cameras", "See in low light, infrared and UV; report to a Demon or the guards. One covers a room or corridor.", "Someone enters the room", "5", "DV9, 1 min", "500eb"],
-                            ["Tanglefoot Flooring", "Nanowire in the carpet wraps the legs: **MOVE −1d6** until the carpet is destroyed or they get off it.", "Stepping on the carpet", "20", "DV13, 1 min", "1,000eb"],
-                            ["Electrical Flooring", "**6d6** to the body, armour applies but isn't ablated; again at the end of each of their turns until they get off.", "Stepping onto the grid", "20", "DV13, 1 min", "1,000eb"],
-                            ["Laser Grid", "Touching a laser = hit in the body by a Very Heavy Melee Weapon. Once seen, cross it with `DV17 Contortionist` (fail: touch one).", "Entering the area, or moving 2 m inside it", "–", "DV17, 5 min", "5,000eb"],
-                            ["Tip-floor", "Drops them into a pit: `DV15 Athletics` to save themselves (no check with a Grapple Hand or Grapple Gun to hand). The pit may hold nanowire or spikes: **6d6** to the body, armour applies.", "Stepping on the tip-floor", "–", "DV13, 1 min", "1,000eb"],
-                            ["Goop", "Sprayed goo glues feet and legs: **MOVE −2d6** until the goop is destroyed or they leave the area.", "Stepping into the spray area", "10", "DV13, 1 min", "1,000eb"],
-                            ["Ceiling/Wall Punchers", "Steel rods slam down or out: **6d6** to the body, armour applies.", "Stepping onto the grid", "20", "DV13, 5 min", "1,000eb"],
-                            ["Slip-floor", "A slick spray: anyone taking a Move Action there makes `DV15 Athletics` or falls Prone.", "Stepping into the spray area", "10", "DV13, 1 min", "1,000eb"],
-                            ["Stun Panels", "Disguised as art or whiteboards. Light and sound over a 10 × 10 m square centred on the panel: `DV15 Resist Torture/Drugs` or Damaged Eye and Damaged Ear for a minute (no bonus damage).", "Coming within 2 m of a panel", "5", "DV13, 1 min", "1,000eb"],
-                            ["Sleep Gas Elevator", "Seals the space; the trap goes to the top of Initiative and on its turn everyone inside makes `DV13 Resist Torture/Drugs` or falls Unconscious (until damaged or woken with someone's Action). Beat it by taking it to 0 HP before everyone drops, or disarm it.", "Stepping into the enclosed space", "60", "DV17, 5 min", "5,000eb"],
-                        ],
-                        num: [3],
-                    },
-                },
+                { table: environmentalTable() },
                 {
                     p: "Other Control Node devices (sprinklers, lockable doors, elevators, alarms) are 1 NET Action each once you hold the node. Buying the Architecture itself, Passwords, Files, Black ICE and Demons: [Core prices on the GM page](/reference/gm#home-security-core).",
                     muted: true,

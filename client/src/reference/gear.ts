@@ -1,4 +1,5 @@
 import { FASHION_PIECES, FASHION_STYLES } from '@shared/compendium/gear';
+import { entriesOf, worldBlock } from './compendium-world';
 import { itemBlock } from './from-compendium';
 import type { RefContent, RefTable } from './types';
 
@@ -930,53 +931,14 @@ export const gear: RefContent = {
                 },
                 { h3: "The spells" },
                 { p: "Standard first; the Enhanced column lists only what changes. \"Corrupted\" means your own Spellstone is corrupted unless it says the target's." },
-                {
-                    table: {
-                        head: ["Spell", "Range", "HP Cost", "Damage", "Element", "Effect", "Enhanced"],
-                        rows: [
-                            ["Blessing of Arvish", "Touch", "2", "—", "—", "The target's next spell has no HP Cost, if cast by the end of its next Turn.", "Word, HP 3: its next 2 spells."],
-                            ["Blessing of Enthenox", "Touch", "2", "—", "—", "+2 to the target's next Magic Check, if made by the end of its next Turn.", "Word, HP 3: its next 2 Magic Checks."],
-                            ["Corrupt Motes", "Touch", "3 (0 on yourself)", "—", "—", "Corrupts the target's Spellstone. If it already was, the target casts its non-enhanced spells as Enhanced for the rest of this Round and the next 2.", "HP 2 (0 on yourself): you decide whether it casts as Enhanced, for this Round and the next 3. No Action on yourself. Once per Round."],
-                            ["Curse of Arvish", "Word", "2", "—", "—", "−2 to all the target's Checks for the rest of this Round and the next 2. Doesn't stack with other penalties except Elemental Injuries: use the worse.", "HP 5: this Round and the next 3."],
-                            ["Curse of Enthenox", "Word", "4", "—", "—", "The target gains an Elemental Weakness of your choice for the rest of this Round and the next 2.", "HP 2: the next 5 Rounds."],
-                            ["Dazzling Stars", "Ball", "3", "4d6", "Fire", "Damaged Eye Critical Injury (no Bonus Damage) for 1 minute (20 Rounds).", "Ball (Explosive), HP 5, 3d6: every target Mildly On Fire and Damaged Eye for 1 minute."],
-                            ["Dragonbreath", "Breath", "3 (corrupted 5)", "3d6", "Fire", "Targets Mildly On Fire (Strongly if you're corrupted). Each makes DV15 Magic or can't cast until the end of its next Turn.", "HP 5 (corrupted 7); DV17."],
-                            ["Dragonstrike", "Strike", "3 (corrupted 5)", "3d6 (corrupted 4d6)", "Fire", "Mildly On Fire; DV17 Magic or it can't cast until the end of its next Turn.", "HP 5 (7), 4d6 (5d6); Strongly On Fire."],
-                            ["Elemental Aura", "Touch", "7 (0 on yourself)", "—", "Select", "In combat, once per combat; no Action on yourself. For the rest of this Round and the next 3 the target casts non-enhanced spells of that element as Enhanced and takes no damage from spells of that element.", "Two elements; lasts 1 minute (20 Rounds)."],
-                            ["Elemental Barrage", "Barrage", "5", "Barrage 4", "Select", "A barrage of motes at one target.", "HP 9 (corrupted 13); Barrage 5."],
-                            ["Elemental Bolt", "Bolt", "3", "5d6", "Select", "A bolt at one target.", "HP 5 (corrupted 7); 6d6."],
-                            ["Elemental Sphere", "Ball (Explosive)", "3", "3d6", "Select", "Hits the area.", "HP 5 (corrupted 7); 4d6."],
-                            ["Elf Wind", "Wave", "3", "—", "Air", "Targets with corrupted Spellstones take 5 straight to HP (no armour, no ablation), then are purified.", "HP 3 (corrupted 8), 4d6; you and every corrupted target take the 5 and are purified."],
-                            ["Empower Herbs", "Touch", "2 (0 on yourself)", "—", "—", "A Sacred Herb the target eats by the end of its next Turn counts as 2. No Action on yourself.", "Touch or Word; counts as 3."],
-                            ["Erase Injury", "Touch", "3 (6 if you're Seriously Wounded)", "—", "—", "All the target's Critical Injuries are Treated and it's Stabilized.", "Touch or Word, HP 2 (5); no Action on yourself; once per Round."],
-                            ["Floating Shield", "Touch", "2", "—", "—", "In combat, lasts the combat, once per target per combat: the target's shield floats round it and defends it at will. On yourself, no roll and no Action.", "Casting never takes an Action."],
-                            ["Frozen Touch", "Touch", "2", "4d6", "Water", "Elemental cold.", "Touch or Strike; 5d6."],
-                            ["Golem Fist", "Strike", "2", "3d6", "Earth", "DV15 Magic or a Critical Injury to the body, on top of any the damage causes.", "HP 5; 5d6."],
-                            ["Goostrike", "Strike", "5", "3d6", "—", "Corrupts your Spellstone. The target makes DV15 Magic or MOVE −2 (min 1) for 1 minute.", "Touch or Strike, HP 3, 4d6; DV17."],
-                            ["Hateshock", "Beam or Ray", "3", "5d6", "—", "Corrupts your Spellstone.", "HP 6 (0 if corrupted); 6d6."],
-                            ["Hide Presence", "Touch", "8", "—", "—", "No roll. Until it logs out, the target doesn't show on divination scans such as the Whispering Orb. No Action on yourself.", "HP 2."],
-                            ["Living Lightning", "Strike or Ray", "4 (7 as Ray)", "5d6", "Air", "Precise lightning at one target.", "6d6."],
-                            ["Magic Dance", "Touch (yourself only)", "4 (corrupted 10)", "—", "—", "No Action; in combat, once per combat: melee weapons you wield get +1 ROF until the combat ends.", "HP 0 (corrupted 10)."],
-                            ["Magic Eye", "Touch (yourself only)", "4", "—", "—", "No Action; in combat, once per combat: your base Aimed Shot penalty is −5 until the combat ends.", "Touch or Word (anyone), HP 1; no Action; once per Round."],
-                            ["Magic Ward", "Touch (yourself only)", "1", "—", "—", "No Action; in combat, once per combat: until it ends, anyone casting a spell that targets only you is at −2.", "−4."],
-                            ["Magnify Spell", "Touch (yourself only)", "1", "—", "—", "No Action; in combat, once per combat: one of your spells is Enhanced until the combat ends.", "HP 3: two spells."],
-                            ["Miasma Wave", "Wave", "6", "4d6", "—", "Targets with corrupted Spellstones take 5 more straight to HP.", "Also corrupts your Spellstone, and every target's that wasn't corrupted."],
-                            ["Motestorm", "Word", "15 (corrupted 99)", "—", "—", "In combat, once per combat: summon a GM-run Zazzolif into a square (15 HP, Magic base 15; only casts and moves; knows Elemental Aura, Barrage, Bolt and Sphere). It goes for corrupted Spellstones first but never you or your allies, acts right after you, and vanishes when the combat ends or you die.", "HP 10 (99), no Action; the Zazzolif has 20 HP and also knows Purify Motes."],
-                            ["Power Prism", "Beam or Ray", "4", "3d6 Beam, 4d6 Ray", "—", "Can make Aimed Shots. Beam: Mildly On Fire. Ray: 5d6 if the target's Spellstone is corrupted.", "Beam, Ray or Storm; HP 5 (10 as Storm); 4d6 Beam, 5d6 Ray, Storm 5. Aimed Shots as Beam or Ray. Beam: Strongly On Fire. Ray: 6d6 against a corrupted target."],
-                            ["Purify Motes", "Touch", "1 (0 on yourself)", "5d6 if you choose", "—", "Purifies the target's Spellstone; if it was corrupted, you may also deal 5d6.", "HP 4 (0 on yourself); purifying is optional. A corrupted target you don't purify may take 6d6, one you purify 7d6. No Action on yourself."],
-                            ["Repair Motes", "Touch", "3", "—", "—", "Every damaged or destroyed item the target has is restored to perfect condition, armour to full SP.", "Touch or Word, HP 2; no Action on yourself."],
-                            ["Share Spell", "Touch", "3", "—", "—", "Lend the target one of your spells until either of you logs out; it may lend you one back. Enhanced spells are lent as standard. Share Spell can't be shared; one shared spell per character.", "HP 1; Enhanced spells are lent Enhanced."],
-                            ["Siphon Stone", "Beam", "2", "4d6 (5d6 vs a corrupted target)", "—", "Corrupts your Spellstone. If the target's was corrupted, you heal 3 HP.", "HP 2 (0 if corrupted); also corrupts the target's Spellstone."],
-                            ["Spellsight", "Touch or Word", "2", "—", "—", "No roll. Until it logs out, a pop-up shows the target the non-enhanced spells of everyone it can see. No Action on yourself.", "HP 1 (0 on yourself); Enhanced spells show too."],
-                            ["Steal Spell", "Touch", "5", "—", "—", "The target makes DV15 Magic or can't cast for 1 minute (20 Rounds); meanwhile you can cast its non-enhanced spells.", "HP 8; DV17; all its spells."],
-                            ["Transmute Spell", "Touch (yourself only)", "2", "—", "—", "No Action on a success: your next Touch, Strike, Word, Bolt, Ball, Ray or Beam spell may use any of those range types instead.", "HP 1; no roll."],
-                            ["Trueflight", "Touch", "1", "—", "—", "No Action; once per Round. The target's next Bow attack, by the end of its next Turn: for the rest of that Turn each Bow attack it misses can be retried at once with your Magic base instead of its Archery, against the same DV.", "HP 1 (0 on yourself); no roll."],
-                            ["Walk Elfline", "Touch", "2", "—", "—", "Not in combat; no roll. You and any willing elves within 12 m/yds who also pay 2 HP teleport next to a member of your Elfline you choose.", "Also any number of willing, logged-in members of your Elfline anywhere (each pays 2 HP)."],
-                            ["Zazzolif Friend", "Touch (yourself only)", "3, 5 or 7", "—", "—", "No roll. 3 HP: purify your Spellstone. 5 HP: +1 SP to each piece of armour you wear (up to its maximum). 7 HP: until you log out, cast Barrage spells as Storm spells of the same Rating, and the reverse.", "Any target; the costs are 1, 2 and 3 HP."],
-                            ["Zazzolite Aura", "Touch (yourself only)", "1 (corrupted 99)", "—", "—", "In combat, once per combat: until it ends, anyone with a corrupted Spellstone within 50 m/yds who isn't already under a Zazzolite Aura is at −2 to Magic Checks.", "Casting takes no Action."],
-                        ],
-                    },
-                },
+                worldBlock(entriesOf("spells"), "Spell", [
+                    { head: "Range", cell: (e) => e.range },
+                    { head: "HP Cost", cell: (e) => e.hpCost },
+                    { head: "Damage", cell: (e) => e.damage },
+                    { head: "Element", cell: (e) => e.element },
+                    { head: "Effect", cell: (e) => e.text },
+                    { head: "Enhanced", cell: (e) => e.enhanced },
+                ]),
                 { h3: "Miasmelf Breaches" },
                 {
                     cards: [

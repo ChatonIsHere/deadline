@@ -188,5 +188,113 @@ export interface Npc extends Base {
     abilities?: string;
 }
 
-export type Entry = Weapon | Ammo | Attachment | Armor | Cyberware | Gear | Drug | Vehicle | Drone | VehicleUpgrade | Program | Hardware | Npc;
+/** A martial art form, with its special moves */
+export interface MartialArt extends Base {
+    kind: 'martial-arts';
+    moves: { name: string; needs: string; roll: string; effect: string }[];
+}
+
+/** A Skill: the STAT it's rolled with; category is the Skill list's group (Awareness, Body...) */
+export interface Skill extends Base {
+    kind: 'skills';
+    stat: string;
+    /** Costs double to raise (×2) */
+    x2?: boolean;
+    /** A basic Skill: every character starts with at least 2 */
+    basic?: boolean;
+}
+
+/** A Critical Injury; category is where (Body or Head) */
+export interface CriticalInjury extends Base {
+    kind: 'critical-injuries';
+    /** Its 2d6 result on the table */
+    roll: string;
+    /** Quick Fix: who can, and the DV */
+    quickFix: string;
+    /** Treatment: who can, and the DV */
+    treatment: string;
+}
+
+/** A quickhack (Mission Kit) or a vehicle quickhack */
+export interface Quickhack extends Base {
+    kind: 'quickhacks';
+    dv: string;
+    duration?: string;
+}
+
+/** A NET Architecture, printed ready to run */
+export interface NetArchitecture extends Base {
+    kind: 'net-architectures';
+    /** Its difficulty: "Basic (DV6)", "Standard (DV8)"... */
+    difficulty?: string;
+    /** Floors from the top (the lobby first) down, as printed: "Password DV8", "Hellhound" */
+    floors: string[];
+    /** What its Control Nodes run, and the like */
+    controls?: string;
+}
+
+/** Somewhere to live; cost is the rent (unit "a month") */
+export interface Housing extends Base {
+    kind: 'housing';
+    /** Price to buy outright */
+    buy?: number;
+    /** Downtime it gives: "12 DT a month, 2 a gig" */
+    dt?: string;
+    /** Where it's found */
+    where?: string;
+}
+
+/** A gang, corporation, brand, security firm, crime outfit or Nomad family; category says which */
+export interface Faction extends Base {
+    kind: 'factions';
+    /** Where they're based, or their turf */
+    base?: string;
+    leader?: string;
+    /** What they do or sell */
+    business?: string;
+}
+
+/** Someone in Night City without a stat block: public figures, fixers, media personalities */
+export interface Person extends Base {
+    kind: 'people';
+    /** What they are: "Fixer", "Media", "Councillor" */
+    role?: string;
+}
+
+/** A district, or a place in one */
+export interface Place extends Base {
+    kind: 'places';
+    district?: string;
+    /** Night City 2045's Security Code */
+    security?: string;
+}
+
+/** An artist or band, a genre, or a radio station; category says which */
+export interface Music extends Base {
+    kind: 'music';
+    genre?: string;
+    /** Years active, as printed */
+    active?: string;
+    /** Tracks to name-drop */
+    tracks?: string;
+}
+
+/** An Elflines Online spell */
+export interface Spell extends Base {
+    kind: 'spells';
+    range: string;
+    hpCost: string;
+    damage?: string;
+    element?: string;
+    /** What enhancing it does */
+    enhanced?: string;
+}
+
+/** Streetslang, urban legends, crimes and their sentences, and other things worth knowing; category says which */
+export interface Lore extends Base {
+    kind: 'lore';
+}
+
+export type Entry = Weapon | Ammo | Attachment | Armor | Cyberware | Gear | Drug | Vehicle | Drone | VehicleUpgrade | Program | Hardware | Npc | MartialArt | Skill | CriticalInjury | Quickhack | NetArchitecture | Housing | Faction | Person | Place | Music | Spell | Lore;
+
 export type Kind = Entry['kind'];

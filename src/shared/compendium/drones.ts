@@ -18,10 +18,12 @@ const ACTIVE =
 const PERSONAL =
     "Linked to an Agent; relinking takes 5 uninterrupted minutes with both Agents within 6 m/yds. Countering it takes 5 minutes within 6 m/yds the whole time; then it links to your Agent with an Action. Modes (no Action to switch): **Standby** (on, can't move, attack or dodge) and **Direct Control** (an Action through the Agent, like a Netrunner's Control: your own skills, but it can't dodge ranged attacks).";
 
-const EMPLACED =
+/** How every Emplaced Defense works (defences.ts shares it) */
+export const EMPLACED =
     "Needs no Demon: uncontrolled, it attacks with its Combat Number + 1d10, and it can't dodge. Countered with Electronics/Security Tech, anyone can run it with an Agent (an Action) within 6 m/yds of an access point; run by a Netrunner, it attacks with **their** skills.";
 
-const ENVIRONMENTAL =
+/** How every Environmental Defense works (defences.ts shares it) */
+export const ENVIRONMENTAL =
     'Built into the room on its own Control Node. It always fires on its trigger: a Demon or Netrunner can only switch it on or off. Countered with Electronics/Security Tech, it can be run with an Agent (an Action) within 6 m/yds of an access point.';
 
 export const DRONES: Drone[] = [
@@ -331,7 +333,7 @@ export const DRONES: Drone[] = [
         id: 'automated-turret-ss',
         name: 'Automated Turret',
         category: 'Emplaced Defense',
-        stats: 'Combat Number 14 · HP 25 · Counter DV17 · one ranged weapon, usually an Assault Rifle (25 basic), Flamethrower (4 incendiary shells), Dartgun (8 poison darts), Very Heavy Pistol (8 AP) or Heavy SMG (40 basic)',
+        stats: 'Combat Number 14 · HP 25 · Counter DV17 (5 minutes) · one ranged weapon, usually an Assault Rifle (25 basic), Flamethrower (4 incendiary shells), Dartgun (8 poison darts), Very Heavy Pistol (8 AP) or Heavy SMG (40 basic)',
         cost: 5000,
         price: 'Luxury',
         tags: ['Emplaced'],
@@ -345,7 +347,7 @@ export const DRONES: Drone[] = [
         id: 'electrical-flooring-ss',
         name: 'Electrical Flooring',
         category: 'Environmental Defense',
-        stats: 'HP 20 · Perception DV17 to spot · Counter DV13 (1 minute) · 6d6 shock',
+        stats: 'HP 20 · Perception DV17 to spot · Counter DV13 (1 minute) · 6d6 shock · Trigger: stepping onto the grid',
         cost: 1000,
         price: 'Very Expensive',
         tags: ['Floor'],
@@ -358,7 +360,7 @@ export const DRONES: Drone[] = [
         id: 'laser-grid-ss',
         name: 'Laser Grid',
         category: 'Environmental Defense',
-        stats: 'Perception DV17 to spot · Counter DV17 (1 minute) · 4d6 per touch',
+        stats: 'Perception DV17 to spot · Counter DV17 (1 minute) · 4d6 per touch · Trigger: entering the area, or moving 2 m inside it',
         cost: 5000,
         price: 'Luxury',
         tags: ['Room'],
@@ -372,7 +374,7 @@ export const DRONES: Drone[] = [
         id: 'stun-panels-ss',
         name: 'Stun Panels',
         category: 'Environmental Defense',
-        stats: 'HP 5 · Perception DV17 to spot · Counter DV13 (1 minute) · DV15 Resist Torture/Drugs',
+        stats: 'HP 5 · Perception DV17 to spot · Counter DV13 (1 minute) · DV15 Resist Torture/Drugs · Trigger: coming within 2 m of a panel',
         cost: 1000,
         price: 'Very Expensive',
         tags: ['Wall'],
@@ -398,7 +400,7 @@ export const DRONES: Drone[] = [
         id: 'automated-melee-weapon-hr',
         name: 'Automated Melee Weapon',
         category: 'Emplaced Defense',
-        stats: 'Combat Number 14 · HP 25 · Counter DV17 · Very Heavy Melee Weapon (4d6)',
+        stats: 'Combat Number 14 · HP 25 · Counter DV17 (5 minutes) · Very Heavy Melee Weapon (4d6)',
         cost: 5000,
         price: 'Luxury',
         tags: ['Emplaced'],

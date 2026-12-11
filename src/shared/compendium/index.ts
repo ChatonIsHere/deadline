@@ -5,17 +5,32 @@ import { ARMOR } from './armor';
 import { ATTACHMENTS } from './attachments';
 import { BOOKS, type BookId } from './books';
 import { CORGO77 } from './corgo77';
+import { CRITICAL_INJURIES } from './critical-injuries';
+import { DEFENCES } from './defences';
 import { CYBERWARE } from './cyberware';
 import { DRONES } from './drones';
 import { DRUGS } from './drugs';
+import { FACTIONS } from './factions';
 import { GEAR } from './gear';
 import { HARDWARE } from './hardware';
+import { HOUSING } from './housing';
+import { LORE } from './lore';
+import { MARTIAL_ARTS } from './martial-arts';
+import { MUSIC } from './music';
+import { NET_ARCHITECTURES } from './net-architectures';
 import { NPCS } from './npcs';
 import { NPCS_2045 } from './npcs-2045';
 import { NPCS_ADVENTURES } from './npcs-adventures';
 import { NPCS_MISSIONS } from './npcs-missions';
 import { NPCS_PREGENS } from './npcs-pregens';
+import { PAPERS } from './papers';
+import { PEOPLE } from './people';
+import { PLACES } from './places';
 import { PROGRAMS } from './programs';
+import { QUICKHACKS } from './quickhacks';
+import { SERVICES } from './services';
+import { SKILLS } from './skills';
+import { SPELLS } from './spells';
 import { PRICE_CATEGORIES, type Entry, type Kind, type PriceCategory } from './types';
 import { VEHICLE_UPGRADES } from './vehicle-upgrades';
 import { VEHICLES } from './vehicles';
@@ -34,7 +49,7 @@ export interface Column<E extends Entry = Entry> {
     sort?: (e: E) => string | number;
 }
 
-export const COMPENDIUM_GROUPS = ['Weapons & armour', 'Chrome', 'Gear', 'Vehicles', 'NET', 'People'] as const;
+export const COMPENDIUM_GROUPS = ['Weapons & armour', 'Chrome', 'Gear', 'Vehicles', 'NET', 'People', 'Night City', 'Rules'] as const;
 
 export interface KindInfo<E extends Entry = Entry> {
     kind: E['kind'];
@@ -115,7 +130,7 @@ export const KINDS: KindInfo[] = [
             { label: 'Needs', value: (e) => e.needs },
         ],
     }),
-    kind<'gear'>({ kind: 'gear', title: 'Gear', one: 'item', group: 'Gear', blurb: 'Tools, electronics, fashion, apps, food, pets and everything else.', entries: [...GEAR, ...addon('gear')], columns: [] }),
+    kind<'gear'>({ kind: 'gear', title: 'Gear', one: 'item', group: 'Gear', blurb: 'Tools, electronics, fashion, apps, food, pets and everything else.', entries: [...GEAR, ...SERVICES, ...PAPERS, ...addon('gear')], columns: [] }),
     kind<'drugs'>({
         kind: 'drugs',
         title: 'Drugs & drinks',
@@ -146,7 +161,7 @@ export const KINDS: KindInfo[] = [
             { label: 'Top speed', value: (e) => e.topSpeed },
         ],
     }),
-    kind<'drones'>({ kind: 'drones', title: 'Drones', one: 'drone', group: 'Vehicles', blurb: 'Drones, remotes and robots, with their stat lines.', entries: [...DRONES, ...addon('drones')], columns: [{ label: 'Stats', value: (e) => e.stats }] }),
+    kind<'drones'>({ kind: 'drones', title: 'Drones', one: 'drone', group: 'Vehicles', blurb: 'Drones, remotes and robots, with their stat lines.', entries: [...DRONES, ...DEFENCES, ...addon('drones')], columns: [{ label: 'Stats', value: (e) => e.stats }] }),
     kind<'vehicle-upgrades'>({ kind: 'vehicle-upgrades', title: 'Vehicle upgrades', one: 'upgrade', group: 'Vehicles', blurb: 'Upgrades for vehicles and drones, on the market and from Nomads.', entries: [...VEHICLE_UPGRADES, ...addon('vehicle-upgrades')], columns: [{ label: 'Fits', value: (e) => e.fits }] }),
     kind<'programs'>({
         kind: 'programs',
@@ -177,6 +192,131 @@ export const KINDS: KindInfo[] = [
             { label: 'HP', value: (e) => e.hp, num: true },
             { label: 'SP', value: (e) => `${e.armor.head}/${e.armor.body}`, num: true, sort: (e) => e.armor.body },
             { label: 'REF', value: (e) => e.stats.REF || undefined, num: true, sort: (e) => e.stats.REF },
+        ],
+    }),
+    kind<'people'>({ kind: 'people', title: 'People', one: 'person', group: 'People', blurb: "Night City's names without a stat block: fixers, public figures, media and the people everyone knows.", entries: PEOPLE, columns: [{ label: 'Role', value: (e) => e.role }] }),
+    kind<'quickhacks'>({
+        kind: 'quickhacks',
+        title: 'Quickhacks',
+        one: 'quickhack',
+        group: 'NET',
+        blurb: "The Mission Kit's quickhacks, and the table's vehicle quickhacks.",
+        entries: QUICKHACKS,
+        columns: [
+            { label: 'DV', value: (e) => e.dv, num: true },
+            { label: 'Lasts', value: (e) => e.duration },
+        ],
+    }),
+    kind<'net-architectures'>({
+        kind: 'net-architectures',
+        title: 'NET Architectures',
+        one: 'NET Architecture',
+        group: 'NET',
+        blurb: 'Architectures printed ready to run, floor by floor.',
+        entries: NET_ARCHITECTURES,
+        columns: [
+            { label: 'Difficulty', value: (e) => e.difficulty },
+            { label: 'Floors', value: (e) => e.floors.length, num: true },
+        ],
+    }),
+    kind<'factions'>({
+        kind: 'factions',
+        title: 'Factions',
+        one: 'faction',
+        group: 'Night City',
+        blurb: 'Gangs, corporations and brands, cops and security firms, organised crime and the Nomad families.',
+        entries: FACTIONS,
+        columns: [
+            { label: 'Base', value: (e) => e.base },
+            { label: 'Leader', value: (e) => e.leader },
+            { label: 'Business', value: (e) => e.business },
+        ],
+    }),
+    kind<'places'>({
+        kind: 'places',
+        title: 'Places',
+        one: 'place',
+        group: 'Night City',
+        blurb: "Night City's districts and what's in them: bars, clinics, shops, landmarks and hideouts.",
+        entries: PLACES,
+        columns: [
+            { label: 'District', value: (e) => e.district },
+            { label: 'Security', value: (e) => e.security },
+        ],
+    }),
+    kind<'housing'>({
+        kind: 'housing',
+        title: 'Housing',
+        one: 'home',
+        group: 'Night City',
+        blurb: 'Places to live, from the street to a corporate mansion, with safehouses and odd lodgings.',
+        entries: HOUSING,
+        columns: [
+            { label: 'Buy', value: (e) => (e.buy == null ? undefined : `${e.buy.toLocaleString('en-GB')}eb`), sort: (e) => e.buy ?? Infinity },
+            { label: 'Downtime', value: (e) => e.dt },
+            { label: 'Where', value: (e) => e.where },
+        ],
+    }),
+    kind<'music'>({
+        kind: 'music',
+        title: 'Music & radio',
+        one: 'music',
+        group: 'Night City',
+        blurb: 'Artists and bands to 2045, the genres of the Dark Future, and the radio stations.',
+        entries: MUSIC,
+        columns: [
+            { label: 'Genre', value: (e) => e.genre },
+            { label: 'Active', value: (e) => e.active },
+        ],
+    }),
+    kind<'lore'>({ kind: 'lore', title: 'Slang & lore', one: 'lore', group: 'Night City', blurb: 'Streetslang, urban legends, and the crimes the law cares about with their sentences.', entries: LORE, columns: [] }),
+    kind<'spells'>({
+        kind: 'spells',
+        title: 'Elflines spells',
+        one: 'spell',
+        group: 'Night City',
+        blurb: "Elflines Online's spells, for the game in the game.",
+        entries: SPELLS,
+        columns: [
+            { label: 'Range', value: (e) => e.range },
+            { label: 'HP cost', value: (e) => e.hpCost },
+            { label: 'Damage', value: (e) => e.damage },
+            { label: 'Element', value: (e) => e.element },
+        ],
+    }),
+    kind<'skills'>({
+        kind: 'skills',
+        title: 'Skills',
+        one: 'Skill',
+        group: 'Rules',
+        blurb: 'Every Skill: the STAT it uses, whether it costs double, and what it covers.',
+        entries: SKILLS,
+        columns: [
+            { label: 'STAT', value: (e) => e.stat },
+            { label: '×2', value: (e) => (e.x2 ? '×2' : undefined) },
+            { label: 'Basic', value: (e) => (e.basic ? 'Basic' : undefined) },
+        ],
+    }),
+    kind<'martial-arts'>({
+        kind: 'martial-arts',
+        title: 'Martial Arts',
+        one: 'form',
+        group: 'Rules',
+        blurb: 'The Martial Arts forms, each its own Skill, with their special moves.',
+        entries: MARTIAL_ARTS,
+        columns: [{ label: 'Moves', value: (e) => e.moves.map((m) => m.name).join(', ') }],
+    }),
+    kind<'critical-injuries'>({
+        kind: 'critical-injuries',
+        title: 'Critical Injuries',
+        one: 'Critical Injury',
+        group: 'Rules',
+        blurb: 'Critical Injuries to the body and the head: what each does, and how to fix it.',
+        entries: CRITICAL_INJURIES,
+        columns: [
+            { label: '2d6', value: (e) => e.roll, num: true, sort: (e) => Number(e.roll) },
+            { label: 'Quick Fix', value: (e) => e.quickFix },
+            { label: 'Treatment', value: (e) => e.treatment },
         ],
     }),
 ];

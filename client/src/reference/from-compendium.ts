@@ -18,6 +18,9 @@ export interface ItemTableOptions<K extends Kind> {
     sort?: (a: Of<K>, b: Of<K>) => number;
     /** Include entries from books the campaign doesn't use */
     allBooks?: boolean;
+    /** The first column's heading (default Name) and the description's (default Notes) */
+    nameHead?: string;
+    textHead?: string;
 }
 
 /** The book tag after a name, unless it's Core */
@@ -43,7 +46,7 @@ export function itemTable<K extends Kind>(kind: K, opts: ItemTableOptions<K> = {
     const cols = opts.columns ? info.columns.filter((c) => opts.columns!.includes(c.label)) : info.columns;
     const showCost = opts.cost !== false;
     const showText = opts.text !== false;
-    const head = ['Name', ...cols.map((c) => c.label), ...(showCost ? ['Cost'] : []), ...(showText ? ['Notes'] : [])];
+    const head = [opts.nameHead ?? 'Name', ...cols.map((c) => c.label), ...(showCost ? ['Cost'] : []), ...(showText ? [opts.textHead ?? 'Notes'] : [])];
     const rows = entries.map((e) => [
         itemName(e),
         ...cols.map((c) => {
