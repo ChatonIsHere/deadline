@@ -128,18 +128,61 @@ function PinGrid({ editing, onGo }: { editing: boolean; onGo?: () => void }) {
     const pins = usePins();
     const { save } = useSetPins();
     const picture = usePictures(pins);
+    // Dragging: the order as it's being rearranged, and the pin being carried
+    const [order, setOrder] = useState<Pin[] | null>(null);
+    const [carried, setCarried] = useState<string | null>(null);
+    const shown = order ?? pins;
     const move = (from: number, to: number) => {
         const next = [...pins];
         next.splice(to, 0, ...next.splice(from, 1));
         save(next, `moved ${pins[from].label}.`);
     };
     const remove = (pin: Pin) => save(pins.filter((p) => p.to !== pin.to), `unpinned ${pin.label}.`);
+
+    // Pick a square up (not by its buttons), and the others make room as it passes over them. The
+    // grid holds the pointer, not the square: a square moved in the page would lose it
+    const pickUp = (pin: Pin) => (e: React.PointerEvent<HTMLLIElement>) => {
+        if (!editing || e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
+        e.currentTarget.parentElement?.setPointerCapture(e.pointerId);
+        setCarried(pin.to);
+        setOrder(pins);
+    };
+    const drop = () => {
+        const pin = order?.find((p) => p.to === carried);
+        if (pin && order!.some((p, i) => p.to !== pins[i]?.to)) save(order!, `moved ${pin.label}.`);
+        setCarried(null);
+        setOrder(null);
+    };
+    const dragging = {
+        onPointerMove: (e: React.PointerEvent<HTMLUListElement>) => {
+            if (!carried || !order) return;
+            const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-pin]')?.dataset.pin;
+            if (!over || over === carried) return;
+            const from = order.findIndex((p) => p.to === carried);
+            const to = order.findIndex((p) => p.to === over);
+            const next = [...order];
+            next.splice(to, 0, ...next.splice(from, 1));
+            setOrder(next);
+        },
+        onPointerUp: drop,
+        onPointerCancel: () => {
+            setCarried(null);
+            setOrder(null);
+        },
+    };
+
     return (
-        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5 3xl:grid-cols-6">
-            {pins.map((p, i) => (
-                <li key={p.to} className="relative aspect-square">
+        <ul {...dragging} className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5 3xl:grid-cols-6">
+            {shown.map((p, i) => (
+                <li
+                    key={p.to}
+                    data-pin={p.to}
+                    onPointerDown={pickUp(p)}
+                    // Editing, a finger on a square drags it rather than scrolling
+                    className={cn('relative aspect-square', editing && 'cursor-grab touch-none select-none', carried === p.to && 'z-20 cursor-grabbing opacity-80')}
+                >
                     {editing ? (
-                        <div className={cn(tileClass, '[--frame:var(--color-primary)]')}>
+                        <div className={cn(tileClass, '[--frame:var(--color-primary)]', carried === p.to && '[--fill:var(--color-muted)] [--frame:var(--color-accent)]')}>
                             <TileBody pin={p} image={picture(p.to)} />
                         </div>
                     ) : (
@@ -156,11 +199,12 @@ function PinGrid({ editing, onGo }: { editing: boolean; onGo?: () => void }) {
                             <Button variant="danger" size="icon-sm" aria-label={`Remove ${p.label}`} title="Remove" onClick={() => remove(p)} className="absolute top-1.5 right-1.5 z-10">
                                 <X />
                             </Button>
+                            {/* Moving without dragging: a keyboard, or anyone who'd rather tap */}
                             <div className="absolute top-1.5 left-1.5 z-10 flex gap-1">
                                 <Button variant="outline" size="icon-sm" aria-label={`Move ${p.label} earlier`} title="Earlier" disabled={i === 0} onClick={() => move(i, i - 1)}>
                                     <ChevronLeft />
                                 </Button>
-                                <Button variant="outline" size="icon-sm" aria-label={`Move ${p.label} later`} title="Later" disabled={i === pins.length - 1} onClick={() => move(i, i + 1)}>
+                                <Button variant="outline" size="icon-sm" aria-label={`Move ${p.label} later`} title="Later" disabled={i === shown.length - 1} onClick={() => move(i, i + 1)}>
                                     <ChevronRight />
                                 </Button>
                             </div>
@@ -261,7 +305,7 @@ export function useSwipeUp(onUp: () => void) {
 
 /** What the pins are and how to add them, behind the ? */
 export const PINS_HELP =
-    'Your own page of shortcuts. Pin anything you can reach from Ctrl+K (the prompt bar): a page, a gig, a runner, a crew, or one of their tabs, such as a runner\'s Banking. In the palette, press the pin beside it, or Shift+Enter on the highlighted one. Edit moves them around and takes them off. On phones, swipe the channel bar up to open them.';
+    'Your own page of shortcuts. Pin anything you can reach from Ctrl+K (the prompt bar): a page, a gig, a runner, a crew, or one of their tabs, such as a runner\'s Banking. In the palette, press the pin beside it, or Shift+Enter on the highlighted one. Edit lets you drag them into a new order (or move them with the arrows) and take them off. On phones, swipe the channel bar up to open them.';
 
 /** Phones: the pins in a tray that slides up over the channel bar */
 export function NavTray({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
