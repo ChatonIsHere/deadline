@@ -1425,6 +1425,8 @@ enum BankEntryKind {
   inheritance
   /// Pay rolled for a downtime activity (a hustle), banked from the downtime log
   downtime
+  /// Added by the player: something sold, a reward, money found
+  income
 
   @@map("bank_entry_kind")
 }

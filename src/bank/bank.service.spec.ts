@@ -364,6 +364,29 @@ describe('BankService', () => {
             await assert.rejects(money.send(b, ids.a, { accountId: main, to: { kind: 'crew', id: crewId }, amount: 1, note: 'x' }), /Forbidden/);
             await assert.rejects(money.send(a, ids.a, { accountId: main, to: { kind: 'runner', id: ids.b }, amount: 5000, note: 'x' }), /Main has 450eb/);
         });
+
+        it("sends to another of the player's own runners straight into its primary, with no chat", async () => {
+            await addRunner('a', 'a2');
+            const main = await open(a, 'a', 'Main', 1000);
+            await assert.rejects(money.send(a, ids.a, { accountId: main, to: { kind: 'runner', id: ids.a2 }, amount: 100, note: 'Seed money' }), /a2 doesn't bank yet/);
+            const theirs = await open(a, 'a2', 'Main', 0);
+            await money.send(a, ids.a, { accountId: main, to: { kind: 'runner', id: ids.a2 }, amount: 100, note: 'Seed money' });
+            assert.deepEqual([await balanceOf(main), await balanceOf(theirs)], [900, 100]);
+            assert.deepEqual((await history(a, 'a2')).entries[0].note, 'From @a: Seed money');
+            assert.deepEqual((await history(a, 'a')).entries[0].note, 'To @a2: Seed money');
+            assert.deepEqual(await chats.list(a), []);
+            // Someone else's runner still can't be sent to as if it were yours
+            await assert.rejects(bank.sendOwn(a, ids.a, main, ids.b, 1, 'x'), /isn't another of your runners/);
+            await assert.rejects(money.send(a, ids.a, { accountId: main, to: { kind: 'runner', id: ids.a2 }, amount: 901, note: 'x' }), /Main has 900eb/);
+        });
+
+        it('adds money the player says came in, noting what it was', async () => {
+            const main = await open(a, 'a', 'Main', 100);
+            await bank.income(a, main, { asRunnerId: ids.a, amount: 450, type: 'sold', note: 'Very Heavy Pistol, Kevlar ×2' });
+            assert.equal(await balanceOf(main), 550);
+            assert.deepEqual((await history(a, 'a')).entries.map((e) => [e.kind, e.amount, e.note]).slice(0, 1), [['income', 450, 'Sold: Very Heavy Pistol, Kevlar ×2']]);
+            await assert.rejects(bank.income(b, main, { asRunnerId: ids.a, amount: 1, type: 'reward', note: 'x' }), /No such account/);
+        });
     });
 
     describe('money in chats', () => {

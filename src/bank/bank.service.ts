@@ -41,6 +41,9 @@ import {
     type RunnerCard,
     type RunnerBankView,
     type SpendInput,
+    type IncomeInput,
+    INCOME_TYPES,
+    MAX_BANK_NOTE,
 } from '../shared/schemas';
 
 type Tx = Prisma.TransactionClient;
@@ -772,6 +775,36 @@ export class BankService {
         await this.prisma.$transaction((tx) => this.debit(tx, accountId, input.amount, { kind: 'spend', note: input.note, runnerId: runner.id, byName: atHandle(runner), byUserId: user.id }));
         this.tell(account.holders.map((h) => h.runner.ownerId));
         return this.forRunner(user, input.asRunnerId);
+    }
+
+    /** Money the player adds themselves (something sold, a reward, money found), and where from. */
+    async income(user: Actor, accountId: string, input: IncomeInput): Promise<RunnerBankView> {
+        const { account, runner } = await this.holder(user, accountId, input.asRunnerId);
+        await this.prisma.bankEntry.create({ data: { accountId, amount: input.amount, kind: 'income', note: `${INCOME_TYPES[input.type]}: ${input.note}`.slice(0, MAX_BANK_NOTE), runnerId: runner.id, byName: atHandle(runner), byUserId: user.id } });
+        this.tell(account.holders.map((h) => h.runner.ownerId));
+        return this.forRunner(user, input.asRunnerId);
+    }
+
+    /**
+     * Money from one of the player's runners to another of theirs, into its primary account. No
+     * chat between them (a player can't message themselves), so it's straight account to account.
+     */
+    async sendOwn(user: Actor, runnerId: string, accountId: string, toRunnerId: string, amount: number, note: string): Promise<void> {
+        if (runnerId === toRunnerId) throw new BadRequestException('Pick another runner. Between their own accounts, transfer instead.');
+        const { account: from, runner } = await this.holder(user, accountId, runnerId);
+        const to = await this.runner(toRunnerId);
+        if (!to.ownerId || to.ownerId !== runner.ownerId) throw new BadRequestException(`${to.handle} isn't another of your runners.`);
+        if (to.status !== 'active') throw new BadRequestException(`${to.handle} is ${to.status}.`);
+        const who = { runnerId: runner.id, byName: atHandle(runner), byUserId: user.id };
+        const into = await this.prisma.$transaction(async (tx) => {
+            const primary = await tx.bankHolder.findFirst({ where: { runnerId: to.id, primary: true, account: { closedAt: null } }, include: { account: true } });
+            if (!primary) throw new BadRequestException(`${to.handle} doesn't bank yet. Open an account on their banking page first.`);
+            await this.debit(tx, accountId, amount, { kind: 'transferOut', note: `To ${atHandle(to)}: ${note}`.slice(0, MAX_BANK_NOTE), ...who });
+            await tx.bankEntry.create({ data: { accountId: primary.accountId, amount, kind: 'transferIn', note: `From ${atHandle(runner)}: ${note}`.slice(0, MAX_BANK_NOTE), ...who } });
+            return primary.accountId;
+        });
+        const holders = await this.prisma.bankHolder.findMany({ where: { accountId: into }, select: { runner: { select: { ownerId: true } } } });
+        this.tell([...from.holders, ...holders].map((h) => h.runner.ownerId));
     }
 
     /** Admins: money in or out, and why. Can't take it below nothing. */

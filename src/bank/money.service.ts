@@ -11,7 +11,7 @@ import { BankService } from './bank.service';
  * Money moving from a runner's bank page. Between their own accounts, into an account of a crew
  * they're in, or out of one (founders), and between a crew's accounts (founders); sent to
  * another runner or a fixer as a money message in the direct chat between them (as if sent from
- * the chat, so both sides keep it there); sent to a crew into its primary account.
+ * the chat, so both sides keep it there), or to another of the player's runners straight into its primary; sent to a crew into its primary account.
  */
 @Injectable()
 export class MoneyService {
@@ -46,7 +46,10 @@ export class MoneyService {
 
     async send(user: Me, runnerId: string, { accountId, to, amount, note }: BankSendInput): Promise<RunnerBankView> {
         if (to.kind === 'crew') await this.hq.payIn(user, to.id, { runnerId, accountId, amount, note });
-        else {
+        else if ((await this.prisma.runner.findUnique({ where: { id: to.id }, select: { ownerId: true } }))?.ownerId === user.id && to.id !== runnerId) {
+            // Another of the player's own runners: straight into its primary, as there's no chat between them
+            await this.bank.sendOwn(user, runnerId, accountId, to.id, amount, note);
+        } else {
             const chat = await this.chats.create(user, { asRunnerId: runnerId, recipientIds: [to.id], name: null });
             await this.chats.send(user, chat.id, { asRunnerId: runnerId, body: '', imageIds: [], stickerIds: [], cards: [], transfer: { amount, note, fromAccountId: accountId } });
         }

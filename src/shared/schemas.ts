@@ -1389,7 +1389,7 @@ export const MAX_ACCOUNTS = 7;
 /** Runners sharing one account */
 export const MAX_HOLDERS = 10;
 
-export const BANK_ENTRY_KINDS = ['opening', 'gig', 'transferIn', 'transferOut', 'spend', 'crewDonation', 'crewWithdrawal', 'rent', 'admin', 'bills', 'loan', 'repayment', 'inheritance', 'downtime'] as const;
+export const BANK_ENTRY_KINDS = ['opening', 'gig', 'transferIn', 'transferOut', 'spend', 'crewDonation', 'crewWithdrawal', 'rent', 'admin', 'bills', 'loan', 'repayment', 'inheritance', 'downtime', 'income'] as const;
 export type BankEntryKind = (typeof BANK_ENTRY_KINDS)[number];
 
 const bankAmount = z.number().int().min(1).max(MAX_BANK_AMOUNT);
@@ -1643,6 +1643,12 @@ export const bankInviteInput = z.object({ asRunnerId: id, runnerId: id });
 /** Money out, and what for */
 export const spendInput = z.object({ asRunnerId: id, amount: bankAmount, note: text(MAX_BANK_NOTE) });
 export type SpendInput = z.infer<typeof spendInput>;
+
+/** What money a player adds came from. Its label starts the entry's note ("Sold: a Very Heavy Pistol"). */
+export const INCOME_TYPES = { sold: 'Sold', reward: 'Reward', found: 'Found', job: 'Paid for work', other: 'Other' } as const;
+export type IncomeType = keyof typeof INCOME_TYPES;
+export const incomeInput = z.object({ asRunnerId: id, amount: bankAmount, type: z.enum(Object.keys(INCOME_TYPES) as [IncomeType, ...IncomeType[]]), note: text(MAX_BANK_NOTE) });
+export type IncomeInput = z.infer<typeof incomeInput>;
 /** Admins: money in (positive) or out (negative), and why */
 export const adjustInput = z.object({
     amount: z.number().int().min(-MAX_BANK_AMOUNT).max(MAX_BANK_AMOUNT).refine((n) => n !== 0, 'More than nothing.'),

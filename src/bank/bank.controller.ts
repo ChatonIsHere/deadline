@@ -27,6 +27,8 @@ import {
     paySplitsInput,
     renameAccountInput,
     spendInput,
+    incomeInput,
+    type IncomeInput,
     type SpendInput,
     willInput,
     type WillInput,
@@ -202,6 +204,11 @@ export class BankController {
     }
 
     /** Admins: corrections. */
+    @Post('accounts/:id/income')
+    income(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(incomeInput)) body: IncomeInput) {
+        return this.bank.income(user, id, body);
+    }
+
     @Post('accounts/:id/adjust')
     adjust(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(adjustFor)) body: AdjustInput & { runnerId: string }) {
         return this.bank.adjust(user, id, body, body.runnerId);
