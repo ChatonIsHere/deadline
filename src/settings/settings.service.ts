@@ -19,6 +19,7 @@ const EMPTY: Settings = {
     runnerRoles: CORE_ROLES,
     maxSignups: 0,
     dmChannelId: null,
+    icCategoryId: null,
     breakingHours: 24,
 };
 
@@ -109,9 +110,10 @@ export class SettingsService implements OnModuleInit {
         if (next.guildId !== this.get().guildId && !user.isOwner) throw new ForbiddenException('Only the bot owner can change the server.');
 
         if (next.guildId) {
-            const { forums, roles, textChannels } = await this.options(next.guildId);
+            const { forums, roles, textChannels, categories } = await this.options(next.guildId);
             if (next.forumId && !forums.some((f) => f.id === next.forumId)) throw new BadRequestException('That forum is not in this server.');
             if (next.dmChannelId && !textChannels.some((c) => c.id === next.dmChannelId)) throw new BadRequestException('That channel is not in this server.');
+            if (next.icCategoryId && !categories.some((c) => c.id === next.icCategoryId)) throw new BadRequestException('That category is not in this server.');
             for (const roleId of [next.adminRoleId, next.fixerRoleId, next.edgerunnerRoleId]) {
                 if (roleId && !roles.some((r) => r.id === roleId)) throw new BadRequestException('That role is not in this server.');
             }
@@ -163,7 +165,7 @@ export class SettingsService implements OnModuleInit {
     async options(guildId: string): Promise<GuildOptions> {
         const guild = this.client.guilds.cache.get(guildId);
         if (!guild) throw new NotFoundException('The bot is not in that server.');
-        return this.cache.remember(`guild-options:v2:${guildId}`, 300, () => this.loadOptions(guildId));
+        return this.cache.remember(`guild-options:v3:${guildId}`, 300, () => this.loadOptions(guildId));
     }
 
     private async loadOptions(guildId: string): Promise<GuildOptions> {
@@ -179,12 +181,17 @@ export class SettingsService implements OnModuleInit {
             .map((c) => ({ id: c!.id, name: c!.name }))
             .sort((a, b) => a.name.localeCompare(b.name));
 
+        const categories = channels
+            .filter((c) => c?.type === ChannelType.GuildCategory)
+            .map((c) => ({ id: c!.id, name: c!.name }))
+            .sort((a, b) => a.name.localeCompare(b.name));
+
         // Highest first, like Discord shows them. Bot roles can't be given to people, so they're left out.
         const roles = guild.roles.cache
             .filter((r) => !r.managed)
             .sort((a, b) => b.position - a.position)
             .map((r) => ({ id: r.id, name: r.name, color: r.color ? r.hexColor : undefined }));
 
-        return { forums, roles, textChannels };
+        return { forums, roles, textChannels, categories };
     }
 }

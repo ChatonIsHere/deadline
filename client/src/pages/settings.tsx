@@ -132,7 +132,7 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                             disabled={!isOwner}
                             placeholder="Pick a server"
                             options={toOptions(view.guilds)}
-                            onChange={(guildId) => set({ guildId: guildId || null, forumId: null, dmChannelId: null, adminRoleId: null, fixerRoleId: null, edgerunnerRoleId: null })}
+                            onChange={(guildId) => set({ guildId: guildId || null, forumId: null, dmChannelId: null, icCategoryId: null, adminRoleId: null, fixerRoleId: null, edgerunnerRoleId: null })}
                         />
                     ) : (
                         <Say>the bot isn't in any server yet.</Say>
@@ -167,6 +167,20 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                             placeholder="None: chats stay on the web"
                             options={[{ value: '', label: 'None: chats stay on the web' }, ...toOptions(options.textChannels ?? [])]}
                             onChange={(dmChannelId) => set({ dmChannelId: dmChannelId || null })}
+                        />
+                    </Card>
+                )}
+
+                {options && (
+                    <Card className="space-y-3">
+                        <CardTitle help="in this category's channels, their threads and forum posts, what players type is posted again as their character (name and picture) and theirs deleted. each channel and thread remembers its own character: /ic as picks it, and anyone with several is asked the first time. once a day the bot says who they are there, briefly. ((like this)) stays as the player. Edit message and Delete message in the message menu work on their posts. it needs Manage Webhooks and Manage Messages in the category.">
+                            In-character category
+                        </CardTitle>
+                        <Select
+                            value={form.icCategoryId ?? ''}
+                            placeholder="None"
+                            options={[{ value: '', label: 'None' }, ...toOptions(options.categories ?? [])]}
+                            onChange={(icCategoryId) => set({ icCategoryId: icCategoryId || null })}
                         />
                     </Card>
                 )}

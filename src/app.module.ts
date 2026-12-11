@@ -40,6 +40,7 @@ import { BotProfileService } from './discord/bot-profile.service';
 import { CardEmbeds } from './discord/card-embeds.service';
 import { ChatInteractions, OocCommand } from './discord/chat.interactions';
 import { ChatRelayService } from './discord/chat-relay.service';
+import { InCharacterInteractions, InCharacterService } from './discord/in-character.service';
 import { Commands } from './discord/commands';
 import { botIntents } from './discord/intents';
 import { CrewInteractions } from './discord/crew.interactions';
@@ -122,6 +123,8 @@ import { NewsService } from './news/news.service';
         ChatRelayService,
         ChatInteractions,
         OocCommand,
+        InCharacterService,
+        InCharacterInteractions,
         NewsService,
     ],
 })

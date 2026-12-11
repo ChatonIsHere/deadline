@@ -27,6 +27,7 @@ import { decodeText, oocText } from '../shared/chat-text';
 import { MAX_BANK_AMOUNT, MAX_BANK_NOTE, MAX_CHAT_NAME, MAX_MESSAGE } from '../shared/schemas';
 import { isUuid } from '../shared/slug';
 import { ChatRelayService, type Pending, pendingKey } from './chat-relay.service';
+import { InCharacterService } from './in-character.service';
 import { lineMessage } from './colours';
 import { voice } from './voice';
 
@@ -156,6 +157,7 @@ export class ChatInteractions {
         private readonly relay: ChatRelayService,
         private readonly cache: CacheService,
         private readonly bank: BankService,
+        private readonly ic: InCharacterService,
     ) {}
 
     /** Opens your direct chat with someone (or starts a group with several) and links its thread. */
@@ -266,7 +268,8 @@ export class ChatInteractions {
             await this.chats.setVoice(pending.chatId, user.id, runnerId);
             await this.cache.del(pendingKey(token));
             await this.relay.sendFrom(user, pending.chatId, runnerId, pending);
-            await interaction.deferUpdate();
+            const handle = 'label' in interaction.component ? interaction.component.label : null;
+            await interaction.reply({ ...lineMessage(voice.chat(`you're **${handle ?? 'them'}** in this chat now. \`/dm as\` changes it.`)), flags: MessageFlags.Ephemeral });
             await interaction.message.delete().catch(() => undefined);
         } catch (err) {
             await interaction.reply({ ...lineMessage(explain(err, this.logger)), flags: MessageFlags.Ephemeral });
@@ -277,6 +280,16 @@ export class ChatInteractions {
     @MessageCommand({ name: 'Edit message' })
     async editMenu(@Context() [interaction]: MessageCommandContext) {
         const message = await this.chats.byDiscordMessage(interaction.targetMessage.id);
+        const post = message ? null : await this.ic.post(interaction.targetMessage.id);
+        if (post) {
+            if (post.userId !== interaction.user.id) return interaction.reply({ ...lineMessage(voice.error('you can only edit your own messages.')), flags: MessageFlags.Ephemeral });
+            const text = new TextInputBuilder().setCustomId('body').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(2000).setValue(interaction.targetMessage.content.slice(0, 2000));
+            const modal = new ModalBuilder()
+                .setCustomId(`ic/edit/${post.messageId}`)
+                .setTitle(`Edit ${interaction.targetMessage.author.username}'s message`.slice(0, 45))
+                .addLabelComponents(new LabelBuilder().setLabel('Message').setTextInputComponent(text));
+            return interaction.showModal(modal);
+        }
         if (!message || message.deletedAt) return interaction.reply({ ...lineMessage(voice.error("that isn't a chat message.")), flags: MessageFlags.Ephemeral });
         if (message.sentBy !== interaction.user.id) return interaction.reply({ ...lineMessage(voice.error('you can only edit your own messages.')), flags: MessageFlags.Ephemeral });
         // As it would be typed: "@Handle" and ":name:", turned back when it's saved
@@ -304,9 +317,25 @@ export class ChatInteractions {
         }
     }
 
+    @Modal('ic/edit/:id')
+    async icEdited(@Context() [interaction]: ModalContext, @ModalParam('id') id: string) {
+        try {
+            await this.ic.edit(await this.ic.actor(interaction.user.id), id, interaction.fields.getTextInputValue('body').trim());
+            await interaction.reply({ ...lineMessage(voice.chat('edited.')), flags: MessageFlags.Ephemeral });
+        } catch (err) {
+            await interaction.reply({ ...lineMessage(err instanceof Error && !(err instanceof HttpException) ? voice.error(err.message) : explain(err, this.logger)), flags: MessageFlags.Ephemeral });
+        }
+    }
+
     @MessageCommand({ name: 'Delete message' })
     async deleteMenu(@Context() [interaction]: MessageCommandContext) {
         try {
+            if (await this.ic.post(interaction.targetMessage.id)) {
+                await this.ic.remove(await this.ic.actor(interaction.user.id), interaction.targetMessage.id).catch((err: Error) => {
+                    throw new HttpException(err.message, 400);
+                });
+                return interaction.reply({ ...lineMessage(voice.chat('deleted.')), flags: MessageFlags.Ephemeral });
+            }
             const message = await this.chats.byDiscordMessage(interaction.targetMessage.id);
             if (!message || message.deletedAt) return interaction.reply({ ...lineMessage(voice.error("that isn't a chat message.")), flags: MessageFlags.Ephemeral });
             await this.chats.remove(await this.relay.actor(interaction.user.id), message.chatId, message.id);

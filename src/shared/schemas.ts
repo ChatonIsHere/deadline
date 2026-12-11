@@ -608,6 +608,8 @@ export const settingsInput = z.object({
     maxSignups: z.number().int().min(0).max(50),
     /** Text channel where each chat gets a private thread */
     dmChannelId: snowflake,
+    /** Category whose channels and threads are in character: what players type there is reposted as their character */
+    icCategoryId: snowflake,
     /** Hours a breaking news story stays in the ticker after it's published. 0 is until it's unticked. */
     breakingHours: z.number().int().min(0).max(720),
 });
@@ -1031,6 +1033,8 @@ export interface GuildOptions {
     roles: Option[];
     /** Text channels, for the chats' threads */
     textChannels: Option[];
+    /** Categories, for the in-character one */
+    categories: Option[];
 }
 
 export interface SettingsView {
