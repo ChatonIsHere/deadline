@@ -484,14 +484,8 @@ export const pinInput = z.object({
 });
 export type Pin = z.infer<typeof pinInput>;
 
-/** Everyone's Navigation page until they change it: the channels, the quick reference and the compendium */
+/** Everyone's Navigation page until they change it: the quick reference and the compendium (the channels have their own bar) */
 export const DEFAULT_PINS: Pin[] = [
-    { to: '/gigs', label: 'Gigs', tag: 'PAGE' },
-    { to: '/runners', label: 'Runners', tag: 'PAGE' },
-    { to: '/fixers', label: 'Fixers', tag: 'PAGE' },
-    { to: '/crews', label: 'Crews', tag: 'PAGE' },
-    { to: '/news', label: 'News', tag: 'PAGE' },
-    { to: '/messages', label: 'Messages', tag: 'PAGE' },
     { to: '/reference', label: 'Quick reference', tag: 'RULES' },
     { to: '/compendium', label: 'Compendium', tag: 'BOOKS' },
 ];
