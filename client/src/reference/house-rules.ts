@@ -95,7 +95,7 @@ export const houseRules: RefContent = {
                             [
                                 'Monthly Humanity',
                                 'Roll Loss and Gain for each long-term effect you qualify for, after paying Lifestyle (Mission Kit pp. 28–29).',
-                                `A fixed change each month from where you live (${signedSpan(LIVING.map((l) => l.humanity))}) and how (${signedSpan(LIFESTYLES.map((l) => l.humanity))}), never above your maximum. The board applies it on the 1st if you track Humanity.`,
+                                `A fixed change each month from where you live (${signedSpan(LIVING.map((l) => l.humanity))}) and how (${signedSpan(LIFESTYLES.map((l) => l.humanity))}), never above your maximum, applied on the 1st if you track Humanity. **And** the book's long-term effects, from January 2027: each month the board asks which applied in the month just gone, and you roll them.`,
                                 '[Living table](/reference/crew#downtime)',
                             ],
                         ],
