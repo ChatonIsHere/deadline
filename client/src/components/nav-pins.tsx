@@ -40,8 +40,8 @@ import { DEFAULT_PINS } from '@shared/schemas';
 import { openPalette, type Pin, usePins, useSetPins } from '@/lib/pins';
 import { cn } from '@/lib/utils';
 
-/** Big, in the middle of the square: a third of it on phones, more on wider screens */
-const icon = 'size-11 sm:size-14 xl:size-16';
+/** Big, in the middle of the square */
+const icon = 'size-14 xl:size-16';
 
 /** A pin's icon, from where it goes: the eb mark for anything to do with money, and so on */
 export function pinIcon(to: string): ReactNode {
@@ -172,7 +172,7 @@ function PinGrid({ editing, onGo }: { editing: boolean; onGo?: () => void }) {
     };
 
     return (
-        <ul {...dragging} className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5 3xl:grid-cols-6">
+        <ul {...dragging} className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 3xl:grid-cols-6">
             {shown.map((p, i) => (
                 <li
                     key={p.to}
