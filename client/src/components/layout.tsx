@@ -1,6 +1,7 @@
 import { canCreateCrew, canCreateGig } from '@shared/permissions';
 import { isLive } from '@shared/schemas';
 import { Plus } from 'lucide-react';
+import { NavTray, useSwipeUp } from '@/components/nav-pins';
 import { useIsFetching, useIsMutating } from '@tanstack/react-query';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -112,8 +113,14 @@ export function Layout() {
                 setPalette((open) => !open);
             }
         };
+        // Pin more, on the Navigation page and tray (lib/pins.ts)
+        const onAsk = () => setPalette(true);
         window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
+        window.addEventListener('deadline:palette', onAsk);
+        return () => {
+            window.removeEventListener('keydown', onKey);
+            window.removeEventListener('deadline:palette', onAsk);
+        };
     }, []);
 
     if (isError) return <Navigate to="/login" replace />;
@@ -137,6 +144,9 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
     useMessageBlip();
     useSoundPrompt();
     const [keys, setKeys] = useState(false);
+    // Phones: the pins, in a tray swiped up out of the channel bar
+    const [tray, setTray] = useState(false);
+    const swipeUp = useSwipeUp(() => setTray(true));
     // What's new since you were last here, counted on the channels (lib/seen.ts)
     const { data: gigs } = useGigs();
     const { data: news } = useNews();
@@ -146,7 +156,9 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
         void startPush(navigate);
     }, [navigate]);
 
+    // 00 is Navigation, your pins: a channel on desktop, the tray under the channel bar on phones
     const channels: Channel[] = [
+        { to: '/nav', label: 'Navigation', short: 'NAV' },
         { to: '/gigs', label: 'Gigs', short: 'GIG', fresh: freshGigs },
         { to: '/runners', label: 'Runners', short: 'RNS' },
         { to: '/fixers', label: 'Fixers', short: 'FIX' },
@@ -229,10 +241,14 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
                 </Button>
             )}
 
-            <nav data-tour="channels" className="shrink-0 border-t-2 border-primary/40 bg-background xl:hidden">
+            {/* Swipe it up (or tap the handle) for the Navigation tray. touch-none: the swipe is ours, not the browser's */}
+            <nav data-tour="channels" {...swipeUp} className="relative shrink-0 touch-none border-t-2 border-primary/40 bg-background xl:hidden">
+                <button type="button" onClick={() => setTray(true)} aria-label="Navigation: your pins" title="Navigation" className="absolute -top-3 left-1/2 flex h-5 w-20 -translate-x-1/2 cursor-pointer items-start justify-center outline-none">
+                    <span className="mt-1.5 h-1 w-10 bg-primary/60" />
+                </button>
                 <div className="flex">
-                    {channels.map((c, i) => (
-                        <BarLink key={c.to} to={c.to} section={c.section} label={c.label} number={i + 1}>
+                    {channels.map((c, i) => c.to !== '/nav' && (
+                        <BarLink key={c.to} to={c.to} section={c.section} label={c.label} number={i}>
                             <span className="relative font-display text-sm tracking-widest">
                                 {c.short}
                                 <UnreadBadge count={c.badge ?? 0} className="absolute -top-2.5 -right-4" />
@@ -244,6 +260,7 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
             </nav>
 
             <CommandPalette open={palette} onOpenChange={setPalette} />
+            <NavTray open={tray} onOpenChange={setTray} />
             <ShortcutsDialog open={keys} onOpenChange={setKeys} channels={channels} />
         </div>
     );
@@ -282,7 +299,7 @@ function Rail({ channels }: { channels: Channel[] }) {
                             )
                         }
                     >
-                        <span className="w-6 shrink-0 text-xs tabular-nums opacity-60">{channelNo(i + 1)}</span>
+                        <span className="w-6 shrink-0 text-xs tabular-nums opacity-60">{channelNo(i)}</span>
                         {c.label}
                         <UnreadBadge count={c.badge ?? 0} className="ml-auto" />
                         {!c.badge && <UnreadBadge count={c.fresh ?? 0} className="ml-auto bg-accent text-accent-foreground" />}

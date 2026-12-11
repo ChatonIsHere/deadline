@@ -1,6 +1,6 @@
 import { Tabs as T } from 'radix-ui';
-import { type ComponentProps, type ReactNode, useState } from 'react';
-import { useLocation } from 'react-router';
+import { type ComponentProps, type ReactNode, useEffect, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router';
 import { cn } from '@/lib/utils';
 
 export const Tabs = T.Root;
@@ -50,16 +50,25 @@ export interface PageTab {
 /**
  * A page's tabs. Empty tabs are hidden, and with only one left there's no tab bar, just its
  * content. With none, `empty` shows. If the open tab empties (say, a live update), the first
- * one left opens.
+ * one left opens. ?tab=<key> in the address opens that one (the command palette's links to tabs).
  */
 export function PageTabs({ tabs, empty }: { tabs: PageTab[]; empty: ReactNode }) {
     const shown = tabs.filter((t) => t.count > 0);
     const { pathname } = useLocation();
-    const [picked, setPicked] = useState(openTabs.get(pathname) ?? shown[0]?.key ?? '');
+    const [params] = useSearchParams();
+    const asked = params.get('tab');
+    const [picked, setPicked] = useState(asked ?? openTabs.get(pathname) ?? shown[0]?.key ?? '');
     const pick = (key: string) => {
         openTabs.set(pathname, key);
         setPicked(key);
     };
+    // Asked for again while the page is open (the palette from the same page)
+    useEffect(() => {
+        if (asked) {
+            openTabs.set(pathname, asked);
+            setPicked(asked);
+        }
+    }, [asked, pathname]);
     if (!shown.length) return <>{empty}</>;
     if (shown.length === 1) return <>{shown[0].content}</>;
     const value = shown.some((t) => t.key === picked) ? picked : shown[0].key;

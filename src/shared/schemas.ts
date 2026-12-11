@@ -476,6 +476,26 @@ export const notifyInput = z
     })
     .partial();
 
+/** Something pinned to the Navigation page: where it goes, what it says, and the palette's tag for it */
+export const pinInput = z.object({
+    to: z.string().max(300).regex(/^\/[^\s]*$/, 'Not a page on the board.'),
+    label: z.string().trim().min(1).max(120),
+    tag: z.string().trim().max(12),
+});
+export type Pin = z.infer<typeof pinInput>;
+
+/** Everyone's Navigation page until they change it: the channels, the quick reference and the compendium */
+export const DEFAULT_PINS: Pin[] = [
+    { to: '/gigs', label: 'Gigs', tag: 'PAGE' },
+    { to: '/runners', label: 'Runners', tag: 'PAGE' },
+    { to: '/fixers', label: 'Fixers', tag: 'PAGE' },
+    { to: '/crews', label: 'Crews', tag: 'PAGE' },
+    { to: '/news', label: 'News', tag: 'PAGE' },
+    { to: '/messages', label: 'Messages', tag: 'PAGE' },
+    { to: '/reference', label: 'Quick reference', tag: 'RULES' },
+    { to: '/compendium', label: 'Compendium', tag: 'BOOKS' },
+];
+
 /** Only what's sent changes. */
 export const prefsInput = z
     .object({
@@ -490,6 +510,8 @@ export const prefsInput = z
         gifs: z.boolean(),
         /** One-tap hustle: a hustle spent, rolled by Quinn and banked in one go (needs Roll with Quinn) */
         oneTapHustle: z.boolean(),
+        /** The Navigation page's pins, in order: the whole list each time */
+        pins: z.array(pinInput).max(60),
     })
     .partial();
 export type PrefsInput = z.infer<typeof prefsInput>;
@@ -505,6 +527,8 @@ export interface Prefs {
     quinnDice: boolean;
     /** One-tap hustle: a hustle spent, rolled by Quinn and banked in one go (needs Roll with Quinn) */
     oneTapHustle: boolean;
+    /** The Navigation page's pins, in order */
+    pins: Pin[];
 }
 
 /** Where a player is in the walkthrough. Not done: it runs on their next visit, from `step` if they'd started. */

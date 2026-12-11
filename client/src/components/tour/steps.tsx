@@ -82,6 +82,9 @@ export const STEPS: TourStep[] = [
                 <p>
                     <b className="text-foreground">news</b> is what’s happening in the city, and <b className="text-foreground">messages</b> are chats as your characters (they reach Discord too).
                 </p>
+                <p>
+                    <b className="text-foreground">00 navigation</b> is your own grid of shortcuts: pin anything from Ctrl+K. On a phone, swipe this bar up for it.
+                </p>
             </>
         ),
     },

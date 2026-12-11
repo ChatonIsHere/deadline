@@ -1,7 +1,7 @@
 import { emptyDb, prisma } from '../test-db';
 import assert from 'node:assert/strict';
 import { after, beforeEach, describe, it } from 'node:test';
-import { availabilityInput, NOTIFY_DEFAULTS } from '../shared/schemas';
+import { availabilityInput, DEFAULT_PINS, NOTIFY_DEFAULTS } from '../shared/schemas';
 import { TOUR_PARTS } from '../shared/tour';
 import { PrefsService } from './prefs.service';
 
@@ -22,10 +22,23 @@ describe('PrefsService', () => {
         await prisma.runner.create({ data: { handle: 'Vex', slug: 'vex', role: 'Solo', ownerId: 'a' } });
         await prefs.finishSetup('a', false, { timezone: 'Europe/London', reminders: false });
         assert.equal(await prefs.setUp('a'), true);
-        assert.deepEqual(await prefs.get('a'), { reminders: false, playerView: false, timezone: 'Europe/London', notify: NOTIFY_DEFAULTS, infiniteScroll: false, gifs: false, quinnDice: false, oneTapHustle: false });
+        assert.deepEqual(await prefs.get('a'), { reminders: false, playerView: false, timezone: 'Europe/London', notify: NOTIFY_DEFAULTS, infiniteScroll: false, gifs: false, quinnDice: false, oneTapHustle: false, pins: DEFAULT_PINS });
 
         await prefs.finishSetup('admin', true, { timezone: 'America/New_York', reminders: true });
         assert.equal(await prefs.setUp('admin'), true);
+    });
+
+    it('starts with the default pins, then keeps the list given, in order, each link once', async () => {
+        assert.deepEqual((await prefs.get('a')).pins, DEFAULT_PINS);
+        const bank = { to: '/runners/gato/bank', label: 'Gato: Banking', tag: 'TAB' };
+        const gigs = { to: '/gigs', label: 'Gigs', tag: 'PAGE' };
+        await prefs.set('a', { pins: [bank, gigs, { ...bank, label: 'again' }] });
+        assert.deepEqual((await prefs.get('a')).pins, [bank, gigs]);
+        // Other prefs leave them alone, and an empty list stays empty rather than going back to the defaults
+        await prefs.set('a', { gifs: true });
+        assert.deepEqual((await prefs.get('a')).pins, [bank, gigs]);
+        await prefs.set('a', { pins: [] });
+        assert.deepEqual((await prefs.get('a')).pins, []);
     });
 
     it('keeps the walkthrough step, and done stays done', async () => {
@@ -55,7 +68,7 @@ describe('PrefsService', () => {
     it('changes only the prefs given', async () => {
         await prefs.set('a', { timezone: 'Asia/Tokyo' });
         await prefs.set('a', { reminders: false });
-        assert.deepEqual(await prefs.get('a'), { reminders: false, playerView: false, timezone: 'Asia/Tokyo', notify: NOTIFY_DEFAULTS, infiniteScroll: false, gifs: false, quinnDice: false, oneTapHustle: false });
+        assert.deepEqual(await prefs.get('a'), { reminders: false, playerView: false, timezone: 'Asia/Tokyo', notify: NOTIFY_DEFAULTS, infiniteScroll: false, gifs: false, quinnDice: false, oneTapHustle: false, pins: DEFAULT_PINS });
         // Roll with Quinn has its own switch (through Dox Box), and leaves the rest alone
         await prefs.setQuinnDice('a', true);
         assert.deepEqual([(await prefs.get('a')).quinnDice, (await prefs.get('a')).timezone, await prefs.quinnDice('a'), await prefs.quinnDice('b')], [true, 'Asia/Tokyo', true, false]);

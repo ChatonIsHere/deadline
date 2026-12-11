@@ -136,6 +136,8 @@ model UserPrefs {
   tourStep       String?   @map("tour_step")
   /// When they finished or skipped the walkthrough. Null: it starts on their next visit (everyone gets it once)
   tourDoneAt     DateTime? @map("tour_done_at") @db.Timestamptz
+  /// What they pinned to their Navigation page ({ to, label, tag }[], in order). Null: the defaults
+  pins           Json?
 
   @@map("user_prefs")
 }

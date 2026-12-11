@@ -62,6 +62,7 @@ const router = createBrowserRouter(
             <Route element={<Layout />}>
                 {/* Signed in, the root is the gig list */}
                 <Route index element={<Navigate to="/gigs" replace />} />
+                <Route path="nav" lazy={page('nav', 'NavPage')} />
                 <Route path="gigs" element={<Board />} />
                 <Route path="gigs/new" lazy={page('gig-edit', 'GigEdit')} />
                 <Route path="gigs/:id" lazy={page('gig', 'Gig')} />

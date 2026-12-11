@@ -14,6 +14,7 @@ export const pages = {
     'library': () => import('@/pages/library'),
     'fixer': () => import('@/pages/fixer'),
     'me': () => import('@/pages/me'),
+    'nav': () => import('@/pages/nav'),
     'news': () => import('@/pages/news'),
     'news-edit': () => import('@/pages/news-edit'),
     'availability': () => import('@/pages/availability'),

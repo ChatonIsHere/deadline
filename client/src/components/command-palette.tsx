@@ -1,8 +1,9 @@
-import { canCreateCrew, canCreateGig } from '@shared/permissions';
+import { canCreateCrew, canCreateGig, canSeeInventory } from '@shared/permissions';
 import { useQuery } from '@tanstack/react-query';
 import { Command } from 'cmdk';
 import { Dialog as D } from 'radix-ui';
-import { type ReactNode, useState } from 'react';
+import { Pin as PinIcon } from 'lucide-react';
+import { type ReactNode, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { logout } from '@/components/layout';
 import { onNotification } from '@/components/ui/dialog';
@@ -14,11 +15,29 @@ import { COMPENDIUM_LIST, pageAddon, REFERENCE_LIST, referenceUrl } from '@/refe
 import { useHiddenBooks } from '@/lib/addons';
 import type { BookId } from '@shared/compendium/books';
 import { takeTour } from '@/components/tour/tour';
+import { type Pin, useSetPins } from '@/lib/pins';
+import { cn } from '@/lib/utils';
 
 /** Records, as against pages: their values start with what they are */
 const RECORD = /^(gig|runner|fixer|crew) /;
-/** Lowercase words with anything but letters and numbers between them, padded with a space so ` ${word}` finds a word's start */
-const words = (text: string) => ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
+/** Lowercase words with anything but letters and numbers between them, padded with a space so ` ${word}` finds a word's start. "Gato's" is Gato. */
+const words = (text: string) => ` ${text.toLowerCase().replace(/['’]s\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
+
+/** A runner's own pages, and what else finds them */
+const RUNNER_TABS = [
+    { tab: 'downtime', label: 'Lifestyle', words: 'downtime living humanity dt' },
+    { tab: 'bank', label: 'Banking', words: 'bank accounts money eb eddies loans' },
+    { tab: 'edit', label: 'Edit public profile', words: 'edit' },
+];
+/** A crew's pages for its players, and what else finds them */
+const CREW_TABS = [
+    { tab: 'membership', label: 'Membership', words: 'members ranks invite leave' },
+    { tab: 'headquarters', label: 'Headquarters', words: 'hq rent living rooms' },
+    { tab: 'bank', label: 'Banking', words: 'bank accounts money eb eddies rent shares' },
+    { tab: 'improvements', label: 'Improvements', words: 'hq ip upgrades' },
+    { tab: 'inventory', label: 'Inventory', words: 'vehicles garage stash' },
+    { tab: 'net', label: 'NET', words: 'architecture netrunning' },
+];
 
 /**
  * cmdk's own filter matches the letters in order anywhere, so three letters found most pages
@@ -76,12 +95,19 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         onOpenChange(false);
         navigate(to);
     };
+    // Pinning: the pin beside each, or Shift+Enter on the highlighted one. Each item says what its pin is as it's drawn.
+    const { isPinned, toggle } = useSetPins();
+    const pinOf = useRef(new Map<string, Pin>());
+    pinOf.current.clear();
+    const [highlighted, setHighlighted] = useState('');
+    const pinning = { isPinned, toggle, register: (value: string, pin: Pin) => pinOf.current.set(value, pin) };
     const change = (next: boolean) => {
         if (!next) setTyped('');
         onOpenChange(next);
     };
 
     const pages = [
+        { to: '/nav', label: 'Navigation' },
         { to: '/gigs', label: 'Gigs' },
         { to: '/runners', label: 'Runners' },
         { to: '/fixers', label: 'Fixers' },
@@ -98,6 +124,16 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     // Live gigs first, finished ones after
     const live = (s: string) => s === 'open' || s === 'closed' || s === 'pending' || s === 'draft';
     const sortedGigs = [...gigs].sort((a, b) => Number(live(b.status)) - Number(live(a.status)));
+    // Tabs: your runners' and crews' pages (every runner's and crew's for admins), and the lists' tabs
+    const tabRunners = runners.filter((r) => r.ownerId && (r.ownerId === me.id || me.isAdmin));
+    const tabCrews = crews.filter((c) => canSeeInventory(me, c));
+    const listTabs = [
+        { to: '/gigs?tab=live', label: 'Gigs: Live' },
+        { to: '/gigs?tab=mine', label: 'Gigs: Signed up' },
+        { to: '/gigs?tab=old', label: 'Gigs: Old gigs', words: 'finished done past' },
+        { to: '/runners?tab=active', label: 'Runners: Active' },
+        { to: '/runners?tab=retired', label: 'Runners: Retired', words: 'flatlined dead' },
+    ];
 
     return (
         <D.Root open={open} onOpenChange={change}>
@@ -111,7 +147,18 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                     onInteractOutside={onNotification}
                 >
                     <D.Title className="sr-only">Jump to</D.Title>
-                    <Command loop filter={paletteMatch} className="flex max-h-[70vh] flex-col" style={phone && visible ? { maxHeight: visible.height - 32 } : undefined}>
+                    <Command
+                        loop
+                        filter={paletteMatch}
+                        value={highlighted}
+                        onValueChange={setHighlighted}
+                        onKeyDown={(e) => {
+                            if (e.key !== 'Enter' || !e.shiftKey) return;
+                            const pin = pinOf.current.get(highlighted);
+                            e.preventDefault();
+                            if (pin) toggle(pin);
+                        }}
+                        className="flex max-h-[70vh] flex-col" style={phone && visible ? { maxHeight: visible.height - 32 } : undefined}>
                         <div className="flex items-center gap-2 border-b-2 border-border px-4">
                             <span className="font-display text-primary">&gt;</span>
                             <Command.Input autoFocus value={typed} onValueChange={setTyped} placeholder="jump to..." className="h-12 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
@@ -124,14 +171,14 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                 <>
                             <Group heading="Gigs">
                                 {sortedGigs.map((g) => (
-                                    <Item key={g.id} value={`gig ${g.ref}`} keywords={[g.name, g.fixerName, g.location]} tag={g.status.toUpperCase()} onSelect={() => go(`/gigs/${g.ref}`)}>
+                                    <Item key={g.id} value={`gig ${g.ref}`} keywords={[g.name, g.fixerName, g.location]} tag={g.status.toUpperCase()} pin={{ to: `/gigs/${g.ref}`, label: g.name, tag: 'GIG' }} pinning={pinning} onSelect={() => go(`/gigs/${g.ref}`)}>
                                         {g.name}
                                     </Item>
                                 ))}
                             </Group>
                             <Group heading="Runners">
                                 {runners.map((r) => (
-                                    <Item key={r.id} value={`runner ${r.slug}`} keywords={[r.handle, r.role]} tag={r.role.toUpperCase()} onSelect={() => go(`/runners/${r.slug}`)}>
+                                    <Item key={r.id} value={`runner ${r.slug}`} keywords={[r.handle, r.role]} tag={r.role.toUpperCase()} pin={{ to: `/runners/${r.slug}`, label: r.handle, tag: 'RUNNER' }} pinning={pinning} onSelect={() => go(`/runners/${r.slug}`)}>
                                         {r.handle}
                                     </Item>
                                 ))}
@@ -141,15 +188,44 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                 {fixers
                                     .filter((f) => !f.ownerId || f.fixerName !== f.handle)
                                     .map((f) => (
-                                        <Item key={f.id} value={`fixer ${f.fixerSlug}`} keywords={[f.fixerName]} tag={f.ownerId ? 'FIXER' : 'NPC'} onSelect={() => go(`/fixers/${f.fixerSlug}`)}>
+                                        <Item key={f.id} value={`fixer ${f.fixerSlug}`} keywords={[f.fixerName]} tag={f.ownerId ? 'FIXER' : 'NPC'} pin={{ to: `/fixers/${f.fixerSlug}`, label: f.fixerName, tag: 'FIXER' }} pinning={pinning} onSelect={() => go(`/fixers/${f.fixerSlug}`)}>
                                             {f.fixerName}
                                         </Item>
                                     ))}
                             </Group>
                             <Group heading="Crews">
                                 {crews.map((c) => (
-                                    <Item key={c.id} value={`crew ${c.slug}`} keywords={[c.name]} tag="CREW" onSelect={() => go(`/crews/${c.slug}`)}>
+                                    <Item key={c.id} value={`crew ${c.slug}`} keywords={[c.name]} tag="CREW" pin={{ to: `/crews/${c.slug}`, label: c.name, tag: 'CREW' }} pinning={pinning} onSelect={() => go(`/crews/${c.slug}`)}>
                                         {c.name}
+                                    </Item>
+                                ))}
+                            </Group>
+                            <Group heading="Tabs">
+                                {tabRunners.flatMap((r) =>
+                                    RUNNER_TABS.map((t) => {
+                                        const to = `/runners/${r.slug}/${t.tab}`;
+                                        const label = `${r.handle}: ${t.label}`;
+                                        return (
+                                            <Item key={to} value={`tab ${r.slug} ${t.label}`} keywords={[r.handle, t.words]} tag="TAB" pin={{ to, label, tag: 'TAB' }} pinning={pinning} onSelect={() => go(to)}>
+                                                {label}
+                                            </Item>
+                                        );
+                                    }),
+                                )}
+                                {tabCrews.flatMap((c) =>
+                                    CREW_TABS.map((t) => {
+                                        const to = `/crews/${c.slug}/${t.tab}`;
+                                        const label = `${c.name}: ${t.label}`;
+                                        return (
+                                            <Item key={to} value={`tab ${c.slug} ${t.label}`} keywords={[c.name, t.words]} tag="TAB" pin={{ to, label, tag: 'TAB' }} pinning={pinning} onSelect={() => go(to)}>
+                                                {label}
+                                            </Item>
+                                        );
+                                    }),
+                                )}
+                                {listTabs.map((t) => (
+                                    <Item key={t.to} value={`tab ${t.label}`} keywords={[t.words ?? null]} tag="TAB" pin={{ to: t.to, label: t.label, tag: 'TAB' }} pinning={pinning} onSelect={() => go(t.to)}>
+                                        {t.label}
                                     </Item>
                                 ))}
                             </Group>
@@ -157,7 +233,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                             )}
                             <Group heading="Pages">
                                 {pages.map((p) => (
-                                    <Item key={p.to} value={`page ${p.label}`} tag="PAGE" onSelect={() => go(p.to)}>
+                                    <Item key={p.to} value={`page ${p.label}`} tag="PAGE" pin={{ to: p.to, label: p.label, tag: 'PAGE' }} pinning={pinning} onSelect={() => go(p.to)}>
                                         {p.label}
                                     </Item>
                                 ))}
@@ -173,21 +249,21 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                 </Item>
                             </Group>
                             <Group heading="Quick reference">
-                                <Item value="quick reference rules contents" tag="RULES" onSelect={() => go(referenceUrl())}>
+                                <Item value="quick reference rules contents" tag="RULES" pin={{ to: referenceUrl(), label: 'Quick reference', tag: 'RULES' }} pinning={pinning} onSelect={() => go(referenceUrl())}>
                                     Quick reference
                                 </Item>
                                 {REFERENCE_LIST.filter((p) => !isHidden(pageAddon(p.slug))).map((p) => (
-                                    <Item key={p.slug} value={`quick reference rules ${p.title} ${p.words}`} tag="RULES" onSelect={() => go(referenceUrl(p))}>
+                                    <Item key={p.slug} value={`quick reference rules ${p.title} ${p.words}`} tag="RULES" pin={{ to: referenceUrl(p), label: p.title, tag: 'RULES' }} pinning={pinning} onSelect={() => go(referenceUrl(p))}>
                                         {p.title} quick reference
                                     </Item>
                                 ))}
                             </Group>
                             <Group heading="Compendium">
-                                <Item value="compendium items gear search everything" tag="BOOKS" onSelect={() => go('/compendium')}>
+                                <Item value="compendium items gear search everything" tag="BOOKS" pin={{ to: '/compendium', label: 'Compendium', tag: 'BOOKS' }} pinning={pinning} onSelect={() => go('/compendium')}>
                                     Compendium
                                 </Item>
                                 {COMPENDIUM_LIST.map((k) => (
-                                    <Item key={k.kind} value={`compendium ${k.title} ${k.words}`} tag="BOOKS" onSelect={() => go(`/compendium/${k.kind}`)}>
+                                    <Item key={k.kind} value={`compendium ${k.title} ${k.words}`} tag="BOOKS" pin={{ to: `/compendium/${k.kind}`, label: k.title, tag: 'BOOKS' }} pinning={pinning} onSelect={() => go(`/compendium/${k.kind}`)}>
                                         {k.title}
                                     </Item>
                                 ))}
@@ -210,6 +286,9 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                                 </Item>
                             </Group>
                         </Command.List>
+                        <p className="hidden shrink-0 border-t-2 border-border px-4 py-1.5 text-xs text-muted-foreground sm:block">
+                            enter opens · shift+enter pins it to <span className="text-foreground">00 navigation</span>
+                        </p>
                     </Command>
                 </D.Content>
             </D.Portal>
@@ -228,7 +307,33 @@ function Group({ heading, children }: { heading: string; children: ReactNode }) 
     );
 }
 
-function Item({ value, keywords, tag, onSelect, children }: { value: string; /** A record's name first, then what else finds it */ keywords?: (string | null)[]; tag: string; onSelect: () => void; children: ReactNode }) {
+interface Pinning {
+    isPinned: (to: string) => boolean;
+    toggle: (pin: Pin) => void;
+    register: (value: string, pin: Pin) => void;
+}
+
+function Item({
+    value,
+    keywords,
+    tag,
+    pin,
+    pinning,
+    onSelect,
+    children,
+}: {
+    value: string;
+    /** A record's name first, then what else finds it */
+    keywords?: (string | null)[];
+    tag: string;
+    /** What pinning it to the Navigation page pins */
+    pin?: Pin;
+    pinning?: Pinning;
+    onSelect: () => void;
+    children: ReactNode;
+}) {
+    if (pin && pinning) pinning.register(value, pin);
+    const pinned = !!pin && !!pinning?.isPinned(pin.to);
     return (
         <Command.Item
             value={value}
@@ -239,6 +344,26 @@ function Item({ value, keywords, tag, onSelect, children }: { value: string; /**
         >
             <span className="min-w-0 flex-1 truncate">{children}</span>
             <span className="shrink-0 text-xs tracking-widest text-muted-foreground group-data-[selected=true]:text-primary-foreground/70">{tag}</span>
+            {pin && pinning && (
+                // Its own button: pressing it pins or unpins without opening the page
+                <button
+                    type="button"
+                    aria-label={pinned ? `Unpin ${pin.label}` : `Pin ${pin.label} to Navigation`}
+                    title={pinned ? 'Unpin' : 'Pin to Navigation'}
+                    aria-pressed={pinned}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        pinning.toggle(pin);
+                    }}
+                    className={cn(
+                        '-my-1 -mr-2 grid size-8 shrink-0 cursor-pointer place-items-center outline-none hover:text-foreground group-data-[selected=true]:hover:text-primary-foreground',
+                        pinned ? 'text-primary group-data-[selected=true]:text-primary-foreground' : 'text-muted-foreground/60 group-data-[selected=true]:text-primary-foreground/70',
+                    )}
+                >
+                    <PinIcon className={cn('size-4', pinned && 'fill-current')} />
+                </button>
+            )}
         </Command.Item>
     );
 }

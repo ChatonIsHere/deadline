@@ -150,6 +150,13 @@
     [role='dialog'].cut-frame[data-state='closed'] > * {
         animation: fade-out 60ms forwards;
     }
+    /* The phones' Navigation tray slides up out of the channel bar, and back down */
+    .tray[data-state='open'] {
+        animation: tray-up 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .tray[data-state='closed'] {
+        animation: tray-down 140ms ease-in forwards;
+    }
     /* Popovers (help, emoji) fade out */
     [data-radix-popper-content-wrapper] > [data-state='closed'] {
         animation: fade-out 100ms ease-in forwards;
@@ -237,5 +244,16 @@
     }
     .flatline-words {
         animation: type-in 200ms steps(9, end) 840ms backwards;
+    }
+}
+
+@keyframes tray-up {
+    from {
+        translate: 0 100%;
+    }
+}
+@keyframes tray-down {
+    to {
+        translate: 0 100%;
     }
 }

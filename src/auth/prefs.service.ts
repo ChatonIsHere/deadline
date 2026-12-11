@@ -1,10 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { type MyAvailability, NEW_GIG_SCOPES, NOTIFY_DEFAULTS, NOTIFY_KINDS, type NotifySettings, type Prefs, type PrefsInput, type SetupInput, type TourInput, type TourState } from '../shared/schemas';
+import { DEFAULT_PINS, type MyAvailability, NEW_GIG_SCOPES, type Pin, pinInput, NOTIFY_DEFAULTS, NOTIFY_KINDS, type NotifySettings, type Prefs, type PrefsInput, type SetupInput, type TourInput, type TourState } from '../shared/schemas';
 import { tourPartAfter } from '../shared/tour';
 
-const DEFAULTS: Prefs = { reminders: true, notify: NOTIFY_DEFAULTS, playerView: false, timezone: null, infiniteScroll: false, gifs: false, quinnDice: false, oneTapHustle: false };
+const DEFAULTS: Prefs = { reminders: true, notify: NOTIFY_DEFAULTS, playerView: false, timezone: null, infiniteScroll: false, gifs: false, quinnDice: false, oneTapHustle: false, pins: DEFAULT_PINS };
 
 /** Stored notification settings over the defaults. Anything unknown or the wrong type is dropped. */
 export function notifySettings(value: Prisma.JsonValue): NotifySettings {
@@ -14,6 +14,15 @@ export function notifySettings(value: Prisma.JsonValue): NotifySettings {
     if (NEW_GIG_SCOPES.includes(stored.newGigs as never)) settings.newGigs = stored.newGigs as NotifySettings['newGigs'];
     if (Array.isArray(stored.newGigFixers)) settings.newGigFixers = stored.newGigFixers.filter((f): f is string => typeof f === 'string');
     return settings;
+}
+
+/** Stored pins, or the defaults if they never changed them. Anything that isn't a pin is dropped. */
+export function pinsOf(value: Prisma.JsonValue | null | undefined): Pin[] {
+    if (!Array.isArray(value)) return DEFAULT_PINS;
+    return value.flatMap((v) => {
+        const pin = pinInput.safeParse(v);
+        return pin.success ? [pin.data] : [];
+    });
 }
 
 /** A jsonb list of hours. Anything else is dropped. */
@@ -26,7 +35,7 @@ export class PrefsService {
 
     async get(userId: string): Promise<Prefs> {
         const row = await this.prisma.userPrefs.findUnique({ where: { userId } });
-        return row ? { reminders: row.reminders, notify: notifySettings(row.notify), playerView: row.playerView, timezone: row.timezone, infiniteScroll: row.infiniteScroll, gifs: row.gifs, quinnDice: row.quinnDice, oneTapHustle: row.oneTapHustle } : DEFAULTS;
+        return row ? { reminders: row.reminders, notify: notifySettings(row.notify), playerView: row.playerView, timezone: row.timezone, infiniteScroll: row.infiniteScroll, gifs: row.gifs, quinnDice: row.quinnDice, oneTapHustle: row.oneTapHustle, pins: pinsOf(row.pins) } : DEFAULTS;
     }
 
     /** Notification settings for several people at once. People without a row get the defaults. */
@@ -42,9 +51,9 @@ export class PrefsService {
         return rows.map((r) => ({ userId: r.userId, notify: notifySettings(r.notify) })).filter((w) => w.notify.newGigs !== 'off');
     }
 
-    /** Changes only what's given. Notification settings merge into the ones already saved. */
-    async set(userId: string, { notify, ...prefs }: PrefsInput) {
-        const data = { ...prefs, ...(notify && { notify: { ...notifySettings((await this.prisma.userPrefs.findUnique({ where: { userId }, select: { notify: true } }))?.notify ?? {}), ...notify } }) };
+    /** Changes only what's given. Notification settings merge into the ones already saved; pins replace the list (one link once). */
+    async set(userId: string, { notify, pins, ...prefs }: PrefsInput) {
+        const data = { ...prefs, ...(pins && { pins: pins.filter((p, i) => pins.findIndex((q) => q.to === p.to) === i) }), ...(notify && { notify: { ...notifySettings((await this.prisma.userPrefs.findUnique({ where: { userId }, select: { notify: true } }))?.notify ?? {}), ...notify } }) };
         await this.prisma.userPrefs.upsert({ where: { userId }, create: { userId, ...data }, update: data });
     }
 

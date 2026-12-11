@@ -100,8 +100,9 @@ export function useChannelKeys(channels: { to: string }[], onHelp: () => void) {
         const onKey = (e: KeyboardEvent) => {
             if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.defaultPrevented || typingIn(e.target)) return;
             if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) return;
-            if (/^[1-9]$/.test(e.key)) {
-                const channel = latest.current.channels[Number(e.key) - 1];
+            // 0 is Navigation, then the channels in order
+            if (/^[0-9]$/.test(e.key)) {
+                const channel = latest.current.channels[Number(e.key)];
                 if (!channel) return;
                 e.preventDefault();
                 navigate(channel.to);
@@ -118,7 +119,7 @@ export function useChannelKeys(channels: { to: string }[], onHelp: () => void) {
 /** The keys there are, from ? (or the command palette). */
 export function ShortcutsDialog({ open, onOpenChange, channels }: { open: boolean; onOpenChange: (open: boolean) => void; channels: { label: string }[] }) {
     const rows: [string, string][] = [
-        ...channels.map((c, i): [string, string] => [String(i + 1), c.label]),
+        ...channels.map((c, i): [string, string] => [String(i), c.label]),
         ['Ctrl K', 'Jump to anything'],
         ['?', 'These keys'],
         ['Enter', 'Send a chat message (Shift+Enter for a new line)'],
