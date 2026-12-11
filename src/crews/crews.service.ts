@@ -141,6 +141,7 @@ export class CrewsService {
         await this.chats?.archiveCrew(id);
         // Anyone living in its HQ has nowhere set
         await this.prisma.runner.updateMany({ where: { crewHome: { crewId: id } }, data: { crewHomeId: null, living: null } });
+        await this.prisma.runner.updateMany({ where: { crewRoom: { account: { crewId: id } } }, data: { crewRoomId: null, living: null } });
         // Their gig slots become open to anyone (ON DELETE SET NULL)
         await this.prisma.crew.delete({ where: { id } });
         await this.library.refreshUsage([crew.imageId]);
@@ -182,10 +183,13 @@ export class CrewsService {
             this.prisma.crewMember.delete({ where: { crewId_runnerId: { crewId: id, runnerId } } }),
             // What they had at the HQ stays with the crew
             this.prisma.runner.updateMany({ where: { id: runnerId, crewHome: { crewId: id } }, data: { crewHomeId: null, living: null } }),
+            this.prisma.runner.updateMany({ where: { id: runnerId, crewRoom: { account: { crewId: id } } }, data: { crewRoomId: null, living: null } }),
             this.prisma.crewPractice.deleteMany({ where: { runnerId, crewId: id } }),
             this.prisma.crewProject.deleteMany({ where: { runnerId, crewId: id } }),
-            // Their share of the rent goes: what they put in stays, the crew's unassigned money
-            this.prisma.crewRentShare.deleteMany({ where: { runnerId, account: { crewId: id } } }),
+            // Their share of the rent goes (a room they had is empty again): what they put in stays, the crew's unassigned money
+            this.prisma.crewRentShare.deleteMany({ where: { runnerId, room: null, account: { crewId: id } } }),
+            this.prisma.crewRentShare.updateMany({ where: { runnerId, account: { crewId: id } }, data: { runnerId: null } }),
+            this.prisma.crewRentShare.updateMany({ where: { offeredToId: runnerId, account: { crewId: id } }, data: { offeredToId: null } }),
         ]);
         await this.chats?.syncCrew(id);
         if (share) this.tellShareLeft(crew, member.handle, share);

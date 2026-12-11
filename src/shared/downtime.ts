@@ -66,11 +66,20 @@ export const CUSTOM_LIVING = 'custom';
 /** The living option for accommodation claimed in a crew's HQ: its place's numbers, with no rent (the crew owns it). */
 export const CREW_LIVING = 'crew';
 
-/** Claimed crew accommodation, as the living tables read it. */
+/**
+ * The living option for a room in a crew's HQ: the HQ's own place on the living table, with no
+ * rent of their own (the room's share of the HQ rent is paid through the crew's rent account).
+ * They move in by accepting the founders' offer of the room.
+ */
+export const ROOM_LIVING = 'room';
+
+/** Claimed crew accommodation (or an HQ room they live in), as the living tables read it. */
 export interface CrewHomeChoice {
     /** The place on the table it is */
     living: string;
     crew: string;
+    /** An HQ room: its name */
+    room?: string;
 }
 
 /** Custom living can't do better than the best place on the table, or worse on humanity than the worst. */
@@ -97,9 +106,10 @@ export interface LivingChoice {
 /** What a living choice gives, or null if none is set. */
 export function livingFor(living: string | null, custom: CustomLiving | null, crewHome?: CrewHomeChoice | null): Pick<Living, 'label' | 'dtMonth' | 'dtGig' | 'rent' | 'humanity'> | null {
     if (living === CUSTOM_LIVING) return custom && { label: custom.name, dtMonth: custom.dtMonth, dtGig: custom.dtGig, rent: custom.rent, humanity: custom.humanity };
-    if (living === CREW_LIVING) {
+    if (living === CREW_LIVING || living === ROOM_LIVING) {
         const place = crewHome && LIVING.find((l) => l.key === crewHome.living);
-        return place ? { label: `${crewHome.crew} HQ: ${place.label}`, dtMonth: place.dtMonth, dtGig: place.dtGig, rent: 0, humanity: place.humanity } : null;
+        const label = crewHome?.room && living === ROOM_LIVING ? `${crewHome.crew} HQ, ${crewHome.room}: ${place?.label}` : `${crewHome?.crew} HQ: ${place?.label}`;
+        return place ? { label, dtMonth: place.dtMonth, dtGig: place.dtGig, rent: 0, humanity: place.humanity } : null;
     }
     return LIVING.find((l) => l.key === living) ?? null;
 }

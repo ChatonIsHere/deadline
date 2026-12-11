@@ -14,7 +14,7 @@ import type { Tx } from '../prisma/prisma.service';
 import { stringList } from '../prisma/json';
 import { PrismaService } from '../prisma/prisma.service';
 import { DowntimeService } from '../runners/downtime.service';
-import { CUSTOM_LIVING, LIVING, nextPeriod, periodAt, periodName, rentStarted } from '../shared/downtime';
+import { CUSTOM_LIVING, LIVING, nextPeriod, periodAt, periodName, rentStarted, ROOM_LIVING } from '../shared/downtime';
 import {
     baseBeds,
     baseParking,
@@ -38,12 +38,13 @@ import {
     placeOf,
     PRACTICE_SKILLS,
     reducedRent,
+    roomPlace,
     upgradeCost,
     WEEK_DT,
     whoFor,
 } from '../shared/hq';
 import { canKeepInventory, canManageCrew, canSeeInventory, isFounderRank } from '../shared/permissions';
-import { type BuyInput, type ChatMoneyView, type ChatNoticeView, type CrewAccountPatch, type CrewAccountView, type CrewHqView, type CrewIncomeInput, type CrewMoveInput, type CrewView, type FundInput, type FundWithdrawInput, type HqDetailsInput, type ImprovementInput, MAX_CREW_ACCOUNTS, type Me, type CrewRentShareView, type RentInput, type RentSharesInput, type NoticeTone, type RunnerHqPerks, type VehicleInput } from '../shared/schemas';
+import { type BuyInput, type ChatMoneyView, type ChatNoticeView, type CrewAccountPatch, type CrewAccountView, type CrewHqView, type CrewIncomeInput, type CrewMoveInput, type CrewView, type FundInput, type FundWithdrawInput, type HqDetailsInput, type ImprovementInput, MAX_CREW_ACCOUNTS, type Me, type CrewRentShareView, type RentInput, type RentSharesInput, rentSharesInput, type NoticeTone, type RunnerHqPerks, type VehicleInput } from '../shared/schemas';
 import { DiscountsService } from '../settings/discounts.service';
 import { NIGHT_CITY_TZ } from '../shared/time';
 import { vehicleStats } from '../shared/vehicle-models';
@@ -73,7 +74,18 @@ type HqRow = Prisma.CrewGetPayload<{ include: typeof HQ_INCLUDE }> & { accounts:
 export const rentMonth = (now = Date.now()) => periodAt(now, NIGHT_CITY_TZ);
 
 const fundEntry = (e: { id: string; amount: number; note: string | null; byName: string | null; account: { name: string }; createdAt: Date }) => ({ id: e.id, amount: e.amount, note: e.note, by: e.byName, account: e.account.name, at: e.createdAt.getTime() });
-const shareView = (owed: number) => (s: RentShareState['shares'][number]): CrewRentShareView => ({ runner: toCard(s.runner), mode: s.mode, value: s.value, due: s.due, balance: s.balance, owed });
+const shareView = (owed: number) => (s: RentShareState['rows'][number]): CrewRentShareView => ({
+    id: s.id,
+    room: s.room,
+    runner: s.runner && toCard(s.runner),
+    resident: s.resident,
+    offeredTo: s.offeredTo && toCard(s.offeredTo),
+    mode: s.mode,
+    value: s.value,
+    due: s.due,
+    balance: s.balance,
+    owed,
+});
 
 const rolesOf = (r: { role: string; extraRoles: Prisma.JsonValue }) => [r.role, ...stringList(r.extraRoles)];
 /** Where the crew's income split put money, for a money card: "Rent 300eb, Main 700eb", or "into Main" */
@@ -573,10 +585,11 @@ export class HqService {
             const note = `Rent, ${periodName(period)}`;
             const shares = (await this.bank.hasShares(tx, account)) ? ((await this.bank.rentShares([crewId], tx)).get(crewId)?.shares ?? []) : [];
             const state = shares.length ? (await this.bank.rentShares([crewId], tx)).get(crewId) : undefined;
-            const parts = shareDues(due, shares.map((s) => ({ runnerId: s.runner.id, mode: s.mode, value: s.value })));
+            // Every share's part, empty rooms' too: theirs comes out of the unassigned money with the rest
+            const parts = shareDues(due, (state?.rows ?? []).map((s) => ({ id: s.id, mode: s.mode, value: s.value })));
             let rest = due;
             for (const s of shares) {
-                const part = parts.get(s.runner.id) ?? 0;
+                const part = parts.get(s.id) ?? 0;
                 if (part <= 0) continue;
                 await this.bank.creditCrew(tx, account, -part, { note: `${note} (${s.runner.handle}'s share)`, byUserId: by.userId, byName, shareRunnerId: s.runner.id });
                 rest -= part;
@@ -584,7 +597,7 @@ export class HqService {
             if (rest > 0) await this.bank.creditCrew(tx, account, -rest, { note, byUserId: by.userId, byName });
             const charged = shares.length
                 ? rentCharged(
-                      shares.map((s) => ({ runnerId: s.runner.id, handle: s.runner.handle, ownerId: s.runner.status === 'active' ? s.runner.ownerId : null, slug: s.runner.slug, part: parts.get(s.runner.id) ?? 0, before: s.balance })),
+                      shares.map((s) => ({ runnerId: s.runner.id, handle: s.runner.handle, ownerId: s.runner.status === 'active' ? s.runner.ownerId : null, slug: s.runner.slug, part: parts.get(s.id) ?? 0, before: s.balance })),
                       state?.unassigned ?? 0,
                       rest,
                   )
@@ -757,7 +770,18 @@ export class HqService {
         if (!user.isAdmin && runner.ownerId !== user.id) throw new ForbiddenException();
         const roles = rolesOf(runner);
         const memberships = await this.prisma.crewMember.findMany({ where: { runnerId }, include: { crew: { include: { improvements: true, homes: { include: { _count: { select: { runners: true } } } }, rentPayments: { where: { period: rentMonth(now) } } } } } });
+        // Rooms offered to them, and the one they live in, in their crews' rent accounts as they stand
+        const states = await this.bank.rentShares(memberships.map((m) => m.crewId));
+        const rooms: RunnerHqPerks['rooms'] = memberships.flatMap(({ crew }) => {
+            const place = roomPlace(crew.hqLiving);
+            const state = states.get(crew.id);
+            if (!place || !state) return [];
+            return state.rows
+                .filter((r) => r.room && (r.offeredTo?.id === runnerId || (r.resident && r.runner?.id === runnerId)))
+                .map((r) => ({ id: r.id, crew: { id: crew.id, slug: crew.slug, name: crew.name }, room: r.room!, living: place, due: r.due, resident: r.resident && r.runner?.id === runnerId }));
+        });
         return {
+            rooms,
             crews: memberships.map(({ crew }) => {
                 const benefits: RunnerHqPerks['crews'][number]['benefits'] = [];
                 for (const rule of IMPROVEMENTS) {
@@ -945,23 +969,134 @@ export class HqService {
      * one other than the primary), a percent, a fixed amount or an even part of what's left each.
      * Only the crew's runners, once each. What each put in before stays theirs; an empty list takes
      * the shares off (and everything in the account is unassigned again).
+     *
+     * A share with a room name is a room in the HQ, giving the HQ's place on the living table.
+     * Who it's for is offered it (a DEADLINE notice) until they move in; someone paying it as a
+     * plain share already keeps paying meanwhile. Someone living in a room that goes, or that's
+     * given to someone else, moves out (their living is unset, and they're told).
      */
     async setRentShares(user: Me, crewId: string, input: RentSharesInput, now = Date.now()): Promise<CrewHqView> {
         const crew = await this.found(user, crewId);
-        const rules = input.shares.map((s) => ({ runnerId: s.runnerId, mode: s.mode, value: s.value ?? null }));
-        if (rules.some((s) => !crew.members.some((m) => m.id === s.runnerId))) throw new BadRequestException('Only runners in the crew can have a share of the rent.');
+        const rows = rentSharesInput.parse(input).shares;
+        const wanted = rows.flatMap((s) => (s.runnerId ? [s.runnerId] : []));
+        if (wanted.some((id) => !crew.members.some((m) => m.id === id))) throw new BadRequestException('Only runners in the crew can have a share of the rent.');
+        if (new Set(wanted).size !== wanted.length) throw new BadRequestException('Each runner can only have one share or room.');
         const account = await this.prisma.crewAccount.findFirst({ where: { crewId, closedAt: null, bills: true, primary: false } });
         if (!account) throw new BadRequestException('Make an account the rent one (not the primary) first.');
         const row = await this.prisma.crew.findUniqueOrThrow({ where: { id: crewId }, include: { improvements: true } });
-        const problem = rentSharesProblem(hqRent(row, row.improvements, this.rentDiscount(crewId)).due, rules);
+        if (rows.some((s) => s.room) && !roomPlace(row.hqLiving)) throw new BadRequestException("Rooms give the HQ's place on the living table: pick one for the HQ first.");
+        const names = rows.flatMap((s) => (s.room ? [s.room.toLowerCase()] : []));
+        if (new Set(names).size !== names.length) throw new BadRequestException('Give each room its own name.');
+        const problem = rentSharesProblem(
+            hqRent(row, row.improvements, this.rentDiscount(crewId)).due,
+            rows.map((s, i) => ({ id: s.id ?? `new:${i}`, mode: s.mode, value: s.value ?? null })),
+        );
         if (problem) throw new BadRequestException(problem);
-        await this.prisma.$transaction(async (tx) => {
+
+        const { movedOut, offered } = await this.prisma.$transaction(async (tx) => {
             await this.lock(tx, crewId);
-            await tx.crewRentShare.deleteMany({ where: { crewAccountId: account.id } });
-            if (rules.length) await tx.crewRentShare.createMany({ data: rules.map((s, position) => ({ crewAccountId: account.id, runnerId: s.runnerId, mode: s.mode, value: s.mode === 'rest' ? null : s.value, position })) });
+            const existing = await tx.crewRentShare.findMany({ where: { crewAccountId: account.id }, include: { residents: { select: { id: true } } } });
+            if (rows.some((s) => s.id && !existing.some((e) => e.id === s.id))) throw new BadRequestException('Someone else changed the shares. Reload and try again.');
+            const movedOut: string[] = [];
+            const offered: string[] = [];
+            const moveOut = (ids: string[]) => movedOut.push(...ids);
+            // Rooms and shares that go: anyone living in one moves out
+            const gone = existing.filter((e) => !rows.some((s) => s.id === e.id));
+            for (const e of gone) moveOut(e.residents.map((r) => r.id));
+            await tx.crewRentShare.deleteMany({ where: { id: { in: gone.map((e) => e.id) } } });
+            // Nobody on the ones that stay for a moment, so a runner can move from one to another
+            await tx.crewRentShare.updateMany({ where: { crewAccountId: account.id }, data: { runnerId: null } });
+            for (const [position, s] of rows.entries()) {
+                const was = existing.find((e) => e.id === s.id);
+                const resident = was?.residents[0]?.id ?? null;
+                let runnerId = s.runnerId;
+                let offeredToId: string | null = null;
+                if (s.room) {
+                    // Who lives there stays; anyone else is offered it, and pays it meanwhile only if they did already
+                    if (resident && resident !== s.runnerId) moveOut(was!.residents.map((r) => r.id));
+                    if (s.runnerId && resident !== s.runnerId) {
+                        offeredToId = s.runnerId;
+                        runnerId = was?.runnerId === s.runnerId ? s.runnerId : null;
+                        if (was?.offeredToId !== s.runnerId) offered.push(s.runnerId);
+                    }
+                } else if (resident) moveOut(was!.residents.map((r) => r.id));
+                const data = { room: s.room, runnerId, offeredToId, mode: s.mode, value: s.mode === 'rest' ? null : (s.value ?? null), position };
+                if (was) await tx.crewRentShare.update({ where: { id: was.id }, data });
+                else await tx.crewRentShare.create({ data: { ...data, crewAccountId: account.id } });
+            }
+            if (movedOut.length) await tx.runner.updateMany({ where: { id: { in: movedOut }, crewRoom: { crewAccountId: account.id } }, data: { crewRoomId: null, living: null } });
+            await tx.runner.updateMany({ where: { id: { in: movedOut }, crewRoomId: null, living: ROOM_LIVING }, data: { living: null } });
+            return { movedOut, offered };
         });
         await this.bank.tellCrews([crewId]);
+        await this.tellRooms(crew, offered, movedOut);
         return this.show(user, crewId, now);
+    }
+
+    /** A DEADLINE notice to the players of runners offered a room, and of those moved out of one. */
+    private async tellRooms(crew: CrewView, offered: string[], movedOut: string[]) {
+        if (!this.chats || (!offered.length && !movedOut.length)) return;
+        const chats = this.chats;
+        const runners = await this.prisma.runner.findMany({ where: { id: { in: [...offered, ...movedOut] }, status: 'active', ownerId: { not: null } }, include: { roomOffers: { where: { account: { crewId: crew.id } } } } });
+        for (const r of runners) {
+            const room = r.roomOffers[0]?.room;
+            const notice: ChatNoticeView = offered.includes(r.id)
+                ? {
+                      icon: '🛏️',
+                      title: `A room at ${crew.name}'s HQ`,
+                      lines: [`${crew.name}'s founders offered ${r.handle} ${room ? `"${room}"` : 'a room'} in the HQ. Moving in sets where they live, and its rent is paid through the crew's rent account.`, 'Move in or decline it under Living on their Lifestyle page.'],
+                      fields: room ? [{ name: 'Room', value: room }] : [],
+                      tone: 'cyan',
+                      link: { label: 'Open lifestyle', path: `/runners/${r.slug}/downtime#living` },
+                  }
+                : {
+                      icon: '📦',
+                      title: `Moved out of ${crew.name}'s HQ`,
+                      lines: [`${crew.name}'s founders gave ${r.handle}'s room to someone else, or took it away. Pick where they live now under Living.`],
+                      fields: [],
+                      tone: 'red',
+                      link: { label: 'Open lifestyle', path: `/runners/${r.slug}/downtime#living` },
+                  };
+            chats.system(r.ownerId!, '', [], notice).catch((err) => this.logger.warn(`Couldn't tell ${r.ownerId} about a room at ${crew.name}: ${err}`));
+        }
+    }
+
+    /**
+     * A runner offered an HQ room moves in (their player, or an admin): their living becomes the
+     * room, which they pay for through its share. Living in another room, they move out of it; a
+     * plain share they had in this crew's rent becomes the room (what they put in carries over).
+     */
+    async moveIn(user: Me, crewId: string, roomId: string, runnerId: string): Promise<RunnerHqPerks> {
+        const runner = await this.prisma.runner.findUnique({ where: { id: runnerId } });
+        if (!runner || (!user.isAdmin && runner.ownerId !== user.id)) throw new NotFoundException('No such runner.');
+        if (runner.status !== 'active') throw new BadRequestException(`${runner.handle} is ${runner.status}.`);
+        const crew = await this.prisma.crew.findUnique({ where: { id: crewId }, select: { hqLiving: true, members: { where: { runnerId }, select: { runnerId: true } } } });
+        if (!crew?.members.length) throw new BadRequestException(`${runner.handle} isn't in that crew.`);
+        if (!roomPlace(crew.hqLiving)) throw new BadRequestException("The HQ has no place on the living table for its rooms to give.");
+        await this.prisma.$transaction(async (tx) => {
+            await this.lock(tx, crewId);
+            const room = await tx.crewRentShare.findFirst({ where: { id: roomId, room: { not: null }, account: { crewId, closedAt: null } } });
+            if (!room || room.offeredToId !== runnerId) throw new BadRequestException("That room isn't offered to them now.");
+            // Out of the room they're in now (in this crew or another): it's empty again
+            if (runner.crewRoomId && runner.crewRoomId !== room.id) await tx.crewRentShare.updateMany({ where: { id: runner.crewRoomId, runnerId }, data: { runnerId: null } });
+            // A plain share (or another room they pay) in this rent account folds into the room
+            await tx.crewRentShare.deleteMany({ where: { crewAccountId: room.crewAccountId, runnerId, id: { not: room.id }, room: null } });
+            await tx.crewRentShare.updateMany({ where: { crewAccountId: room.crewAccountId, runnerId, id: { not: room.id } }, data: { runnerId: null } });
+            await tx.crewRentShare.update({ where: { id: room.id }, data: { runnerId, offeredToId: null } });
+            await tx.runner.update({ where: { id: runnerId }, data: { living: ROOM_LIVING, crewRoomId: room.id, crewHomeId: null } });
+        });
+        await this.bank.tellCrews([crewId]);
+        return this.perks(user, runnerId);
+    }
+
+    /** No to an HQ room offered to a runner: it stays as it was, without the offer. */
+    async declineRoom(user: Me, crewId: string, roomId: string, runnerId: string): Promise<RunnerHqPerks> {
+        const runner = await this.prisma.runner.findUnique({ where: { id: runnerId } });
+        if (!runner || (!user.isAdmin && runner.ownerId !== user.id)) throw new NotFoundException('No such runner.');
+        const { count } = await this.prisma.crewRentShare.updateMany({ where: { id: roomId, offeredToId: runnerId, account: { crewId } }, data: { offeredToId: null } });
+        if (!count) throw new BadRequestException("That room isn't offered to them now.");
+        await this.bank.tellCrews([crewId]);
+        return this.perks(user, runnerId);
     }
 
     /**
@@ -990,7 +1125,7 @@ export class HqService {
         const share = pick ? await tx.crewRentShare.findUnique({ where: { crewAccountId_runnerId: { crewAccountId: account.id, runnerId: pick } }, include: { runner: { select: { handle: true } } } }) : null;
         if (pick && !share) throw new BadRequestException("That runner doesn't have a share of the rent.");
         const has = await this.bank.shareBalance(tx, account.id, pick);
-        if (has < amount) throw new BadRequestException(share ? `${share.runner.handle}'s share has ${eb(Math.max(0, has))}.` : `${account.name} has ${eb(Math.max(0, has))} that's no one's share.`);
+        if (has < amount) throw new BadRequestException(share ? `${share.runner?.handle}'s share has ${eb(Math.max(0, has))}.` : `${account.name} has ${eb(Math.max(0, has))} that's no one's share.`);
         return pick;
     }
 
@@ -1062,7 +1197,7 @@ export class HqService {
             return {
                 ...view,
                 accounts: view.accounts.map((a) => ({ ...a, pinned: pinned.has(a.id) })),
-                shares: state?.shares.map(shareView(state.owed)) ?? [],
+                shares: state?.rows.map(shareView(state.owed)) ?? [],
                 unassigned: state?.unassigned ?? 0,
                 income: { priority: income.filter((r) => r.kind === 'priority').map((r) => r.crewAccountId), splits: income.filter((r) => r.kind === 'percent' && r.percent).map((r) => ({ accountId: r.crewAccountId, percent: r.percent! })) },
             };
@@ -1080,7 +1215,7 @@ export class HqService {
             ...view,
             fund: { balance: accounts.reduce((sum, a) => sum + a.balance, 0), entries: entries.map(fundEntry) },
             accounts: accounts.map((a) => ({ ...a, memberLeft: a.memberLimit === null ? null : Math.max(0, a.memberLimit - (taken.get(a.id) ?? 0)) })),
-            shares: state?.shares.filter((s) => mine.has(s.runner.id)).map(shareView(state.owed)) ?? [],
+            shares: state?.rows.filter((s) => (s.runner && mine.has(s.runner.id)) || (s.offeredTo && mine.has(s.offeredTo.id))).map(shareView(state.owed)) ?? [],
             unassigned: 0,
             income: { priority: [], splits: [] },
         };

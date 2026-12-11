@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, type Discount, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
+import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, ROOM_LIVING, type Discount, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
 import { HQ_PLACES, type ImprovementKey } from './hq';
 import type { ChatEmoji, ChatSticker } from './chat-text';
 import { MAX_CYBERWARE, MAX_HUMANITY, MAX_HUMANITY_LOSS } from './humanity';
@@ -175,7 +175,8 @@ const customLiving = z.object({
 
 /** Where and how they live, which sets their downtime. See shared/downtime.ts. */
 const livingFields = {
-    living: z.enum([...LIVING.map((l) => l.key), CUSTOM_LIVING, CREW_LIVING]).nullable().default(null),
+    /** ROOM_LIVING only keeps the HQ room they're in: moving into one is accepting its offer */
+    living: z.enum([...LIVING.map((l) => l.key), CUSTOM_LIVING, CREW_LIVING, ROOM_LIVING]).nullable().default(null),
     lifestyle: z.enum(LIFESTYLES.map((l) => l.key)).nullable().default(null),
     customLiving: customLiving.nullable().default(null),
     /** With living "crew": the crew accommodation they're claiming. */
@@ -1335,17 +1336,51 @@ export type RentShareMode = (typeof RENT_SHARE_MODES)[number];
 /** Most shares a crew's rent splits into */
 export const MAX_RENT_SHARES = 30;
 
-/** Founders setting who covers what part of the HQ rent. An empty list takes the shares off. */
+/** A runner's player moving into an HQ room offered to them, or saying no */
+export const roomAnswerInput = z.object({ runnerId: id });
+export type RoomAnswerInput = z.infer<typeof roomAnswerInput>;
+
+/** Longest HQ room name */
+export const MAX_ROOM_NAME = 40;
+
+/**
+ * Founders setting who covers what part of the HQ rent. An empty list takes the shares off. With
+ * `room`, a share is a room in the HQ: `runnerId` is who it's for (offered to them until they move
+ * in; none: empty). Without, a plain share for a member living elsewhere: `runnerId` pays it.
+ * `id` keeps a share or room that's there already.
+ */
 export const rentSharesInput = z.object({
     shares: z
-        .array(z.object({ runnerId: id, mode: z.enum(RENT_SHARE_MODES), value: z.number().int().min(0).max(MAX_FUND_DONATION).nullable().default(null) }))
+        .array(
+            z
+                .object({
+                    id: id.optional(),
+                    room: z.string().trim().min(1, 'Name the room').max(MAX_ROOM_NAME).nullable().default(null),
+                    runnerId: id.nullable(),
+                    mode: z.enum(RENT_SHARE_MODES),
+                    value: z.number().int().min(0).max(MAX_FUND_DONATION).nullable().default(null),
+                })
+                .refine((s) => s.room !== null || s.runnerId !== null, { path: ['runnerId'], message: 'Pick who pays the share' }),
+        )
         .max(MAX_RENT_SHARES),
 });
 export type RentSharesInput = z.input<typeof rentSharesInput>;
 
-/** One member's share of the HQ rent: their part this month and what of the rent account is theirs (below 0: they owe) */
+/**
+ * One share of the HQ rent: their part this month and what of the rent account is theirs (below
+ * 0: they owe). A room has a name, and can be empty (no runner: its part comes out of the
+ * unassigned money) or offered to a runner who hasn't moved in.
+ */
 export interface CrewRentShareView {
-    runner: RunnerCard;
+    id: string;
+    /** A room's name. None: a plain share */
+    room: string | null;
+    /** Who pays it: a room's resident, or someone it's offered to who's paying it already. None: an empty room */
+    runner: RunnerCard | null;
+    /** A room: whether its runner lives there (their living is the room) */
+    resident: boolean;
+    /** A room offered to this runner, who hasn't moved in yet */
+    offeredTo: RunnerCard | null;
     mode: RentShareMode;
     value: number | null;
     /** Their part of the rent, at the rent as it is now */
@@ -1862,6 +1897,21 @@ export interface RunnerHqPerks {
     projects: { crew: string; name: string; weeks: number }[];
     /** Crew accommodation they could claim under Living on their downtime page, with the one they have */
     homes: { id: string; crew: string; living: string; label: string; taken: number; occupants: number }[];
+    /** HQ rooms offered to them, and the one they live in */
+    rooms: RoomOffer[];
+}
+
+/** An HQ room as the runner offered it (or living in it) sees it. */
+export interface RoomOffer {
+    id: string;
+    crew: { id: string; slug: string; name: string };
+    room: string;
+    /** The HQ's place on the living table, which the room gives */
+    living: string;
+    /** Its part of the HQ rent a month, at the rent now */
+    due: number;
+    /** They live there */
+    resident: boolean;
 }
 
 /** A crew asking one of your runners to join. */

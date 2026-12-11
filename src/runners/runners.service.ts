@@ -11,7 +11,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { MAIN_ROLE_START, orderedRoles } from '../shared/roles';
 import { canLogIn, canSeeGig } from '../shared/permissions';
-import { CREW_LIVING, type CrewHomeChoice, CUSTOM_LIVING, hasLiving, LIVING } from '../shared/downtime';
+import { CREW_LIVING, type CrewHomeChoice, CUSTOM_LIVING, hasLiving, LIVING, ROOM_LIVING } from '../shared/downtime';
+import { roomPlace } from '../shared/hq';
 import { config } from '../config';
 import { checkCount } from '../limits';
 import { DEFAULT_FIXER_CUT, FIXER_ROLE, type FixerSummary, type GigLink, type HandleCheck, type HandleToSet, type LivingInput, type Me, type Rating, type RetireInput, type RunnerCard, type Review, type RunnerInput, type RunnerSummary, type RunnerView } from '../shared/schemas';
@@ -261,6 +262,8 @@ export class RunnersService {
         if (!r.ownerId) throw new BadRequestException('NPC fixers have no downtime.');
         const { starts, ...living } = await this.livingFields(input, r.ownerId, r);
         const updated = await this.prisma.runner.update({ where: { id }, data: { living: input.living, lifestyle: input.lifestyle, ...living } });
+        // Living somewhere else now: their HQ room is empty again (what they put into its share stays the crew's)
+        if (r.crewRoomId && !living.crewRoomId) await this.leaveRoom(r.crewRoomId, id);
         if (starts) await this.downtime.startFirstMonth(updated);
         return this.get(user, id);
     }
@@ -273,14 +276,28 @@ export class RunnersService {
      */
     private async livingFields(input: LivingInput, ownerId: string | null, existing?: Runner) {
         const customLiving = input.living === CUSTOM_LIVING ? input.customLiving : null;
-        const crewHome = input.living === CREW_LIVING ? await this.crewHome(input.crewHomeId!, existing) : null;
+        const crewHome = input.living === CREW_LIVING ? await this.crewHome(input.crewHomeId!, existing) : input.living === ROOM_LIVING ? await this.crewRoom(existing) : null;
         const starts = !!ownerId && !existing?.downtimeGrantedFor && hasLiving({ ...input, customLiving, crewHome });
         return {
             customLiving: customLiving ?? Prisma.DbNull,
-            crewHomeId: crewHome ? input.crewHomeId : null,
+            crewHomeId: input.living === CREW_LIVING && crewHome ? input.crewHomeId : null,
+            crewRoomId: input.living === ROOM_LIVING ? existing!.crewRoomId : null,
             ...(starts && { downtimeGrantedFor: await this.downtime.startMonth(ownerId) }),
             starts,
         };
+    }
+
+    /** The HQ room a runner lives in, kept as it is: moving into one is accepting the founders' offer of it. */
+    private async crewRoom(runner?: Runner): Promise<CrewHomeChoice> {
+        const room = runner?.crewRoomId ? await this.prisma.crewRentShare.findUnique({ where: { id: runner.crewRoomId }, include: { account: { include: { crew: true } } } }) : null;
+        const living = room && roomPlace(room.account.crew.hqLiving);
+        if (!room?.room || !living) throw new BadRequestException("Move into an HQ room by accepting the crew's offer of it.");
+        return { living, crew: room.account.crew.name, room: room.room };
+    }
+
+    /** Out of an HQ room: it's empty again, if it was theirs. */
+    private async leaveRoom(roomId: string, runnerId: string) {
+        await this.prisma.crewRentShare.updateMany({ where: { id: roomId, runnerId, room: { not: null } }, data: { runnerId: null } });
     }
 
     /** Accommodation a runner can claim: in a crew they're in, with a bed free (theirs counts as free). */
@@ -367,8 +384,10 @@ export class RunnersService {
         if (input.status !== 'active') {
             await this.gigs.dropRunner(id);
             await this.prisma.crewInvite.deleteMany({ where: { runnerId: id } });
-            // Their bed in a crew HQ goes back to the crew
-            if (r.crewHomeId) await this.prisma.runner.update({ where: { id }, data: { crewHomeId: null, living: null } });
+            // Their bed in a crew HQ (or their room) goes back to the crew
+            if (r.crewHomeId || r.crewRoomId) await this.prisma.runner.update({ where: { id }, data: { crewHomeId: null, crewRoomId: null, living: null } });
+            if (r.crewRoomId) await this.leaveRoom(r.crewRoomId, id);
+            await this.prisma.crewRentShare.updateMany({ where: { offeredToId: id }, data: { offeredToId: null } });
         }
         this.gigs.refresh(await this.liveGigs(id));
         return this.get(user, id);

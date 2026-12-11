@@ -20,6 +20,8 @@ import { CrewsService } from './crews.service';
 /** A vehicle's view as its edit form would send it back. */
 const vehicleOf = (v: CrewVehicleView): VehicleInput => ({ name: v.name, category: v.category, nickname: v.nickname, upgrades: v.upgrades, note: v.note, type: v.type, sdp: v.sdp, sp: v.sp, seats: v.seats, combatSpeed: v.combatSpeed, topSpeed: v.topSpeed, photoIds: v.photos });
 import { HqService } from './hq.service';
+import { perksOf } from './hq-perks';
+import { livingFor } from '../shared/downtime';
 
 const person = (id: string, roles: Partial<Me> = {}): Me => ({ id, name: id, avatar: null, isOwner: false, isAdmin: false, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false, ...roles });
 const admin = person('admin', { isAdmin: true, isEdgerunner: false });
@@ -342,9 +344,9 @@ describe('HqService', () => {
             await assert.rejects(hq.setRentShares(a, crewId, { shares: [rest(ids.Ace), rest(ids.Ace)] }), /one share/);
             await assert.rejects(hq.setRentShares(a, crewId, { shares: [{ runnerId: ids.Ace, mode: 'fixed', value: 8000 }, { runnerId: ids.Bix, mode: 'percent', value: 30 }] }), /11,000eb, more than the 10,000eb rent/);
             const view = await hq.setRentShares(a, crewId, { shares: [{ runnerId: ids.Ace, mode: 'fixed', value: 6000 }, rest(ids.Bix)] });
-            assert.deepEqual(view.shares.map((s) => [s.runner.handle, s.mode, s.value, s.due, s.balance]), [['Ace', 'fixed', 6000, 6000, 0], ['Bix', 'rest', null, 4000, 0]]);
+            assert.deepEqual(view.shares.map((s) => [s.runner?.handle, s.mode, s.value, s.due, s.balance]), [['Ace', 'fixed', 6000, 6000, 0], ['Bix', 'rest', null, 4000, 0]]);
             // Members see their own
-            assert.deepEqual((await hq.view(b, crewId)).shares.map((s) => [s.runner.handle, s.due]), [['Bix', 4000]]);
+            assert.deepEqual((await hq.view(b, crewId)).shares.map((s) => [s.runner?.handle, s.due]), [['Bix', 4000]]);
             // An empty list takes them off
             assert.deepEqual((await hq.setRentShares(a, crewId, { shares: [] })).shares, []);
         });
@@ -359,10 +361,10 @@ describe('HqService', () => {
             await hq.donate(c, crewId, { runnerId: ids.Cy, amount: 2500, crewAccountId: rent });
             await hq.donate(d, crewId, { runnerId: ids.Dee, amount: 1500, crewAccountId: rent });
             let view = await hq.view(a, crewId, NOV);
-            assert.deepEqual(view.shares.map((s) => [s.runner.handle, s.due, s.balance]), [['Ace', 2500, 3000], ['Bix', 2500, 3000], ['Cy', 2500, 2500], ['Dee', 2500, 1500]]);
+            assert.deepEqual(view.shares.map((s) => [s.runner?.handle, s.due, s.balance]), [['Ace', 2500, 3000], ['Bix', 2500, 3000], ['Cy', 2500, 2500], ['Dee', 2500, 1500]]);
             assert.equal(view.unassigned, 700);
             view = await hq.payRent(a, crewId, { fromFund: true }, NOV);
-            assert.deepEqual(view.shares.map((s) => [s.runner.handle, s.balance]), [['Ace', 500], ['Bix', 500], ['Cy', 0], ['Dee', -1000]]);
+            assert.deepEqual(view.shares.map((s) => [s.runner?.handle, s.balance]), [['Ace', 500], ['Bix', 500], ['Cy', 0], ['Dee', -1000]]);
             assert.deepEqual([view.unassigned, view.accounts[1].balance], [700, 700]);
             assert.deepEqual(view.fund.entries.slice(0, 4).map((e) => [e.amount, e.note]).sort(), [
                 [-2500, "Rent, November (Ace's share)"],
@@ -372,7 +374,7 @@ describe('HqService', () => {
             ]);
             // Bix sees only theirs, and none of the unassigned money
             view = await hq.view(b, crewId, NOV);
-            assert.deepEqual([view.shares.map((s) => [s.runner.handle, s.balance]), view.unassigned, view.accounts.length], [[['Bix', 500]], 0, 0]);
+            assert.deepEqual([view.shares.map((s) => [s.runner?.handle, s.balance]), view.unassigned, view.accounts.length], [[['Bix', 500]], 0, 0]);
         });
 
         it('takes rent the shares leave out of the unassigned money, and the pot must cover all of it', async () => {
@@ -424,7 +426,91 @@ describe('HqService', () => {
             await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 1200, crewAccountId: rent });
             await crews.removeMember(b, crewId, ids.Bix);
             const view = await hq.view(a, crewId, NOV);
-            assert.deepEqual([view.shares.map((s) => [s.runner.handle, s.due]), view.unassigned], [[['Ace', 10_000]], 1200]);
+            assert.deepEqual([view.shares.map((s) => [s.runner?.handle, s.due]), view.unassigned], [[['Ace', 10_000]], 1200]);
+        });
+    });
+
+    describe('HQ rooms', () => {
+        const [c, d] = [person('c'), person('d')];
+        /** An HQ that's Middle class for 4 (8,000eb rent), Cy and Dee in the crew too, and a rent account apart from the primary. */
+        async function middleHq() {
+            await addRunner('c', 'Cy');
+            await addRunner('d', 'Dee');
+            await crews.addMember(admin, crewId, ids.Cy);
+            await crews.addMember(admin, crewId, ids.Dee);
+            await hq.details(a, crewId, { name: '', location: '', description: '', living: 'middle-4', customRent: null, customBeds: null, customParking: null, imageId: null }, OCT);
+            const rent = (await hq.openAccount(a, crewId, { name: 'Rent', goal: null })).accounts[1];
+            await hq.patchAccount(a, crewId, rent.id, { bills: true });
+            return rent.id;
+        }
+        const room = (room: string, runnerId: string | null, id?: string) => ({ id, room, runnerId, mode: 'rest' as const, value: null });
+        const runner = (id: string) => prisma.runner.findUniqueOrThrow({ where: { id } });
+
+        it("are offered to a runner, give the HQ's place once they move in, and sit beside plain shares", async () => {
+            const rent = await middleHq();
+            let view = await hq.setRentShares(a, crewId, { shares: [room('Loft', ids.Ace), room('Back room', null), { runnerId: ids.Bix, mode: 'fixed', value: 2000 }] });
+            assert.deepEqual(
+                view.shares.map((s) => [s.room, s.runner?.handle ?? null, s.offeredTo?.handle ?? null, s.resident, s.due]),
+                [
+                    ['Loft', null, 'Ace', false, 3000],
+                    ['Back room', null, null, false, 3000],
+                    [null, 'Bix', null, false, 2000],
+                ],
+            );
+            const [loft, back, bixShare] = view.shares.map((s) => s.id);
+            // Ace sees the offer; Dee can't take it
+            assert.deepEqual((await hq.perks(a, ids.Ace)).rooms.map((r) => [r.room, r.living, r.due, r.resident]), [['Loft', 'middle-4', 3000, false]]);
+            await assert.rejects(hq.moveIn(d, crewId, loft, ids.Dee), /isn't offered to them/);
+            await assert.rejects(hq.moveIn(d, crewId, loft, ids.Ace), /No such runner/);
+            const perks = await hq.moveIn(a, crewId, loft, ids.Ace);
+            assert.deepEqual(perks.rooms.map((r) => [r.room, r.resident]), [['Loft', true]]);
+            const ace = await runner(ids.Ace);
+            assert.deepEqual([ace.living, ace.crewRoomId], ['room', loft]);
+            const home = (await perksOf(prisma, [ace])).get(ids.Ace)!.crewHome;
+            assert.deepEqual(home, { living: 'middle-4', crew: 'Moxes', room: 'Loft' });
+            // Middle class for 4's DT and humanity, no rent of their own: it's paid through the room
+            assert.deepEqual(livingFor('room', null, home), { label: 'Moxes HQ, Loft: Middle class, 4 occupants', dtMonth: 21, dtGig: 8, rent: 0, humanity: 3 });
+            view = await hq.view(a, crewId);
+            assert.deepEqual(view.shares.map((s) => [s.room, s.runner?.handle ?? null, s.resident]), [['Loft', 'Ace', true], ['Back room', null, false], [null, 'Bix', false]]);
+
+            // Bix's plain share becomes a room: offered to them, still paying meanwhile, and declining leaves it so
+            view = await hq.setRentShares(a, crewId, { shares: [room('Loft', ids.Ace, loft), room('Back room', null, back), { id: bixShare, room: 'Cellar', runnerId: ids.Bix, mode: 'fixed', value: 2000 }] });
+            assert.deepEqual(view.shares.map((s) => [s.room, s.runner?.handle ?? null, s.offeredTo?.handle ?? null]), [['Loft', 'Ace', null], ['Back room', null, null], ['Cellar', 'Bix', 'Bix']]);
+            await hq.declineRoom(b, crewId, bixShare, ids.Bix);
+            assert.deepEqual((await hq.view(a, crewId)).shares.map((s) => s.offeredTo), [null, null, null]);
+
+            // The rent: each runner's part out of their share, the empty room's out of the unassigned money
+            await hq.donate(a, crewId, { runnerId: ids.Ace, amount: 3000, crewAccountId: rent });
+            await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 2000, crewAccountId: rent });
+            await prisma.crewFundEntry.create({ data: { crewId, accountId: rent, amount: 3000, byName: 'admin' } });
+            view = await hq.payRent(a, crewId, { fromFund: true }, NOV);
+            assert.deepEqual([view.shares.map((s) => s.balance), view.unassigned, view.accounts[1].balance], [[0, 0, 0], 0, 0]);
+        });
+
+        it('moves someone out when their room goes to someone else or goes, and never gives a runner two', async () => {
+            await middleHq();
+            let view = await hq.setRentShares(a, crewId, { shares: [room('Loft', ids.Ace)] });
+            const loft = view.shares[0].id;
+            await hq.moveIn(a, crewId, loft, ids.Ace);
+            await assert.rejects(hq.setRentShares(a, crewId, { shares: [room('Loft', ids.Ace, loft), room('Den', ids.Ace)] }), /one share or room/);
+            await assert.rejects(hq.setRentShares(a, crewId, { shares: [room('Loft', ids.Ace, loft), room('loft', ids.Bix)] }), /its own name/);
+            view = await hq.setRentShares(a, crewId, { shares: [room('Loft', ids.Cy, loft)] });
+            assert.deepEqual(view.shares.map((s) => [s.runner?.handle ?? null, s.offeredTo?.handle ?? null]), [[null, 'Cy']]);
+            assert.deepEqual([(await runner(ids.Ace)).living, (await runner(ids.Ace)).crewRoomId], [null, null]);
+            await hq.moveIn(c, crewId, loft, ids.Cy);
+            await hq.setRentShares(a, crewId, { shares: [] });
+            assert.deepEqual([(await runner(ids.Cy)).living, (await runner(ids.Cy)).crewRoomId], [null, null]);
+        });
+
+        it("empties a runner's room when they leave the crew, and needs a place on the living table", async () => {
+            await middleHq();
+            const view = await hq.setRentShares(a, crewId, { shares: [room('Loft', ids.Bix), room('Den', null)] });
+            await hq.moveIn(b, crewId, view.shares[0].id, ids.Bix);
+            await crews.removeMember(b, crewId, ids.Bix);
+            assert.deepEqual((await hq.view(a, crewId)).shares.map((s) => [s.room, s.runner]), [['Loft', null], ['Den', null]]);
+            assert.deepEqual([(await runner(ids.Bix)).living, (await runner(ids.Bix)).crewRoomId], [null, null]);
+            await hq.details(a, crewId, { name: '', location: '', description: '', living: 'custom', customRent: 5000, customBeds: 3, customParking: null, imageId: null }, OCT);
+            await assert.rejects(hq.setRentShares(a, crewId, { shares: [room('Loft', null)] }), /pick one for the HQ first/);
         });
     });
 

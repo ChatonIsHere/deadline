@@ -96,11 +96,31 @@ export interface RentShareState {
     account: CrewAccountRef;
     /** The rent due a month now */
     rent: number;
-    shares: { runner: Runner; mode: RentShareMode; value: number | null; due: number; balance: number }[];
+    /** The shares someone pays (plain ones, and rooms with a runner) */
+    shares: RentShareRow<Runner>[];
+    /** Every share and room in order, empty rooms (no runner) too */
+    rows: RentShareRow<Runner | null>[];
     /** Money in the rent account that's no one's share: put in untagged, or tagged to someone without a share now */
     unassigned: number;
     /** Owed in it: shares below nothing, and unassigned money below nothing (credit covers that much) */
     owed: number;
+}
+
+/** One share of the HQ rent as it stands. */
+export interface RentShareRow<R> {
+    id: string;
+    /** An HQ room's name; none for a plain share */
+    room: string | null;
+    runner: R;
+    /** A room: its runner lives there */
+    resident: boolean;
+    /** A room offered to someone who hasn't moved in yet */
+    offeredTo: Runner | null;
+    mode: RentShareMode;
+    value: number | null;
+    due: number;
+    /** What of the rent account is its runner's (none for an empty room) */
+    balance: number;
 }
 
 /** How far back a member's weekly limit on taking money out of a crew account looks */
@@ -987,7 +1007,7 @@ export class BankService {
         if (!crewIds.length) return new Map();
         const accounts = await db.crewAccount.findMany({
             where: { crewId: { in: crewIds }, closedAt: null, bills: true, primary: false },
-            include: { shares: { include: { runner: true }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] } },
+            include: { shares: { include: { runner: true, offeredTo: true, residents: { select: { id: true } } }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] } },
         });
         if (!accounts.length) return new Map();
         const [crews, sums] = await Promise.all([
@@ -998,14 +1018,25 @@ export class BankService {
         for (const a of accounts) {
             const crew = crews.find((c) => c.id === a.crewId);
             const rent = crew ? hqRent(crew, crew.improvements, this.discounts?.crewRent(crew.id) ?? 0).due : 0;
-            const rules: RentShareRule[] = a.shares.map((s) => ({ runnerId: s.runnerId, mode: s.mode as RentShareMode, value: s.value }));
+            const rules: RentShareRule[] = a.shares.map((s) => ({ id: s.id, mode: s.mode as RentShareMode, value: s.value }));
             const dues = shareDues(rent, rules);
             const mine = sums.filter((s) => s.accountId === a.id);
-            const tagged = (runnerId: string) => mine.find((s) => s.shareRunnerId === runnerId)?._sum.amount ?? 0;
+            const tagged = (runnerId: string | null) => (runnerId ? (mine.find((s) => s.shareRunnerId === runnerId)?._sum.amount ?? 0) : 0);
             const total = mine.reduce((sum, s) => sum + (s._sum.amount ?? 0), 0);
-            const shares = a.shares.map((s) => ({ runner: s.runner, mode: s.mode as RentShareMode, value: s.value, due: dues.get(s.runnerId) ?? 0, balance: tagged(s.runnerId) }));
+            const rows = a.shares.map((s) => ({
+                id: s.id,
+                room: s.room,
+                runner: s.runner,
+                resident: !!s.runnerId && s.residents.some((r) => r.id === s.runnerId),
+                offeredTo: s.offeredTo,
+                mode: s.mode as RentShareMode,
+                value: s.value,
+                due: dues.get(s.id) ?? 0,
+                balance: tagged(s.runnerId),
+            }));
+            const shares = rows.filter((s): s is RentShareRow<Runner> => !!s.runner);
             const unassigned = total - shares.reduce((sum, s) => sum + s.balance, 0);
-            states.set(a.crewId, { account: a, rent, shares, unassigned, owed: rentOwed(shares.map((s) => s.balance), unassigned) });
+            states.set(a.crewId, { account: a, rent, shares, rows, unassigned, owed: rentOwed(shares.map((s) => s.balance), unassigned) });
         }
         return states;
     }
@@ -1016,7 +1047,7 @@ export class BankService {
      */
     async shareBalance(db: Db, accountId: string, runnerId: string | null): Promise<number> {
         if (runnerId) return (await db.crewFundEntry.aggregate({ where: { accountId, shareRunnerId: runnerId }, _sum: { amount: true } }))._sum.amount ?? 0;
-        const holders = (await db.crewRentShare.findMany({ where: { crewAccountId: accountId }, select: { runnerId: true } })).map((s) => s.runnerId);
+        const holders = (await db.crewRentShare.findMany({ where: { crewAccountId: accountId, runnerId: { not: null } }, select: { runnerId: true } })).flatMap((s) => (s.runnerId ? [s.runnerId] : []));
         const [total, shared] = await Promise.all([
             this.crewBalance(accountId, db),
             holders.length ? db.crewFundEntry.aggregate({ where: { accountId, shareRunnerId: { in: holders } }, _sum: { amount: true } }).then((r) => r._sum.amount ?? 0) : 0,

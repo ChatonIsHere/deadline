@@ -1,4 +1,4 @@
-import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, type CustomLiving, type Discount, discountText, FREE_START, LIFESTYLES, lessPercent, LIVING, livingFor, type LivingChoice, NO_DISCOUNT, signed, totals } from '@shared/downtime';
+import { CREW_LIVING, ROOM_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, type CustomLiving, type Discount, discountText, FREE_START, LIFESTYLES, lessPercent, LIVING, livingFor, type LivingChoice, NO_DISCOUNT, signed, totals } from '@shared/downtime';
 import { MORALE_SAVING } from '@shared/hq';
 import type { RunnerHqPerks } from '@shared/schemas';
 import { type ReactNode, useState } from 'react';
@@ -19,14 +19,17 @@ type Choice = Omit<LivingChoice, 'crewHome'> & { crewHomeId: string | null };
  * `homes` is crew accommodation in their crews' HQs: claiming a bed counts as owning that place.
  * `starting`: nowhere to live yet, so they pick how they start out: a cube hotel with the first
  * month free, or somewhere they pay the first month's rent for when it's saved.
+ * `rooms`: HQ rooms they're offered or live in; the one they live in is a choice here (moving in
+ * is done by accepting the offer, in `offers` at the top).
  */
-export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT, morale = false, starting = false, id, children }: { value: Choice; onChange: (patch: Partial<Choice>) => void; homes?: RunnerHqPerks['homes']; discount?: Discount; morale?: boolean; starting?: boolean; id?: string; children?: ReactNode }) {
+export function LivingCard({ value, onChange, homes = [], rooms = [], offers, discount = NO_DISCOUNT, morale = false, starting = false, id, children }: { value: Choice; onChange: (patch: Partial<Choice>) => void; homes?: RunnerHqPerks['homes']; rooms?: RunnerHqPerks['rooms']; offers?: ReactNode; discount?: Discount; morale?: boolean; starting?: boolean; id?: string; children?: ReactNode }) {
     // Picked "somewhere they pay for" but not which place yet
     const [paying, setPaying] = useState(false);
     const custom = value.living === CUSTOM_LIVING ? value.customLiving : null;
     const setCustom = (patch: Partial<CustomLiving>) => custom && onChange({ customLiving: { ...custom, ...patch } });
     const home = value.living === CREW_LIVING ? homes.find((h) => h.id === value.crewHomeId) : undefined;
-    const crewHome = home ? { living: home.living, crew: home.crew } : null;
+    const room = rooms.find((r) => r.resident);
+    const crewHome = home ? { living: home.living, crew: home.crew } : value.living === ROOM_LIVING && room ? { living: room.living, crew: room.crew.name, room: room.room } : null;
 
     // Custom starts from the place they'd picked, so a flatmate or owner only changes the rent
     const pickLiving = (living: string) => {
@@ -49,7 +52,8 @@ export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT
     return (
         // Clear of the pinned tabs when a link jumps here
         <Card id={id} className="scroll-mt-16 space-y-4">
-            <CardTitle private help="it sets the downtime they get each month and per gig, and what's due on the 1st. use Custom for a shared or owned place.">Living</CardTitle>
+            <CardTitle private help="it sets the downtime they get each month and per gig, and what's due on the 1st. use Custom for a shared or owned place. a room in a crew's HQ is moved into by accepting the crew's offer: it gives the HQ's place, with their part of the HQ rent paid from their rent share.">Living</CardTitle>
+            {offers}
             {starting && (
                 <div className="space-y-2">
                     <p className="text-sm">Where do they start out?</p>
@@ -77,13 +81,20 @@ export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT
             )}
             <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                    <Label htmlFor="living">Living situation</Label>
+                    <Label htmlFor="living-place">Living situation</Label>
                     <Select
-                        id="living"
+                        id="living-place"
                         value={value.living === CREW_LIVING ? `${CREW_LIVING}:${value.crewHomeId}` : (value.living ?? '')}
                         onChange={pickLiving}
                         options={[
                             { value: '', label: 'Not set' },
+                            ...(room
+                                ? (() => {
+                                      const place = LIVING.find((l) => l.key === room.living);
+                                      const part = `${eb(room.due)} a month from their rent share`;
+                                      return [{ value: ROOM_LIVING, label: `${room.crew.name} HQ, ${room.room}`, hint: 'room', detail: place ? details(place, part) : part }];
+                                  })()
+                                : []),
                             ...claimable.map((h) => {
                                 const place = LIVING.find((l) => l.key === h.living);
                                 const beds = `${h.taken + (h.id === value.crewHomeId ? 1 : 0)} of ${h.occupants} beds taken`;
@@ -122,6 +133,7 @@ export function LivingCard({ value, onChange, homes = [], discount = NO_DISCOUNT
                 </div>
             )}
 
+            {room && value.living !== ROOM_LIVING && <p className="text-xs text-muted-foreground">saving this moves them out of their room in the {room.crew.name} HQ, and takes them off its rent.</p>}
             {anything && (
                 <p className="text-sm">
                     {t.dtMonth} DT a month, {t.dtGig} per gig, <Eb amount={t.due - moraleSaved} /> due{off && ` (${off})`}, humanity {signed(t.humanity)}

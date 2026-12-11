@@ -1,8 +1,9 @@
 import type { RentShareMode } from '../shared/schemas';
 
-/** A member's share as set: a percent of the rent (0-100), a fixed amount, or an even part of what the others leave. */
+/** A share as set (a member's, or an HQ room's): a percent of the rent (0-100), a fixed amount, or an even part of what the others leave. */
 export interface RentShareRule {
-    runnerId: string;
+    /** What its part is keyed by: the share's own ID (an empty room has no runner) */
+    id: string;
     mode: RentShareMode;
     value: number | null;
 }
@@ -13,7 +14,6 @@ const claimed = (rent: number, shares: RentShareRule[]) =>
 
 /** Why these shares don't work for this rent, or null when they do. */
 export function rentSharesProblem(rent: number, shares: RentShareRule[]): string | null {
-    if (new Set(shares.map((s) => s.runnerId)).size !== shares.length) return 'Each runner can only have one share.';
     if (shares.some((s) => s.mode === 'percent' && (s.value === null || s.value > 100))) return 'A percent share needs a percent from 0 to 100.';
     if (shares.some((s) => s.mode === 'fixed' && s.value === null)) return 'A fixed share needs an amount.';
     const taken = claimed(rent, shares);
@@ -34,14 +34,14 @@ export function shareDues(rent: number, shares: RentShareRule[]): Map<string, nu
         if (s.mode === 'rest') continue;
         const want = s.mode === 'fixed' ? (s.value ?? 0) : Math.floor((rent * (s.value ?? 0)) / 100);
         const due = Math.min(Math.max(0, want), left);
-        dues.set(s.runnerId, due);
+        dues.set(s.id, due);
         left -= due;
     }
     const rest = shares.filter((s) => s.mode === 'rest');
     if (rest.length) {
         const each = Math.floor(left / rest.length);
         const odd = left - each * rest.length;
-        rest.forEach((s, i) => dues.set(s.runnerId, each + (i === 0 ? odd : 0)));
+        rest.forEach((s, i) => dues.set(s.id, each + (i === 0 ? odd : 0)));
     }
     return dues;
 }

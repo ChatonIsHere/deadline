@@ -1,7 +1,8 @@
-import { type LivingInput, livingInput, type RunnerView } from '@shared/schemas';
+import { LIVING } from '@shared/downtime';
+import { type LivingInput, livingInput, type RoomOffer, type RunnerView } from '@shared/schemas';
 import { useState } from 'react';
 import { LivingCard } from '@/components/living-card';
-import { FieldError, Say } from '@/components/common';
+import { Eb, FieldError, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { api, useAction, useRunnerHq } from '@/lib/api';
 import { useUnsavedChanges } from '@/lib/unsaved';
@@ -24,7 +25,10 @@ function LivingEditor({ runner, saved }: { runner: RunnerView; saved: LivingInpu
     const d = runner.downtime!;
     const [value, setValue] = useState(saved);
     const [error, setError] = useState('');
-    const homes = useRunnerHq(runner.id).data?.homes ?? [];
+    const hq = useRunnerHq(runner.id).data;
+    const homes = hq?.homes ?? [];
+    const rooms = hq?.rooms ?? [];
+    const offered = rooms.filter((r) => !r.resident);
     const dirty = JSON.stringify(value) !== JSON.stringify(saved);
     useUnsavedChanges(dirty, 'the living changes');
     const save = useAction((input: LivingInput) => api(`/api/runners/${runner.id}/living`, 'PUT', input), 'living saved.');
@@ -37,7 +41,7 @@ function LivingEditor({ runner, saved }: { runner: RunnerView; saved: LivingInpu
     };
 
     return (
-        <LivingCard id="living" value={value} onChange={(patch) => setValue((v) => ({ ...v, ...(patch as Partial<LivingInput>) }))} homes={homes} discount={d.discount} morale={d.morale} starting={d.starting}>
+        <LivingCard id="living" value={value} onChange={(patch) => setValue((v) => ({ ...v, ...(patch as Partial<LivingInput>) }))} homes={homes} rooms={rooms} offers={offered.length > 0 && <RoomOffers runner={runner} offers={offered} />} discount={d.discount} morale={d.morale} starting={d.starting}>
             {!saved.living && !saved.lifestyle && <Say>pick where they live and how to start getting DT.</Say>}
             <FieldError>{error}</FieldError>
             <div className="flex justify-end gap-2">
@@ -56,5 +60,44 @@ function LivingEditor({ runner, saved }: { runner: RunnerView; saved: LivingInpu
                 </Button>
             </div>
         </LivingCard>
+    );
+}
+
+/**
+ * HQ rooms a crew has offered this runner, at the top of their Living card: moving in makes the
+ * room where they live (their part of the HQ rent comes from their rent share), declining tells
+ * the crew's founders.
+ */
+function RoomOffers({ runner, offers }: { runner: RunnerView; offers: RoomOffer[] }) {
+    const moveIn = useAction((r: RoomOffer) => api(`/api/crews/${r.crew.id}/hq/rooms/${r.id}/move-in`, 'POST', { runnerId: runner.id }), 'moved in.');
+    const decline = useAction((r: RoomOffer) => api(`/api/crews/${r.crew.id}/hq/rooms/${r.id}/decline`, 'POST', { runnerId: runner.id }), 'room declined.');
+    const busy = moveIn.isPending || decline.isPending;
+    return (
+        <ul className="space-y-2">
+            {offers.map((r) => {
+                const place = LIVING.find((l) => l.key === r.living);
+                return (
+                    <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-accent/40 p-3">
+                        <div className="min-w-60 flex-1 text-sm">
+                            <p>
+                                {r.crew.name} offers {runner.handle} a room in their HQ: {r.room}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                                {place ? `${place.label}: ${place.dtMonth} DT a month, ${place.dtGig} a gig, humanity ${place.humanity >= 0 ? '+' : ''}${place.humanity}. ` : ''}
+                                <Eb amount={r.due} /> a month from their rent share, no rent of their own.
+                            </p>
+                        </div>
+                        <div className="ml-auto flex gap-2">
+                            <Button variant="outline" size="sm" disabled={busy} onClick={() => decline.mutate(r)}>
+                                Decline
+                            </Button>
+                            <Button size="sm" disabled={busy} onClick={() => moveIn.mutate(r)}>
+                                Move in
+                            </Button>
+                        </div>
+                    </li>
+                );
+            })}
+        </ul>
     );
 }

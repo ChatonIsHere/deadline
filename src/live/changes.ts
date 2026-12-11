@@ -262,7 +262,8 @@ const RULES: Record<string, Rule> = {
     CrewAccount: { topics: ['crews'], pin: crewOnly },
     CrewFundEntry: { topics: ['crews'], pin: crewOnly },
     // Keyed by its account, not the crew: refreshes crews as a whole (founders set them rarely)
-    CrewRentShare: { topics: ['crews'] },
+    // Rooms offered and lived in show on the runner's Living card too
+    CrewRentShare: { topics: ['crews', 'runners'] },
     CrewIncomeSplit: { topics: ['crews'], pin: crewOnly },
     // A founder's own: their bank tab (the pin's own call tells them)
     CrewAccountPin: { topics: ['crews'] },

@@ -285,6 +285,13 @@ export const baseParking = (hq: HqPlace): number | null => {
     return place?.entered ? (hq.customParking ?? place.parking) : (place?.parking ?? null);
 };
 
+/**
+ * What living in one of the HQ's rooms is like: the HQ's place on the living table (a listed
+ * property counts as the place it's taken as). None for an HQ of its own numbers, or none yet:
+ * it has no place to give a room.
+ */
+export const roomPlace = (hqLiving: string | null): string | null => LIVING.find((l) => l.key === hqLiving)?.key ?? HQ_LISTINGS.find((l) => l.key === hqLiving)?.like ?? null;
+
 /** The HQ's rent before any reduction. */
 export const baseRent = (hq: HqPlace): number => (hq.living === 'custom' ? (hq.customRent ?? 0) : (placeOf(hq)?.rent ?? 0));
 

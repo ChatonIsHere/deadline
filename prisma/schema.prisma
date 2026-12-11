@@ -343,6 +343,10 @@ model Runner {
   /// Crew accommodation they've claimed (living is "crew")
   crewHomeId      String?             @map("crew_home_id") @db.Uuid
   crewHome        CrewHome?           @relation(fields: [crewHomeId], references: [id], onDelete: SetNull)
+  /// The HQ room they live in (living is "room"): the HQ's place, its rent paid through the room's share
+  crewRoomId      String?             @map("crew_room_id") @db.Uuid
+  crewRoom        CrewRentShare?      @relation("RoomResidents", fields: [crewRoomId], references: [id], onDelete: SetNull)
+  roomOffers      CrewRentShare[]     @relation("RoomOffers")
   practice        CrewPractice?
   projects        CrewProject[]
   memberships     CrewMember[]
@@ -377,6 +381,7 @@ model Runner {
   @@index([ownerId])
   @@index([imageId])
   @@index([crewHomeId])
+  @@index([crewRoomId])
   @@map("runners")
 }
 
@@ -772,21 +777,30 @@ model CrewFundEntry {
 }
 
 /// A member's share of the HQ rent, in the crew's rent account: a percent, a fixed amount, or an even part of what the others leave.
+/// With a room name, it's a room in the HQ too: whoever pays it can live there (their living is the room, see Runner.crewRoom).
 model CrewRentShare {
   id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   crewAccountId String   @map("crew_account_id") @db.Uuid
-  runnerId      String   @map("runner_id") @db.Uuid
+  /// Who pays it. Only a room can have no one: it's empty, its part comes out of the unassigned money
+  runnerId      String?  @map("runner_id") @db.Uuid
+  /// The room's name ("Room 2", "The loft"). None: a plain share, for someone living elsewhere
+  room          String?
+  /// A room offered to a runner who hasn't moved in yet (or one paying for it who hasn't yet)
+  offeredToId   String?  @map("offered_to_id") @db.Uuid
   /// percent | fixed | rest
   mode          String
   value         Int?
   position      Int      @default(0)
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  account CrewAccount @relation(fields: [crewAccountId], references: [id], onDelete: Cascade)
-  runner  Runner      @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  account   CrewAccount @relation(fields: [crewAccountId], references: [id], onDelete: Cascade)
+  runner    Runner?     @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  offeredTo Runner?     @relation("RoomOffers", fields: [offeredToId], references: [id], onDelete: SetNull)
+  residents Runner[]    @relation("RoomResidents")
 
   @@unique([crewAccountId, runnerId])
   @@index([runnerId])
+  @@index([offeredToId])
   @@map("crew_rent_shares")
 }
 

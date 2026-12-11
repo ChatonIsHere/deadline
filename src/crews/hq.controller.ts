@@ -31,6 +31,8 @@ import {
     rentSharesInput,
     type RentSharesInput,
     type VehicleInput,
+    roomAnswerInput,
+    type RoomAnswerInput,
 } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { HqService } from './hq.service';
@@ -99,6 +101,18 @@ export class HqController {
     @Put('rent-shares')
     setRentShares(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(rentSharesInput)) body: RentSharesInput) {
         return this.hq.setRentShares(user, id, body);
+    }
+
+    /** A runner's player: moving into an HQ room offered to them. */
+    @Post('rooms/:roomId/move-in')
+    moveIn(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('roomId', ParseUUIDPipe) roomId: string, @Body(new ZodPipe(roomAnswerInput)) body: RoomAnswerInput) {
+        return this.hq.moveIn(user, id, roomId, body.runnerId);
+    }
+
+    /** A runner's player: no to an HQ room offered to them. */
+    @Post('rooms/:roomId/decline')
+    declineRoom(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('roomId', ParseUUIDPipe) roomId: string, @Body(new ZodPipe(roomAnswerInput)) body: RoomAnswerInput) {
+        return this.hq.declineRoom(user, id, roomId, body.runnerId);
     }
 
     /** Founders: how money coming in to the crew as a whole is divided between its accounts. */

@@ -6,7 +6,7 @@ import { type CrewHomeChoice, type CustomLiving, type Discount, hasLiving, type 
 import { MORALE_SAVING } from '../shared/hq';
 
 /** A runner row as the living tables read it. */
-export type LivingRow = Pick<Runner, 'id' | 'ownerId' | 'living' | 'lifestyle' | 'customLiving' | 'crewHomeId' | 'foundLifestyle'>;
+export type LivingRow = Pick<Runner, 'id' | 'ownerId' | 'living' | 'lifestyle' | 'customLiving' | 'crewHomeId' | 'crewRoomId' | 'foundLifestyle'>;
 
 /**
  * Where and how a runner lives, with the crew accommodation they claimed. With `found` (found

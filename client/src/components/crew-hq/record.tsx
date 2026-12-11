@@ -1,7 +1,8 @@
 import { canManageCrew } from '@shared/permissions';
 import { CUSTOM_LIMITS, CUSTOM_LIVING, nextPeriod, periodName } from '@shared/downtime';
-import { bedsEntered, HQ_LISTINGS, HQ_PLACES, type HqLocation, placeOf } from '@shared/hq';
-import { type CrewAccountView, type CrewHqView, type CrewView, MAX_BANK_AMOUNT, MAX_FUND_DONATION, MAX_GOAL, MAX_RENT_SHARES, MAX_SPLITS, type RentShareMode } from '@shared/schemas';
+import { bedsEntered, HQ_LISTINGS, HQ_PLACES, type HqLocation, placeOf, roomPlace } from '@shared/hq';
+import { type CrewAccountView, type CrewHqView, type CrewRentShareView, type CrewView, MAX_BANK_AMOUNT, MAX_FUND_DONATION, MAX_GOAL, MAX_RENT_SHARES, MAX_ROOM_NAME, MAX_SPLITS, type RentShareMode, type RunnerCard } from '@shared/schemas';
+import { LIVING } from '@shared/downtime';
 import { splitGigPay } from '@shared/pay';
 import { ArrowDown, ArrowUp, TriangleAlert, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
@@ -345,7 +346,7 @@ export function RentCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                         Shares
                         <Help>
                             {bills && !bills.primary
-                                ? `split the rent between members: a percent, a fixed amount, or an even part of what the others leave. what each puts in the rent account counts as theirs, and each month's rent takes their part out of it, so extra carries over and a shortfall shows as owing. each sees their share on their bank page and can point gig pay at it.`
+                                ? `split the rent between members: a percent, a fixed amount, or an even part of what the others leave. what each puts in the rent account counts as theirs, and each month's rent takes their part out of it, so extra carries over and a shortfall shows as owing. each sees their share on their bank page and can point gig pay at it. a share can be a room in the HQ: whoever it's for is offered it, and moving in makes the room where they live (the HQ's place on the living table, no rent of their own). members living elsewhere keep a plain share.`
                                 : `to split the rent between members, the rent has to come out of an account of its own: open one in Manage accounts and make it the rent account, not the primary.`}
                         </Help>
                     </p>
@@ -356,12 +357,13 @@ export function RentCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                             {hq.shares.length ? (
                                 <ul className="space-y-1.5 text-sm">
                                     {hq.shares.map((s) => (
-                                        <li key={s.runner.id}>
+                                        <li key={s.id}>
                                             <span className="flex items-baseline justify-between gap-2">
-                                                <span className="truncate">{s.runner.handle}</span>
+                                                <span className="truncate">{s.room ?? s.runner?.handle}</span>
                                                 <Eb amount={s.due} />
                                             </span>
-                                            <ShareStanding share={s} className="flex text-xs" />
+                                            {s.room && <span className="block text-xs text-muted-foreground">{roomWho(s)}</span>}
+                                            {s.runner && <ShareStanding share={s} className="flex text-xs" />}
                                         </li>
                                     ))}
                                 </ul>
@@ -383,11 +385,11 @@ export function RentCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                                 </p>
                             )}
                             <Button variant="outline" size="sm" className="w-full" onClick={() => setSplitting(true)}>
-                                Split the rent
+                                Split the rent and rooms
                             </Button>
                             <Dialog open={splitting} onOpenChange={setSplitting}>
                                 <DialogContent className="max-w-2xl" aria-describedby={undefined}>
-                                    <DialogTitle>Split the rent</DialogTitle>
+                                    <DialogTitle>Split the rent and rooms</DialogTitle>
                                     {splitting && <RentShares crew={crew} hq={hq} onDone={() => setSplitting(false)} />}
                                 </DialogContent>
                             </Dialog>
@@ -399,6 +401,16 @@ export function RentCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     );
 }
 
+/** The shares someone pays: plain ones, and rooms with a runner (not empty ones) */
+const payers = (hq: CrewHqView) => hq.shares.filter((s): s is CrewRentShareView & { runner: RunnerCard } => !!s.runner);
+
+/** Under a room on the rent card: who lives there, or who it's waiting on */
+function roomWho(s: CrewRentShareView) {
+    if (s.resident) return `${s.runner?.handle} lives here`;
+    if (s.offeredTo) return `offered to ${s.offeredTo.handle}${s.runner ? ', paying it meanwhile' : ''}`;
+    return s.runner ? `${s.runner.handle} pays it, not moved in` : 'empty';
+}
+
 /** "a, b and c" */
 const listed = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? ''));
 
@@ -408,54 +420,111 @@ const MODE_OPTIONS: { value: RentShareMode; label: string }[] = [
     { value: 'rest', label: 'Split the rest' },
 ];
 
+interface ShareRowState {
+    /** A share or room that's there already */
+    id?: string;
+    /** A room's name; null for a plain share */
+    room: string | null;
+    /** Who pays a share, or who a room is for ('' : an empty room) */
+    runnerId: string;
+    mode: RentShareMode;
+    value: string;
+}
+
 /**
- * Founders setting who covers what part of the rent: a row per member, with their part at the
- * rent as it is now worked out as they type, as the server will. Removing someone with money in
- * their share asks first: it becomes unassigned.
+ * Founders setting who covers what part of the rent: a row per share or HQ room, with its part at
+ * the rent as it is now worked out as they type, as the server will. A room is offered to whoever
+ * it's for until they move in, and can be empty. Taking off a share with money in it, or moving
+ * someone out of their room, asks first.
  */
 function RentShares({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDone: () => void }) {
     const members = crew.members.filter((m) => m.status === 'active');
-    const start = hq.shares.map((s) => ({ runnerId: s.runner.id, mode: s.mode, value: s.value == null ? '' : String(s.value) }));
+    const start: ShareRowState[] = hq.shares.map((s) => ({ id: s.id, room: s.room, runnerId: s.room && !s.resident ? (s.offeredTo?.id ?? s.runner?.id ?? '') : (s.runner?.id ?? ''), mode: s.mode, value: s.value == null ? '' : String(s.value) }));
     const [rows, setRows] = useState(start);
     const dirty = JSON.stringify(rows) !== JSON.stringify(start);
     useUnsavedChanges(dirty);
     const rent = hq.rent.due;
+    // What a room gives: the HQ's place on the living table
+    const place = LIVING.find((l) => l.key === roomPlace(hq.living));
     const { dues, over, unassigned } = shareDues(
         rent,
         rows.map((r) => ({ mode: r.mode, value: r.mode === 'rest' || r.value === '' ? null : Number(r.value) })),
     );
-    const valueOk = (r: (typeof rows)[number]) => r.mode === 'rest' || (r.value !== '' && Number.isInteger(Number(r.value)) && Number(r.value) >= 0 && Number(r.value) <= (r.mode === 'percent' ? 100 : MAX_FUND_DONATION));
-    const valid = !over && rows.every((r) => r.runnerId && valueOk(r)) && new Set(rows.map((r) => r.runnerId)).size === rows.length;
-    const balanceOf = (runnerId: string) => hq.shares.find((s) => s.runner.id === runnerId)?.balance ?? 0;
+    const valueOk = (r: ShareRowState) => r.mode === 'rest' || (r.value !== '' && Number.isInteger(Number(r.value)) && Number(r.value) >= 0 && Number(r.value) <= (r.mode === 'percent' ? 100 : MAX_FUND_DONATION));
+    const who = rows.flatMap((r) => (r.runnerId ? [r.runnerId] : []));
+    const names = rows.flatMap((r) => (r.room !== null ? [r.room.trim().toLowerCase()] : []));
+    const valid =
+        !over &&
+        rows.every((r) => (r.room === null ? !!r.runnerId : !!r.room.trim()) && valueOk(r)) &&
+        new Set(who).size === who.length &&
+        new Set(names).size === names.length &&
+        (!rows.some((r) => r.room !== null) || !!place);
+    const was = (r: ShareRowState) => hq.shares.find((s) => s.id === r.id);
+    const balanceOf = (runnerId: string) => payers(hq).find((s) => s.runner.id === runnerId)?.balance ?? 0;
     // Shares taken off with money in them (or owing): that becomes the unassigned money's
-    const dropped = hq.shares.filter((s) => s.balance !== 0 && !rows.some((r) => r.runnerId === s.runner.id));
-    const set = (n: number, change: Partial<(typeof rows)[number]>) => setRows(rows.map((r, i) => (i === n ? { ...r, ...change } : r)));
+    const dropped = payers(hq).filter((s) => s.balance !== 0 && !rows.some((r) => r.runnerId === s.runner.id));
+    // Those living in a room that goes, turns into a plain share, or is for someone else now
+    const movingOut = hq.shares.filter((s) => s.resident && s.runner && !rows.some((r) => r.id === s.id && r.room !== null && r.runnerId === s.runner!.id)).map((s) => s.runner!.handle);
+    const set = (n: number, change: Partial<ShareRowState>) => setRows(rows.map((r, i) => (i === n ? { ...r, ...change } : r)));
     const unused = members.filter((m) => !rows.some((r) => r.runnerId === m.id));
+    const roomName = () => {
+        for (let n = rows.filter((r) => r.room !== null).length + 1; ; n++) if (!names.includes(`room ${n}`)) return `Room ${n}`;
+    };
     const save = useAction(
-        () => api(`/api/crews/${crew.id}/hq/rent-shares`, 'PUT', { shares: rows.map((r) => ({ runnerId: r.runnerId, mode: r.mode, value: r.mode === 'rest' ? null : Number(r.value) })) }),
+        () =>
+            api(`/api/crews/${crew.id}/hq/rent-shares`, 'PUT', {
+                shares: rows.map((r) => ({ id: r.id, room: r.room === null ? null : r.room.trim(), runnerId: r.runnerId || null, mode: r.mode, value: r.mode === 'rest' ? null : Number(r.value) })),
+            }),
         rows.length ? 'rent split.' : 'rent shares taken off.',
         onDone,
     );
+    /** What happens to a room's runner, under its row */
+    const roomState = (r: ShareRowState) => {
+        const before = was(r);
+        if (!r.runnerId) return 'empty: its part comes out of the unassigned money';
+        const handle = members.find((m) => m.id === r.runnerId)?.handle ?? 'them';
+        if (before?.resident && before.runner?.id === r.runnerId) return `${handle} lives here`;
+        return `offered to ${handle} until they move in${before?.runner?.id === r.runnerId ? ', paying it meanwhile' : ''}`;
+    };
+    const warnings = [
+        ...(dropped.length ? [`${listed(dropped.map((s) => (s.balance > 0 ? `${s.runner.handle}'s ${eb(s.balance)}` : `what ${s.runner.handle} owes (${eb(-s.balance)})`)))} ${dropped.length > 1 ? 'move' : 'moves'} to the unassigned money.`] : []),
+        ...(movingOut.length ? [`${listed(movingOut)} ${movingOut.length > 1 ? 'move' : 'moves'} out of the HQ: where they live is unset, and they're told.`] : []),
+    ];
     return (
         <form className="mt-5 space-y-4" onSubmit={(e) => e.preventDefault()}>
             <p className="text-sm text-muted-foreground">
                 the rent is <Eb amount={rent} /> a month. fixed amounts come first, then percents of the rent, then what's left is split evenly between "split the rest" shares.
+                {place ? ` a room gives ${place.label}: ${place.dtMonth} DT a month, ${place.dtGig} a gig, humanity ${place.humanity >= 0 ? '+' : ''}${place.humanity}.` : ''}
             </p>
             {rows.length ? (
-                <ul className="space-y-3">
+                <ul className="space-y-4">
                     {rows.map((r, n) => {
-                        const balance = balanceOf(r.runnerId);
+                        const balance = r.runnerId ? balanceOf(r.runnerId) : 0;
+                        const room = r.room !== null;
                         return (
                             <li key={n} className="space-y-1">
+                                <div className="flex items-center gap-2">
+                                    {room ? (
+                                        <Input className="min-w-0 flex-1" value={r.room ?? ''} onChange={(e) => set(n, { room: e.target.value })} maxLength={MAX_ROOM_NAME} aria-label="Room name" placeholder="Room name" />
+                                    ) : (
+                                        <span className={cn(overlineClass, 'flex-1')}>Share</span>
+                                    )}
+                                    <Button type="button" variant="outline" size="sm" disabled={!room && !place} onClick={() => set(n, room ? { room: null } : { room: roomName() })}>
+                                        {room ? 'Make it a share' : 'Make it a room'}
+                                    </Button>
+                                </div>
                                 {/* One row on wider screens; on phones who and the remove on top, how and how much under */}
                                 <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_11rem_9rem_auto]">
                                     <Select
                                         className="order-1 col-span-2 sm:col-span-1"
-                                        aria-label="Member"
+                                        aria-label={room ? 'Who it is for' : 'Member'}
                                         placeholder="Who"
                                         value={r.runnerId}
                                         onChange={(runnerId) => set(n, { runnerId })}
-                                        options={members.filter((m) => m.id === r.runnerId || !rows.some((o) => o.runnerId === m.id)).map((m) => ({ value: m.id, label: m.handle, handle: m.slug }))}
+                                        options={[
+                                            ...(room ? [{ value: '', label: 'Empty' }] : []),
+                                            ...members.filter((m) => m.id === r.runnerId || !rows.some((o) => o.runnerId === m.id)).map((m) => ({ value: m.id, label: m.handle, handle: m.slug })),
+                                        ]}
                                     />
                                     <Select className={cn('order-3 sm:order-2', r.mode === 'rest' && 'col-span-2 sm:col-span-1')} aria-label="How" value={r.mode} onChange={(mode) => set(n, { mode: mode as RentShareMode })} options={MODE_OPTIONS} />
                                     {r.mode === 'rest' ? (
@@ -479,8 +548,9 @@ function RentShares({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
                                 </div>
                                 <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                                     <span>
-                                        pays <Eb amount={dues[n] ?? 0} /> a month
+                                        {room && !r.runnerId ? 'its part' : 'pays'} <Eb amount={dues[n] ?? 0} /> a month
                                     </span>
+                                    {room && <span>{roomState(r)}</span>}
                                     {balance !== 0 && <ShareStanding share={{ balance, due: dues[n] ?? 0 }} />}
                                 </p>
                             </li>
@@ -491,29 +561,21 @@ function RentShares({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
                 <Say>no shares: the rent comes out of the rent account as one.</Say>
             )}
             {over && <FieldError>The fixed and percent parts come to more than the {eb(rent)} rent.</FieldError>}
+            {!place && <p className="text-xs text-muted-foreground">rooms give the HQ's place on the living table: give the HQ one (or a listed property) under its details to make rooms.</p>}
             {!over && rows.length > 0 && unassigned > 0 && (
                 <p className="text-xs text-muted-foreground">
                     <Eb amount={unassigned} /> of the rent is no one's part: it comes out of the unassigned money. add a "split the rest" share to cover it.
                 </p>
             )}
             <div className="flex flex-wrap justify-end gap-2">
-                <Button
-                    type="button"
-                    variant="outline"
-                    disabled={!unused.length || rows.length >= MAX_RENT_SHARES}
-                    onClick={() => setRows([...rows, { runnerId: unused[0]?.id ?? '', mode: 'rest', value: '' }])}
-                >
-                    Add a member
+                <Button type="button" variant="outline" disabled={!unused.length || rows.length >= MAX_RENT_SHARES} onClick={() => setRows([...rows, { room: null, runnerId: unused[0]?.id ?? '', mode: 'rest', value: '' }])}>
+                    Add a share
                 </Button>
-                {dropped.length ? (
-                    <ConfirmButton
-                        variant="default"
-                        label="Save"
-                        disabled={!valid || !dirty || save.isPending}
-                        title="Take off shares with money in them?"
-                        description={`${listed(dropped.map((s) => (s.balance > 0 ? `${s.runner.handle}'s ${eb(s.balance)}` : `what ${s.runner.handle} owes (${eb(-s.balance)})`)))} ${dropped.length > 1 ? 'move' : 'moves'} to the unassigned money.`}
-                        onConfirm={() => save.mutate()}
-                    />
+                <Button type="button" variant="outline" disabled={!place || rows.length >= MAX_RENT_SHARES} onClick={() => setRows([...rows, { room: roomName(), runnerId: '', mode: 'rest', value: '' }])}>
+                    Add a room
+                </Button>
+                {warnings.length ? (
+                    <ConfirmButton variant="default" label="Save" disabled={!valid || !dirty || save.isPending} title="Save the rent split?" description={warnings.join(' ')} onConfirm={() => save.mutate()} />
                 ) : (
                     <Button type="button" disabled={!valid || !dirty || save.isPending} onClick={() => save.mutate()}>
                         Save
@@ -532,7 +594,7 @@ export function CrewAccounts({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const me = useUser();
     const founder = canManageCrew(me, crew);
     // Your own runners' shares of the rent, shown on the rent account's card (each runner's bank tab has its own)
-    const mine = hq.shares.filter((s) => s.runner.ownerId === me.id);
+    const mine = payers(hq).filter((s) => s.runner.ownerId === me.id);
     return (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
             {!founder && !hq.accounts.length && <Say className="col-span-2 lg:col-span-1">the founders haven't shown you any of the crew's accounts.</Say>}
@@ -996,7 +1058,7 @@ function MoveBetween({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const from = hq.accounts.find((a) => a.id === fromId) ?? hq.accounts.find((a) => a.balance > 0) ?? hq.accounts[0];
     const targets = hq.accounts.filter((a) => a.id !== from.id);
     const to = targets.find((a) => a.id === toId) ?? targets[0];
-    const shares = from.bills && !from.primary ? hq.shares : [];
+    const shares = from.bills && !from.primary ? payers(hq) : [];
     const share = shares.find((s) => s.runner.id === shareId);
     const room = shares.length ? Math.max(0, share ? share.balance : hq.unassigned) : from.balance;
     const n = Number(amount);
@@ -1072,7 +1134,7 @@ function Withdraw({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const [shareId, setShareId] = useState('');
     const from = accounts.find((a) => a.id === fromId) ?? accounts.find((a) => a.balance > 0) ?? accounts[0];
     // The rent account with shares: out of someone's share, or the money that's no one's
-    const shares = founder && from?.bills && !from.primary ? hq.shares : [];
+    const shares = founder && from?.bills && !from.primary ? payers(hq) : [];
     const share = shares.find((s) => s.runner.id === shareId);
     const toRunner = crew.members.find((m) => m.id === to);
     const n = Number(amount);
