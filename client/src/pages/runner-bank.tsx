@@ -255,6 +255,7 @@ function History({ bank, picked, onPick, className }: { bank: RunnerBankView; pi
         <Card className={cn('space-y-4', className)}>
             <CardTitle
                 className="mb-0"
+                help={`every payment in and out of ${bank.runner.handle}'s accounts, newest first. pick an account on the left to see only its history; search the references, or filter by account, who or what, and dates.`}
                 actions={
                     narrowed && (
                         <Button type="button" size="sm" variant="ghost" onClick={clear}>

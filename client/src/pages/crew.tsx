@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 import { CrewInventory } from '@/components/crew-inventory';
 import { Homes, Vehicles } from '@/components/crew-hq/homes-vehicles';
 import { hqUrl, IMPROVEMENT_TABS, ImprovementTab, Improvements } from '@/components/crew-hq/improvements';
-import { CrewAccounts, CrewHistory, CrewMoneyCard, eb, HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
+import { CrewAccounts, CrewHistory, CrewManageCard, CrewMoneyCard, eb, HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
 import { NetList } from '@/components/net/net-list';
 import { PageFrame, PageHeader, PageNav } from '@/components/page-nav';
 import { HqCard } from '@/components/crew-hq/hq-ip';
@@ -137,6 +137,7 @@ export function Crew() {
                     <CrewHistory crew={crew} hq={hq} className="order-3 lg:order-2" />
                     <div className="order-2 space-y-5 lg:order-3">
                         <CrewMoneyCard crew={crew} hq={hq} />
+                        <CrewManageCard crew={crew} hq={hq} />
                         <RentCard crew={crew} hq={hq} />
                     </div>
                 </div>
