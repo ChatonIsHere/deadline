@@ -801,14 +801,14 @@ function OfferPlanForm({ bank, onDone }: { bank: RunnerBankView; onDone: () => v
                     <input type="checkbox" checked={interestNow} disabled={!(Number(form.interest) > 0)} onChange={(e) => set({ interestNow: e.target.checked })} className="accent-primary" />
                     Interest from the start
                 </label>
-                <Help>a week's interest is owed as soon as it starts (when they accept, or on delivery), as well as each week after.</Help>
+                <Help end>a week's interest is owed as soon as it starts (when they accept, or on delivery), as well as each week after.</Help>
             </div>
             <div className="flex items-center gap-2">
                 <label className="flex cursor-pointer items-center gap-2 text-sm">
                     <input type="checkbox" checked={form.onDelivery} onChange={(e) => set({ onDelivery: e.target.checked })} className="accent-primary" />
                     Starts on delivery
                 </label>
-                <Help>for work still to be done: nothing is due, and no interest added, until you mark it delivered. until then either of you can call it off.</Help>
+                <Help end>for work still to be done: nothing is due, and no interest added, until you mark it delivered. until then either of you can call it off.</Help>
             </div>
             {!depositOk && <FieldError>the deposit has to be less than the price.</FieldError>}
             {priceOk && depositOk && (

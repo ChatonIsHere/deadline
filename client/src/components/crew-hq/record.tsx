@@ -344,7 +344,7 @@ export function RentCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                 <div className="space-y-2 border-t border-border pt-3">
                     <p className={cn(overlineClass, 'flex items-center justify-between gap-2')}>
                         Shares
-                        <Help>
+                        <Help end>
                             {bills && !bills.primary
                                 ? `split the rent between members: a percent, a fixed amount, or an even part of what the others leave. what each puts in the rent account counts as theirs, and each month's rent takes their part out of it, so extra carries over and a shortfall shows as owing. each sees their share on their bank page and can point gig pay at it. a share can be a room in the HQ: whoever it's for is offered it, and moving in makes the room where they live (the HQ's place on the living table, no rent of their own). members living elsewhere keep a plain share.`
                                 : `to split the rent between members, the rent has to come out of an account of its own: open one in Manage accounts and make it the rent account, not the primary.`}
@@ -647,7 +647,7 @@ function IncomeSplitCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
         <Card className="col-span-2 space-y-2 p-4 lg:col-span-1">
             <p className="flex items-baseline justify-between gap-2 text-xs">
                 <span className="text-accent">Income split</span>
-                <Help>{`how money coming in to ${crew.name} as a whole is divided between its accounts: gig pay members split to the crew, contributions from bank pages, money sent to the crew, money put in without picking an account, and wills. accounts in "fill first" get it up to their goals, in order (the rent account's goal is the rent); then the splits take their percent of what's left, and the primary gets the rest. into the rent account, it counts toward the rent share of whoever's money it is.`}</Help>
+                <Help end>{`how money coming in to ${crew.name} as a whole is divided between its accounts: gig pay members split to the crew, contributions from bank pages, money sent to the crew, money put in without picking an account, and wills. accounts in "fill first" get it up to their goals, in order (the rent account's goal is the rent); then the splits take their percent of what's left, and the primary gets the rest. into the rent account, it counts toward the rent share of whoever's money it is.`}</Help>
             </p>
             {first.length || splits.length ? (
                 <ul className="space-y-1 text-xs">
@@ -926,7 +926,7 @@ export function CrewMoneyCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) 
     return (
         <Card className="p-4">
             <Tabs value={shown} onValueChange={setTab}>
-                <div className="mb-4 flex items-center gap-2">
+                <div className="mb-4 flex items-start gap-2">
                     <TabsList className="min-w-0 flex-1 gap-2">
                         {tabs.map((t) => (
                             <TabsTrigger key={t} value={t} className="min-w-0 flex-auto px-0 text-xs tracking-tight">
@@ -934,7 +934,7 @@ export function CrewMoneyCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) 
                             </TabsTrigger>
                         ))}
                     </TabsList>
-                    <Help>{CREW_MONEY_HELP[shown]}</Help>
+                    <Help end>{CREW_MONEY_HELP[shown]}</Help>
                 </div>
                 {/* As tall as the tallest, so switching moves nothing under it */}
                 <SteadyPanels>

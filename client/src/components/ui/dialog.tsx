@@ -44,7 +44,7 @@ export function DialogTitle({ className, help, ...props }: ComponentProps<typeof
     return (
         <div className="mb-2 flex items-center gap-2">
             {title}
-            <Help>{help}</Help>
+            <Help end>{help}</Help>
         </div>
     );
 }

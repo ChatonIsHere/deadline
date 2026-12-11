@@ -210,7 +210,7 @@ function Extras({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Crew
                         <span>
                             <span className="font-display text-primary"><Eb amount={SERVER_ROOM_BUDGET} /></span> for the HQ's NET Architecture
                         </span>
-                        <Help>to build it and its security with Home Security 2045 (CP:R p.217). nothing bought can be resold, and leftovers are lost.</Help>
+                        <Help end>to build it and its security with Home Security 2045 (CP:R p.217). nothing bought can be resold, and leftovers are lost.</Help>
                     </p>
                     <ServerRoomNet crew={crew} budget={SERVER_ROOM_BUDGET} />
                 </div>

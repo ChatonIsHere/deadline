@@ -174,7 +174,7 @@ function SpendDialog({ open, onOpenChange, url, balance, activities, editUrl }: 
                             <section className="mt-5 space-y-2 border-t border-border pt-4">
                                 <div className="flex items-center gap-2">
                                     <h3 className={headingClass}>Or an activity</h3>
-                                    <Help>{`pick one to see it in full: its DT, with the note filled in. ${canRoll ? 'Quinn rolls its dice from the log once it is spent.' : 'roll anything it says to roll yourself.'}`}</Help>
+                                    <Help end>{`pick one to see it in full: its DT, with the note filled in. ${canRoll ? 'Quinn rolls its dice from the log once it is spent.' : 'roll anything it says to roll yourself.'}`}</Help>
                                 </div>
                                 <Activities activities={activities} balance={balance} onPick={setPicked} />
                             </section>

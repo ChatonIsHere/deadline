@@ -26,8 +26,9 @@ export function CardTitle({ className, help, private: secret, actions, ...props 
         <div className="mb-3 flex flex-wrap items-center gap-2">
             {title}
             {secret && <PrivateMark />}
-            {help && <Help>{help}</Help>}
+            {/* Actions, then the "?" at the far right, where every card has it */}
             {actions && <div className="ml-auto flex gap-2">{actions}</div>}
+            {help && <Help end>{help}</Help>}
         </div>
     );
 }

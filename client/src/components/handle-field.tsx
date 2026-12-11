@@ -85,7 +85,7 @@ export function HandleDisplay({ runner, kind = 'runners' }: { runner: Pick<Runne
     return (
         <div>
             <p className="mb-1 flex items-center gap-2 font-display text-xs tracking-widest text-muted-foreground uppercase">
-                Handle <Help>{me.isAdmin ? `their link and @name. players can't change it once it's set; admins can, and the old link keeps finding them.` : `their link and @name. it was set once and can't be changed.`}</Help>
+                Handle <Help end>{me.isAdmin ? `their link and @name. players can't change it once it's set; admins can, and the old link keeps finding them.` : `their link and @name. it was set once and can't be changed.`}</Help>
             </p>
             <div className="flex items-center justify-between gap-2">
                 <p className="truncate text-sm text-muted-foreground">@{runner.slug}</p>

@@ -130,7 +130,7 @@ export function Label({ className, help, ...props }: ComponentProps<'label'> & {
     return (
         <div className="mb-1 flex items-center gap-2">
             {label}
-            <Help>{help}</Help>
+            <Help end>{help}</Help>
         </div>
     );
 }

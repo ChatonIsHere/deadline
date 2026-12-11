@@ -146,7 +146,7 @@ export function RunnerBankPage() {
                                 </span>
                                 <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                                     <span className="truncate">Rent share</span>
-                                    <Help>{`${bank.runner.handle}'s part of ${s.crew}'s HQ rent is ${eb(s.due)} a month. the money sits in the crew's rent account but counts as theirs: each month's rent takes their part out, so extra carries into next month and a shortfall shows as owing. it only takes money in: transfer into it from your own accounts, or point gig pay at it.`}</Help>
+                                    <Help end>{`${bank.runner.handle}'s part of ${s.crew}'s HQ rent is ${eb(s.due)} a month. the money sits in the crew's rent account but counts as theirs: each month's rent takes their part out, so extra carries into next month and a shortfall shows as owing. it only takes money in: transfer into it from your own accounts, or point gig pay at it.`}</Help>
                                 </span>
                                 <Money roll amount={Math.max(0, s.balance)} className="text-xl" />
                                 {s.balance >= 0 && s.due > 0 && <Goal balance={s.balance} goal={s.due} className="mt-1" />}
@@ -622,18 +622,15 @@ function MoneyDialog({ bank, accounts, runner, transfer, send, tab, onTab }: { b
     return (
         <Dialog open={!!tab} onOpenChange={(o) => !o && onTab(null)}>
             <DialogContent className="max-w-2xl" aria-describedby={undefined}>
-                <DialogTitle>Money</DialogTitle>
+                <DialogTitle help={MONEY_HELP[tab ?? tabs[0].key]}>Money</DialogTitle>
                 <Tabs value={tab ?? tabs[0].key} onValueChange={(t) => onTab(t as MoneyTab)} className="mt-4">
-                    <div className="mb-4 flex items-center gap-2">
-                        <TabsList className="min-w-0 flex-1 gap-2">
-                            {tabs.map((t) => (
-                                <TabsTrigger key={t.key} value={t.key} className="min-w-0 flex-auto px-0 text-xs tracking-tight">
-                                    {t.label}
-                                </TabsTrigger>
-                            ))}
-                        </TabsList>
-                        <Help>{MONEY_HELP[tab ?? tabs[0].key]}</Help>
-                    </div>
+                    <TabsList className="mb-5 gap-2">
+                        {tabs.map((t) => (
+                            <TabsTrigger key={t.key} value={t.key} className="min-w-0 flex-auto px-0 text-xs tracking-tight">
+                                {t.label}
+                            </TabsTrigger>
+                        ))}
+                    </TabsList>
                     {transfer && (
                         <TabsContent value="transfer">
                             <Transfer bank={bank} accounts={accounts} onDone={done} />
@@ -815,12 +812,14 @@ function Transfer({ bank, accounts, quick, more, onDone }: { bank: RunnerBankVie
     const crewOf = target?.crewId ? bank.crews.find((c) => c.crewId === target.crewId) : undefined;
     const ask = !!crewOf && !crewOf.founder;
     const [asking, setAsking] = useState(false);
+    // The quick card and the window are on the page at once
+    const at = quick ? 'move' : 'money-move';
     const where = !target ? '' : target.value.startsWith('contribute:') ? `${crewOf?.name}'s income split divides it between its accounts` : target.value.startsWith('share:') ? `it goes into your share of ${crewOf?.name}'s rent, which only takes money in` : `it goes into ${target.label}`;
     return (
         // As tall as the tallest tab: the fields spread out to fill it, the button at the bottom
         <div className="flex h-full flex-col gap-3">
             <form
-                className="flex flex-1 flex-col justify-between gap-2"
+                className={cn('flex flex-1 flex-col justify-between', quick ? 'gap-2' : 'gap-4')}
                 onSubmit={(e) => {
                     e.preventDefault();
                     if (!valid) return;
@@ -837,19 +836,34 @@ function Transfer({ bank, accounts, quick, more, onDone }: { bank: RunnerBankVie
                     description={`From ${source.label}: ${where}. Only ${crewOf?.name}'s founders can move it back out.`}
                     onConfirm={() => save.mutate()}
                 />
-                <div>
-                    <Label htmlFor="move-from">From</Label>
-                    <Select id="move-from" value={source.value} onChange={setFrom} options={ends} />
+                {/* In the window: from and to side by side, then the amount and the reference */}
+                <div className={cn('grid gap-2', !quick && 'gap-4 sm:grid-cols-2')}>
+                    <div>
+                        <Label htmlFor={`${at}-from`}>From</Label>
+                        <Select id={`${at}-from`} value={source.value} onChange={setFrom} options={ends} />
+                    </div>
+                    <div>
+                        <Label htmlFor={`${at}-to`}>To</Label>
+                        <Select id={`${at}-to`} value={target ? target.value : ''} onChange={setTo} options={targets} placeholder="Pick one" />
+                    </div>
                 </div>
-                <div>
-                    <Label htmlFor="move-to">To</Label>
-                    <Select id="move-to" value={target ? target.value : ''} onChange={setTo} options={targets} placeholder="Pick one" />
-                </div>
-                <Input type="number" min={1} max={source.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Transfer: amount" />
-                {!quick && <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Reference" aria-label="Transfer: reference (optional)" />}
+                {quick ? (
+                    <Input type="number" min={1} max={source.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Transfer: amount" />
+                ) : (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <Label htmlFor={`${at}-amount`}>Amount</Label>
+                            <Input id={`${at}-amount`} type="number" min={1} max={source.balance} value={amount} onChange={(e) => setAmount(e.target.value)} after="eb" />
+                        </div>
+                        <div>
+                            <Label htmlFor={`${at}-note`}>Reference</Label>
+                            <Input id={`${at}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Optional" />
+                        </div>
+                    </div>
+                )}
                 {short && (member ? <p className="text-xs text-destructive">you can take <Eb amount={source.balance} /> more out of {source.label} this week.</p> : <p className="text-xs text-destructive">{source.label} only has <Eb amount={source.balance} />.</p>)}
-                {/* Shortcuts (or More, on the card) beside Transfer, half each */}
-                <div className="flex justify-end gap-2">
+                {/* Shortcuts (or More, on the card) beside Transfer, half each, set apart from the fields */}
+                <div className={cn('flex justify-end gap-2', quick && 'mt-2')}>
                     {quick ? more : shortcuts.length > 0 && own.length > 0 && <MoreMenu items={shortcuts} label="Shortcuts" size="default" className="flex-auto px-3 [&_svg]:shrink-0" />}
                     <Button type="submit" disabled={!valid || save.isPending} className={quick || (shortcuts.length > 0 && own.length > 0) ? 'flex-auto px-3' : undefined}>
                         Transfer
@@ -907,7 +921,7 @@ function Send({ bank, accounts, onDone }: { bank: RunnerBankView; accounts: Bank
         // As tall as the tallest tab: the fields spread out to fill it, the button at the bottom
         <div className="flex h-full flex-col gap-3">
             <form
-                className="flex flex-1 flex-col justify-between gap-2"
+                className="flex flex-1 flex-col justify-between gap-4"
                 onSubmit={(e) => {
                     e.preventDefault();
                     if (!valid) return;
@@ -924,18 +938,28 @@ function Send({ bank, accounts, onDone }: { bank: RunnerBankView; accounts: Bank
                     description={`From ${from.name}, for "${note.trim()}". ${who?.kind === 'crew' ? `Only ${who.label}'s founders` : `Only ${who?.label}`} can send it back.`}
                     onConfirm={() => save.mutate()}
                 />
-                <div>
-                    <Label htmlFor="send-to">To</Label>
-                    <TagInput id="send-to" options={options} value={to} onChange={setTo} single placeholder="Runner, fixer or crew" />
-                </div>
-                {accounts.length > 1 && (
-                    <div>
-                        <Label htmlFor="send-from">From</Label>
-                        <Select id="send-from" value={from.id} onChange={setPicked} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <div className={cn(accounts.length < 2 && 'sm:col-span-2')}>
+                        <Label htmlFor="money-send-to">To</Label>
+                        <TagInput id="money-send-to" options={options} value={to} onChange={setTo} single placeholder="Runner, fixer or crew" />
                     </div>
-                )}
-                <Input type="number" min={1} max={from.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="eb" aria-label="Send: amount" />
-                <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Payment reference" aria-label="Send: payment reference" />
+                    {accounts.length > 1 && (
+                        <div>
+                            <Label htmlFor="money-send-from">From</Label>
+                            <Select id="money-send-from" value={from.id} onChange={setPicked} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
+                        </div>
+                    )}
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <Label htmlFor="money-send-amount">Amount</Label>
+                        <Input id="money-send-amount" type="number" min={1} max={from.balance} value={amount} onChange={(e) => setAmount(e.target.value)} after="eb" />
+                    </div>
+                    <div>
+                        <Label htmlFor="money-send-note">Payment reference</Label>
+                        <Input id="money-send-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="What it's for" />
+                    </div>
+                </div>
                 {short && <p className="text-xs text-destructive">{from.name} only has <Eb amount={from.balance} />.</p>}
                 <div className="flex justify-end">
                     <Button type="submit" disabled={!valid || save.isPending}>
@@ -981,6 +1005,9 @@ interface Line {
     per: number;
 }
 
+/** An order's or sale's line: what, how many, each one's price and taking it off; on phones the name has a row of its own */
+const lineGrid = 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-2 gap-y-1 sm:grid-cols-[minmax(0,1fr)_6.5rem_8.5rem_auto]';
+
 /**
  * The things in an order or a sale: a search of the books (or anything typed) adds a line, with
  * the book's price filled in, and each line's count and price can change.
@@ -1021,14 +1048,20 @@ function Lines({ id, lines, onChange, suggestions }: { id: string; lines: Line[]
             </div>
             {lines.length > 0 && (
                 <ul className="space-y-1.5">
+                    <li aria-hidden className={cn(lineGrid, 'text-2xs tracking-wider text-muted-foreground uppercase max-sm:hidden')}>
+                        <span />
+                        <span>How many</span>
+                        <span>Eb each</span>
+                        <span className="w-8" />
+                    </li>
                     {lines.map((l) => (
-                        <li key={l.key} className="grid grid-cols-[minmax(0,1fr)_6.5rem_8.5rem_auto] items-center gap-2">
-                            <span className="truncate text-sm" title={l.name}>
+                        <li key={l.key} className={cn(lineGrid, 'items-center')}>
+                            <span className="col-span-3 truncate text-sm sm:col-span-1" title={l.name}>
                                 {l.name}
                                 {l.per > 1 && <span className="text-xs text-muted-foreground"> · price per {l.per}</span>}
                             </span>
                             <Input type="number" min={1} value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} aria-label={`${l.name}: how many`} />
-                            <Input type="number" min={0} value={l.each} onChange={(e) => set(l.key, { each: e.target.value })} placeholder="eb each" aria-label={`${l.name}: eb each`} />
+                            <Input type="number" min={0} value={l.each} onChange={(e) => set(l.key, { each: e.target.value })} after="eb" aria-label={`${l.name}: eb each`} />
                             <Button type="button" variant="ghost" size="sm" onClick={() => onChange(lines.filter((x) => x.key !== l.key))} aria-label={`Take ${l.name} off`}>
                                 <X />
                             </Button>
@@ -1084,26 +1117,30 @@ function Spend({ bank, accounts, runner, onDone }: { bank: RunnerBankView; accou
     const valid = lines.length > 0 && Number.isFinite(total) && total > 0 && total <= MAX_BANK_AMOUNT && !short;
     return (
         <form
-            className="space-y-3"
+            className="space-y-4"
             onSubmit={(e) => {
                 e.preventDefault();
                 if (valid) save.mutate();
             }}
         >
-            <AccountPick id="spend-from" label="From" accounts={accounts} value={account.id} onChange={setPicked} />
+            {(accounts.length > 1 || deal) && (
+                <div className="grid items-end gap-4 sm:grid-cols-2">
+                    {accounts.length > 1 ? <AccountPick id="spend-from" label="From" accounts={accounts} value={account.id} onChange={setPicked} /> : <div className="max-sm:hidden" />}
+                    {deal && (
+                        <div className="flex h-9 items-center gap-2">
+                            <label className="flex cursor-pointer items-center gap-2 text-sm">
+                                <input type="checkbox" checked={discount} onChange={(e) => setDiscount(e.target.checked)} className="accent-primary" />
+                                Fixer discount, {deal}% off
+                            </label>
+                            <Help end>{`${runner.handle}'s Operator deal: buying for ${deal}% less than market price (10% from Rank 1, 20% from Rank 9). it comes off the order's total.`}</Help>
+                        </div>
+                    )}
+                </div>
+            )}
             <div>
                 <Label htmlFor="spend-on">What's in the order</Label>
                 <Lines id="spend-on" lines={lines} onChange={setLines} suggestions={suggestions} />
             </div>
-            {deal && (
-                <div className="flex items-center gap-2">
-                    <label className="flex cursor-pointer items-center gap-2 text-sm">
-                        <input type="checkbox" checked={discount} onChange={(e) => setDiscount(e.target.checked)} className="accent-primary" />
-                        Fixer discount, {deal}% off
-                    </label>
-                    <Help>{`${runner.handle}'s Operator deal: buying for ${deal}% less than market price (10% from Rank 1, 20% from Rank 9). it comes off the order's total.`}</Help>
-                </div>
-            )}
             <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
                 {lines.length > 0 && (
                     <span className="mr-auto text-sm">
@@ -1161,13 +1198,13 @@ function AddMoney({ bank, accounts, runner, onDone }: { bank: RunnerBankView; ac
     const valid = Number.isInteger(total) && total > 0 && total <= MAX_BANK_AMOUNT && !!text && (!selling || lines.length > 0);
     return (
         <form
-            className="space-y-3"
+            className="space-y-4"
             onSubmit={(e) => {
                 e.preventDefault();
                 if (valid) save.mutate();
             }}
         >
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                     <Label htmlFor="add-type">What it is</Label>
                     <Select id="add-type" value={type} onChange={(t) => setType(t as IncomeType)} options={Object.entries(INCOME_TYPES).map(([value, label]) => ({ value, label }))} />
@@ -1188,15 +1225,15 @@ function AddMoney({ bank, accounts, runner, onDone }: { bank: RunnerBankView; ac
                                 <input type="checkbox" checked={bonus} onChange={(e) => setBonus(e.target.checked)} className="accent-primary" />
                                 Fixer deal, {deal}% more
                             </label>
-                            <Help>{`${runner.handle}'s Operator deal: selling for ${deal}% more than market price (10% from Rank 1, 20% from Rank 9). it goes on top of the total.`}</Help>
+                            <Help end>{`${runner.handle}'s Operator deal: selling for ${deal}% more than market price (10% from Rank 1, 20% from Rank 9). it goes on top of the total.`}</Help>
                         </div>
                     )}
                 </>
             ) : (
-                <div className="grid grid-cols-[8rem_1fr] gap-3">
+                <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <Label htmlFor="add-amount">Amount (eb)</Label>
-                        <Input id="add-amount" type="number" min={1} max={MAX_BANK_AMOUNT} value={amount} onChange={(e) => setAmount(e.target.value)} />
+                        <Label htmlFor="add-amount">Amount</Label>
+                        <Input id="add-amount" type="number" min={1} max={MAX_BANK_AMOUNT} value={amount} onChange={(e) => setAmount(e.target.value)} after="eb" />
                     </div>
                     <div>
                         <Label htmlFor="add-note">What for</Label>

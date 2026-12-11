@@ -112,7 +112,7 @@ export function Toggle({ title, hint, on, onChange, locked }: { title: string; h
                 <label htmlFor={locked ? undefined : id} className={cn('min-w-0', !locked && 'cursor-pointer')}>
                     {title}
                 </label>
-                <Help label={`About ${title}`}>{hint}</Help>
+                <Help end label={`About ${title}`}>{hint}</Help>
             </span>
             {locked ? (
                 <span className="flex h-6 shrink-0 items-center gap-1 text-xs text-muted-foreground uppercase" title="Always on">

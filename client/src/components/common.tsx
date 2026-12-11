@@ -281,21 +281,28 @@ function useTyped(text: string): number {
 
 const prefersStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** A cyan "?" that opens a short explanation from the board's AI, typed out like the rest. */
-export function Help({ children, label = 'What is this?' }: { children: string; label?: string }) {
+/**
+ * A cyan "?" that opens a short explanation from the board's AI, typed out like the rest. Where it
+ * explains a whole card, window or section it sits at the far right of its row, lined up with the
+ * others (`end`: it opens leftwards from there); one for a figure or an option sits beside it.
+ */
+export function Help({ children, label = 'What is this?', end = false }: { children: string; label?: string; end?: boolean }) {
     return (
         <Popover.Root>
             <Popover.Trigger asChild>
                 <button
                     type="button"
                     aria-label={label}
-                    className="cut inline-grid size-5 shrink-0 cursor-pointer place-items-center bg-accent font-display text-xs leading-none font-bold text-accent-foreground outline-none [--cut:5px] hover:bg-accent/80 focus-visible:shadow-[inset_0_0_0_2px_var(--color-background)]"
+                    className={cn(
+                        'cut inline-grid size-5 shrink-0 cursor-pointer place-items-center bg-accent font-display text-xs leading-none font-bold text-accent-foreground outline-none [--cut:5px] hover:bg-accent/80 focus-visible:shadow-[inset_0_0_0_2px_var(--color-background)]',
+                        end && 'ml-auto',
+                    )}
                 >
                     ?
                 </button>
             </Popover.Trigger>
             <Popover.Portal>
-                <Popover.Content side="bottom" align="start" sideOffset={6} collisionPadding={16} className="z-50 w-72 max-w-[calc(100vw-2rem)]">
+                <Popover.Content side="bottom" align={end ? 'end' : 'start'} sideOffset={6} collisionPadding={16} className="z-50 w-72 max-w-[calc(100vw-2rem)]">
                     <div className="cut-frame p-3 text-xs [--cut:8px] [--frame:var(--color-accent)]">
                         <Say>{children}</Say>
                     </div>

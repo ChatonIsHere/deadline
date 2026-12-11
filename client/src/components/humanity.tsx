@@ -130,7 +130,7 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
                                 <section className="mt-5 space-y-2 border-t border-border pt-4">
                                     <div className="flex items-center gap-2">
                                         <h3 className={headingClass}>Or an incident</h3>
-                                        <Help>{`the Mission Kit's Humanity Loss and Gain incidents, which count when they happen. pick one to roll its dice: ${canRoll ? 'Quinn rolls them, or you type what you rolled.' : 'roll them and type what they came to.'} the list is examples: anything else goes in the change above.`}</Help>
+                                        <Help end>{`the Mission Kit's Humanity Loss and Gain incidents, which count when they happen. pick one to roll its dice: ${canRoll ? 'Quinn rolls them, or you type what you rolled.' : 'roll them and type what they came to.'} the list is examples: anything else goes in the change above.`}</Help>
                                     </div>
                                     <IncidentPicker onPick={setIncident} />
                                 </section>
@@ -397,7 +397,7 @@ function HumanityForm({ url, h, button, onDone }: { url: string; h: HumanityView
                     <input type="checkbox" checked={borgOn} onChange={(ev) => setBorgOn(ev.target.checked)} className="accent-primary" />
                     Character has borgware
                 </label>
-                <Help>count borgware apart from cyberware: each piece takes 4 off the maximum. the card gets a Borgware counter. off clears the count.</Help>
+                <Help end>count borgware apart from cyberware: each piece takes 4 off the maximum. the card gets a Borgware counter. off clears the count.</Help>
             </div>
             <div className="flex items-center gap-2">
                 <label className="flex cursor-pointer items-center gap-2 text-sm">
@@ -465,7 +465,7 @@ function RestoreForm({ url, dice, max, canRoll }: { url: string; dice: string; m
         <form onSubmit={submit} className="cut-frame space-y-2 px-4 py-3 [--cut:8px] [--frame:var(--color-accent)]">
             <div className="flex items-center gap-2">
                 <h3 className={headingClass}>Crew Morale Boost</h3>
-                <Help>it restores what it rolls in Humanity, up to your maximum.</Help>
+                <Help end>it restores what it rolls in Humanity, up to your maximum.</Help>
             </div>
             <p className="text-sm">{canRoll ? `roll ${dice} with Quinn, or record what you rolled.` : `roll ${dice} and record what you got.`}</p>
             {/* Wraps in a narrow column rather than squeezing the box under the buttons */}

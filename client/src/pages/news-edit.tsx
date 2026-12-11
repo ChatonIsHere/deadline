@@ -143,11 +143,13 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
                             <Input id="byline" value={form.byline} onChange={(e) => set({ byline: e.target.value })} maxLength={60} placeholder="Night City Today Staff" />
                         </div>
                     </div>
+                    <div className="flex items-center gap-2">
                     <label className="flex cursor-pointer items-center gap-2">
                         <input type="checkbox" checked={form.breaking} onChange={(e) => set({ breaking: e.target.checked })} className="size-4 cursor-pointer accent-[var(--color-primary)]" />
                         <span>Breaking news</span>
-                        <Help>runs in the ticker for a while after it's published (Settings), and the tabloid says so.</Help>
                     </label>
+                    <Help end>runs in the ticker for a while after it's published (Settings), and the tabloid says so.</Help>
+                    </div>
                 </Card>
 
                 <Card className="space-y-3">
