@@ -1,7 +1,7 @@
 import { periodName } from '@shared/downtime';
-import { type BankAccountView, type BankHistoryEntry, INCOME_TYPES, type IncomeType, MAX_ACCOUNT_NAME, MAX_ACCOUNTS, MAX_BANK_AMOUNT, MAX_BANK_NOTE, type RunnerBankView, type RunnerCard } from '@shared/schemas';
+import { type BankAccountView, type BankHistoryEntry, type IncomeType, MAX_ACCOUNT_NAME, MAX_ACCOUNTS, MAX_BANK_AMOUNT, MAX_BANK_NOTE, type RunnerBankView, type RunnerCard } from '@shared/schemas';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
-import { SlidersHorizontal, X } from 'lucide-react';
+import { Plus, SlidersHorizontal, X } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { Navigate, useParams } from 'react-router';
 import { ConfirmButton, ConfirmDialog, Eb, Help, Loading, Money, Say } from '@/components/common';
@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input, Label } from '@/components/ui/input';
 import { type MenuItem, MoreMenu } from '@/components/ui/menu';
 import { Select, type SelectOption } from '@/components/ui/select';
-import { SteadyPanels, SteadyTabsContent, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { SteadyPanels, SteadyTabsContent, Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { type Tag, TagInput } from '@/components/ui/tag-input';
 import { api, useAction, useBankHistory, useChatCharacters, useCrews, useRunner, useRunnerBank, useRunnerLoans, useUser } from '@/lib/api';
 import { itemFacts, itemKey, useItemCatalog } from '@/lib/items';
@@ -575,11 +575,11 @@ function ManageAccount({ account: a, runner, onlyOne }: { account: BankAccountVi
 
 /** What the money card and each tab of its More window do, behind their "?" */
 const MONEY_HELP: Record<string, string> = {
-    quick: "between the runner's own accounts, into their crews' accounts (founders take money out too, and members up to a weekly limit where founders set one), into their rent share, or to a crew as a whole. More sends money to someone, spends it, or adds it.",
-    transfer: "between the runner's own accounts, into their crews' accounts (founders take money out too), into their rent share, or to a crew as a whole, which its founders' income split divides between its accounts. with a reference, which shows in the history.",
-    send: "to another runner or a fixer (it goes in your chat with them, like sending it from there), to another of your own runners (straight into their primary), or to a crew (its founders' income split divides it between the crew's accounts). the reference shows on both sides.",
-    spend: 'gear, ammo, a night out: an order of one or more things, out of one account. picking an item from the books fills in its price. a Fixer can take their Operator discount: 10% off, 20% from Rank 9.',
-    add: "money coming in that isn't gig pay: something sold, a reward, money found. it goes in the history with what it was. selling to a Fixer gets 10–20% less than market price; a Fixer selling gets 10–20% more.",
+    quick: "moves money between this runner's accounts and their crews'. taking it back out of a crew account is up to the founders, who can let members take out some each week. More is for sending money to someone, spending it, or adding money that came in.",
+    transfer: "moves money between this runner's accounts and their crews'. pick a crew's name to put money in for the whole crew: it's split between the crew's accounts the way its founders set. taking it back out of a crew account is up to the founders, who can let members take out some each week.",
+    send: "pays another runner, a fixer or a crew. runners and fixers see it in your chat with them. another of your own runners gets it straight in their primary account, and a crew's is split between its accounts the way its founders set.",
+    spend: 'records what you bought and takes the total out of one account. pick an item the books have and its price fills in. change it if you paid something else.',
+    add: "records money that came in. gig pay lands by itself, so leave that out. for things you sold, pick an item the books have and its market price fills in. change it to what you really got: a Fixer usually buys for 10 to 20% less.",
 };
 
 function MoneyCard({ bank, accounts, runner, transfer, send }: { bank: RunnerBankView; accounts: BankAccountView[]; runner: RunnerCard; transfer: boolean; send: boolean }) {
@@ -632,22 +632,25 @@ function MoneyDialog({ bank, accounts, runner, transfer, send, tab, onTab }: { b
                             </TabsTrigger>
                         ))}
                     </TabsList>
-                    {transfer && (
-                        <TabsContent value="transfer">
-                            <Transfer bank={bank} accounts={accounts} onDone={done} />
-                        </TabsContent>
-                    )}
-                    {send && (
-                        <TabsContent value="send">
-                            <Send bank={bank} accounts={accounts} onDone={done} />
-                        </TabsContent>
-                    )}
-                    <TabsContent value="spend">
-                        <Spend bank={bank} accounts={accounts} runner={runner} onDone={done} />
-                    </TabsContent>
-                    <TabsContent value="add">
-                        <AddMoney bank={bank} accounts={accounts} runner={runner} onDone={done} />
-                    </TabsContent>
+                    {/* Every tab as tall as the tallest, so changing tab moves nothing. What's typed in one stays while the window's open */}
+                    <SteadyPanels>
+                        {transfer && (
+                            <SteadyTabsContent value="transfer">
+                                <Transfer bank={bank} accounts={accounts} onDone={done} />
+                            </SteadyTabsContent>
+                        )}
+                        {send && (
+                            <SteadyTabsContent value="send">
+                                <Send bank={bank} accounts={accounts} onDone={done} />
+                            </SteadyTabsContent>
+                        )}
+                        <SteadyTabsContent value="spend">
+                            <Spend bank={bank} accounts={accounts} runner={runner} onDone={done} />
+                        </SteadyTabsContent>
+                        <SteadyTabsContent value="add">
+                            <AddMoney bank={bank} accounts={accounts} runner={runner} onDone={done} />
+                        </SteadyTabsContent>
+                    </SteadyPanels>
                 </Tabs>
             </DialogContent>
         </Dialog>
@@ -774,7 +777,7 @@ function Transfer({ bank, accounts, quick, more, onDone }: { bank: RunnerBankVie
     // Rent shares only take money in, and only from the runner's own accounts
     const shares = shareEnds(bank).map((s) => ({ value: `share:${s.crewAccountId}`, label: `${s.crew}: Rent share`, hint: s.balance < 0 ? `owes ${eb(-s.balance)}` : `share · ${eb(s.balance)}`, balance: s.balance, crewId: s.crewId }));
     // A crew as a whole, from the runner's own accounts: its income split divides it
-    const contribs = contributeEnds(bank).map((c) => ({ value: `contribute:${c.crewId}`, label: c.crew, hint: 'the crew · income split', balance: 0, crewId: c.crewId }));
+    const contribs = contributeEnds(bank).map((c) => ({ value: `contribute:${c.crewId}`, label: c.crew, hint: 'the whole crew', balance: 0, crewId: c.crewId }));
     // Anyone puts money into their crews' accounts; founders take it out, and members within their limit
     const ends = [...own, ...crews.filter((c) => c.founder), ...petty];
     const [from, setFrom] = useState(ends[0].value);
@@ -796,7 +799,7 @@ function Transfer({ bank, accounts, quick, more, onDone }: { bank: RunnerBankVie
     const several = bank.crews.length > 1;
     const shortcuts: MenuItem[] = [
         ...shareEnds(bank).map((s) => ({ key: `share:${s.crewAccountId}`, label: several ? `Pay into ${s.crew} rent share` : 'Pay into rent share', hint: s.balance < s.due ? `${eb(s.due - Math.max(0, s.balance))} to go this month` : 'covered this month', onSelect: () => aim(`share:${s.crewAccountId}`) })),
-        ...contributeEnds(bank).map((c) => ({ key: `contribute:${c.crewId}`, label: several ? `Contribute to ${c.crew}` : 'Contribute to crew', hint: 'its income split divides it', onSelect: () => aim(`contribute:${c.crewId}`) })),
+        ...contributeEnds(bank).map((c) => ({ key: `contribute:${c.crewId}`, label: several ? `Contribute to ${c.crew}` : 'Contribute to crew', hint: 'split between its accounts', onSelect: () => aim(`contribute:${c.crewId}`) })),
     ];
     const save = useAction(
         () => api(`/api/bank/runners/${bank.runner.id}/move`, 'POST', { from: end(source.value), to: end(target!.value), amount: Number(amount), note: note.trim() }),
@@ -809,13 +812,14 @@ function Transfer({ bank, accounts, quick, more, onDone }: { bank: RunnerBankVie
     );
     const short = whole(amount) && Number(amount) > source.balance;
     const valid = !!target && whole(amount) && !short;
+    const problem = short && (member ? <>You can take <Eb amount={source.balance} /> more out of {source.label} this week.</> : <>{source.label} only has <Eb amount={source.balance} />.</>);
     // Into an account the runner can't take it back out of (a crew they don't found) asks first: into their own, or their crew's, they can put right themselves
     const crewOf = target?.crewId ? bank.crews.find((c) => c.crewId === target.crewId) : undefined;
     const ask = !!crewOf && !crewOf.founder;
     const [asking, setAsking] = useState(false);
     // The quick card and the window are on the page at once
     const at = quick ? 'move' : 'money-move';
-    const where = !target ? '' : target.value.startsWith('contribute:') ? `${crewOf?.name}'s income split divides it between its accounts` : target.value.startsWith('share:') ? `it goes into your share of ${crewOf?.name}'s rent, which only takes money in` : `it goes into ${target.label}`;
+    const where = !target ? '' : target.value.startsWith('contribute:') ? `it's split between ${crewOf?.name}'s accounts` : target.value.startsWith('share:') ? `it goes toward your share of ${crewOf?.name}'s rent` : `it goes into ${target.label}`;
     return (
         // As tall as the tallest tab: the fields spread out to fill it, the button at the bottom
         <div className="flex h-full flex-col gap-3">
@@ -858,15 +862,16 @@ function Transfer({ bank, accounts, quick, more, onDone }: { bank: RunnerBankVie
                         </div>
                         <div>
                             <Label htmlFor={`${at}-note`}>Reference</Label>
-                            <Input id={`${at}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Optional" />
+                            <Input id={`${at}-note`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="What it's for (optional)" />
                         </div>
                     </div>
                 )}
-                {short && (member ? <p className="text-xs text-destructive">you can take <Eb amount={source.balance} /> more out of {source.label} this week.</p> : <p className="text-xs text-destructive">{source.label} only has <Eb amount={source.balance} />.</p>)}
+                {quick && problem && <p className="text-xs text-destructive">{problem}</p>}
                 {/* Shortcuts (or More, on the card) beside Transfer, half each, set apart from the fields */}
-                <div className={cn('flex justify-end gap-2', quick && 'mt-2')}>
-                    {quick ? more : shortcuts.length > 0 && own.length > 0 && <MoreMenu items={shortcuts} label="Shortcuts" size="default" className="flex-auto px-3 [&_svg]:shrink-0" />}
-                    <Button type="submit" disabled={!valid || save.isPending} className={quick || (shortcuts.length > 0 && own.length > 0) ? 'flex-auto px-3' : undefined}>
+                <div className={cn('flex items-center justify-end gap-2', quick && 'mt-2')}>
+                    {!quick && <Problem>{problem}</Problem>}
+                    {quick ? more : shortcuts.length > 0 && own.length > 0 && <MoreMenu items={shortcuts} label="Shortcuts" size="default" className="[&_svg]:shrink-0" />}
+                    <Button type="submit" disabled={!valid || save.isPending} className={quick ? 'flex-auto px-3' : undefined}>
                         Transfer
                     </Button>
                 </div>
@@ -957,12 +962,12 @@ function Send({ bank, accounts, onDone }: { bank: RunnerBankView; accounts: Bank
                         <Input id="money-send-amount" type="number" min={1} max={from.balance} value={amount} onChange={(e) => setAmount(e.target.value)} after="eb" />
                     </div>
                     <div>
-                        <Label htmlFor="money-send-note">Payment reference</Label>
+                        <Label htmlFor="money-send-note">Reference</Label>
                         <Input id="money-send-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="What it's for" />
                     </div>
                 </div>
-                {short && <p className="text-xs text-destructive">{from.name} only has <Eb amount={from.balance} />.</p>}
-                <div className="flex justify-end">
+                <div className="flex items-center justify-end gap-3">
+                    <Problem>{short && <>{from.name} only has <Eb amount={from.balance} />.</>}</Problem>
                     <Button type="submit" disabled={!valid || save.isPending}>
                         Send
                     </Button>
@@ -996,88 +1001,157 @@ function linesNote(lines: { name: string; qty: number }[], extra = '') {
     return full.length <= MAX_BANK_NOTE ? full : `${full.slice(0, MAX_BANK_NOTE - extra.length - 1)}…${extra}`;
 }
 
+/** What's stopping a form, beside its button: the row is there either way, so it moves nothing when it shows. */
+function Problem({ children }: { children: React.ReactNode }) {
+    return (
+        <p role="status" className="mr-auto min-w-0 text-xs text-destructive">
+            {children}
+        </p>
+    );
+}
+
 interface Line {
     key: number;
     name: string;
-    qty: string;
     /** Eb each, as typed */
     each: string;
+    qty: string;
+    /** The price the books filled in, while it's still theirs: it goes when the name stops being that item */
+    filled: string;
     /** How many the book's price is for (ammo by the box), for the hint */
     per: number;
 }
 
-/** An order's or sale's line: what, how many, each one's price and taking it off; on phones the name has a row of its own */
-const lineGrid = 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-2 gap-y-1 sm:grid-cols-[minmax(0,1fr)_6.5rem_8.5rem_auto]';
+let lineKeys = 0;
+const newLine = (): Line => ({ key: ++lineKeys, name: '', each: '', qty: '1', filled: '', per: 1 });
+/** A row nobody's filled in: left out of the order */
+const isBlank = (l: Line) => !l.name.trim() && !l.each;
+
+const lineCount = (l: Line) => (whole(l.qty) ? Number(l.qty) : NaN);
+/** 0 is a price (it was free); nothing typed isn't */
+const lineEach = (l: Line) => (/^\d+$/.test(l.each) ? Number(l.each) : NaN);
+const lineTotal = (l: Line) => lineCount(l) * lineEach(l);
+/** What the filled in rows come to. NaN when one's missing its name, price or quantity. */
+const linesTotal = (lines: Line[]) => lines.filter((l) => !isBlank(l)).reduce((sum, l) => sum + (l.name.trim() ? lineTotal(l) : NaN), 0);
+
+const digits = (s: string) => s.replace(/\D/g, '');
+const cellClass = 'py-0.5 pr-1.5 align-top';
 
 /**
- * The things in an order or a sale: a search of the books (or anything typed) adds a line, with
- * the book's price filled in, and each line's count and price can change.
+ * What was bought or sold, as a table: a row each with the item, its price and how many. There's
+ * always a row to type in, and Add item (or Enter) adds another. Naming something the books have
+ * fills in its price, unless one's typed already.
  */
-function Lines({ id, lines, onChange, suggestions }: { id: string; lines: Line[]; onChange: (lines: Line[]) => void; suggestions: Suggestion[] }) {
+function Lines({ id, lines, onChange, suggestions, children }: { id: string; lines: Line[]; onChange: (lines: Line[]) => void; suggestions: Suggestion[]; /** Between Add item and the total */ children?: React.ReactNode }) {
     const catalog = useItemCatalog();
-    const [query, setQuery] = useState('');
-    const add = (name = query) => {
-        const n = name.trim();
-        if (!n) return;
-        const known = catalog?.byName.get(itemKey(n));
-        onChange([...lines, { key: Date.now(), name: known?.name ?? n, qty: '1', each: known?.price ? String(known.price) : '', per: known?.per ?? 1 }]);
-        setQuery('');
-    };
-    // Picking a suggestion adds it straight away; typing something the books don't have needs Add
-    const pick = (value: string) => {
-        if (suggestions.some((x) => x.value === value) && value !== query) add(value);
-        else setQuery(value);
-    };
     const set = (key: number, patch: Partial<Line>) => onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+    const rename = (l: Line, name: string) => {
+        const known = catalog?.byName.get(itemKey(name));
+        const open = !l.each || l.each === l.filled;
+        const price = known?.price ? String(known.price) : '';
+        set(l.key, { name, per: known?.per ?? 1, ...(open && { each: price, filled: price }) });
+    };
+    const box = (key: number) => `${id}-${key}`;
+    const focus = (key: number) => requestAnimationFrame(() => document.getElementById(box(key))?.focus());
+    const add = () => {
+        // A row still waiting for a name is the one to type in
+        const empty = lines.find(isBlank);
+        if (empty) return focus(empty.key);
+        const line = newLine();
+        onChange([...lines, line]);
+        focus(line.key);
+    };
+    const remove = (key: number) => {
+        const left = lines.filter((l) => l.key !== key);
+        onChange(left.length ? left : [newLine()]);
+    };
     return (
-        <div className="space-y-2">
-            <div
-                className="flex gap-2"
-                onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.defaultPrevented) {
-                        e.preventDefault();
-                        add();
-                    }
-                }}
-            >
-                <div className="min-w-0 flex-1">
-                    <Combobox id={id} value={query} onChange={pick} suggestions={suggestions} maxLength={MAX_BANK_NOTE} placeholder="Search the books, or type anything" />
-                </div>
-                <Button type="button" variant="outline" onClick={() => add()} disabled={!query.trim()}>
-                    Add
+        <div
+            // Enter moves on to the next row rather than recording half an order
+            onKeyDown={(e) => {
+                if (e.key !== 'Enter' || e.defaultPrevented || !(e.target instanceof HTMLInputElement)) return;
+                e.preventDefault();
+                add();
+            }}
+        >
+            <table className="w-full table-fixed text-sm">
+                <thead>
+                    <tr className="text-left font-display text-xs tracking-widest text-muted-foreground uppercase [&>th]:pb-1 [&>th]:font-normal">
+                        <th scope="col">Item</th>
+                        <th scope="col" className="w-20 sm:w-28">
+                            Price
+                        </th>
+                        <th scope="col" className="w-12 sm:w-16">
+                            Qty
+                        </th>
+                        <th scope="col" className="w-24 pr-2 text-right max-sm:hidden">
+                            Total
+                        </th>
+                        <th scope="col" className="w-8">
+                            <span className="sr-only">Remove</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {lines.map((l, i) => {
+                        const what = l.name.trim() || `Row ${i + 1}`;
+                        const total = lineTotal(l);
+                        return (
+                            <tr key={l.key}>
+                                <td className={cellClass}>
+                                    <Combobox id={box(l.key)} value={l.name} onChange={(name) => rename(l, name)} suggestions={suggestions} maxLength={MAX_BANK_NOTE} placeholder="Name it" />
+                                    {l.per > 1 && <p className="text-xs text-muted-foreground">price per {l.per}</p>}
+                                </td>
+                                <td className={cellClass}>
+                                    <Input inputMode="numeric" value={l.each} onChange={(e) => set(l.key, { each: digits(e.target.value).slice(0, 8) })} placeholder="eb" aria-label={`${what}: price each, in eb`} className="px-2 text-right tabular-nums" />
+                                </td>
+                                <td className={cellClass}>
+                                    <Input inputMode="numeric" value={l.qty} onChange={(e) => set(l.key, { qty: digits(e.target.value).slice(0, 5) })} aria-label={`${what}: how many`} className="px-2 text-center tabular-nums" />
+                                </td>
+                                <td className={cn(cellClass, 'pt-2.5 pr-2 text-right max-sm:hidden')}>{Number.isFinite(total) ? <Eb amount={total} /> : <span className="text-muted-foreground">–</span>}</td>
+                                <td className="py-0.5 align-top">
+                                    <Button type="button" variant="ghost" size="icon" onClick={() => remove(l.key)} disabled={lines.length === 1 && isBlank(l)} aria-label={`Remove ${what}`} title="Remove" className="h-9 w-8">
+                                        <X />
+                                    </Button>
+                                </td>
+                            </tr>
+                        );
+                    })}
+                </tbody>
+            </table>
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Button type="button" variant="outline" size="sm" onClick={add}>
+                    <Plus /> Add item
                 </Button>
+                {children}
             </div>
-            {lines.length > 0 && (
-                <ul className="space-y-1.5">
-                    <li aria-hidden className={cn(lineGrid, 'text-2xs tracking-wider text-muted-foreground uppercase max-sm:hidden')}>
-                        <span />
-                        <span>How many</span>
-                        <span>Eb each</span>
-                        <span className="w-8" />
-                    </li>
-                    {lines.map((l) => (
-                        <li key={l.key} className={cn(lineGrid, 'items-center')}>
-                            <span className="col-span-3 truncate text-sm sm:col-span-1" title={l.name}>
-                                {l.name}
-                                {l.per > 1 && <span className="text-xs text-muted-foreground"> · price per {l.per}</span>}
-                            </span>
-                            <Input type="number" min={1} value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} aria-label={`${l.name}: how many`} />
-                            <Input type="number" min={0} value={l.each} onChange={(e) => set(l.key, { each: e.target.value })} after="eb" aria-label={`${l.name}: eb each`} />
-                            <Button type="button" variant="ghost" size="sm" onClick={() => onChange(lines.filter((x) => x.key !== l.key))} aria-label={`Take ${l.name} off`}>
-                                <X />
-                            </Button>
-                        </li>
-                    ))}
-                </ul>
-            )}
         </div>
     );
 }
 
-const lineCount = (l: Line) => (Number.isInteger(Number(l.qty)) && Number(l.qty) > 0 ? Number(l.qty) : 0);
-const lineEach = (l: Line) => (Number.isInteger(Number(l.each)) && Number(l.each) >= 0 ? Number(l.each) : NaN);
-/** Lines all with a count and a price, and their total. NaN when one isn't filled in. */
-const linesTotal = (lines: Line[]) => lines.reduce((sum, l) => sum + (lineCount(l) ? lineCount(l) * lineEach(l) : NaN), 0);
+/** The order's or sale's total, at the end of the table's foot. `deal`: what the Fixer's deal took off or put on. */
+function LinesTotal({ total, deal }: { total: number; deal?: string }) {
+    return (
+        <p className="ml-auto text-sm sm:pr-10">
+            <span className="mr-2 font-display text-xs tracking-widest text-muted-foreground uppercase">Total</span>
+            {Number.isFinite(total) ? <Eb amount={total} className="text-base" /> : <span className="text-muted-foreground">–</span>}
+            {deal && <span className="text-xs text-muted-foreground"> {deal}</span>}
+        </p>
+    );
+}
+
+/** A Fixer's Operator deal, to tick on the order or sale */
+function DealTick({ checked, onChange, label, help }: { checked: boolean; onChange: (on: boolean) => void; label: string; help: string }) {
+    return (
+        <span className="flex items-center gap-2">
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="accent-primary" />
+                {label}
+            </label>
+            <Help>{help}</Help>
+        </span>
+    );
+}
 
 /** One account, for the order or the sale. */
 function AccountPick({ id, label, accounts, value, onChange }: { id: string; label: string; accounts: BankAccountView[]; value: string; onChange: (id: string) => void }) {
@@ -1090,88 +1164,83 @@ function AccountPick({ id, label, accounts, value, onChange }: { id: string; lab
     );
 }
 
+/** What's wrong with a table of things bought or sold, once something's in it. */
+const linesProblem = (lines: Line[], total: number) => {
+    if (lines.every(isBlank)) return null;
+    if (!Number.isFinite(total)) return 'Every item needs a name, a price and a quantity.';
+    if (total > MAX_BANK_AMOUNT) return `${eb(MAX_BANK_AMOUNT)} at most in one go.`;
+    return null;
+};
+
 /**
- * Money out on an order: one or more things, each with its count and price, out of one account.
+ * Money out on an order: one or more things, each with its price and count, out of one account.
  * A Fixer can take their Operator discount off the total. The history notes what was in it.
  */
 function Spend({ bank, accounts, runner, onDone }: { bank: RunnerBankView; accounts: BankAccountView[]; runner: RunnerCard; onDone?: () => void }) {
     const [picked, setPicked] = useState('');
-    const [lines, setLines] = useState<Line[]>([]);
+    const [lines, setLines] = useState<Line[]>(() => [newLine()]);
     const deal = fixerDeal(runner);
     const [discount, setDiscount] = useState(false);
     const account = accounts.find((a) => a.id === picked) ?? accounts.find((a) => a.primary) ?? accounts[0];
     const suggestions = useSpendSuggestions(account.spentOn);
-    useUnsavedChanges(lines.length > 0);
+    const order = lines.filter((l) => !isBlank(l));
+    useUnsavedChanges(order.length > 0);
     const subtotal = linesTotal(lines);
     const off = deal && discount && Number.isFinite(subtotal) ? Math.floor((subtotal * deal) / 100) : 0;
     const total = subtotal - off;
     const save = useAction(
-        () => api(`/api/bank/accounts/${account.id}/spend`, 'POST', { asRunnerId: bank.runner.id, amount: total, note: linesNote(lines.map((l) => ({ name: l.name, qty: lineCount(l) })), off ? ` (Fixer −${deal}%)` : '') }),
-        'spend recorded.',
+        () => api(`/api/bank/accounts/${account.id}/spend`, 'POST', { asRunnerId: bank.runner.id, amount: total, note: linesNote(order.map((l) => ({ name: l.name.trim(), qty: lineCount(l) })), off ? ` (Fixer −${deal}%)` : '') }),
+        () => `${eb(total)} spent from ${account.name}.`,
         () => {
-            setLines([]);
+            setLines([newLine()]);
             setDiscount(false);
             onDone?.();
         },
     );
     const short = Number.isFinite(total) && total > account.balance;
-    const valid = lines.length > 0 && Number.isFinite(total) && total > 0 && total <= MAX_BANK_AMOUNT && !short;
+    const problem = linesProblem(lines, total) ?? (short && <>{account.name} only has <Eb amount={account.balance} />.</>);
+    const valid = order.length > 0 && total > 0 && !problem;
     return (
         <form
-            className="space-y-4"
+            className="flex h-full flex-col justify-between gap-4"
             onSubmit={(e) => {
                 e.preventDefault();
                 if (valid) save.mutate();
             }}
         >
-            {(accounts.length > 1 || deal) && (
-                <div className="grid items-end gap-4 sm:grid-cols-2">
-                    {accounts.length > 1 ? <AccountPick id="spend-from" label="From" accounts={accounts} value={account.id} onChange={setPicked} /> : <div className="max-sm:hidden" />}
-                    {deal && (
-                        <div className="flex h-9 items-center gap-2">
-                            <label className="flex cursor-pointer items-center gap-2 text-sm">
-                                <input type="checkbox" checked={discount} onChange={(e) => setDiscount(e.target.checked)} className="accent-primary" />
-                                Fixer discount, {deal}% off
-                            </label>
-                            <Help end>{`${runner.handle}'s Operator deal: buying for ${deal}% less than market price (10% from Rank 1, 20% from Rank 9). it comes off the order's total.`}</Help>
-                        </div>
-                    )}
-                </div>
-            )}
-            <div>
-                <Label htmlFor="spend-on">What's in the order</Label>
-                <Lines id="spend-on" lines={lines} onChange={setLines} suggestions={suggestions} />
-            </div>
-            <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
-                {lines.length > 0 && (
-                    <span className="mr-auto text-sm">
-                        {Number.isFinite(total) ? (
-                            <>
-                                Total <Eb amount={total} />
-                                {off > 0 && <span className="text-xs text-muted-foreground"> ({eb(off)} off)</span>}
-                            </>
-                        ) : (
-                            <span className="text-muted-foreground">give every line a count and a price</span>
-                        )}
-                    </span>
+            <div className="space-y-4">
+                {accounts.length > 1 && (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <AccountPick id="spend-from" label="Pay from" accounts={accounts} value={account.id} onChange={setPicked} />
+                    </div>
                 )}
-                {short && <p className="text-xs text-destructive">{account.name} only has <Eb amount={account.balance} />.</p>}
+                <Lines id="spend-on" lines={lines} onChange={setLines} suggestions={suggestions}>
+                    {deal && <DealTick checked={discount} onChange={setDiscount} label={`Fixer discount (${deal}%)`} help={`${runner.handle}'s Operator deal: they buy for ${deal}% under market price (10% from Rank 1, 20% from Rank 9). ticked, it comes off the total.`} />}
+                    <LinesTotal total={total} deal={off > 0 ? `(${eb(off)} off)` : undefined} />
+                </Lines>
+            </div>
+            <div className="flex items-center justify-end gap-3">
+                <Problem>{problem}</Problem>
                 <Button type="submit" disabled={!valid || save.isPending}>
-                    Record
+                    Spend
                 </Button>
             </div>
         </form>
     );
 }
 
+/** Where added money came from, as the form asks. INCOME_TYPES has what the history calls each. */
+const INCOME_LABELS: Record<IncomeType, string> = { sold: 'Something sold', reward: 'A reward', found: 'Found it', job: 'Paid for work', other: 'Something else' };
+const INCOME_EXAMPLES: Record<IncomeType, string> = { sold: '', reward: 'e.g. bounty on the Maelstrom boss', found: 'e.g. a cred chip off a ganger', job: "e.g. fixing Dex's car", other: 'e.g. won it at cards' };
+
 /**
- * Money in that isn't gig pay: something sold (a list of what, like an order, a Fixer getting
+ * Money in that isn't gig pay: something sold (a table of what, like an order, a Fixer getting
  * their Operator deal on top), a reward, money found, pay for work, anything else.
  */
 function AddMoney({ bank, accounts, runner, onDone }: { bank: RunnerBankView; accounts: BankAccountView[]; runner: RunnerCard; onDone?: () => void }) {
     const [picked, setPicked] = useState('');
     const [type, setType] = useState<IncomeType>('sold');
-    const [lines, setLines] = useState<Line[]>([]);
+    const [lines, setLines] = useState<Line[]>(() => [newLine()]);
     const [amount, setAmount] = useState('');
     const [note, setNote] = useState('');
     const deal = fixerDeal(runner);
@@ -1179,82 +1248,62 @@ function AddMoney({ bank, accounts, runner, onDone }: { bank: RunnerBankView; ac
     const catalog = useItemCatalog();
     const suggestions = useMemo(() => (catalog?.items ?? []).map((i) => ({ value: i.name, hint: itemFacts(i) })), [catalog]);
     const account = accounts.find((a) => a.id === picked) ?? accounts.find((a) => a.primary) ?? accounts[0];
-    useUnsavedChanges(lines.length > 0 || !!amount || !!note.trim());
+    const sold = lines.filter((l) => !isBlank(l));
+    useUnsavedChanges(sold.length > 0 || !!amount || !!note.trim());
     const selling = type === 'sold';
     const subtotal = selling ? linesTotal(lines) : Number(amount);
     const extra = selling && deal && bonus && Number.isFinite(subtotal) ? Math.floor((subtotal * deal) / 100) : 0;
     const total = subtotal + extra;
-    const text = selling ? linesNote(lines.map((l) => ({ name: l.name, qty: lineCount(l) })), extra ? ` (Fixer +${deal}%)` : '') : note.trim();
+    const text = selling ? linesNote(sold.map((l) => ({ name: l.name.trim(), qty: lineCount(l) })), extra ? ` (Fixer +${deal}%)` : '') : note.trim();
     const save = useAction(
         () => api(`/api/bank/accounts/${account.id}/income`, 'POST', { asRunnerId: bank.runner.id, amount: total, type, note: text }),
-        () => `added to ${account.name}.`,
+        () => `${eb(total)} added to ${account.name}.`,
         () => {
-            setLines([]);
+            setLines([newLine()]);
             setAmount('');
             setNote('');
             setBonus(false);
             onDone?.();
         },
     );
-    const valid = Number.isInteger(total) && total > 0 && total <= MAX_BANK_AMOUNT && !!text && (!selling || lines.length > 0);
+    const problem = selling ? linesProblem(lines, total) : null;
+    const valid = Number.isInteger(total) && total > 0 && total <= MAX_BANK_AMOUNT && !!text && !problem;
     return (
         <form
-            className="space-y-4"
+            className="flex h-full flex-col justify-between gap-4"
             onSubmit={(e) => {
                 e.preventDefault();
                 if (valid) save.mutate();
             }}
         >
-            <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                    <Label htmlFor="add-type">What it is</Label>
-                    <Select id="add-type" value={type} onChange={(t) => setType(t as IncomeType)} options={Object.entries(INCOME_TYPES).map(([value, label]) => ({ value, label }))} />
-                </div>
-                {accounts.length > 1 ? <AccountPick id="add-to" label="Into" accounts={accounts} value={account.id} onChange={setPicked} /> : <div />}
-            </div>
-            {selling ? (
-                <>
-                    <div>
-                        <Label htmlFor="add-sold" help="what was sold, and what each went for. a Fixer buying it pays 10–20% under market price, by their Rank: put in what it went for.">
-                            What was sold
-                        </Label>
-                        <Lines id="add-sold" lines={lines} onChange={setLines} suggestions={suggestions} />
-                    </div>
-                    {deal && (
-                        <div className="flex items-center gap-2">
-                            <label className="flex cursor-pointer items-center gap-2 text-sm">
-                                <input type="checkbox" checked={bonus} onChange={(e) => setBonus(e.target.checked)} className="accent-primary" />
-                                Fixer deal, {deal}% more
-                            </label>
-                            <Help end>{`${runner.handle}'s Operator deal: selling for ${deal}% more than market price (10% from Rank 1, 20% from Rank 9). it goes on top of the total.`}</Help>
-                        </div>
-                    )}
-                </>
-            ) : (
+            <div className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                        <Label htmlFor="add-amount">Amount</Label>
-                        <Input id="add-amount" type="number" min={1} max={MAX_BANK_AMOUNT} value={amount} onChange={(e) => setAmount(e.target.value)} after="eb" />
+                        <Label htmlFor="add-type">Where it's from</Label>
+                        <Select id="add-type" value={type} onChange={(t) => setType(t as IncomeType)} options={Object.entries(INCOME_LABELS).map(([value, label]) => ({ value, label }))} />
                     </div>
-                    <div>
-                        <Label htmlFor="add-note">What for</Label>
-                        <Input id="add-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder={type === 'reward' ? 'e.g. bounty on the Maelstrom boss' : type === 'found' ? 'e.g. a cred chip off a ganger' : ''} />
-                    </div>
+                    <AccountPick id="add-to" label="Pay into" accounts={accounts} value={account.id} onChange={setPicked} />
                 </div>
-            )}
-            <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
-                {selling && lines.length > 0 && (
-                    <span className="mr-auto text-sm">
-                        {Number.isFinite(total) ? (
-                            <>
-                                Total <Eb amount={total} />
-                                {extra > 0 && <span className="text-xs text-muted-foreground"> ({eb(extra)} on top)</span>}
-                            </>
-                        ) : (
-                            <span className="text-muted-foreground">give every line a count and a price</span>
-                        )}
-                    </span>
+                {selling ? (
+                    <Lines id="add-sold" lines={lines} onChange={setLines} suggestions={suggestions}>
+                        {deal && <DealTick checked={bonus} onChange={setBonus} label={`Fixer markup (${deal}%)`} help={`${runner.handle}'s Operator deal: they sell for ${deal}% over market price (10% from Rank 1, 20% from Rank 9). ticked, it goes on top of the total.`} />}
+                        <LinesTotal total={total} deal={extra > 0 ? `(${eb(extra)} on top)` : undefined} />
+                    </Lines>
+                ) : (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <Label htmlFor="add-amount">Amount</Label>
+                            <Input id="add-amount" type="number" min={1} max={MAX_BANK_AMOUNT} value={amount} onChange={(e) => setAmount(e.target.value)} after="eb" />
+                        </div>
+                        <div>
+                            <Label htmlFor="add-note">What for</Label>
+                            <Input id="add-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder={INCOME_EXAMPLES[type]} />
+                        </div>
+                    </div>
                 )}
+            </div>
+            <div className="flex items-center justify-end gap-3">
+                <Problem>{problem}</Problem>
                 <Button type="submit" disabled={!valid || save.isPending}>
                     Add money
                 </Button>

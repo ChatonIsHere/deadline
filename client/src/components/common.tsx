@@ -294,7 +294,8 @@ export function Help({ children, label = 'What is this?', end = false }: { child
                     type="button"
                     aria-label={label}
                     className={cn(
-                        'cut inline-grid size-5 shrink-0 cursor-pointer place-items-center bg-accent font-display text-xs leading-none font-bold text-accent-foreground outline-none [--cut:5px] hover:bg-accent/80 focus-visible:shadow-[inset_0_0_0_2px_var(--color-background)]',
+                        // The negative margin keeps it no taller than the small text it sits by, so a row with one lines up with a row without
+                        'cut -my-0.5 inline-grid size-5 shrink-0 cursor-pointer place-items-center bg-accent font-display text-xs leading-none font-bold text-accent-foreground outline-none [--cut:5px] hover:bg-accent/80 focus-visible:shadow-[inset_0_0_0_2px_var(--color-background)]',
                         end && 'ml-auto',
                     )}
                 >
