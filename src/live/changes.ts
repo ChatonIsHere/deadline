@@ -281,6 +281,14 @@ const RULES: Record<string, Rule> = {
                 ['runners', 'runnerId'],
             ]),
     },
+    FileStorage: {
+        topics: ['crews', 'runners'],
+        pin: (w) =>
+            owners(w, [
+                ['crews', 'crewId'],
+                ['runners', 'runnerId'],
+            ]),
+    },
     Image: { topics: ['library'] },
     Region: { topics: ['library'] },
     Settings: { topics: ['settings'] },

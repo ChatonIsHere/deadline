@@ -192,6 +192,7 @@ model Crew {
   vehicles       CrewVehicle[]
   nets           NetArchitecture[]
   files          StoredFile[]
+  fileStorages   FileStorage[]
   rentPayments   CrewRentPayment[]
   fundEntries    CrewFundEntry[]
   accounts       CrewAccount[]
@@ -353,6 +354,7 @@ model Runner {
   crewRoom        CrewRentShare?      @relation("RoomResidents", fields: [crewRoomId], references: [id], onDelete: SetNull)
   roomOffers      CrewRentShare[]     @relation("RoomOffers")
   files           StoredFile[]
+  fileStorages    FileStorage[]
   practice        CrewPractice?
   projects        CrewProject[]
   memberships     CrewMember[]
@@ -705,7 +707,7 @@ model StoredFile {
   crewId    String?  @map("crew_id") @db.Uuid
   runnerId  String?  @map("runner_id") @db.Uuid
   netId     String?  @map("net_id") @db.Uuid
-  /// The File node's ID in the design, "agent" or "inbox"
+  /// With no net: "inbox", "agent" (a runner's default storage, whatever kind it is) or a FileStorage's ID. Otherwise the File node's ID in the design
   nodeId    String?  @map("node_id")
   folderId  String?  @map("folder_id") @db.Uuid
   /// "folder", or a key of FILE_TYPES
@@ -735,6 +737,35 @@ model StoredFile {
   @@index([folderId])
   @@index([imageId])
   @@map("stored_files")
+}
+
+/**
+ * A device files are kept on: a runner's Agents, Holophones and shards, or a shard a crew holds.
+ * Files at the top of one have its ID as their nodeId. A runner's default one is a row only once
+ * it's renamed or changed (without one it's a Holophone), and its files' nodeId is "agent".
+ */
+model FileStorage {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// One or the other: whose it is
+  crewId    String?  @map("crew_id") @db.Uuid
+  runnerId  String?  @map("runner_id") @db.Uuid
+  /// A key of STORAGE_KINDS
+  kind      String
+  name      String
+  /// The runner's default. One each: a partial unique index, in the migration
+  main      Boolean  @default(false)
+  byUserId  String   @map("by_user_id")
+  byName    String   @map("by_name")
+  /// The character or crew that gave it, by the name they had
+  fromName  String?  @map("from_name")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  crew   Crew?   @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  runner Runner? @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+
+  @@index([crewId])
+  @@index([runnerId])
+  @@map("file_storages")
 }
 
 /// A month's HQ rent, marked paid by a founder.

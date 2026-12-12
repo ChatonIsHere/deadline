@@ -28,7 +28,7 @@ import {
     type ChatGif,
 } from '../shared/schemas';
 import { stringList } from '../prisma/json';
-import { AGENT_NODE, type ChatFile, type ChatFileInput, cleanFields, fieldsOf, type FileContent, type FileKind, fileName, fileType, INBOX_NODE, MAX_FILES } from '../shared/files';
+import { type ChatFile, type ChatFileInput, cleanFields, fieldsOf, type FileContent, type FileKind, fileName, fileType, INBOX_NODE, MAIN_NODE, MAX_FILES } from '../shared/files';
 import { gigRef, gigRefPrefix, isUuid } from '../shared/slug';
 import { GifsService } from './gifs.service';
 import { isUnposted } from '../shared/permissions';
@@ -648,7 +648,7 @@ export class ChatsService {
     /**
      * Puts copies of attached files in the Inbox of everyone they're sent to: the crew's in its own
      * chat (unless they're the crew's already), otherwise each other character's. One written for
-     * the message also stays on its writer's Agent. NPCs keep no files: theirs come from nowhere,
+     * the message also stays on its writer's default storage. NPCs keep no files: theirs come from nowhere,
      * like their money, and they read what they're sent in the chat. Anyone whose files are full
      * goes without; the message still has it.
      */
@@ -657,7 +657,7 @@ export class ChatsService {
         const written = files.filter((f) => !f.id);
         // Only your own character's: an admin speaking for someone else's doesn't add to their files
         if (written.length && as.ownerId === user.id && (await tx.storedFile.count({ where: { runnerId: as.id } })) + written.length <= MAX_FILES)
-            await tx.storedFile.createMany({ data: written.map((f) => ({ runnerId: as.id, nodeId: AGENT_NODE, type: f.type, name: f.name, fields: f.fields, imageId: f.imageId, ...by })) });
+            await tx.storedFile.createMany({ data: written.map((f) => ({ runnerId: as.id, nodeId: MAIN_NODE, type: f.type, name: f.name, fields: f.fields, imageId: f.imageId, ...by })) });
         const to = chat.kind === 'crew' ? [{ crewId: chat.crewId, runnerId: null }] : chat.members.filter((m) => m.runnerId !== as.id && m.runner.status === 'active' && !isNpc(m.runner)).map((m) => ({ crewId: null, runnerId: m.runnerId }));
         for (const owner of to) {
             const sent = files.filter((f) => !f.crewId || f.crewId !== owner.crewId);

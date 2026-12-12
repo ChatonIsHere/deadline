@@ -362,7 +362,7 @@ function Membership({ crew }: { crew: CrewView }) {
     );
 }
 
-/** The crew's files, on the File nodes of its HQ's and vehicles' NET Architectures. Until there's one, where to add it. */
+/** The crew's files, on the File nodes of its HQ's and vehicles' NET Architectures, and on shards. Until there's a File node, where to add it. */
 function CrewFiles({ crew }: { crew: CrewView }) {
     const owner = { kind: 'crews' as const, id: crew.id, name: crew.name, slug: crew.slug };
     const { data } = useFiles(owner);
@@ -374,7 +374,7 @@ function CrewFiles({ crew }: { crew: CrewView }) {
             noDrives={
                 none && (
                     <div className="space-y-3 text-sm text-muted-foreground">
-                        <p>File nodes in the HQ's and vehicles' NET Architectures are where the crew keeps files. There are none yet.</p>
+                        <p>The crew keeps files on shards, and on File nodes in its HQ's and vehicles' NET Architectures. There are no File nodes yet.</p>
                         <Button asChild size="sm" variant="outline">
                             <Link to={hqUrl(crew, 'net')}>Open NET</Link>
                         </Button>

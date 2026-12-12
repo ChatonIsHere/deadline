@@ -3,8 +3,9 @@ import { floorNumbers, type NetDesign } from './net';
 
 // What crews and runners keep: folders, and files of made-up kinds, on drives. Each File node in
 // a NET Architecture is a drive: the crew's HQ's and vehicles', and for a runner their player's
-// own architectures'. Every runner also has their Agent, so they have somewhere to keep things,
-// and everyone has an Inbox, where copies others send them land.
+// own architectures'. Every runner also has a default storage (a Holophone, unless they say
+// otherwise) and any more they add. Crews can hold shards too: those change hands, with everything
+// on them. Everyone has an Inbox, where copies others send them land.
 
 export type FileFieldKind =
     /** One line */
@@ -164,14 +165,24 @@ export interface FileOwner {
 }
 const ownerInput = z.object({ kind: z.enum(FILE_OWNERS), id: uuid });
 
-/** The File node every runner has: their Agent. It's in no architecture. */
-export const AGENT_NODE = 'agent';
+/** What a storage can be, in the order the picker lists them. The key is what's saved, so it never changes. */
+export const STORAGE_KINDS = { holophone: 'Holophone', agent: 'Agent', internal_agent: 'Internal Agent', shard: 'Shard' } as const;
+export type StorageKind = keyof typeof STORAGE_KINDS;
+export const STORAGE_KEYS = Object.keys(STORAGE_KINDS) as StorageKind[];
+/** What a runner's default storage is until they change it */
+export const DEFAULT_STORAGE: StorageKind = 'holophone';
+/** Storages a crew or a runner can have, the default aside */
+export const MAX_STORAGES = 30;
+
+/** Every runner's default storage, whatever kind it is. The key is from when it was always an Agent. */
+export const MAIN_NODE = 'agent';
 /** Where what others send lands, for runners and crews. Things are only moved out of it, not put there. */
 export const INBOX_NODE = 'inbox';
 export const isInbox = (d: { netId: string | null; nodeId: string } | null) => !!d && d.netId === null && d.nodeId === INBOX_NODE;
 
-/** Where something goes: a folder, or the top of a drive (no netId: the Agent). */
-const placeInput = z.union([z.object({ folderId: uuid }), z.object({ netId: uuid.nullable(), nodeId: z.string().min(1).max(40) })]);
+const driveInput = z.object({ netId: uuid.nullable(), nodeId: z.string().min(1).max(40) });
+/** Where something goes: a folder, or the top of a drive (no netId: a storage, by MAIN_NODE or its ID). */
+const placeInput = z.union([z.object({ folderId: uuid }), driveInput]);
 export type FilePlace = z.infer<typeof placeInput>;
 
 const name = z.string().trim().min(1, 'Give it a name.').max(MAX_FILE_NAME);
@@ -188,24 +199,46 @@ export const fileEdit = z.object({ name, fields: fields.default({}), imageId: uu
 export type FileEdit = z.infer<typeof fileEdit>;
 export const fileMove = z.object({ place: placeInput });
 export type FileMove = z.infer<typeof fileMove>;
+/** Copies a file, or a folder with everything in it, to somewhere among the same files. */
+export const fileCopy = z.object({ place: placeInput });
+export type FileCopy = z.infer<typeof fileCopy>;
 /** Sends a copy of a file, or a folder with everything in it. */
 export const fileSend = z.object({ to: ownerInput });
 export type FileSend = z.infer<typeof fileSend>;
+/** A new storage, or a new name and kind for one. */
+export const storageInput = z.object({ kind: z.enum(STORAGE_KEYS as [StorageKind, ...StorageKind[]]), name });
+export type StorageInput = z.infer<typeof storageInput>;
+/** Copies everything on a drive onto a new shard: yours, or someone else's. */
+export const storageCopy = z.object({ drive: driveInput, name, to: ownerInput.nullable().default(null) });
+export type StorageCopy = z.infer<typeof storageCopy>;
 /** Keeps a copy of a file someone sent with a message. No place: the Inbox. */
 export const fileKeep = z.object({ chatFileId: uuid, place: placeInput.nullable().default(null) });
 export type FileKeep = z.infer<typeof fileKeep>;
 
-/** A File node, a runner's Agent, or the Inbox: what files are kept on. */
+/** What's said about a storage on top of what every drive has. */
+export interface StorageView {
+    kind: StorageKind;
+    /** The runner's default one: it's always there */
+    main: boolean;
+    /** The character or crew that gave it */
+    from: string | null;
+    /** Whether the one asking can rename, give away or delete it */
+    canEdit: boolean;
+}
+
+/** A File node, a storage, or the Inbox: what files are kept on. */
 export interface FileDrive {
-    /** The architecture it's in, or null for the Agent and the Inbox */
+    /** The architecture it's in, or null for storages and the Inbox */
     netId: string | null;
-    /** The File node's ID in the design */
+    /** The File node's ID in the design, or the storage's */
     nodeId: string;
     name: string;
     floor: number | null;
     dv: number | null;
-    /** What it's listed under: "HQ", a vehicle's name, or a player's own architecture's. Null for the Agent and the Inbox. */
+    /** What it's listed under: "HQ", a vehicle's name, or a player's own architecture's. Null for storages and the Inbox. */
     group: string | null;
+    /** Null for File nodes and the Inbox */
+    storage: StorageView | null;
 }
 
 /** A folder or a file as it's listed, without what's in it. */
@@ -266,6 +299,9 @@ export interface ChatFile extends Pick<FileContent, 'id' | 'type' | 'name' | 'im
 export const filePath = (o: { kind: FileOwner['kind']; slug: string }, fileId: string) => `/${o.kind}/${o.slug}/files?open=${fileId}`;
 
 export const driveKey = (d: { netId: string | null; nodeId: string }) => `${d.netId ?? ''}:${d.nodeId}`;
+
+/** "plan copy": what a copy is called next to what it's of. */
+export const copyName = (name: string) => `${name.slice(0, MAX_FILE_NAME - 5).trimEnd()} copy`;
 
 /** The saved JSON of a file's fields, read back. */
 export const fieldsOf = (json: unknown): Record<string, string> =>

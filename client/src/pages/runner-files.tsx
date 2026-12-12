@@ -5,7 +5,7 @@ import { hasPrivatePages, RunnerPage } from '@/components/runner-tabs';
 import { useRunner, useUser } from '@/lib/api';
 
 /**
- * A runner's files: on their Agent, on the File nodes of their player's own NET Architectures, and
+ * A runner's files: on their storages, on the File nodes of their player's own NET Architectures, and
  * what others sent them. Only their player and admins. NPCs keep none.
  */
 export function RunnerFilesPage() {

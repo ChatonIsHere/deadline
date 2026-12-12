@@ -6,10 +6,11 @@ import { CrewsService } from '../crews/crews.service';
 import { LibraryService } from '../library/library.service';
 import { type Db, PrismaService } from '../prisma/prisma.service';
 import {
-    AGENT_NODE,
     INBOX_NODE,
     isInbox,
     cleanFields,
+    copyName,
+    DEFAULT_STORAGE,
     driveKey,
     fieldsOf,
     FILE_TYPES,
@@ -27,8 +28,14 @@ import {
     fileType,
     type FileView,
     type FolderInput,
+    MAIN_NODE,
     MAX_FILES,
     MAX_FOLDER_DEPTH,
+    MAX_STORAGES,
+    STORAGE_KINDS,
+    type StorageCopy,
+    type StorageInput,
+    type StorageKind,
 } from '../shared/files';
 import { netDesign } from '../shared/net';
 import { canDesignNet, canSeeInventory } from '../shared/permissions';
@@ -37,8 +44,12 @@ import type { ChatNoticeView, Me } from '../shared/schemas';
 /** Everything about a file but what's in it, for the list. */
 const LISTED = { id: true, type: true, name: true, folderId: true, netId: true, nodeId: true, byUserId: true, byName: true, fromName: true, updatedAt: true } satisfies Prisma.StoredFileSelect;
 type Listed = Pick<StoredFile, keyof typeof LISTED>;
+/** What copying, giving and deleting need to know */
+const COPIED = { id: true, folderId: true, type: true, name: true, fields: true, imageId: true, byUserId: true, fromName: true } satisfies Prisma.StoredFileSelect;
 /** What a copy is made from */
-type Source = { id: string; folderId: string | null; type: string; name: string; fields: unknown; imageId: string | null };
+type Source = { id: string; folderId: string | null; type: string; name: string; fields: unknown; imageId: string | null; fromName?: string | null };
+/** Where a row is kept: its columns */
+type At = { netId: string | null; nodeId: string | null; folderId: string | null };
 
 /** Whose files, and whether the one asking can change all of them or only what they added. */
 interface Access {
@@ -53,18 +64,23 @@ interface Access {
     others: string;
 }
 
+/** Who a notice says got something */
+const them = (to: Access) => (to.owner.kind === 'crews' ? 'the crew' : to.name);
+/** How many folders deep a folder goes, itself included, among `rows`. */
+const tall = (rows: { id: string; folderId: string | null; type: string }[], id: string): number => 1 + Math.max(0, ...rows.filter((f) => f.type === 'folder' && f.folderId === id).map((f) => tall(rows, f.id)));
+
 const gone = () => new NotFoundException("That isn't here any more.");
 const whose = (o: FileOwner) => (o.kind === 'crews' ? { crewId: o.id, runnerId: null } : { crewId: null, runnerId: o.id });
 
 /**
  * The files crews and runners keep, on drives: the File nodes of a crew's HQ's and vehicles' NET
- * Architectures, and for a runner their Agent and the File nodes of their player's own
- * architectures, and for both an Inbox. A crew's players all see its files and add to them; whoever put something there
+ * Architectures, and for a runner their storages (a default one, and any they add) and the File
+ * nodes of their player's own architectures, and for both an Inbox. Crews can hold shards too. A crew's players all see its files and add to them; whoever put something there
  * changes, moves or deletes it, and so do those who design the crew's NET. A runner's are their
  * player's. Taking a File node away deletes nothing: what was on it is left unsorted.
  *
  * Sending makes a copy, like copying any file, in the other's Inbox. Anyone in a crew can move
- * things out of its Inbox.
+ * things out of its Inbox. A shard can also be given: it changes hands, with everything on it.
  */
 @Injectable()
 export class FilesService {
@@ -80,7 +96,7 @@ export class FilesService {
 
     async list(user: Me, owner: FileOwner): Promise<FileList> {
         const access = await this.access(user, owner);
-        const [drives, rows] = await Promise.all([this.drives(this.prisma, access), this.prisma.storedFile.findMany({ where: whose(owner), select: LISTED })]);
+        const [drives, rows] = await Promise.all([this.drives(this.prisma, user, access), this.prisma.storedFile.findMany({ where: whose(owner), select: LISTED })]);
         // Folders first, then by name
         const files = rows.map(this.viewer(user, access, drives)).sort((a, b) => Number(b.type === 'folder') - Number(a.type === 'folder') || a.name.localeCompare(b.name, 'en', { sensitivity: 'base', numeric: true }));
         return { drives, files };
@@ -130,12 +146,23 @@ export class FilesService {
         if (!(await this.rowView(user, access, row)).canMove) throw this.notTheirs(access);
         const moved = await this.prisma.$transaction(async (tx) => {
             await this.lock(tx, owner);
-            const { at, depth, path } = await this.placed(tx, access, place);
+            const { at, depth, path } = await this.placed(tx, user, access, place);
             if (path.includes(fileId)) throw new BadRequestException("A folder can't go inside itself.");
-            if (row.type === 'folder' && depth + (await this.height(tx, owner, fileId)) > MAX_FOLDER_DEPTH) throw this.tooDeep();
+            if (row.type === 'folder' && depth + tall(await this.inside(tx, owner, [fileId]), fileId) > MAX_FOLDER_DEPTH) throw this.tooDeep();
             return tx.storedFile.update({ where: { id: fileId }, data: { ...at, updatedAt: row.updatedAt } });
         });
         return this.rowView(user, access, moved);
+    }
+
+    /** Another of a file, or of a folder with everything in it, somewhere among the same files. Whoever sees it can. */
+    async copy(user: Me, owner: FileOwner, fileId: string, place: FilePlace): Promise<FileRow> {
+        const access = await this.access(user, owner);
+        const row = await this.row(owner, fileId);
+        const inside = row.type === 'folder' ? await this.inside(this.prisma, owner, [fileId]) : [];
+        // Next to the one it's of, its name says which is which
+        const beside = 'folderId' in place ? place.folderId === row.folderId : !!row.nodeId && driveKey({ netId: row.netId, nodeId: row.nodeId }) === driveKey(place);
+        const [id] = await this.copyTo(user, access, place, [{ ...row, name: beside ? copyName(row.name) : row.name }, ...inside]);
+        return this.rowView(user, access, await this.row(owner, id));
     }
 
     /** A folder goes with everything in it: only a crew's NET designers take someone else's files with it. */
@@ -145,13 +172,127 @@ export class FilesService {
             await this.lock(tx, owner);
             const row = await tx.storedFile.findFirst({ where: { id: fileId, ...whose(owner) } });
             if (!row) return [];
-            const all = [row, ...(await this.inside(tx, owner, fileId))];
+            const all = [row, ...(await this.inside(tx, owner, [fileId]))];
             if (!this.mayEdit(user, access, row)) throw this.notTheirs(access);
             if (!all.every((f) => this.mayEdit(user, access, f))) throw new ForbiddenException("Someone else's files are in there. Ask them to move them out first.");
             await tx.storedFile.delete({ where: { id: fileId } });
             return all.map((f) => f.imageId);
         });
         await this.library.refreshUsage(pictures);
+    }
+
+    // ---- Storages
+
+    /** Another device or shard. Crews hold shards only: the rest are someone's own. */
+    async addStorage(user: Me, owner: FileOwner, input: StorageInput): Promise<{ nodeId: string }> {
+        const access = await this.access(user, owner);
+        this.holds(owner, input.kind);
+        const made = await this.prisma.$transaction(async (tx) => {
+            await this.lock(tx, owner);
+            return this.newStorage(tx, user, access, input, null);
+        });
+        return { nodeId: made.id };
+    }
+
+    /** Renames a storage or changes its kind. */
+    async saveStorage(user: Me, owner: FileOwner, node: string, input: StorageInput): Promise<void> {
+        const access = await this.access(user, owner);
+        this.holds(owner, input.kind);
+        const data = { kind: input.kind, name: input.name };
+        await this.prisma.$transaction(async (tx) => {
+            await this.lock(tx, owner);
+            if (node === MAIN_NODE && owner.kind === 'runners') {
+                const had = await tx.fileStorage.findFirst({ where: { runnerId: owner.id, main: true }, select: { id: true } });
+                if (had) await tx.fileStorage.update({ where: { id: had.id }, data });
+                else await tx.fileStorage.create({ data: { ...whose(owner), ...data, main: true, byUserId: user.id, byName: user.name } });
+                return;
+            }
+            const row = await this.storage(tx, owner, node);
+            if (!this.mayEdit(user, access, row)) throw this.notTheirs(access);
+            await tx.fileStorage.update({ where: { id: row.id }, data });
+        });
+    }
+
+    /** A storage goes with everything on it, like a folder. The default one stays. */
+    async removeStorage(user: Me, owner: FileOwner, node: string): Promise<void> {
+        const access = await this.access(user, owner);
+        const pictures = await this.prisma.$transaction(async (tx) => {
+            await this.lock(tx, owner);
+            const { row, files } = await this.whole(tx, user, access, node);
+            await tx.storedFile.deleteMany({ where: { id: { in: files.map((f) => f.id) } } });
+            await tx.fileStorage.delete({ where: { id: row.id } });
+            return files.map((f) => f.imageId);
+        });
+        await this.library.refreshUsage(pictures);
+    }
+
+    /** Hands a shard to another character or a crew, with everything on it. It's gone from here. */
+    async give(user: Me, owner: FileOwner, node: string, to: FileOwner): Promise<void> {
+        const from = await this.access(user, owner);
+        if (to.kind === owner.kind && to.id === owner.id) throw new BadRequestException("It's there already.");
+        const target = await this.recipient(to);
+        const { name, files } = await this.prisma.$transaction(async (tx) => {
+            // Always in the same order, so two giving each other shards at once don't wait on one another
+            for (const o of [owner, to].sort((a, b) => (a.kind + a.id < b.kind + b.id ? -1 : 1))) await this.lock(tx, o);
+            const { row, files } = await this.whole(tx, user, from, node);
+            if (row.kind !== 'shard') throw new BadRequestException('Only shards change hands. Copy it onto one instead.');
+            await this.roomForStorage(tx, target);
+            await this.roomFor(tx, target, files.length);
+            // Not by the column each ID is in, so the files' dates stay as they were
+            const { crewId, runnerId } = whose(to);
+            await tx.$executeRaw`UPDATE stored_files SET crew_id = ${crewId}::uuid, runner_id = ${runnerId}::uuid WHERE id = ANY(${files.map((f) => f.id)}::uuid[])`;
+            // updateMany: it doesn't say whose the row was or is, so the pages of both refresh (live/changes.ts)
+            await tx.fileStorage.updateMany({ where: { id: row.id }, data: { crewId, runnerId, fromName: from.name, byUserId: user.id, byName: user.name } });
+            return { name: row.name, files };
+        });
+        this.tellShard(user, from, target, name, node, files);
+    }
+
+    /** Copies everything on a drive (a storage, the Inbox or a File node) onto a new shard, yours or someone else's. */
+    async copyDrive(user: Me, owner: FileOwner, { drive, name, to }: StorageCopy): Promise<{ nodeId: string }> {
+        const from = await this.access(user, owner);
+        const other = to && (to.kind !== owner.kind || to.id !== owner.id) ? await this.recipient(to) : null;
+        const target = other ?? from;
+        if (!(await this.drives(this.prisma, user, from)).some((d) => driveKey(d) === driveKey(drive))) throw this.noDrive(drive);
+        const files = await this.onDrive(this.prisma, owner, drive);
+        const { id } = await this.prisma.$transaction(async (tx) => {
+            await this.lock(tx, target.owner);
+            const shard = await this.newStorage(tx, user, target, { kind: 'shard', name }, other && from.name);
+            await this.copyRows(tx, user, target, { netId: null, nodeId: shard.id, folderId: null }, files, other && from.name);
+            return shard;
+        });
+        await this.library.refreshUsage(files.map((f) => f.imageId));
+        if (other) this.tellShard(user, from, other, name, id, files);
+        return { nodeId: id };
+    }
+
+    private holds(owner: FileOwner, kind: StorageKind) {
+        if (owner.kind === 'crews' && kind !== 'shard') throw new BadRequestException('A crew only holds shards.');
+    }
+
+    private async newStorage(tx: Db, user: Me, access: Access, input: StorageInput, fromName: string | null) {
+        await this.roomForStorage(tx, access);
+        return tx.fileStorage.create({ data: { ...whose(access.owner), kind: input.kind, name: input.name, byUserId: user.id, byName: user.name, fromName } });
+    }
+
+    private async roomForStorage(tx: Db, { owner, name }: Access) {
+        if ((await tx.fileStorage.count({ where: { ...whose(owner), main: false } })) >= MAX_STORAGES) throw new BadRequestException(`${name} can't keep more than ${MAX_STORAGES} storages. One has to go first.`);
+    }
+
+    /** One of theirs by its ID. The default one isn't found this way: it stays. */
+    private async storage(db: Db, owner: FileOwner, node: string) {
+        const row = await db.fileStorage.findFirst({ where: { id: node, ...whose(owner), main: false } });
+        if (!row) throw this.noDrive({ netId: null });
+        return row;
+    }
+
+    /** A storage and all that's on it, for someone who may take the lot. */
+    private async whole(tx: Db, user: Me, access: Access, node: string) {
+        const row = await this.storage(tx, access.owner, node);
+        if (!this.mayEdit(user, access, row)) throw this.notTheirs(access);
+        const files = await this.onDrive(tx, access.owner, { netId: null, nodeId: node });
+        if (!files.every((f) => this.mayEdit(user, access, f))) throw new ForbiddenException("Someone else's files are on it. Ask them to move them off first.");
+        return { row, files };
     }
 
     // ---- Passing them on
@@ -162,7 +303,7 @@ export class FilesService {
         if (to.kind === owner.kind && to.id === owner.id) throw new BadRequestException("It's there already.");
         const row = await this.row(owner, fileId);
         const target = await this.recipient(to);
-        const inside = row.type === 'folder' ? await this.inside(this.prisma, owner, fileId) : [];
+        const inside = row.type === 'folder' ? await this.inside(this.prisma, owner, [fileId]) : [];
         await this.copyTo(user, target, null, [row, ...inside], from.name);
         this.tell(user, from, target, row, inside.filter((f) => f.type !== 'folder').length);
     }
@@ -180,51 +321,67 @@ export class FilesService {
      * Copies rows (the first is the top one, the rest are under it) to a place, or the Inbox.
      * Returns the copies' IDs, in order.
      */
-    private async copyTo(user: Me, to: Access, place: FilePlace | null, rows: Source[], fromName: string): Promise<string[]> {
-        const ids = new Map(rows.map((r) => [r.id, randomUUID() as string]));
-        await this.prisma.$transaction(async (tx) => {
+    private async copyTo(user: Me, to: Access, place: FilePlace | null, rows: Source[], fromName?: string): Promise<string[]> {
+        const ids = await this.prisma.$transaction(async (tx) => {
             await this.lock(tx, to.owner);
-            const at = place ? (await this.placed(tx, to, place)).at : { netId: null, nodeId: INBOX_NODE, folderId: null };
-            await this.roomFor(tx, to, rows.length);
-            await tx.storedFile.createMany({
-                data: rows.map((r, i) => ({
-                    id: ids.get(r.id)!,
-                    ...whose(to.owner),
-                    ...(i === 0 ? at : { netId: null, nodeId: null, folderId: ids.get(r.folderId!)! }),
-                    type: r.type,
-                    name: r.name,
-                    fields: fieldsOf(r.fields),
-                    imageId: r.imageId,
-                    byUserId: user.id,
-                    byName: user.name,
-                    fromName,
-                })),
-            });
+            const { at, depth } = place ? await this.placed(tx, user, to, place) : { at: { netId: null, nodeId: INBOX_NODE, folderId: null }, depth: 0 };
+            if (rows[0].type === 'folder' && depth + tall(rows, rows[0].id) > MAX_FOLDER_DEPTH) throw this.tooDeep();
+            return this.copyRows(tx, user, to, at, rows, fromName);
         });
         await this.library.refreshUsage(rows.map((r) => r.imageId));
+        return ids;
+    }
+
+    /**
+     * Writes copies of rows, keeping folders together: any whose folder isn't among them goes to
+     * `at`. Returns the copies' IDs, in order. No `fromName`: they say who sent them as before.
+     */
+    private async copyRows(tx: Db, user: Me, to: Access, at: At, rows: Source[], fromName?: string | null): Promise<string[]> {
+        const ids = new Map(rows.map((r) => [r.id, randomUUID() as string]));
+        await this.roomFor(tx, to, rows.length);
+        const data = rows.map((r) => {
+            const folderId = r.folderId && ids.get(r.folderId);
+            return {
+                id: ids.get(r.id)!,
+                ...whose(to.owner),
+                ...(folderId ? { netId: null, nodeId: null, folderId } : at),
+                type: r.type,
+                name: r.name,
+                fields: fieldsOf(r.fields),
+                imageId: r.imageId,
+                byUserId: user.id,
+                byName: user.name,
+                fromName: fromName ?? r.fromName ?? null,
+            };
+        });
+        if (data.length) await tx.storedFile.createMany({ data });
         return [...ids.values()];
     }
 
     /** Tells whoever got it: the runner's player in their DEADLINE chat, or the crew in its chat. */
     private tell(user: Me, from: Access, to: Access, row: Source, inside: number) {
-        if (!this.chats) return;
         const folder = row.type === 'folder';
-        const notice: ChatNoticeView = {
-            icon: '📁',
-            title: `${from.name} sent ${to.owner.kind === 'crews' ? 'the crew' : to.name} a ${folder ? 'folder' : 'file'}`,
-            lines: [folder ? `**${row.name}**, with ${inside === 1 ? '1 file' : `${inside} files`} in it.` : `**${fileName({ name: row.name, type: row.type as FileKind })}**`],
-            fields: [],
-            tone: 'cyan',
-            link: { label: 'Open files', path: `/${to.owner.kind}/${to.slug}/files?at=inbox` },
-        };
+        const line = folder ? `**${row.name}**, with ${inside === 1 ? '1 file' : `${inside} files`} in it.` : `**${fileName({ name: row.name, type: row.type as FileKind })}**`;
+        this.say(user, to, { icon: '📁', title: `${from.name} sent ${them(to)} a ${folder ? 'folder' : 'file'}`, line, at: INBOX_NODE });
+    }
+
+    private tellShard(user: Me, from: Access, to: Access, name: string, node: string, on: { type: string }[]) {
+        const files = on.filter((f) => f.type !== 'folder').length;
+        this.say(user, to, { icon: '💾', title: `${from.name} gave ${them(to)} a shard`, line: `**${name}**, with ${files === 1 ? '1 file' : `${files} files`} on it.`, at: node });
+    }
+
+    private say(user: Me, to: Access, { icon, title, line, at }: { icon: string; title: string; line: string; at: string }) {
+        if (!this.chats) return;
+        const notice: ChatNoticeView = { icon, title, lines: [line], fields: [], tone: 'cyan', link: { label: 'Open files', path: `/${to.owner.kind}/${to.slug}/files?at=${at}` } };
         const said = to.owner.kind === 'crews' ? this.chats.announce(to.owner.id, notice) : to.playerId && to.playerId !== user.id ? this.chats.system(to.playerId, '', [], notice) : null;
         said?.catch((err: unknown) => this.logger.warn(`Couldn't tell ${to.name} about a file: ${err}`));
     }
 
     // ---- Where things are
 
-    /** Every drive: the Inbox, a runner's Agent, then the File nodes: a crew's HQ's then its vehicles', or the runner's player's own. */
-    private async drives(db: Db, { owner, playerId }: Access): Promise<FileDrive[]> {
+    /** Every drive: the Inbox, the storages (a runner's default one first), then the File nodes: a crew's HQ's then its vehicles', or the runner's player's own. */
+    private async drives(db: Db, user: Me, access: Access): Promise<FileDrive[]> {
+        const { owner, playerId } = access;
         const runner = owner.kind === 'runners';
         const nets =
             runner && !playerId
@@ -237,17 +394,24 @@ export class FilesService {
         const nodes = nets.flatMap((n) => {
             const design = netDesign.safeParse(n.design);
             const group = n.kind === 'hq' ? 'HQ' : n.kind === 'vehicle' ? n.vehicle?.nickname || n.vehicle?.name || 'Vehicle' : n.name || 'NET Architecture';
-            return design.success ? fileNodes(design.data).map((node) => ({ netId: n.id, ...node, group })) : [];
+            return design.success ? fileNodes(design.data).map((node) => ({ netId: n.id, ...node, group, storage: null })) : [];
         });
-        const own = (nodeId: string, name: string): FileDrive => ({ netId: null, nodeId, name, floor: null, dv: null, group: null });
-        return [own(INBOX_NODE, 'Inbox'), ...(runner ? [own(AGENT_NODE, 'Agent')] : []), ...nodes];
+        const rows = await db.fileStorage.findMany({ where: whose(owner), orderBy: { createdAt: 'asc' } });
+        const main = rows.find((s) => s.main) ?? { kind: DEFAULT_STORAGE, name: STORAGE_KINDS[DEFAULT_STORAGE] };
+        const own = (nodeId: string, name: string, storage: FileDrive['storage']): FileDrive => ({ netId: null, nodeId, name, floor: null, dv: null, group: null, storage });
+        return [
+            own(INBOX_NODE, 'Inbox', null),
+            ...(runner ? [own(MAIN_NODE, main.name, { kind: main.kind as StorageKind, main: true, from: null, canEdit: true })] : []),
+            ...rows.filter((s) => !s.main).map((s) => own(s.id, s.name, { kind: s.kind as StorageKind, main: false, from: s.fromName, canEdit: this.mayEdit(user, access, s) })),
+            ...nodes,
+        ];
     }
 
     /** The columns for a place, the folders above it (itself included), and how deep something in it sits. */
-    private async placed(db: Db, access: Access, place: FilePlace) {
+    private async placed(db: Db, user: Me, access: Access, place: FilePlace) {
         if ('nodeId' in place) {
             if (isInbox(place)) throw new BadRequestException('The Inbox is for what others send. Pick somewhere else.');
-            if (!(await this.drives(db, access)).some((d) => driveKey(d) === driveKey(place))) throw new NotFoundException("That File node isn't in the architecture any more.");
+            if (!(await this.drives(db, user, access)).some((d) => driveKey(d) === driveKey(place))) throw this.noDrive(place);
             return { at: { netId: place.netId, nodeId: place.nodeId, folderId: null }, depth: 0, path: [] as string[] };
         }
         const path: string[] = [];
@@ -261,11 +425,18 @@ export class FilesService {
         return { at: { netId: null, nodeId: null, folderId: place.folderId }, depth: path.length, path };
     }
 
-    /** Everything under a folder, at any depth. */
-    private async inside(db: Db, owner: FileOwner, folderId: string) {
-        const rows = await db.storedFile.findMany({ where: { ...whose(owner), folderId: { not: null } }, select: { id: true, folderId: true, type: true, name: true, fields: true, byUserId: true, imageId: true } });
+    /** Everything on a drive: what's at the top, then what's in its folders. */
+    private async onDrive(db: Db, owner: FileOwner, { netId, nodeId }: { netId: string | null; nodeId: string }) {
+        const top = await db.storedFile.findMany({ where: { ...whose(owner), netId, nodeId, folderId: null }, select: COPIED });
+        return [...top, ...(await this.inside(db, owner, top.filter((f) => f.type === 'folder').map((f) => f.id)))];
+    }
+
+    /** Everything under these folders, at any depth. */
+    private async inside(db: Db, owner: FileOwner, folderIds: string[]) {
+        if (!folderIds.length) return [];
+        const rows = await db.storedFile.findMany({ where: { ...whose(owner), folderId: { not: null } }, select: COPIED });
         const found: (typeof rows)[number][] = [];
-        const level = [folderId];
+        const level = [...folderIds];
         for (let id = level.pop(); id; id = level.pop()) {
             for (const row of rows.filter((r) => r.folderId === id)) {
                 found.push(row);
@@ -275,17 +446,10 @@ export class FilesService {
         return found;
     }
 
-    /** How many folders deep a folder goes, itself included. */
-    private async height(db: Db, owner: FileOwner, folderId: string): Promise<number> {
-        const folders = (await this.inside(db, owner, folderId)).filter((f) => f.type === 'folder');
-        const tall = (id: string): number => 1 + Math.max(0, ...folders.filter((f) => f.folderId === id).map((f) => tall(f.id)));
-        return tall(folderId);
-    }
-
     private async add(user: Me, access: Access, place: FilePlace, data: { type: FileKind | 'folder'; name: string; fields?: Record<string, string>; imageId?: string | null }): Promise<StoredFile> {
         return this.prisma.$transaction(async (tx) => {
             await this.lock(tx, access.owner);
-            const { at, depth } = await this.placed(tx, access, place);
+            const { at, depth } = await this.placed(tx, user, access, place);
             if (data.type === 'folder' && depth >= MAX_FOLDER_DEPTH) throw this.tooDeep();
             await this.roomFor(tx, access, 1);
             return tx.storedFile.create({ data: { ...whose(access.owner), ...at, ...data, byUserId: user.id, byName: user.name } });
@@ -329,7 +493,7 @@ export class FilesService {
     }
 
     private async rowView(user: Me, access: Access, row: Listed) {
-        return this.viewer(user, access, await this.drives(this.prisma, access))(row);
+        return this.viewer(user, access, await this.drives(this.prisma, user, access))(row);
     }
 
     private async open(user: Me, access: Access, row: StoredFile): Promise<FileView> {
@@ -377,6 +541,10 @@ export class FilesService {
 
     private notTheirs(access: Access) {
         return new ForbiddenException(`Only whoever added it, ${access.others} can change that.`);
+    }
+
+    private noDrive({ netId }: { netId: string | null }) {
+        return new NotFoundException(netId ? "That File node isn't in the architecture any more." : "That storage isn't here any more.");
     }
 
     private tooDeep() {

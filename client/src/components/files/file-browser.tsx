@@ -1,21 +1,21 @@
-import { fileName, filePath, type FileRow, fileType, INBOX_NODE, MAX_FILE_NAME } from '@shared/files';
-import { ChevronRight, Cpu, FileQuestion, FolderPlus, Inbox, type LucideIcon, Plus, Smartphone } from 'lucide-react';
+import { type FileDrive, fileName, type FileOwner, filePath, type FileRow, fileType, INBOX_NODE, MAX_FILE_NAME } from '@shared/files';
+import { ChevronRight, Cpu, FileQuestion, FolderPlus, Inbox, Plus } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { ConfirmDialog, Help, Loading, Say } from '@/components/common';
 import { FileContents, FileIcon } from '@/components/files/file-body';
 import { FileForm } from '@/components/files/file-form';
-import { RunnerAvatar } from '@/components/runner';
+import { RecipientForm } from '@/components/files/recipient-form';
+import { DriveMenu, NewStorage, storageIcon } from '@/components/files/storages';
 import { Button } from '@/components/ui/button';
 import { Card, overlineClass } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { type MenuItem, MoreMenu } from '@/components/ui/menu';
 import { Select } from '@/components/ui/select';
-import { type Tag, TagInput } from '@/components/ui/tag-input';
-import { api, useAction, useChatCharacters, useCrews } from '@/lib/api';
-import { driveSpot, filesUrl, type NamedOwner, placeOptions, type Spot, spotOf, spotsOf, UNSORTED, useFile, useFiles } from '@/lib/files';
+import { api, useAction } from '@/lib/api';
+import { driveHint, driveSpot, filesUrl, type NamedOwner, placeOptions, type Spot, spotOf, spotsOf, UNSORTED, useFile, useFiles } from '@/lib/files';
 import { formatDay, useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
@@ -25,7 +25,7 @@ const HELP: Record<string, string> = {
 };
 
 /**
- * A crew's or a runner's files: the drives (the Inbox, a runner's Agent, and the File nodes of
+ * A crew's or a runner's files: the drives (the Inbox, their storages, and the File nodes of
  * their NET Architectures) down the side, and what's in the open one. Where you are is in the
  * address (?at=), and so is the open file (?open=), so Back works and a file can be linked to.
  * `noDrives`: what to say under the drives when there are no File nodes yet.
@@ -61,8 +61,11 @@ export function FileBrowser({ owner, noDrives }: { owner: NamedOwner; noDrives?:
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
             <div className="lg:hidden">
                 <Label htmlFor="file-drive">Drive</Label>
-                <Select id="file-drive" value={spot.top} onChange={go} options={tops.map((s) => ({ value: s.key, label: s.name, hint: [drives.get(s.key)?.group, count(s.key) || null].filter(Boolean).join(' · ') }))} />
-                {noDrives && <div className="mt-3">{noDrives}</div>}
+                <Select id="file-drive" value={spot.top} onChange={go} options={tops.map((s) => ({ value: s.key, label: s.name, hint: [driveHint(drives.get(s.key)), count(s.key) || null].filter(Boolean).join(' · ') }))} />
+                <div className="mt-3 space-y-3">
+                    {noDrives}
+                    <NewStorage owner={owner} onMade={go} />
+                </div>
             </div>
             <Card className="space-y-1 p-2 max-lg:hidden">
                 <nav aria-label="Drives">
@@ -81,7 +84,7 @@ export function FileBrowser({ owner, noDrives }: { owner: NamedOwner; noDrives?:
                                         s.key === spot.top ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
                                     )}
                                 >
-                                    <DriveIcon spot={s.key} />
+                                    <DriveIcon spot={s.key} drive={drives.get(s.key)} />
                                     <span className="min-w-0 flex-1 truncate">{s.name}</span>
                                     {count(s.key) > 0 && <span className="text-xs tabular-nums opacity-70">{count(s.key)}</span>}
                                 </button>
@@ -89,7 +92,10 @@ export function FileBrowser({ owner, noDrives }: { owner: NamedOwner; noDrives?:
                         );
                     })}
                 </nav>
-                {noDrives && <div className="p-2">{noDrives}</div>}
+                <div className="space-y-3 p-2">
+                    {noDrives}
+                    <NewStorage owner={owner} onMade={go} />
+                </div>
             </Card>
 
             <Card className="min-w-0 p-4 sm:p-5">
@@ -106,14 +112,16 @@ export function FileBrowser({ owner, noDrives }: { owner: NamedOwner; noDrives?:
                         <h2 className="min-w-0 truncate text-sm text-primary">{spot.name}</h2>
                     </nav>
                     {drive?.dv != null && <span className="text-xs text-muted-foreground">{`floor ${drive.floor} · DV${drive.dv}`}</span>}
-                    <div className="ml-auto flex gap-2">
+                    {drive?.storage?.from && <span className="text-xs text-muted-foreground">from {drive.storage.from}</span>}
+                    <div className={cn('ml-auto flex items-center justify-end gap-2', spot.place && 'max-sm:grid max-sm:w-full max-sm:grid-cols-2')}>
+                        {!folder && drive && (drive.storage || count(spot.top) > 0) && <DriveMenu key={spot.top} owner={owner} drive={drive} files={count(spot.top)} onGo={(to) => (to ? go(to) : setParams({}, { replace: true, preventScrollReset: true }))} />}
                         {folder && <FolderMenu key={folder.id} owner={owner} folder={folder} list={list} onGone={() => go(spot.above.at(-1)!.key)} />}
                         {spot.place && (
                             <>
                                 <Button variant="outline" size="sm" onClick={() => setDialog('folder')}>
                                     <FolderPlus /> New folder
                                 </Button>
-                                <Button size="sm" onClick={() => setDialog('file')}>
+                                <Button size="sm" className="max-sm:col-span-2" onClick={() => setDialog('file')}>
                                     <Plus /> New file
                                 </Button>
                             </>
@@ -139,9 +147,8 @@ export function FileBrowser({ owner, noDrives }: { owner: NamedOwner; noDrives?:
     );
 }
 
-const DRIVE_ICONS: Record<string, LucideIcon> = { [INBOX_NODE]: Inbox, agent: Smartphone, [UNSORTED]: FileQuestion };
-function DriveIcon({ spot }: { spot: string }) {
-    const Glyph = DRIVE_ICONS[spot] ?? Cpu;
+function DriveIcon({ spot, drive }: { spot: string; drive?: FileDrive }) {
+    const Glyph = spot === INBOX_NODE ? Inbox : spot === UNSORTED ? FileQuestion : drive?.storage ? storageIcon(drive.storage) : Cpu;
     return <Glyph className="size-4 shrink-0" aria-hidden />;
 }
 
@@ -224,18 +231,20 @@ function NewFile({ open, onClose, owner, spot }: { open: boolean; onClose: () =>
     );
 }
 
-type Doing = 'move' | 'send' | 'delete' | 'rename' | null;
+type Doing = 'move' | 'copy' | 'send' | 'delete' | 'rename' | null;
 
-/** Moving, sending and deleting a file or a folder: what a menu offers, and the windows behind it. */
+/** Moving, copying, sending and deleting a file or a folder: what a menu offers, and the windows behind it. */
 function useFileActions(owner: NamedOwner, f: FileRow | undefined, list: Parameters<typeof placeOptions>[0], onGone: () => void) {
     const [doing, setDoing] = useState<Doing>(null);
     const folder = f?.type === 'folder';
     const remove = useAction(() => api(`${filesUrl(owner)}/${f!.id}`, 'DELETE'), folder ? 'folder deleted.' : 'file deleted.', onGone);
     const move: MenuItem | false = !!f?.canMove && { key: 'move', label: 'Move', onSelect: () => setDoing('move') };
+    const copy: MenuItem = { key: 'copy', label: 'Copy', hint: 'to a storage, drive or folder here', onSelect: () => setDoing('copy') };
     const del: MenuItem | false = !!f?.canEdit && { key: 'delete', label: 'Delete', danger: true, onSelect: () => setDoing('delete') };
     const windows = f && (
         <>
-            <MoveDialog open={doing === 'move'} onClose={() => setDoing(null)} owner={owner} file={f} list={list} />
+            <PlaceDialog open={doing === 'move'} onClose={() => setDoing(null)} owner={owner} file={f} list={list} />
+            <PlaceDialog copying open={doing === 'copy'} onClose={() => setDoing(null)} owner={owner} file={f} list={list} />
             <SendDialog open={doing === 'send'} onClose={() => setDoing(null)} owner={owner} file={f} />
             <ConfirmDialog
                 open={doing === 'delete'}
@@ -246,11 +255,11 @@ function useFileActions(owner: NamedOwner, f: FileRow | undefined, list: Paramet
             />
         </>
     );
-    return { doing, setDoing, move, del, windows };
+    return { doing, setDoing, move, copy, del, windows };
 }
 
 function FolderMenu({ owner, folder, list, onGone }: { owner: NamedOwner; folder: FileRow; list: Parameters<typeof placeOptions>[0]; onGone: () => void }) {
-    const { doing, setDoing, move, del, windows } = useFileActions(owner, folder, list, onGone);
+    const { doing, setDoing, move, copy, del, windows } = useFileActions(owner, folder, list, onGone);
     const rename = useAction(
         (name: string) => api(`${filesUrl(owner)}/${folder.id}`, 'PUT', { name, updatedAt: folder.updatedAt }),
         'folder renamed.',
@@ -263,6 +272,7 @@ function FolderMenu({ owner, folder, list, onGone }: { owner: NamedOwner; folder
                 items={[
                     folder.canEdit && { key: 'rename', label: 'Rename', onSelect: () => setDoing('rename') },
                     move,
+                    copy,
                     { key: 'send', label: 'Send a copy', hint: 'the folder and everything in it', onSelect: () => setDoing('send') },
                     del,
                 ]}
@@ -278,7 +288,7 @@ function FileWindow({ owner, fileId, list, onClose }: { owner: NamedOwner; fileI
     const { data: file, isError, error } = useFile(owner, fileId);
     const tz = useTimeZone();
     const [editing, setEditing] = useState(false);
-    const { setDoing, move, del, windows } = useFileActions(owner, file, list, onClose);
+    const { setDoing, move, copy, del, windows } = useFileActions(owner, file, list, onClose);
     const save = useAction(
         (draft: object) => api(`${filesUrl(owner)}/${fileId}`, 'PUT', { ...draft, updatedAt: file!.updatedAt }),
         'file saved.',
@@ -303,7 +313,7 @@ function FileWindow({ owner, fileId, list, onClose }: { owner: NamedOwner; fileI
                         </p>
                         <FileContents file={file} />
                         <div className="mt-6 flex flex-wrap justify-end gap-2">
-                            <MoreMenu size="default" items={[move, { key: 'link', label: 'Copy link', hint: `to it here, for whoever can see ${owner.name}'s files`, onSelect: copyLink }, del]} />
+                            <MoreMenu size="default" items={[move, copy, { key: 'link', label: 'Copy link', hint: `to it here, for whoever can see ${owner.name}'s files`, onSelect: copyLink }, del]} />
                             <Button variant={file.canEdit ? 'outline' : 'default'} onClick={() => setDoing('send')}>
                                 Send
                             </Button>
@@ -317,26 +327,31 @@ function FileWindow({ owner, fileId, list, onClose }: { owner: NamedOwner; fileI
     );
 }
 
-function MoveDialog({ open, onClose, owner, file, list }: { open: boolean; onClose: () => void; owner: NamedOwner; file: FileRow; list: Parameters<typeof placeOptions>[0] }) {
-    const options = placeOptions(list, file);
-    const [to, setTo] = useState('');
+/** Moves a file or folder somewhere else among the same files, or puts a copy there (next to it, unless they pick somewhere). */
+function PlaceDialog({ copying = false, open, onClose, owner, file, list }: { copying?: boolean; open: boolean; onClose: () => void; owner: NamedOwner; file: FileRow; list: Parameters<typeof placeOptions>[0] }) {
+    const options = placeOptions(list, file, copying);
+    const [picked, setTo] = useState('');
+    const to = picked || (copying ? spotOf(file) : '');
     const place = options.find((o) => o.value === to)?.place;
-    const move = useAction(() => api(`${filesUrl(owner)}/${file.id}/move`, 'POST', { place }), 'moved.', onClose);
+    const verb = copying ? 'Copy' : 'Move';
+    const put = useAction(() => api(`${filesUrl(owner)}/${file.id}/${copying ? 'copy' : 'move'}`, 'POST', { place }), copying ? 'copied.' : 'moved.', onClose);
     return (
         <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
             <DialogContent aria-describedby={undefined}>
-                <DialogTitle>Move {fileName(file)}</DialogTitle>
+                <DialogTitle>
+                    {verb} {fileName(file)}
+                </DialogTitle>
                 {options.length ? (
                     <div className="mt-4">
                         <Label htmlFor="move-to">To</Label>
-                        <Select id="move-to" value={to} onChange={setTo} placeholder="Pick a drive or folder" options={options} />
+                        <Select id="move-to" value={place ? to : ''} onChange={setTo} placeholder="Pick a storage or folder" options={options} />
                     </div>
                 ) : (
-                    <p className="text-sm text-muted-foreground">there's nowhere else to put it yet. File nodes in a NET Architecture are what files are kept on.</p>
+                    <p className="text-sm text-muted-foreground">there's nowhere else to put it yet. add a {owner.kind === 'crews' ? 'shard' : 'storage'}, or a File node to a NET Architecture.</p>
                 )}
                 <div className="mt-6 flex justify-end">
-                    <Button disabled={!place || move.isPending} onClick={() => move.mutate()}>
-                        Move
+                    <Button disabled={!place || put.isPending} onClick={() => put.mutate()}>
+                        {verb}
                     </Button>
                 </div>
             </DialogContent>
@@ -357,40 +372,6 @@ function SendDialog({ open, onClose, owner, file }: { open: boolean; onClose: ()
 }
 
 function SendForm({ owner, file, onDone }: { owner: NamedOwner; file: FileRow; onDone: () => void }) {
-    const { data: own } = useChatCharacters('as');
-    const { data: others } = useChatCharacters('to');
-    const { data: crews } = useCrews();
-    const [to, setTo] = useState<string[]>([]);
-    const options: Tag[] = [
-        ...[...new Map([...(own ?? []), ...(others ?? [])].map((r) => [r.id, r])).values()]
-            // NPCs keep no files: they're sent one in a message
-            .filter((r) => r.status === 'active' && !r.isNpc && r.id !== owner.id)
-            .map((r) => ({ key: `runners:${r.id}`, label: r.handle, handle: r.slug, kind: 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> })),
-        ...(crews ?? []).filter((c) => c.id !== owner.id).map((c) => ({ key: `crews:${c.id}`, label: c.name, kind: 'crew' })),
-    ];
-    const who = options.find((o) => o.key === to[0]);
-    const send = useAction(
-        () => {
-            const [kind, id] = to[0].split(':');
-            return api(`${filesUrl(owner)}/${file.id}/send`, 'POST', { to: { kind, id } });
-        },
-        () => `sent. it's in ${who?.label}'s Inbox.`,
-        onDone,
-    );
-    return (
-        <form
-            onSubmit={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (who) send.mutate();
-            }}
-            className="mt-4"
-        >
-            <Label htmlFor="file-send-to">To</Label>
-            <TagInput id="file-send-to" options={options} value={to} onChange={setTo} single placeholder="Runner or crew" />
-            <div className="mt-6 flex justify-end">
-                <Button disabled={!who || send.isPending}>Send a copy</Button>
-            </div>
-        </form>
-    );
+    const send = useAction((to: FileOwner) => api(`${filesUrl(owner)}/${file.id}/send`, 'POST', { to }), "sent. it's in their Inbox.", onDone);
+    return <RecipientForm owner={owner} button="Send a copy" busy={send.isPending} onSend={(to) => send.mutate(to)} />;
 }

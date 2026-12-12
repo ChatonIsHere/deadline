@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { cleanFields, FILE_KEYS, FILE_TYPES, fileName, fileNodes, MAX_FILE_LINE } from './files';
+import { cleanFields, copyName, FILE_KEYS, FILE_TYPES, fileName, fileNodes, MAX_FILE_LINE, MAX_FILE_NAME } from './files';
 import { blankDesign } from './net';
 
 describe('crew files', () => {
@@ -12,6 +12,11 @@ describe('crew files', () => {
     it('names files with their extension, folders without', () => {
         assert.equal(fileName({ name: 'payroll', type: 'credentials' }), 'payroll.key');
         assert.equal(fileName({ name: 'Arasaka', type: 'folder' }), 'Arasaka');
+    });
+
+    it('names a copy so it still fits', () => {
+        assert.equal(copyName('plan'), 'plan copy');
+        assert.equal(copyName('x'.repeat(MAX_FILE_NAME)).length, MAX_FILE_NAME);
     });
 
     it("keeps a kind's own fields, trimmed, and nothing else", () => {

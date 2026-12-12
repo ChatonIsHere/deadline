@@ -1,4 +1,4 @@
-import { driveKey, type FileContent, type FileList, type FileOwner, type FilePlace, type FileRow, type FileView, INBOX_NODE } from '@shared/files';
+import { driveKey, type FileContent, type FileDrive, type FileList, type FileOwner, type FilePlace, type FileRow, type FileView, INBOX_NODE, STORAGE_KINDS } from '@shared/files';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { api, queries, useMyRunners } from '@/lib/api';
 
@@ -30,10 +30,13 @@ export function useFileOwners(runnerIds?: string[]): NamedOwner[] {
 // ---- Where things are. A spot is a folder's ID, a drive's key, or "unsorted": what ?at= says.
 
 export const UNSORTED = 'unsorted';
-/** The Inbox and Agent by name in the address, File nodes by their architecture and node. */
+/** The Inbox and the storages by their own key in the address, File nodes by their architecture and node. */
 const short = (key: string) => (key.startsWith(':') ? key.slice(1) : key);
 export const driveSpot = (d: { netId: string | null; nodeId: string }) => short(driveKey(d));
 export const spotOf = (f: Pick<FileRow, 'folderId' | 'drive'>) => f.folderId ?? (f.drive ? driveSpot(f.drive) : UNSORTED);
+
+/** What a drive is, next to its name: what its architecture's on, or a storage's kind when its name doesn't say. */
+export const driveHint = (d: FileDrive | undefined) => d?.group ?? (d?.storage && d.name !== STORAGE_KINDS[d.storage.kind] ? STORAGE_KINDS[d.storage.kind] : undefined);
 
 export interface Spot {
     key: string;
@@ -59,10 +62,10 @@ export function spotsOf(list: FileList): Map<string, Spot> {
     return spots;
 }
 
-/** Where a file or folder can be moved to, or a new one kept: for a Select. Not into itself or where it is already. */
-export function placeOptions(list: FileList, moving?: FileRow) {
-    const groups = new Map(list.drives.map((d) => [driveSpot(d), d.group]));
+/** Where a file or folder can be moved or copied to, or a new one kept: for a Select. Not into itself, nor moved to where it is already. */
+export function placeOptions(list: FileList, file?: FileRow, copying = false) {
+    const drives = new Map(list.drives.map((d) => [driveSpot(d), d]));
     return [...spotsOf(list).values()]
-        .filter((s) => s.place && (!moving || (s.key !== spotOf(moving) && s.key !== moving.id && !s.above.some((a) => a.key === moving.id))))
-        .map((s) => ({ value: s.key, label: [...s.above.map((a) => a.name), s.name].join(' / '), hint: groups.get(s.top) ?? undefined, place: s.place! }));
+        .filter((s) => s.place && (!file || ((copying || s.key !== spotOf(file)) && s.key !== file.id && !s.above.some((a) => a.key === file.id))))
+        .map((s) => ({ value: s.key, label: [...s.above.map((a) => a.name), s.name].join(' / '), hint: driveHint(drives.get(s.top)), place: s.place! }));
 }

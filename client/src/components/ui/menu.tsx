@@ -38,7 +38,7 @@ export function MoreMenu({ items, label = 'More', size = 'sm', className }: { it
                 )}
             </M.Trigger>
             <M.Portal>
-                <M.Content align="end" sideOffset={4} className="z-50 min-w-48 max-w-72">
+                <M.Content align="end" sideOffset={4} collisionPadding={8} className="z-50 min-w-48 max-w-72">
                     <div className={panelClass}>
                         {shown.map((i) => (
                             <M.Item key={i.key} disabled={i.disabled} onSelect={i.onSelect} className={cn(optionClass, 'flex-col items-start gap-0 data-disabled:opacity-40', i.danger && 'text-destructive data-highlighted:bg-destructive data-highlighted:text-destructive-foreground!')}>

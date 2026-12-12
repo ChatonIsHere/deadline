@@ -12,7 +12,7 @@ import { optionClass, Select } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { MIN_SEARCH } from '@/components/ui/tag-input';
 import { api, artThumbUrl, useAction } from '@/lib/api';
-import { driveSpot, filesUrl, type NamedOwner, placeOptions, spotOf, spotsOf, useChatFile, useFile, useFileOwners, useFiles } from '@/lib/files';
+import { driveHint, driveSpot, filesUrl, type NamedOwner, placeOptions, spotOf, spotsOf, useChatFile, useFile, useFileOwners, useFiles } from '@/lib/files';
 import { cn, searchable } from '@/lib/utils';
 
 /** A file picked to go with the next message. */
@@ -161,7 +161,7 @@ export function FilePicker({ open, onOpenChange, asRunnerId, npc, crewChat, pick
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent aria-describedby={undefined}>
                 <DialogTitle
-                    help={npc ? `it opens from the message, and ${lands}. up to ${MAX_CHAT_FILES} a message.` : `new file: write one now. it stays on your Agent too. a copy: of one you have already. either way it opens from the message, and ${lands}. a link: it points to the file where it is, and only opens for people who can see the files there (a crew's players, say). up to ${MAX_CHAT_FILES} a message.`}
+                    help={npc ? `it opens from the message, and ${lands}. up to ${MAX_CHAT_FILES} a message.` : `new file: write one now. it's kept on your default storage too. a copy: of one you have already. either way it opens from the message, and ${lands}. a link: it points to the file where it is, and only opens for people who can see the files there (a crew's players, say). up to ${MAX_CHAT_FILES} a message.`}
                 >
                     Send a file
                 </DialogTitle>
@@ -210,7 +210,7 @@ function KeptFiles({ asRunnerId, taken, link, onPick }: { asRunnerId: string; ta
     // Searching looks everywhere; otherwise what's in the open folder, or the drives that have something
     const shown = searching ? files.filter((f) => f.type !== 'folder' && searchable(fileName(f)).includes(q)).slice(0, 50) : spot ? files.filter((f) => spotOf(f) === spot.key) : [];
     const drives = !searching && !spot ? [...spots.values()].filter((s) => !s.above.length && files.some((f) => spotOf(f) === s.key)) : [];
-    const groups = new Map((list?.drives ?? []).map((d) => [driveSpot(d), d.group]));
+    const hints = new Map((list?.drives ?? []).map((d) => [driveSpot(d), driveHint(d)]));
     const up = spot?.above.at(-1);
     const choose = (f: FileRow) => (f.type === 'folder' ? setAt(f.id) : onPick({ id: f.id, name: f.name, type: f.type, link }));
     const row = cn(optionClass, 'w-full gap-3 px-2 text-left text-sm hover:bg-muted focus-visible:bg-muted');
@@ -240,7 +240,7 @@ function KeptFiles({ asRunnerId, taken, link, onPick }: { asRunnerId: string; ta
                     <button key={s.key} type="button" className={row} onClick={() => setAt(s.key)}>
                         <FileIcon type="folder" />
                         <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                        <span className="text-xs text-muted-foreground">{groups.get(s.key)}</span>
+                        <span className="text-xs text-muted-foreground">{hints.get(s.key)}</span>
                     </button>
                 ))}
                 {shown.map((f) => (

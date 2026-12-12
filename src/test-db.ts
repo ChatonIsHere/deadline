@@ -40,6 +40,7 @@ const TABLES = [
     'chat_message_images',
     'chat_message_files',
     'stored_files',
+    'file_storages',
     'chat_voices',
     'chat_notify',
     'push_subscriptions',

@@ -328,7 +328,7 @@ describe('ChatsService', () => {
             assert.deepEqual((await chats.fileSent(b, brief.files[0].id)).file.fields, { text: 'the docks, at two' });
             assert.deepEqual(await kept(), [[ids.a, 'inbox', 'brief', 'npc'], [ids.b, 'inbox', 'brief', 'npc']].sort());
 
-            // A player's stays on their Agent, and the NPC only has the message
+            // A player's stays on their default storage, and the NPC only has the message
             await prisma.storedFile.deleteMany();
             await write(a, 'a', 'notes', { text: 'ok' });
             assert.deepEqual(await kept(), [[ids.a, 'agent', 'notes', null], [ids.b, 'inbox', 'notes', 'a']].sort());
