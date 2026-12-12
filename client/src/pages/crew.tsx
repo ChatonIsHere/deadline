@@ -98,7 +98,7 @@ export function Crew() {
             {tab !== 'members' && (
                 <PageHeader
                     to={`/crews/${crew.slug}`}
-                    picture={<CrewLogo crew={crew} className="size-12 text-xl [--cut:6px]" />}
+                    picture={<CrewLogo crew={crew} className="size-12 text-xl" />}
                     label={label}
                     name={crew.name}
                     aside={
@@ -187,7 +187,7 @@ function Members({ crew, side }: { crew: CrewView; side?: ReactNode }) {
             <div className="space-y-5">
                 <Live value={[crew.name, crew.tagline, crew.imageId, crew.members.length, crew.gigs.length, crew.hqIp]}>
                     <div className="flex items-start gap-4 sm:gap-5">
-                        <CrewLogo crew={crew} framed className="aspect-square h-auto w-24 shrink-0 text-3xl sm:w-32 lg:hidden [--cut:10px]" />
+                        <CrewLogo crew={crew} framed className="aspect-square h-auto w-24 shrink-0 text-3xl sm:w-32 lg:hidden" />
                         <div className="min-w-0 flex-1 space-y-2">
                             <p className="text-xs tracking-widest text-muted-foreground">// CREW</p>
                             <h1 className="text-3xl break-words text-primary">{crew.name}</h1>
@@ -223,7 +223,7 @@ function Members({ crew, side }: { crew: CrewView; side?: ReactNode }) {
             <div className="space-y-5">
                 {/* The crew's emblem at the top of the column. Phones have it beside the name instead. */}
                 <Live value={crew.imageId}>
-                    <CrewLogo crew={crew} framed className="aspect-square h-auto w-full text-5xl max-lg:hidden [--cut:20px]" />
+                    <CrewLogo crew={crew} framed className="aspect-square h-auto w-full text-5xl max-lg:hidden" />
                 </Live>
                 <GigList title="Crew gigs" gigs={crew.gigs} empty="none of the crew has been on a gig yet." />
                 <Card className="space-y-3">
@@ -514,7 +514,7 @@ function EditCrew({ crew }: { crew: CrewView }) {
                 <div>
                     <Label help="a square picture, shown on the crew's page, the crew list, runner profiles and /crew in Discord.">Logo</Label>
                     <div className="flex items-center gap-3">
-                        <RunnerAvatar runner={{ handle: name || '?', imageId }} large className="size-20 text-3xl [--cut:10px]" />
+                        <RunnerAvatar runner={{ handle: name || '?', imageId }} large className="size-20 text-3xl" />
                         <div className="space-y-1">
                             <UploadButton options={{ kind: 'avatar' }} onUploaded={([id]) => setImageId(id)} />
                             {imageId && (

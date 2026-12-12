@@ -615,11 +615,11 @@ export class ChatRelayService implements ChatRelay {
     }
 
     /** Cards for the first few links in a message to runners, fixers, crews and gigs. */
-    async cards(body: string): Promise<(ChatLinkCard & { kind: string; large?: boolean })[]> {
+    async cards(body: string): Promise<(ChatLinkCard & { kind: string; picture?: string | null; large?: boolean })[]> {
         const cards = [];
         for (const path of boardLinks(body, config.PUBLIC_URL)) {
             const card = await this.previews?.card(path);
-            if (card) cards.push({ path, kind: card.kind, title: card.title, description: card.description, image: card.image, large: card.large });
+            if (card) cards.push({ path, kind: card.kind, title: card.title, description: card.description, image: card.image, picture: card.picture, large: card.large });
         }
         return cards;
     }

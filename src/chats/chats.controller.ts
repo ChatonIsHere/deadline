@@ -37,7 +37,7 @@ export class ChatsController {
     @Get('card')
     async card(@Query('path') path = '') {
         const [card] = await this.relay.cards(`${config.PUBLIC_URL}${path}`);
-        return card ? { path: card.path, title: card.title, description: card.description, image: card.image } : null;
+        return card ? { path: card.path, title: card.title, description: card.description, image: card.picture ?? card.image } : null;
     }
 
     /** Newest first. Archived ones (finished gigs, gone crews) with ?archived=1, closed ones with ?closed=1. */

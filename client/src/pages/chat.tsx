@@ -15,6 +15,7 @@ import { ExpressionPicker, GifPicker, type Suggestion, SuggestionList, useSugges
 import { ChatFiles, FilePicker, type PickedFile } from '@/components/files/chat-files';
 import { CardPicker, type PickedCard, RequestCard, RequestMoneyDialog, SendMoneyDialog } from '@/components/chat-extras';
 import { ConfirmButton, ConfirmDialog, DiscordIcon, Loading, Say } from '@/components/common';
+import { squareCut } from '@/components/picture';
 import { RunnerAvatar } from '@/components/runner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -306,7 +307,7 @@ function Queued({ messages, chat }: { messages: QueuedMessage[]; chat: ChatSumma
                 const runner = chat.members.find((r) => r.id === m.payload.asRunnerId);
                 return (
                     <li key={m.id} className={cn('flex gap-3 border-l-2 px-1 py-1 pl-2', m.error ? 'border-destructive' : offline ? 'enter border-accent/60 opacity-70' : 'border-transparent opacity-60')}>
-                        <div className="w-9 shrink-0">{runner && <RunnerAvatar runner={runner} className="size-9 [--cut:6px]" />}</div>
+                        <div className="w-9 shrink-0">{runner && <RunnerAvatar runner={runner} className="size-9" />}</div>
                         <div className="min-w-0 flex-1">
                             <p className="flex flex-wrap items-baseline gap-x-2">
                                 <span className="font-display font-semibold text-primary">{runner?.handle ?? 'You'}</span>
@@ -374,7 +375,7 @@ function ChatHeader({ chat, back }: { chat: ChatSummary; back: string }) {
             <Link to={back} className="-m-2 grid size-9 shrink-0 place-items-center text-muted-foreground hover:text-foreground xl:hidden" aria-label="All messages">
                 <ArrowLeft className="size-5" />
             </Link>
-            <ChatIcon chat={chat} className={cn('size-10 text-base [--cut:6px]', chat.archived && 'opacity-60 grayscale')} />
+            <ChatIcon chat={chat} className={cn('size-10 text-base', chat.archived && 'opacity-60 grayscale')} />
             <div className="min-w-0 flex-1">
                 <h1 className="truncate font-display text-lg text-primary">{where ? <Link to={where} className="hover:underline">{chat.title}</Link> : chat.title}</h1>
                 <p className="truncate text-xs text-muted-foreground">
@@ -561,7 +562,7 @@ function PeopleDialog({ chat, open, onOpenChange }: { chat: ChatSummary; open: b
                         return (
                             <li key={m.id} className="flex items-center gap-3">
                                 <Link to={profilePath(m)} className="-mx-2 flex min-w-0 flex-1 items-center gap-3 px-2 py-1 outline-none hover:bg-muted focus-visible:bg-muted" onClick={() => onOpenChange(false)}>
-                                    <RunnerAvatar runner={m} className={cn('size-8 [--cut:5px]', m.status !== 'active' && 'opacity-60 grayscale')} />
+                                    <RunnerAvatar runner={m} className={cn('size-8', m.status !== 'active' && 'opacity-60 grayscale')} />
                                     <span className="truncate">{m.handle}</span>
                                 </Link>
                                 {m.isNpc && <Badge variant="muted">npc</Badge>}
@@ -589,7 +590,7 @@ function PeopleDialog({ chat, open, onOpenChange }: { chat: ChatSummary; open: b
                                 value={adding ? [adding] : []}
                                 onChange={(keys) => setAdding(keys[0] ?? '')}
                                 placeholder="Start typing a name or @handle"
-                                options={addable.map((r) => ({ key: r.id, label: r.handle, handle: r.slug, kind: r.isNpc ? 'npc' : 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> }))}
+                                options={addable.map((r) => ({ key: r.id, label: r.handle, handle: r.slug, kind: r.isNpc ? 'npc' : 'runner', icon: <RunnerAvatar runner={r} className="size-4" /> }))}
                             />
                         </div>
                         <Button
@@ -619,9 +620,9 @@ function GifImage({ gif }: { gif: ChatGif }) {
 /** A player's Discord picture (or their initial), for out-of-character messages. */
 function PlayerAvatar({ player }: { player: { name: string; avatar: string | null } }) {
     return player.avatar ? (
-        <img src={player.avatar} alt="" loading="lazy" decoding="async" className="cut size-9 object-cover [--cut:6px]" />
+        <img src={player.avatar} alt="" loading="lazy" decoding="async" className={cn(squareCut, 'size-9 object-cover')} />
     ) : (
-        <span className="cut grid size-9 place-items-center bg-muted font-display text-sm text-muted-foreground not-italic [--cut:6px]">{player.name.slice(0, 1).toUpperCase()}</span>
+        <span className={cn(squareCut, 'grid size-9 place-items-center bg-muted font-display text-sm text-muted-foreground not-italic')}>{player.name.slice(0, 1).toUpperCase()}</span>
     );
 }
 
@@ -704,14 +705,14 @@ const Message = memo(function Message({
             <div className="w-9 shrink-0">
                 {!grouped &&
                     (m.system ? (
-                        <DeadlineMark className="size-9 [--cut:6px]" />
+                        <DeadlineMark className="size-9" />
                     ) : m.player ? (
                         // Out of character: the player, not the character
                         <PlayerAvatar player={m.player} />
                     ) : (
                         // The name beside it is the same link: this one's skipped by keyboards and screen readers
                         <Link to={profilePath(who)} tabIndex={-1} aria-hidden>
-                            <RunnerAvatar runner={m.runner} className="size-9 [--cut:6px]" />
+                            <RunnerAvatar runner={m.runner} className="size-9" />
                         </Link>
                     ))}
             </div>

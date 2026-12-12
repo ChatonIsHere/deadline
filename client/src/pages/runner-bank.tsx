@@ -705,7 +705,7 @@ function RequestMoneyDialog({ bank, open, onOpenChange }: { bank: RunnerBankView
     const options: Tag[] = [
         ...(people ?? [])
             .filter((r) => r.ownerId !== me.id && r.status === 'active')
-            .map((r) => ({ key: `runner:${r.id}`, label: r.handle, handle: r.slug, kind: r.isNpc ? 'fixer' : 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> })),
+            .map((r) => ({ key: `runner:${r.id}`, label: r.handle, handle: r.slug, kind: r.isNpc ? 'fixer' : 'runner', icon: <RunnerAvatar runner={r} className="size-4" /> })),
         ...crews.map(([id, name]) => ({ key: `crew:${id}`, label: name, kind: 'crew' })),
     ];
     const who = options.find((o) => o.key === to[0]);
@@ -901,7 +901,7 @@ function Send({ bank, accounts, onDone }: { bank: RunnerBankView; accounts: Bank
     const options: Tag[] = [
         ...[...new Map(people.map((r) => [r.id, r])).values()]
             .filter((r) => r.id !== bank.runner.id && r.status === 'active')
-            .map((r) => ({ key: `runner:${r.id}`, label: r.handle, handle: r.slug, kind: r.ownerId === me.id ? 'your runner' : r.isNpc ? 'fixer' : 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> })),
+            .map((r) => ({ key: `runner:${r.id}`, label: r.handle, handle: r.slug, kind: r.ownerId === me.id ? 'your runner' : r.isNpc ? 'fixer' : 'runner', icon: <RunnerAvatar runner={r} className="size-4" /> })),
         ...(crews ?? []).map((c) => ({ key: `crew:${c.id}`, label: c.name, kind: 'crew' })),
     ];
     const who = options.find((o) => o.key === to[0]);

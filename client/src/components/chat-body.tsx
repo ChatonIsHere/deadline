@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmButton, Eb, Money } from '@/components/common';
 import { Fragment, type ReactNode, useMemo } from 'react';
 import { Link } from 'react-router';
+import { SquareCrop, squareCut } from '@/components/picture';
 import { api, useAction, useChatCard, useRunnerLoans, useRunners, useUser } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
@@ -138,7 +139,9 @@ export function LinkCard({ path, fallback = null }: { path: string; /** What sho
     if (!card) return fallback;
     return (
         <Link to={card.path} className="cut-frame flex max-w-md gap-3 p-2.5 [--cut:8px] hover:[--frame:var(--color-primary)]">
-            {card.image && <img src={card.image} alt="" loading="lazy" className="cut size-14 shrink-0 object-cover [--cut:6px]" />}
+            {card.image &&
+                // Gigs' and stories' pictures are wide
+                (/^\/(gigs|news)\//.test(card.path) ? <SquareCrop src={card.image} className="size-14" /> : <img src={card.image} alt="" loading="lazy" className={cn(squareCut, 'size-14 shrink-0 object-cover')} />)}
             <span className="min-w-0">
                 <span className="block truncate font-display text-primary">{card.title}</span>
                 {card.description && <span className="line-clamp-3 text-xs whitespace-pre-line text-muted-foreground">{card.description}</span>}
@@ -190,7 +193,7 @@ function AttachedCard({ card: ref }: { card: ChatCardRef }) {
             to={card.path}
             className={cn('cut-frame flex max-w-md gap-3 p-3 [--cut:10px] hover:[--frame:var(--color-primary)]', ref.kind === 'fixer' ? '[--frame:var(--color-accent)]' : '', wide && 'flex-col')}
         >
-            {card.image && <img src={card.image} alt="" loading="lazy" className={cn('cut shrink-0 object-cover [--cut:6px]', wide ? 'aspect-[1.91] w-full' : 'size-20')} />}
+            {card.image && <img src={card.image} alt="" loading="lazy" className={cn('shrink-0 object-cover', ref.kind === 'gig' ? 'aspect-video w-full' : ref.kind === 'news' ? 'cut aspect-[1.91] w-full [--cut:6px]' : cn(squareCut, 'size-20'))} />}
             <span className="min-w-0">
                 <span className="block text-2xs tracking-widest text-muted-foreground">// {CARD_KIND[ref.kind]}</span>
                 <span className="block truncate font-display text-lg text-primary">{card.title}</span>

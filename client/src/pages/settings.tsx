@@ -1,3 +1,5 @@
+import { frameSvg } from '@shared/frame';
+import { BANNER } from '@shared/images';
 import { type AddonsView, type BotProfile, FIXER_ROLE, type GuildOptions, type Option, type Settings, type SettingsView, settingsInput } from '@shared/schemas';
 import type { QuinnSettingsView } from '@shared/dice';
 import { ADDONS, BOOKS } from '@shared/compendium/books';
@@ -13,12 +15,14 @@ import { BalancedColumns } from '@/components/balanced-columns';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select, type SelectOption } from '@/components/ui/select';
-import { api, imageUrl, thumbUrl, useAction, useAddons, useLibrary, useSettings, useUser } from '@/lib/api';
+import { api, plainImageUrl, thumbUrl, useAction, useAddons, useLibrary, useSettings, useUser } from '@/lib/api';
 import { useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 
 // Settings on one page: the config in one form with one save, and the bot's profile beside it,
 // which saves straight to Discord. The image library has its own tab (library.tsx).
+
+const BANNER_FRAME = `data:image/svg+xml,${encodeURIComponent(frameSvg(BANNER.width, BANNER.height, { solid: true }).overlay)}`;
 
 const ROLES: { key: 'adminRoleId' | 'fixerRoleId' | 'edgerunnerRoleId'; label: string }[] = [
     { key: 'adminRoleId', label: 'Admin' },
@@ -435,7 +439,13 @@ function BotProfileCard() {
             <div>
                 <Label>Banner</Label>
                 {profile?.bannerUrl && !bannerImageId && <img src={profile.bannerUrl} alt="" loading="lazy" decoding="async" className="mb-2 aspect-[5/2] w-full object-cover" />}
-                {bannerImageId && <img src={imageUrl(bannerImageId)} alt="" loading="lazy" decoding="async" className="mb-2 aspect-[5/2] w-full object-cover" />}
+                {/* Drawn as the server will: the plain picture cut to the banner's shape, then the frame */}
+                {bannerImageId && (
+                    <div className="relative mb-2 aspect-[5/2]">
+                        <img src={plainImageUrl(bannerImageId)} alt="" decoding="async" className="size-full object-cover" />
+                        <img src={BANNER_FRAME} alt="" className="absolute inset-0 size-full" />
+                    </div>
+                )}
                 <div className="grid max-h-56 grid-cols-4 gap-1.5 overflow-y-auto sm:grid-cols-6 xl:grid-cols-4">
                     {pictures.map((id) => (
                         <button

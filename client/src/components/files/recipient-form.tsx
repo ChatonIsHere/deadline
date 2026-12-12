@@ -16,7 +16,7 @@ export function RecipientForm({ owner, button, busy, onSend }: { owner: NamedOwn
     const options: Tag[] = [
         ...[...new Map([...(own ?? []), ...(others ?? [])].map((r) => [r.id, r])).values()]
             .filter((r) => r.status === 'active' && r.id !== owner.id)
-            .map((r) => ({ key: `runners:${r.id}`, label: r.handle, handle: r.slug, kind: r.isNpc ? 'npc' : 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> })),
+            .map((r) => ({ key: `runners:${r.id}`, label: r.handle, handle: r.slug, kind: r.isNpc ? 'npc' : 'runner', icon: <RunnerAvatar runner={r} className="size-4" /> })),
         ...(crews ?? []).filter((c) => c.id !== owner.id).map((c) => ({ key: `crews:${c.id}`, label: c.name, kind: 'crew' })),
     ];
     const who = options.find((o) => o.key === to[0]);

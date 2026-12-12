@@ -6,13 +6,14 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { Icon } from '@/components/common';
+import { SquareCrop, squareCut } from '@/components/picture';
 import { RunnerAvatar } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { TagInput } from '@/components/ui/tag-input';
-import { api, useChatCharacters, useChats, useCrew, useGig, useRunner, useUser } from '@/lib/api';
+import { api, thumbUrl, useChatCharacters, useChats, useCrew, useGig, useRunner, useUser } from '@/lib/api';
 import { useLiveEvent } from '@/lib/live';
 import { useMediaQuery } from '@/lib/media';
 import { openChatFlyout, toggleChatFlyout, useChatFlyout } from '@/lib/chat-flyout';
@@ -24,7 +25,7 @@ export const chatPath = (chat: string | Pick<ChatSummary, 'path'>) => (typeof ch
 /** DEADLINE's own mark, for its messages and its chat. */
 export function DeadlineMark({ className }: { className?: string }) {
     return (
-        <span className={cn('cut grid size-6 shrink-0 place-items-center bg-muted [--cut:4px]', className)}>
+        <span className={cn(squareCut, 'grid size-6 shrink-0 place-items-center bg-muted', className)}>
             <img src="/logo.svg" alt="" className="size-[65%]" />
         </span>
     );
@@ -35,14 +36,15 @@ export function ChatIcon({ chat, className }: { chat: Pick<ChatSummary, 'kind' |
     if (chat.kind === 'system') return <DeadlineMark className={className} />;
     if (!chat.imageId && (chat.kind === 'crew' || chat.kind === 'gig')) {
         return (
-            <span className={cn('cut grid size-6 shrink-0 place-items-center bg-muted [--cut:4px]', className)}>
+            <span className={cn(squareCut, 'grid size-6 shrink-0 place-items-center bg-muted', className)}>
                 <Icon name={chat.kind === 'crew' ? 'crew' : 'objective'} className="size-[60%]" />
             </span>
         );
     }
     if (chat.kind === 'group') {
-        return <span className={cn('cut grid size-6 shrink-0 place-items-center bg-accent/20 font-display text-xs text-accent [--cut:4px]', className)}>#</span>;
+        return <span className={cn(squareCut, 'grid size-6 shrink-0 place-items-center bg-accent/20 font-display text-xs text-accent', className)}>#</span>;
     }
+    if (chat.kind === 'gig') return <SquareCrop src={thumbUrl(chat.imageId!)} className={cn('size-6', className)} />;
     return <RunnerAvatar runner={{ handle: chat.title, imageId: chat.imageId }} className={className} />;
 }
 
@@ -261,7 +263,7 @@ export function NewChatDialog({ open, onOpenChange, recipient, onStarted }: { op
 
     const options = (others ?? [])
         .filter((r) => r.id !== as)
-        .map((r) => ({ key: r.id, label: r.handle, handle: r.slug, kind: r.isNpc ? 'npc' : 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> }));
+        .map((r) => ({ key: r.id, label: r.handle, handle: r.slug, kind: r.isNpc ? 'npc' : 'runner', icon: <RunnerAvatar runner={r} className="size-4" /> }));
     const group = to.length > 1;
 
     return (

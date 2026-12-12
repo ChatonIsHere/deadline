@@ -3,6 +3,7 @@ import type { CrewView } from '@shared/schemas';
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Icon, LinkCard, liveKey, Loading, Say } from '@/components/common';
+import { squareCut } from '@/components/picture';
 import { RunnerAvatar } from '@/components/runner';
 import { StaggeredImage } from '@/components/staggered-image';
 import { Button } from '@/components/ui/button';
@@ -95,7 +96,7 @@ function CrewCard({ crew, mine }: { crew: CrewView; mine?: boolean }) {
                 {/* The places shrink to fit a narrow card */}
                 <div className="mt-3 grid h-12 grid-cols-[repeat(8,minmax(0,3rem))] items-center gap-1.5">
                     {shown.map((m) => (
-                        <RunnerAvatar key={m.id} runner={m} large className="aspect-square h-auto w-full text-lg [--cut:6px]" />
+                        <RunnerAvatar key={m.id} runner={m} large className="aspect-square h-auto w-full text-lg" />
                     ))}
                     {crew.members.length > shown.length && <span className="text-center text-sm text-muted-foreground">+{crew.members.length - shown.length}</span>}
                 </div>
@@ -119,9 +120,9 @@ function CrewMiniCard({ crew, mine }: { crew: CrewView; mine?: boolean }) {
             {/* Tall enough for the name and two lines of tagline */}
             <div className="flex h-18 items-start gap-3">
                 {crew.imageId ? (
-                    <RunnerAvatar runner={{ handle: crew.name, imageId: crew.imageId }} large className="size-18 text-2xl [--cut:8px]" />
+                    <RunnerAvatar runner={{ handle: crew.name, imageId: crew.imageId }} large className="size-18 text-2xl" />
                 ) : (
-                    <span className="cut grid size-18 shrink-0 place-items-center bg-muted [--cut:8px]">
+                    <span className={cn(squareCut, 'grid size-18 shrink-0 place-items-center bg-muted')}>
                         <Icon name="crew" className="size-9" />
                     </span>
                 )}
@@ -134,7 +135,7 @@ function CrewMiniCard({ crew, mine }: { crew: CrewView; mine?: boolean }) {
             {/* The places shrink to fit a narrow card */}
             <div className="grid h-10 grid-cols-[repeat(6,minmax(0,2.5rem))] items-center gap-1.5">
                 {shown.map((m) => (
-                    <RunnerAvatar key={m.id} runner={m} className="aspect-square h-auto w-full text-base [--cut:6px]" />
+                    <RunnerAvatar key={m.id} runner={m} className="aspect-square h-auto w-full text-base" />
                 ))}
                 {crew.members.length > shown.length && <span className="text-center text-xs text-muted-foreground">+{crew.members.length - shown.length}</span>}
             </div>

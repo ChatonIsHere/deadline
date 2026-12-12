@@ -68,7 +68,7 @@ function RatingColumn({ rating }: { rating: Rating }) {
 function FixerMiniCard({ fixer: f }: { fixer: FixerSummary }) {
     return (
         <LinkCard to={`/fixers/${f.fixerSlug}`} className="flex items-start gap-3 p-3">
-            <RunnerAvatar runner={{ handle: f.fixerName, imageId: f.imageId }} large className="size-24 text-4xl [--cut:12px]" />
+            <RunnerAvatar runner={{ handle: f.fixerName, imageId: f.imageId }} large className="size-24 text-4xl" />
             <div className="min-w-0 flex-1 space-y-0.5">
                 <h3 className="truncate text-lg leading-tight">{f.fixerName}</h3>
                 {f.tagline && <p className="truncate text-xs text-accent">{f.tagline}</p>}

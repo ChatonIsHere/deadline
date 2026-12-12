@@ -271,7 +271,7 @@ export function EffectsPrompt() {
                 </DialogTitle>
                 <DialogDescription>Tick what applied in {periodName(r.about)}. The Kibble Lifestyle is the one about this month.</DialogDescription>
                 <div className="mt-4 mb-3 flex items-center gap-3">
-                    <RunnerAvatar runner={r} className="size-10 [--cut:6px]" />
+                    <RunnerAvatar runner={r} className="size-10" />
                     <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold">{r.handle}</p>
                         <p className="text-sm text-muted-foreground">

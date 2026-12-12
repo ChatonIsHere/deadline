@@ -59,9 +59,9 @@ function FileSearch() {
     const what: What = get('show') === 'shards' ? 'shards' : 'files';
     const held = (get('held') in HELD_BY ? get('held') : 'all') as HeldBy;
     const holders: Tag[] = [
-        ...(runners ?? []).map((r) => ({ key: `runners:${r.id}`, label: r.handle, handle: r.slug, kind: 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> })),
+        ...(runners ?? []).map((r) => ({ key: `runners:${r.id}`, label: r.handle, handle: r.slug, kind: 'runner', icon: <RunnerAvatar runner={r} className="size-4" /> })),
         // Player fixers are among the runners
-        ...(fixers ?? []).filter((f) => !f.ownerId).map((f) => ({ key: `runners:${f.id}`, label: f.handle, handle: f.slug, kind: 'npc', icon: <RunnerAvatar runner={f} className="size-4 [--cut:3px]" /> })),
+        ...(fixers ?? []).filter((f) => !f.ownerId).map((f) => ({ key: `runners:${f.id}`, label: f.handle, handle: f.slug, kind: 'npc', icon: <RunnerAvatar runner={f} className="size-4" /> })),
         ...(crews ?? []).map((c) => ({ key: `crews:${c.id}`, label: c.name, kind: 'crew' })),
     ].filter((h) => held === 'all' || HELD[h.kind] === held);
 

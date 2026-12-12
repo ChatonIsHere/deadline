@@ -114,7 +114,7 @@ export function ChatRow({ chat, active, to = chatPath(chat), closable }: { chat:
                 active && '[--fill:color-mix(in_oklab,var(--color-primary)_15%,var(--color-card))] [--frame:var(--color-primary)]',
             )}
         >
-            <ChatIcon chat={chat} className={cn('size-10 text-base [--cut:6px]', chat.archived && 'opacity-60 grayscale')} />
+            <ChatIcon chat={chat} className={cn('size-10 text-base', chat.archived && 'opacity-60 grayscale')} />
             <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                     <span className={cn('min-w-0 flex-1 truncate', chat.unread ? 'font-semibold text-foreground' : 'text-foreground/90')}>{chat.title}</span>

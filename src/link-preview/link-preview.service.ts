@@ -6,7 +6,7 @@ import { GigsService } from '../gigs/gigs.service';
 import { stringList } from '../prisma/json';
 import { PrismaService } from '../prisma/prisma.service';
 import { RunnersService } from '../runners/runners.service';
-import { webFile } from '../shared/images';
+import { artPreviewFile, webFile } from '../shared/images';
 import { isUnposted } from '../shared/permissions';
 import { StorageService } from '../storage/storage.service';
 import { type LinkPreview, plainText } from './tags';
@@ -20,7 +20,8 @@ const STATUS_LABEL = { open: 'Open', closed: 'Closed', completed: 'Completed', c
 /** Discord shows a few lines of a description, so the brief only needs to set the scene. */
 const BRIEF_LENGTH = 200;
 
-type Found = Omit<LinkPreview, 'url' | 'image'> & { image: string | null };
+/** `picture`: what the web's own cards show instead of `image` */
+type Found = Omit<LinkPreview, 'url' | 'image'> & { image: string | null; picture?: string | null };
 
 /**
  * What links to the site show on Discord. Link previewers aren't signed in, so this only reads
@@ -95,6 +96,8 @@ export class LinkPreviewService {
             description: [facts, plainText(gig.brief, BRIEF_LENGTH)].filter(Boolean).join('\n\n'),
             // The card has the gig's name on it, in the shape Discord shows best
             image: gig.cardKey ? `${this.storage.base}${gig.cardKey}` : this.picture(gig.imageId),
+            // The web's cards have the name under it already, and fit the plain shape
+            picture: this.picture(gig.imageId),
             large: true,
         };
     }
@@ -126,7 +129,7 @@ export class LinkPreviewService {
         const [row] = await this.prisma.$queryRaw<{ id: string }[]>`SELECT id FROM news_articles WHERE id::text LIKE ${`${prefix}%`} AND published_at IS NOT NULL LIMIT 1`;
         const article = row && (await this.prisma.newsArticle.findUnique({ where: { id: row.id }, select: { headline: true, subheadline: true, desk: true, imageId: true } }));
         if (!article) return null;
-        return { title: article.headline, description: [article.desk ? `NIGHT CITY TODAY · ${article.desk}` : 'NIGHT CITY TODAY', article.subheadline].filter(Boolean).join('\n'), image: this.picture(article.imageId), large: !!article.imageId };
+        return { title: article.headline, description: [article.desk ? `NIGHT CITY TODAY · ${article.desk}` : 'NIGHT CITY TODAY', article.subheadline].filter(Boolean).join('\n'), image: article.imageId && `${this.storage.base}${artPreviewFile(article.imageId)}`, large: !!article.imageId };
     }
 
     private async crew(ref: string): Promise<Found | null> {

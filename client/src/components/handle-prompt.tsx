@@ -86,7 +86,7 @@ function HandleRow({ runner, value, failed, onChange, onProblem }: { runner: Han
     useEffect(() => onProblem(problem), [problem]);
     return (
         <li className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-3">
-            <RunnerAvatar runner={runner} className="size-10 [--cut:6px]" />
+            <RunnerAvatar runner={runner} className="size-10" />
             <div className="min-w-0">
                 <label htmlFor={`handle-${runner.id}`} className="block truncate text-sm font-semibold">
                     {runner.handle}

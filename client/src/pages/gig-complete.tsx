@@ -231,7 +231,7 @@ function CrewHq({ gigId, value, onChange }: { gigId: string; value: Record<strin
 function CrewHqRow({ crew, value, onChange }: { crew: GigCrew; value: string; onChange: (value: string) => void }) {
     return (
         <div className="flex items-end gap-3 border-b-2 border-border pb-4 last:border-0 last:pb-0">
-            <RunnerAvatar runner={{ handle: crew.name, imageId: crew.imageId }} large className="size-12 text-xl [--cut:8px]" />
+            <RunnerAvatar runner={{ handle: crew.name, imageId: crew.imageId }} large className="size-12 text-xl" />
             <div className="min-w-0 flex-1 space-y-1">
                 <p className="truncate text-accent">{crew.name}</p>
                 {crew.runners.length ? (

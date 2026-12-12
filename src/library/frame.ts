@@ -1,7 +1,7 @@
-import { type ImageKind, SIZES } from '../shared/images';
+import { BANNER, type ImageKind, SIZES } from '../shared/images';
 
 // The sizes live in shared/ so the web's crop tool uses the same shapes
-export { SIZES };
+export { BANNER, SIZES };
 export type { ImageKind };
 
 /**

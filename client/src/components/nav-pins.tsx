@@ -105,13 +105,13 @@ function usePictures(pins: Pin[]) {
     };
 }
 
-/** A tile's look: its icon in the middle and its name at the bottom, over the faded picture */
-const tileClass = 'cut-frame flex h-full flex-col overflow-hidden p-2.5 outline-none sm:p-3';
+/** A tile's look: its icon in the middle and its name at the bottom, over the faded picture. Its corners, and the picture's, are cut where the picture's frame is (components/picture.tsx) */
+const tileClass = 'cut-frame flex h-full flex-col overflow-hidden p-2.5 outline-none [--cut:11.1%] sm:p-3';
 
 function TileBody({ pin, image }: { pin: Pin; image: string | null }) {
     return (
         <>
-            {image && <img src={mediumUrl(image)} alt="" loading="lazy" className="cut pointer-events-none absolute inset-0 size-full object-cover opacity-50 [--cut:10px]" />}
+            {image && <img src={mediumUrl(image)} alt="" loading="lazy" className="cut pointer-events-none absolute inset-0 size-full object-cover opacity-50" />}
             <span className="relative grid flex-1 place-items-center text-primary drop-shadow-[0_1px_2px_var(--color-background)]">{pinIcon(pin.to)}</span>
             <span className="relative min-w-0 drop-shadow-[0_1px_2px_var(--color-background)]">
                 <span className="line-clamp-3 font-display text-sm leading-tight tracking-normal [overflow-wrap:anywhere] uppercase sm:tracking-wider">{pin.label}</span>

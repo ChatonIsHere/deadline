@@ -99,8 +99,10 @@ export function Gallery({ pictures, name, gone, bare, wide, fit, title }: { pict
                         aria-label={`Full size picture of ${name}`}
                         className="cut-frame block w-full cursor-zoom-in p-1 [--cut:14px] [--fill:var(--color-background)] [--frame:var(--color-primary)]"
                     >
-                        {/* A fixed shape, so changing picture doesn't move the page */}
-                        <img src={shown.preview} alt="" className={cn('w-full', fit ? 'aspect-video object-contain' : wide ? 'aspect-video object-cover' : 'aspect-[3/4] object-contain', fade)} />
+                        {/* A fixed shape, so changing picture doesn't move the page. Cut to stay inside the border's corners */}
+                        <span className="cut block [--cut:10px]">
+                            <img src={shown.preview} alt="" className={cn('w-full', fit ? 'aspect-video object-contain' : wide ? 'aspect-video object-cover' : 'aspect-[3/4] object-contain', fade)} />
+                        </span>
                     </button>
                 </DialogTrigger>
                 <DialogContent className="max-w-[95vw] sm:max-w-fit">
@@ -123,7 +125,9 @@ export function Gallery({ pictures, name, gone, bare, wide, fit, title }: { pict
                                 i === index ? '[--frame:var(--color-primary)]' : 'opacity-70 hover:opacity-100 hover:[--frame:var(--color-accent)]',
                             )}
                         >
-                            <img src={p.thumb} alt="" loading="lazy" className={cn('aspect-square w-full object-cover', fade)} />
+                            <span className="cut block [--cut:6px]">
+                                <img src={p.thumb} alt="" loading="lazy" className={cn('aspect-square w-full object-cover', fade)} />
+                            </span>
                         </button>
                     ))}
                 </div>

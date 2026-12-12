@@ -89,7 +89,7 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
             {fixer ? (
                 <PageHeader
                     to={`/fixers/${fixer.id}`}
-                    picture={<RunnerAvatar runner={{ handle: fixer.handle, imageId: fixer.imageId }} className="size-12 [--cut:8px]" />}
+                    picture={<RunnerAvatar runner={{ handle: fixer.handle, imageId: fixer.imageId }} className="size-12" />}
                     label="EDIT FIXER"
                     name={fixer.handle}
                 />

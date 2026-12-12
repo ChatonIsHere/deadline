@@ -165,14 +165,16 @@
  * The straight edges are a real border, which browsers always draw. (An inset layer over a
  * frame-coloured box lost its top line at some zoom levels: both edges rounded to the same
  * pixel.) clip-path cuts the border off the two corners, so gradients draw those diagonals
- * the same width: fill on the inside of each corner square, frame from the diagonal out.
+ * the same width: fill on the inside of each corner square, frame from the diagonal out. The
+ * squares reach a border's width past the cut, so the diagonals meet the straight edges' insides
+ * rather than pinching at each end (0.293 = 1 - 1/√2 puts the line back where it belongs).
  */
 @utility cut-frame {
     @apply cut;
     position: relative;
     --cut-frame-bg:
-        linear-gradient(to top right, transparent calc(50% - var(--frame-w, 2px)), var(--frame, var(--color-border)) calc(50% - var(--frame-w, 2px))) top right / var(--cut, 12px) var(--cut, 12px) no-repeat border-box,
-        linear-gradient(to bottom left, transparent calc(50% - var(--frame-w, 2px)), var(--frame, var(--color-border)) calc(50% - var(--frame-w, 2px))) bottom left / var(--cut, 12px) var(--cut, 12px) no-repeat border-box,
+        linear-gradient(to top right, transparent calc(50% - 0.293 * var(--frame-w, 2px)), var(--frame, var(--color-border)) calc(50% - 0.293 * var(--frame-w, 2px))) top right / calc(var(--cut, 12px) + var(--frame-w, 2px)) calc(var(--cut, 12px) + var(--frame-w, 2px)) no-repeat border-box,
+        linear-gradient(to bottom left, transparent calc(50% - 0.293 * var(--frame-w, 2px)), var(--frame, var(--color-border)) calc(50% - 0.293 * var(--frame-w, 2px))) bottom left / calc(var(--cut, 12px) + var(--frame-w, 2px)) calc(var(--cut, 12px) + var(--frame-w, 2px)) no-repeat border-box,
         var(--fill, var(--color-card));
     border: var(--frame-w, 2px) solid var(--frame, var(--color-border));
     background: var(--cut-frame-bg);
@@ -194,8 +196,8 @@
     border: var(--frame-w, 2px) solid var(--frame, var(--color-border));
     border-left-width: 0;
     background:
-        linear-gradient(to top right, transparent calc(50% - var(--frame-w, 2px)), var(--frame, var(--color-border)) calc(50% - var(--frame-w, 2px))) top right / var(--cut, 12px) var(--cut, 12px) no-repeat border-box,
-        linear-gradient(to bottom right, transparent calc(50% - var(--frame-w, 2px)), var(--frame, var(--color-border)) calc(50% - var(--frame-w, 2px))) bottom right / var(--cut, 12px) var(--cut, 12px) no-repeat border-box,
+        linear-gradient(to top right, transparent calc(50% - 0.293 * var(--frame-w, 2px)), var(--frame, var(--color-border)) calc(50% - 0.293 * var(--frame-w, 2px))) top right / calc(var(--cut, 12px) + var(--frame-w, 2px)) calc(var(--cut, 12px) + var(--frame-w, 2px)) no-repeat border-box,
+        linear-gradient(to bottom right, transparent calc(50% - 0.293 * var(--frame-w, 2px)), var(--frame, var(--color-border)) calc(50% - 0.293 * var(--frame-w, 2px))) bottom right / calc(var(--cut, 12px) + var(--frame-w, 2px)) calc(var(--cut, 12px) + var(--frame-w, 2px)) no-repeat border-box,
         var(--fill, var(--color-card));
 }
 
@@ -212,8 +214,8 @@
     border: var(--frame-w, 2px) solid var(--frame, var(--color-border));
     border-right-width: 0;
     background:
-        linear-gradient(to top left, transparent calc(50% - var(--frame-w, 2px)), var(--frame, var(--color-border)) calc(50% - var(--frame-w, 2px))) top left / var(--cut, 12px) var(--cut, 12px) no-repeat border-box,
-        linear-gradient(to bottom left, transparent calc(50% - var(--frame-w, 2px)), var(--frame, var(--color-border)) calc(50% - var(--frame-w, 2px))) bottom left / var(--cut, 12px) var(--cut, 12px) no-repeat border-box,
+        linear-gradient(to top left, transparent calc(50% - 0.293 * var(--frame-w, 2px)), var(--frame, var(--color-border)) calc(50% - 0.293 * var(--frame-w, 2px))) top left / calc(var(--cut, 12px) + var(--frame-w, 2px)) calc(var(--cut, 12px) + var(--frame-w, 2px)) no-repeat border-box,
+        linear-gradient(to bottom left, transparent calc(50% - 0.293 * var(--frame-w, 2px)), var(--frame, var(--color-border)) calc(50% - 0.293 * var(--frame-w, 2px))) bottom left / calc(var(--cut, 12px) + var(--frame-w, 2px)) calc(var(--cut, 12px) + var(--frame-w, 2px)) no-repeat border-box,
         var(--fill, var(--color-card));
 }
 

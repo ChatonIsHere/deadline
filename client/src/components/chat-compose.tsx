@@ -126,7 +126,7 @@ export function SuggestionList({ items, active, onPick, onHover }: { items: Sugg
                     className={cn(optionClass, 'text-sm')}
                 >
                     {s.runner ? (
-                        <RunnerAvatar runner={s.runner} className="size-6 [--cut:4px]" />
+                        <RunnerAvatar runner={s.runner} className="size-6" />
                     ) : s.image ? (
                         <img src={s.image.src} alt="" loading="lazy" decoding="async" className="size-6 shrink-0 object-contain" />
                     ) : (

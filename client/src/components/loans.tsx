@@ -718,7 +718,7 @@ function OfferPlanForm({ bank, onDone }: { bank: RunnerBankView; onDone: () => v
     useUnsavedChanges(!!form.note.trim() || !!form.amount || form.buyer.length > 0);
     const options: Tag[] = (people ?? [])
         .filter((r) => r.ownerId !== me.id && r.status === 'active' && !r.isNpc)
-        .map((r) => ({ key: r.id, label: r.handle, handle: r.slug, kind: 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> }));
+        .map((r) => ({ key: r.id, label: r.handle, handle: r.slug, kind: 'runner', icon: <RunnerAvatar runner={r} className="size-4" /> }));
     const buyer = options.find((o) => o.key === form.buyer[0]);
     const deposit = form.deposit === '' ? 0 : Number(form.deposit);
     const interestNow = form.interestNow && pct(form.interest) && Number(form.interest) > 0;

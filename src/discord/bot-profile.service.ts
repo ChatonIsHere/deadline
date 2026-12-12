@@ -3,12 +3,10 @@ import { ActivityType, Client } from 'discord.js';
 import { Once } from 'necord';
 import sharp from 'sharp';
 import { GigsService } from '../gigs/gigs.service';
-import { frameSvg } from '../library/frame';
+import { BANNER, frameSvg } from '../library/frame';
 import { LibraryService } from '../library/library.service';
 import type { BotProfile, BotProfileInput, Me } from '../shared/schemas';
 
-/** Discord shows profile banners at 5:2. */
-const BANNER = { width: 1200, height: 480 };
 const STATUS_MS = 60 * 1000;
 
 /**

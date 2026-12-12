@@ -3,19 +3,20 @@ import { CORE_ROLES, type Rating, type RunnerCard } from '@shared/schemas';
 import { Star } from 'lucide-react';
 import { Link } from 'react-router';
 import { Icon, LinkCard } from '@/components/common';
+import { squareCut } from '@/components/picture';
 import { Badge } from '@/components/ui/badge';
 import { imageUrl, mediumUrl, thumbUrl } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 /**
- * A runner's picture. Small sizes use the plain picture with cut corners (the frame
- * would be lost); `framed` shows the full framed picture for profiles. `large` is for sizes the
+ * A runner's picture, its corners cut where its frame's are at any size (so `className` sets
+ * none). `framed` shows the full size picture, for profiles. `large` is for sizes the
  * thumbnail would look soft at.
  */
 export function RunnerAvatar({ runner, framed, large, className }: { runner: Pick<RunnerCard, 'handle' | 'imageId'>; framed?: boolean; large?: boolean; className?: string }) {
     if (!runner.imageId) {
         return (
-            <span className={cn('cut grid size-6 shrink-0 place-items-center bg-muted font-display text-xs text-primary [--cut:4px]', className)}>
+            <span className={cn(squareCut, 'grid size-6 shrink-0 place-items-center bg-muted font-display text-xs text-primary', className)}>
                 {runner.handle[0]?.toUpperCase()}
             </span>
         );
@@ -23,7 +24,7 @@ export function RunnerAvatar({ runner, framed, large, className }: { runner: Pic
     return framed ? (
         <img src={imageUrl(runner.imageId)} alt="" loading="lazy" className={cn('aspect-square shrink-0', className)} />
     ) : (
-        <img src={large ? mediumUrl(runner.imageId) : thumbUrl(runner.imageId)} alt="" loading="lazy" className={cn('cut size-6 shrink-0 object-cover [--cut:4px]', className)} />
+        <img src={large ? mediumUrl(runner.imageId) : thumbUrl(runner.imageId)} alt="" loading="lazy" className={cn(squareCut, 'size-6 shrink-0 object-cover', className)} />
     );
 }
 
@@ -56,7 +57,7 @@ export function RunnerTile({ runner, compact }: { runner: RunnerCard; compact?: 
     const gone = runner.status !== 'active';
     return (
         <LinkCard to={`/runners/${runner.slug}`} className={cn('flex items-start', compact ? 'h-full min-h-24 gap-3' : 'gap-3 p-3 md:gap-4 md:p-4')}>
-            <RunnerAvatar runner={runner} large={!compact} className={cn(compact ? 'size-16 text-2xl [--cut:8px]' : 'size-24 text-4xl [--cut:12px] md:size-28', gone && 'opacity-60 grayscale')} />
+            <RunnerAvatar runner={runner} large={!compact} className={cn(compact ? 'size-16 text-2xl' : 'size-24 text-4xl md:size-28', gone && 'opacity-60 grayscale')} />
             {/*
               * The name stays put whatever's under it. Normal cards: where it'd be, centred, above one
               * row of roles and two lines of tagline. Compact (a crew's members, three to a row): room for the name

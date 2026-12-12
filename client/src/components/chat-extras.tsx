@@ -12,7 +12,9 @@ import { Input, Label } from '@/components/ui/input';
 import { optionClass, Select } from '@/components/ui/select';
 import { MIN_SEARCH } from '@/components/ui/tag-input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { api, thumbUrl, useBankChoices, useCrew, useCrewHq, useFixers, useGigs, useNews, useRunners, useUser } from '@/lib/api';
+import { SquareCrop } from '@/components/picture';
+import { RunnerAvatar } from '@/components/runner';
+import { api, artThumbUrl, thumbUrl, useBankChoices, useCrew, useCrewHq, useFixers, useGigs, useNews, useRunners, useUser } from '@/lib/api';
 import { useOldGigSearch, withOlder } from '@/lib/old-gigs';
 import { upsertMessage } from '@/lib/live';
 import { cn, searchable } from '@/lib/utils';
@@ -110,7 +112,11 @@ export function CardPicker({ open, onOpenChange, onPick, picked }: { open: boole
                             onClick={() => !full && choose(i)}
                             className={cn(optionClass, 'gap-3 px-2', full && 'cursor-default opacity-50')}
                         >
-                            {i.imageId ? <img src={thumbUrl(i.imageId)} alt="" loading="lazy" decoding="async" className="cut size-8 shrink-0 object-cover [--cut:4px]" /> : <span className="cut grid size-8 shrink-0 place-items-center bg-muted font-display text-primary [--cut:4px]">{i.label[0]}</span>}
+                            {i.imageId && (kind === 'gig' || kind === 'news') ? (
+                                <SquareCrop src={kind === 'news' ? artThumbUrl(i.imageId) : thumbUrl(i.imageId)} className="size-8" />
+                            ) : (
+                                <RunnerAvatar runner={{ handle: i.label, imageId: i.imageId }} className="size-8 text-base" />
+                            )}
                             <span className="min-w-0 flex-1 truncate">{i.label}</span>
                             <span className="shrink-0 text-xs text-muted-foreground group-aria-selected:text-primary-foreground/70">{i.hint}</span>
                         </li>

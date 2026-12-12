@@ -157,12 +157,13 @@ export function GigTiles({ title, gigs, empty = 'no gigs yet.', large, tour }: {
             {gigs.length ? (
                 <ul className={cn('grid gap-3', TILE_GRID[large ? 'large' : 'small'])}>
                     {shown.map((g) => (
-                        <li key={liveKey(g.id, g)} className="live-in">
-                            <LinkCard to={`/gigs/${g.ref}`} className="flex h-full flex-col p-2 [--cut:8px]">
+                        <li key={liveKey(g.id, g)} className="live-in @container">
+                            {/* Its corners are cut where the picture's frame is, as on a gig's card */}
+                            <LinkCard to={`/gigs/${g.ref}`} className="flex h-full flex-col p-2 [--cut:6.25cqw]">
                                 {g.imageId ? (
                                     <StaggeredImage src={thumbUrl(g.imageId)} className="-mx-2 -mt-2 mb-2 aspect-video w-[calc(100%+1rem)] max-w-none object-cover" />
                                 ) : (
-                                    <span className="-mx-2 -mt-2 mb-2 grid aspect-video w-[calc(100%+1rem)] place-items-center bg-muted font-display text-2xl text-primary">{g.name[0]?.toUpperCase()}</span>
+                                    <span className="cut -mx-2 -mt-2 mb-2 grid aspect-video w-[calc(100%+1rem)] place-items-center bg-muted font-display text-2xl text-primary">{g.name[0]?.toUpperCase()}</span>
                                 )}
                                 {/* Two lines kept for the name, so the rows line up */}
                                 <h3 className={cn('line-clamp-2', large ? 'h-10 text-sm leading-5' : 'h-8 text-xs leading-4')}>{g.name}</h3>
@@ -210,7 +211,7 @@ function CrewLogos({ crews }: { crews: RunnerCrew[] }) {
         <div className="live-in cut-frame grid grid-cols-[repeat(5,minmax(0,3.5rem))] items-center gap-2 px-4 py-3 [--frame:var(--color-accent)]">
             {shown.map((c) => (
                 <Link key={liveKey(c.id, c)} to={`/crews/${c.slug}`} title={`${c.name} · ${c.rank}`} aria-label={`${c.name}, ${c.rank}`} className="hover:opacity-80">
-                    <RunnerAvatar runner={{ handle: c.name, imageId: c.imageId }} large className="aspect-square h-auto w-full text-2xl [--cut:8px]" />
+                    <RunnerAvatar runner={{ handle: c.name, imageId: c.imageId }} large className="aspect-square h-auto w-full text-2xl" />
                 </Link>
             ))}
             {crews.length > shown.length && <span className="text-center text-xs text-muted-foreground">+{crews.length - shown.length}</span>}
@@ -222,7 +223,7 @@ function CrewLogos({ crews }: { crews: RunnerCrew[] }) {
 function CrewBox({ crew, big }: { crew: RunnerCrew; big?: boolean }) {
     return (
         <LinkCard to={`/crews/${crew.slug}`} className={cn('live-in flex min-w-0 items-center gap-3 py-3 [--frame:var(--color-accent)] lg:flex-1', big && 'lg:gap-5 lg:px-5')}>
-            <RunnerAvatar runner={{ handle: crew.name, imageId: crew.imageId }} large className={cn('size-14 text-2xl [--cut:8px]', big && 'lg:size-28 lg:text-4xl lg:[--cut:12px]')} />
+            <RunnerAvatar runner={{ handle: crew.name, imageId: crew.imageId }} large className={cn('size-14 text-2xl', big && 'lg:size-28 lg:text-4xl')} />
             <div className="min-w-0">
                 {/* Up to two lines before it's cut short */}
                 <h2 className={cn('line-clamp-2 text-lg leading-tight break-words text-accent', big && 'lg:text-2xl')}>{crew.name}</h2>

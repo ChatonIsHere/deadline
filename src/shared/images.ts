@@ -35,6 +35,8 @@ export const SIZES = {
     gig: { width: 1280, height: 720 },
     avatar: { width: 512, height: 512 },
 } as const;
+/** The bot's banner: Discord shows them at 5:2. */
+export const BANNER = { width: 1200, height: 480 } as const;
 export type ImageKind = keyof typeof SIZES;
 /** What can be uploaded. Art keeps the shape it came in, so it has no size here. */
 export type UploadKind = ImageKind | 'art';
