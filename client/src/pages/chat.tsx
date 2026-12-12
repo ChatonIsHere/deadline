@@ -934,6 +934,9 @@ export function SpeakingAs({ chat, className }: { chat: ChatSummary; className?:
     );
 }
 
+/** Lines the message box grows to before it scrolls */
+const MAX_LINES = 6;
+
 /**
  * Where you type. Enter sends, Shift+Enter is a new line; on a touch screen's keyboard Enter is a new line and the button sends. With more than one character you
  * can speak as here, the one speaking is picked in the chat's header (and remembered for this chat).
@@ -993,13 +996,31 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
     const lastTyping = useRef(0);
     const file = useRef<HTMLInputElement>(null);
 
-    // The box grows with what's typed, up to a point
+    // The box grows with what's typed, up to MAX_LINES, then scrolls
+    const sized = useRef(false);
+    const growing = useRef<Animation | null>(null);
     useLayoutEffect(() => {
         const el = box.current;
-        if (!el) return;
+        const row = el?.parentElement;
+        if (!el || !row) return;
+        const from = el.offsetHeight;
+        // Measuring takes the box down to a line. The row keeps its height meanwhile, or the messages above would move.
+        row.style.minHeight = `${row.offsetHeight}px`;
+        growing.current?.cancel();
         el.style.height = 'auto';
-        el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
-    }, [body]);
+        const css = getComputedStyle(el);
+        const border = el.offsetHeight - el.clientHeight;
+        const most = parseFloat(css.lineHeight) * MAX_LINES + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom);
+        const fits = el.scrollHeight <= most;
+        el.style.height = `${(fits ? el.scrollHeight : most) + border}px`;
+        el.style.overflowY = fits ? 'hidden' : 'auto';
+        const to = el.offsetHeight;
+        // A draft that was already there just shows
+        if (sized.current && from !== to && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+            growing.current = el.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 120, easing: 'ease-out' });
+        row.style.minHeight = '';
+        sized.current = true;
+    }, [body, box]);
 
 
     const attach = async (files: FileList | null) => {
@@ -1242,7 +1263,7 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                     onFocus={() => setDismissed(null)}
                     className={cn(
                         fieldClass,
-                        'max-h-50 min-h-9 resize-none py-2',
+                        'min-h-9 resize-none py-2',
                         (ooc || typedOoc !== null) && 'border-dashed border-accent italic focus:border-accent',
                     )}
                 />
