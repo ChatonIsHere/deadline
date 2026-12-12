@@ -176,6 +176,8 @@ model Crew {
   rentRemindedFor String? @map("rent_reminded_for")
   /// The first Night City month its rent is owed ("2027-01"): the month after it was given rent. None: owed from the start
   rentFrom        String? @map("rent_from")
+  /// Which drive is its primary storage, where the Inbox is (driveKey in src/shared/files.ts). None: the first that can be
+  primaryDrive    String? @map("primary_drive")
 
   image          Image?                 @relation("CrewLogo", fields: [imageId], references: [id], onDelete: SetNull)
   hqImage        Image?                 @relation("CrewHqImage", fields: [hqImageId], references: [id], onDelete: SetNull)
@@ -697,17 +699,17 @@ model NetArchitecture {
 }
 
 /// A folder or a file a crew or a runner keeps (src/shared/files.ts): on a File node of its HQ's or
-/// a vehicle's NET Architecture, or of one of the runner's player's own, on the runner's Agent, or
-/// in the Inbox, where what others send lands. At the top of a drive it has the architecture and the
-/// File node (the Agent and Inbox have only a node); in a folder, only the folder. One whose File
-/// node is gone is unsorted until it's moved.
+/// a vehicle's NET Architecture, or of one of the runner's player's own, on a storage, or in the
+/// Inbox, a folder on the primary storage where what others send lands. At the top of a drive it has
+/// the architecture and the File node (storages and the Inbox have only a node); in a folder, only
+/// the folder. One whose drive is gone is unsorted until it's moved.
 model StoredFile {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// One or the other: whose it is
   crewId    String?  @map("crew_id") @db.Uuid
   runnerId  String?  @map("runner_id") @db.Uuid
   netId     String?  @map("net_id") @db.Uuid
-  /// With no net: "inbox", "agent" (a runner's default storage, whatever kind it is) or a FileStorage's ID. Otherwise the File node's ID in the design
+  /// With no net: "inbox", "agent" (a runner's primary storage, whatever kind it is), a FileStorage's ID, or a CrewVehicle's (its onboard Agent). Otherwise the File node's ID in the design
   nodeId    String?  @map("node_id")
   folderId  String?  @map("folder_id") @db.Uuid
   /// "folder", or a key of FILE_TYPES
@@ -741,8 +743,9 @@ model StoredFile {
 
 /**
  * A device files are kept on: a runner's Agents, Holophones and shards, or a shard a crew holds.
- * Files at the top of one have its ID as their nodeId. A runner's default one is a row only once
+ * Files at the top of one have its ID as their nodeId. A runner's primary one is a row only once
  * it's renamed or changed (without one it's a Holophone), and its files' nodeId is "agent".
+ * Vehicles' onboard Agents have none: they come with the Communications Center.
  */
 model FileStorage {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -752,7 +755,7 @@ model FileStorage {
   /// A key of STORAGE_KINDS
   kind      String
   name      String
-  /// The runner's default. One each: a partial unique index, in the migration
+  /// The runner's primary storage, never a shard. One each: a partial unique index, in the migration
   main      Boolean  @default(false)
   byUserId  String   @map("by_user_id")
   byName    String   @map("by_name")

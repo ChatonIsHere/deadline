@@ -1,7 +1,8 @@
-import { type FileContent, FILE_KEYS, type FileField, type FileKind, fileType, maxOf, MAX_FILE_NAME } from '@shared/files';
+import { type FileContent, FILE_KEYS, type FileField, type FileKind, type FileSide, fileType, maxOf, MAX_FILE_NAME, sideOf } from '@shared/files';
 import { X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { FileIcon } from '@/components/files/file-body';
+import { MentionBox } from '@/components/mentions';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { UploadButton } from '@/components/upload-button';
@@ -22,7 +23,12 @@ export function FileForm({ file, action = file ? 'Save' : 'Create', busy, onSave
     const [fields, setFields] = useState<Record<string, string>>(file?.fields ?? {});
     const [imageId, setImageId] = useState(file?.imageId ?? null);
     const kind = fileType(type);
-    const dirty = name !== (file?.name ?? '') || imageId !== (file?.imageId ?? null) || kind.fields.some((f) => f.kind !== 'cipher' && (fields[f.key] ?? '') !== (file?.fields[f.key] ?? ''));
+    const [side, setSide] = useState<FileSide>((file && sideOf(file.type, file.fields)) ?? 'content');
+    /** This kind's fields, without the side that isn't picked */
+    const shown = kind.fields.filter((f) => !kind.content || !f.side || f.side === side);
+    const picture = !!kind.image && (!kind.content || side === 'content');
+    const undescribed = !!kind.content && side === 'description' && !shown.some((f) => f.side && fields[f.key]?.trim());
+    const dirty = name !== (file?.name ?? '') || (!!file && side !== (sideOf(file.type, file.fields) ?? 'content')) || imageId !== (file?.imageId ?? null) || kind.fields.some((f) => f.kind !== 'cipher' && (fields[f.key] ?? '') !== (file?.fields[f.key] ?? ''));
     useUnsavedChanges(dirty);
 
     const pick = (next: FileKind) => {
@@ -34,9 +40,9 @@ export function FileForm({ file, action = file ? 'Save' : 'Create', busy, onSave
     const submit = (e: FormEvent) => {
         e.preventDefault();
         e.stopPropagation();
-        // Only this kind's own: what was typed for another kind goes
-        const own = Object.fromEntries(kind.fields.map((f) => [f.key, fields[f.key] ?? '']));
-        onSave({ type, name: name.trim(), fields: own, imageId: kind.image ? imageId : null });
+        // Only this kind's own, on the side that's picked: what was typed for another goes
+        const own = Object.fromEntries(shown.map((f) => [f.key, fields[f.key] ?? '']));
+        onSave({ type, name: name.trim(), fields: own, imageId: picture ? imageId : null });
     };
 
     return (
@@ -69,15 +75,39 @@ export function FileForm({ file, action = file ? 'Save' : 'Create', busy, onSave
                     <span className="shrink-0 text-sm text-muted-foreground">.{kind.ext}</span>
                 </div>
             </div>
-            {kind.image && <PictureField imageId={imageId} onChange={setImageId} />}
-            {kind.fields.map((f) => (
+            {kind.content && (
+                <div>
+                    <Label id="file-side" help="one or the other: the thing itself, or what it's like. changing it drops what the other says when you save.">
+                        What's in it
+                    </Label>
+                    <div role="radiogroup" aria-labelledby="file-side" className="grid grid-cols-2 gap-1.5">
+                        {(['content', 'description'] as const).map((s) => (
+                            <button
+                                key={s}
+                                type="button"
+                                role="radio"
+                                aria-checked={s === side}
+                                onClick={() => setSide(s)}
+                                className={cn(
+                                    'cut min-w-0 cursor-pointer truncate px-2.5 py-2 text-sm outline-none [--cut:6px] focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]',
+                                    s === side ? 'bg-primary text-primary-foreground' : 'bg-muted hover:text-primary',
+                                )}
+                            >
+                                {s === 'content' ? kind.content : 'Description'}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
+            {picture && <PictureField imageId={imageId} onChange={setImageId} />}
+            {shown.map((f) => (
                 <Field key={f.key} field={f} value={fields[f.key] ?? ''} onChange={(v) => setFields((now) => ({ ...now, [f.key]: v }))} />
             ))}
             <div className="flex justify-end gap-2">
                 <Button type="button" variant="ghost" onClick={onCancel}>
                     Cancel
                 </Button>
-                <Button disabled={!name.trim() || busy}>{action}</Button>
+                <Button disabled={!name.trim() || undescribed || busy}>{action}</Button>
             </div>
         </form>
     );
@@ -89,14 +119,14 @@ function Field({ field: f, value, onChange }: { field: FileField; value: string;
         return (
             <div>
                 <Label htmlFor={id}>{f.label}</Label>
-                <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} maxLength={maxOf(f.kind)} placeholder={f.placeholder} autoComplete="off" />
+                <MentionBox line id={id} value={value} onChange={onChange} maxLength={maxOf(f.kind)} placeholder={f.placeholder} />
             </div>
         );
     if (f.kind === 'text')
         return (
             <div>
                 <Label htmlFor={id}>{f.label}</Label>
-                <Textarea id={id} value={value} onChange={(e) => onChange(e.target.value)} maxLength={maxOf(f.kind)} placeholder={f.placeholder} className="min-h-32" />
+                <MentionBox id={id} value={value} onChange={onChange} maxLength={maxOf(f.kind)} placeholder={f.placeholder} className="min-h-32" />
             </div>
         );
     return (
@@ -114,7 +144,7 @@ function Field({ field: f, value, onChange }: { field: FileField; value: string;
     );
 }
 
-/** A picture by upload or from a link (the board keeps its own copy). Or neither, and only words. */
+/** A picture by upload or from a link (the board keeps its own copy). */
 function PictureField({ imageId, onChange }: { imageId: string | null; onChange: (id: string | null) => void }) {
     const [link, setLink] = useState('');
     const fetchLink = useAction(
@@ -127,7 +157,7 @@ function PictureField({ imageId, onChange }: { imageId: string | null; onChange:
     );
     return (
         <div>
-            <Label htmlFor="file-link" help="optional. upload one, or paste a link to one and the board keeps its own copy. with neither, describe what it shows.">
+            <Label htmlFor="file-link" help="upload one, or paste a link to one and the board keeps its own copy.">
                 Picture
             </Label>
             {imageId ? (

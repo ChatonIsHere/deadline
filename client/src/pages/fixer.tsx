@@ -5,6 +5,7 @@ import { ArtGallery } from '@/components/art';
 import { MessageButton } from '@/components/chat';
 import { ConfirmButton, Live, liveKey, Loading, Money, Say } from '@/components/common';
 import { Markdown } from '@/components/markdown';
+import { MentionText } from '@/components/mentions';
 import { RatingLine, RunnerAvatar, RunnerChip, Stars } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -218,7 +219,7 @@ function Reviews({ reviews }: { reviews: Review[] }) {
                             {r.by && <RunnerChip runner={r.by} />}
                             {r.at && <span className="ml-auto text-xs text-muted-foreground">{formatDay(r.at, tz)}</span>}
                         </p>
-                        {r.comment && <p className="border-l-3 border-accent pl-3 text-muted-foreground italic">{r.comment}</p>}
+                        {r.comment && <MentionText text={r.comment} className="border-l-3 border-accent pl-3 text-base text-muted-foreground italic" />}
                     </li>
                 ))}
             </ul>

@@ -25,8 +25,9 @@ import {
     type FileOwner,
     type FilePlace,
     type FileRow,
-    fileType,
     type FileView,
+    hasOnboardAgent,
+    holdsPicture,
     type FolderInput,
     MAIN_NODE,
     MAX_FILES,
@@ -37,6 +38,7 @@ import {
     type StorageInput,
     type StorageKind,
 } from '../shared/files';
+import { stringList } from '../prisma/json';
 import { netDesign } from '../shared/net';
 import { canDesignNet, canSeeInventory } from '../shared/permissions';
 import type { ChatNoticeView, Me } from '../shared/schemas';
@@ -69,15 +71,20 @@ const them = (to: Access) => (to.owner.kind === 'crews' ? 'the crew' : to.name);
 /** How many folders deep a folder goes, itself included, among `rows`. */
 const tall = (rows: { id: string; folderId: string | null; type: string }[], id: string): number => 1 + Math.max(0, ...rows.filter((f) => f.type === 'folder' && f.folderId === id).map((f) => tall(rows, f.id)));
 
+/** Shards change hands, so an Inbox can't be on one */
+const mayBePrimary = (d: FileDrive) => !isInbox(d) && d.storage?.kind !== 'shard';
+
 const gone = () => new NotFoundException("That isn't here any more.");
 const whose = (o: FileOwner) => (o.kind === 'crews' ? { crewId: o.id, runnerId: null } : { crewId: null, runnerId: o.id });
 
 /**
  * The files crews and runners keep, on drives: the File nodes of a crew's HQ's and vehicles' NET
- * Architectures, and for a runner their storages (a default one, and any they add) and the File
- * nodes of their player's own architectures, and for both an Inbox. Crews can hold shards too. A crew's players all see its files and add to them; whoever put something there
+ * Architectures and its vehicles' onboard Agents, and for a runner their storages (a primary one,
+ * and any they add) and the File nodes of their player's own architectures. Crews can hold shards
+ * too. The Inbox is a folder on the primary storage: a crew's is whichever drive is picked, or the
+ * first that can be, and it has no Inbox while it has none (what's sent waits unsorted). A crew's players all see its files and add to them; whoever put something there
  * changes, moves or deletes it, and so do those who design the crew's NET. A runner's are their
- * player's. Taking a File node away deletes nothing: what was on it is left unsorted.
+ * player's. Taking a File node or a vehicle away deletes nothing: what was on it is left unsorted.
  *
  * Sending makes a copy, like copying any file, in the other's Inbox. Anyone in a crew can move
  * things out of its Inbox. A shard can also be given: it changes hands, with everything on it.
@@ -99,7 +106,7 @@ export class FilesService {
         const [drives, rows] = await Promise.all([this.drives(this.prisma, user, access), this.prisma.storedFile.findMany({ where: whose(owner), select: LISTED })]);
         // Folders first, then by name
         const files = rows.map(this.viewer(user, access, drives)).sort((a, b) => Number(b.type === 'folder') - Number(a.type === 'folder') || a.name.localeCompare(b.name, 'en', { sensitivity: 'base', numeric: true }));
-        return { drives, files };
+        return { drives, files, canSetPrimary: owner.kind === 'crews' && access.all };
     }
 
     async get(user: Me, owner: FileOwner, fileId: string): Promise<FileView> {
@@ -116,8 +123,9 @@ export class FilesService {
 
     async addFile(user: Me, owner: FileOwner, input: FileInput): Promise<FileView> {
         const access = await this.access(user, owner);
-        const imageId = await this.picture(input.type, input.imageId, null);
-        const row = await this.add(user, access, input.place, { type: input.type, name: input.name, fields: this.fields(input.type, input.fields), imageId });
+        const fields = this.fields(input.type, input.fields);
+        const imageId = await this.picture(input.type, fields, input.imageId, null);
+        const row = await this.add(user, access, input.place, { type: input.type, name: input.name, fields, imageId });
         await this.library.refreshUsage([imageId]);
         return this.open(user, access, row);
     }
@@ -128,11 +136,12 @@ export class FilesService {
         const row = await this.row(owner, fileId);
         if (!this.mayEdit(user, access, row)) throw this.notTheirs(access);
         const folder = row.type === 'folder';
-        const imageId = folder ? null : await this.picture(row.type as FileKind, input.imageId, row.imageId);
+        const fields = folder ? {} : this.fields(row.type as FileKind, input.fields);
+        const imageId = folder ? null : await this.picture(row.type as FileKind, fields, input.imageId, row.imageId);
         const { count } = await this.prisma.storedFile.updateMany({
             // Only the version they started from, so two people can't overwrite each other
             where: { id: fileId, ...whose(owner), updatedAt: new Date(input.updatedAt) },
-            data: { name: input.name, ...(!folder && { fields: this.fields(row.type as FileKind, input.fields), imageId }) },
+            data: { name: input.name, ...(!folder && { fields, imageId }) },
         });
         if (!count) throw new ConflictException('Someone else changed this while you worked. Copy what you need and open it again.');
         await this.library.refreshUsage([imageId, row.imageId]);
@@ -198,6 +207,7 @@ export class FilesService {
     async saveStorage(user: Me, owner: FileOwner, node: string, input: StorageInput): Promise<void> {
         const access = await this.access(user, owner);
         this.holds(owner, input.kind);
+        if (node === MAIN_NODE && input.kind === 'shard') throw new BadRequestException("A primary storage can't be a shard: those change hands.");
         const data = { kind: input.kind, name: input.name };
         await this.prisma.$transaction(async (tx) => {
             await this.lock(tx, owner);
@@ -213,7 +223,18 @@ export class FilesService {
         });
     }
 
-    /** A storage goes with everything on it, like a folder. The default one stays. */
+    /** Puts a crew's Inbox on another of its drives. A runner's is always on their own. */
+    async setPrimary(user: Me, owner: FileOwner, drive: { netId: string | null; nodeId: string }): Promise<void> {
+        const access = await this.access(user, owner);
+        if (owner.kind !== 'crews') throw new BadRequestException("A runner's primary storage stays. Rename it or change its type.");
+        if (!access.all) throw new ForbiddenException(`Only ${access.others} can change that.`);
+        const found = (await this.drives(this.prisma, user, access)).find((d) => driveKey(d) === driveKey(drive));
+        if (!found) throw this.noDrive(drive);
+        if (!mayBePrimary(found)) throw new BadRequestException("A primary storage can't be a shard: those change hands.");
+        await this.prisma.crew.update({ where: { id: owner.id }, data: { primaryDrive: driveKey(found) } });
+    }
+
+    /** A storage goes with everything on it, like a folder. The primary one stays. */
     async removeStorage(user: Me, owner: FileOwner, node: string): Promise<void> {
         const access = await this.access(user, owner);
         const pictures = await this.prisma.$transaction(async (tx) => {
@@ -253,8 +274,15 @@ export class FilesService {
         const from = await this.access(user, owner);
         const other = to && (to.kind !== owner.kind || to.id !== owner.id) ? await this.recipient(to) : null;
         const target = other ?? from;
-        if (!(await this.drives(this.prisma, user, from)).some((d) => driveKey(d) === driveKey(drive))) throw this.noDrive(drive);
-        const files = await this.onDrive(this.prisma, owner, drive);
+        const found = (await this.drives(this.prisma, user, from)).find((d) => driveKey(d) === driveKey(drive));
+        if (!found) throw this.noDrive(drive);
+        const files: Source[] = await this.onDrive(this.prisma, owner, drive);
+        if (found.primary) {
+            // Its Inbox goes too, as the folder it is
+            const sent = await this.onDrive(this.prisma, owner, { netId: null, nodeId: INBOX_NODE });
+            const inbox = randomUUID();
+            if (sent.length) files.push({ id: inbox, folderId: null, type: 'folder', name: 'Inbox', fields: {}, imageId: null }, ...sent.map((f) => ({ ...f, folderId: f.folderId ?? inbox })));
+        }
         const { id } = await this.prisma.$transaction(async (tx) => {
             await this.lock(tx, target.owner);
             const shard = await this.newStorage(tx, user, target, { kind: 'shard', name }, other && from.name);
@@ -279,7 +307,7 @@ export class FilesService {
         if ((await tx.fileStorage.count({ where: { ...whose(owner), main: false } })) >= MAX_STORAGES) throw new BadRequestException(`${name} can't keep more than ${MAX_STORAGES} storages. One has to go first.`);
     }
 
-    /** One of theirs by its ID. The default one isn't found this way: it stays. */
+    /** One of theirs by its ID. The primary one isn't found this way, and vehicles' Agents go with the vehicle: those stay. */
     private async storage(db: Db, owner: FileOwner, node: string) {
         const row = await db.fileStorage.findFirst({ where: { id: node, ...whose(owner), main: false } });
         if (!row) throw this.noDrive({ netId: null });
@@ -379,32 +407,48 @@ export class FilesService {
 
     // ---- Where things are
 
-    /** Every drive: the Inbox, the storages (a runner's default one first), then the File nodes: a crew's HQ's then its vehicles', or the runner's player's own. */
+    /**
+     * Every drive: the Inbox (while there's a primary storage for it), the storages (a runner's
+     * primary one first), then the File nodes: a crew's HQ's then each vehicle's, after its onboard
+     * Agent, or the runner's player's own.
+     */
     private async drives(db: Db, user: Me, access: Access): Promise<FileDrive[]> {
         const { owner, playerId } = access;
         const runner = owner.kind === 'runners';
+        const own = (nodeId: string, name: string, storage: FileDrive['storage']): FileDrive => ({ netId: null, nodeId, name, floor: null, dv: null, group: null, storage, primary: false });
         const nets =
             runner && !playerId
                 ? []
                 : await db.netArchitecture.findMany({
                       where: runner ? { ownerId: playerId, crewId: null } : { crewId: owner.id },
-                      select: { id: true, kind: true, name: true, design: true, vehicle: { select: { name: true, nickname: true } } },
+                      select: { id: true, kind: true, name: true, design: true, vehicleId: true },
                       orderBy: [{ kind: 'asc' }, { createdAt: 'asc' }],
                   });
-        const nodes = nets.flatMap((n) => {
+        const crew = runner ? null : await db.crew.findUnique({ where: { id: owner.id }, select: { primaryDrive: true, vehicles: { select: { id: true, name: true, nickname: true, upgrades: true }, orderBy: [{ garage: 'desc' }, { createdAt: 'asc' }] } } });
+        const nodesOf = (n: (typeof nets)[number], group: string): FileDrive[] => {
             const design = netDesign.safeParse(n.design);
-            const group = n.kind === 'hq' ? 'HQ' : n.kind === 'vehicle' ? n.vehicle?.nickname || n.vehicle?.name || 'Vehicle' : n.name || 'NET Architecture';
-            return design.success ? fileNodes(design.data).map((node) => ({ netId: n.id, ...node, group, storage: null })) : [];
-        });
+            return design.success ? fileNodes(design.data).map((node) => ({ netId: n.id, ...node, group, storage: null, primary: false })) : [];
+        };
+        const nodes = [
+            ...nets.filter((n) => !n.vehicleId).flatMap((n) => nodesOf(n, n.kind === 'hq' ? 'HQ' : n.name || 'NET Architecture')),
+            ...(crew?.vehicles ?? []).flatMap((v) => {
+                const group = v.nickname || v.name || 'Vehicle';
+                // Its Communications Center's: nobody's to rename or delete, and it goes with the upgrade
+                const agent: FileDrive = { ...own(v.id, 'Onboard Agent', { kind: 'agent', main: false, from: null, canEdit: false }), group };
+                return [...(hasOnboardAgent(stringList(v.upgrades)) ? [agent] : []), ...nets.filter((n) => n.vehicleId === v.id).flatMap((n) => nodesOf(n, group))];
+            }),
+        ];
         const rows = await db.fileStorage.findMany({ where: whose(owner), orderBy: { createdAt: 'asc' } });
         const main = rows.find((s) => s.main) ?? { kind: DEFAULT_STORAGE, name: STORAGE_KINDS[DEFAULT_STORAGE] };
-        const own = (nodeId: string, name: string, storage: FileDrive['storage']): FileDrive => ({ netId: null, nodeId, name, floor: null, dv: null, group: null, storage });
-        return [
-            own(INBOX_NODE, 'Inbox', null),
+        const drives = [
             ...(runner ? [own(MAIN_NODE, main.name, { kind: main.kind as StorageKind, main: true, from: null, canEdit: true })] : []),
             ...rows.filter((s) => !s.main).map((s) => own(s.id, s.name, { kind: s.kind as StorageKind, main: false, from: s.fromName, canEdit: this.mayEdit(user, access, s) })),
             ...nodes,
         ];
+        const primary = (crew && drives.find((d) => driveKey(d) === crew.primaryDrive && mayBePrimary(d))) || drives.find(mayBePrimary);
+        if (!primary) return drives;
+        primary.primary = true;
+        return [own(INBOX_NODE, 'Inbox', null), ...drives];
     }
 
     /** The columns for a place, the folders above it (itself included), and how deep something in it sits. */
@@ -476,8 +520,8 @@ export class FilesService {
     }
 
     /** The picture to keep: only for kinds that hold one, and a new one has to be an upload that's still there. */
-    private async picture(type: FileKind, imageId: string | null, had: string | null) {
-        if (!imageId || !fileType(type).image) return null;
+    private async picture(type: FileKind, fields: Record<string, string>, imageId: string | null, had: string | null) {
+        if (!imageId || !holdsPicture(type, fields)) return null;
         if (imageId !== had && !(await this.library.exists(imageId))) throw new BadRequestException('That picture is gone. Upload it again.');
         return imageId;
     }

@@ -11,11 +11,12 @@ import { Goal, ShareStanding } from '@/components/goal';
 import { ACCOUNT_COLOURS, colourFill, Swatch } from '@/components/pay-split';
 import { Toggle } from '@/components/notifications';
 import { UploadButton } from '@/components/upload-button';
+import { MentionBox, MentionText } from '@/components/mentions';
 import { Button } from '@/components/ui/button';
 import { CrewMoneyChart } from '@/components/money-chart';
 import { Card, CardTitle, headingClass, overlineClass } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { SteadyPanels, SteadyTabsContent, Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, artPreviewUrl, useAction, useBankChoices, useUser } from '@/lib/api';
@@ -126,7 +127,7 @@ export function HqRecord({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                 </div>
             )}
             {hq.location && <p className="text-sm text-muted-foreground">{hq.location}</p>}
-            {hq.description && <p className="text-sm whitespace-pre-line">{hq.description}</p>}
+            {hq.description && <MentionText text={hq.description} />}
             <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                 <Fact label="Place">{hq.living === CUSTOM_LIVING ? 'Its own' : (place?.label ?? 'Not set')}</Fact>
                 <Fact label="Rent">
@@ -264,7 +265,7 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
             </div>
             <div>
                 <Label htmlFor="hq-description">Description</Label>
-                <Textarea id="hq-description" rows={4} value={form.description} onChange={(e) => set({ description: e.target.value })} maxLength={2000} />
+                <MentionBox id="hq-description" rows={4} value={form.description} onChange={(description) => set({ description })} maxLength={2000} />
             </div>
             <div>
                 <Label help="sets the HQ's rent, beds and parking: a place on the living table, or a listed property. Rent Reduction makes the rent one category cheaper; the place itself stays the same.">Place</Label>

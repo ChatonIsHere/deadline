@@ -2,6 +2,7 @@ import { type APIEmbed, type APIEmbedField, ActionRowBuilder, ButtonBuilder, But
 import type { FixerCut, Payout } from '../gigs/debrief.service';
 import { periodName, signed } from '../shared/downtime';
 import { groupSlots, slotCount } from '../shared/slots';
+import { discordText } from '../shared/mentions';
 import { type GigView, payRange, type RunnerCard } from '../shared/schemas';
 import { layoutEmbeds, packEmbeds, toMessages } from './embed-pack';
 import type { EmojiLookup } from './emoji.service';
@@ -37,6 +38,15 @@ function primaryText(gig: GigView, emoji: EmojiLookup, icon: string): string {
 
 export const openSlots = (gig: GigView) => gig.slots.filter((s) => !s.runner).length;
 
+/** The gig with what it mentions linked to the board, as Discord needs. Nothing's cut: these are the limits they're written to. */
+const linked = (gig: GigView, boardUrl: string): GigView => ({
+    ...gig,
+    brief: discordText(gig.brief, boardUrl, 4000),
+    primaryObjective: gig.primaryObjective.map((p) => discordText(p, boardUrl, 800)),
+    objectives: gig.objectives.map((o) => ({ ...o, text: discordText(o.text, boardUrl, 800) })),
+    summary: gig.summary && discordText(gig.summary, boardUrl, 4000),
+});
+
 const cut = (text: string, max = 1024) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
 /** The GM's summary and the crew's rewards, once a gig is complete. */
@@ -70,7 +80,8 @@ export function embedUploads(embeds: { image: { url: string } | null; thumbnail:
     });
 }
 
-export function gigMessage(gig: GigView, emoji: EmojiLookup, boardUrl: string, images: { gig: string | null; fixer: string | null } = { gig: null, fixer: null }) {
+export function gigMessage(plain: GigView, emoji: EmojiLookup, boardUrl: string, images: { gig: string | null; fixer: string | null } = { gig: null, fixer: null }) {
+    const gig = linked(plain, boardUrl);
     const icon = (name: string, fallback = '') => emoji(name) || fallback;
     const typeIcon = gig.type ? emoji(`type_${gig.type.toLowerCase().replace(/\W+/g, '_')}`) : '';
 
@@ -145,7 +156,8 @@ export function gigMessage(gig: GigView, emoji: EmojiLookup, boardUrl: string, i
  * The last message in a finished gig's thread: the GM's summary, the rewards and who went.
  * The post itself keeps the same details in its fields.
  */
-export function debriefMessages(gig: GigView, emoji: EmojiLookup): { embeds: APIEmbed[] }[] {
+export function debriefMessages(plain: GigView, emoji: EmojiLookup, boardUrl: string): { embeds: APIEmbed[] }[] {
+    const gig = linked(plain, boardUrl);
     const crew = gig.slots.filter((s) => s.runner).map((s) => `**${s.runner!.handle}**`);
     const fields: APIEmbedField[] = [
         ...debriefFields(gig, emoji).filter((f) => f.name !== 'Debrief'),
@@ -188,7 +200,7 @@ export function payoutMessage(gig: GigView, payout: Payout, emoji: EmojiLookup, 
         .setColor(SITE.yellow)
         .setTitle(`Payout // ${gig.name}`)
         .setURL(`${boardUrl}/gigs/${gig.ref}`)
-        .setDescription(gig.summary ? cut(gig.summary, 2000) : null)
+        .setDescription(gig.summary ? discordText(gig.summary, boardUrl, 2000) : null)
         .addFields(
             { name: 'Runner', value: payout.handle, inline: true },
             { name: 'Pay', value: payout.eb ? `${money(payout.eb, emoji)}${payout.banked ? `\ninto ${cut(payout.banked, 200)}` : ''}` : '-', inline: true },

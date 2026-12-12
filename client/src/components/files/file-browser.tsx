@@ -20,13 +20,14 @@ import { formatDay, useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
 const HELP: Record<string, string> = {
-    [INBOX_NODE]: 'copies of files others send land here. move them where they belong.',
-    [UNSORTED]: "the File node these were on is gone from its architecture. move them to another, or delete them.",
+    [INBOX_NODE]: 'copies of files others send land here. it stays on the primary storage. move what\'s in it where it belongs.',
+    [UNSORTED]: "these have nowhere to be: the File node, vehicle or storage they were on is gone, or they were sent while there was no primary storage. move them, or delete them.",
 };
 
 /**
- * A crew's or a runner's files: the drives (the Inbox, their storages, and the File nodes of
- * their NET Architectures) down the side, and what's in the open one. Where you are is in the
+ * A crew's or a runner's files: the drives (their storages, vehicles' onboard Agents, and the File
+ * nodes of their NET Architectures) down the side, and what's in the open one. The Inbox is a
+ * folder that's always first on the primary one. Where you are is in the
  * address (?at=), and so is the open file (?open=), so Back works and a file can be linked to.
  * `noDrives`: what to say under the drives when there are no File nodes yet.
  */
@@ -41,27 +42,32 @@ export function FileBrowser({ owner, noDrives }: { owner: NamedOwner; noDrives?:
     const spots = spotsOf(list);
     const openId = params.get('open');
     const openRow = list.files.find((f) => f.id === openId);
-    // Where the address says; for a link to a file, where it is; otherwise the Inbox if something's in it, or the first place to keep things
-    const first = list.files.some((f) => spotOf(f) === INBOX_NODE) ? undefined : [...spots.values()].find((s) => s.place);
-    const spot = spots.get(params.get('at') ?? '') ?? (openRow && spots.get(spotOf(openRow))) ?? first ?? spots.get(INBOX_NODE)!;
-    const folder = list.files.find((f) => f.id === spot.key);
-    const here = list.files.filter((f) => spotOf(f) === spot.key);
+    const primary = list.drives.find((d) => d.primary);
+    // Where the address says (what's sent is unsorted while there's no Inbox); for a link to a file, where it is; otherwise the primary storage, or whatever there is
+    const at = params.get('at') ?? '';
+    const spot: Spot | undefined = spots.get(at) ?? (at === INBOX_NODE ? spots.get(UNSORTED) : undefined) ?? (openRow && spots.get(spotOf(openRow))) ?? (primary && spots.get(driveSpot(primary))) ?? [...spots.values()][0];
+    const folder = list.files.find((f) => f.id === spot?.key);
+    const here = list.files.filter((f) => spotOf(f) === spot?.key);
 
     const go = (key: string) => setParams({ at: key }, { preventScrollReset: true });
-    const open = (id: string) => setParams({ at: spot.key, open: id }, { preventScrollReset: true });
-    const close = () => setParams({ at: spot.key }, { replace: true, preventScrollReset: true });
+    const open = (id: string) => setParams({ at: spot!.key, open: id }, { preventScrollReset: true });
+    const close = () => setParams({ at: spot!.key }, { replace: true, preventScrollReset: true });
 
     /** Files anywhere on a drive, folders aside */
     const count = (top: string) => list.files.filter((f) => f.type !== 'folder' && spots.get(spotOf(f))?.top === top).length;
     const tops = [...spots.values()].filter((s) => !s.above.length);
     const drives = new Map(list.drives.map((d) => [driveSpot(d), d]));
-    const drive = drives.get(spot.top);
+    const inbox = spot?.key === INBOX_NODE;
+    const drive = spot && drives.get(inbox ? INBOX_NODE : spot.top);
+    /** Whose drive it is, how hard it is to get at, and whether the crew's Inbox is on it */
+    const about = drive && [drive.group, drive.dv != null && `floor ${drive.floor} · DV${drive.dv}`, owner.kind === 'crews' && drive.primary && 'primary storage'].filter(Boolean).join(' · ');
+    const sent = list.files.filter((f) => f.type !== 'folder' && isIn(spots, f, INBOX_NODE)).length;
 
     return (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
             <div className="lg:hidden">
                 <Label htmlFor="file-drive">Drive</Label>
-                <Select id="file-drive" value={spot.top} onChange={go} options={tops.map((s) => ({ value: s.key, label: s.name, hint: [driveHint(drives.get(s.key)), count(s.key) || null].filter(Boolean).join(' · ') }))} />
+                <Select id="file-drive" value={spot?.top ?? ''} onChange={go} placeholder="none yet" options={tops.map((s) => ({ value: s.key, label: s.name, hint: [driveHint(drives.get(s.key)), count(s.key) || null].filter(Boolean).join(' · ') }))} />
                 <div className="mt-3 space-y-3">
                     {noDrives}
                     <NewStorage owner={owner} onMade={go} />
@@ -77,11 +83,11 @@ export function FileBrowser({ owner, noDrives }: { owner: NamedOwner; noDrives?:
                                 {group && group !== before && <p className={cn(overlineClass, 'truncate px-2 pt-3 pb-1')}>{group}</p>}
                                 <button
                                     type="button"
-                                    aria-current={s.key === spot.top ? 'true' : undefined}
+                                    aria-current={s.key === spot?.top ? 'true' : undefined}
                                     onClick={() => go(s.key)}
                                     className={cn(
                                         'cut flex w-full cursor-pointer items-center gap-2 px-2 py-2 text-left text-sm outline-none [--cut:6px] focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]',
-                                        s.key === spot.top ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
+                                        s.key === spot?.top ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
                                     )}
                                 >
                                     <DriveIcon spot={s.key} drive={drives.get(s.key)} />
@@ -98,58 +104,80 @@ export function FileBrowser({ owner, noDrives }: { owner: NamedOwner; noDrives?:
                 </div>
             </Card>
 
-            <Card className="min-w-0 p-4 sm:p-5">
-                <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <nav aria-label="Folder" className="flex min-w-0 flex-wrap items-center gap-1 font-display text-sm tracking-wider uppercase">
-                        {spot.above.map((a) => (
-                            <span key={a.key} className="flex min-w-0 items-center gap-1">
-                                <button type="button" onClick={() => go(a.key)} className="min-w-0 cursor-pointer truncate text-muted-foreground hover:text-primary">
-                                    {a.name}
-                                </button>
-                                <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                            </span>
-                        ))}
-                        <h2 className="min-w-0 truncate text-sm text-primary">{spot.name}</h2>
-                    </nav>
-                    {drive?.dv != null && <span className="text-xs text-muted-foreground">{`floor ${drive.floor} · DV${drive.dv}`}</span>}
-                    {drive?.storage?.from && <span className="text-xs text-muted-foreground">from {drive.storage.from}</span>}
-                    <div className={cn('ml-auto flex items-center justify-end gap-2', spot.place && 'max-sm:grid max-sm:w-full max-sm:grid-cols-2')}>
-                        {!folder && drive && (drive.storage || count(spot.top) > 0) && <DriveMenu key={spot.top} owner={owner} drive={drive} files={count(spot.top)} onGo={(to) => (to ? go(to) : setParams({}, { replace: true, preventScrollReset: true }))} />}
-                        {folder && <FolderMenu key={folder.id} owner={owner} folder={folder} list={list} onGone={() => go(spot.above.at(-1)!.key)} />}
-                        {spot.place && (
-                            <>
-                                <Button variant="outline" size="sm" onClick={() => setDialog('folder')}>
-                                    <FolderPlus /> New folder
-                                </Button>
-                                <Button size="sm" className="max-sm:col-span-2" onClick={() => setDialog('file')}>
-                                    <Plus /> New file
-                                </Button>
-                            </>
-                        )}
-                        {HELP[spot.key] && <Help end>{HELP[spot.key]}</Help>}
+            {spot && (
+                <Card className="min-w-0 p-4 sm:p-5">
+                    <div className="mb-3 flex flex-wrap items-center gap-2">
+                        <nav aria-label="Folder" className="flex min-w-0 flex-wrap items-center gap-1 font-display text-sm tracking-wider uppercase">
+                            {spot.above.map((a) => (
+                                <span key={a.key} className="flex min-w-0 items-center gap-1">
+                                    <button type="button" onClick={() => go(a.key)} className="min-w-0 cursor-pointer truncate text-muted-foreground hover:text-primary">
+                                        {a.name}
+                                    </button>
+                                    <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                                </span>
+                            ))}
+                            <h2 className="min-w-0 truncate text-sm text-primary">{spot.name}</h2>
+                        </nav>
+                        {about && <span className="text-xs text-muted-foreground">{about}</span>}
+                        {drive?.storage?.from && <span className="text-xs text-muted-foreground">from {drive.storage.from}</span>}
+                        <div className={cn('ml-auto flex items-center justify-end gap-2', spot.place && 'max-sm:grid max-sm:w-full max-sm:grid-cols-2')}>
+                            {!folder && drive && (inbox ? sent > 0 : drive.storage || list.canSetPrimary || count(spot.top) > 0) && <DriveMenu key={spot.key} owner={owner} drive={drive} canSetPrimary={list.canSetPrimary} files={inbox ? sent : count(spot.top)} onGo={(to) => (to ? go(to) : setParams({}, { replace: true, preventScrollReset: true }))} />}
+                            {folder && <FolderMenu key={folder.id} owner={owner} folder={folder} list={list} onGone={() => go(spot.above.at(-1)!.key)} />}
+                            {spot.place && (
+                                <>
+                                    <Button variant="outline" size="sm" onClick={() => setDialog('folder')}>
+                                        <FolderPlus /> New folder
+                                    </Button>
+                                    <Button size="sm" className="max-sm:col-span-2" onClick={() => setDialog('file')}>
+                                        <Plus /> New file
+                                    </Button>
+                                </>
+                            )}
+                            {HELP[spot.key] && <Help end>{HELP[spot.key]}</Help>}
+                        </div>
                     </div>
-                </div>
-                {here.length ? (
-                    <ul className="divide-y divide-border">
-                        {here.map((f) => (
-                            <FileLine key={f.id} file={f} crew={owner.kind === 'crews'} onOpen={() => (f.type === 'folder' ? go(f.id) : open(f.id))} />
-                        ))}
-                    </ul>
-                ) : (
-                    <Say className="py-6 text-center">{spot.key === INBOX_NODE ? 'nothing sent here yet.' : 'nothing filed here yet.'}</Say>
-                )}
-            </Card>
+                    {here.length || spot.key === (primary && driveSpot(primary)) ? (
+                        <ul className="divide-y divide-border">
+                            {primary && spot.key === driveSpot(primary) && <InboxLine sent={sent} onOpen={() => go(INBOX_NODE)} />}
+                            {here.map((f) => (
+                                <FileLine key={f.id} file={f} crew={owner.kind === 'crews'} onOpen={() => (f.type === 'folder' ? go(f.id) : open(f.id))} />
+                            ))}
+                        </ul>
+                    ) : (
+                        <Say className="py-6 text-center">{inbox ? 'nothing sent here yet.' : 'nothing filed here yet.'}</Say>
+                    )}
+                </Card>
+            )}
 
-            {spot.place && <NewFolder open={dialog === 'folder'} onClose={() => setDialog(null)} owner={owner} spot={spot} onMade={go} />}
-            {spot.place && <NewFile open={dialog === 'file'} onClose={() => setDialog(null)} owner={owner} spot={spot} />}
+            {spot?.place && <NewFolder open={dialog === 'folder'} onClose={() => setDialog(null)} owner={owner} spot={spot} onMade={go} />}
+            {spot?.place && <NewFile open={dialog === 'file'} onClose={() => setDialog(null)} owner={owner} spot={spot} />}
             {openId && <FileWindow key={openId} owner={owner} fileId={openId} list={list} onClose={close} />}
         </div>
     );
 }
 
 function DriveIcon({ spot, drive }: { spot: string; drive?: FileDrive }) {
-    const Glyph = spot === INBOX_NODE ? Inbox : spot === UNSORTED ? FileQuestion : drive?.storage ? storageIcon(drive.storage) : Cpu;
+    const Glyph = spot === UNSORTED ? FileQuestion : drive?.storage ? storageIcon(drive.storage) : Cpu;
     return <Glyph className="size-4 shrink-0" aria-hidden />;
+}
+
+/** Whether something's in a spot, or in a folder there */
+const isIn = (spots: Map<string, Spot>, f: FileRow, key: string) => spotOf(f) === key || !!spots.get(spotOf(f))?.above.some((a) => a.key === key);
+
+/** The Inbox: a folder like the rest, but always there and always first. */
+function InboxLine({ sent, onOpen }: { sent: number; onOpen: () => void }) {
+    return (
+        <li>
+            <button type="button" onClick={onOpen} className="flex w-full cursor-pointer items-center gap-3 px-2 py-2 text-left outline-none hover:bg-muted focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]">
+                <Inbox className="size-5 shrink-0 text-primary" aria-hidden />
+                <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm">Inbox</span>
+                    <span className="block truncate text-xs text-muted-foreground">What others send</span>
+                </span>
+                {sent > 0 && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{sent === 1 ? '1 file' : `${sent} files`}</span>}
+            </button>
+        </li>
+    );
 }
 
 /** One folder or file in the list: the whole row opens it. */

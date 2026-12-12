@@ -1,6 +1,7 @@
 import { type FileContent, type FileKind, fileType } from '@shared/files';
 import { Aperture, BrainCircuit, Bug, Contact, Copy, FileLock2, FileText, Folder, Image, KeyRound, type LucideIcon, Map, MessagesSquare, Mic, ReceiptText, StickyNote } from 'lucide-react';
 import { toast } from 'sonner';
+import { MentionText } from '@/components/mentions';
 import { Button } from '@/components/ui/button';
 import { overlineClass } from '@/components/ui/card';
 import { artPreviewUrl, artUrl } from '@/lib/api';
@@ -45,7 +46,7 @@ export function FileContents({ file }: { file: Pick<FileContent, 'type' | 'field
                     {lines.map((f) => (
                         <div key={f.key} className="min-w-0">
                             <dt className={overlineClass}>{f.label}</dt>
-                            <dd className="text-sm break-words">{file.fields[f.key]}</dd>
+                            <dd className="text-sm"><MentionText inline text={file.fields[f.key]} /></dd>
                         </div>
                     ))}
                 </dl>
@@ -53,7 +54,7 @@ export function FileContents({ file }: { file: Pick<FileContent, 'type' | 'field
             {texts.map((f) => (
                 <div key={f.key}>
                     <p className={overlineClass}>{f.label}</p>
-                    <p className="text-sm break-words whitespace-pre-wrap">{file.fields[f.key]}</p>
+                    <MentionText text={file.fields[f.key]} />
                 </div>
             ))}
             {filled

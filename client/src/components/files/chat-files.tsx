@@ -161,7 +161,7 @@ export function FilePicker({ open, onOpenChange, asRunnerId, npc, crewChat, pick
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent aria-describedby={undefined}>
                 <DialogTitle
-                    help={npc ? `it opens from the message, and ${lands}. up to ${MAX_CHAT_FILES} a message.` : `new file: write one now. it's kept on your default storage too. a copy: of one you have already. either way it opens from the message, and ${lands}. a link: it points to the file where it is, and only opens for people who can see the files there (a crew's players, say). up to ${MAX_CHAT_FILES} a message.`}
+                    help={npc ? `it opens from the message, and ${lands}. up to ${MAX_CHAT_FILES} a message.` : `new file: write one now. it's kept on your primary storage too. a copy: of one you have already. either way it opens from the message, and ${lands}. a link: it points to the file where it is, and only opens for people who can see the files there (a crew's players, say). up to ${MAX_CHAT_FILES} a message.`}
                 >
                     Send a file
                 </DialogTitle>
@@ -209,7 +209,7 @@ function KeptFiles({ asRunnerId, taken, link, onPick }: { asRunnerId: string; ta
     const files = (list?.files ?? []).filter((f) => !taken.some((t) => t.id === f.id));
     // Searching looks everywhere; otherwise what's in the open folder, or the drives that have something
     const shown = searching ? files.filter((f) => f.type !== 'folder' && searchable(fileName(f)).includes(q)).slice(0, 50) : spot ? files.filter((f) => spotOf(f) === spot.key) : [];
-    const drives = !searching && !spot ? [...spots.values()].filter((s) => !s.above.length && files.some((f) => spotOf(f) === s.key)) : [];
+    const drives = !searching && !spot ? [...spots.values()].filter((s) => !s.above.length && files.some((f) => spots.get(spotOf(f))?.top === s.key)) : [];
     const hints = new Map((list?.drives ?? []).map((d) => [driveSpot(d), driveHint(d)]));
     const up = spot?.above.at(-1);
     const choose = (f: FileRow) => (f.type === 'folder' ? setAt(f.id) : onPick({ id: f.id, name: f.name, type: f.type, link }));

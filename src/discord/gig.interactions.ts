@@ -19,6 +19,7 @@ import { config } from '../config';
 import { DebriefService } from '../gigs/debrief.service';
 import { GigsService } from '../gigs/gigs.service';
 import { DowntimeService } from '../runners/downtime.service';
+import { mentionsIn, shownText, storedText } from '../shared/mentions';
 import { pickRunnerMessage } from './gig-embed';
 import { lineMessage, lineReplacing } from './colours';
 import { GigPostService } from './gig-post.service';
@@ -75,7 +76,8 @@ export class GigInteractions {
         }
         const note = new TextInputBuilder().setCustomId('comment').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(300);
         const existing = (await this.debrief.myRating(interaction.user.id, id))?.comment;
-        if (existing) note.setValue(existing);
+        // What it mentions reads as names here, and goes back to links when it's sent
+        if (existing) note.setValue(shownText(existing));
         const modal = new ModalBuilder()
             .setCustomId(`rate/comment/${id}/${stars}`)
             .setTitle(voice.rateComment(Number(stars)))
@@ -86,7 +88,9 @@ export class GigInteractions {
     @Modal('rate/comment/:id/:stars')
     async rateComment(@Context() [interaction]: ModalContext, @ModalParam('id') id: string, @ModalParam('stars') stars: string) {
         try {
-            const comment = interaction.fields.getTextInputValue('comment').trim().slice(0, 300) || null;
+            const typed = interaction.fields.getTextInputValue('comment').trim().slice(0, 300);
+            const had = (await this.debrief.myRating(interaction.user.id, id))?.comment ?? '';
+            const comment = storedText(typed, mentionsIn(had)) || null;
             await interaction.reply(lineMessage(await this.debrief.rate(interaction.user.id, id, Number(stars), comment)));
         } catch (err) {
             await interaction.reply(lineMessage(explain(err)));

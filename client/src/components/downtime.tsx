@@ -1,12 +1,14 @@
 import { LIFESTYLES, periodName, signed } from '@shared/downtime';
 import type { DowntimeEntryView, DowntimeStart, DowntimeView, HustleResult, RunnerActivity, RunnerView } from '@shared/schemas';
 import type { EntryRolled } from '@shared/dice';
+import { shownText } from '@shared/mentions';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { createContext, type FormEvent, useContext, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { Alert, ConfirmDialog, Eb, FieldError, Help, Money, Say, Stat } from '@/components/common';
+import { MentionText } from '@/components/mentions';
 import { MoreMenu } from '@/components/ui/menu';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, headingClass, overlineClass } from '@/components/ui/card';
@@ -324,7 +326,7 @@ function Activities({ activities, balance, onPick }: { activities: RunnerActivit
                                         <span className="text-sm leading-snug">{a.name}</span>
                                         <span className={cn('shrink-0 pt-0.5 font-display text-xs', a.dt > balance ? 'text-muted-foreground' : 'text-primary')}>{a.dt} DT</span>
                                     </span>
-                                    {a.description && <span className="line-clamp-2 text-xs text-muted-foreground">{a.description}</span>}
+                                    {a.description && <span className="line-clamp-2 text-xs text-muted-foreground">{shownText(a.description)}</span>}
                                     {a.role && (a.rank || a.needsRank) && <span className={cn('text-xs', a.rank ? 'text-accent' : 'text-destructive')}>{a.rank ? `rank ${a.rank}${a.band ? `: ${a.band}` : ''}` : 'no rank set'}</span>}
                                 </button>
                             </li>
@@ -345,7 +347,7 @@ function SpendActivity({ url, activity: a, balance, editUrl, onDone, onBack }: {
     return (
         <>
             <DialogTitle>{a.role ? `${a.name}: ${a.role}` : a.name}</DialogTitle>
-            <DialogDescription className="text-sm whitespace-pre-line">{a.description || `${a.dt} DT.`}</DialogDescription>
+            <DialogDescription className="text-sm"><MentionText inline text={a.description || `${a.dt} DT.`} /></DialogDescription>
             <div className="mt-4 space-y-3">
                 {a.band && (
                     <p className="cut-frame px-3 py-2 text-sm [--cut:6px] [--frame:var(--color-accent)]">

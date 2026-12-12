@@ -1,5 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'discord.js';
 import type { GigView, Review, RunnerView } from '../shared/schemas';
+import { discordText } from '../shared/mentions';
 import type { EmojiLookup } from './emoji.service';
 import { COLOURS, SITE } from './colours';
 import { payText } from './gig-embed';
@@ -8,8 +9,8 @@ import { starRow, voice } from './voice';
 
 // Compact cards for slash command replies. The full gig card is the forum post (gig-embed.ts).
 
-const link = (label: string, url: string) => new ButtonBuilder().setLabel(label).setStyle(ButtonStyle.Link).setURL(url);
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+const link = (label: string, url: string) => new ButtonBuilder().setLabel(label).setStyle(ButtonStyle.Link).setURL(url);
 
 /** /gig: the essentials and links to the post and board. */
 export function gigCard(gig: GigView, emoji: EmojiLookup, boardUrl: string, imageUrl: string | null) {
@@ -17,7 +18,7 @@ export function gigCard(gig: GigView, emoji: EmojiLookup, boardUrl: string, imag
         .setColor(COLOURS[gig.status])
         .setTitle(gig.name)
         .setURL(`${boardUrl}/gigs/${gig.ref}`)
-        .setDescription(cut(gig.brief, 300))
+        .setDescription(discordText(gig.brief, boardUrl, 300))
         .addFields(
             { name: 'Fixer', value: gig.fixerName, inline: true },
             { name: 'Location', value: gig.location, inline: true },
@@ -58,7 +59,7 @@ export function runnerCard(runner: RunnerView, side: 'runner' | 'fixer', emoji: 
         );
         if (runner.reviews.length) {
             const review = (r: Review) =>
-                `${starRow(r.stars, emoji)} [${r.gig.name}](${boardUrl}/gigs/${r.gig.ref})${r.by ? ` · ${r.by.handle}` : ''}${r.comment ? `\n> ${cut(r.comment, 150)}` : ''}`;
+                `${starRow(r.stars, emoji)} [${r.gig.name}](${boardUrl}/gigs/${r.gig.ref})${r.by ? ` · ${r.by.handle}` : ''}${r.comment ? `\n> ${discordText(r.comment, boardUrl, 150)}` : ''}`;
             // Whole ratings only: cutting one short could leave half an emoji code showing
             const lines = runner.reviews.slice(0, 3).map(review);
             while (lines.join('\n').length > 1024) lines.pop();
@@ -79,7 +80,7 @@ export function runnerCard(runner: RunnerView, side: 'runner' | 'fixer', emoji: 
         .setColor(runner.status === 'dead' ? SITE.red : runner.status === 'retired' ? SITE.grey : fixer ? SITE.cyan : SITE.yellow)
         .setTitle(runner.status === 'dead' ? `${name} †` : name)
         .setURL(url)
-        .setDescription([runner.tagline && `*${runner.tagline}*`, runner.obituary ? cut(runner.obituary, 400) : runner.bio && cut(runner.bio, 400)].filter(Boolean).join('\n\n') || null)
+        .setDescription([runner.tagline && `*${runner.tagline}*`, (runner.obituary || runner.bio) && discordText(runner.obituary || runner.bio!, boardUrl, 400)].filter(Boolean).join('\n\n') || null)
         .addFields(fields)
         .setThumbnail(imageUrl);
     return { embeds: [embed], components: [new ActionRowBuilder<ButtonBuilder>().addComponents(link('Profile', url))] };

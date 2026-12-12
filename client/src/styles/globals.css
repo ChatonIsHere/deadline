@@ -126,6 +126,10 @@
         & a {
             @apply text-accent underline;
         }
+        /* Mentions (shared/mentions.ts) */
+        & a:is([href^='/gigs/'], [href^='/runners/'], [href^='/fixers/'], [href^='/crews/'], [href^='/news/']) {
+            @apply bg-accent/15 px-0.5 no-underline hover:underline;
+        }
         & code {
             @apply bg-muted px-1 text-primary;
         }

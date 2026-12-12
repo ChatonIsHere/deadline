@@ -12,6 +12,7 @@ import { type Said, voice } from '../discord/voice';
 import { PrismaService } from '../prisma/prisma.service';
 import { DowntimeService } from '../runners/downtime.service';
 import { checkEb, checkIp } from '../limits';
+import { discordText } from '../shared/mentions';
 import { splitPot } from '../shared/pay';
 import { type CompleteInput, fixerCutOf, type GigCrew, type GigView, type Me } from '../shared/schemas';
 import { ACTIVE, GigsService, toCard } from './gigs.service';
@@ -162,7 +163,7 @@ export class DebriefService {
         const hqLines = (runnerId: string) => crews.filter((c) => hq.has(c.id) && c.runners.some((r) => r.id === runnerId)).map((c) => `${c.name} +${hq.get(c.id)}`);
         const payouts = slots.map((s) => ({ ...payoutFor(view, s.userId!, s.runnerId!), hq: hqLines(s.runnerId!), dt: dt.get(s.runnerId!) ?? 0, banked: banked.get(s.runnerId!) ?? null }));
         this.gigs.post(id, {
-            note: debriefMessages,
+            note: (done, emoji) => debriefMessages(done, emoji, config.PUBLIC_URL),
             after: (latest) => this.posts.sendPayouts(latest, payouts),
         });
         if (cut && cut.eb > 0) this.tellFixer(view, cut);
@@ -224,7 +225,7 @@ export class DebriefService {
                 const rating = await this.prisma.fixerRating.findUnique({ where: { gigId_userId: { gigId: id, userId } } });
                 if (!rating) return;
                 const by = (await this.prisma.gigSlot.findFirst({ where: { gigId: id, userId }, include: { runner: true } }))?.runner?.handle ?? 'A runner';
-                await this.notify.send('fixerRatings', [fixerId], linked(voice.ratingIn(gig.name, by, rating.stars, rating.comment, this.emoji.get), 'Open on board', `${config.PUBLIC_URL}/gigs/${gigRef(gig)}`));
+                await this.notify.send('fixerRatings', [fixerId], linked(voice.ratingIn(gig.name, by, rating.stars, rating.comment && discordText(rating.comment, config.PUBLIC_URL, 1024), this.emoji.get), 'Open on board', `${config.PUBLIC_URL}/gigs/${gigRef(gig)}`));
             });
         }
         return voice.rated(stars, this.emoji.get);

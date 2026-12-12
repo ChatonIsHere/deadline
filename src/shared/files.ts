@@ -1,11 +1,14 @@
 import { z } from 'zod';
+import { MENTION_ROOM, shownLength } from './mentions';
 import { floorNumbers, type NetDesign } from './net';
 
 // What crews and runners keep: folders, and files of made-up kinds, on drives. Each File node in
 // a NET Architecture is a drive: the crew's HQ's and vehicles', and for a runner their player's
-// own architectures'. Every runner also has a default storage (a Holophone, unless they say
+// own architectures'. Every runner also has a primary storage (a Holophone, unless they say
 // otherwise) and any more they add. Crews can hold shards too: those change hands, with everything
-// on them. Everyone has an Inbox, where copies others send them land.
+// on them. A crew's vehicle with a Communications Center has its onboard Agent. The Inbox, where
+// copies others send land, is a folder on the primary storage: a runner's own, or the one of a
+// crew's drives that's picked for it.
 
 export type FileFieldKind =
     /** One line */
@@ -20,7 +23,12 @@ export interface FileField {
     label: string;
     kind: FileFieldKind;
     placeholder?: string;
+    /** For kinds that hold the thing itself or a description of it: which it goes with. Neither: both */
+    side?: FileSide;
 }
+
+/** The thing itself, or what it's like: a file holds one or the other */
+export type FileSide = 'content' | 'description';
 
 export interface FileType {
     label: string;
@@ -28,14 +36,23 @@ export interface FileType {
     ext: string;
     /** What it's for, in the picker */
     hint: string;
-    /** Can hold a picture */
+    /** Can hold a picture. With `content`, only as the content */
     image?: boolean;
+    /** Holds the thing itself, called this ("Transcript"), or a description of it. Without it, there's no choice */
+    content?: string;
     fields: FileField[];
 }
+
+/** The field a description is kept in: a file with one has no content */
+const DESCRIPTION = 'description';
 
 const line = (key: string, label: string, placeholder?: string): FileField => ({ key, label, kind: 'line', placeholder });
 const body = (key: string, label: string, placeholder?: string): FileField => ({ key, label, kind: 'text', placeholder });
 const cipher = (key: string, label: string): FileField => ({ key, label, kind: 'cipher' });
+/** The thing itself, in words */
+const content = (label: string, placeholder?: string): FileField => ({ ...body('text', label, placeholder), side: 'content' });
+/** What it's like, instead of the thing itself */
+const description = (placeholder: string): FileField => ({ ...body(DESCRIPTION, 'Description', placeholder), side: 'description' });
 
 /** Every kind of file, in the order the picker lists them. The key is what's saved, so it never changes. */
 export const FILE_TYPES = {
@@ -49,14 +66,16 @@ export const FILE_TYPES = {
         label: 'Document',
         ext: 'dossier',
         hint: 'a text, or what one says',
-        fields: [line('about', "What it's about", 'e.g. Arasaka shipping manifest, March'), body('text', 'Contents', 'the text itself, or what it contains')],
+        content: 'Text',
+        fields: [line('about', "What it's about", 'e.g. Arasaka shipping manifest, March'), content('Text', 'word for word'), description('e.g. forty pages of container numbers, three of them circled in red')],
     },
     image: {
         label: 'Image',
         ext: 'vis',
         hint: 'a picture, or what it shows',
         image: true,
-        fields: [body('text', 'What it shows', 'e.g. a grainy still of the fixer shaking hands with a Militech colonel')],
+        content: 'Picture',
+        fields: [content('Caption', 'optional'), description('e.g. a grainy still of the fixer shaking hands with a Militech colonel')],
     },
     credentials: {
         label: 'Credentials',
@@ -81,13 +100,15 @@ export const FILE_TYPES = {
         label: 'Recording',
         ext: 'echo',
         hint: 'a call or a wiretap',
-        fields: [line('who', "Who's on it", 'e.g. Councilman Reyes and an unknown woman'), line('when', 'When and where'), body('text', 'What was said')],
+        content: 'Transcript',
+        fields: [line('who', "Who's on it", 'e.g. Councilman Reyes and an unknown woman'), line('when', 'When and where'), content('Transcript', 'who says what, line by line'), description('e.g. eleven minutes. Reyes agrees to a price, then a third voice cuts in')],
     },
     messages: {
         label: 'Message log',
         ext: 'log',
         hint: 'a chat pulled off an Agent',
-        fields: [line('who', 'Between', 'e.g. Viper and Dex'), line('source', 'Where it came from'), body('text', 'Messages')],
+        content: 'Messages',
+        fields: [line('who', 'Between', 'e.g. Viper and Dex'), line('source', 'Where it came from'), content('Messages', 'a line for each'), description('e.g. two weeks of them, all about a delivery that never came')],
     },
     braindance: {
         label: 'Braindance',
@@ -101,13 +122,15 @@ export const FILE_TYPES = {
         ext: 'grid',
         hint: 'a map, floor plans, a route',
         image: true,
-        fields: [line('place', 'Where', 'e.g. Kiroshi warehouse, Watson docks'), body('text', 'Notes', 'ways in, guards, cameras')],
+        content: 'Picture',
+        fields: [line('place', 'Where', 'e.g. Kiroshi warehouse, Watson docks'), description('e.g. two floors and a loading bay, the server room under the stairs'), body('text', 'Notes', 'ways in, guards, cameras')],
     },
     ledger: {
         label: 'Ledger',
         ext: 'cred',
         hint: 'who paid who, and who owes',
-        fields: [line('who', 'Whose books'), body('text', 'Entries', 'a line for each')],
+        content: 'Entries',
+        fields: [line('who', 'Whose books'), content('Entries', 'a line for each'), description("e.g. six months of payments to a clinic that doesn't exist")],
     },
     program: {
         label: 'Program',
@@ -143,13 +166,22 @@ export const maxOf = (kind: FileFieldKind) => (kind === 'line' ? MAX_FILE_LINE :
 /** "payroll.key": a file as it's listed. A folder is just its name. */
 export const fileName = (f: { name: string; type: FileKind | 'folder' }) => (f.type === 'folder' ? f.name : `${f.name}.${FILE_TYPES[f.type].ext}`);
 
-/** Keeps only the kind's own fields, trimmed, empty ones left out. Throws a message when one's too long. */
+/** Whether a file holds the thing itself or a description of it. Null where its kind has no such choice. */
+export const sideOf = (type: FileKind, fields: Record<string, string>): FileSide | null => (fileType(type).content ? (fields[DESCRIPTION]?.trim() ? 'description' : 'content') : null);
+/** Whether a file can have a picture: not when its kind's picture is the content and it's a description. */
+export const holdsPicture = (type: FileKind, fields: Record<string, string>) => !!fileType(type).image && sideOf(type, fields) !== 'description';
+
+/**
+ * Keeps only the kind's own fields, trimmed, empty ones left out. One with a description loses its
+ * content: it's one or the other. Throws a message when one's too long.
+ */
 export function cleanFields(type: FileKind, fields: Record<string, string>): Record<string, string> {
     const out: Record<string, string> = {};
+    const side = sideOf(type, fields);
     for (const f of fileType(type).fields) {
         const value = (fields[f.key] ?? '').trim();
-        if (!value) continue;
-        if (value.length > maxOf(f.kind)) throw new Error(`${f.label}: ${maxOf(f.kind).toLocaleString('en-GB')} characters at most.`);
+        if (!value || (f.side && f.side !== side)) continue;
+        if (shownLength(value) > maxOf(f.kind)) throw new Error(`${f.label}: ${maxOf(f.kind).toLocaleString('en-GB')} characters at most.`);
         out[f.key] = value;
     }
     return out;
@@ -169,14 +201,16 @@ const ownerInput = z.object({ kind: z.enum(FILE_OWNERS), id: uuid });
 export const STORAGE_KINDS = { holophone: 'Holophone', agent: 'Agent', internal_agent: 'Internal Agent', shard: 'Shard' } as const;
 export type StorageKind = keyof typeof STORAGE_KINDS;
 export const STORAGE_KEYS = Object.keys(STORAGE_KINDS) as StorageKind[];
-/** What a runner's default storage is until they change it */
+/** A primary storage can be any kind but a shard: those change hands */
+export const PRIMARY_KEYS = STORAGE_KEYS.filter((k) => k !== 'shard');
+/** What a runner's primary storage is until they change it */
 export const DEFAULT_STORAGE: StorageKind = 'holophone';
-/** Storages a crew or a runner can have, the default aside */
+/** Storages a crew or a runner can have, the primary one and vehicles' Agents aside */
 export const MAX_STORAGES = 30;
 
-/** Every runner's default storage, whatever kind it is. The key is from when it was always an Agent. */
+/** Every runner's primary storage, whatever kind it is. The key is from when it was always an Agent. */
 export const MAIN_NODE = 'agent';
-/** Where what others send lands, for runners and crews. Things are only moved out of it, not put there. */
+/** Where what others send lands: a folder on the primary storage. Things are only moved out of it, not put there. */
 export const INBOX_NODE = 'inbox';
 export const isInbox = (d: { netId: string | null; nodeId: string } | null) => !!d && d.netId === null && d.nodeId === INBOX_NODE;
 
@@ -186,7 +220,7 @@ const placeInput = z.union([z.object({ folderId: uuid }), driveInput]);
 export type FilePlace = z.infer<typeof placeInput>;
 
 const name = z.string().trim().min(1, 'Give it a name.').max(MAX_FILE_NAME);
-const fields = z.record(z.string().max(40), z.string().max(MAX_FILE_TEXT));
+const fields = z.record(z.string().max(40), z.string().max(MAX_FILE_TEXT + MENTION_ROOM));
 
 export const folderInput = z.object({ place: placeInput, name });
 export type FolderInput = z.infer<typeof folderInput>;
@@ -208,6 +242,9 @@ export type FileSend = z.infer<typeof fileSend>;
 /** A new storage, or a new name and kind for one. */
 export const storageInput = z.object({ kind: z.enum(STORAGE_KEYS as [StorageKind, ...StorageKind[]]), name });
 export type StorageInput = z.infer<typeof storageInput>;
+/** Makes one of a crew's drives its primary storage, where its Inbox is. */
+export const primaryInput = z.object({ drive: driveInput });
+export type PrimaryInput = z.infer<typeof primaryInput>;
 /** Copies everything on a drive onto a new shard: yours, or someone else's. */
 export const storageCopy = z.object({ drive: driveInput, name, to: ownerInput.nullable().default(null) });
 export type StorageCopy = z.infer<typeof storageCopy>;
@@ -218,7 +255,7 @@ export type FileKeep = z.infer<typeof fileKeep>;
 /** What's said about a storage on top of what every drive has. */
 export interface StorageView {
     kind: StorageKind;
-    /** The runner's default one: it's always there */
+    /** The runner's primary one: it's always there */
     main: boolean;
     /** The character or crew that gave it */
     from: string | null;
@@ -239,6 +276,8 @@ export interface FileDrive {
     group: string | null;
     /** Null for File nodes and the Inbox */
     storage: StorageView | null;
+    /** The primary storage: the Inbox is a folder at the top of it */
+    primary: boolean;
 }
 
 /** A folder or a file as it's listed, without what's in it. */
@@ -261,7 +300,10 @@ export interface FileRow {
 }
 
 export interface FileList {
+    /** The Inbox is one while there's a primary storage for it to be on */
     drives: FileDrive[];
+    /** Whether the one asking can make another drive the primary storage: those who design a crew's NET */
+    canSetPrimary: boolean;
     files: FileRow[];
 }
 
@@ -297,6 +339,9 @@ export interface ChatFile extends Pick<FileContent, 'id' | 'type' | 'name' | 'im
 
 /** The page a file opens on, where it's kept. */
 export const filePath = (o: { kind: FileOwner['kind']; slug: string }, fileId: string) => `/${o.kind}/${o.slug}/files?open=${fileId}`;
+
+/** Whether a vehicle has a Communications Center, and so an onboard Agent: its upgrades as they're written ("Communications Center (Scrambled)"). */
+export const hasOnboardAgent = (upgrades: string[]) => upgrades.some((u) => /^\s*communications? cent(er|re)\b/i.test(u));
 
 export const driveKey = (d: { netId: string | null; nodeId: string }) => `${d.netId ?? ''}:${d.nodeId}`;
 

@@ -1,4 +1,4 @@
-import { driveKey, type FileContent, type FileDrive, type FileList, type FileOwner, type FilePlace, type FileRow, type FileView, INBOX_NODE, STORAGE_KINDS } from '@shared/files';
+import { driveKey, type FileContent, type FileDrive, type FileList, type FileOwner, type FilePlace, type FileRow, type FileView, INBOX_NODE, isInbox, STORAGE_KINDS } from '@shared/files';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { api, queries, useMyRunners } from '@/lib/api';
 
@@ -57,7 +57,13 @@ export function spotsOf(list: FileList): Map<string, Spot> {
         spots.set(spot.key, spot);
         for (const f of folders) if (spotOf(f) === spot.key && !spots.has(f.id)) add({ key: f.id, name: f.name, place: { folderId: f.id }, top: spot.top, above: [...spot.above, { key: spot.key, name: spot.name }] });
     };
-    for (const d of list.drives) add({ key: driveSpot(d), name: d.name, place: d.nodeId === INBOX_NODE && !d.netId ? null : { netId: d.netId, nodeId: d.nodeId }, top: driveSpot(d), above: [] });
+    for (const d of list.drives) {
+        if (isInbox(d)) continue;
+        const key = driveSpot(d);
+        // The Inbox is a folder on the primary storage, before its others. Only what's sent goes in
+        if (d.primary) add({ key: INBOX_NODE, name: 'Inbox', place: null, top: key, above: [{ key, name: d.name }] });
+        add({ key, name: d.name, place: { netId: d.netId, nodeId: d.nodeId }, top: key, above: [] });
+    }
     if (list.files.some((f) => spotOf(f) === UNSORTED)) add({ key: UNSORTED, name: 'Unsorted', place: null, top: UNSORTED, above: [] });
     return spots;
 }

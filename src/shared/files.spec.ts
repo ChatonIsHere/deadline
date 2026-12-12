@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { cleanFields, copyName, FILE_KEYS, FILE_TYPES, fileName, fileNodes, MAX_FILE_LINE, MAX_FILE_NAME } from './files';
+import { cleanFields, copyName, FILE_KEYS, FILE_TYPES, fileName, fileNodes, hasOnboardAgent, holdsPicture, MAX_FILE_LINE, MAX_FILE_NAME, sideOf } from './files';
 import { blankDesign } from './net';
 
 describe('crew files', () => {
@@ -23,6 +23,19 @@ describe('crew files', () => {
         assert.deepEqual(cleanFields('memo', { text: ' hi ', junk: 'x' }), { text: 'hi' });
         assert.deepEqual(cleanFields('credentials', { opens: '', login: 'm.okafor' }), { login: 'm.okafor' });
         assert.throws(() => cleanFields('credentials', { login: 'x'.repeat(MAX_FILE_LINE + 1) }), /Login: 200 characters at most/);
+    });
+
+    it('holds the thing itself or a description, not both', () => {
+        assert.deepEqual(cleanFields('recording', { who: 'Dex', text: 'hello', description: '' }), { who: 'Dex', text: 'hello' });
+        assert.deepEqual(cleanFields('recording', { who: 'Dex', text: 'hello', description: 'a call' }), { who: 'Dex', description: 'a call' });
+        assert.deepEqual([sideOf('document', {}), sideOf('document', { description: 'x' }), sideOf('memo', {})], ['content', 'description', null]);
+        // A blueprint's picture goes, its notes stay
+        assert.deepEqual([holdsPicture('blueprint', { text: 'notes' }), holdsPicture('blueprint', { description: 'x' }), holdsPicture('contact', {}), holdsPicture('memo', {})], [true, false, true, false]);
+        assert.deepEqual(cleanFields('blueprint', { text: 'two guards', description: 'a vault' }), { text: 'two guards', description: 'a vault' });
+    });
+
+    it('knows a Communications Center as it can be written', () => {
+        assert.deepEqual([['Communications Center'], ['Communications Center (Scrambled)'], ['communication centre'], ['Onboard Machine Gun'], []].map(hasOnboardAgent), [true, true, true, false, false]);
     });
 
     it("finds a design's File nodes, by name or by floor", () => {

@@ -133,9 +133,9 @@ export function MessageBody({ body, members, after }: { body: string; members: C
 }
 
 /** What a link to a runner, fixer, crew or gig shows: its picture, name and a line or two. */
-function LinkCard({ path }: { path: string }) {
+export function LinkCard({ path, fallback = null }: { path: string; /** What shows when there's no card */ fallback?: ReactNode }) {
     const { data: card } = useChatCard(path);
-    if (!card) return null;
+    if (!card) return fallback;
     return (
         <Link to={card.path} className="cut-frame flex max-w-md gap-3 p-2.5 [--cut:8px] hover:[--frame:var(--color-primary)]">
             {card.image && <img src={card.image} alt="" loading="lazy" className="cut size-14 shrink-0 object-cover [--cut:6px]" />}

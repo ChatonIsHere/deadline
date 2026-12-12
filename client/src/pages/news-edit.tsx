@@ -165,7 +165,7 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
 
                 <Card className="space-y-2">
                     <CardTitle help="opens with a NIGHT CITY, NUSA dateline. on the tabloid it fills the column beside the picture.">Story</CardTitle>
-                    <MarkdownEditor label="Story" value={form.body} onChange={(body) => set({ body })} max={12000} />
+                    <MarkdownEditor cards={false} label="Story" value={form.body} onChange={(body) => set({ body })} max={12000} />
                 </Card>
 
                 <Card className="space-y-4">
@@ -192,7 +192,7 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
                             </div>
                             <div>
                                 <Label>{box.style === 'quote' ? 'Quote' : 'Text'}</Label>
-                                <MarkdownEditor label="Box text" value={box.body} onChange={(body) => setBox(box.key, { body })} max={2000} />
+                                <MarkdownEditor cards={false} label="Box text" value={box.body} onChange={(body) => setBox(box.key, { body })} max={2000} />
                             </div>
                             <PictureField imageId={box.imageId} onChange={(imageId) => setBox(box.key, { imageId })} small />
                         </div>

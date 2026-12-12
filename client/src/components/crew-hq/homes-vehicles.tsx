@@ -8,11 +8,12 @@ import { Pencil, X } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { ArtField, ArtGallery } from '@/components/art';
 import { ConfirmButton, Eb, FieldError, Say } from '@/components/common';
+import { MentionBox, MentionText } from '@/components/mentions';
 import { RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Combobox } from '@/components/ui/combobox';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useUser } from '@/lib/api';
 import { itemFacts, useItemCatalog } from '@/lib/items';
@@ -194,7 +195,7 @@ export function Vehicles({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                             </div>
                             <VehicleStatsLine vehicle={v} />
                             {v.upgrades.length > 0 && <p className="text-sm">{v.upgrades.join(' · ')}</p>}
-                            {v.note && <p className="text-sm whitespace-pre-line text-muted-foreground">{v.note}</p>}
+                            {v.note && <MentionText text={v.note} className="text-muted-foreground" />}
                         </li>
                     ),
                 )}
@@ -362,7 +363,7 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
             </div>
             <div>
                 <Label htmlFor="vehicle-note">Note</Label>
-                <Textarea id="vehicle-note" rows={2} value={form.note} onChange={(e) => set({ note: e.target.value })} maxLength={500} />
+                <MentionBox id="vehicle-note" rows={2} value={form.note} onChange={(note) => set({ note })} maxLength={500} />
             </div>
             <ArtField value={form.photoIds} onChange={(photoIds) => set({ photoIds })} max={MAX_VEHICLE_PHOTOS} title="Pictures" bare />
             {error && <FieldError>{error}</FieldError>}

@@ -29,6 +29,7 @@ import { SettingsService } from '../settings/settings.service';
 import { boardLinks, type ChatSticker, encodeText, MENTION_RE, mentionToken, oocText, stickerUrl } from '../shared/chat-text';
 import { fieldsOf, type FileFieldKind, type FileKind, fileName, filePath, fileType } from '../shared/files';
 import { MAX_UPLOAD, plainFile, thumbFile } from '../shared/images';
+import { discordText } from '../shared/mentions';
 import { type ChatExpressions, type ChatLinkCard, MAX_MESSAGE, type Me, type TypingEvent } from '../shared/schemas';
 import { SITE } from './colours';
 import { StorageService } from '../storage/storage.service';
@@ -97,8 +98,8 @@ export function fileEmbed(f: MessageRow['files'][number], picture: string | null
         color: SITE.cyan,
         title,
         url: `${config.PUBLIC_URL}/messages/${chatId}`,
-        description: [...of('text').map((x) => shorten(fields[x.key], 1200)), ...cipher].join('\n') || undefined,
-        fields: of('line').map((x) => ({ name: x.label, value: fields[x.key], inline: true })),
+        description: [...of('text').map((x) => discordText(fields[x.key], config.PUBLIC_URL, 1200)), ...cipher].join('\n') || undefined,
+        fields: of('line').map((x) => ({ name: x.label, value: discordText(fields[x.key], config.PUBLIC_URL, 1024), inline: true })),
         footer: { text: type.label },
         ...(picture && { image: { url: picture } }),
     };

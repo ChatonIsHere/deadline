@@ -28,7 +28,7 @@ import {
     type ChatGif,
 } from '../shared/schemas';
 import { stringList } from '../prisma/json';
-import { type ChatFile, type ChatFileInput, cleanFields, fieldsOf, type FileContent, type FileKind, fileName, fileType, INBOX_NODE, MAIN_NODE, MAX_FILES } from '../shared/files';
+import { type ChatFile, type ChatFileInput, cleanFields, fieldsOf, type FileContent, type FileKind, fileName, holdsPicture, INBOX_NODE, MAIN_NODE, MAX_FILES } from '../shared/files';
 import { gigRef, gigRefPrefix, isUuid } from '../shared/slug';
 import { GifsService } from './gifs.service';
 import { isUnposted } from '../shared/permissions';
@@ -638,7 +638,7 @@ export class ChatsService {
             } catch (err) {
                 throw new BadRequestException((err as Error).message);
             }
-            const imageId = fileType(type).image ? p.file.imageId : null;
+            const imageId = holdsPicture(type, fields) ? p.file.imageId : null;
             if (imageId && !(await this.library.exists(imageId))) throw new BadRequestException('That picture is gone. Upload it again.');
             files.push({ id: null, crewId: null, type, name, fields, imageId, link: false });
         }
@@ -648,7 +648,7 @@ export class ChatsService {
     /**
      * Puts copies of attached files in the Inbox of everyone they're sent to: the crew's in its own
      * chat (unless they're the crew's already), otherwise each other character's. One written for
-     * the message also stays on its writer's default storage. NPCs keep no files: theirs come from nowhere,
+     * the message also stays on its writer's primary storage. NPCs keep no files: theirs come from nowhere,
      * like their money, and they read what they're sent in the chat. Anyone whose files are full
      * goes without; the message still has it.
      */

@@ -56,6 +56,54 @@ describe('FilesService', () => {
         await assert.rejects(files.list(outsider, crew), /Only the crew/);
     });
 
+    it("puts a crew's Inbox on its first drive that can hold it, or the one its NET designers pick, and nowhere without one", async () => {
+        const at = async () => (await files.list(member, crew)).drives.filter((d) => d.primary).map((d) => d.name);
+        const { nodeId } = await files.addStorage(member, crew, { kind: 'shard', name: 'Loot' });
+        assert.deepEqual(await at(), ['one']);
+        assert.deepEqual([(await files.list(member, crew)).canSetPrimary, (await files.list(founder, crew)).canSetPrimary], [false, true]);
+        await assert.rejects(files.setPrimary(member, crew, { netId, nodeId: 'two' }), /Only/);
+        await assert.rejects(files.setPrimary(founder, crew, { netId: null, nodeId }), /can't be a shard/);
+        await assert.rejects(files.setPrimary(founder, crew, { netId: null, nodeId: 'inbox' }), /can't be/);
+        await files.setPrimary(founder, crew, { netId, nodeId: 'two' });
+        assert.deepEqual(await at(), ['two']);
+        // The one picked is gone: back to the first
+        await prisma.netArchitecture.update({ where: { id: netId }, data: { design: withFiles(false, 'one') } });
+        assert.deepEqual(await at(), ['one']);
+
+        // With only a shard there's no Inbox: what's sent waits unsorted, and is in it once there is
+        await prisma.netArchitecture.update({ where: { id: netId }, data: { design: withFiles(false) } });
+        const viper = await runner('Viper', 'b');
+        const note = await files.addFile(member, viper, { place: main, type: 'memo', name: 'tip', fields: {}, imageId: null });
+        await files.send(member, viper, note.id, crew);
+        const sent = async () => (await files.list(member, crew)).files[0].drive?.nodeId ?? null;
+        assert.deepEqual([(await files.list(member, crew)).drives.map((d) => d.name), await sent()], [['Loot'], null]);
+        await prisma.netArchitecture.update({ where: { id: netId }, data: { design: withFiles(false, 'one') } });
+        assert.equal(await sent(), 'inbox');
+    });
+
+    it("gives a vehicle with a Communications Center its onboard Agent, which goes with the upgrade", async () => {
+        const vehicle = await prisma.crewVehicle.create({ data: { crewId, name: 'Thorton', nickname: 'Betsy', upgrades: ['Heavy Chassis', 'Communications Center (Scrambled)'] } });
+        const agent = { netId: null, nodeId: vehicle.id };
+        const agents = async () => (await files.list(member, crew)).drives.filter((d) => d.storage).map((d) => [d.name, d.group, d.storage!.kind, d.storage!.canEdit]);
+        assert.deepEqual(await agents(), [['Onboard Agent', 'Betsy', 'agent', false]]);
+        const note = await files.addFile(member, crew, { place: agent, type: 'memo', name: 'route', fields: {}, imageId: null });
+        await assert.rejects(files.saveStorage(founder, crew, vehicle.id, { kind: 'shard', name: 'x' }), /isn't here/);
+        await assert.rejects(files.removeStorage(founder, crew, vehicle.id), /isn't here/);
+        await files.setPrimary(founder, crew, agent);
+        await prisma.crewVehicle.update({ where: { id: vehicle.id }, data: { upgrades: [] } });
+        assert.deepEqual(await agents(), []);
+        assert.equal((await files.get(member, crew, note.id)).drive, null);
+    });
+
+    it('keeps the thing itself or a description of it, never both', async () => {
+        const image = await prisma.image.create({ data: { inLibrary: false, kind: 'art' } });
+        const still = await files.addFile(member, crew, { place: drive, type: 'image', name: 'still', fields: { text: 'a caption' }, imageId: image.id });
+        assert.deepEqual([still.fields, still.imageId], [{ text: 'a caption' }, image.id]);
+        await files.save(member, crew, still.id, { name: 'still', fields: { text: 'a caption', description: 'a handshake' }, imageId: image.id, updatedAt: still.updatedAt });
+        const now = await files.get(member, crew, still.id);
+        assert.deepEqual([now.fields, now.imageId], [{ description: 'a handshake' }, null]);
+    });
+
     it('keeps files in folders, which anyone in the crew adds to', async () => {
         const folder = await files.addFolder(founder, crew, { place: drive, name: 'Arasaka' });
         const sub = await files.addFolder(member, crew, { place: { folderId: folder.id }, name: 'Payroll' });
@@ -163,12 +211,14 @@ describe('FilesService', () => {
     const main = { netId: null, nodeId: 'agent' };
     const storages = async (user: Me, owner: FileOwner) => (await files.list(user, owner)).drives.flatMap((d) => (d.storage ? [[d.name, d.storage.kind, d.storage.main, d.storage.from]] : []));
 
-    it('lets the default storage be renamed and be another kind, and more be added', async () => {
+    it('lets the primary storage be renamed and be another kind but a shard, and more be added', async () => {
         const viper = await runner('Viper', 'b');
         assert.deepEqual(await storages(member, viper), [['Holophone', 'holophone', true, null]]);
         const note = await files.addFile(member, viper, { place: main, type: 'memo', name: 'mine', fields: {}, imageId: null });
         await files.saveStorage(member, viper, 'agent', { kind: 'internal_agent', name: 'In my head' });
         await files.saveStorage(member, viper, 'agent', { kind: 'agent', name: 'Burner' });
+        await assert.rejects(files.saveStorage(member, viper, 'agent', { kind: 'shard', name: 'x' }), /can't be a shard/);
+        await assert.rejects(files.setPrimary(member, viper, main), /stays/);
         const { nodeId } = await files.addStorage(member, viper, { kind: 'shard', name: 'Payload' });
         assert.deepEqual(await storages(member, viper), [['Burner', 'agent', true, null], ['Payload', 'shard', false, null]]);
         // What was on it stays on it, and can go to the other
@@ -264,6 +314,16 @@ describe('FilesService', () => {
         await files.copyDrive(member, crew, { drive, name: 'one', to: viper });
         assert.deepEqual((await storages(member, viper))[2], ['one', 'shard', false, 'Moxes']);
         await assert.rejects(files.copyDrive(member, viper, { drive: { netId, nodeId: 'one' }, name: 'x', to: null }), /isn't in the architecture/);
+    });
+
+    it('copies the Inbox with the primary storage, as a folder', async () => {
+        const viper = await runner('Viper', 'b');
+        const note = await memo(member, drive, 'tip');
+        await files.send(member, crew, note.id, viper);
+        const { nodeId } = await files.copyDrive(member, viper, { drive: main, name: 'Backup', to: null });
+        const { files: all } = await files.list(member, viper);
+        const inbox = all.find((f) => f.type === 'folder')!;
+        assert.deepEqual([inbox.name, inbox.drive?.nodeId, all.filter((f) => f.folderId === inbox.id).map((f) => f.name)], ['Inbox', nodeId, ['tip']]);
     });
 
     it('keeps a copy of a file sent with a message', async () => {

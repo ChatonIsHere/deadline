@@ -6,10 +6,11 @@ import { Minus, Pencil, Plus, X } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmButton, FieldError, liveKey, Loading, Say } from '@/components/common';
+import { MentionBox, MentionText } from '@/components/mentions';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, headingClass } from '@/components/ui/card';
 import { Combobox, type Suggestion } from '@/components/ui/combobox';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, crewInventoryKey, useAction, useCrewInventory, useUser } from '@/lib/api';
 import { type Catalog, itemFacts, itemKey, type ItemKind, KINDS, useItemCatalog } from '@/lib/items';
@@ -136,7 +137,7 @@ function ItemRow({ item, catalog, canKeep, onCount, onEdit, onRemove }: { item: 
                 <p className="break-words" title={known ? itemFacts(known, true) : undefined}>
                     {item.name}
                 </p>
-                {item.description && <p className="text-sm break-words whitespace-pre-line text-muted-foreground">{item.description}</p>}
+                {item.description && <MentionText text={item.description} className="text-muted-foreground" />}
                 <p className="text-xs text-muted-foreground">{[item.by, formatDay(item.at, tz)].filter(Boolean).join(' · ')}</p>
             </div>
             {canKeep && (
@@ -230,11 +231,11 @@ function ItemFields({
             <Known name={name} />
             <div>
                 <Label htmlFor={`${idPrefix}-description`}>Note</Label>
-                <Textarea
+                <MentionBox
                     id={`${idPrefix}-description`}
                     rows={2}
                     value={description}
-                    onChange={(e) => onChange({ description: e.target.value })}
+                    onChange={(description) => onChange({ description })}
                     maxLength={500}
                     placeholder="optional: whose it is, where it's stashed, mods"
                 />

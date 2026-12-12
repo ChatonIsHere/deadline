@@ -1,4 +1,4 @@
-import { copyName, type FileDrive, type FileOwner, MAX_FILE_NAME, STORAGE_KEYS, STORAGE_KINDS, type StorageKind, type StorageView } from '@shared/files';
+import { copyName, type FileDrive, type FileOwner, isInbox, MAX_FILE_NAME, PRIMARY_KEYS, STORAGE_KEYS, STORAGE_KINDS, type StorageKind, type StorageView } from '@shared/files';
 import { Brain, HardDrive, type LucideIcon, MemoryStick, Smartphone, TabletSmartphone } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { ConfirmDialog } from '@/components/common';
@@ -20,7 +20,7 @@ interface Draft {
 }
 
 /** A storage's name and kind. No name: it goes by what it is. Crews only hold shards, so there's no kind to pick. */
-function StorageForm({ was, crew, button, busy, onSave }: { was?: Draft; crew: boolean; button: string; busy: boolean; onSave: (draft: Draft) => void }) {
+function StorageForm({ was, crew, primary = false, button, busy, onSave }: { was?: Draft; crew: boolean; /** Can't be a shard */ primary?: boolean; button: string; busy: boolean; onSave: (draft: Draft) => void }) {
     const [kind, setKind] = useState<StorageKind>(was?.kind ?? 'shard');
     // One called what it is stays so when that changes
     const [name, setName] = useState(was && was.name !== STORAGE_KINDS[was.kind] ? was.name : '');
@@ -42,7 +42,7 @@ function StorageForm({ was, crew, button, busy, onSave }: { was?: Draft; crew: b
             {!crew && (
                 <div>
                     <Label htmlFor="storage-kind">Type</Label>
-                    <Select id="storage-kind" value={kind} onChange={(k) => setKind(k as StorageKind)} options={STORAGE_KEYS.map((k) => ({ value: k, label: STORAGE_KINDS[k] }))} />
+                    <Select id="storage-kind" value={kind} onChange={(k) => setKind(k as StorageKind)} options={(primary ? PRIMARY_KEYS : STORAGE_KEYS).map((k) => ({ value: k, label: STORAGE_KINDS[k] }))} />
                 </div>
             )}
             <div className="flex justify-end">
@@ -83,9 +83,10 @@ type Doing = 'edit' | 'copy' | 'send' | 'give' | 'delete' | null;
 
 /**
  * What can be done with a whole drive. Any of them can be copied onto a new shard, yours or
- * someone else's. Storages can be renamed, shards given away, and all but the default one deleted.
+ * someone else's. Storages can be renamed, shards given away, and all but the primary one deleted.
+ * A crew's NET designers pick which is its primary one.
  */
-export function DriveMenu({ owner, drive, files, onGo }: { owner: NamedOwner; drive: FileDrive; /** How many are on it */ files: number; /** Opens another drive, or the first one */ onGo: (nodeId?: string) => void }) {
+export function DriveMenu({ owner, drive, files, canSetPrimary = false, onGo }: { owner: NamedOwner; drive: FileDrive; canSetPrimary?: boolean; /** How many are on it */ files: number; /** Opens another drive, or the first one */ onGo: (nodeId?: string) => void }) {
     const [doing, setDoing] = useState<Doing>(null);
     const s = drive.storage;
     const mine = !!s?.canEdit;
@@ -113,16 +114,18 @@ export function DriveMenu({ owner, drive, files, onGo }: { owner: NamedOwner; dr
             onGo();
         },
     );
+    const primary = useAction(() => api(`${url}/primary`, 'PUT', { drive: { netId: drive.netId, nodeId: drive.nodeId } }), 'primary storage changed. the Inbox is here now.');
     const remove = useAction(() => api(`${url}/${drive.nodeId}`, 'DELETE'), 'storage deleted.', () => onGo());
 
     return (
         <>
             <MoreMenu
-                label={s ? STORAGE_KINDS[s.kind] : 'Drive'}
+                label={s ? STORAGE_KINDS[s.kind] : isInbox(drive) ? 'Inbox' : 'Drive'}
                 items={[
                     mine && { key: 'edit', label: owner.kind === 'crews' ? 'Rename' : 'Rename or change type', onSelect: () => setDoing('edit') },
                     { key: 'copy', label: 'Copy', hint: 'everything on it, onto a new shard', onSelect: () => setDoing('copy') },
                     { key: 'send', label: 'Give a copy', hint: 'on a shard. this one stays', onSelect: () => setDoing('send') },
+                    canSetPrimary && !drive.primary && !isInbox(drive) && s?.kind !== 'shard' && { key: 'primary', label: 'Make primary', hint: "the crew's Inbox goes on it", onSelect: () => primary.mutate() },
                     shard && { key: 'give', label: 'Give the shard', hint: 'with everything on it', onSelect: () => setDoing('give') },
                     mine && !s.main && { key: 'delete', label: 'Delete', danger: true, onSelect: () => setDoing('delete') },
                 ]}
@@ -130,8 +133,8 @@ export function DriveMenu({ owner, drive, files, onGo }: { owner: NamedOwner; dr
             {s && (
                 <Dialog {...dialog('edit')}>
                     <DialogContent aria-describedby={undefined}>
-                        <DialogTitle help={s.main ? `the one ${owner.name} always has: files written in a chat are kept on it. it can have any name and type.` : undefined}>{owner.kind === 'crews' ? 'Rename shard' : 'Edit storage'}</DialogTitle>
-                        <StorageForm was={{ kind: s.kind, name: drive.name }} crew={owner.kind === 'crews'} button="Save" busy={save.isPending} onSave={save.mutate} />
+                        <DialogTitle help={s.main ? `${owner.name}'s primary storage: the Inbox is on it, and files written in a chat are kept on it. any name, and any type but a shard.` : undefined}>{owner.kind === 'crews' ? 'Rename shard' : 'Edit storage'}</DialogTitle>
+                        <StorageForm was={{ kind: s.kind, name: drive.name }} primary={s.main} crew={owner.kind === 'crews'} button="Save" busy={save.isPending} onSave={save.mutate} />
                     </DialogContent>
                 </Dialog>
             )}

@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { ChatLink } from '@/components/chat';
-import { ConfirmButton, Eb, Icon, Live, liveKey, Loading, Money, Say } from '@/components/common';
+import { ConfirmButton, Eb, Icon, Live, liveKey, Loading, Money, Say, Help } from '@/components/common';
 import { RoleIcon, RunnerAvatar, RunnerChip, RunnerTile } from '@/components/runner';
 import { FramePicker } from '@/components/frame-picker';
 import { UploadButton } from '@/components/upload-button';
@@ -362,11 +362,11 @@ function Membership({ crew }: { crew: CrewView }) {
     );
 }
 
-/** The crew's files, on the File nodes of its HQ's and vehicles' NET Architectures, and on shards. Until there's a File node, where to add it. */
+/** The crew's files, on the File nodes of its HQ's and vehicles' NET Architectures, its vehicles' onboard Agents, and shards. Until there's a primary storage, what makes one. */
 function CrewFiles({ crew }: { crew: CrewView }) {
     const owner = { kind: 'crews' as const, id: crew.id, name: crew.name, slug: crew.slug };
     const { data } = useFiles(owner);
-    const none = data && !data.drives.some((d) => d.netId);
+    const none = data && !data.drives.some((d) => d.primary);
     return (
         <FileBrowser
             key={crew.id}
@@ -374,7 +374,10 @@ function CrewFiles({ crew }: { crew: CrewView }) {
             noDrives={
                 none && (
                     <div className="space-y-3 text-sm text-muted-foreground">
-                        <p>The crew keeps files on shards, and on File nodes in its HQ's and vehicles' NET Architectures. There are no File nodes yet.</p>
+                        <div className="flex items-start justify-between gap-2">
+                            <p>No primary storage yet, so no Inbox.</p>
+                            <Help end>{"a File node in the HQ's or a vehicle's NET Architecture can be it, or the onboard Agent of a vehicle with a Communications Center. a shard can't. what's sent before then waits under Unsorted."}</Help>
+                        </div>
                         <Button asChild size="sm" variant="outline">
                             <Link to={hqUrl(crew, 'net')}>Open NET</Link>
                         </Button>

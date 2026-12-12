@@ -6,9 +6,10 @@ import { useState } from 'react';
 import { AdminTabs } from '@/components/admin-tabs';
 import { PageFrame } from '@/components/page-nav';
 import { ConfirmButton, FieldError, Loading, Say } from '@/components/common';
+import { MentionBox } from '@/components/mentions';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useCrews, usePlayers, useRoles, useUser } from '@/lib/api';
 import { useUnsavedChanges } from '@/lib/unsaved';
@@ -134,7 +135,7 @@ function ActivityForm({ id, value, onDone }: { id?: string; value: ActivityInput
                 <Label htmlFor={`desc-${f}`} help="shown when a player picks it: what it is and anything to roll.">
                     Description
                 </Label>
-                <Textarea id={`desc-${f}`} value={form.description} maxLength={500} onChange={(e) => set({ description: e.target.value })} />
+                <MentionBox cards={false} id={`desc-${f}`} value={form.description} maxLength={500} onChange={(description) => set({ description })} />
             </div>
             <div>
                 <Label htmlFor={`note-${f}`} help="what the downtime log says. the player can change it before spending.">

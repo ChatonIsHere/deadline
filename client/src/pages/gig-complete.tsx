@@ -1,3 +1,4 @@
+import { shownText } from '@shared/mentions';
 import { splitPot } from '@shared/pay';
 import { slotCount } from '@shared/slots';
 import { completeInput, type CompleteInput, fixerCutOf, type GigCrew, type GigView, isLive, MAX_AMOUNT } from '@shared/schemas';
@@ -329,7 +330,7 @@ function Objectives({ gig, done, onChange }: { gig: GigView; done: Done; onChang
                                         <Tick checked={count > 0} onChange={(on) => setCount(i, on ? 1 : 0)} />
                                         {text}
                                     </label>
-                                    {o.each && <Counter label={o.text} value={count} onChange={(c) => setCount(i, c)} />}
+                                    {o.each && <Counter label={shownText(o.text)} value={count} onChange={(c) => setCount(i, c)} />}
                                     {worth}
                                 </li>
                             );

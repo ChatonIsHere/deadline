@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Money, Say } from '@/components/common';
 import { Markdown } from '@/components/markdown';
+import { MentionBox } from '@/components/mentions';
 import { RunnerAvatar, RunnerChip, StarPicker } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, overlineClass } from '@/components/ui/card';
-import { Textarea } from '@/components/ui/input';
 import { api, useAction } from '@/lib/api';
 import { useDraft } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
@@ -97,7 +97,7 @@ export function RateFixer({ gig }: { gig: GigView }) {
         <Card className="space-y-3">
             <CardTitle help={`anyone who had a runner on the gig can review it: stars for the gig and ${gig.fixerName}. the latest reviews show on ${gig.fixerName}'s fixer profile. you can change yours any time.`}>Review the gig</CardTitle>
             <StarPicker value={stars} onPick={setStars} disabled={rate.isPending} />
-            <Textarea aria-label="Your review" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={300} placeholder={`How did the job and ${gig.fixerName} treat you? (optional)`} />
+            <MentionBox aria-label="Your review" value={comment} onChange={setComment} maxLength={300} placeholder={`How did the job and ${gig.fixerName} treat you? (optional)`} />
             <div className="flex justify-end">
                 <Button size="sm" disabled={!stars || !changed || rate.isPending} onClick={() => rate.mutate()}>
                     {gig.myRating ? 'Update review' : 'Post review'}

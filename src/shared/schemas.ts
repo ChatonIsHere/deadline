@@ -6,6 +6,7 @@ import { MAX_CYBERWARE, MAX_HUMANITY, MAX_HUMANITY_LOSS } from './humanity';
 import { bandPay, DICE_NOTATION, HUMANITY_LOSS_DICE, ROLL_USES, type RollUse } from './dice';
 import { INCIDENTS, MONTHLY_EFFECTS } from './humanity-effects';
 import { MAX_IP } from './ip';
+import { prose } from './mentions';
 import { MAX_BEQUESTS, MAX_WILL_NOTE } from './will';
 import { MAX_ART } from './images';
 import { type ChatFile, chatFileInput, MAX_CHAT_FILES } from './files';
@@ -59,7 +60,15 @@ export const MAX_SLOTS = 20;
 
 const text = (max: number) => z.string().trim().min(1, 'Required').max(max);
 /** Required text on one line: line breaks become spaces. For list items in the Discord post. */
-const oneLine = (max: number) => text(max).transform((s) => s.replace(/\s*\n+\s*/g, ' '));
+const oneLine = (max: number) =>
+    prose(max)
+        .refine((s) => !!s, 'Required')
+        .transform((s) => s.replace(/\s*\n+\s*/g, ' '));
+/** Optional text that can mention records: blank becomes null. */
+const optionalProse = (max: number) =>
+    prose(max)
+        .nullable()
+        .transform((s) => s || null);
 /** Optional text: blank becomes null. */
 const optionalText = (max: number) =>
     z
@@ -83,7 +92,7 @@ export const gigInput = z.object({
     location: text(100),
     type: z.string().trim().max(40).nullable(),
     /** The brief: everything about the job. It's the post's description, which Discord caps at 4096. */
-    brief: text(4000),
+    brief: prose(4000).refine((s) => !!s, 'Required'),
     /** What the crew has to do to get paid: one or more parts, one line each, with one payout. */
     primaryObjective: z.array(oneLine(150)).min(1, 'Add the primary objective').max(8),
     /** What the primary objective pays. */
@@ -115,12 +124,12 @@ export const gigDraftInput = z.object({
     fixerRunnerId: id.nullable(),
     location: z.string().trim().max(100),
     type: z.string().trim().max(40).nullable(),
-    brief: z.string().trim().max(4000),
-    primaryObjective: z.array(z.string().trim().max(150)).max(8),
+    brief: prose(4000),
+    primaryObjective: z.array(prose(150)).max(8),
     pay: z.number().int().min(0).max(MAX_AMOUNT),
     splitPay: z.boolean().default(false),
     imageId: id.nullable(),
-    objectives: z.array(z.object({ text: z.string().trim().max(150), bonus: z.number().int().min(1).max(MAX_AMOUNT).nullable(), each: z.boolean(), hidden: z.boolean() })).max(8),
+    objectives: z.array(z.object({ text: prose(150), bonus: z.number().int().min(1).max(MAX_AMOUNT).nullable(), each: z.boolean(), hidden: z.boolean() })).max(8),
     slots: z
         .array(z.object({ crewId: id.nullable(), count: z.number().int().min(0) }))
         .refine((groups) => groups.reduce((sum, g) => sum + g.count, 0) <= MAX_SLOTS, `${MAX_SLOTS} slots max`),
@@ -148,7 +157,7 @@ export const fixerCutInput = z.object({ percent: z.number().int().min(0).max(100
 export type FixerCutInput = z.infer<typeof fixerCutInput>;
 
 export const completeInput = z.object({
-    summary: optionalText(2000),
+    summary: optionalProse(2000),
     eb: optionalAmount,
     ip: optionalAmount,
     text: optionalText(200),
@@ -159,7 +168,7 @@ export const completeInput = z.object({
 });
 export type CompleteInput = z.infer<typeof completeInput>;
 
-export const ratingInput = z.object({ stars: z.number().int().min(1).max(5), comment: optionalText(300).default(null) });
+export const ratingInput = z.object({ stars: z.number().int().min(1).max(5), comment: optionalProse(300).default(null) });
 export type RatingInput = z.infer<typeof ratingInput>;
 
 /** Signing up. A player with one runner can leave it out. */
@@ -218,7 +227,7 @@ export const runnerInput = z.object({
     /** One line under their name. */
     tagline: optionalText(120).default(null),
     /** About the character. Markdown. */
-    bio: optionalText(2000),
+    bio: optionalProse(2000),
     // Fixer profile, shown when the runner counts as a fixer
     /** The name they go by as a fixer, if not their handle. One of a kind, like handles. */
     fixerAlias: optionalText(40),
@@ -371,7 +380,7 @@ export type HumanityEnvironmentInput = z.infer<typeof humanityEnvironmentInput>;
 export const retireInput = z.discriminatedUnion('status', [
     z.object({ status: z.literal('active') }),
     z.object({ status: z.literal('retired') }),
-    z.object({ status: z.literal('dead'), obituary: optionalText(4000) }),
+    z.object({ status: z.literal('dead'), obituary: optionalProse(4000) }),
 ]);
 export type RetireInput = z.infer<typeof retireInput>;
 
@@ -758,7 +767,7 @@ export type ActivityAudience = (typeof ACTIVITY_AUDIENCES)[number];
 export const activityInput = z
     .object({
         name: text(60),
-        description: z.string().trim().max(500).default(''),
+        description: prose(500).default(''),
         dt: z.number().int().min(1).max(999),
         /** What the downtime log says, filled in for the player to change */
         note: text(200),
@@ -1136,7 +1145,7 @@ export interface CrewItem {
 export const crewItemInput = z.object({
     name: text(80),
     quantity: z.number().int().min(1, 'At least one').max(MAX_ITEM_QUANTITY, `${MAX_ITEM_QUANTITY.toLocaleString('en-GB')} at most`),
-    description: z.string().trim().max(500).default(''),
+    description: prose(500).default(''),
 });
 export type CrewItemInput = z.infer<typeof crewItemInput>;
 
@@ -1245,7 +1254,7 @@ export interface CrewHqView {
 export const hqDetailsInput = z.object({
     name: z.string().trim().max(80).default(''),
     location: z.string().trim().max(120).default(''),
-    description: z.string().trim().max(2000).default(''),
+    description: prose(2000).default(''),
     living: z.enum([...HQ_PLACES.map((l) => l.key), CUSTOM_LIVING]).nullable().default(null),
     customRent: z.number().int().min(0).max(CUSTOM_LIMITS.rent).nullable().default(null),
     customBeds: z.number().int().min(0).max(50).nullable().default(null),
@@ -1269,7 +1278,7 @@ export const vehicleInput = z.object({
     category: z.string().trim().max(60).default(''),
     nickname: z.string().trim().max(60).default(''),
     upgrades: z.array(text(80)).max(20).default([]),
-    note: z.string().trim().max(500).default(''),
+    note: prose(500).default(''),
     type: z.enum(VEHICLE_TYPES).default('land'),
     sdp: z.number().int().min(0).max(1000).nullable().default(null),
     sp: z.number().int().min(0).max(100).nullable().default(null),
@@ -1673,7 +1682,7 @@ export interface RunnerLoansView {
 
 /** A runner's will: money to runners or crews (fixed sums first, in order, then percentages of what's left), and notes on everything else */
 export const willInput = z.object({
-    note: z.string().trim().max(MAX_WILL_NOTE).default(''),
+    note: prose(MAX_WILL_NOTE).default(''),
     bequests: z
         .array(
             z
@@ -2277,7 +2286,7 @@ export const DEFAULT_SLOGAN = 'Stay informed. Stay safe. Stay connected.';
 const newsBoxInput = z.object({
     style: z.enum(NEWS_BOX_STYLES),
     title: z.string().trim().max(80),
-    body: z.string().trim().max(2000),
+    body: prose(2000),
     imageId: id.nullable().default(null),
 });
 
@@ -2291,7 +2300,7 @@ export const newsInput = z.object({
     desk: z.string().trim().max(60),
     byline: z.string().trim().max(60),
     /** Markdown */
-    body: z.string().trim().max(12000),
+    body: prose(12000),
     imageId: id.nullable().default(null),
     imageCaption: z.string().trim().max(240),
     slogan: z.string().trim().max(80),
