@@ -1,9 +1,10 @@
 import { type ChatEmoji, type ChatSticker, decodeText, encodeText, oocText, stickerUrl } from '@shared/chat-text';
 import type { ChatGif, ChatMessageView, ChatRunner, ChatSummary, TypingEvent } from '@shared/schemas';
 import { MAX_BANK_NOTE, MAX_CHAT_CARDS, MAX_CHAT_IMAGES, MAX_CHAT_NAME, MAX_MESSAGE } from '@shared/schemas';
+import { fileName, MAX_CHAT_FILES } from '@shared/files';
 import { isUuid } from '@shared/slug';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, Film, HandCoins, BellOff, ImagePlus, Link2, type LucideIcon, MessageSquareDashed, MessageSquareText, Pencil, Plus, RotateCw, SendHorizontal, Smile, Trash2, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Banknote, Bell, Film, HandCoins, BellOff, ImagePlus, Link2, type LucideIcon, MessageSquareDashed, MessageSquareText, Paperclip, Pencil, Plus, RotateCw, SendHorizontal, Smile, Trash2, Users, X } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { createContext, type KeyboardEvent, memo, type ReactNode, type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -11,6 +12,7 @@ import { toast } from 'sonner';
 import { ChatIcon, DeadlineMark, KIND_LABEL } from '@/components/chat';
 import { AttachedCards, MessageBody, profilePath, MoneyCard, NoticeCard, Stickers, TransferCard, useHandleOf } from '@/components/chat-body';
 import { ExpressionPicker, GifPicker, type Suggestion, SuggestionList, useSuggestions } from '@/components/chat-compose';
+import { ChatFiles, FilePicker, type PickedFile } from '@/components/files/chat-files';
 import { CardPicker, type PickedCard, RequestCard, RequestMoneyDialog, SendMoneyDialog } from '@/components/chat-extras';
 import { ConfirmButton, ConfirmDialog, DiscordIcon, Loading, Say } from '@/components/common';
 import { RunnerAvatar } from '@/components/runner';
@@ -757,6 +759,7 @@ const Message = memo(function Message({
                         <Stickers stickers={m.stickers} />
                         {m.gif && <GifImage gif={m.gif} />}
                         <AttachedCards cards={m.cards} />
+                        <ChatFiles chatId={chat.id} files={m.files} />
                         {m.imageIds.length > 0 && (
                             <div className="mt-1 flex flex-wrap gap-2">
                                 {m.imageIds.map((id) => (
@@ -923,6 +926,8 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
     const [gifPicking, setGifPicking] = useState(false);
     const [cards, setCards] = useState<PickedCard[]>([]);
     const [picking, setPicking] = useState(false);
+    const [files, setFiles] = useState<PickedFile[]>([]);
+    const [filing, setFiling] = useState(false);
     const [paying, setPaying] = useState(false);
     const [asking, setAsking] = useState(false);
     const [uploading, setUploading] = useState(0);
@@ -979,7 +984,7 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
     /** Shows at once and goes in the background, or when the link is back (lib/outbox.ts). */
     const send = () => {
         const text = body.trim();
-        if (((typedOoc ?? text) === '' && !images.length && !sticker && !cards.length && !gif) || uploading || !speaking) return;
+        if (((typedOoc ?? text) === '' && !images.length && !sticker && !cards.length && !files.length && !gif) || uploading || !speaking) return;
         sendMessage(queryClient, {
             userId: me.id,
             chatId: chat.id,
@@ -990,10 +995,11 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                 imageIds: images.map((i) => i.id),
                 stickerIds: sticker ? [sticker.id] : [],
                 cards: cards.map(({ kind, id }) => ({ kind, id })),
+                files: files.map(({ id, link }) => ({ id, link })),
                 gifId: gif?.id ?? null,
             },
             stickers: sticker ? [sticker] : [],
-            cardLabels: [...cards.map((c) => `${c.kind}: ${c.label}`), ...(gif ? ['GIF'] : [])],
+            cardLabels: [...cards.map((c) => `${c.kind}: ${c.label}`), ...files.map((f) => `${f.link ? 'link' : 'file'}: ${fileName(f)}`), ...(gif ? ['GIF'] : [])],
         });
         setBody('');
         setOoc(false);
@@ -1001,6 +1007,7 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
         setSticker(null);
         setGif(null);
         setCards([]);
+        setFiles([]);
         setDismissed(null);
         box.current?.focus();
     };
@@ -1013,6 +1020,7 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
     const gifsOn = !!usePrefs().data?.gifs && !!expressions?.gifs;
     const canAttach = images.length + uploading < MAX_CHAT_IMAGES;
     const canCard = cards.length < MAX_CHAT_CARDS;
+    const canFile = !!speaking && files.length < MAX_CHAT_FILES;
     // Money can be asked for of the other character in a direct chat, or of the crew in its chat
     const canAsk = chat.kind === 'direct' || chat.kind === 'crew';
     const onEmoji = (e: ChatEmoji) => insert(`${body && !/\s$/.test(body.slice(0, caret)) ? ' ' : ''}:${e.name}: `);
@@ -1053,8 +1061,17 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
 
     return (
         <div className="shrink-0 space-y-2 border-t-2 border-primary/40 pt-3 pb-3">
-            {cards.length > 0 && (
+            {(cards.length > 0 || files.length > 0) && (
                 <div className="flex flex-wrap gap-2">
+                    {files.map((f) => (
+                        <span key={f.id} className="cut inline-flex max-w-full items-center gap-2 bg-muted py-1 pr-1 pl-2 text-xs [--cut:4px]">
+                            <span className="tracking-widest text-muted-foreground uppercase">{f.link ? 'link' : 'copy'}</span>
+                            <span className="min-w-0 truncate text-primary">{fileName(f)}</span>
+                            <button type="button" aria-label={`Remove ${fileName(f)}`} onClick={() => setFiles((now) => now.filter((x) => x !== f))} className="grid size-5 shrink-0 cursor-pointer place-items-center hover:bg-destructive hover:text-destructive-foreground">
+                                <X className="size-3" />
+                            </button>
+                        </span>
+                    ))}
                     {cards.map((c) => (
                         <span key={`${c.kind}:${c.id}`} className="cut inline-flex items-center gap-2 bg-muted py-1 pr-1 pl-2 text-xs [--cut:4px]">
                             <span className="tracking-widest text-muted-foreground uppercase">{c.kind}</span>
@@ -1130,6 +1147,7 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                                     actions={[
                                         { label: 'Pictures', icon: ImagePlus, disabled: !canAttach, run: () => file.current?.click() },
                                         { label: 'Attach record', icon: Link2, disabled: !canCard, run: () => setPicking(true) },
+                                        { label: 'Send a file', icon: Paperclip, disabled: !canFile, run: () => setFiling(true) },
                                         ...(chat.kind === 'direct' ? [{ label: 'Send eb', icon: Banknote, disabled: !speaking, run: () => setPaying(true) }] : []),
                                         ...(canAsk ? [{ label: 'Ask for eb', icon: HandCoins, disabled: !speaking || ooc, run: () => setAsking(true) }] : []),
                                         ...(hasExpressions ? [{ label: 'Emoji and stickers', icon: Smile, run: () => setExpressing(true), keepFocus: true }] : []),
@@ -1146,6 +1164,9 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                         </Button>
                         <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Attach record" title="Attach record: a gig, runner, fixer or news story" disabled={!canCard} onClick={() => setPicking(true)}>
                             <Link2 className="size-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Send a file" title="Send a file: a copy, or a link to it" disabled={!canFile} onClick={() => setFiling(true)}>
+                            <Paperclip className="size-4" />
                         </Button>
                         {chat.kind === 'direct' && (
                             <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Send eb" title="Send eb" disabled={!speaking} onClick={() => setPaying(true)}>
@@ -1200,10 +1221,11 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                 >
                     OOC
                 </Button>
-                <Button size="icon" className="mb-0.5 shrink-0" aria-label="Send" title="Send (Enter)" disabled={uploading > 0 || (!body.trim() && !images.length && !sticker && !cards.length && !gif)} onClick={send}>
+                <Button size="icon" className="mb-0.5 shrink-0" aria-label="Send" title="Send (Enter)" disabled={uploading > 0 || (!body.trim() && !images.length && !sticker && !cards.length && !files.length && !gif)} onClick={send}>
                     <SendHorizontal className="size-4" />
                 </Button>
             </div>
+            {speaking && <FilePicker open={filing} onOpenChange={setFiling} asRunnerId={speaking} crewChat={chat.kind === 'crew'} picked={files} onPick={(f) => setFiles((now) => [...now, f])} />}
             <CardPicker open={picking} onOpenChange={setPicking} picked={cards} onPick={(c) => setCards((now) => [...now, c])} />
             {chat.kind === 'direct' && <SendMoneyDialog open={paying} onOpenChange={setPaying} chat={chat} as={options.find((o) => o.id === speaking)} />}
             {canAsk && <RequestMoneyDialog open={asking} onOpenChange={setAsking} chat={chat} as={options.find((o) => o.id === speaking)} />}

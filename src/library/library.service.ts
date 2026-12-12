@@ -12,6 +12,7 @@ import { StorageService } from '../storage/storage.service';
 import { frameSvg, type ImageKind, PREVIEWS, SIZES, VARIANTS, variantFor, variantIndex } from './frame';
 import { CARD_VERSION, renderGigCard } from './gig-card';
 import { NIGHT_CITY } from './night-city';
+import { fetchImage } from './remote-image';
 
 const POOL_DIR = join(__dirname, '..', '..', 'assets', 'pool');
 const IMAGE_FILE = /\.(jpe?g|png|webp)$/i;
@@ -169,6 +170,12 @@ export class LibraryService implements OnModuleInit, OnApplicationBootstrap {
         return id;
     }
 
+    /** A picture from a link, as art. The limits are checked before anything's fetched. */
+    async uploadFromLink(user: Me, link: string): Promise<string> {
+        await this.checkQuota(user);
+        return this.upload(user, await fetchImage(link), { regionId: null, inLibrary: false, kind: 'art' });
+    }
+
     /** Before a new picture: MAX_UPLOADS_PER_DAY (admins aren't held to it) and the storage limit. */
     private async checkQuota(user: Me) {
         if (!user.isAdmin) {
@@ -234,7 +241,7 @@ export class LibraryService implements OnModuleInit, OnApplicationBootstrap {
      */
     async refreshUsage(ids: (string | null | undefined)[], db: Db = this.prisma) {
         for (const id of new Set(ids.filter((i): i is string => !!i))) {
-            const image = await db.image.findUnique({ where: { id }, select: { inLibrary: true, unusedSince: true, _count: { select: { gigs: true, runners: true, artOf: true, crews: true, chatImages: true, newsArticles: true, newsBoxes: true, crewHqs: true, crewImprovements: true, crewVehiclePhotos: true } } } });
+            const image = await db.image.findUnique({ where: { id }, select: { inLibrary: true, unusedSince: true, _count: { select: { gigs: true, runners: true, artOf: true, crews: true, chatImages: true, newsArticles: true, newsBoxes: true, crewHqs: true, crewImprovements: true, crewVehiclePhotos: true, storedFiles: true, chatFiles: true } } } });
             if (!image) continue;
             const used = image.inLibrary || image._count.gigs > 0 || image._count.runners > 0 || image._count.artOf > 0 || image._count.crews > 0 || image._count.chatImages > 0 || image._count.newsArticles > 0 || image._count.newsBoxes > 0 || Object.values(image._count).some((n) => n > 0);
             if (used && image.unusedSince) await db.image.update({ where: { id }, data: { unusedSince: null } });

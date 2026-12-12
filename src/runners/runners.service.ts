@@ -399,9 +399,10 @@ export class RunnersService {
         await this.gigs.dropRunner(id);
         const crewIds = await this.crews.crewsOf(id);
         const hadArt = await this.photoIds(id);
+        const filed = await this.prisma.storedFile.findMany({ where: { runnerId: id, imageId: { not: null } }, select: { imageId: true } });
         await this.prisma.runner.delete({ where: { id } });
         await this.crews.keepFounders(crewIds);
-        await this.library.refreshUsage([r.imageId, ...hadArt]);
+        await this.library.refreshUsage([r.imageId, ...hadArt, ...filed.map((f) => f.imageId)]);
     }
 
     canManage(user: Me, runner: { ownerId: string | null }) {

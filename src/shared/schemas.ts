@@ -8,6 +8,7 @@ import { INCIDENTS, MONTHLY_EFFECTS } from './humanity-effects';
 import { MAX_IP } from './ip';
 import { MAX_BEQUESTS, MAX_WILL_NOTE } from './will';
 import { MAX_ART } from './images';
+import { type ChatFile, chatFileInput, MAX_CHAT_FILES } from './files';
 import { MAX_VEHICLE_PHOTOS, VEHICLE_TYPES, type VehicleType } from './vehicles';
 import { isTimeZone, WEEK_HOURS } from './time';
 import { HANDLE, HANDLE_RULES, RESERVED_SLUGS } from './slug';
@@ -578,6 +579,10 @@ export const regionInput = z.object({
     district: z.string().trim().max(40).nullable(),
 });
 export type RegionInput = z.infer<typeof regionInput>;
+
+/** A picture on another site, for the board to keep a copy of */
+export const imageLinkInput = z.object({ url: z.string().trim().min(1).max(2000) });
+export type ImageLinkInput = z.infer<typeof imageLinkInput>;
 
 export interface RegionView {
     id: string;
@@ -2013,6 +2018,8 @@ export const chatMessageInput = z
         /** One of the server's stickers (ChatExpressions) */
         stickerIds: z.array(z.string().regex(/^\d{15,25}$/)).max(1).default([]),
         cards: z.array(chatCardRef).max(MAX_CHAT_CARDS).default([]),
+        /** Files from the player's characters' or crews', as copies or links */
+        files: z.array(chatFileInput).max(MAX_CHAT_FILES).default([]),
         /** Money sent with it. Direct chats only. */
         transfer: transferInput.nullable().default(null),
         /** Money asked for: of the other character in a direct chat, or of the crew in its chat */
@@ -2022,7 +2029,7 @@ export const chatMessageInput = z
         /** A GIF from the GIF keyboard, by its GIPHY ID */
         gifId: z.string().regex(/^\w{1,40}$/).nullable().optional(),
     })
-    .refine((m) => m.body || m.imageIds.length || m.stickerIds.length || m.cards.length || m.transfer || m.request || m.gifId, 'Say something.')
+    .refine((m) => m.body || m.imageIds.length || m.stickerIds.length || m.cards.length || m.files.length || m.transfer || m.request || m.gifId, 'Say something.')
     .refine((m) => !(m.transfer && m.request), 'Send money or ask for it, not both.');
 export type ChatMessageInput = z.infer<typeof chatMessageInput>;
 
@@ -2111,6 +2118,8 @@ export interface ChatMessageView {
     imageIds: string[];
     stickers: ChatSticker[];
     cards: ChatCardRef[];
+    /** Files sent with it. What they say is loaded when one's opened. */
+    files: ChatFile[];
     /** Money sent with it */
     transfer: ChatTransferView | null;
     /** Money in or out of a crew's account */

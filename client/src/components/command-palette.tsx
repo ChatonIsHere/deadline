@@ -27,6 +27,7 @@ const words = (text: string) => ` ${text.toLowerCase().replace(/['’]s\b/g, '')
 const RUNNER_TABS = [
     { tab: 'downtime', label: 'Lifestyle', words: 'downtime living humanity dt' },
     { tab: 'bank', label: 'Banking', words: 'bank accounts money eb eddies loans' },
+    { tab: 'files', label: 'Files', words: 'agent inbox folders memos credentials' },
     { tab: 'edit', label: 'Edit public profile', words: 'edit' },
 ];
 /** A crew's pages for its players, and what else finds them */
@@ -37,6 +38,7 @@ const CREW_TABS = [
     { tab: 'improvements', label: 'Improvements', words: 'hq ip upgrades' },
     { tab: 'inventory', label: 'Inventory', words: 'vehicles garage stash' },
     { tab: 'net', label: 'NET', words: 'architecture netrunning' },
+    { tab: 'files', label: 'Files', words: 'inbox folders memos credentials' },
 ];
 
 /**

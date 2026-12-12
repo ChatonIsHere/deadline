@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
+    type APIEmbed,
     type AnyThreadChannel,
     type Attachment,
     ButtonStyle,
@@ -19,13 +20,14 @@ import { Context, type ContextOf, On, Once } from 'necord';
 import { CacheService } from '../cache/cache.service';
 import { config } from '../config';
 import { eb } from '../bank/bank.service';
-import { type Actor, cardsOf, type ChatRelay, type ChatRow, ChatsService, gifOf, type MessageRow, moneyOf, noticeOf, senderHandle, speakable, stickersOf } from '../chats/chats.service';
+import { type Actor, cardsOf, type ChatRelay, type ChatRow, ChatsService, gifOf, type MessageRow, moneyOf, noticeOf, senderHandle, speakable, stickersOf, toChatFile } from '../chats/chats.service';
 import type { ChatMoneyView, ChatNoticeView } from '../shared/schemas';
 import { LibraryService } from '../library/library.service';
 import { LinkPreviewService } from '../link-preview/link-preview.service';
 import { LiveService } from '../live/live.service';
 import { SettingsService } from '../settings/settings.service';
 import { boardLinks, type ChatSticker, encodeText, MENTION_RE, mentionToken, oocText, stickerUrl } from '../shared/chat-text';
+import { fieldsOf, type FileFieldKind, type FileKind, fileName, filePath, fileType } from '../shared/files';
 import { MAX_UPLOAD, plainFile, thumbFile } from '../shared/images';
 import { type ChatExpressions, type ChatLinkCard, MAX_MESSAGE, type Me, type TypingEvent } from '../shared/schemas';
 import { SITE } from './colours';
@@ -76,6 +78,32 @@ export function moneyEmbed(m: ChatMoneyView) {
     const title = `💸 ${eb(m.amount)}${m.from ? ` from ${m.from}` : ''}${m.to ? ` to ${m.to}` : ''}`;
     return { color: SITE.yellow, title, description: m.note || undefined, footer: m.balance ? { text: `${m.balance.account}: ${eb(m.balance.amount)} now` } : undefined };
 }
+
+/**
+ * A file sent in a chat, as the thread shows it: what it says, shortened, with its picture. A link
+ * gives away only its name, as whoever can see the files it's among opens it on the board.
+ */
+export function fileEmbed(f: MessageRow['files'][number], picture: string | null, chatId: string): APIEmbed {
+    const type = fileType(f.type as FileKind);
+    const title = `📎 ${fileName(f as { name: string; type: FileKind })}`;
+    if (f.link) {
+        const { to } = toChatFile(f).link!;
+        return { color: SITE.grey, title, url: to ? `${config.PUBLIC_URL}${filePath(to, to.fileId)}` : undefined, footer: { text: to ? `a link: opens for whoever can see ${to.name}'s files` : 'a link to a file that was deleted' } };
+    }
+    const fields = fieldsOf(f.fields);
+    const of = (kind: FileFieldKind) => type.fields.filter((x) => x.kind === kind && fields[x.key]);
+    const cipher = of('cipher').map((x) => `\`\`\`\n${shorten(fields[x.key], 160)}\n\`\`\``);
+    return {
+        color: SITE.cyan,
+        title,
+        url: `${config.PUBLIC_URL}/messages/${chatId}`,
+        description: [...of('text').map((x) => shorten(fields[x.key], 1200)), ...cipher].join('\n') || undefined,
+        fields: of('line').map((x) => ({ name: x.label, value: fields[x.key], inline: true })),
+        footer: { text: type.label },
+        ...(picture && { image: { url: picture } }),
+    };
+}
+const shorten = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
 /** Something the board posts in a chat, as the thread shows it: its link opens the page it's about. */
 export function noticeEmbed(n: ChatNoticeView) {
@@ -542,7 +570,7 @@ export class ChatRelayService implements ChatRelay {
      * else is just named, so nobody gets pulled into a private thread. Links to runners, fixers,
      * crews and gigs get cards in place of Discord's own previews.
      */
-    private async toDiscord(chat: ChatRow, message: Pick<MessageRow, 'body' | 'cards' | 'transfer' | 'money' | 'notice' | 'request' | 'runner' | 'gif'>) {
+    private async toDiscord(chat: ChatRow, message: Pick<MessageRow, 'body' | 'cards' | 'files' | 'transfer' | 'money' | 'notice' | 'request' | 'runner' | 'gif'>) {
         const body = message.body;
         const handleOf = await this.chats.handles(body, chat);
         const owners = new Map(chat.members.map((m) => [m.runnerId, m.runner.ownerId]));
@@ -571,6 +599,7 @@ export class ChatRelayService implements ChatRelay {
         }
         // Attached cards, as /gig, /runner and /fixer show them, and money sent
         embeds.push(...((await this.cardEmbeds?.embeds(cardsOf(message.cards))) ?? []));
+        embeds.push(...message.files.map((f) => fileEmbed(f, f.imageId ? this.storage.url(plainFile(f.imageId)) : null, chat.id)));
         if (message.transfer) embeds.unshift(transferEmbed(message.transfer));
         if (message.request) embeds.unshift(requestEmbed(message.request, message.runner?.handle ?? 'Someone'));
         const money = moneyOf(message.money);

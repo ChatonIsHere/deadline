@@ -273,6 +273,14 @@ const RULES: Record<string, Rule> = {
     CrewProject: { topics: ['crews', 'runners'], pin: crewAndRunner },
     // A player's own designs aren't anyone else's business (their own save refreshes them)
     NetArchitecture: { topics: ['crews'], pin: crewOnly },
+    StoredFile: {
+        topics: ['crews', 'runners'],
+        pin: (w) =>
+            owners(w, [
+                ['crews', 'crewId'],
+                ['runners', 'runnerId'],
+            ]),
+    },
     Image: { topics: ['library'] },
     Region: { topics: ['library'] },
     Settings: { topics: ['settings'] },

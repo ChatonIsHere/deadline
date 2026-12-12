@@ -1,6 +1,6 @@
 import { atHandle } from '../shared/slug';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
-import { Prisma, type Runner } from '@prisma/client';
+import { Prisma, type Runner, type StoredFile } from '@prisma/client';
 import { BankService, eb } from '../bank/bank.service';
 import { MembersService } from '../discord/members.service';
 import { LibraryService } from '../library/library.service';
@@ -28,6 +28,7 @@ import {
     type ChatGif,
 } from '../shared/schemas';
 import { stringList } from '../prisma/json';
+import { type ChatFile, type ChatFileInput, fieldsOf, type FileContent, type FileKind, fileName, INBOX_NODE, MAX_FILES } from '../shared/files';
 import { gigRef, gigRefPrefix, isUuid } from '../shared/slug';
 import { GifsService } from './gifs.service';
 import { isUnposted } from '../shared/permissions';
@@ -43,6 +44,7 @@ export type ChatRow = Prisma.ChatGetPayload<{ include: typeof CHAT_INCLUDE }>;
 const MESSAGE_INCLUDE = {
     runner: true,
     images: { orderBy: { position: 'asc' } },
+    files: { orderBy: { position: 'asc' }, include: { file: { select: { id: true, crew: { select: { id: true, slug: true, name: true } }, runner: { select: { id: true, slug: true, handle: true } } } } } },
     transfer: { include: { to: { select: { id: true, handle: true } } } },
     request: { include: { to: { select: { id: true, handle: true, ownerId: true } }, crew: { select: { id: true, name: true } } } },
 } as const satisfies Prisma.ChatMessageInclude;
@@ -58,7 +60,7 @@ export type Actor = Pick<Me, 'id' | 'isAdmin'> & { name?: string };
 
 /** A message to send. Cards and money are optional extras. */
 /** `money` (a crew account's money card) and `notice` are what the server posts, never a player's input */
-export type SendInput = Omit<ChatMessageInput, 'cards' | 'transfer' | 'request'> & { cards?: ChatCardRef[]; transfer?: TransferInput | null; request?: MoneyRequestInput | null; money?: ChatMoneyView | null; notice?: ChatNoticeView | null };
+export type SendInput = Omit<ChatMessageInput, 'cards' | 'files' | 'transfer' | 'request'> & { cards?: ChatCardRef[]; files?: ChatFileInput[]; transfer?: TransferInput | null; request?: MoneyRequestInput | null; money?: ChatMoneyView | null; notice?: ChatNoticeView | null };
 
 /** Chats a player can close (hide from their list) */
 const CLOSABLE = ['direct', 'group', 'system'];
@@ -160,6 +162,7 @@ export const toMessageView = (m: MessageRow, players?: Pick<MembersService, 'mem
     imageIds: m.deletedAt ? [] : m.images.map((i) => i.imageId),
     stickers: m.deletedAt ? [] : stickersOf(m.stickers),
     cards: m.deletedAt ? [] : cardsOf(m.cards),
+    files: m.deletedAt ? [] : m.files.map(toChatFile),
     // Money that moved stays on the record, even if the words go
     transfer: m.transfer
         ? { id: m.transfer.id, amount: m.transfer.amount, note: m.transfer.note, fromRunnerId: m.transfer.fromRunnerId, to: m.transfer.to, loanId: m.transfer.loanId, tracked: !!m.transfer.fromAccountId || !m.runner || isNpc(m.runner), deposited: !!m.transfer.toAccountId }
@@ -175,6 +178,13 @@ export const toMessageView = (m: MessageRow, players?: Pick<MembersService, 'mem
     player: m.ooc && m.runner && players ? (({ name, avatar }) => ({ name, avatar }))(players.member(m.sentBy)) : null,
     gif: m.deletedAt ? null : gifOf(m.gif),
 });
+
+/** A file sent with a message, and for a link where the file is now. */
+export const toChatFile = (f: MessageRow['files'][number]): ChatFile => {
+    const { crew, runner } = f.file ?? {};
+    const to = crew ? { kind: 'crews' as const, id: crew.id, slug: crew.slug, name: crew.name } : runner ? { kind: 'runners' as const, id: runner.id, slug: runner.slug, name: runner.handle } : null;
+    return { id: f.id, type: f.type as FileKind, name: f.name, imageId: f.imageId, link: f.link ? { to: to && f.file ? { ...to, fileId: f.file.id } : null } : null };
+};
 
 /** A message row's GIF. */
 export const gifOf = (json: Prisma.JsonValue | null): ChatGif | null => (json && typeof json === 'object' && !Array.isArray(json) && typeof json.url === 'string' ? (json as unknown as ChatGif) : null);
@@ -195,7 +205,7 @@ export const cardsOf = (json: Prisma.JsonValue): ChatCardRef[] => (Array.isArray
  * that it's a sticker or a picture.
  */
 export function previewOf(
-    m: { body: string; deletedAt: Date | null; images?: unknown[]; stickers?: ChatSticker[]; cards?: ChatCardRef[]; transfer?: { amount: number; note: string } | null; money?: Prisma.JsonValue | null; notice?: Prisma.JsonValue | null; request?: { amount: number; note: string } | null; gif?: unknown },
+    m: { body: string; deletedAt: Date | null; images?: unknown[]; stickers?: ChatSticker[]; cards?: ChatCardRef[]; files?: { name: string; type: string }[]; transfer?: { amount: number; note: string } | null; money?: Prisma.JsonValue | null; notice?: Prisma.JsonValue | null; request?: { amount: number; note: string } | null; gif?: unknown },
     handleOf: (runnerId: string) => string | undefined = () => undefined,
 ) {
     if (m.transfer) return `💸 ${eb(m.transfer.amount)}: ${m.transfer.note}`.slice(0, 140);
@@ -207,6 +217,7 @@ export function previewOf(
     if (notice && !m.body.trim()) return `${notice.icon} ${notice.title}${notice.lines[0] ? `: ${notice.lines[0]}` : ''}`.replace(/\*\*/g, '').slice(0, 140);
     const words = decodeText(m.body, handleOf).replace(/\s+/g, ' ').trim().slice(0, 140);
     if (words) return words;
+    if (m.files?.length) return `📎 ${m.files.map((f) => fileName(f as { name: string; type: FileKind })).join(', ')}`.slice(0, 140);
     if (m.cards?.length) return `🔗 ${m.cards.map((c) => c.kind).join(', ')}`;
     if (m.stickers?.length) return `🏷️ ${m.stickers[0].name}`;
     if (m.gif) return '🎞️ GIF';
@@ -431,7 +442,8 @@ export class ChatsService {
         const money = input.money ?? null;
         const notice = input.notice ?? null;
         const request = input.request ?? null;
-        if (!input.body && !input.imageIds.length && !stickers.length && !cards.length && !transfer && !money && !notice && !request && !input.gifId) throw new BadRequestException('Say something.');
+        const picked = (input.files ?? []).filter((f, i, all) => all.findIndex((x) => x.id === f.id) === i);
+        if (!input.body && !input.imageIds.length && !stickers.length && !cards.length && !picked.length && !transfer && !money && !notice && !request && !input.gifId) throw new BadRequestException('Say something.');
         if (input.ooc && (transfer || money || request)) throw new BadRequestException("Money can't go in an OOC message.");
         if (transfer && request) throw new BadRequestException('Send money or ask for it, not both.');
         const as = speakable(user, chat).find((r) => r.id === input.asRunnerId);
@@ -443,6 +455,7 @@ export class ChatsService {
             if (!user.isAdmin && images.some((i) => i.createdBy !== user.id)) throw new ForbiddenException();
         }
         await this.checkCards(cards);
+        const files = await this.filesToSend(user, picked);
         // A GIF from the keyboard, looked up again so only GIPHY's own go in
         let gif: ChatGif | null = null;
         if (input.gifId) {
@@ -490,8 +503,11 @@ export class ChatsService {
                     ooc: input.ooc ?? false,
                     createdAt: sentAt,
                     images: { create: imageIds.map((imageId, position) => ({ imageId, position })) },
+                    files: { create: files.map((f, position) => (f.link ? { position, type: f.type, name: f.name, link: true, fileId: f.id } : { position, type: f.type, name: f.name, fields: fieldsOf(f.fields), imageId: f.imageId })) },
                 },
             });
+            const copies = files.filter((f) => !f.link);
+            if (copies.length) await this.deliver(tx, user, chat, as, copies);
             if (request && askOf) await tx.moneyRequest.create({ data: { chatMessageId: m.id, fromRunnerId: as.id, amount: request.amount, note: request.note, ...askOf } });
             if (transfer && to && this.bank) {
                 const t = await tx.bankTransfer.create({ data: { fromRunnerId: as.id, toRunnerId: to.id, amount: transfer.amount, note: transfer.note, fromAccountId: from?.id, chatMessageId: m.id, byUserId: user.id } });
@@ -510,7 +526,8 @@ export class ChatsService {
             if (as.ownerId !== user.id) await this.addStaff(chatId, user.id, tx);
             return tx.chatMessage.findUniqueOrThrow({ where: { id: m.id }, include: MESSAGE_INCLUDE });
         });
-        if (imageIds.length) await this.library.refreshUsage(imageIds);
+        const pictures = [...imageIds, ...files.flatMap((f) => f.imageId ?? [])];
+        if (pictures.length) await this.library.refreshUsage(pictures);
         if (transfer && to && this.bank) {
             const bank = this.bank;
             this.background('tell bank pages', async () => {
@@ -586,6 +603,42 @@ export class ChatsService {
         return view;
     }
 
+    /** The files picked for a message: ones the player can open, their characters' or their crews'. */
+    private async filesToSend(user: Actor, picked: ChatFileInput[]) {
+        if (!picked.length) return [];
+        const ids = picked.map((p) => p.id);
+        const mine: Prisma.RunnerWhereInput = { ownerId: user.id };
+        const rows = await this.prisma.storedFile.findMany({
+            where: { id: { in: ids }, type: { not: 'folder' }, ...(!user.isAdmin && { OR: [{ runner: mine }, { crew: { members: { some: { runner: mine } } } }] }) },
+        });
+        if (rows.length !== ids.length) throw new BadRequestException("One of those files isn't there any more. Pick it again.");
+        return picked.map((p) => ({ ...rows.find((r) => r.id === p.id)!, link: p.link }));
+    }
+
+    /**
+     * Puts copies of attached files in the Inbox of everyone they're sent to: the crew's in its own
+     * chat (unless they're the crew's already), otherwise each other character's. Anyone whose files
+     * are full goes without; the message still has it.
+     */
+    private async deliver(tx: Prisma.TransactionClient, user: Actor, chat: ChatRow, as: Runner, files: StoredFile[]) {
+        const to = chat.kind === 'crew' ? [{ crewId: chat.crewId, runnerId: null }] : chat.members.filter((m) => m.runnerId !== as.id && m.runner.status === 'active').map((m) => ({ crewId: null, runnerId: m.runnerId }));
+        for (const owner of to) {
+            const sent = files.filter((f) => !f.crewId || f.crewId !== owner.crewId);
+            if (!sent.length || (await tx.storedFile.count({ where: owner })) + sent.length > MAX_FILES) continue;
+            await tx.storedFile.createMany({
+                data: sent.map((f) => ({ ...owner, nodeId: INBOX_NODE, type: f.type, name: f.name, fields: fieldsOf(f.fields), imageId: f.imageId, byUserId: user.id, byName: this.members.member(user.id).name, fromName: as.handle })),
+            });
+        }
+    }
+
+    /** A file sent with a message, and the character who sent it, for whoever can read the chat. */
+    async fileSent(user: Actor, fileId: string): Promise<{ file: FileContent; from: string }> {
+        const row = await this.prisma.chatMessageFile.findUnique({ where: { id: fileId }, include: { message: { select: { chatId: true, deletedAt: true, runner: { select: { handle: true } } } } } });
+        if (!row || row.link || row.message.deletedAt) throw new NotFoundException('That file is gone: the message was deleted.');
+        await this.readable(user, row.message.chatId);
+        return { file: { id: row.id, type: row.type as FileKind, name: row.name, fields: fieldsOf(row.fields), imageId: row.imageId }, from: row.message.runner?.handle ?? DEADLINE_SENDER.handle };
+    }
+
     /** Checks cards point at things anyone can see: a posted gig, a runner, a fixer, a published news story. */
     private async checkCards(cards: ChatCardRef[]) {
         for (const card of cards) {
@@ -626,7 +679,7 @@ export class ChatsService {
         if (message.sentBy !== user.id) throw new ForbiddenException('Only your own messages.');
         if (message.deletedAt) throw new BadRequestException('That message was deleted.');
         if (isReadOnly(chat)) throw new ForbiddenException('This chat is read-only.');
-        if (!body && !message.images.length && !stickersOf(message.stickers).length && !cardsOf(message.cards).length && !message.transfer && !message.money && !message.notice && !message.request && !message.gif) throw new BadRequestException('Say something.');
+        if (!body && !message.images.length && !stickersOf(message.stickers).length && !cardsOf(message.cards).length && !message.files.length && !message.transfer && !message.money && !message.notice && !message.request && !message.gif) throw new BadRequestException('Say something.');
         const updated = await this.prisma.$transaction(async (tx) => {
             if (note && message.transfer && note !== message.transfer.note) {
                 await tx.bankTransfer.update({ where: { id: message.transfer.id }, data: { note } });
@@ -665,9 +718,10 @@ export class ChatsService {
     private async erase(chat: ChatRow, message: MessageRow): Promise<ChatMessageView> {
         const chatId = chat.id;
         const messageId = message.id;
-        const imageIds = message.images.map((i) => i.imageId);
+        const imageIds = [...message.images, ...message.files].flatMap((i) => i.imageId ?? []);
         const updated = await this.prisma.$transaction(async (tx) => {
             await tx.chatMessageImage.deleteMany({ where: { messageId } });
+            await tx.chatMessageFile.deleteMany({ where: { messageId } });
             return tx.chatMessage.update({ where: { id: messageId }, data: { body: '', stickers: [], cards: [], deletedAt: new Date() }, include: MESSAGE_INCLUDE });
         });
         if (imageIds.length) await this.library.refreshUsage(imageIds);
@@ -980,10 +1034,11 @@ export class ChatsService {
         const ids = rows.map((c) => c.id);
         const [lasts, unread, notify, hidden] = await Promise.all([
             this.prisma.$queryRaw<
-                { chat_id: string; handle: string; ooc_by: string | null; gif: boolean; body: string; stickers: Prisma.JsonValue; cards: Prisma.JsonValue; money: Prisma.JsonValue | null; notice: Prisma.JsonValue | null; deleted_at: Date | null; created_at: Date; images: number; amount: number | null; note: string | null }[]
+                { chat_id: string; handle: string; ooc_by: string | null; gif: boolean; body: string; stickers: Prisma.JsonValue; cards: Prisma.JsonValue; money: Prisma.JsonValue | null; notice: Prisma.JsonValue | null; deleted_at: Date | null; created_at: Date; images: number; files: { name: string; type: string }[] | null; amount: number | null; note: string | null }[]
             >`
                 SELECT m.chat_id, COALESCE(r.handle, ${DEADLINE_SENDER.handle}) || CASE WHEN m.ooc THEN ' (OOC)' ELSE '' END AS handle, CASE WHEN m.ooc AND m.runner_id IS NOT NULL THEN m.sent_by END AS ooc_by, m.gif IS NOT NULL AS gif, m.body, m.stickers, m.cards, m.money, m.notice, m.deleted_at, m.created_at, t.amount, t.note,
-                    (SELECT count(*)::int FROM chat_message_images i WHERE i.message_id = m.id) AS images
+                    (SELECT count(*)::int FROM chat_message_images i WHERE i.message_id = m.id) AS images,
+                    (SELECT json_agg(json_build_object('name', f.name, 'type', f.type) ORDER BY f.position) FROM chat_message_files f WHERE f.message_id = m.id) AS files
                 FROM unnest(${ids}::uuid[]) AS c(id)
                 -- Each chat's newest message alone, off the (chat_id, created_at) index, rather than sorting every message of every chat
                 CROSS JOIN LATERAL (SELECT * FROM chat_messages x WHERE x.chat_id = c.id ORDER BY x.created_at DESC, x.id DESC LIMIT 1) m
@@ -1023,7 +1078,7 @@ export class ChatsService {
                 gigId: chat.gigId,
                 directWith: other?.runnerId ?? null,
                 members: chat.members.map((m) => toChatRunner(m.runner)),
-                last: last ? { handle: last.ooc_by ? `${this.members.member(last.ooc_by).name} (OOC)` : last.handle, body: previewOf({ body: last.body, deletedAt: last.deleted_at, images: new Array(last.images), stickers: stickersOf(last.stickers), cards: cardsOf(last.cards), money: last.money, notice: last.notice, gif: last.gif || undefined, transfer: last.amount === null ? null : { amount: last.amount, note: last.note ?? '' } }, handleOf), at: last.created_at.getTime() } : null,
+                last: last ? { handle: last.ooc_by ? `${this.members.member(last.ooc_by).name} (OOC)` : last.handle, body: previewOf({ body: last.body, deletedAt: last.deleted_at, images: new Array(last.images), stickers: stickersOf(last.stickers), cards: cardsOf(last.cards), files: last.files ?? [], money: last.money, notice: last.notice, gif: last.gif || undefined, transfer: last.amount === null ? null : { amount: last.amount, note: last.note ?? '' } }, handleOf), at: last.created_at.getTime() } : null,
                 lastMessageAt: chat.lastMessageAt.getTime(),
                 // Gig chats an admin only watches don't count as unread for them until they've spoken there
                 unread: counts ? (unreadBy.get(chat.id) ?? 0) : 0,

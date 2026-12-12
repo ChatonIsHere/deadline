@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Pa
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import { MAX_UPLOAD } from '../shared/images';
-import { type Me, regionInput, type RegionInput } from '../shared/schemas';
+import { imageLinkInput, type ImageLinkInput, type Me, regionInput, type RegionInput } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { LibraryService } from './library.service';
 
@@ -33,6 +33,12 @@ export class LibraryController {
         const regionId = body.regionId && kind === 'gig' ? body.regionId : null;
         const inLibrary = body.library === 'true' && kind === 'gig';
         return { id: await this.library.upload(user, file.buffer, { regionId, inLibrary, kind }) };
+    }
+
+    /** A picture from a link, kept here as art like an uploaded one: the site it came from isn't asked again. */
+    @Post('images/from-link')
+    async fromLink(@CurrentUser() user: Me, @Body(new ZodPipe(imageLinkInput)) body: ImageLinkInput) {
+        return { id: await this.library.uploadFromLink(user, body.url) };
     }
 
     @Delete('images/:id')

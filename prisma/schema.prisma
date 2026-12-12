@@ -191,6 +191,7 @@ model Crew {
   homes          CrewHome[]
   vehicles       CrewVehicle[]
   nets           NetArchitecture[]
+  files          StoredFile[]
   rentPayments   CrewRentPayment[]
   fundEntries    CrewFundEntry[]
   accounts       CrewAccount[]
@@ -351,6 +352,7 @@ model Runner {
   crewRoomId      String?             @map("crew_room_id") @db.Uuid
   crewRoom        CrewRentShare?      @relation("RoomResidents", fields: [crewRoomId], references: [id], onDelete: SetNull)
   roomOffers      CrewRentShare[]     @relation("RoomOffers")
+  files           StoredFile[]
   practice        CrewPractice?
   projects        CrewProject[]
   memberships     CrewMember[]
@@ -685,10 +687,54 @@ model NetArchitecture {
 
   crew    Crew?        @relation(fields: [crewId], references: [id], onDelete: Cascade)
   vehicle CrewVehicle? @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  files   StoredFile[]
 
   @@index([crewId])
   @@index([ownerId])
   @@map("net_architectures")
+}
+
+/// A folder or a file a crew or a runner keeps (src/shared/files.ts): on a File node of its HQ's or
+/// a vehicle's NET Architecture, or of one of the runner's player's own, on the runner's Agent, or
+/// in the Inbox, where what others send lands. At the top of a drive it has the architecture and the
+/// File node (the Agent and Inbox have only a node); in a folder, only the folder. One whose File
+/// node is gone is unsorted until it's moved.
+model StoredFile {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// One or the other: whose it is
+  crewId    String?  @map("crew_id") @db.Uuid
+  runnerId  String?  @map("runner_id") @db.Uuid
+  netId     String?  @map("net_id") @db.Uuid
+  /// The File node's ID in the design, "agent" or "inbox"
+  nodeId    String?  @map("node_id")
+  folderId  String?  @map("folder_id") @db.Uuid
+  /// "folder", or a key of FILE_TYPES
+  type      String
+  name      String
+  /// What's in it, by the kind's fields
+  fields    Json     @default("{}")
+  imageId   String?  @map("image_id") @db.Uuid
+  byUserId  String   @map("by_user_id")
+  byName    String   @map("by_name")
+  /// The character or crew that sent it, by the name they had
+  fromName  String?  @map("from_name")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  crew   Crew?            @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  runner Runner?          @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  net    NetArchitecture? @relation(fields: [netId], references: [id], onDelete: SetNull)
+  folder StoredFile?      @relation("FolderContents", fields: [folderId], references: [id], onDelete: Cascade)
+  inside StoredFile[]     @relation("FolderContents")
+  image  Image?           @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  links  ChatMessageFile[]
+
+  @@index([crewId])
+  @@index([runnerId])
+  @@index([netId])
+  @@index([folderId])
+  @@index([imageId])
+  @@map("stored_files")
 }
 
 /// A month's HQ rent, marked paid by a founder.
@@ -1091,6 +1137,8 @@ model Image {
   crewHqs           Crew[]             @relation("CrewHqImage")
   crewImprovements  CrewImprovement[]
   crewVehiclePhotos CrewVehiclePhoto[]
+  storedFiles       StoredFile[]
+  chatFiles         ChatMessageFile[]
   chatImages        ChatMessageImage[]
   newsArticles      NewsArticle[]
   newsBoxes         NewsBox[]
@@ -1222,6 +1270,7 @@ model ChatMessage {
   chat     Chat               @relation(fields: [chatId], references: [id], onDelete: Cascade)
   runner   Runner?            @relation(fields: [runnerId], references: [id], onDelete: Cascade)
   images   ChatMessageImage[]
+  files    ChatMessageFile[]
   transfer BankTransfer?
   request  MoneyRequest?
 
@@ -1241,6 +1290,31 @@ model ChatMessageImage {
   @@id([messageId, imageId])
   @@index([imageId])
   @@map("chat_message_images")
+}
+
+/// A file sent with a message: a copy of it as it was, so what becomes of the sender's doesn't
+/// matter; or a link to where it's kept, which opens only for those who can see the files there
+model ChatMessageFile {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  messageId String  @map("message_id") @db.Uuid
+  position  Int
+  /// A key of FILE_TYPES
+  type      String
+  name      String
+  fields    Json    @default("{}")
+  imageId   String? @map("image_id") @db.Uuid
+  link      Boolean @default(false)
+  /// The file a link is to, while it's there
+  fileId    String? @map("file_id") @db.Uuid
+
+  file    StoredFile? @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  message ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  image   Image?      @relation(fields: [imageId], references: [id], onDelete: SetNull)
+
+  @@index([messageId])
+  @@index([imageId])
+  @@index([fileId])
+  @@map("chat_message_files")
 }
 
 /// Which character a player speaks as when they type in a chat's Discord thread

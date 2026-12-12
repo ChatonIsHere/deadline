@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Link, NavLink } from 'react-router';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { Link, NavLink, useLocation } from 'react-router';
 import { cn } from '@/lib/utils';
 
 export interface PageNavItem {
@@ -24,10 +24,25 @@ const tabClass = (active: boolean) =>
  * only stays pinned while that box is on screen.
  */
 export function PageNav({ label, items, className, tour }: { label: string; items: PageNavItem[]; className?: string; /** Marks it for the walkthrough */ tour?: string }) {
+    const bar = useRef<HTMLElement>(null);
+    const brought = useRef('');
+    const { pathname } = useLocation();
+    // With more tabs than fit, the open one could be off the end: bring it in, again if the tabs grow
+    // (a balance loading), then leave the bar where it's scrolled. Only the bar moves, never the page.
+    useLayoutEffect(() => {
+        const now = `${pathname} ${bar.current?.scrollWidth}`;
+        if (brought.current === now) return;
+        brought.current = now;
+        const tab = bar.current?.querySelector<HTMLElement>('[aria-current="page"]');
+        if (!bar.current || !tab) return;
+        const [b, t] = [bar.current.getBoundingClientRect(), tab.getBoundingClientRect()];
+        if (t.right > b.right) bar.current.scrollLeft += t.right - b.right + 24;
+        else if (t.left < b.left) bar.current.scrollLeft -= b.left - t.left + 24;
+    });
     return (
         // Bottom line as an inset shadow so the tabs sit on it without hanging over (which made a scrollbar).
         // As wide as the page, like other pages' tab bars, over a solid background so what scrolls under it doesn't show through.
-        <nav aria-label={label} data-tour={tour} className={cn('sticky top-0 z-20 flex gap-1 overflow-x-auto overflow-y-hidden bg-background shadow-[inset_0_-2px_0_var(--color-border)] [scrollbar-width:none]', className)}>
+        <nav ref={bar} aria-label={label} data-tour={tour} className={cn('sticky top-0 z-20 flex gap-1 overflow-x-auto overflow-y-hidden bg-background shadow-[inset_0_-2px_0_var(--color-border)] [scrollbar-width:none]', className)}>
             {items.map((t) => {
                 const inner = (
                     <>

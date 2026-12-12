@@ -23,6 +23,8 @@ import { ChatsService } from './chats/chats.service';
 import { CrewsController } from './crews/crews.controller';
 import { CrewsService } from './crews/crews.service';
 import { InventoryService } from './crews/inventory.service';
+import { FilesController } from './files/files.controller';
+import { FilesService } from './files/files.service';
 import { HqController } from './crews/hq.controller';
 import { NetController, OwnNetController } from './crews/net.controller';
 import { NetService } from './crews/net.service';
@@ -75,7 +77,7 @@ import { NewsService } from './news/news.service';
         // Messages, their text and typing are for chats' threads (see botIntents)
         NecordModule.forRootAsync({ useFactory: async () => ({ token: config.DISCORD_TOKEN, intents: await botIntents() }) }),
     ],
-    controllers: [AuthController, AvailabilityController, GigsController, CrewsController, HqController, NetController, OwnNetController, SettingsController, LibraryController, RunnersController, ActivitiesController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
+    controllers: [AuthController, AvailabilityController, GigsController, CrewsController, HqController, NetController, OwnNetController, FilesController, SettingsController, LibraryController, RunnersController, ActivitiesController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
     providers: [
         GifsService,
         QuinnService,
@@ -112,6 +114,7 @@ import { NewsService } from './news/news.service';
         InventoryService,
         HqService,
         NetService,
+        FilesService,
         LinkPreviewService,
         PushService,
         BankService,

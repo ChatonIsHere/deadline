@@ -95,6 +95,12 @@ export class ChatsController {
         return this.chats.send(user, id, body, { stickers: this.relay.stickers(body.stickerIds) });
     }
 
+    /** A file sent with a message, opened. */
+    @Get(':id/files/:fileId')
+    async file(@CurrentUser() user: Me, @Param('fileId', ParseUUIDPipe) fileId: string) {
+        return (await this.chats.fileSent(user, fileId)).file;
+    }
+
     @Patch(':id/messages/:messageId')
     edit(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('messageId', ParseUUIDPipe) messageId: string, @Body(new ZodPipe(editMessageInput)) body: EditMessageInput) {
         return this.chats.edit(user, id, messageId, body.body, body.note);

@@ -1,0 +1,278 @@
+import { z } from 'zod';
+import { floorNumbers, type NetDesign } from './net';
+
+// What crews and runners keep: folders, and files of made-up kinds, on drives. Each File node in
+// a NET Architecture is a drive: the crew's HQ's and vehicles', and for a runner their player's
+// own architectures'. Every runner also has their Agent, so they have somewhere to keep things,
+// and everyone has an Inbox, where copies others send them land.
+
+export type FileFieldKind =
+    /** One line */
+    | 'line'
+    /** A longer text */
+    | 'text'
+    /** A wall of base64, for show: the board can make one up */
+    | 'cipher';
+
+export interface FileField {
+    key: string;
+    label: string;
+    kind: FileFieldKind;
+    placeholder?: string;
+}
+
+export interface FileType {
+    label: string;
+    /** Shown after the name: "payroll.key" */
+    ext: string;
+    /** What it's for, in the picker */
+    hint: string;
+    /** Can hold a picture */
+    image?: boolean;
+    fields: FileField[];
+}
+
+const line = (key: string, label: string, placeholder?: string): FileField => ({ key, label, kind: 'line', placeholder });
+const body = (key: string, label: string, placeholder?: string): FileField => ({ key, label, kind: 'text', placeholder });
+const cipher = (key: string, label: string): FileField => ({ key, label, kind: 'cipher' });
+
+/** Every kind of file, in the order the picker lists them. The key is what's saved, so it never changes. */
+export const FILE_TYPES = {
+    memo: {
+        label: 'Memo',
+        ext: 'memo',
+        hint: 'a note to keep or pass on',
+        fields: [body('text', 'Memo', "e.g. don't use the side door, Maelstrom's watching it")],
+    },
+    document: {
+        label: 'Document',
+        ext: 'dossier',
+        hint: 'a text, or what one says',
+        fields: [line('about', "What it's about", 'e.g. Arasaka shipping manifest, March'), body('text', 'Contents', 'the text itself, or what it contains')],
+    },
+    image: {
+        label: 'Image',
+        ext: 'vis',
+        hint: 'a picture, or what it shows',
+        image: true,
+        fields: [body('text', 'What it shows', 'e.g. a grainy still of the fixer shaking hands with a Militech colonel')],
+    },
+    credentials: {
+        label: 'Credentials',
+        ext: 'key',
+        hint: 'a login, a keycard, an access token',
+        fields: [
+            line('opens', 'What it opens', 'e.g. Biotechnica lab 4, staff entrance'),
+            line('login', 'Login', 'e.g. m.okafor'),
+            line('source', 'Where it came from', "e.g. lifted off a guard's Agent"),
+            body('text', 'Notes', "e.g. stops working when they notice he's gone"),
+            cipher('cipher', 'Access key'),
+        ],
+    },
+    contact: {
+        label: 'Contact',
+        ext: 'ping',
+        hint: 'someone worth knowing, or avoiding',
+        image: true,
+        fields: [line('who', 'Who they are', 'e.g. ripperdoc, Little China'), line('reach', 'How to reach them', 'e.g. ask for Nines at the Afterlife'), body('text', 'Notes')],
+    },
+    recording: {
+        label: 'Recording',
+        ext: 'echo',
+        hint: 'a call or a wiretap',
+        fields: [line('who', "Who's on it", 'e.g. Councilman Reyes and an unknown woman'), line('when', 'When and where'), body('text', 'What was said')],
+    },
+    messages: {
+        label: 'Message log',
+        ext: 'log',
+        hint: 'a chat pulled off an Agent',
+        fields: [line('who', 'Between', 'e.g. Viper and Dex'), line('source', 'Where it came from'), body('text', 'Messages')],
+    },
+    braindance: {
+        label: 'Braindance',
+        ext: 'bd',
+        hint: "someone else's senses, recorded",
+        image: true,
+        fields: [line('who', 'Whose senses', 'e.g. a courier, name scrubbed'), line('length', 'How long', 'e.g. 4 minutes'), body('text', 'What you live through')],
+    },
+    blueprint: {
+        label: 'Blueprint',
+        ext: 'grid',
+        hint: 'a map, floor plans, a route',
+        image: true,
+        fields: [line('place', 'Where', 'e.g. Kiroshi warehouse, Watson docks'), body('text', 'Notes', 'ways in, guards, cameras')],
+    },
+    ledger: {
+        label: 'Ledger',
+        ext: 'cred',
+        hint: 'who paid who, and who owes',
+        fields: [line('who', 'Whose books'), body('text', 'Entries', 'a line for each')],
+    },
+    program: {
+        label: 'Program',
+        ext: 'dmn',
+        hint: 'software, a virus, source code',
+        fields: [line('does', 'What it does'), line('source', 'Where it came from'), body('text', 'Notes'), cipher('cipher', 'Code')],
+    },
+    encrypted: {
+        label: 'Encrypted',
+        ext: 'ice',
+        hint: "something you can't open yet",
+        fields: [line('dv', 'What it takes to crack', 'e.g. DV15, or the key from the gala job'), line('source', 'Where it came from'), body('text', 'What you know about it'), cipher('cipher', 'Contents')],
+    },
+} as const satisfies Record<string, FileType>;
+
+export type FileKind = keyof typeof FILE_TYPES;
+export const FILE_KEYS = Object.keys(FILE_TYPES) as FileKind[];
+export const fileType = (key: FileKind): FileType => FILE_TYPES[key];
+
+export const MAX_FILE_NAME = 60;
+export const MAX_FILE_LINE = 200;
+export const MAX_FILE_TEXT = 10_000;
+export const MAX_FILE_CIPHER = 2_000;
+/** Files and folders a crew or a runner can keep */
+export const MAX_FILES = 500;
+/** Files sent with one message */
+export const MAX_CHAT_FILES = 3;
+/** Folders inside folders, counting from the drive */
+export const MAX_FOLDER_DEPTH = 8;
+
+export const maxOf = (kind: FileFieldKind) => (kind === 'line' ? MAX_FILE_LINE : kind === 'text' ? MAX_FILE_TEXT : MAX_FILE_CIPHER);
+
+/** "payroll.key": a file as it's listed. A folder is just its name. */
+export const fileName = (f: { name: string; type: FileKind | 'folder' }) => (f.type === 'folder' ? f.name : `${f.name}.${FILE_TYPES[f.type].ext}`);
+
+/** Keeps only the kind's own fields, trimmed, empty ones left out. Throws a message when one's too long. */
+export function cleanFields(type: FileKind, fields: Record<string, string>): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const f of fileType(type).fields) {
+        const value = (fields[f.key] ?? '').trim();
+        if (!value) continue;
+        if (value.length > maxOf(f.kind)) throw new Error(`${f.label}: ${maxOf(f.kind).toLocaleString('en-GB')} characters at most.`);
+        out[f.key] = value;
+    }
+    return out;
+}
+
+const uuid = z.uuid();
+
+export const FILE_OWNERS = ['crews', 'runners'] as const;
+/** Whose files: a crew's or a runner's. Their addresses are /api/files/crews/<id> and /api/files/runners/<id>. */
+export interface FileOwner {
+    kind: (typeof FILE_OWNERS)[number];
+    id: string;
+}
+const ownerInput = z.object({ kind: z.enum(FILE_OWNERS), id: uuid });
+
+/** The File node every runner has: their Agent. It's in no architecture. */
+export const AGENT_NODE = 'agent';
+/** Where what others send lands, for runners and crews. Things are only moved out of it, not put there. */
+export const INBOX_NODE = 'inbox';
+export const isInbox = (d: { netId: string | null; nodeId: string } | null) => !!d && d.netId === null && d.nodeId === INBOX_NODE;
+
+/** Where something goes: a folder, or the top of a drive (no netId: the Agent). */
+const placeInput = z.union([z.object({ folderId: uuid }), z.object({ netId: uuid.nullable(), nodeId: z.string().min(1).max(40) })]);
+export type FilePlace = z.infer<typeof placeInput>;
+
+const name = z.string().trim().min(1, 'Give it a name.').max(MAX_FILE_NAME);
+const fields = z.record(z.string().max(40), z.string().max(MAX_FILE_TEXT));
+
+export const folderInput = z.object({ place: placeInput, name });
+export type FolderInput = z.infer<typeof folderInput>;
+export const fileInput = z.object({ place: placeInput, type: z.enum(FILE_KEYS as [FileKind, ...FileKind[]]), name, fields, imageId: uuid.nullable().default(null) });
+export type FileInput = z.infer<typeof fileInput>;
+/** Renames a folder, or saves a file. `updatedAt`: the version you started from, so two people can't overwrite each other. */
+export const fileEdit = z.object({ name, fields: fields.default({}), imageId: uuid.nullable().default(null), updatedAt: z.number().int() });
+export type FileEdit = z.infer<typeof fileEdit>;
+export const fileMove = z.object({ place: placeInput });
+export type FileMove = z.infer<typeof fileMove>;
+/** Sends a copy of a file, or a folder with everything in it. */
+export const fileSend = z.object({ to: ownerInput });
+export type FileSend = z.infer<typeof fileSend>;
+/** Keeps a copy of a file someone sent with a message. No place: the Inbox. */
+export const fileKeep = z.object({ chatFileId: uuid, place: placeInput.nullable().default(null) });
+export type FileKeep = z.infer<typeof fileKeep>;
+
+/** A File node, a runner's Agent, or the Inbox: what files are kept on. */
+export interface FileDrive {
+    /** The architecture it's in, or null for the Agent and the Inbox */
+    netId: string | null;
+    /** The File node's ID in the design */
+    nodeId: string;
+    name: string;
+    floor: number | null;
+    dv: number | null;
+    /** What it's listed under: "HQ", a vehicle's name, or a player's own architecture's. Null for the Agent and the Inbox. */
+    group: string | null;
+}
+
+/** A folder or a file as it's listed, without what's in it. */
+export interface FileRow {
+    id: string;
+    type: FileKind | 'folder';
+    name: string;
+    /** The folder it's in, or null at the top */
+    folderId: string | null;
+    /** The drive it's at the top of. Null inside a folder, and for what's unsorted: its File node is gone. */
+    drive: { netId: string | null; nodeId: string } | null;
+    by: string;
+    /** The character or crew that sent it */
+    from: string | null;
+    updatedAt: number;
+    /** Whether the one asking can change or delete it */
+    canEdit: boolean;
+    /** Whether they can move it: anyone in the crew can put away what's in the Inbox or unsorted */
+    canMove: boolean;
+}
+
+export interface FileList {
+    drives: FileDrive[];
+    files: FileRow[];
+}
+
+/** What a file says: one that's kept, or one sent with a message. */
+export interface FileContent {
+    id: string;
+    type: FileKind;
+    name: string;
+    fields: Record<string, string>;
+    imageId: string | null;
+}
+
+/** One file, opened. */
+export interface FileView extends FileRow {
+    type: FileKind;
+    fields: Record<string, string>;
+    imageId: string | null;
+}
+
+/**
+ * A file to send with a message. A copy goes to everyone else's Inbox (in a crew's chat, the
+ * crew's) and opens from the message; a link points to it where it's kept, and opens only for
+ * those who can see the files there.
+ */
+export const chatFileInput = z.object({ id: uuid, link: z.boolean().default(false) });
+export type ChatFileInput = z.infer<typeof chatFileInput>;
+
+/** A file sent with a message, as the chat shows it. What it says is loaded when it's opened. */
+export interface ChatFile extends Pick<FileContent, 'id' | 'type' | 'name' | 'imageId'> {
+    /** Sent as a link: `to` is where the file is now, or null once it's deleted */
+    link: { to: (FileOwner & { slug: string; name: string; fileId: string }) | null } | null;
+}
+
+/** The page a file opens on, where it's kept. */
+export const filePath = (o: { kind: FileOwner['kind']; slug: string }, fileId: string) => `/${o.kind}/${o.slug}/files?open=${fileId}`;
+
+export const driveKey = (d: { netId: string | null; nodeId: string }) => `${d.netId ?? ''}:${d.nodeId}`;
+
+/** The saved JSON of a file's fields, read back. */
+export const fieldsOf = (json: unknown): Record<string, string> =>
+    json && typeof json === 'object' && !Array.isArray(json) ? Object.fromEntries(Object.entries(json).filter((e): e is [string, string] => typeof e[1] === 'string')) : {};
+
+/** The File nodes in a design, top to bottom, named by their floor when they've no name of their own. */
+export function fileNodes(design: NetDesign): { nodeId: string; name: string; floor: number; dv: number }[] {
+    const numbers = floorNumbers(design);
+    return design.branches.flatMap((b) =>
+        b.floors.flatMap((f) => f.items.flatMap((i) => (i.kind === 'file' ? [{ nodeId: i.id, name: i.name || `File, floor ${numbers.get(f.id)}`, floor: numbers.get(f.id) ?? 0, dv: i.dv }] : []))),
+    );
+}

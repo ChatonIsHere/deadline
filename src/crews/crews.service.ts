@@ -142,9 +142,10 @@ export class CrewsService {
         // Anyone living in its HQ has nowhere set
         await this.prisma.runner.updateMany({ where: { crewHome: { crewId: id } }, data: { crewHomeId: null, living: null } });
         await this.prisma.runner.updateMany({ where: { crewRoom: { account: { crewId: id } } }, data: { crewRoomId: null, living: null } });
+        const filed = await this.prisma.storedFile.findMany({ where: { crewId: id, imageId: { not: null } }, select: { imageId: true } });
         // Their gig slots become open to anyone (ON DELETE SET NULL)
         await this.prisma.crew.delete({ where: { id } });
-        await this.library.refreshUsage([crew.imageId]);
+        await this.library.refreshUsage([crew.imageId, ...filed.map((f) => f.imageId)]);
         await this.gigs.refill(affected);
     }
 

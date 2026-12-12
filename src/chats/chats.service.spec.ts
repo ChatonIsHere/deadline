@@ -287,6 +287,36 @@ describe('ChatsService', () => {
             await assert.rejects(chats.send(a, chat.id, { asRunnerId: ids.a, body: '', imageIds: [], stickerIds: [], ooc: true, transfer: { amount: 5, note: 'x', fromAccountId: null } }), /OOC/);
         });
 
+        it('sends files: a copy into their Inbox, or a link to where it is', async () => {
+            const chat = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b, ids.c], name: 'Job' });
+            const owner = { byUserId: 'a', byName: 'a', runnerId: ids.a, nodeId: 'agent' };
+            const plan = await prisma.storedFile.create({ data: { ...owner, type: 'memo', name: 'plan', fields: { text: 'roof, then down' } } });
+            const key = await prisma.storedFile.create({ data: { ...owner, type: 'credentials', name: 'lab', fields: { login: 'okafor' } } });
+            const folder = await prisma.storedFile.create({ data: { ...owner, type: 'folder', name: 'stuff' } });
+            const send = (user: Me, as: string, files: { id: string; link: boolean }[]) => chats.send(user, chat.id, { asRunnerId: ids[as], body: '', imageIds: [], stickerIds: [], files });
+            const sent = await send(a, 'a', [{ id: plan.id, link: false }, { id: key.id, link: true }]);
+            assert.deepEqual(sent.files.map((f) => [f.name, f.link?.to?.kind ?? null, f.link?.to?.fileId ?? null]), [['plan', null, null], ['lab', 'runners', key.id]]);
+            assert.equal((await chats.get(b, chat.id)).last?.body, '📎 plan.memo, lab.key');
+            // Only the attached one is copied, to everyone but who sent it
+            const inboxes = await prisma.storedFile.findMany({ where: { nodeId: 'inbox' } });
+            assert.deepEqual(inboxes.map((f) => [f.runnerId, f.name, f.fromName]).sort(), [[ids.b, 'plan', 'a'], [ids.c, 'plan', 'a']].sort());
+
+            assert.deepEqual((await chats.fileSent(b, sent.files[0].id)).file.fields, { text: 'roof, then down' });
+            await assert.rejects(chats.fileSent(person('stranger'), sent.files[0].id), /No such chat/);
+            // A link says nothing of what's in it
+            await assert.rejects(chats.fileSent(b, sent.files[1].id), /gone/);
+            // Someone else's file, or a folder, can't be sent
+            await assert.rejects(send(b, 'b', [{ id: plan.id, link: false }]), /isn't there any more/);
+            await assert.rejects(send(a, 'a', [{ id: folder.id, link: true }]), /isn't there any more/);
+
+            await prisma.storedFile.delete({ where: { id: key.id } });
+            assert.deepEqual((await chats.messages(b, chat.id)).messages[0].files[1].link, { to: null });
+            const deleted = await chats.remove(a, chat.id, sent.id);
+            assert.deepEqual(deleted.files, []);
+            assert.equal(await prisma.chatMessageFile.count(), 0);
+            assert.equal(await prisma.storedFile.count({ where: { nodeId: 'inbox' } }), 2);
+        });
+
         it("says which of a player's characters a direct chat is with, when they've more than one", async () => {
             await addRunner('b', 'b2');
             const toB = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b], name: null });

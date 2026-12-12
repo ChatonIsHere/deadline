@@ -7,6 +7,7 @@ import {
     Building2,
     Coffee,
     Flag,
+    FolderOpen,
     Handshake,
     IdCard,
     LayoutGrid,
@@ -48,6 +49,7 @@ export function pinIcon(to: string): ReactNode {
     const [path] = to.split(/[?#]/);
     const [, top, slug, tab] = path.split('/');
     if (tab === 'bank' || tab === 'banking') return <EbMark className={icon} />;
+    if (tab === 'files') return <FolderOpen className={icon} />;
     switch (top) {
         case 'gigs':
             return <Briefcase className={icon} />;

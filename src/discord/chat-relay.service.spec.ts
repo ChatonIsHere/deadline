@@ -10,7 +10,7 @@ import type { SettingsService } from '../settings/settings.service';
 import type { Me } from '../shared/schemas';
 import type { StorageService } from '../storage/storage.service';
 import { mentionToken } from '../shared/chat-text';
-import { ChatRelayService, hookName, type Pending, pendingKey, threadName } from './chat-relay.service';
+import { ChatRelayService, hookName, type Pending, pendingKey, threadName, fileEmbed } from './chat-relay.service';
 import type { MembersService } from './members.service';
 
 const person = (id: string, roles: Partial<Me> = {}): Me => ({ id, name: id, avatar: null, isOwner: false, isAdmin: false, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false, ...roles });
@@ -208,5 +208,25 @@ describe('ChatRelayService', () => {
         assert.equal(threadName({ ...chatWith(), name: 'The heist' } as unknown as ChatRow), '👥 The heist');
         assert.equal(threadName({ ...chatWith(), kind: 'crew', crew: { name: 'Moxes', imageId: null } } as unknown as ChatRow), '🛡️ Moxes');
         assert.equal(threadName({ ...chatWith(), kind: 'gig', gig: { name: 'Grab the data' } } as unknown as ChatRow), '📋 Grab the data');
+    });
+});
+
+describe('fileEmbed', () => {
+    const row = (patch: object) => ({ id: 'f1', messageId: 'm1', position: 0, type: 'credentials', name: 'lab', fields: { login: 'okafor', text: 'x'.repeat(5000), cipher: 'q'.repeat(2000) }, imageId: null, link: false, fileId: null, file: null, ...patch }) as Parameters<typeof fileEmbed>[0];
+
+    it("shows a file's contents, shortened", () => {
+        const embed = fileEmbed(row({}), null, 'c1');
+        assert.equal(embed.title, '📎 lab.key');
+        assert.deepEqual(embed.fields, [{ name: 'Login', value: 'okafor', inline: true }]);
+        assert.ok(embed.description!.length < 1500);
+    });
+
+    it("gives away only a link's name and whose files it's in", () => {
+        const file = { id: 's1', crew: { id: 'c', slug: 'moxes', name: 'Moxes' }, runner: null };
+        const embed = fileEmbed(row({ link: true, fileId: 's1', file }), null, 'c1');
+        assert.match(embed.url!, /\/crews\/moxes\/files\?open=s1$/);
+        assert.equal(embed.footer!.text, "a link: opens for whoever can see Moxes's files");
+        assert.ok(!JSON.stringify(embed).includes('okafor'));
+        assert.equal(fileEmbed(row({ link: true }), null, 'c1').url, undefined);
     });
 });

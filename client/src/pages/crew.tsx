@@ -2,7 +2,7 @@ import { canManageCrew, canSeeInventory, isFounderRank } from '@shared/permissio
 import type { CrewView, RunnerCard } from '@shared/schemas';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { ChatLink } from '@/components/chat';
 import { ConfirmButton, Eb, Icon, Live, liveKey, Loading, Money, Say } from '@/components/common';
 import { RoleIcon, RunnerAvatar, RunnerChip, RunnerTile } from '@/components/runner';
@@ -14,11 +14,13 @@ import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { TagInput } from '@/components/ui/tag-input';
 import { api, useAction, useCrew, useCrewHq, useFixers, useRunners, useUser } from '@/lib/api';
+import { useFiles } from '@/lib/files';
 import { cn } from '@/lib/utils';
 import { CrewInventory } from '@/components/crew-inventory';
 import { Homes, Vehicles } from '@/components/crew-hq/homes-vehicles';
 import { hqUrl, IMPROVEMENT_TABS, ImprovementTab, Improvements } from '@/components/crew-hq/improvements';
 import { CrewAccounts, CrewHistory, CrewManageCard, CrewMoneyCard, eb, HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
+import { FileBrowser } from '@/components/files/file-browser';
 import { NetList } from '@/components/net/net-list';
 import { PageFrame, PageHeader, PageNav } from '@/components/page-nav';
 import { HqCard } from '@/components/crew-hq/hq-ip';
@@ -75,7 +77,7 @@ export function Crew() {
             items={[
                 { to: `/crews/${crew.slug}`, label: 'Members', extra: crew.members.length, active: tab === 'members' },
                 { to: at('membership'), label: 'Membership', active: tab === 'membership' },
-                { to: at('overview'), label: 'Headquarters', active: tab === 'overview' },
+                { to: at('overview'), label: 'HQ', active: tab === 'overview' },
                 { to: at('bank'), label: 'Banking', extra: hq ? <Eb amount={hq.fund.balance} className="font-normal" /> : undefined, waiting: hq && !hq.rentPaid && canManage ? [`rent due: ${eb(hq.rent.due)}`] : undefined, active: tab === 'bank' },
                 ...(hq
                     ? [
@@ -83,6 +85,7 @@ export function Crew() {
                           { to: at('inventory'), label: 'Inventory', active: tab === 'inventory' },
                           ...extraTabs.map((t) => ({ to: at(t.path), label: t.label, extra: t.key === 'lockup' ? hq.prisoners.length : undefined, active: tab === t.path })),
                           { to: at('net'), label: 'NET', active: tab === 'net' },
+                          { to: at('files'), label: 'Files', active: tab === 'files' },
                       ]
                     : []),
             ]}
@@ -149,6 +152,8 @@ export function Crew() {
                     <CrewInventory crew={crew} />
                     <Vehicles crew={crew} hq={hq} />
                 </div>
+            ) : tab === 'files' ? (
+                <CrewFiles crew={crew} />
             ) : tab === 'net' ? (
                 <NetList crew={crew} hq={hq} />
             ) : (
@@ -357,6 +362,29 @@ function Membership({ crew }: { crew: CrewView }) {
     );
 }
 
+/** The crew's files, on the File nodes of its HQ's and vehicles' NET Architectures. Until there's one, where to add it. */
+function CrewFiles({ crew }: { crew: CrewView }) {
+    const owner = { kind: 'crews' as const, id: crew.id, name: crew.name, slug: crew.slug };
+    const { data } = useFiles(owner);
+    const none = data && !data.drives.some((d) => d.netId);
+    return (
+        <FileBrowser
+            key={crew.id}
+            owner={owner}
+            noDrives={
+                none && (
+                    <div className="space-y-3 text-sm text-muted-foreground">
+                        <p>File nodes in the HQ's and vehicles' NET Architectures are where the crew keeps files. There are none yet.</p>
+                        <Button asChild size="sm" variant="outline">
+                            <Link to={hqUrl(crew, 'net')}>Open NET</Link>
+                        </Button>
+                    </div>
+                )
+            }
+        />
+    );
+}
+
 /** The old addresses, /crews/<crew>/hq/<tab>: the tab's own address now */
 export function OldCrewTab() {
     const { id, tab } = useParams();
@@ -364,9 +392,9 @@ export function OldCrewTab() {
 }
 
 /** The HQ tabs that are always there for the crew, by their place in the address. */
-const HQ_TABS = ['improvements', 'inventory', 'net'];
+const HQ_TABS = ['improvements', 'inventory', 'net', 'files'];
 /** What each HQ page is, under the tabs */
-const HQ_LABELS: Record<string, string> = { overview: 'HEADQUARTERS', bank: 'BANKING', membership: 'MEMBERSHIP', improvements: 'IMPROVEMENTS', inventory: 'INVENTORY AND VEHICLES', net: 'NET' };
+const HQ_LABELS: Record<string, string> = { overview: 'HEADQUARTERS', bank: 'BANKING', membership: 'MEMBERSHIP', improvements: 'IMPROVEMENTS', inventory: 'INVENTORY AND VEHICLES', net: 'NET', files: 'FILES' };
 
 /** Invites by DM. Says so when the player's DMs are closed: they'll find it on their Me page. */
 function useInvite(url: string) {
