@@ -257,7 +257,7 @@ function FloorEditor({
                     <span className="font-display text-primary">Floor {number}</span>
                     {(settings.twoNodes || floor.shared) && (
                         <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
-                            <input type="checkbox" checked={floor.shared} onChange={(e) => edit((f) => void (f.shared = e.target.checked))} className="size-3.5 cursor-pointer accent-primary" />
+                            <input type="checkbox" checked={floor.shared} onChange={(e) => edit((f) => void (f.shared = e.target.checked))} />
                             Shared-floor upgrade (room for two Control Nodes or Files)
                         </label>
                     )}

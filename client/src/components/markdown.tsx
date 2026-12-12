@@ -8,7 +8,7 @@ const Editor = lazy(() => import('@/components/markdown-editor'));
 /** Fetches the editor ahead of time (when the browser is idle), so the first form doesn't wait for it. */
 export const preloadMarkdownEditor = () => import('@/components/markdown-editor');
 
-type EditorProps = { value: string; onChange: (markdown: string) => void; singleLine?: boolean; max?: number; fill?: boolean };
+type EditorProps = { value: string; onChange: (markdown: string) => void; singleLine?: boolean; max?: number; fill?: boolean; /** What it's called, for screen readers: the heading or label over it */ label?: string };
 
 /**
  * A rich text box that writes markdown (bold, italic, strike, code, links, lists, quotes: what
@@ -28,8 +28,8 @@ export function MarkdownEditor(props: EditorProps) {
 function EditorPlaceholder({ value, singleLine = false, fill = false }: EditorProps) {
     return (
         <div className={cn('min-w-0 flex-1', fill && 'flex flex-col')} aria-busy>
-            {/* The toolbar's height: a row of 14px icons with 4px padding */}
-            <div className="mb-1 h-[22px]" />
+            {/* The toolbar's height */}
+            <div className="mb-1 h-7 pointer-coarse:h-9" />
             <div className={cn(fieldClass, 'md py-2 whitespace-pre-wrap text-muted-foreground', singleLine ? 'min-h-9' : 'min-h-32', fill && 'flex-1')}>{value}</div>
         </div>
     );

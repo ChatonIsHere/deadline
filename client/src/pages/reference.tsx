@@ -13,7 +13,7 @@ import { referenceUrl } from '@/reference';
 import { useReferencePages } from '@/reference/addons';
 import type { RefBlock, RefCard, RefPage, RefSection, RefTable, RefText } from '@/reference/types';
 import { bareTitle, CARD_FRAMES, DiceFor, JumpLink, Lines, ResultPage, Text } from '@/components/ref-text';
-import { useTouch } from '@/lib/media';
+import { useScrollFade, useTouch } from '@/lib/media';
 
 
 // ---- Search: every word somewhere in a row or card, in any order, matched as the combobox matches
@@ -139,7 +139,7 @@ const COST_HEAD = /^(cost|price|core price)$/i;
 
 function Table({ head, rows, num = [] }: RefTable) {
     return (
-        <div className="overflow-x-auto border-2 border-border">
+        <div className="overflow-x-auto border-2 border-border" tabIndex={0} role="group" aria-label="Table">
             <table className="w-full text-sm tabular-nums">
                 <thead className="bg-muted/50 text-left font-display text-xs tracking-wider text-muted-foreground uppercase">
                     <tr>
@@ -453,6 +453,7 @@ function RefPageView({ page }: { page: RefPage }) {
     const at = useReading(outline);
     const railHeight = useStuckHeight(16);
     const rail = useRef<HTMLElement>(null);
+    useScrollFade(rail);
 
     // The section being read stays in sight in the rail, which scrolls on its own (sideways on phones)
     useEffect(() => {
@@ -482,7 +483,7 @@ function RefPageView({ page }: { page: RefPage }) {
                 <nav
                     ref={rail}
                     style={{ '--rail-h': railHeight ? `${railHeight}px` : '80vh' } as CSSProperties}
-                    className="sticky top-0 z-10 -mx-4 flex gap-1 overflow-x-auto border-b-2 border-border bg-background px-4 py-2 [scrollbar-width:none] lg:top-4 lg:mx-0 lg:block lg:max-h-(--rail-h) lg:overflow-x-hidden lg:overflow-y-auto lg:border-0 lg:p-0 lg:[scrollbar-width:thin]"
+                    className="max-lg:scroll-fade sticky top-0 z-10 -mx-4 flex gap-1 overflow-x-auto border-b-2 border-border bg-background px-4 py-2 [scrollbar-width:none] lg:top-4 lg:mx-0 lg:block lg:max-h-(--rail-h) lg:overflow-x-hidden lg:overflow-y-auto lg:border-0 lg:p-0 lg:[scrollbar-width:thin]"
                     aria-label="Sections"
                 >
                     {outline.map((o) => {

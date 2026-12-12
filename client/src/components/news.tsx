@@ -142,7 +142,7 @@ export function SiteArticle({ article }: { article: PaperArticle }) {
     const spans = fullWidth(article.boxes);
     return (
         <article>
-            <p className="inline-block bg-news/15 px-2 py-0.5 font-label text-sm font-semibold tracking-widest text-news uppercase">{kicker(article)}</p>
+            <p className="inline-block bg-news/15 px-2 py-0.5 font-label text-sm font-semibold tracking-widest text-news-bright uppercase">{kicker(article)}</p>
             <h1 className="mt-2 font-headline text-4xl leading-[1.05] font-normal tracking-normal text-white normal-case md:text-6xl">{article.headline || 'Untitled'}</h1>
             {article.subheadline && <p className="mt-3 font-paper text-xl leading-snug text-neutral-300 md:text-2xl">{article.subheadline}</p>}
             {parts.length > 0 && (

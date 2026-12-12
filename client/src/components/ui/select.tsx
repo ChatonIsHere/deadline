@@ -10,7 +10,7 @@ export interface SelectOption {
     hint?: string;
     /** A runner's handle: @handle after the name, muted and as typed */
     handle?: string;
-    /** A second line under the label, muted: the dropdown widens past the field for it. */
+    /** A second line under the label, muted */
     detail?: string;
     /** A colour swatch, e.g. a Discord role colour. */
     color?: string;
@@ -59,7 +59,7 @@ export function Select({
                 </S.Icon>
             </S.Trigger>
             <S.Portal>
-                <S.Content position="popper" sideOffset={4} collisionPadding={8} className={cn('z-50', detailed ? 'w-max max-w-[min(38rem,calc(100vw-1rem))] min-w-(--radix-select-trigger-width)' : 'w-(--radix-select-trigger-width)')}>
+                <S.Content position="popper" sideOffset={4} collisionPadding={8} className={cn('z-50', detailed ? 'w-max max-w-[min(38rem,calc(100vw-1rem))] min-w-(--radix-select-trigger-width)' : 'w-max max-w-[min(max(var(--radix-select-trigger-width),24rem),calc(100vw-1rem))] min-w-(--radix-select-trigger-width)')}>
                     <div className={panelClass}>
                         {/* Ten single-line options before it scrolls */}
                         <S.Viewport className="max-h-[min(20.5rem,var(--radix-select-content-available-height))]">

@@ -43,7 +43,7 @@ export function DowntimeActivitiesPage() {
             {!data ? (
                 <Loading>pulling records...</Loading>
             ) : (
-                <div className="grid items-start gap-5 lg:grid-cols-[3fr_2fr]">
+                <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                     <Card className="space-y-3">
                         <CardTitle help="what players pick from on their downtime panel, in this order. picking one spends its DT with the note filled in. one set for a role only shows to runners with that role, with what their rank in it gives.">Activities</CardTitle>
                         {!data.length && <Say>none yet.</Say>}
@@ -120,7 +120,7 @@ function ActivityForm({ id, value, onDone }: { id?: string; value: ActivityInput
                 if (valid) save.mutate();
             }}
         >
-            <div className="grid grid-cols-[minmax(0,1fr)_5rem] gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
                 <div>
                     <Label htmlFor={`name-${f}`}>Name</Label>
                     <Input id={`name-${f}`} value={form.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} />

@@ -798,14 +798,14 @@ function OfferPlanForm({ bank, onDone }: { bank: RunnerBankView; onDone: () => v
             </div>
             <div className="flex items-center gap-2">
                 <label className={cn('flex items-center gap-2 text-sm', Number(form.interest) > 0 ? 'cursor-pointer' : 'opacity-50')}>
-                    <input type="checkbox" checked={interestNow} disabled={!(Number(form.interest) > 0)} onChange={(e) => set({ interestNow: e.target.checked })} className="accent-primary" />
+                    <input type="checkbox" checked={interestNow} disabled={!(Number(form.interest) > 0)} onChange={(e) => set({ interestNow: e.target.checked })} />
                     Interest from the start
                 </label>
                 <Help end>a week's interest is owed as soon as it starts (when they accept, or on delivery), as well as each week after.</Help>
             </div>
             <div className="flex items-center gap-2">
                 <label className="flex cursor-pointer items-center gap-2 text-sm">
-                    <input type="checkbox" checked={form.onDelivery} onChange={(e) => set({ onDelivery: e.target.checked })} className="accent-primary" />
+                    <input type="checkbox" checked={form.onDelivery} onChange={(e) => set({ onDelivery: e.target.checked })} />
                     Starts on delivery
                 </label>
                 <Help end>for work still to be done: nothing is due, and no interest added, until you mark it delivered. until then either of you can call it off.</Help>

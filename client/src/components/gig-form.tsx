@@ -180,7 +180,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
     };
 
     return (
-        <form onSubmit={submit} className="grid gap-5 lg:grid-cols-[1fr_22rem]">
+        <form onSubmit={submit} className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
             <div className="space-y-5">
                 <Card className="space-y-4">
                     <CardTitle>The job</CardTitle>
@@ -190,7 +190,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                     </div>
                     <div>
                         <Label help="the post's description in Discord, up to 4,000 characters. bold, italic, lists, links and quotes carry over.">Brief</Label>
-                        <MarkdownEditor value={form.brief} onChange={(brief) => set({ brief })} max={4000} />
+                        <MarkdownEditor label="Brief" value={form.brief} onChange={(brief) => set({ brief })} max={4000} />
                     </div>
                 </Card>
 
@@ -200,6 +200,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                         <div key={i} className="flex items-center gap-2">
                             <div className="flex-1">
                                 <MarkdownEditor
+                                    label="Primary objective"
                                     singleLine
                                     max={150}
                                     value={part}
@@ -238,7 +239,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                             >
                                 {form.splitPay ? 'Overall' : 'Per head'}
                             </Button>
-                            <div className="w-40">
+                            <div className="w-40 min-w-0">
                                 <Input before={<EbMark className="text-primary" />} type="number" min={1} max={MAX_AMOUNT} value={form.pay} onChange={(e) => set({ pay: e.target.value })} placeholder="Pay" aria-label="Pay" />
                             </div>
                         </div>
@@ -251,7 +252,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                         // Text on its own line on phones, bonus beside it on wider screens
                         <div key={i} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                             <div className="w-full sm:w-auto sm:flex-1">
-                                <MarkdownEditor singleLine max={150} value={o.text} onChange={(text) => setRow('objectives', i, { text })} />
+                                <MarkdownEditor label={`Secondary objective ${i + 1}`} singleLine max={150} value={o.text} onChange={(text) => setRow('objectives', i, { text })} />
                             </div>
                             <div className="flex-1 sm:w-40 sm:flex-none">
                                 <Input
@@ -394,11 +395,13 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                     {form.slots.map((s, i) => (
                         <div key={i} className="flex items-center gap-2">
                             <Select
+                                aria-label="Who the slots are for"
+                                className="min-w-0"
                                 value={s.crewId}
                                 onChange={(crewId) => setRow('slots', i, { crewId })}
                                 options={[{ value: '', label: 'Freelance' }, ...crews.map((c) => ({ value: String(c.id), label: c.name, hint: 'Crew' }))]}
                             />
-                            <Input className="w-32 shrink-0" type="number" min={0} max={MAX_SLOTS} value={s.count} onChange={(e) => setRow('slots', i, { count: e.target.value })} />
+                            <Input aria-label="How many" className="w-28 shrink-0 sm:w-32" type="number" min={0} max={MAX_SLOTS} value={s.count} onChange={(e) => setRow('slots', i, { count: e.target.value })} />
                             <Button type="button" variant="ghost" size="icon" aria-label="Remove slots" onClick={() => removeRow('slots', i)}>
                                 <X />
                             </Button>

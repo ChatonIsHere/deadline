@@ -20,6 +20,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { CharCount, fieldClass, Input, Label, Textarea } from '@/components/ui/input';
+import { MoreMenu } from '@/components/ui/menu';
 import { optionClass, panelClass, Select } from '@/components/ui/select';
 import { TagInput } from '@/components/ui/tag-input';
 import { api, artPreviewUrl, artUrl, uploadImage, useChat, useChatCharacters, useChatExpressions, useChatMessages, usePrefs, useUser } from '@/lib/api';
@@ -142,6 +143,17 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
         const el = scroller.current;
         if (el && (atBottom.current || messages.at(-1)?.sentBy === me.id)) el.scrollTop = el.scrollHeight;
     }, [lastId]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Still at the newest when the room or what's in it changes size: the keyboard opening, a picture loading in
+    useEffect(() => {
+        const el = scroller.current;
+        if (!el) return;
+        const sizes = new ResizeObserver(() => {
+            if (atBottom.current) el.scrollTop = el.scrollHeight;
+        });
+        sizes.observe(el);
+        for (const child of el.children) sizes.observe(child);
+        return () => sizes.disconnect();
+    }, []);
     // A message queued offline goes at the bottom, and you wrote it: show it
     useLayoutEffect(() => {
         const el = scroller.current;
@@ -350,9 +362,16 @@ function ChatHeader({ chat, back }: { chat: ChatSummary; back: string }) {
     const [people, setPeople] = useState(false);
     const where = chat.crewId ? `/crews/${chat.crewId}` : chat.gigId ? `/gigs/${chat.gigId}` : null;
     const handles = chat.members.map((m) => m.handle).join(', ');
+    // Phones: there's no room for the name beside everything, so who you are goes under it and the switches in a menu
+    const phone = usePhone();
+    const oocShown = useShowOoc();
+    const notify = useNotifyToggle(chat);
+    const close = useCloseToggle(chat, back);
+    const canNotify = !chat.archived && !chat.overseen;
+    const canClose = (chat.kind === 'direct' || chat.kind === 'group' || chat.kind === 'system') && !chat.overseen;
     return (
         <div className="flex shrink-0 items-center gap-3 border-b-2 border-primary/40 pb-3">
-            <Link to={back} className="text-muted-foreground hover:text-foreground xl:hidden" aria-label="All messages">
+            <Link to={back} className="-m-2 grid size-9 shrink-0 place-items-center text-muted-foreground hover:text-foreground xl:hidden" aria-label="All messages">
                 <ArrowLeft className="size-5" />
             </Link>
             <ChatIcon chat={chat} className={cn('size-10 text-base [--cut:6px]', chat.archived && 'opacity-60 grayscale')} />
@@ -363,12 +382,21 @@ function ChatHeader({ chat, back }: { chat: ChatSummary; back: string }) {
                     {chat.archived && <Badge variant="muted" className="ml-2">archived</Badge>}
                     {handles && ` · ${handles}`}
                 </p>
+                {phone && <SpeakingAs chat={chat} className="mt-1 max-w-full" />}
             </div>
             <div className="flex shrink-0 items-center gap-1">
-                <SpeakingAs chat={chat} className="mr-1 max-w-40" />
-                <OocToggle />
-                {!chat.archived && !chat.overseen && <NotifyToggle chat={chat} />}
-                {chat.discordUrl && (
+                {!phone && (
+                    <>
+                        <SpeakingAs chat={chat} className="mr-1 max-w-40" />
+                        <OocToggle />
+                        {canNotify && (
+                            <Button variant="ghost" size="icon" disabled={notify.busy} onClick={() => void notify.toggle()} title={chat.notify ? 'Notifications on' : 'Notify me'} aria-label={chat.notify ? 'Turn notifications off' : 'Turn notifications on'} aria-pressed={chat.notify}>
+                                {chat.notify ? <Bell className="size-4 text-accent" /> : <BellOff className="size-4" />}
+                            </Button>
+                        )}
+                    </>
+                )}
+                {!phone && chat.discordUrl && (
                     <Button asChild variant="ghost" size="icon" title="Open in Discord" aria-label="Open in Discord">
                         <a href={chat.discordUrl} target="_blank" rel="noreferrer">
                             <DiscordIcon />
@@ -380,7 +408,23 @@ function ChatHeader({ chat, back }: { chat: ChatSummary; back: string }) {
                         <Users className="size-4" />
                     </Button>
                 )}
-                {(chat.kind === 'direct' || chat.kind === 'group' || chat.kind === 'system') && !chat.overseen && <CloseToggle chat={chat} back={back} />}
+                {!phone && canClose && (
+                    <Button variant="ghost" size="icon" onClick={() => void close()} title={chat.closed ? 'Reopen' : 'Close chat'} aria-label={chat.closed ? 'Reopen chat' : 'Close chat'}>
+                        {chat.closed ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
+                    </Button>
+                )}
+                {phone && (
+                    <MoreMenu
+                        size="icon"
+                        label="More for this chat"
+                        items={[
+                            canNotify && { key: 'notify', label: chat.notify ? 'Turn notifications off' : 'Turn notifications on', disabled: notify.busy, onSelect: () => void notify.toggle() },
+                            { key: 'ooc', label: oocShown ? 'Tuck away old OOC' : 'Show old OOC', hint: 'out of character messages over a day old', onSelect: () => setShowOoc(!oocShown) },
+                            !!chat.discordUrl && { key: 'discord', label: 'Open in Discord', onSelect: () => void window.open(chat.discordUrl!, '_blank', 'noreferrer') },
+                            canClose && { key: 'close', label: chat.closed ? 'Reopen chat' : 'Close chat', hint: chat.closed ? undefined : 'off your list until someone says something', onSelect: () => void close() },
+                        ]}
+                    />
+                )}
             </div>
             <PeopleDialog chat={chat} open={people} onOpenChange={setPeople} />
         </div>
@@ -406,10 +450,10 @@ export function OocToggle({ className }: { className?: string }) {
 }
 
 /** Closes the chat: off your list until someone says something, or you reopen it from Closed. */
-function CloseToggle({ chat, back }: { chat: ChatSummary; back: string }) {
+function useCloseToggle(chat: ChatSummary, back: string) {
     const queryClient = useQueryClient();
     const navigate = useNavigate();
-    const toggle = async () => {
+    return async () => {
         try {
             await api(`/api/chats/${chat.id}/closed`, 'PUT', { on: !chat.closed });
             await queryClient.invalidateQueries({ queryKey: ['chats'] });
@@ -419,15 +463,10 @@ function CloseToggle({ chat, back }: { chat: ChatSummary; back: string }) {
             toast.error((err as Error).message);
         }
     };
-    return (
-        <Button variant="ghost" size="icon" onClick={() => void toggle()} title={chat.closed ? 'Reopen' : 'Close chat'} aria-label={chat.closed ? 'Reopen chat' : 'Close chat'}>
-            {chat.closed ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
-        </Button>
-    );
 }
 
 /** The bell: push notifications for this chat. The first time, the browser asks. */
-function NotifyToggle({ chat }: { chat: ChatSummary }) {
+function useNotifyToggle(chat: ChatSummary) {
     const queryClient = useQueryClient();
     const [busy, setBusy] = useState(false);
     const toggle = async () => {
@@ -458,11 +497,7 @@ function NotifyToggle({ chat }: { chat: ChatSummary }) {
             setBusy(false);
         }
     };
-    return (
-        <Button variant="ghost" size="icon" disabled={busy} onClick={() => void toggle()} title={chat.notify ? 'Notifications on' : 'Notify me'} aria-label={chat.notify ? 'Turn notifications off' : 'Turn notifications on'} aria-pressed={chat.notify}>
-            {chat.notify ? <Bell className="size-4 text-accent" /> : <BellOff className="size-4" />}
-        </Button>
-    );
+    return { busy, toggle };
 }
 
 /** Who's in the chat. Groups can be renamed, added to and left from here. */
@@ -674,7 +709,8 @@ const Message = memo(function Message({
                         // Out of character: the player, not the character
                         <PlayerAvatar player={m.player} />
                     ) : (
-                        <Link to={profilePath(who)}>
+                        // The name beside it is the same link: this one's skipped by keyboards and screen readers
+                        <Link to={profilePath(who)} tabIndex={-1} aria-hidden>
                             <RunnerAvatar runner={m.runner} className="size-9 [--cut:6px]" />
                         </Link>
                     ))}
@@ -1185,6 +1221,7 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                 {phone && gifsOn && <GifPicker open={gifPicking} onOpenChange={setGifPicking} onPick={setGif} />}
                 <textarea
                     ref={box}
+                    aria-label="Message"
                     rows={1}
                     value={body}
                     maxLength={MAX_MESSAGE}

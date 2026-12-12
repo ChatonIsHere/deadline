@@ -27,7 +27,7 @@ export function SetupPage() {
     const saveWeek = useAction(() => api('/api/availability/mine', 'PUT', { hours }), 'availability saved.', () => navigate('/gigs'));
 
     return (
-        <div className="mx-auto max-w-2xl space-y-5">
+        <div className="mx-auto w-full max-w-2xl space-y-5">
             <div className="space-y-1">
                 <h1 className="text-3xl text-primary">New connection</h1>
                 <p className="flex flex-wrap gap-x-3 text-xs tracking-widest uppercase">

@@ -46,7 +46,7 @@ export function NewCrewPage() {
     const me = useUser();
     if (!canCreateCrew(me)) return <Say>you need the edgerunner role to register a crew.</Say>;
     return (
-        <div className="mx-auto max-w-2xl space-y-5">
+        <div className="mx-auto w-full max-w-2xl space-y-5">
             <div>
                 <p className="text-xs tracking-widest text-muted-foreground">// NEW CREW</p>
                 <h1 className="text-2xl text-primary">Register a crew</h1>

@@ -10,6 +10,7 @@ import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { TagInput } from '@/components/ui/tag-input';
 import { api, useAction, useUser } from '@/lib/api';
+import { cn } from '@/lib/utils';
 
 type Target = DiscountInput['target'];
 
@@ -128,7 +129,7 @@ function DiscountForm({ target, value, removable = false, onSaved }: { target: T
             }}
         >
             <div className="flex flex-wrap items-end gap-2">
-                <div className="w-28">
+                <div className={split ? 'w-28' : 'w-40'}>
                     <Label htmlFor={`rent-${id}`}>{split ? 'Rent' : 'Rent and lifestyle'}</Label>
                     <PercentInput id={`rent-${id}`} value={rent} onChange={setRent} />
                 </div>
@@ -139,16 +140,15 @@ function DiscountForm({ target, value, removable = false, onSaved }: { target: T
                     </div>
                 )}
                 {removable && (
-                    <ConfirmButton size="sm" className="mb-0.5" label="Remove" title="Remove their own discount?" description="Everyone's discount applies to them instead." disabled={remove.isPending} onConfirm={() => remove.mutate()} />
+                    <ConfirmButton size="sm" className="mb-0.5 ml-auto" label="Remove" title="Remove their own discount?" description="Everyone's discount applies to them instead." disabled={remove.isPending} onConfirm={() => remove.mutate()} />
                 )}
-                <Button type="submit" size="sm" className="mb-0.5" disabled={!valid || (!changed && !onSaved) || save.isPending}>
+                <Button type="submit" size="sm" className={cn('mb-0.5', !removable && 'ml-auto')} disabled={!valid || (!changed && !onSaved) || save.isPending}>
                     Save
                 </Button>
             </div>
             <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                 <input
                     type="checkbox"
-                    className="size-4 accent-primary"
                     checked={split}
                     onChange={(e) => {
                         setSplit(e.target.checked);
@@ -163,9 +163,6 @@ function DiscountForm({ target, value, removable = false, onSaved }: { target: T
 
 function PercentInput({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
     return (
-        <div className="flex items-center gap-1">
-            <Input id={id} type="number" min={0} max={100} value={value} onChange={(e) => onChange(e.target.value)} className="min-w-0" />
-            <span className="text-sm text-muted-foreground">%</span>
-        </div>
+        <Input id={id} type="number" min={0} max={100} after="%" value={value} onChange={(e) => onChange(e.target.value)} />
     );
 }

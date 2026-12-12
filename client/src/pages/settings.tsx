@@ -3,6 +3,7 @@ import type { QuinnSettingsView } from '@shared/dice';
 import { ADDONS, BOOKS } from '@shared/compendium/books';
 import { Toggle } from '@/components/notifications';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { X } from 'lucide-react';
 import { type ComponentProps, type FormEvent, useState } from 'react';
 import { ConfirmButton, FieldError, Loading, Say } from '@/components/common';
 import { AdminTabs } from '@/components/admin-tabs';
@@ -128,6 +129,7 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                     <CardTitle>Server</CardTitle>
                     {view.guilds.length ? (
                         <Select
+                            aria-label="Server"
                             value={form.guildId ?? ''}
                             disabled={!isOwner}
                             placeholder="Pick a server"
@@ -152,7 +154,7 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                 {options && (
                     <Card className="space-y-3">
                         <CardTitle>Gig forum</CardTitle>
-                        <Select value={form.forumId ?? ''} placeholder="Pick a forum" options={toOptions(options.forums)} onChange={(forumId) => set({ forumId: forumId || null })} />
+                        <Select aria-label="Gig forum" value={form.forumId ?? ''} placeholder="Pick a forum" options={toOptions(options.forums)} onChange={(forumId) => set({ forumId: forumId || null })} />
                         {!options.forums.length && <Say>no forums the bot can see. make one, or check the bot's permissions.</Say>}
                     </Card>
                 )}
@@ -163,6 +165,7 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                             DM channel
                         </CardTitle>
                         <Select
+                            aria-label="DM channel"
                             value={form.dmChannelId ?? ''}
                             placeholder="None: chats stay on the web"
                             options={[{ value: '', label: 'None: chats stay on the web' }, ...toOptions(options.textChannels ?? [])]}
@@ -177,6 +180,7 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                             In-character category
                         </CardTitle>
                         <Select
+                            aria-label="In-character category"
                             value={form.icCategoryId ?? ''}
                             placeholder="None"
                             options={[{ value: '', label: 'None' }, ...toOptions(options.categories ?? [])]}
@@ -283,9 +287,9 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                                     aria-label={`Remove ${r}`}
                                     disabled={r === FIXER_ROLE}
                                     onClick={() => set({ runnerRoles: roles.filter((x) => x !== r) })}
-                                    className="cursor-pointer px-1 text-muted-foreground hover:text-destructive disabled:hidden"
+                                    className="-my-1 grid size-6 cursor-pointer place-items-center text-muted-foreground hover:text-destructive disabled:hidden pointer-coarse:size-8"
                                 >
-                                    ×
+                                    <X className="size-3.5" aria-hidden />
                                 </button>
                             </span>
                         ))}
@@ -301,6 +305,7 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                                 }
                             }}
                             placeholder="Add a role"
+                            aria-label="Add a role"
                             maxLength={30}
                         />
                         <Button type="button" variant="outline" disabled={!adding.trim()} onClick={addRole}>

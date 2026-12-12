@@ -25,6 +25,9 @@ const STATUS_ACTIONS: Record<string, { label: string; confirm?: string }> = {
     cancelled: { label: 'Cancel gig', confirm: 'The Discord post gets locked and archived.' },
 };
 
+/** The Manage card's buttons, left to right */
+const MANAGE_ORDER: GigStatus[] = ['cancelled', 'open', 'closed', 'completed'];
+
 export function Gig() {
     const { id } = useParams();
     const me = useUser();
@@ -104,7 +107,7 @@ export function Gig() {
             )}
             {gig.status === 'rejected' && <Say className="text-destructive">contract rejected by admin.</Say>}
 
-            <div className="grid gap-5 lg:grid-cols-[1fr_22rem] 3xl:grid-cols-[1fr_28rem]">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] 3xl:grid-cols-[minmax(0,1fr)_28rem]">
                 <div className="space-y-5">
                     {gig.imageId && (
                         <Live value={gig.imageId}>
@@ -241,8 +244,12 @@ export function Gig() {
                     {(nextStatuses.length > 0 || canDelete) && (
                         <Card>
                             <CardTitle help="status changes are posted in the gig's thread. completing or cancelling locks the post.">Manage</CardTitle>
-                            <div className="flex flex-wrap gap-2">
-                            {nextStatuses.map((status) => {
+                            {/* What loses something first, then the rest, and the yellow one last, against the edge */}
+                            <div className="flex flex-wrap justify-end gap-2">
+                            {canDelete && (
+                                <ConfirmButton size="sm" label="Delete" title="Delete this gig?" description="It's gone for good." onConfirm={() => remove.mutate()} />
+                            )}
+                            {[...nextStatuses].sort((a, b) => MANAGE_ORDER.indexOf(a) - MANAGE_ORDER.indexOf(b)).map((status) => {
                                 const action = STATUS_ACTIONS[status];
                                 // Completing has its own form for the debrief and rewards
                                 if (status === 'completed') {
@@ -268,9 +275,6 @@ export function Gig() {
                                     </Button>
                                 );
                             })}
-                            {canDelete && (
-                                <ConfirmButton size="sm" label="Delete" title="Delete this gig?" description="It's gone for good." onConfirm={() => remove.mutate()} />
-                            )}
                             </div>
                         </Card>
                     )}

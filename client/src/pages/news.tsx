@@ -5,6 +5,7 @@ import { Link, NavLink, Outlet, useLocation, useParams, useSearchParams } from '
 import { toast } from 'sonner';
 import { Loading } from '@/components/common';
 import { exportTabloid, kicker, newsDate, SECTION_LABELS, SITE_SECTIONS, SiteArticle, timeAgo, Wordmark } from '@/components/news';
+import { Button } from '@/components/ui/button';
 import { artPreviewUrl, artThumbUrl, plainImageUrl, useMe, useNews, useNewsArticle, useUser } from '@/lib/api';
 import { useNewMarkers } from '@/lib/seen';
 import { cn } from '@/lib/utils';
@@ -72,7 +73,7 @@ export function NewsSite() {
     return (
         <div className="flex flex-1 flex-col bg-[#07080c] font-paper text-neutral-200 xl:fixed xl:top-4 xl:right-56 xl:bottom-16 xl:left-56 xl:z-20 xl:border-2 xl:border-primary/40 xl:shadow-[0_0_48px_rgb(0_0_0/0.7)]">
             {/* The window's address bar */}
-            <div className="flex h-8 shrink-0 items-center gap-3 border-b border-primary/30 bg-background px-3 font-mono text-xs">
+            <div className="flex min-h-10 shrink-0 items-center gap-3 border-b border-primary/30 bg-background px-3 font-mono text-xs">
                 <span className="hidden shrink-0 gap-1.5 xl:flex" aria-hidden>
                     <i className="size-2.5 bg-primary" />
                     <i className="size-2.5 bg-accent" />
@@ -80,9 +81,11 @@ export function NewsSite() {
                 </span>
                 <span className="min-w-0 truncate text-muted-foreground">{address}</span>
                 {me.isAdmin && (
-                    <Link to="/news/new" className="ml-auto flex shrink-0 items-center gap-1.5 text-primary hover:underline">
-                        <Plus className="size-3.5" /> NEW STORY
-                    </Link>
+                    <Button asChild variant="outline" size="sm" className="ml-auto shrink-0">
+                        <Link to="/news/new">
+                            <Plus aria-hidden /> New story
+                        </Link>
+                    </Button>
                 )}
             </div>
             <div ref={scroller} className="flex flex-1 flex-col xl:min-h-0 xl:overflow-y-auto">
@@ -244,7 +247,7 @@ function Sidebar({ list, exclude }: { list: NewsSummary[]; exclude?: string }) {
                                         {!a.published && <DraftTag />}
                                         {a.headline}
                                     </span>
-                                    <span className="mt-1 block text-xs text-neutral-500">{when(a)}</span>
+                                    <span className="mt-1 block text-xs text-neutral-400">{when(a)}</span>
                                 </span>
                             </Link>
                         </li>
@@ -299,12 +302,12 @@ export function NewsFront() {
     }
 
     return (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <div className="min-w-0 space-y-6">
                 <Link to={`/news/${lead.ref}`} className="group grid border border-white/10 bg-[#0c0e14] md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                     <Thumb id={lead.imageId} size="full" className="aspect-[16/10] h-full w-full md:aspect-auto md:min-h-80" />
                     <div className="flex flex-col p-5 md:p-7">
-                        <p className="font-label text-sm font-semibold tracking-widest text-news uppercase">{kicker(lead)}</p>
+                        <p className="font-label text-sm font-semibold tracking-widest text-news-bright uppercase">{kicker(lead)}</p>
                         <h2 className="mt-2 font-headline text-3xl leading-[1.05] font-normal tracking-normal text-white normal-case group-hover:underline md:text-5xl">
                             {!lead.published && <DraftTag />}
                             {fresh.has(lead.id) && <NewStoryTag />}
@@ -312,7 +315,7 @@ export function NewsFront() {
                         </h2>
                         {lead.subheadline && <p className="mt-3 font-paper text-lg leading-snug text-neutral-300">{lead.subheadline}</p>}
                         {lead.excerpt && <p className="mt-3 font-paper text-[15px] leading-relaxed text-neutral-400">{lead.excerpt}</p>}
-                        <p className="mt-auto pt-4 text-sm text-neutral-500">
+                        <p className="mt-auto pt-4 text-sm text-neutral-400">
                             {lead.byline ? `By ${lead.byline} · ` : ''}
                             {lead.publishedAt ? newsDate(lead.publishedAt) : 'Not published'}
                         </p>
@@ -325,14 +328,14 @@ export function NewsFront() {
                             <Link key={a.id} to={`/news/${a.ref}`} className="group flex flex-col border border-white/10 bg-[#0c0e14]">
                                 <Thumb id={a.imageId} size="preview" className="aspect-[16/10] w-full" />
                                 <div className="flex flex-1 flex-col p-4">
-                                    <p className="font-label text-xs font-semibold tracking-widest text-news uppercase">{kicker(a)}</p>
+                                    <p className="font-label text-xs font-semibold tracking-widest text-news-bright uppercase">{kicker(a)}</p>
                                     <h3 className="mt-1 font-paper text-xl leading-snug font-bold tracking-normal text-white normal-case group-hover:underline">
                                         {!a.published && <DraftTag />}
                                         {fresh.has(a.id) && <NewStoryTag />}
                                         {a.headline}
                                     </h3>
                                     {a.subheadline && <p className="mt-1.5 line-clamp-2 text-sm text-neutral-400">{a.subheadline}</p>}
-                                    <p className="mt-auto pt-3 text-xs text-neutral-500">{when(a)}</p>
+                                    <p className="mt-auto pt-3 text-xs text-neutral-400">{when(a)}</p>
                                 </div>
                             </Link>
                         ))}
@@ -366,7 +369,7 @@ export function NewsArticlePage() {
     if (!article) return <Loading className="p-5 md:p-8">loading the story...</Loading>;
 
     return (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <div className="min-w-0 border border-white/10 bg-[#0c0e14] p-5 md:p-8">
                 <ArticleTools article={article} admin={me.isAdmin} />
                 <SiteArticle article={article} />

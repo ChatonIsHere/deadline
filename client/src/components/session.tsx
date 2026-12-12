@@ -79,7 +79,7 @@ export function SessionCard({ gig, canSet }: { gig: GigView; canSet: boolean }) 
                                 </Label>
                                 <Input id="session-end" type="time" value={endValue} onChange={(e) => setEndValue(e.target.value)} disabled={!value} />
                             </div>
-                            <Button size="sm" disabled={!start || save.isPending} onClick={() => save.mutate({ sessionAt: start, sessionEndAt: end })}>
+                            <Button disabled={!start || save.isPending} onClick={() => save.mutate({ sessionAt: start, sessionEndAt: end })}>
                                 Set
                             </Button>
                         </div>
@@ -94,7 +94,7 @@ export function SessionCard({ gig, canSet }: { gig: GigView; canSet: boolean }) 
                                 Clear the time
                             </Button>
                         )}
-                        <Button asChild variant="outline" size="sm">
+                        <Button asChild variant="outline" size="sm" className="ml-auto">
                             <Link to={`/admin/availability?gig=${gig.ref}`}>Who's free?</Link>
                         </Button>
                     </div>
@@ -144,16 +144,11 @@ export function SignUp({ gig, userId }: { gig: GigView; userId: string }) {
                     {limit.used}/{limit.max} live gigs
                 </p>
             )}
-            {canJoin && !atLimit && mine && mine.length > 1 && <Select value={picked} onChange={setPicked} placeholder="Which runner?" options={mine.map((r) => ({ value: String(r.id), label: r.handle, hint: r.role }))} />}
-            <div className="flex flex-wrap gap-2">
+            {canJoin && !atLimit && mine && mine.length > 1 && <Select value={picked} onChange={setPicked} aria-label="Which runner?" placeholder="Which runner?" options={mine.map((r) => ({ value: String(r.id), label: r.handle, hint: r.role }))} />}
+            <div className="flex flex-wrap justify-end gap-2">
                 {canJoin && !atLimit && (
                     <Button size="sm" disabled={busy || (!!mine && mine.length > 1 && !picked)} onClick={() => join.mutate(picked || undefined)}>
                         {gig.sessionAt ? "Take the job" : "I'm interested"}
-                    </Button>
-                )}
-                {slot?.state === "awaiting" && (
-                    <Button size="sm" variant="accent" disabled={busy} onClick={() => confirm.mutate()}>
-                        Confirm
                     </Button>
                 )}
                 {(slot || reserve > 0) && (
@@ -165,6 +160,11 @@ export function SignUp({ gig, userId }: { gig: GigView; userId: string }) {
                         description={slot ? "Your slot opens up for someone else. If the gig fills, you may not get it back." : "You leave the reserves."}
                         onConfirm={() => leave.mutate()}
                     />
+                )}
+                {slot?.state === "awaiting" && (
+                    <Button size="sm" variant="accent" disabled={busy} onClick={() => confirm.mutate()}>
+                        Confirm
+                    </Button>
                 )}
             </div>
         </div>
@@ -187,8 +187,8 @@ export function AssignRunner({ gig }: { gig: GigView }) {
 
     return (
         <div className="mt-4 flex items-center gap-2">
-            <Select value={runnerId} onChange={setRunnerId} placeholder="Add a runner..." options={options.map((r) => ({ value: String(r.id), label: r.handle, handle: r.slug, hint: r.owner?.name }))} />
-            <Button size="icon" title="Add" disabled={!runnerId || assign.isPending} onClick={() => assign.mutate()}>
+            <Select value={runnerId} onChange={setRunnerId} aria-label="Add a runner" placeholder="Add a runner..." options={options.map((r) => ({ value: String(r.id), label: r.handle, handle: r.slug, hint: r.owner?.name }))} />
+            <Button size="icon" title="Add" aria-label="Add them to the gig" disabled={!runnerId || assign.isPending} onClick={() => assign.mutate()}>
                 <UserPlus />
             </Button>
         </div>

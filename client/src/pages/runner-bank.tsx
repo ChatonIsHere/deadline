@@ -85,7 +85,7 @@ export function RunnerBankPage() {
             label="BANKING"
             aside={
                 open.length > 0 && (
-                    <div className="text-right">
+                    <div className="sm:text-right">
                         <Money roll amount={total} className="text-2xl" />
                         <p className="text-xs text-muted-foreground">
                             across {open.length} account{open.length === 1 ? '' : 's'}
@@ -106,7 +106,7 @@ export function RunnerBankPage() {
                 </div>
             ) : (
                 // Accounts, money over time with the history, and the money card, about 1 : 3 : 1, with the sides never too narrow for their tabs and tiles
-                <div className="grid items-start gap-5 lg:grid-cols-[minmax(11rem,1fr)_minmax(0,3fr)_minmax(18.5rem,1fr)]">
+                <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(11rem,1fr)_minmax(0,3fr)_minmax(18.5rem,1fr)]">
                     <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
                         {open.map((a, n) => (
                             <AccountTile
@@ -369,8 +369,9 @@ function AccountTile({ account: a, runner, selected, onSelect, className }: { ac
     return (
         <Card className={cn('p-4', selected && '[--frame:var(--color-primary)]', className)}>
             <button type="button" className="block w-full cursor-pointer text-left" aria-pressed={selected} onClick={onSelect}>
-                <span className="flex items-baseline justify-between gap-2">
-                    <span className="flex min-w-0 items-center gap-1.5">
+                {/* The tags go under a name that needs the whole row */}
+                <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+                    <span className="flex max-w-full min-w-0 items-center gap-1.5">
                         <Swatch colour={a.colour} />
                         <span className="truncate text-xs text-accent">{a.name}</span>
                     </span>
@@ -1145,7 +1146,7 @@ function DealTick({ checked, onChange, label, help }: { checked: boolean; onChan
     return (
         <span className="flex items-center gap-2">
             <label className="flex cursor-pointer items-center gap-2 text-sm">
-                <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="accent-primary" />
+                <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
                 {label}
             </label>
             <Help>{help}</Help>

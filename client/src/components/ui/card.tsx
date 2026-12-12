@@ -20,15 +20,20 @@ export function Card({ className, ...props }: ComponentProps<'div'>) {
  */
 export function CardTitle({ className, help, private: secret, actions, ...props }: ComponentProps<'h2'> & { help?: string; private?: boolean; actions?: ReactNode }) {
     const extras = help || secret || actions;
-    const title = <h2 className={cn('mb-3 text-xs text-accent', extras && 'mb-0', className)} {...props} />;
+    const title = <h2 className={cn('mb-3 text-xs text-accent', extras && 'mb-0 min-w-0', className)} {...props} />;
     if (!extras) return title;
     return (
-        <div className="mb-3 flex flex-wrap items-center gap-2">
+        // Only buttons drop to a row of their own when there's no room. A "?" alone stays beside the title.
+        <div className={cn('mb-3 flex items-center gap-2', actions && 'flex-wrap')}>
             {title}
             {secret && <PrivateMark />}
             {/* Actions, then the "?" at the far right, where every card has it */}
-            {actions && <div className="ml-auto flex gap-2">{actions}</div>}
-            {help && <Help end>{help}</Help>}
+            {(actions || help) && (
+                <div className="ml-auto flex max-w-full items-center justify-end gap-2">
+                    {actions}
+                    {help && <Help end>{help}</Help>}
+                </div>
+            )}
         </div>
     );
 }

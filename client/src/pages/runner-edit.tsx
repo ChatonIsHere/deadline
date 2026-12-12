@@ -113,11 +113,16 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
 
     const page = (
         // Fifths: the picture (with the gallery in a window) and the danger zone, then the runner, then what's written about them. Phones: one column.
-        <div className='grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,2fr)]'>
+        <div className='grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,2fr)]'>
             {/* Outside the form, so nothing in its windows submits it */}
-            <div className='space-y-5'>
+            <div className='max-lg:contents lg:space-y-5'>
                 <PictureCard form={form} set={set} />
-                {runner && <DangerCard runner={runner} />}
+                {/* Phones: the very end of the page, after the save button */}
+                {runner && (
+                    <div className='max-lg:order-last'>
+                        <DangerCard runner={runner} />
+                    </div>
+                )}
             </div>
 
             {/* Its columns join the grid around it. The buttons (Save by the name, Create at the bottom) submit it by its id. */}
@@ -130,6 +135,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                             <CardTitle help="the runner shows on that player's Runners tab, and they can sign it up for gigs.">Player</CardTitle>
                             <Select
                                 id='player'
+                                aria-label='Player'
                                 value={form.ownerId ?? ''}
                                 onChange={(ownerId) => set({ ownerId })}
                                 options={[
@@ -142,12 +148,12 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                     )}
                     <Card className='flex flex-1 flex-col'>
                         <CardTitle help='who they are. shown on their profile.'>Bio</CardTitle>
-                        <MarkdownEditor value={form.bio ?? ''} onChange={(bio) => set({ bio })} max={2000} fill />
+                        <MarkdownEditor label='Bio' value={form.bio ?? ''} onChange={(bio) => set({ bio })} max={2000} fill />
                     </Card>
                     <Card className='space-y-4'>
                         <CardTitle>Runner</CardTitle>
                         {/* Wide (no fixer profile beside it): the names on the left, the roles on the right */}
-                        <div className={cn('grid items-start gap-4', !isFixer && 'md:grid-cols-2')}>
+                        <div className={cn('grid grid-cols-1 items-start gap-4', !isFixer && 'md:grid-cols-2')}>
                             <div className='space-y-4'>
                                 <div data-tour='runner-alias'>
                                     <Label htmlFor='handle' help='the name everyone sees: on their profile, in chats and lists. one of a kind, and you can change it.'>
@@ -211,14 +217,13 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                 )}
             </form>
 
-            {!runner && (
-                <div className='flex flex-wrap items-center justify-end gap-3 lg:col-span-3'>
-                    <FieldError>{error}</FieldError>
-                    <Button type='submit' form='runner-form' disabled={save.isPending} data-tour='runner-create'>
-                        Create
-                    </Button>
-                </div>
-            )}
+            {/* Changing one, Save is by the name; on phones that's a long way up, so it's here as well */}
+            <div className={cn('flex flex-wrap items-center justify-end gap-3 lg:col-span-3', runner && 'lg:hidden')}>
+                <FieldError>{error}</FieldError>
+                <Button type='submit' form='runner-form' disabled={save.isPending} data-tour={runner ? undefined : 'runner-create'}>
+                    {runner ? 'Save changes' : 'Create'}
+                </Button>
+            </div>
         </div>
     );
     // A new runner has no tabs yet
@@ -255,7 +260,7 @@ function PictureCard({ form, set }: { form: RunnerInput; set: (patch: Partial<Ru
     return (
         <Card className='space-y-3' data-tour='runner-picture'>
             <CardTitle help="a square picture, shown on gigs, crews and the runner's profile. the gallery is more pictures, any shape, on their profile.">Picture</CardTitle>
-            <RunnerAvatar runner={{ handle: form.handle || '?', imageId: form.imageId }} framed className='aspect-square h-auto w-full text-5xl' />
+            <RunnerAvatar runner={{ handle: form.handle || '?', imageId: form.imageId }} framed className='aspect-square h-auto w-full max-lg:mx-auto max-lg:max-w-80 text-5xl' />
             <UploadButton className='w-full' options={{ kind: 'avatar' }} onUploaded={([imageId]) => set({ imageId })} />
             <Button type='button' variant='outline' size='sm' className='w-full' onClick={() => setGallery(true)}>
                 Gallery · {form.artIds.length}/{MAX_ART}

@@ -58,7 +58,7 @@ export function FileBrowser({ owner, noDrives }: { owner: NamedOwner; noDrives?:
     const drive = drives.get(spot.top);
 
     return (
-        <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
             <div className="lg:hidden">
                 <Label htmlFor="file-drive">Drive</Label>
                 <Select id="file-drive" value={spot.top} onChange={go} options={tops.map((s) => ({ value: s.key, label: s.name, hint: [drives.get(s.key)?.group, count(s.key) || null].filter(Boolean).join(' · ') }))} />
@@ -128,7 +128,7 @@ export function FileBrowser({ owner, noDrives }: { owner: NamedOwner; noDrives?:
                         ))}
                     </ul>
                 ) : (
-                    <p className="py-6 text-center text-sm text-muted-foreground">{spot.key === INBOX_NODE ? 'nothing sent here yet.' : 'empty.'}</p>
+                    <Say className="py-6 text-center">{spot.key === INBOX_NODE ? 'nothing sent here yet.' : 'nothing filed here yet.'}</Say>
                 )}
             </Card>
 

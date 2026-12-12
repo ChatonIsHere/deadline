@@ -44,10 +44,10 @@ export function NetListPage() {
                         <Input id="net-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="e.g. Safehouse, the Kestrel's rig" />
                     </div>
                     <label className="flex cursor-pointer items-center gap-2 pb-2 text-sm">
-                        <input type="checkbox" checked={vehicle} onChange={(e) => setVehicle(e.target.checked)} className="size-4 cursor-pointer accent-[var(--color-primary)]" />
+                        <input type="checkbox" checked={vehicle} onChange={(e) => setVehicle(e.target.checked)} />
                         For a vehicle (floor 0, 6 floors at most)
                     </label>
-                    <Button type="submit" disabled={create.isPending}>
+                    <Button type="submit" className="ml-auto" disabled={create.isPending}>
                         Start
                     </Button>
                 </form>
@@ -71,7 +71,7 @@ export function NetListPage() {
                     ))}
                 </div>
             ) : (
-                <Say>no NET Architectures yet. Start one above.</Say>
+                <Say>no NET Architectures yet. start one above.</Say>
             )}
         </div>
     );

@@ -63,12 +63,12 @@ function MoneyChart({ queryKey, url, help, className }: { queryKey: unknown[]; u
     return (
         <Card className={cn('space-y-3', className)}>
             <CardTitle help={help}>Money over time</CardTitle>
-            {/* The range first (it scopes everything under it), then how to show it */}
+            {/* Both redraw the one chart, so neither has a panel of its own (aria-controls). The range first (it scopes everything under it), then how to show it */}
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <Tabs value={range} onValueChange={(v) => setRange(v as MoneyRange)}>
                     <TabsList className="mb-0" aria-label="How far back">
                         {MONEY_RANGES.map((r) => (
-                            <TabsTrigger key={r} value={r} className="px-2.5 py-1.5 text-xs tracking-normal">
+                            <TabsTrigger key={r} value={r} aria-controls={undefined} className="px-2.5 py-1.5 text-xs tracking-normal">
                                 {RANGE_LABEL[r]}
                             </TabsTrigger>
                         ))}
@@ -77,7 +77,7 @@ function MoneyChart({ queryKey, url, help, className }: { queryKey: unknown[]; u
                 <Tabs value={shown} onValueChange={(v) => setView(v as View)}>
                     <TabsList className="mb-0" aria-label="Show">
                         {views.map((v) => (
-                            <TabsTrigger key={v} value={v} className="px-2.5 py-1.5 text-xs tracking-normal">
+                            <TabsTrigger key={v} value={v} aria-controls={undefined} className="px-2.5 py-1.5 text-xs tracking-normal">
                                 {v}
                             </TabsTrigger>
                         ))}

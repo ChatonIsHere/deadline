@@ -1,9 +1,9 @@
 import { canCreateCrew, canCreateGig } from '@shared/permissions';
 import { isLive } from '@shared/schemas';
-import { Plus } from 'lucide-react';
+import { Briefcase, Handshake, type LucideIcon, MessageSquare, Newspaper, Plus, Shield, User, UsersRound } from 'lucide-react';
 import { NavTray, useSwipeUp } from '@/components/nav-pins';
 import { useIsFetching, useIsMutating } from '@tanstack/react-query';
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { ChatTab, UnreadBadge, useChatToasts, useUnreadCount } from '@/components/chat';
@@ -55,14 +55,17 @@ function SetupReminder() {
 /** Night City Today's own pages (not its editor), which show as a window rather than a page. */
 export const isNewsSite = (pathname: string) => /^\/news(\/(?!new\/?$)[^/]+)?\/?$/.test(pathname);
 
+const LIST_TITLES: Record<string, string> = { '/gigs': 'Gigs', '/runners': 'Runners', '/fixers': 'Fixers', '/crews': 'Crews', '/compendium': 'Compendium' };
+
 /** Where someone can be before they've finished first-time setup. */
 const SETUP_PATHS = ['/setup', '/runners/new'];
 
 interface Channel {
     to: string;
     label: string;
-    /** Three letters for the phone bar. */
+    /** Three letters for the phone bar, and the icon over them */
     short: string;
+    icon?: LucideIcon;
     /** Unread messages and the like */
     badge?: number;
     /** New since you were last here, in cyan */
@@ -159,15 +162,15 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
     // 00 is Navigation, your pins: a channel on desktop, the tray under the channel bar on phones
     const channels: Channel[] = [
         { to: '/nav', label: 'Navigation', short: 'NAV' },
-        { to: '/gigs', label: 'Gigs', short: 'GIG', fresh: freshGigs },
-        { to: '/runners', label: 'Runners', short: 'RNS' },
-        { to: '/fixers', label: 'Fixers', short: 'FIX' },
-        { to: '/crews', label: 'Crews', short: 'CRW' },
-        { to: '/news', label: 'News', short: 'NWS', fresh: freshNews },
-        { to: '/messages', label: 'Messages', short: 'MSG', badge: unread },
+        { to: '/gigs', label: 'Gigs', short: 'GIG', icon: Briefcase, fresh: freshGigs },
+        { to: '/runners', label: 'Runners', short: 'RNS', icon: User },
+        { to: '/fixers', label: 'Fixers', short: 'FIX', icon: Handshake },
+        { to: '/crews', label: 'Crews', short: 'CRW', icon: UsersRound },
+        { to: '/news', label: 'News', short: 'NWS', icon: Newspaper, fresh: freshNews },
+        { to: '/messages', label: 'Messages', short: 'MSG', icon: MessageSquare, badge: unread },
         // Settings, the picture library and player availability, as tabs
         // Straight to its first tab: /admin redirects there, and the prompt showed both
-        ...(me.isAdmin ? [{ to: '/admin/settings', section: '/admin', label: 'Admin', short: 'ADM' }] : []),
+        ...(me.isAdmin ? [{ to: '/admin/settings', section: '/admin', label: 'Admin', short: 'ADM', icon: Shield }] : []),
     ];
 
     useChannelKeys(channels, () => setKeys(true));
@@ -216,6 +219,8 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
                             {/* Desktop: centred on the whole window, and narrow enough to clear the channel tab on the left (13rem tab, then the 2rem padding as a gap). Very wide screens give every page more room. */}
                             {/* Desktop: pages sit in the middle of the space above the prompt bar, and taller ones start at the top. A page with tabs fills it instead (xl:flex-1), keeping its tab bar up top and centring what's under it. */}
                             <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 pb-24 md:px-8 xl:w-[min(72rem,calc(100%-26rem))] xl:pb-6 3xl:w-[min(96rem,calc(100%-26rem))] 3xl:max-w-[96rem]">
+                                {/* The prompt bar says where you are; this says it to a screen reader on the lists, which have no heading */}
+                                {LIST_TITLES[pathname] && <h1 className="sr-only">{LIST_TITLES[pathname]}</h1>}
                                 {me.isAdmin && <SetupReminder />}
                                 {/* A page that's only a line from the board (nothing here yet, no such gig) centres it */}
                                 <div className="flex flex-1 flex-col [&>p]:text-center xl:*:my-auto xl:*:w-full">
@@ -242,20 +247,12 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
             )}
 
             {/* Swipe it up (or tap the handle) for the Navigation tray. touch-none: the swipe is ours, not the browser's */}
-            <nav data-tour="channels" {...swipeUp} className="relative shrink-0 touch-none border-t-2 border-primary/40 bg-background xl:hidden">
-                <button type="button" onClick={() => setTray(true)} aria-label="Navigation: your pins" title="Navigation" className="absolute -top-3 left-1/2 flex h-5 w-20 -translate-x-1/2 cursor-pointer items-start justify-center outline-none">
-                    <span className="mt-1.5 h-1 w-10 bg-primary/60" />
+            <nav aria-label="Channels" data-tour="channels" {...swipeUp} className="relative shrink-0 touch-none border-t-2 border-primary/40 bg-background xl:hidden">
+                <button type="button" onClick={() => setTray(true)} aria-label="Navigation: your pins" title="Navigation" className="group absolute -top-4 left-1/2 flex h-6 w-28 -translate-x-1/2 cursor-pointer items-start justify-center outline-none">
+                    <span className="mt-2.5 h-1 w-10 bg-primary/60 group-focus-visible:bg-accent" />
                 </button>
                 <div className="flex">
-                    {channels.map((c, i) => c.to !== '/nav' && (
-                        <BarLink key={c.to} to={c.to} section={c.section} label={c.label} number={i}>
-                            <span className="relative font-display text-sm tracking-widest">
-                                {c.short}
-                                <UnreadBadge count={c.badge ?? 0} className="absolute -top-2.5 -right-4" />
-                                {!c.badge && <UnreadBadge count={c.fresh ?? 0} className="absolute -top-2.5 -right-4 bg-accent text-accent-foreground" />}
-                            </span>
-                        </BarLink>
-                    ))}
+                    {channels.map((c) => c.icon && <BarLink key={c.to} channel={c} icon={c.icon} />)}
                 </div>
             </nav>
 
@@ -279,14 +276,14 @@ function Rail({ channels }: { channels: Channel[] }) {
     const { pathname } = useLocation();
     if (!me) return null;
     return (
-        <aside className="tab-frame fixed top-[calc(50%-1.5rem)] left-0 z-30 hidden w-52 -translate-y-1/2 flex-col pb-4 [--cut:16px] [--frame:color-mix(in_oklab,var(--color-primary)_40%,transparent)] xl:flex">
+        <aside aria-label="Deadline" className="tab-frame fixed top-[calc(50%-1.5rem)] left-0 z-30 hidden w-52 -translate-y-1/2 flex-col pb-4 [--cut:16px] [--frame:color-mix(in_oklab,var(--color-primary)_40%,transparent)] xl:flex">
             <Link to="/gigs" className="flex h-12 items-center gap-2 border-b-2 border-primary/40 px-4">
                 <img src="/logo.svg" alt="" className="size-6" />
                 <span className="font-display text-lg font-bold tracking-[0.2em] text-primary">DEADLINE</span>
             </Link>
 
             <p className="px-4 pt-5 pb-2 text-xs tracking-widest text-muted-foreground">// CHANNELS</p>
-            <nav data-tour="channels" className="flex flex-col">
+            <nav aria-label="Channels" data-tour="channels" className="flex flex-col">
                 {channels.map((c, i) => (
                     <NavLink
                         key={c.to}
@@ -299,7 +296,7 @@ function Rail({ channels }: { channels: Channel[] }) {
                             )
                         }
                     >
-                        <span className="w-6 shrink-0 text-xs tabular-nums opacity-60">{channelNo(i)}</span>
+                        <span className="w-6 shrink-0 text-xs tabular-nums opacity-80">{channelNo(i)}</span>
                         {c.label}
                         <UnreadBadge count={c.badge ?? 0} className="ml-auto" />
                         {!c.badge && <UnreadBadge count={c.fresh ?? 0} className="ml-auto bg-accent text-accent-foreground" />}
@@ -323,7 +320,7 @@ function PromptBar({ onOpen }: { onOpen: () => void }) {
     return (
         // Phones: the first row, under the browser bar. Desktop: stuck to the bottom of the window.
         // Offline, it goes red and says so.
-        <div
+        <header
             data-tour="prompt-bar"
             className={cn(
                 'relative order-first flex h-12 w-full shrink-0 items-center gap-2 border-b-2 bg-background px-4 text-sm transition-colors duration-200 xl:sticky xl:bottom-0 xl:z-20 xl:order-none xl:border-t xl:border-b-0 xl:px-8',
@@ -372,10 +369,10 @@ function PromptBar({ onOpen }: { onOpen: () => void }) {
             )}
             <NightCityClock />
             {/* Desktop only: on phones the prompt itself is the button */}
-            <button type="button" onClick={onOpen} aria-label="Jump to... (Ctrl+K)" className="hidden shrink-0 cursor-pointer items-center text-muted-foreground outline-none xl:flex">
-                <kbd className="cut bg-muted px-2 py-0.5 text-xs tracking-widest [--cut:4px]">CTRL K</kbd>
+            <button type="button" onClick={onOpen} aria-label="Jump to... (Ctrl+K)" className="group hidden shrink-0 cursor-pointer items-center self-stretch text-muted-foreground outline-none xl:flex">
+                <kbd className="cut bg-muted px-2 py-0.5 text-xs tracking-widest [--cut:4px] group-hover:bg-primary group-hover:text-primary-foreground group-focus-visible:bg-accent group-focus-visible:text-accent-foreground">CTRL K</kbd>
             </button>
-        </div>
+        </header>
     );
 }
 
@@ -473,8 +470,8 @@ function usePath(): string {
     return parts.join('/');
 }
 
-/** One channel in the phone bar: its number over its short name. The active one gets a bar on top. */
-function BarLink({ to, section, label, number, children }: { to: string; section?: string; label: string; number?: number; children: ReactNode }) {
+/** One channel in the phone bar: its icon over its short name, with what's unread or new there at the icon's corner. The active one gets a bar on top. */
+function BarLink({ channel: { to, section, label, short, badge = 0, fresh = 0 }, icon: Icon }: { channel: Channel; icon: LucideIcon }) {
     const { pathname } = useLocation();
     return (
         <NavLink
@@ -489,9 +486,11 @@ function BarLink({ to, section, label, number, children }: { to: string; section
                 )
             }
         >
-            {number && <span className="font-display text-xs tracking-widest">{channelNo(number)}</span>}
-            {children}
-            {!number && <span className="font-display text-xs tracking-widest">YOU</span>}
+            <span className="relative">
+                <Icon className="size-5" aria-hidden />
+                <UnreadBadge count={badge || fresh} className={cn('absolute -top-2 left-3.5', !badge && 'bg-accent text-accent-foreground')} />
+            </span>
+            <span className="font-display text-sm tracking-widest">{short}</span>
         </NavLink>
     );
 }

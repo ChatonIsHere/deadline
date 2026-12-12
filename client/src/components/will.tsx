@@ -172,7 +172,7 @@ function WillForm({ bank, will, onSaved }: { bank: RunnerBankView; will: WillVie
 
             <section className="space-y-1">
                 <Label help="their gear, vehicles, the place, who gets the cat, last words. only you and the admins see it until they die; then it's on their profile for everyone.">Everything else</Label>
-                <MarkdownEditor value={note} onChange={setNote} max={MAX_WILL_NOTE} />
+                <MarkdownEditor label="Note" value={note} onChange={setNote} max={MAX_WILL_NOTE} />
             </section>
 
             <div className="flex justify-end gap-2">

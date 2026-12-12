@@ -78,7 +78,7 @@ export function MePage() {
 
     return (
         // Desktop: two columns, the availability grid on its own on the right
-        <div className="mx-auto max-w-2xl space-y-5 lg:max-w-6xl">
+        <div className="mx-auto w-full max-w-2xl space-y-5 lg:max-w-6xl">
             <PageHeader to="/me" picture={<Avatar member={me} className="size-12 [--cut:8px]" />} label={(roles || 'Player').toUpperCase()} name={me.name} />
 
             {/* Two columns that end level, split when the page loads (BalancedColumns) */}

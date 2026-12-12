@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { type Tag, TagInput } from '@/components/ui/tag-input';
 import { useAvailability, useCrews, useGigs, useUser } from '@/lib/api';
+import { useTouch } from '@/lib/media';
 import { daysAway, formatSession, useTimeZone, zoneOffset } from '@/lib/time';
 
 type Placed = PlayerAvailability & { timezone: string };
@@ -28,6 +29,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 export function AvailabilityPage() {
     const me = useUser();
     const tz = useTimeZone();
+    const touch = useTouch();
     const everyone = useAvailability(me.isAdmin).data;
     const crews = useCrews().data;
     const allGigs = useGigs().data;
@@ -102,9 +104,9 @@ export function AvailabilityPage() {
 
     return (
         <PageFrame nav={<AdminTabs />}>
-                <TagInput id="availability-filter" options={tags} value={selected} onChange={setSelected} placeholder="Everyone. Type a crew, gig or player to narrow it..." />
+                <TagInput id="availability-filter" aria-label="Whose availability" options={tags} value={selected} onChange={setSelected} placeholder="Everyone. Type a crew, gig or player to narrow it..." />
 
-                <div className="grid gap-5 lg:grid-cols-[1fr_18rem] 3xl:grid-cols-[1fr_24rem]">
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] 3xl:grid-cols-[minmax(0,1fr)_24rem]">
                     <Card className="space-y-3">
                         <CardTitle help="everyone's usual week on your clock. each hour is the next time it comes round, so clock changes coming up this week, in any country, are placed right.">
                             Usual week
@@ -140,7 +142,7 @@ export function AvailabilityPage() {
                                 </div>
                                 <div className="space-y-3 [scrollbar-width:thin] lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
                                     {!cell ? (
-                                        <Say>point at an hour to see who's free. click one to keep it here.</Say>
+                                        <Say>{touch ? "tap an hour to see who's free." : "point at an hour to see who's free. click one to keep it here."}</Say>
                                     ) : cell.skipped ? (
                                         <Say>your clocks skip this hour this week.</Say>
                                     ) : (

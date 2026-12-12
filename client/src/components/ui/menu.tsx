@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, EllipsisVertical } from 'lucide-react';
 import { DropdownMenu as M } from 'radix-ui';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -19,17 +19,23 @@ export interface MenuItem {
 /**
  * "More": things done now and then, in a menu rather than a row of buttons. Items that open a
  * window set state here and the window sits outside the menu, so it stays open once the menu
- * closes. Nothing to show, no button.
+ * closes. Nothing to show, no button. `size="icon"`: just the dots, in a row of icon buttons.
  */
-export function MoreMenu({ items, label = 'More', size = 'sm', className }: { items: (MenuItem | false | null | undefined)[]; label?: string; size?: 'sm' | 'default'; className?: string }) {
+export function MoreMenu({ items, label = 'More', size = 'sm', className }: { items: (MenuItem | false | null | undefined)[]; label?: string; size?: 'sm' | 'default' | 'icon'; className?: string }) {
     const shown = items.filter((i): i is MenuItem => !!i);
     if (!shown.length) return null;
     return (
         <M.Root modal={false}>
             <M.Trigger asChild>
-                <Button variant="outline" size={size} className={className}>
-                    {label} <ChevronDown className="size-3.5" aria-hidden />
-                </Button>
+                {size === 'icon' ? (
+                    <Button variant="ghost" size="icon" className={className} aria-label={label} title={label}>
+                        <EllipsisVertical className="size-4" aria-hidden />
+                    </Button>
+                ) : (
+                    <Button variant="outline" size={size} className={className}>
+                        {label} <ChevronDown className="size-3.5" aria-hidden />
+                    </Button>
+                )}
             </M.Trigger>
             <M.Portal>
                 <M.Content align="end" sideOffset={4} className="z-50 min-w-48 max-w-72">

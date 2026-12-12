@@ -13,7 +13,7 @@ export function TimezonePicker({ id, value, onChange }: { id: string; value: str
     const valid = isTimeZone(value) && zones.some((z) => z.value === value);
     return (
         <div className="space-y-1">
-            <Combobox id={id} value={value} onChange={onChange} suggestions={zones} maxLength={64} />
+            <Combobox id={id} aria-label="Timezone" value={value} onChange={onChange} suggestions={zones} maxLength={64} />
             <p className={cn('text-xs', valid ? 'text-muted-foreground' : 'text-destructive')}>
                 {valid ? `It's ${clock(Date.now(), value)} there (${zoneOffset(value)}).` : 'Pick a timezone from the list, like Europe/London.'}
             </p>

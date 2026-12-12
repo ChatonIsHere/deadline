@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
  *   and the Confirm in that window is destructive (solid red).
  * Things done now and then go in a More menu (MoreMenu) rather than a row of buttons. A card's own
  * buttons go in its title row (CardTitle `actions`), at the right-hand edge; a form's submit at its
- * bottom right.
+ * bottom right. On a touch screen the small sizes grow a little, for fingers.
  */
 const buttonVariants = cva(
     // An icon in it is size-4 (size-3.5 in a small one) unless it says otherwise
@@ -25,19 +25,20 @@ const buttonVariants = cva(
                 default: 'bg-primary text-primary-foreground hover:bg-primary/80 focus-visible:shadow-[inset_0_0_0_2px_var(--color-background)]',
                 accent: 'bg-accent text-accent-foreground hover:bg-accent/80 focus-visible:shadow-[inset_0_0_0_2px_var(--color-background)]',
                 destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/80 focus-visible:shadow-[inset_0_0_0_2px_var(--color-background)]',
-                outline: 'cut-frame [--fill:var(--color-background)] hover:[--frame:var(--color-primary)] focus-visible:[--frame:var(--color-accent)]',
+                // Its own grey frame, or it takes the yellow one of the window it's in and reads as the main thing to do
+                outline: 'cut-frame [--fill:var(--color-background)] [--frame:var(--color-border)] hover:[--frame:var(--color-primary)] focus-visible:[--frame:var(--color-accent)]',
                 danger: 'cut-frame text-destructive [--fill:var(--color-background)] [--frame:color-mix(in_oklab,var(--color-destructive)_60%,transparent)] hover:[--frame:var(--color-destructive)] hover:[--fill:color-mix(in_oklab,var(--color-destructive)_12%,var(--color-background))] focus-visible:[--frame:var(--color-accent)]',
                 ghost: 'text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]',
             },
             size: {
                 default: '',
-                sm: 'h-7 px-3 text-xs [--cut:6px] [&_svg:not([class*=size-])]:size-3.5',
+                sm: 'h-7 px-3 text-xs [--cut:6px] pointer-coarse:h-8 [&_svg:not([class*=size-])]:size-3.5',
                 // Profile actions: big enough for a thumb on phones, a little over sm on wider screens.
                 // In a narrow column a long one (Downtime 12 DT · Humanity 42/48) wraps instead of spilling out
                 action: 'h-auto min-h-10 max-w-full flex-wrap gap-x-2 gap-y-0 px-4 py-1 text-sm [--cut:8px] sm:min-h-8 sm:px-3 sm:text-xs sm:[--cut:6px]',
-                icon: 'size-8 px-0 [--cut:6px]',
+                icon: 'size-8 shrink-0 px-0 [--cut:6px] pointer-coarse:size-9',
                 // Beside small buttons and in tight rows (a chat's tools, a list's remove)
-                'icon-sm': 'size-7 px-0 [--cut:5px] [&_svg:not([class*=size-])]:size-3.5',
+                'icon-sm': 'size-7 shrink-0 px-0 [--cut:5px] pointer-coarse:size-8 [&_svg:not([class*=size-])]:size-3.5',
             },
         },
         defaultVariants: { variant: 'default', size: 'default' },

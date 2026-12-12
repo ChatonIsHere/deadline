@@ -156,7 +156,7 @@ function RetireDialog({ runner, only, label, onSave, busy, editing }: { runner: 
                 {status === 'dead' && (
                     <div className="mt-4 space-y-1">
                         <Label help={runner.status !== 'dead' ? "flatlining reads their will, if they bank: the money in the accounts they hold alone goes out as it says, they come off shared ones, and it's read out on their profile. money that goes out stays out, even if an admin brings them back." : undefined}>Obituary</Label>
-                        <MarkdownEditor value={obituary} onChange={setObituary} max={4000} />
+                        <MarkdownEditor label="Obituary" value={obituary} onChange={setObituary} max={4000} />
                     </div>
                 )}
 

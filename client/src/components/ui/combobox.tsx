@@ -49,8 +49,11 @@ export function Combobox({
     suggestions,
     maxLength,
     placeholder,
+    'aria-label': ariaLabel,
 }: {
     id: string;
+    /** Its name, when there's no label for it on the page */
+    'aria-label'?: string;
     value: string;
     onChange: (value: string) => void;
     suggestions: Suggestion[];
@@ -88,6 +91,7 @@ export function Combobox({
             <Popover.Anchor asChild>
                 <Input
                     id={id}
+                    aria-label={ariaLabel}
                     value={value}
                     maxLength={maxLength}
                     placeholder={placeholder}

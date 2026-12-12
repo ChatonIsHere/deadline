@@ -295,11 +295,14 @@ export function Help({ children, label = 'What is this?', end = false }: { child
                     aria-label={label}
                     className={cn(
                         // The negative margin keeps it no taller than the small text it sits by, so a row with one lines up with a row without
-                        'cut -my-0.5 inline-grid size-5 shrink-0 cursor-pointer place-items-center bg-accent font-display text-xs leading-none font-bold text-accent-foreground outline-none [--cut:5px] hover:bg-accent/80 focus-visible:shadow-[inset_0_0_0_2px_var(--color-background)]',
+                        'group/help relative -my-0.5 inline-grid size-5 shrink-0 cursor-pointer outline-none',
+                        // A finger needs more than the mark itself: it can land a little around it too
+                        "pointer-coarse:before:absolute pointer-coarse:before:-inset-x-3 pointer-coarse:before:-top-3 pointer-coarse:before:-bottom-1.5 pointer-coarse:before:content-['']",
                         end && 'ml-auto',
                     )}
                 >
-                    ?
+                    {/* The cut is on the mark, not the button, or it would clip the room for a finger */}
+                    <span className="cut grid place-items-center bg-accent font-display text-xs leading-none font-bold text-accent-foreground [--cut:5px] group-hover/help:bg-accent/80 group-focus-visible/help:shadow-[inset_0_0_0_2px_var(--color-background)]">?</span>
                 </button>
             </Popover.Trigger>
             <Popover.Portal>

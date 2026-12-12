@@ -1,13 +1,16 @@
 import { Tabs as T } from 'radix-ui';
-import { type ComponentProps, type ReactNode, useEffect, useState } from 'react';
+import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
+import { useScrollFade } from '@/lib/media';
 import { cn } from '@/lib/utils';
 
 export const Tabs = T.Root;
 export const TabsContent = T.Content;
 
 export function TabsList({ className, ...props }: ComponentProps<typeof T.List>) {
-    return <T.List className={cn('mb-5 flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-2px_0_var(--color-border)] [scrollbar-width:none]', className)} {...props} />;
+    const bar = useRef<HTMLDivElement>(null);
+    useScrollFade(bar);
+    return <T.List ref={bar} className={cn('scroll-fade mb-5 flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-2px_0_var(--color-border)] [scrollbar-width:none]', className)} {...props} />;
 }
 
 /** The focus outline sits inside the tab, because the list scrolls and would clip it to a stray line. */
@@ -77,7 +80,7 @@ export function PageTabs({ tabs, empty }: { tabs: PageTab[]; empty: ReactNode })
             <TabsList>
                 {shown.map((t) => (
                     <TabsTrigger key={t.key} value={t.key}>
-                        {t.label} <span className="text-xs opacity-60">{t.count}</span>
+                        {t.label} <span className="text-xs opacity-80">{t.count}</span>
                     </TabsTrigger>
                 ))}
             </TabsList>

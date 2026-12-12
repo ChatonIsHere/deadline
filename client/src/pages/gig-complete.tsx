@@ -114,13 +114,13 @@ function DebriefForm({ gig }: { gig: GigView }) {
                 <Say>completing locks the post. everyone on the gig gets a DM with their payout and a way to rate the fixer.</Say>
             </div>
 
-            <div className="grid items-start gap-5 lg:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
                 <div className="space-y-5">
                     <GigDetails gig={gig} />
                     <Objectives gig={gig} done={done} onChange={setDone} />
                     <Card className="space-y-4">
                         <CardTitle help={gig.splitPay ? 'the pot is divided between everyone on the gig. IP and anything else goes to each of them.' : 'everyone on the gig gets these. pay comes from the objectives ticked off, plus any bonus.'}>Crew rewards</CardTitle>
-                        <div className="grid grid-cols-[1fr_auto] items-end gap-x-4 gap-y-3 sm:grid-cols-[auto_1fr_auto]">
+                        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-4 gap-y-3 sm:grid-cols-[auto_1fr_auto]">
                             <div className="hidden sm:block">
                                 <Label>Objectives</Label>
                                 <p className="flex h-9 items-center">
@@ -147,7 +147,7 @@ function DebriefForm({ gig }: { gig: GigView }) {
 
                     <Card className="space-y-2">
                         <CardTitle>What happened</CardTitle>
-                        <MarkdownEditor value={summary} onChange={setSummary} max={2000} />
+                        <MarkdownEditor label="What happened" value={summary} onChange={setSummary} max={2000} />
                     </Card>
                 </div>
 
@@ -160,7 +160,7 @@ function DebriefForm({ gig }: { gig: GigView }) {
                             return (
                                 <div key={r.id} className="space-y-2 border-b-2 border-border pb-4 last:border-0 last:pb-0">
                                     <RunnerChip runner={r} />
-                                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-[8rem_5rem_1fr]">
+                                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-[8rem_7rem_minmax(0,1fr)]">
                                         <Amount id={`eb-${r.id}`} label="Pay" icon value={a.eb} onChange={(eb) => setRunner(r.id, { eb })} />
                                         <Amount id={`ip-${r.id}`} label="IP" value={a.ip} onChange={(ip) => setRunner(r.id, { ip })} />
                                         <div className="col-span-2 sm:col-span-1">
@@ -243,7 +243,7 @@ function CrewHqRow({ crew, value, onChange }: { crew: GigCrew; value: string; on
                     <Say>had a slot. none of its runners went.</Say>
                 )}
             </div>
-            <div className="w-24 shrink-0">
+            <div className="w-28 shrink-0">
                 <Amount id={`hq-${crew.id}`} label="HQ IP" value={value} onChange={onChange} />
             </div>
         </div>
@@ -342,7 +342,7 @@ function Objectives({ gig, done, onChange }: { gig: GigView; done: Done; onChang
 }
 
 function Tick({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
-    return <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 size-4 shrink-0 cursor-pointer accent-[var(--color-primary)]" />;
+    return <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1" />;
 }
 
 /** How many times a per-each objective was done. */

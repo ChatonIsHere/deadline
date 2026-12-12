@@ -164,7 +164,7 @@ export function EffectsForm({ url, handle, current, max, canRoll, onDone }: { ur
                 {items.map((e) => (
                     <li key={e.key}>
                         <label className="flex cursor-pointer items-start gap-2 text-sm leading-snug">
-                            <input type="checkbox" checked={ticked.includes(e.key)} onChange={(ev) => toggle(e.key, ev.target.checked)} className="mt-0.5 shrink-0 accent-primary" />
+                            <input type="checkbox" checked={ticked.includes(e.key)} onChange={(ev) => toggle(e.key, ev.target.checked)} className="mt-0.5" />
                             <span>{e.text}</span>
                         </label>
                     </li>

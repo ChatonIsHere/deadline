@@ -28,6 +28,16 @@ function checkBuild(res: Response) {
     });
 }
 
+/** The server's answer when it says no, with its status: under 500 it would say the same again. */
+export class ApiError extends Error {
+    constructor(
+        message: string,
+        readonly status: number,
+    ) {
+        super(message);
+    }
+}
+
 /** A save that couldn't go out because the board can't be reached. Chat messages queue on this (see outbox.ts). */
 export class OfflineError extends Error {
     constructor() {
@@ -86,7 +96,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
         // Signed out (or the session ran out): what's saved on this device was theirs
         if (res.status === 401 && path === '/api/me' && !offline) await forgetSavedData();
         const message = Array.isArray(data?.message) ? data.message.join(', ') : (data?.message ?? res.statusText);
-        throw new Error(message);
+        throw new ApiError(message, res.status);
     }
     return data as T;
 }

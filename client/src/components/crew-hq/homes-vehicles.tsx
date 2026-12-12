@@ -74,6 +74,7 @@ export function Homes({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                 <div className="space-y-2 border-t border-border pt-3">
                     <div className="flex flex-wrap items-center gap-2">
                         <Select
+                            aria-label="Install accommodation"
                             className="min-w-48 flex-1"
                             value={living}
                             onChange={setLiving}

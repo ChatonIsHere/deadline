@@ -121,7 +121,9 @@ export function HqRecord({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
             {hq.imageId ? (
                 <img src={artPreviewUrl(hq.imageId)} alt="" className="cut aspect-video w-full object-cover [--cut:14px]" />
             ) : (
-                <div className="cut grid aspect-video w-full place-items-center bg-muted text-sm text-muted-foreground [--cut:14px]">No picture yet.</div>
+                <div className="cut grid aspect-video w-full place-items-center bg-muted px-4 text-center [--cut:14px]">
+                    <Say>no picture yet.</Say>
+                </div>
             )}
             {hq.location && <p className="text-sm text-muted-foreground">{hq.location}</p>}
             {hq.description && <p className="text-sm whitespace-pre-line">{hq.description}</p>}
@@ -133,7 +135,7 @@ export function HqRecord({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                             <Eb amount={hq.rent.due} /> <s className="text-muted-foreground"><Eb amount={hq.rent.base} /></s>
                         </>
                     ) : (
-                        eb(hq.rent.due)
+                        <Eb amount={hq.rent.due} />
                     )}
                     {hq.rent.discount > 0 && <span className="block text-xs text-muted-foreground">{hq.rent.discount}% off from the admins</span>}
                     {hq.rentFrom && hq.rentFrom > hq.rentMonth && <span className="block text-xs text-muted-foreground">from {periodName(hq.rentFrom)}</span>}
@@ -267,6 +269,7 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
             <div>
                 <Label help="sets the HQ's rent, beds and parking: a place on the living table, or a listed property. Rent Reduction makes the rent one category cheaper; the place itself stays the same.">Place</Label>
                 <Select
+                    aria-label="Place"
                     value={form.living}
                     onChange={pickPlace}
                     placeholder="Pick a place..."
@@ -601,8 +604,9 @@ export function CrewAccounts({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
             {hq.accounts.map((a, n) => (
                 // An odd one out at the end fills the row on phones
                 <Card key={a.id} className={cn('p-4', n === hq.accounts.length - 1 && hq.accounts.length % 2 === 1 && 'col-span-2 lg:col-span-1')}>
-                    <p className="flex items-baseline justify-between gap-2">
-                        <span className="flex min-w-0 items-center gap-1.5">
+                    {/* The tags go under a name that needs the whole row */}
+                    <p className="flex flex-wrap items-baseline justify-between gap-x-2">
+                        <span className="flex max-w-full min-w-0 items-center gap-1.5">
                             <Swatch colour={colourOf(hq, a.id)} />
                             <span className="truncate text-xs text-accent">{a.name}</span>
                         </span>

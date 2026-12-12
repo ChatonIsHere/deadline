@@ -106,7 +106,7 @@ function StartIp({ url }: { url: string }) {
                     </Label>
                     <Input id="ip-now" type="number" inputMode="numeric" min={0} max={MAX_IP} value={current} onChange={(e) => setCurrent(e.target.value)} />
                 </div>
-                <Button type="submit" disabled={!whole(current) || save.isPending}>
+                <Button type="submit" className="ml-auto" disabled={!whole(current) || save.isPending}>
                     Start tracking
                 </Button>
             </div>
@@ -210,7 +210,7 @@ function SkillSpend({ url, current }: { url: string; current: number }) {
                     <Input id="ip-level" type="number" inputMode="numeric" min={1} max={10} value={level} onChange={(e) => setLevel(e.target.value)} />
                 </div>
                 <label className="mb-2 flex items-center gap-1.5 text-sm">
-                    <input type="checkbox" checked={double} onChange={(e) => setDouble(e.target.checked)} className="accent-primary" />
+                    <input type="checkbox" checked={double} onChange={(e) => setDouble(e.target.checked)} />
                     ×2 skill
                 </label>
             </div>

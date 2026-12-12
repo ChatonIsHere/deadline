@@ -394,14 +394,14 @@ function HumanityForm({ url, h, button, onDone }: { url: string; h: HumanityView
             </div>
             <div className="flex items-center gap-2 pt-2">
                 <label className="flex cursor-pointer items-center gap-2 text-sm">
-                    <input type="checkbox" checked={borgOn} onChange={(ev) => setBorgOn(ev.target.checked)} className="accent-primary" />
+                    <input type="checkbox" checked={borgOn} onChange={(ev) => setBorgOn(ev.target.checked)} />
                     Character has borgware
                 </label>
                 <Help end>count borgware apart from cyberware: each piece takes 4 off the maximum. the card gets a Borgware counter. off clears the count.</Help>
             </div>
             <div className="flex items-center gap-2">
                 <label className="flex cursor-pointer items-center gap-2 text-sm">
-                    <input type="checkbox" checked={lossOn} onChange={(ev) => toggleLoss(ev.target.checked)} className="accent-primary" />
+                    <input type="checkbox" checked={lossOn} onChange={(ev) => toggleLoss(ev.target.checked)} />
                     Set the loss to chrome by hand
                 </label>
                 <Help>for chrome that takes less off the maximum than the rules count: type what all of it takes, and that's the maximum's loss. pieces are still counted, and one in or out still moves it by 2 (4 for borgware). off: counted from the pieces again.</Help>
@@ -418,7 +418,7 @@ function HumanityForm({ url, h, button, onDone }: { url: string; h: HumanityView
                           ? `Humanity can't be above its maximum (${m}).`
                           : `maximum ${m}${o !== m ? ` (${o} less ${o - m}${lossOn ? ', set by hand' : ''})` : ''}, EMP ${empFromHumanity(c ?? m)}.`}
                 </p>
-                <Button type="submit" disabled={!valid || save.isPending}>
+                <Button type="submit" className="ml-auto" disabled={!valid || save.isPending}>
                     {button}
                 </Button>
             </div>

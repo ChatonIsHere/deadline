@@ -6,14 +6,14 @@ import { createBrowserRouter, createRoutesFromElements, Navigate, Route, useLoca
 import { RouterProvider } from 'react-router/dom';
 import { Layout } from '@/components/layout';
 import { preloadMarkdownEditor } from '@/components/markdown';
-import { RouteError } from '@/components/route-error';
+import { NotFound, RouteError } from '@/components/route-error';
 import { Toaster } from '@/components/ui/sonner';
-import { loadConfig } from '@/lib/api';
+import { ApiError, loadConfig } from '@/lib/api';
 import { pages, type Pages } from '@/lib/pages';
 import { warmUp } from '@/lib/boot';
 import { captureInstallPrompt } from '@/lib/install';
 import { registerServiceWorker } from '@/lib/offline';
-import { trackVisualViewport } from '@/lib/media';
+import { stopFocusZoom, trackVisualViewport } from '@/lib/media';
 import { UnsavedChangesGuard } from '@/lib/unsaved';
 import { Board } from '@/pages/board';
 import { ChatPage } from '@/pages/chat';
@@ -44,14 +44,16 @@ const queryClient = new QueryClient({
         // Saves always run too, so offline they fail at once with a clear message instead of
         // hanging until the link is back. The socket says when anything changes (lib/live.ts) and
         // a reconnect catches up, so data stays fresh for minutes, and coming back to the tab
-        // doesn't fetch everything again.
-        queries: { staleTime: 5 * 60_000, refetchOnWindowFocus: false, networkMode: 'offlineFirst' },
+        // doesn't fetch everything again. Told no (no such gig, not yours to see), it doesn't ask
+        // again: the page says so at once instead of loading for seven seconds first.
+        queries: { staleTime: 5 * 60_000, refetchOnWindowFocus: false, networkMode: 'offlineFirst', retry: (failed, error) => failed < 3 && !(error instanceof ApiError && error.status < 500) },
         mutations: { networkMode: 'always' },
     },
 });
 
 registerServiceWorker();
 trackVisualViewport();
+stopFocusZoom();
 captureInstallPrompt();
 
 // A data router, so a page with unsaved changes can ask before you leave it (lib/unsaved.tsx)
@@ -124,6 +126,7 @@ const router = createBrowserRouter(
                 <Route path="settings/scheduling" element={<Moved to="/admin/settings" />} />
                 <Route path="settings/roles" element={<Moved to="/admin/settings" />} />
                 <Route path="settings/bot" element={<Moved to="/admin/settings" />} />
+                <Route path="*" element={<NotFound />} />
             </Route>
         </Route>,
     ),

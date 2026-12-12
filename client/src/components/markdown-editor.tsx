@@ -20,7 +20,7 @@ const OneLine = Extension.create({
 
 /** `max`: a character limit, counted on the markdown. Shown on the toolbar once the text gets close. */
 /** `fill`: as tall as the box it's in (a flex column), the typing area stretching to fill it. */
-export default function MarkdownEditorImpl({ value, onChange, singleLine = false, max, fill = false }: { value: string; onChange: (markdown: string) => void; singleLine?: boolean; max?: number; fill?: boolean }) {
+export default function MarkdownEditorImpl({ value, onChange, singleLine = false, max, fill = false, label = 'Text' }: { value: string; onChange: (markdown: string) => void; singleLine?: boolean; max?: number; fill?: boolean; label?: string }) {
     const editor = useEditor({
         extensions: [
             StarterKit.configure({
@@ -37,7 +37,7 @@ export default function MarkdownEditorImpl({ value, onChange, singleLine = false
         content: value,
         contentType: 'markdown',
         onUpdate: ({ editor }) => onChange(editor.getMarkdown()),
-        editorProps: { attributes: { class: cn(fieldClass, 'md py-2', singleLine ? 'min-h-9' : 'min-h-32') } },
+        editorProps: { attributes: { 'aria-label': label, class: cn(fieldClass, 'md py-2', singleLine ? 'min-h-9' : 'min-h-32') } },
     });
 
     // Follow changes from outside (e.g. a row above being removed). Typing doesn't trigger this,
@@ -86,7 +86,7 @@ export default function MarkdownEditorImpl({ value, onChange, singleLine = false
 
     return (
         <div className={cn('min-w-0 flex-1', fill && 'flex flex-col')}>
-            <div className="mb-1 flex gap-0.5">
+            <div className="mb-1 flex pointer-coarse:gap-0.5">
                 {tools.map(([Icon, label, on, run]) => (
                     <button
                         key={label}
@@ -96,11 +96,11 @@ export default function MarkdownEditorImpl({ value, onChange, singleLine = false
                         aria-pressed={!!on}
                         onClick={run}
                         className={cn(
-                            'cursor-pointer p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]',
+                            'grid size-7 cursor-pointer place-items-center text-muted-foreground pointer-coarse:size-9 outline-none hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]',
                             on && 'text-primary hover:text-primary',
                         )}
                     >
-                        <Icon className="size-3.5" aria-hidden />
+                        <Icon className="size-3.5 pointer-coarse:size-4" aria-hidden />
                     </button>
                 ))}
                 {max && <CharCount length={value.length} max={max} className="ml-auto self-center" />}

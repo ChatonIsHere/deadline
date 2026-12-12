@@ -217,7 +217,7 @@ function ItemFields({
 }) {
     return (
         <div className="space-y-2">
-            <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
                 <div>
                     <Label htmlFor={`${idPrefix}-name`}>Item</Label>
                     <Combobox id={`${idPrefix}-name`} value={name} onChange={(name) => onChange({ name })} suggestions={suggestions} maxLength={80} placeholder="e.g. Heavy Pistol" />

@@ -163,7 +163,7 @@ export function ChatTab() {
     const groups = byCharacter((chats ?? []).filter((c) => !pinnedIds.has(c.id) && !c.watching), me.id, RECENT_EACH);
 
     return (
-        <aside data-chat-tab className="tab-frame-right fixed top-[calc(50%-1.5rem)] right-0 z-30 hidden w-52 -translate-y-1/2 flex-col pb-3 [--cut:16px] [--frame:color-mix(in_oklab,var(--color-primary)_40%,transparent)] xl:flex">
+        <aside aria-label="Chats" data-chat-tab className="tab-frame-right fixed top-[calc(50%-1.5rem)] right-0 z-30 hidden w-52 -translate-y-1/2 flex-col pb-3 [--cut:16px] [--frame:color-mix(in_oklab,var(--color-primary)_40%,transparent)] xl:flex">
             <div className="flex h-12 items-center justify-between border-b-2 border-primary/40 pr-2 pl-4">
                 <Button asChild variant="ghost" size="sm" className="-ml-3 text-sm tracking-[0.2em] text-primary hover:text-primary">
                     <Link to="/messages">Messages</Link>

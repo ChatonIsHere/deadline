@@ -1,5 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
+import { useScrollFade } from '@/lib/media';
 import { cn } from '@/lib/utils';
 
 export interface PageNavItem {
@@ -24,7 +25,8 @@ const tabClass = (active: boolean) =>
  * only stays pinned while that box is on screen.
  */
 export function PageNav({ label, items, className, tour }: { label: string; items: PageNavItem[]; className?: string; /** Marks it for the walkthrough */ tour?: string }) {
-    const bar = useRef<HTMLElement>(null);
+    const bar = useRef<HTMLDivElement>(null);
+    useScrollFade(bar);
     const brought = useRef('');
     const { pathname } = useLocation();
     // With more tabs than fit, the open one could be off the end: bring it in, again if the tabs grow
@@ -42,12 +44,14 @@ export function PageNav({ label, items, className, tour }: { label: string; item
     return (
         // Bottom line as an inset shadow so the tabs sit on it without hanging over (which made a scrollbar).
         // As wide as the page, like other pages' tab bars, over a solid background so what scrolls under it doesn't show through.
-        <nav ref={bar} aria-label={label} data-tour={tour} className={cn('sticky top-0 z-20 flex gap-1 overflow-x-auto overflow-y-hidden bg-background shadow-[inset_0_-2px_0_var(--color-border)] [scrollbar-width:none]', className)}>
+        // What scrolls is inside it, so the fade at its edges shows that background and not the page.
+        <nav aria-label={label} data-tour={tour} className={cn('sticky top-0 z-20 bg-background shadow-[inset_0_-2px_0_var(--color-border)]', className)}>
+            <div ref={bar} className="scroll-fade flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
             {items.map((t) => {
                 const inner = (
                     <>
                         {t.label}
-                        {t.extra !== undefined && t.extra !== null && <span className="text-xs tracking-normal normal-case opacity-70">{t.extra}</span>}
+                        {t.extra !== undefined && t.extra !== null && <span className="text-xs tracking-normal normal-case opacity-80">{t.extra}</span>}
                         {/* Blue: something there is waiting on you */}
                         {!!t.waiting?.length && (
                             <span className="cut grid h-4 min-w-4 self-center place-items-center bg-accent px-1 font-display text-2xs leading-none tracking-normal text-accent-foreground [--cut:3px]" title={t.waiting.join('\n')}>
@@ -67,6 +71,7 @@ export function PageNav({ label, items, className, tour }: { label: string; item
                     </Link>
                 );
             })}
+            </div>
         </nav>
     );
 }

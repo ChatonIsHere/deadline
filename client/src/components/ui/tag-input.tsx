@@ -34,7 +34,7 @@ function match(options: Tag[], typed: string): Tag[] {
  * Picked things as chips in a text box. Typing (three characters or more) lists matches to add;
  * Backspace in an empty box takes the last chip off.
  */
-export function TagInput({ id, options, value, onChange, placeholder, single }: { id: string; options: Tag[]; value: string[]; onChange: (keys: string[]) => void; placeholder?: string; /** One thing only: once it's picked the box takes no more until it's taken off */ single?: boolean }) {
+export function TagInput({ id, options, value, onChange, placeholder, single, 'aria-label': ariaLabel }: { id: string; /** Its name, when there's no label for it on the page */ 'aria-label'?: string; options: Tag[]; value: string[]; onChange: (keys: string[]) => void; placeholder?: string; /** One thing only: once it's picked the box takes no more until it's taken off */ single?: boolean }) {
     const [typed, setTyped] = useState('');
     const [open, setOpen] = useState(false);
     const [active, setActive] = useState(0);
@@ -87,7 +87,7 @@ export function TagInput({ id, options, value, onChange, placeholder, single }: 
                             <button
                                 type="button"
                                 aria-label={`Remove ${t.label}`}
-                                className="cursor-pointer p-0.5 outline-none hover:text-foreground focus-visible:text-foreground focus-visible:shadow-[inset_0_0_0_1px_var(--color-accent)]"
+                                className="cursor-pointer p-0.5 outline-none pointer-coarse:p-1.5 hover:text-foreground focus-visible:text-foreground focus-visible:shadow-[inset_0_0_0_1px_var(--color-accent)]"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     remove(t.key);
@@ -102,6 +102,7 @@ export function TagInput({ id, options, value, onChange, placeholder, single }: 
                         id={id}
                         value={typed}
                         placeholder={picked.length ? '' : placeholder}
+                        aria-label={ariaLabel}
                         autoComplete="off"
                         role="combobox"
                         aria-expanded={show}

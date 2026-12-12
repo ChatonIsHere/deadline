@@ -145,7 +145,7 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
                     </div>
                     <div className="flex items-center gap-2">
                     <label className="flex cursor-pointer items-center gap-2">
-                        <input type="checkbox" checked={form.breaking} onChange={(e) => set({ breaking: e.target.checked })} className="size-4 cursor-pointer accent-[var(--color-primary)]" />
+                        <input type="checkbox" checked={form.breaking} onChange={(e) => set({ breaking: e.target.checked })} />
                         <span>Breaking news</span>
                     </label>
                     <Help end>runs in the ticker for a while after it's published (Settings), and the tabloid says so.</Help>
@@ -165,7 +165,7 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
 
                 <Card className="space-y-2">
                     <CardTitle help="opens with a NIGHT CITY, NUSA dateline. on the tabloid it fills the column beside the picture.">Story</CardTitle>
-                    <MarkdownEditor value={form.body} onChange={(body) => set({ body })} max={12000} />
+                    <MarkdownEditor label="Story" value={form.body} onChange={(body) => set({ body })} max={12000} />
                 </Card>
 
                 <Card className="space-y-4">
@@ -192,7 +192,7 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
                             </div>
                             <div>
                                 <Label>{box.style === 'quote' ? 'Quote' : 'Text'}</Label>
-                                <MarkdownEditor value={box.body} onChange={(body) => setBox(box.key, { body })} max={2000} />
+                                <MarkdownEditor label="Box text" value={box.body} onChange={(body) => setBox(box.key, { body })} max={2000} />
                             </div>
                             <PictureField imageId={box.imageId} onChange={(imageId) => setBox(box.key, { imageId })} small />
                         </div>

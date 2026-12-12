@@ -103,14 +103,14 @@ export function Crew() {
                     name={crew.name}
                     aside={
                         tab === 'bank' && hq ? (
-                            <div className="text-right">
+                            <div className="sm:text-right">
                                 <Money roll amount={hq.fund.balance} className="text-2xl" />
                                 <p className="text-xs text-muted-foreground">
                                     across {hq.accounts.length} account{hq.accounts.length === 1 ? '' : 's'}
                                 </p>
                             </div>
                         ) : (
-                            <p className="text-right">
+                            <p className="sm:text-right">
                                 <span className="font-display text-2xl text-primary">{crew.hqIp}</span> <span className="text-xs text-muted-foreground">HQ IP</span>
                             </p>
                         )
@@ -126,7 +126,7 @@ export function Crew() {
             ) : !hq ? (
                 <Loading>opening the door...</Loading>
             ) : tab === 'overview' ? (
-                <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                     <HqRecord crew={crew} hq={hq} />
                     <div className="space-y-5">
                         {ipCard}
@@ -135,7 +135,7 @@ export function Crew() {
                 </div>
             ) : tab === 'bank' ? (
                 // Laid out like a runner's bank page: accounts, history and the money card, about 1 : 3 : 1
-                <div className="grid items-start gap-5 lg:grid-cols-[minmax(11rem,1fr)_minmax(0,3fr)_minmax(18.5rem,1fr)]">
+                <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(11rem,1fr)_minmax(0,3fr)_minmax(18.5rem,1fr)]">
                     <CrewAccounts crew={crew} hq={hq} />
                     <CrewHistory crew={crew} hq={hq} className="order-3 lg:order-2" />
                     <div className="order-2 space-y-5 lg:order-3">
@@ -193,7 +193,7 @@ function Members({ crew, side }: { crew: CrewView; side?: ReactNode }) {
                             <h1 className="text-3xl break-words text-primary">{crew.name}</h1>
                             {crew.tagline && <p className="text-accent italic">"{crew.tagline}"</p>}
                             <p className="text-xs tracking-widest text-muted-foreground uppercase">
-                                {crew.members.length} runner{crew.members.length === 1 ? '' : 's'} · {done} gig{done === 1 ? '' : 's'} · <span className="text-primary">{crew.hqIp} HQ IP</span>
+                                {crew.members.length} runner{crew.members.length === 1 ? '' : 's'} · {done} gig{done === 1 ? '' : 's'} done · <span className="text-primary">{crew.hqIp} HQ IP</span>
                             </p>
                             <ChatLink crewId={crew.id} label="Crew chat" />
                         </div>
@@ -283,10 +283,10 @@ function Membership({ crew }: { crew: CrewView }) {
                                 .map((m) => {
                                     const leave = !canManage && m.ownerId === me.id && !isFounderRank(crew, m.rank);
                                     return (
-                                        <RunnerRow key={liveKey(m.id, m)} runner={m}>
+                                        <RunnerRow key={liveKey(m.id, m)} runner={m} tight={canManage}>
                                             {canManage ? (
                                                 <>
-                                                    <Select className="w-36" value={m.rank} onChange={(rank) => setRank.mutate({ runnerId: m.id, rank })} options={crew.ranks.map((r) => ({ value: r, label: r }))} />
+                                                    <Select aria-label={`${m.handle}'s rank`} className="w-36" value={m.rank} onChange={(rank) => setRank.mutate({ runnerId: m.id, rank })} options={crew.ranks.map((r) => ({ value: r, label: r }))} />
                                                     <ConfirmButton
                                                         size="sm"
                                                         label="Remove"
@@ -342,7 +342,7 @@ function Membership({ crew }: { crew: CrewView }) {
                         {crew.allies.map((a) => {
                             const invited = crew.invites.some((i) => i.id === a.id);
                             return (
-                                <RunnerRow key={liveKey(a.id, a)} runner={a}>
+                                <RunnerRow key={liveKey(a.id, a)} runner={a} tight={canManage}>
                                     {canManage && a.ownerId && (
                                         <Button variant="outline" size="sm" disabled={invited || invite.isPending} onClick={() => invite.mutate(a.id)}>
                                             {invited ? 'Invited' : 'Invite to crew'}
@@ -404,12 +404,13 @@ function useInvite(url: string) {
     );
 }
 
-function RunnerRow({ runner, children }: { runner: RunnerCard; children?: ReactNode }) {
+/** `tight`: just the role's icon, to leave the row to its buttons */
+function RunnerRow({ runner, tight, children }: { runner: RunnerCard; tight?: boolean; children?: ReactNode }) {
     return (
         <li className="live-in flex min-h-9 flex-wrap items-center gap-2">
             <RoleIcon role={runner.role} />
             <RunnerChip runner={runner} />
-            <span className="text-xs text-muted-foreground">{runner.role}</span>
+            <span className={tight ? 'sr-only' : 'text-xs text-muted-foreground'}>{runner.role}</span>
             <span className="ml-auto flex items-center gap-1">{children}</span>
         </li>
     );
@@ -424,10 +425,11 @@ function InviteRunner({ crew, isAdmin, onInvite }: { crew: CrewView; isAdmin: bo
     const options = runners.filter((r) => r.status === 'active' && !taken.has(r.id));
 
     return (
-        <div className="flex flex-wrap gap-2">
-            <div className="min-w-48 flex-1">
+        <div className="flex flex-wrap justify-end gap-2">
+            <div className={isAdmin ? 'min-w-full flex-1' : 'min-w-0 flex-1'}>
                 <TagInput
                     id="invite-runner"
+                    aria-label="Runner to invite"
                     value={runnerId ? [runnerId] : []}
                     onChange={(keys) => setRunnerId(keys.at(-1) ?? '')}
                     placeholder="Runner"
@@ -466,6 +468,7 @@ function AddAlly({ crew }: { crew: CrewView }) {
             <div className="min-w-0 flex-1">
                 <TagInput
                     id="add-ally"
+                    aria-label="Runner or fixer to add"
                     value={runnerId ? [runnerId] : []}
                     onChange={(keys) => setRunnerId(keys.at(-1) ?? '')}
                     placeholder="Runner or fixer"

@@ -35,7 +35,8 @@
     --color-accent-foreground: #0a0a12;
     /* Danger is a plain red, so it stays apart from the pink */
     --color-destructive: #ff3b30;
-    --color-destructive-foreground: #ffffff;
+    /* Dark, like the text on the yellow and the cyan: white on this red is hard to read */
+    --color-destructive-foreground: #0a0a12;
     --color-success: #39ff88;
     /* The third of yellow, cyan and pink. Who a character is: role tags. */
     --color-role: #ff2a6d;
@@ -47,9 +48,40 @@
     --font-label: 'Oswald', 'Arial Narrow', sans-serif;
     --font-paper: 'Roboto Condensed', 'Arial Narrow', sans-serif;
     --color-news: #e3141b;
+    /* The same red for small text on the site's black, light enough to read */
+    --color-news-bright: #ff4d4f;
 }
 
 @layer base {
+    /* The browser's own parts (the calendar button in a date box, scrollbars) drawn for a dark page */
+    :root {
+        color-scheme: dark;
+    }
+
+    /* Tick boxes: ours, not the browser's blue and white. Yellow once ticked. */
+    input[type='checkbox'] {
+        appearance: none;
+        flex-shrink: 0;
+        width: 1.125rem;
+        height: 1.125rem;
+        cursor: pointer;
+        border: 2px solid var(--color-input);
+        background: var(--color-muted) center / 100% no-repeat;
+
+        &:hover {
+            border-color: var(--color-primary);
+        }
+        &:checked {
+            border-color: var(--color-primary);
+            background-color: var(--color-primary);
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230a0a12' stroke-width='3' stroke-linecap='square'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E");
+        }
+        &:disabled {
+            cursor: not-allowed;
+            opacity: 0.4;
+        }
+    }
+
     body {
         /* dvh, not vh: on phones vh counts the space the browser toolbar can take, which made the page taller than the screen */
         @apply min-h-dvh bg-background font-mono text-sm text-foreground antialiased;
@@ -201,6 +233,11 @@
         /* A hair under the exact width, so rounding can't push the last card of a full row onto the next */
         width: calc((100% - (var(--cols, 1) - 1) * var(--gap, 1rem)) / var(--cols, 1) - 0.1px);
     }
+}
+
+/* A bar that scrolls sideways, its edges fading where there's more (useScrollFade says how much) */
+@utility scroll-fade {
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-left, 0px), #000 calc(100% - var(--fade-right, 0px)), transparent);
 }
 
 @utility blink {

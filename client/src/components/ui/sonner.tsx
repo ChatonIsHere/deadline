@@ -23,8 +23,10 @@ export function Toaster() {
             mobileOffset={{ bottom: '5rem' }}
             toastOptions={{
                 classNames: {
-                    toast: 'group cut-frame !rounded-none !shadow-none !px-4 !py-3 font-mono !text-sm !text-muted-foreground [--fill:var(--color-background)] [--frame:var(--color-accent)]',
+                    toast: 'group cut-frame !flex-wrap !rounded-none !shadow-none !px-4 !py-3 font-mono !text-sm !text-muted-foreground [--fill:var(--color-background)] [--frame:var(--color-accent)]',
                     icon: '!hidden',
+                    // Two buttons go under the words together, at the right; beside them, the words were left a sliver
+                    content: '!min-w-0 !flex-[1_1_13rem] group-has-[[data-cancel]]:!basis-full',
                     title: cn(
                         '!font-normal motion-safe:animate-[type-in_300ms_steps(16,end)_backwards_120ms]',
                         // The prefix, in the board's cyan, or pink for errors
@@ -35,7 +37,7 @@ export function Toaster() {
                     ),
                     description: '!text-muted-foreground',
                     // Its buttons (Open, Sound on) look like the board's: outline, and the yellow one for the main one
-                    actionButton: '!cut !h-7 !rounded-none !bg-primary !px-3 !font-display !text-xs !font-semibold !tracking-wider !text-primary-foreground !uppercase hover:!bg-primary/80',
+                    actionButton: '[[data-cancel]+&]:!ml-0 !cut !h-7 !rounded-none !bg-primary !px-3 !font-display !text-xs !font-semibold !tracking-wider !text-primary-foreground !uppercase hover:!bg-primary/80',
                     cancelButton: '!cut !h-7 !rounded-none !bg-muted !px-3 !font-display !text-xs !font-semibold !tracking-wider !text-foreground !uppercase hover:!bg-muted/70',
                     error: '[--frame:var(--color-destructive)]',
                     success: '[--frame:var(--color-primary)]',

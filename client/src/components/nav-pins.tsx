@@ -34,7 +34,7 @@ import {
 import { Dialog as D } from 'radix-ui';
 import { type ReactNode, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { EbMark, Help } from '@/components/common';
+import { EbMark, Help, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { mediumUrl, queries } from '@/lib/api';
 import { DEFAULT_PINS } from '@shared/schemas';
@@ -229,7 +229,7 @@ export function PinBoard({ onGo }: { onGo?: () => void }) {
     const same = pins.length === DEFAULT_PINS.length && pins.every((p, i) => p.to === DEFAULT_PINS[i].to);
     return (
         <div className="space-y-4">
-            {pins.length ? <PinGrid editing={editing} onGo={onGo} /> : <p className="py-10 text-center text-sm text-muted-foreground">// nothing pinned. pin anything from Ctrl+K.</p>}
+            {pins.length ? <PinGrid editing={editing} onGo={onGo} /> : <Say className="py-10 text-center">nothing pinned yet. Edit, then Pin more, finds anything on the board to put here.</Say>}
             <div className="flex flex-wrap justify-end gap-2">
                 {editing ? (
                     <>
@@ -253,7 +253,7 @@ export function PinBoard({ onGo }: { onGo?: () => void }) {
                         </Button>
                     </>
                 ) : (
-                    <Button onClick={() => setEditing(true)}>
+                    <Button variant="outline" onClick={() => setEditing(true)}>
                         <Pencil /> Edit
                     </Button>
                 )}

@@ -70,13 +70,13 @@ export function RoleList({ value, onChange, options, mainFrom = 1 }: { value: Ro
                         ref={(row) => {
                             rows.current[i] = row;
                         }}
-                        className={cn("flex items-center gap-1.5", dragging === role && "opacity-60")}
+                        className={cn("flex items-center gap-1 sm:gap-1.5", dragging === role && "opacity-60")}
                     >
                         <button
                             type="button"
                             aria-label={`Move ${role} (arrow keys)`}
                             title="drag to move"
-                            className="grid h-9 w-6 shrink-0 cursor-grab touch-none place-items-center text-muted-foreground hover:text-foreground active:cursor-grabbing"
+                            className="grid h-9 w-5 shrink-0 sm:w-6 cursor-grab touch-none place-items-center text-muted-foreground hover:text-foreground active:cursor-grabbing"
                             onPointerDown={(e) => {
                                 e.currentTarget.setPointerCapture(e.pointerId);
                                 setDragging(role);
@@ -93,9 +93,10 @@ export function RoleList({ value, onChange, options, mainFrom = 1 }: { value: Ro
                         >
                             <GripVertical className="size-4" aria-hidden />
                         </button>
-                        <Select className="min-w-0 flex-[2]" value={role} onChange={(r) => swap(role, r)} options={[role, ...unused].map((r) => ({ value: r, label: r }))} />
+                        <Select aria-label="Role" className="min-w-0 flex-1 max-sm:gap-1 max-sm:px-2" value={role} onChange={(r) => swap(role, r)} options={[role, ...unused].map((r) => ({ value: r, label: r }))} />
                         <Select
-                            className="min-w-0 flex-1"
+                            aria-label={`${role} rank`}
+                            className="w-24 shrink-0 max-sm:gap-1 max-sm:px-2 sm:w-25"
                             value={String(Math.max(ranks[role] ?? 1, role === main ? mainFrom : 1))}
                             onChange={(rank) => setRank(role, rank)}
                             options={role === main ? RANK_OPTIONS.slice(mainFrom - 1) : RANK_OPTIONS}
@@ -107,7 +108,7 @@ export function RoleList({ value, onChange, options, mainFrom = 1 }: { value: Ro
                             aria-label={role === main ? `${role} is their main role` : `Make ${role} their main role`}
                             title={role === main ? "main role: shown as their profession" : "make this their main role"}
                             onClick={() => commit(list, role)}
-                            className={cn("shrink-0", role === main ? "text-primary hover:text-primary" : "text-muted-foreground/50 hover:text-primary")}
+                            className={cn("max-sm:!w-7", role === main ? "text-primary hover:text-primary" : "text-muted-foreground/50 hover:text-primary")}
                         >
                             <Star className={cn(role === main && "fill-current")} aria-hidden />
                         </Button>
@@ -118,7 +119,7 @@ export function RoleList({ value, onChange, options, mainFrom = 1 }: { value: Ro
                             title={list.length > 1 ? "remove" : "they need at least one role"}
                             disabled={list.length <= 1}
                             onClick={() => commit(list.filter((r) => r !== role))}
-                            className="shrink-0 hover:text-destructive"
+                            className="hover:text-destructive max-sm:-mr-1.5 max-sm:!w-7"
                         >
                             <X aria-hidden />
                         </Button>
@@ -127,8 +128,8 @@ export function RoleList({ value, onChange, options, mainFrom = 1 }: { value: Ro
             </ul>
             {unused.length > 0 && (
                 // The new one goes at the end; a runner's first is their main one
-                <div className="mt-1.5 flex items-center gap-1.5 pl-7.5">
-                    <Select className="flex-1" value="" placeholder={list.length ? "Add a role" : "Pick a role"} onChange={(r) => r && commit([...list, r], main || r)} options={unused.map((r) => ({ value: r, label: r }))} />
+                <div className="mt-1.5 flex items-center gap-1.5 pl-6 sm:pl-7.5">
+                    <Select aria-label="Add a role" className="flex-1" value="" placeholder={list.length ? "Add a role" : "Pick a role"} onChange={(r) => r && commit([...list, r], main || r)} options={unused.map((r) => ({ value: r, label: r }))} />
                 </div>
             )}
         </div>

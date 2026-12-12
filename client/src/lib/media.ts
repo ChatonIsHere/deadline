@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type RefObject, useEffect, useState } from 'react';
 
 /** Whether a CSS media query matches, kept up to date. */
 export function useMediaQuery(query: string): boolean {
@@ -23,6 +23,41 @@ export const isTouchKeyboard = () => window.matchMedia(TOUCH).matches;
 export const usePhone = () => useMediaQuery('(max-width: 767.98px)');
 /** A touch screen: a page's search doesn't take focus as it opens, or the keyboard would cover it */
 export const useTouch = () => useMediaQuery('(pointer: coarse)');
+
+/**
+ * Fades the edge of a bar that scrolls sideways wherever it has more to show, so a tab cut off at
+ * the side of a phone reads as one to scroll to. Goes with the scroll-fade class (globals.css).
+ */
+export function useScrollFade(bar: RefObject<HTMLElement | null>) {
+    useEffect(() => {
+        const el = bar.current;
+        if (!el) return;
+        const update = () => {
+            el.style.setProperty('--fade-left', el.scrollLeft > 4 ? '1.75rem' : '0px');
+            el.style.setProperty('--fade-right', el.scrollWidth - el.clientWidth - el.scrollLeft > 4 ? '1.75rem' : '0px');
+        };
+        update();
+        el.addEventListener('scroll', update, { passive: true });
+        // The bar itself, and each tab (a count loading in makes one wider)
+        const sizes = new ResizeObserver(update);
+        sizes.observe(el);
+        for (const tab of el.children) sizes.observe(tab);
+        return () => {
+            el.removeEventListener('scroll', update);
+            sizes.disconnect();
+        };
+    }, [bar]);
+}
+
+/**
+ * An iPhone zooms the page in when you tap a box whose text is under 16px, and leaves it zoomed,
+ * with the bars off the screen. Ours is 14px, so iPhones and iPads are told not to. They still
+ * zoom with two fingers; other phones wouldn't, and don't zoom in by themselves, so they're left alone.
+ */
+export function stopFocusZoom() {
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios) document.querySelector('meta[name="viewport"]')?.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0');
+}
 
 /**
  * The part of the page that's actually on screen. On phones the keyboard covers the bottom

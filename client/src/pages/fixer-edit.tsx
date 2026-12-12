@@ -85,7 +85,7 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
     };
 
     return (
-        <form onSubmit={submit} className="mx-auto max-w-2xl space-y-5">
+        <form onSubmit={submit} className="mx-auto w-full max-w-2xl space-y-5">
             {fixer ? (
                 <PageHeader
                     to={`/fixers/${fixer.id}`}
@@ -99,7 +99,7 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
                     <h1 className="text-2xl text-primary">Make a fixer</h1>
                 </div>
             )}
-            <div className="grid items-start gap-5 sm:grid-cols-[12rem_1fr]">
+            <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]">
                 <div className="space-y-5">
                     <Card className="space-y-3">
                         <CardTitle help="a square picture, shown on gigs and the fixer's profile.">Picture</CardTitle>
@@ -134,7 +134,7 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
 
             <Card className="space-y-4">
                 <CardTitle>Fixer profile</CardTitle>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                         <Label htmlFor="contact">How to reach them</Label>
                         <Textarea id="contact" rows={2} className="min-h-0 resize-none" value={form.contact ?? ''} onChange={(e) => set({ contact: e.target.value.replace(/\s*\n\s*/g, ' ') })} maxLength={150} />
@@ -146,7 +146,7 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
                 </div>
                 <div>
                     <Label>Bio</Label>
-                    <MarkdownEditor value={form.bio ?? ''} onChange={(bio) => set({ bio })} max={2000} />
+                    <MarkdownEditor label="Bio" value={form.bio ?? ''} onChange={(bio) => set({ bio })} max={2000} />
                 </div>
             </Card>
 

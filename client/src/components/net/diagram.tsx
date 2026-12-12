@@ -47,7 +47,7 @@ function Row({ number, contents, dv, bad, tone = 'floor' }: { number: string; co
 
 function Barrier({ dv }: { dv: number }) {
     return (
-        <div className="cut my-1 flex items-center justify-center gap-2 bg-destructive/80 px-2 py-0.5 font-display text-xs tracking-widest text-destructive-foreground uppercase [--cut:4px]">
+        <div className="cut my-1 flex items-center justify-center gap-2 bg-destructive/80 px-2 py-0.5 font-display text-xs tracking-widest text-foreground uppercase [--cut:4px]">
             Password <span className="opacity-80">DV{dv}</span>
         </div>
     );

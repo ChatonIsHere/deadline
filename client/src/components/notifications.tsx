@@ -62,6 +62,7 @@ export function NotificationsCard({ prefs }: { prefs: Prefs | undefined }) {
 
             <Group title="New gigs">
                 <Select
+                    aria-label="New gigs"
                     value={local.notify.newGigs}
                     onChange={(v) => setNotify({ newGigs: v as NewGigScope })}
                     options={SCOPES}

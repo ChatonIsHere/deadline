@@ -12,6 +12,7 @@ import { Select } from '@/components/ui/select';
 import { UploadButton } from '@/components/upload-button';
 import { api, thumbUrl, useAction, useLibrary, useUser } from '@/lib/api';
 import { useUnsavedChanges } from '@/lib/unsaved';
+import { cn } from '@/lib/utils';
 
 export function LibraryPage() {
     const me = useUser();
@@ -37,7 +38,7 @@ export function LibraryPage() {
             {districts.map((d) => (
                 <section key={d.id} className="space-y-3">
                     <h2 className={headingClass}>{d.name}</h2>
-                    <Pictures title={`${d.name} (whole district)`} ids={d.images} region={d} />
+                    <Pictures title="Whole district" ids={d.images} region={d} />
                     {inDistrict(d.name).map((r) => (
                         <Pictures key={r.id} title={r.name} ids={r.images} region={r} />
                     ))}
@@ -58,14 +59,16 @@ function Pictures({ title, ids, region }: { title: string; ids: string[]; region
     const queryClient = useQueryClient();
 
     return (
-        <Card className="space-y-3">
+        // None yet: just the title row, without the room for pictures under it
+        <Card className={cn('space-y-3', !ids.length && 'py-3 [&>div]:mb-0')}>
             <CardTitle
                 actions={
                     <>
                         {region && (
                             <ConfirmButton
-                                size="icon"
-                                label={<Trash2 className="size-4" />}
+                                size="icon-sm"
+                                aria-label={`Delete ${region.name}`}
+                                label={<Trash2 />}
                                 title={`Delete ${region.name}?`}
                                 description="Its pictures move to the general pool."
                                 onConfirm={() => removeRegion.mutate()}
@@ -79,7 +82,7 @@ function Pictures({ title, ids, region }: { title: string; ids: string[]; region
                     </>
                 }
             >
-                {title} <span className="text-muted-foreground">({ids.length})</span>
+                {title} <span className="text-muted-foreground tabular-nums">({ids.length})</span>
             </CardTitle>
             {ids.length > 0 && (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
@@ -89,6 +92,7 @@ function Pictures({ title, ids, region }: { title: string; ids: string[]; region
                             {/* Always shown on touch screens, on hover elsewhere */}
                             <ConfirmButton
                                 size="icon"
+                                aria-label="Remove this picture"
                                 label={<X className="size-3" />}
                                 title="Remove this picture?"
                                 description="Gigs already using it keep it."
@@ -131,7 +135,7 @@ function NewRegion({ districts }: { districts: string[] }) {
                         options={[{ value: '', label: "Nothing (it's a district)" }, ...districts.map((d) => ({ value: d, label: d, hint: 'District' }))]}
                     />
                 </div>
-                <Button type="submit" disabled={add.isPending || !name.trim()}>
+                <Button type="submit" className="ml-auto" disabled={add.isPending || !name.trim()}>
                     <Plus className="size-4" /> Add
                 </Button>
             </form>
