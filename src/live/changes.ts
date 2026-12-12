@@ -273,21 +273,11 @@ const RULES: Record<string, Rule> = {
     CrewProject: { topics: ['crews', 'runners'], pin: crewAndRunner },
     // A player's own designs aren't anyone else's business (their own save refreshes them)
     NetArchitecture: { topics: ['crews'], pin: crewOnly },
-    StoredFile: {
-        topics: ['crews', 'runners'],
-        pin: (w) =>
-            owners(w, [
-                ['crews', 'crewId'],
-                ['runners', 'runnerId'],
-            ]),
-    },
+    // 'files' is the admins' list of everyone's
+    StoredFile: { topics: ['crews', 'runners', 'files'], pin: filed },
     FileStorage: {
-        topics: ['crews', 'runners'],
-        pin: (w) =>
-            owners(w, [
-                ['crews', 'crewId'],
-                ['runners', 'runnerId'],
-            ]),
+        topics: ['crews', 'runners', 'files'],
+        pin: filed,
     },
     Image: { topics: ['library'] },
     Region: { topics: ['library'] },
@@ -304,6 +294,17 @@ const RULES: Record<string, Rule> = {
 
 function crewOnly(w: Write) {
     return owners(w, [['crews', 'crewId']]);
+}
+function filed(w: Write) {
+    return owners(
+        w,
+        [
+            ['crews', 'crewId'],
+            ['runners', 'runnerId'],
+        ],
+        [],
+        ['files'],
+    );
 }
 function crewAndRunner(w: Write) {
     return owners(

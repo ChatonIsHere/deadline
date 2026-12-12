@@ -392,7 +392,7 @@ function SendDialog({ open, onClose, owner, file }: { open: boolean; onClose: ()
     return (
         <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
             <DialogContent aria-describedby={undefined}>
-                <DialogTitle help="a copy lands in their Inbox and yours stays where it is. to point someone at this one instead, use Copy link, or send it as a link from a chat. for an NPC, attach it to a message to them.">Send {fileName(file)}</DialogTitle>
+                <DialogTitle help="a copy lands in their Inbox and yours stays where it is. to point someone at this one instead, use Copy link, or send it as a link from a chat. what an NPC gets, the admins see.">Send {fileName(file)}</DialogTitle>
                 {open && <SendForm owner={owner} file={file} onDone={onClose} />}
             </DialogContent>
         </Dialog>

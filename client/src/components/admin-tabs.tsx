@@ -7,6 +7,7 @@ const TABS = [
     { to: '/admin/costs', label: 'Living costs' },
     { to: '/admin/downtime', label: 'Downtime activities' },
     { to: '/admin/chats', label: 'All chats' },
+    { to: '/admin/files', label: 'All files' },
 ];
 
 /**

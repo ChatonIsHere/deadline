@@ -85,6 +85,12 @@ export function FixerPage() {
                                     <Link to={fixer.ownerId ? `/runners/${fixer.slug}/edit` : `/fixers/${fixer.slug}/edit`}>Edit</Link>
                                 </Button>
                             )}
+                            {/* What an NPC has been given. A player's fixer has it on their runner's pages */}
+                            {me.isAdmin && !fixer.ownerId && (
+                                <Button asChild variant="outline" size="action">
+                                    <Link to={`/runners/${fixer.slug}/files`}>Files</Link>
+                                </Button>
+                            )}
                             {/* A player's fixer is their runner, so it's deleted from the runner profile */}
                             {canManage && !fixer.owner && (
                                 <ConfirmButton

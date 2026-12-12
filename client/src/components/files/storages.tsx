@@ -71,7 +71,7 @@ export function NewStorage({ owner, onMade }: { owner: NamedOwner; onMade: (node
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent aria-describedby={undefined}>
-                    <DialogTitle help="a shard can be given to another runner or a crew later, with everything on it.">{crew ? 'New shard' : 'New storage'}</DialogTitle>
+                    <DialogTitle help="a shard can be given to another runner, an NPC or a crew later, with everything on it.">{crew ? 'New shard' : 'New storage'}</DialogTitle>
                     <StorageForm crew={crew} button="Add" busy={add.isPending} onSave={add.mutate} />
                 </DialogContent>
             </Dialog>

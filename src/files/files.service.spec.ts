@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { after, beforeEach, describe, it } from 'node:test';
 import type { LibraryService } from '../library/library.service';
 import type { ChatsService } from '../chats/chats.service';
-import type { FileOwner } from '../shared/files';
+import { allFilesQuery, type FileOwner } from '../shared/files';
 import { blankDesign, type NetDesign } from '../shared/net';
 import type { CrewView, Me } from '../shared/schemas';
 import type { CrewsService } from '../crews/crews.service';
+import { AllFilesService } from './all-files.service';
 import { FilesService } from './files.service';
 
 const person = (id: string): Me => ({ id, name: id, avatar: null, isOwner: false, isAdmin: false, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false });
@@ -194,7 +195,6 @@ describe('FilesService', () => {
         assert.equal((await files.list(member, viper)).files.length, 3);
         assert.deepEqual(told, ['d: Viper sent Sho a folder']);
         await assert.rejects(files.send(member, viper, top.id, viper), /there already/);
-        await assert.rejects(files.send(member, viper, top.id, await runner('Regina', null)), /an NPC/);
         await assert.rejects(files.send(member, viper, top.id, await runner('Ghost', 'c', 'dead')), /Ghost is dead/);
         await assert.rejects(files.send(other, viper, top.id, sho), /Only Viper's player/);
 
@@ -249,7 +249,6 @@ describe('FilesService', () => {
 
         await assert.rejects(files.give(member, viper, nodeId, sho), /isn't here/);
         await assert.rejects(files.give(outsider, sho, nodeId, sho), /there already/);
-        await assert.rejects(files.give(outsider, sho, nodeId, await runner('Regina', null)), /an NPC/);
         const phone = await files.addStorage(member, viper, { kind: 'agent', name: 'Old one' });
         await assert.rejects(files.give(member, viper, phone.nodeId, sho), /Only shards/);
 
@@ -314,6 +313,37 @@ describe('FilesService', () => {
         await files.copyDrive(member, crew, { drive, name: 'one', to: viper });
         assert.deepEqual((await storages(member, viper))[2], ['one', 'shard', false, 'Moxes']);
         await assert.rejects(files.copyDrive(member, viper, { drive: { netId, nodeId: 'one' }, name: 'x', to: null }), /isn't in the architecture/);
+    });
+
+    it("gives an NPC files and shards, which only admins see, with everyone else's", async () => {
+        const gm = { ...person('gm'), isAdmin: true };
+        const all = new AllFilesService(prisma);
+        const find = (query: object) => all.files(gm, allFilesQuery.parse(query)).then((r) => r.files.map((f) => [f.name, f.holder.name, f.holder.npc, f.place, f.from]).sort());
+        const viper = await runner('Viper', 'b');
+        const regina = await runner('Regina', null);
+        const { nodeId } = await files.addStorage(member, viper, { kind: 'shard', name: 'Payload' });
+        const job = await files.addFolder(member, viper, { place: { netId: null, nodeId }, name: 'Job' });
+        await files.addFile(member, viper, { place: { folderId: job.id }, type: 'memo', name: 'plan', fields: {}, imageId: null });
+        const tip = await files.addFile(member, viper, { place: main, type: 'ledger', name: 'books', fields: {}, imageId: null });
+        await memo(member, drive, 'crew note');
+        await files.send(member, viper, tip.id, regina);
+        await files.give(member, viper, nodeId, regina);
+
+        assert.deepEqual(told, []);
+        await assert.rejects(files.list(member, regina), /Only Regina's player/);
+        assert.deepEqual((await files.list(gm, regina)).drives.map((d) => d.name), ['Inbox', 'Holophone', 'Payload']);
+
+        const hers = [['books', 'Regina', true, 'Inbox', 'Viper'], ['plan', 'Regina', true, 'Payload / Job', null]];
+        assert.deepEqual(await find({ held: 'npcs' }), hers);
+        assert.deepEqual(await find({ who: `runners:${regina.id}` }), hers);
+        assert.deepEqual(await find({ held: 'runners' }), [['books', 'Viper', false, 'Holophone', null]]);
+        assert.deepEqual(await find({ held: 'crews' }), [['crew note', 'Moxes', false, 'one', null]]);
+        assert.equal((await find({})).length, 4);
+        assert.deepEqual((await find({ type: 'ledger', q: 'VIPER' })).length, 1);
+        const { shards } = await all.shards(gm, allFilesQuery.parse({ held: 'npcs' }));
+        assert.deepEqual(shards.map((s) => [s.name, s.holder.name, s.from, s.files]), [['Payload', 'Regina', 'Viper', 1]]);
+        await assert.rejects(all.files(member, allFilesQuery.parse({})), /Admins only/);
+        assert.equal(allFilesQuery.safeParse({ who: 'runners:x' }).success, false);
     });
 
     it('copies the Inbox with the primary storage, as a folder', async () => {

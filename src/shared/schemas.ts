@@ -17,7 +17,7 @@ import { HANDLE, HANDLE_RULES, RESERVED_SLUGS } from './slug';
 // Shared by the server (request validation) and the client (forms).
 
 /** Parts of the board that refresh live: each is the first part of the web app's query keys. */
-export const LIVE_TOPICS = ['gigs', 'runners', 'fixers', 'crews', 'library', 'settings', 'availability', 'news', 'activities', 'discounts'] as const;
+export const LIVE_TOPICS = ['gigs', 'runners', 'fixers', 'crews', 'library', 'settings', 'availability', 'news', 'activities', 'discounts', 'files'] as const;
 export type LiveTopic = (typeof LIVE_TOPICS)[number];
 /**
  * What changed, as the live connection says it. `topics`: everything under them. `lists`: the

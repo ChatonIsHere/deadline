@@ -761,6 +761,7 @@ model FileStorage {
   byName    String   @map("by_name")
   /// The character or crew that gave it, by the name they had
   fromName  String?  @map("from_name")
+  /// When it was added, or last given
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   crew   Crew?   @relation(fields: [crewId], references: [id], onDelete: Cascade)

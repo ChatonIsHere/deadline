@@ -84,7 +84,8 @@ const whose = (o: FileOwner) => (o.kind === 'crews' ? { crewId: o.id, runnerId: 
  * too. The Inbox is a folder on the primary storage: a crew's is whichever drive is picked, or the
  * first that can be, and it has no Inbox while it has none (what's sent waits unsorted). A crew's players all see its files and add to them; whoever put something there
  * changes, moves or deletes it, and so do those who design the crew's NET. A runner's are their
- * player's. Taking a File node or a vehicle away deletes nothing: what was on it is left unsorted.
+ * player's. An NPC has no player, so what it's given is only the admins' to see, here and in
+ * AllFilesService. Taking a File node or a vehicle away deletes nothing: what was on it is left unsorted.
  *
  * Sending makes a copy, like copying any file, in the other's Inbox. Anyone in a crew can move
  * things out of its Inbox. A shard can also be given: it changes hands, with everything on it.
@@ -263,7 +264,7 @@ export class FilesService {
             const { crewId, runnerId } = whose(to);
             await tx.$executeRaw`UPDATE stored_files SET crew_id = ${crewId}::uuid, runner_id = ${runnerId}::uuid WHERE id = ANY(${files.map((f) => f.id)}::uuid[])`;
             // updateMany: it doesn't say whose the row was or is, so the pages of both refresh (live/changes.ts)
-            await tx.fileStorage.updateMany({ where: { id: row.id }, data: { crewId, runnerId, fromName: from.name, byUserId: user.id, byName: user.name } });
+            await tx.fileStorage.updateMany({ where: { id: row.id }, data: { crewId, runnerId, fromName: from.name, byUserId: user.id, byName: user.name, createdAt: new Date() } });
             return { name: row.name, files };
         });
         this.tellShard(user, from, target, name, node, files);
@@ -565,7 +566,7 @@ export class FilesService {
         return { owner, name: runner.handle, slug: runner.slug, playerId: runner.ownerId, all: true, others: 'admins' };
     }
 
-    /** Any player's character who's still around, or a crew. Nothing of theirs is shown to the sender. NPCs keep no files: they're sent one in a message. */
+    /** Any character who's still around, or a crew. Nothing of theirs is shown to the sender. What an NPC gets is the admins' to see. */
     private async recipient(owner: FileOwner): Promise<Access> {
         if (owner.kind === 'crews') {
             const crew = await this.prisma.crew.findUnique({ where: { id: owner.id }, select: { name: true, slug: true } });
@@ -574,7 +575,6 @@ export class FilesService {
         }
         const runner = await this.prisma.runner.findUnique({ where: { id: owner.id }, select: { handle: true, slug: true, ownerId: true, status: true } });
         if (!runner) throw new NotFoundException('No such runner.');
-        if (!runner.ownerId) throw new BadRequestException(`${runner.handle} is an NPC. Attach it to a message to them instead.`);
         if (runner.status !== 'active') throw new BadRequestException(`${runner.handle} is ${runner.status}.`);
         return { owner, name: runner.handle, slug: runner.slug, playerId: runner.ownerId, all: false, others: '' };
     }

@@ -113,6 +113,7 @@ const router = createBrowserRouter(
                 <Route path="admin/availability" lazy={page('availability', 'AvailabilityPage')} />
                 <Route path="admin/costs" lazy={page('discounts', 'DiscountsPage')} />
                 <Route path="admin/downtime" lazy={page('downtime-activities', 'DowntimeActivitiesPage')} />
+                <Route path="admin/files" lazy={page('all-files', 'AllFilesPage')} />
                 <Route path="admin/chats" lazy={page('all-chats', 'AllChatsPage')}>
                     <Route path=":id" element={<ChatPage back="/admin/chats" />} />
                 </Route>

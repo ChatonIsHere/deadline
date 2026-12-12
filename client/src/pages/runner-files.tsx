@@ -6,7 +6,7 @@ import { useRunner, useUser } from '@/lib/api';
 
 /**
  * A runner's files: on their storages, on the File nodes of their player's own NET Architectures, and
- * what others sent them. Only their player and admins. NPCs keep none.
+ * what others sent them. Only their player and admins; only admins for an NPC, which has no tabs.
  */
 export function RunnerFilesPage() {
     const { id } = useParams();
@@ -15,7 +15,7 @@ export function RunnerFilesPage() {
 
     if (isError) return <Say>no such runner.</Say>;
     if (!runner) return <Loading>pulling records...</Loading>;
-    if (!runner.owner || (!hasPrivatePages(runner) && !me.isAdmin)) return <Navigate to={`/runners/${runner.slug}`} replace />;
+    if (!hasPrivatePages(runner) && !me.isAdmin) return <Navigate to={`/runners/${runner.slug}`} replace />;
 
     return (
         <RunnerPage runner={runner} label="FILES">

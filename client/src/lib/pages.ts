@@ -5,6 +5,7 @@
  */
 export const pages = {
     'all-chats': () => import('@/pages/all-chats'),
+    'all-files': () => import('@/pages/all-files'),
     'crew': () => import('@/pages/crew'),
     'crews': () => import('@/pages/crews'),
     'gig': () => import('@/pages/gig'),

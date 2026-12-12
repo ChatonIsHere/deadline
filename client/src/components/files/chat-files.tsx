@@ -149,7 +149,7 @@ const HOW = { new: 'New file', copy: 'A copy', link: 'A link' };
 
 /**
  * A file for the next message: a new one written there and then, or one from the character's files or
- * their crews', as a copy or a link. NPCs keep no files, so theirs are always new.
+ * their crews', as a copy or a link. A link to an NPC's would open for no player, so theirs are copies.
  */
 export function FilePicker({ open, onOpenChange, asRunnerId, npc, crewChat, picked, onPick }: { open: boolean; onOpenChange: (open: boolean) => void; asRunnerId: string; npc: boolean; /** In a crew's chat, a copy goes to the crew */ crewChat: boolean; picked: PickedFile[]; onPick: (file: PickedFile) => void }) {
     const lands = crewChat ? "a copy lands in the crew's Inbox" : "a copy lands in everyone else's Inbox";
@@ -161,7 +161,7 @@ export function FilePicker({ open, onOpenChange, asRunnerId, npc, crewChat, pick
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent aria-describedby={undefined}>
                 <DialogTitle
-                    help={npc ? `it opens from the message, and ${lands}. up to ${MAX_CHAT_FILES} a message.` : `new file: write one now. it's kept on your primary storage too. a copy: of one you have already. either way it opens from the message, and ${lands}. a link: it points to the file where it is, and only opens for people who can see the files there (a crew's players, say). up to ${MAX_CHAT_FILES} a message.`}
+                    help={npc ? `new file: write one now. the NPC doesn't keep it. a copy: of one they've been given. either way it opens from the message, and ${lands}. up to ${MAX_CHAT_FILES} a message.` : `new file: write one now. it's kept on your primary storage too. a copy: of one you have already. either way it opens from the message, and ${lands}. a link: it points to the file where it is, and only opens for people who can see the files there (a crew's players, say). up to ${MAX_CHAT_FILES} a message.`}
                 >
                     Send a file
                 </DialogTitle>
@@ -174,12 +174,11 @@ export function FilePicker({ open, onOpenChange, asRunnerId, npc, crewChat, pick
 function PickerBody({ npc, onCancel, ...props }: { asRunnerId: string; npc: boolean; taken: PickedFile[]; onPick: (file: PickedFile) => void; onCancel: () => void }) {
     const [how, setHow] = useState<keyof typeof HOW>('new');
     const write = <FileForm action="Attach" busy={false} onSave={(draft) => props.onPick({ id: crypto.randomUUID(), name: draft.name, type: draft.type, link: false, draft })} onCancel={onCancel} />;
-    if (npc) return write;
     return (
         <div className="mt-4 space-y-3">
             <Tabs value={how} onValueChange={(v) => setHow(v as keyof typeof HOW)}>
                 <TabsList className="mb-0">
-                    {Object.entries(HOW).map(([k, label]) => (
+                    {Object.entries(HOW).filter(([k]) => !npc || k !== 'link').map(([k, label]) => (
                         <TabsTrigger key={k} value={k}>
                             {label}
                         </TabsTrigger>

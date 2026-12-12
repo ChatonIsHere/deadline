@@ -337,6 +337,51 @@ export interface ChatFile extends Pick<FileContent, 'id' | 'type' | 'name' | 'im
     link: { to: (FileOwner & { slug: string; name: string; fileId: string }) | null } | null;
 }
 
+/** How many files or shards the admins' list shows at a time */
+export const ALL_FILES_PAGE = 50;
+/** What sort of holder to show: NPCs have no player, so only admins see what they have */
+export const HELD_BY = { all: 'Everyone', npcs: 'NPCs', runners: 'Runners', crews: 'Crews' } as const;
+export type HeldBy = keyof typeof HELD_BY;
+/** The admins' list of everyone's files, from its address: `who` is one holder ("runners:<id>"), over `held`. */
+export const allFilesQuery = z.object({
+    q: z.string().trim().max(MAX_FILE_NAME).default(''),
+    held: z.enum(Object.keys(HELD_BY) as [HeldBy, ...HeldBy[]]).default('all'),
+    who: z
+        .string()
+        .transform((s) => ({ kind: s.split(':')[0], id: s.split(':')[1] }))
+        .pipe(ownerInput)
+        .optional(),
+    type: z.enum(FILE_KEYS as [FileKind, ...FileKind[]]).optional(),
+    offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+});
+export type AllFilesQuery = z.infer<typeof allFilesQuery>;
+
+/** Who has something: who it was sent to, or whoever made it */
+export interface FileHolder extends FileOwner {
+    name: string;
+    slug: string;
+    npc: boolean;
+}
+interface Found {
+    id: string;
+    name: string;
+    holder: FileHolder;
+    by: string;
+    /** The character or crew that sent it */
+    from: string | null;
+    at: number;
+}
+/** `place`: the drive it's on and the folders it's in, "Payload / Job". `next`: where the next page starts. */
+export interface AllFiles {
+    files: (Found & { type: FileKind; place: string })[];
+    next: number | null;
+}
+/** `files`: how many are on it */
+export interface AllShards {
+    shards: (Found & { files: number })[];
+    next: number | null;
+}
+
 /** The page a file opens on, where it's kept. */
 export const filePath = (o: { kind: FileOwner['kind']; slug: string }, fileId: string) => `/${o.kind}/${o.slug}/files?open=${fileId}`;
 

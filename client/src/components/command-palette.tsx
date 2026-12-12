@@ -117,7 +117,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         { to: '/net', label: 'NET Architectures' },
         { to: '/news', label: 'News' },
         { to: '/me', label: 'Me' },
-        ...(me.isAdmin ? [{ to: '/admin/settings', label: 'Settings' }, { to: '/admin/library', label: 'Image library' }, { to: '/admin/availability', label: 'Player availability' }, { to: '/admin/costs', label: 'Living costs' }, { to: '/admin/downtime', label: 'Downtime activities' }, { to: '/admin/chats', label: 'All chats' }] : []),
+        ...(me.isAdmin ? [{ to: '/admin/settings', label: 'Settings' }, { to: '/admin/library', label: 'Image library' }, { to: '/admin/availability', label: 'Player availability' }, { to: '/admin/costs', label: 'Living costs' }, { to: '/admin/downtime', label: 'Downtime activities' }, { to: '/admin/chats', label: 'All chats' }, { to: '/admin/files', label: 'All files' }] : []),
         ...(canCreateGig(me) ? [{ to: '/gigs/new', label: 'New gig' }] : []),
         { to: '/runners/new', label: 'New runner' },
         ...(canCreateCrew(me) ? [{ to: '/crews/new', label: 'Register a crew' }] : []),

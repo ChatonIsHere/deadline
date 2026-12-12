@@ -1,5 +1,5 @@
-import { driveKey, type FileContent, type FileDrive, type FileList, type FileOwner, type FilePlace, type FileRow, type FileView, INBOX_NODE, isInbox, STORAGE_KINDS } from '@shared/files';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { type AllFiles, type AllShards, driveKey, type FileContent, type FileDrive, type FileList, type FileOwner, type FilePlace, type FileRow, type FileView, INBOX_NODE, isInbox, STORAGE_KINDS } from '@shared/files';
+import { keepPreviousData, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 import { api, queries, useMyRunners } from '@/lib/api';
 
 /** Where a crew's or a runner's files are on the server. */
@@ -12,6 +12,17 @@ export const useFile = (o: FileOwner | null, fileId: string | null) =>
 /** A file sent with a message, opened. It never changes. */
 export const useChatFile = (chatId: string, fileId: string | null) =>
     useQuery({ queryKey: ['chat-files', fileId], queryFn: () => api<FileContent>(`/api/chats/${chatId}/files/${fileId}`), retry: false, staleTime: Infinity, enabled: !!fileId });
+
+/** Admins: everyone's files, or their shards, a page at a time. `params` is the query string (allFilesQuery). Under 'files' so it keeps up with changes. */
+export const useAllFiles = <T extends 'files' | 'shards'>(what: T, params: string, enabled: boolean) =>
+    useInfiniteQuery({
+        queryKey: ['files', what, params],
+        queryFn: ({ pageParam }) => api<T extends 'files' ? AllFiles : AllShards>(`/api/all-files${what === 'shards' ? '/shards' : ''}?${params}&offset=${pageParam}`),
+        initialPageParam: 0,
+        getNextPageParam: (last) => last.next ?? undefined,
+        placeholderData: keepPreviousData,
+        enabled,
+    });
 
 export interface NamedOwner extends FileOwner {
     name: string;
