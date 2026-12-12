@@ -1,4 +1,5 @@
 import type { ChatSticker } from '@shared/chat-text';
+import type { NewFile } from '@shared/files';
 import type { ChatMessageView } from '@shared/schemas';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
@@ -22,7 +23,7 @@ export interface QueuedMessage {
     userId: string;
     chatId: string;
     /** What goes to the server, as the composer would have sent it */
-    payload: { asRunnerId: string; body: string; imageIds: string[]; stickerIds: string[]; cards: { kind: string; id: string }[]; files?: { id: string; link: boolean }[]; ooc?: boolean; gifId?: string | null };
+    payload: { asRunnerId: string; body: string; imageIds: string[]; stickerIds: string[]; cards: { kind: string; id: string }[]; files?: ({ id: string; link: boolean } | { file: NewFile })[]; ooc?: boolean; gifId?: string | null };
     /** For showing it while it waits */
     stickers: ChatSticker[];
     cardLabels: string[];

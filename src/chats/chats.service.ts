@@ -1,6 +1,6 @@
 import { atHandle } from '../shared/slug';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
-import { Prisma, type Runner, type StoredFile } from '@prisma/client';
+import { Prisma, type Runner } from '@prisma/client';
 import { BankService, eb } from '../bank/bank.service';
 import { MembersService } from '../discord/members.service';
 import { LibraryService } from '../library/library.service';
@@ -28,7 +28,7 @@ import {
     type ChatGif,
 } from '../shared/schemas';
 import { stringList } from '../prisma/json';
-import { type ChatFile, type ChatFileInput, fieldsOf, type FileContent, type FileKind, fileName, INBOX_NODE, MAX_FILES } from '../shared/files';
+import { AGENT_NODE, type ChatFile, type ChatFileInput, cleanFields, fieldsOf, type FileContent, type FileKind, fileName, fileType, INBOX_NODE, MAX_FILES } from '../shared/files';
 import { gigRef, gigRefPrefix, isUuid } from '../shared/slug';
 import { GifsService } from './gifs.service';
 import { isUnposted } from '../shared/permissions';
@@ -92,6 +92,18 @@ export interface ChatRelay {
 }
 
 const isNpc = (r: Pick<Runner, 'ownerId'>) => !r.ownerId;
+
+/** A file going with a message. No id: written for it, and kept nowhere yet. */
+interface SentFile {
+    id: string | null;
+    /** The crew whose files it's from */
+    crewId: string | null;
+    type: string;
+    name: string;
+    fields: Record<string, string>;
+    imageId: string | null;
+    link: boolean;
+}
 
 /** A chat nobody can send to: archived (gig over, crew gone), or fewer than two characters still active. */
 export function isReadOnly(chat: ChatRow): boolean {
@@ -442,7 +454,7 @@ export class ChatsService {
         const money = input.money ?? null;
         const notice = input.notice ?? null;
         const request = input.request ?? null;
-        const picked = (input.files ?? []).filter((f, i, all) => all.findIndex((x) => x.id === f.id) === i);
+        const picked = (input.files ?? []).filter((f, i, all) => 'file' in f || all.findIndex((x) => 'id' in x && x.id === f.id) === i);
         if (!input.body && !input.imageIds.length && !stickers.length && !cards.length && !picked.length && !transfer && !money && !notice && !request && !input.gifId) throw new BadRequestException('Say something.');
         if (input.ooc && (transfer || money || request)) throw new BadRequestException("Money can't go in an OOC message.");
         if (transfer && request) throw new BadRequestException('Send money or ask for it, not both.');
@@ -503,7 +515,7 @@ export class ChatsService {
                     ooc: input.ooc ?? false,
                     createdAt: sentAt,
                     images: { create: imageIds.map((imageId, position) => ({ imageId, position })) },
-                    files: { create: files.map((f, position) => (f.link ? { position, type: f.type, name: f.name, link: true, fileId: f.id } : { position, type: f.type, name: f.name, fields: fieldsOf(f.fields), imageId: f.imageId })) },
+                    files: { create: files.map((f, position) => (f.link ? { position, type: f.type, name: f.name, link: true, fileId: f.id } : { position, type: f.type, name: f.name, fields: f.fields, imageId: f.imageId })) },
                 },
             });
             const copies = files.filter((f) => !f.link);
@@ -603,30 +615,55 @@ export class ChatsService {
         return view;
     }
 
-    /** The files picked for a message: ones the player can open, their characters' or their crews'. */
-    private async filesToSend(user: Actor, picked: ChatFileInput[]) {
+    /** The files picked for a message: ones the player can open (their characters' or their crews'), and new ones written for it. */
+    private async filesToSend(user: Actor, picked: ChatFileInput[]): Promise<SentFile[]> {
         if (!picked.length) return [];
-        const ids = picked.map((p) => p.id);
+        const ids = picked.flatMap((p) => ('id' in p ? p.id : []));
         const mine: Prisma.RunnerWhereInput = { ownerId: user.id };
         const rows = await this.prisma.storedFile.findMany({
             where: { id: { in: ids }, type: { not: 'folder' }, ...(!user.isAdmin && { OR: [{ runner: mine }, { crew: { members: { some: { runner: mine } } } }] }) },
         });
         if (rows.length !== ids.length) throw new BadRequestException("One of those files isn't there any more. Pick it again.");
-        return picked.map((p) => ({ ...rows.find((r) => r.id === p.id)!, link: p.link }));
+        const files: SentFile[] = [];
+        for (const p of picked) {
+            if ('id' in p) {
+                const row = rows.find((r) => r.id === p.id)!;
+                files.push({ id: row.id, crewId: row.crewId, type: row.type, name: row.name, fields: fieldsOf(row.fields), imageId: row.imageId, link: p.link });
+                continue;
+            }
+            const { type, name } = p.file;
+            let fields: Record<string, string>;
+            try {
+                fields = cleanFields(type, p.file.fields);
+            } catch (err) {
+                throw new BadRequestException((err as Error).message);
+            }
+            const imageId = fileType(type).image ? p.file.imageId : null;
+            if (imageId && !(await this.library.exists(imageId))) throw new BadRequestException('That picture is gone. Upload it again.');
+            files.push({ id: null, crewId: null, type, name, fields, imageId, link: false });
+        }
+        return files;
     }
 
     /**
      * Puts copies of attached files in the Inbox of everyone they're sent to: the crew's in its own
-     * chat (unless they're the crew's already), otherwise each other character's. Anyone whose files
-     * are full goes without; the message still has it.
+     * chat (unless they're the crew's already), otherwise each other character's. One written for
+     * the message also stays on its writer's Agent. NPCs keep no files: theirs come from nowhere,
+     * like their money, and they read what they're sent in the chat. Anyone whose files are full
+     * goes without; the message still has it.
      */
-    private async deliver(tx: Prisma.TransactionClient, user: Actor, chat: ChatRow, as: Runner, files: StoredFile[]) {
-        const to = chat.kind === 'crew' ? [{ crewId: chat.crewId, runnerId: null }] : chat.members.filter((m) => m.runnerId !== as.id && m.runner.status === 'active').map((m) => ({ crewId: null, runnerId: m.runnerId }));
+    private async deliver(tx: Prisma.TransactionClient, user: Actor, chat: ChatRow, as: Runner, files: SentFile[]) {
+        const by = { byUserId: user.id, byName: this.members.member(user.id).name };
+        const written = files.filter((f) => !f.id);
+        // Only your own character's: an admin speaking for someone else's doesn't add to their files
+        if (written.length && as.ownerId === user.id && (await tx.storedFile.count({ where: { runnerId: as.id } })) + written.length <= MAX_FILES)
+            await tx.storedFile.createMany({ data: written.map((f) => ({ runnerId: as.id, nodeId: AGENT_NODE, type: f.type, name: f.name, fields: f.fields, imageId: f.imageId, ...by })) });
+        const to = chat.kind === 'crew' ? [{ crewId: chat.crewId, runnerId: null }] : chat.members.filter((m) => m.runnerId !== as.id && m.runner.status === 'active' && !isNpc(m.runner)).map((m) => ({ crewId: null, runnerId: m.runnerId }));
         for (const owner of to) {
             const sent = files.filter((f) => !f.crewId || f.crewId !== owner.crewId);
             if (!sent.length || (await tx.storedFile.count({ where: owner })) + sent.length > MAX_FILES) continue;
             await tx.storedFile.createMany({
-                data: sent.map((f) => ({ ...owner, nodeId: INBOX_NODE, type: f.type, name: f.name, fields: fieldsOf(f.fields), imageId: f.imageId, byUserId: user.id, byName: this.members.member(user.id).name, fromName: as.handle })),
+                data: sent.map((f) => ({ ...owner, nodeId: INBOX_NODE, type: f.type, name: f.name, fields: f.fields, imageId: f.imageId, ...by, fromName: as.handle })),
             });
         }
     }

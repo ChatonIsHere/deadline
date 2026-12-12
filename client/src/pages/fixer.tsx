@@ -84,12 +84,6 @@ export function FixerPage() {
                                     <Link to={fixer.ownerId ? `/runners/${fixer.slug}/edit` : `/fixers/${fixer.slug}/edit`}>Edit</Link>
                                 </Button>
                             )}
-                            {/* An NPC has no tabs to find its files by */}
-                            {me.isAdmin && !fixer.ownerId && (
-                                <Button asChild variant="outline" size="action">
-                                    <Link to={`/runners/${fixer.slug}/files`}>Files</Link>
-                                </Button>
-                            )}
                             {/* A player's fixer is their runner, so it's deleted from the runner profile */}
                             {canManage && !fixer.owner && (
                                 <ConfirmButton

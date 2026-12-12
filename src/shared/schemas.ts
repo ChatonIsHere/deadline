@@ -2018,7 +2018,7 @@ export const chatMessageInput = z
         /** One of the server's stickers (ChatExpressions) */
         stickerIds: z.array(z.string().regex(/^\d{15,25}$/)).max(1).default([]),
         cards: z.array(chatCardRef).max(MAX_CHAT_CARDS).default([]),
-        /** Files from the player's characters' or crews', as copies or links */
+        /** Files from the player's characters' or crews', as copies or links, or new ones */
         files: z.array(chatFileInput).max(MAX_CHAT_FILES).default([]),
         /** Money sent with it. Direct chats only. */
         transfer: transferInput.nullable().default(null),

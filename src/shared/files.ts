@@ -179,7 +179,9 @@ const fields = z.record(z.string().max(40), z.string().max(MAX_FILE_TEXT));
 
 export const folderInput = z.object({ place: placeInput, name });
 export type FolderInput = z.infer<typeof folderInput>;
-export const fileInput = z.object({ place: placeInput, type: z.enum(FILE_KEYS as [FileKind, ...FileKind[]]), name, fields, imageId: uuid.nullable().default(null) });
+const newFile = z.object({ type: z.enum(FILE_KEYS as [FileKind, ...FileKind[]]), name, fields, imageId: uuid.nullable().default(null) });
+export type NewFile = z.infer<typeof newFile>;
+export const fileInput = newFile.extend({ place: placeInput });
 export type FileInput = z.infer<typeof fileInput>;
 /** Renames a folder, or saves a file. `updatedAt`: the version you started from, so two people can't overwrite each other. */
 export const fileEdit = z.object({ name, fields: fields.default({}), imageId: uuid.nullable().default(null), updatedAt: z.number().int() });
@@ -247,11 +249,11 @@ export interface FileView extends FileRow {
 }
 
 /**
- * A file to send with a message. A copy goes to everyone else's Inbox (in a crew's chat, the
+ * A file to send with a message: one that's kept, or a new one written for it. A copy goes to everyone else's Inbox (in a crew's chat, the
  * crew's) and opens from the message; a link points to it where it's kept, and opens only for
  * those who can see the files there.
  */
-export const chatFileInput = z.object({ id: uuid, link: z.boolean().default(false) });
+export const chatFileInput = z.union([z.object({ id: uuid, link: z.boolean().default(false) }), z.object({ file: newFile })]);
 export type ChatFileInput = z.infer<typeof chatFileInput>;
 
 /** A file sent with a message, as the chat shows it. What it says is loaded when it's opened. */

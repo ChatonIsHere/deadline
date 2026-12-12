@@ -317,6 +317,24 @@ describe('ChatsService', () => {
             assert.equal(await prisma.storedFile.count({ where: { nodeId: 'inbox' } }), 2);
         });
 
+        it('sends a new file written for the message: kept by its writer, unless an NPC wrote it', async () => {
+            const gm = person('gm', { isAdmin: true });
+            const chat = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b, ids.npc], name: 'Job' });
+            const write = (user: Me, as: string, name: string, fields: Record<string, string>) =>
+                chats.send(user, chat.id, { asRunnerId: ids[as], body: '', imageIds: [], stickerIds: [], files: [{ file: { type: 'memo', name, fields, imageId: null } }] });
+            const kept = async () => (await prisma.storedFile.findMany()).map((f) => [f.runnerId, f.nodeId, f.name, f.fromName]).sort();
+
+            const brief = await write(gm, 'npc', 'brief', { text: 'the docks, at two', nonsense: 'x' });
+            assert.deepEqual((await chats.fileSent(b, brief.files[0].id)).file.fields, { text: 'the docks, at two' });
+            assert.deepEqual(await kept(), [[ids.a, 'inbox', 'brief', 'npc'], [ids.b, 'inbox', 'brief', 'npc']].sort());
+
+            // A player's stays on their Agent, and the NPC only has the message
+            await prisma.storedFile.deleteMany();
+            await write(a, 'a', 'notes', { text: 'ok' });
+            assert.deepEqual(await kept(), [[ids.a, 'agent', 'notes', null], [ids.b, 'inbox', 'notes', 'a']].sort());
+            await assert.rejects(write(a, 'a', 'long', { text: 'x'.repeat(10_001) }), /characters at most/);
+        });
+
         it("says which of a player's characters a direct chat is with, when they've more than one", async () => {
             await addRunner('b', 'b2');
             const toB = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b], name: null });

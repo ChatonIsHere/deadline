@@ -995,7 +995,7 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                 imageIds: images.map((i) => i.id),
                 stickerIds: sticker ? [sticker.id] : [],
                 cards: cards.map(({ kind, id }) => ({ kind, id })),
-                files: files.map(({ id, link }) => ({ id, link })),
+                files: files.map(({ id, link, draft }) => (draft ? { file: draft } : { id, link })),
                 gifId: gif?.id ?? null,
             },
             stickers: sticker ? [sticker] : [],
@@ -1065,7 +1065,7 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                 <div className="flex flex-wrap gap-2">
                     {files.map((f) => (
                         <span key={f.id} className="cut inline-flex max-w-full items-center gap-2 bg-muted py-1 pr-1 pl-2 text-xs [--cut:4px]">
-                            <span className="tracking-widest text-muted-foreground uppercase">{f.link ? 'link' : 'copy'}</span>
+                            <span className="tracking-widest text-muted-foreground uppercase">{f.draft ? 'new' : f.link ? 'link' : 'copy'}</span>
                             <span className="min-w-0 truncate text-primary">{fileName(f)}</span>
                             <button type="button" aria-label={`Remove ${fileName(f)}`} onClick={() => setFiles((now) => now.filter((x) => x !== f))} className="grid size-5 shrink-0 cursor-pointer place-items-center hover:bg-destructive hover:text-destructive-foreground">
                                 <X className="size-3" />
@@ -1225,7 +1225,7 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                     <SendHorizontal className="size-4" />
                 </Button>
             </div>
-            {speaking && <FilePicker open={filing} onOpenChange={setFiling} asRunnerId={speaking} crewChat={chat.kind === 'crew'} picked={files} onPick={(f) => setFiles((now) => [...now, f])} />}
+            {speaking && <FilePicker open={filing} onOpenChange={setFiling} asRunnerId={speaking} npc={!!options.find((o) => o.id === speaking)?.isNpc} crewChat={chat.kind === 'crew'} picked={files} onPick={(f) => setFiles((now) => [...now, f])} />}
             <CardPicker open={picking} onOpenChange={setPicking} picked={cards} onPick={(c) => setCards((now) => [...now, c])} />
             {chat.kind === 'direct' && <SendMoneyDialog open={paying} onOpenChange={setPaying} chat={chat} as={options.find((o) => o.id === speaking)} />}
             {canAsk && <RequestMoneyDialog open={asking} onOpenChange={setAsking} chat={chat} as={options.find((o) => o.id === speaking)} />}

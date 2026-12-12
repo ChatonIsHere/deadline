@@ -146,6 +146,7 @@ describe('FilesService', () => {
         assert.equal((await files.list(member, viper)).files.length, 3);
         assert.deepEqual(told, ['d: Viper sent Sho a folder']);
         await assert.rejects(files.send(member, viper, top.id, viper), /there already/);
+        await assert.rejects(files.send(member, viper, top.id, await runner('Regina', null)), /an NPC/);
         await assert.rejects(files.send(member, viper, top.id, await runner('Ghost', 'c', 'dead')), /Ghost is dead/);
         await assert.rejects(files.send(other, viper, top.id, sho), /Only Viper's player/);
 

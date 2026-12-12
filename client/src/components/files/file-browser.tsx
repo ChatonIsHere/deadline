@@ -349,7 +349,7 @@ function SendDialog({ open, onClose, owner, file }: { open: boolean; onClose: ()
     return (
         <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
             <DialogContent aria-describedby={undefined}>
-                <DialogTitle help="a copy lands in their Inbox and yours stays where it is. to point someone at this one instead, use Copy link, or send it as a link from a chat.">Send {fileName(file)}</DialogTitle>
+                <DialogTitle help="a copy lands in their Inbox and yours stays where it is. to point someone at this one instead, use Copy link, or send it as a link from a chat. for an NPC, attach it to a message to them.">Send {fileName(file)}</DialogTitle>
                 {open && <SendForm owner={owner} file={file} onDone={onClose} />}
             </DialogContent>
         </Dialog>
@@ -363,8 +363,9 @@ function SendForm({ owner, file, onDone }: { owner: NamedOwner; file: FileRow; o
     const [to, setTo] = useState<string[]>([]);
     const options: Tag[] = [
         ...[...new Map([...(own ?? []), ...(others ?? [])].map((r) => [r.id, r])).values()]
-            .filter((r) => r.status === 'active' && r.id !== owner.id)
-            .map((r) => ({ key: `runners:${r.id}`, label: r.handle, handle: r.slug, kind: r.isNpc ? 'fixer' : 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> })),
+            // NPCs keep no files: they're sent one in a message
+            .filter((r) => r.status === 'active' && !r.isNpc && r.id !== owner.id)
+            .map((r) => ({ key: `runners:${r.id}`, label: r.handle, handle: r.slug, kind: 'runner', icon: <RunnerAvatar runner={r} className="size-4 [--cut:3px]" /> })),
         ...(crews ?? []).filter((c) => c.id !== owner.id).map((c) => ({ key: `crews:${c.id}`, label: c.name, kind: 'crew' })),
     ];
     const who = options.find((o) => o.key === to[0]);
@@ -386,7 +387,7 @@ function SendForm({ owner, file, onDone }: { owner: NamedOwner; file: FileRow; o
             className="mt-4"
         >
             <Label htmlFor="file-send-to">To</Label>
-            <TagInput id="file-send-to" options={options} value={to} onChange={setTo} single placeholder="Runner, fixer or crew" />
+            <TagInput id="file-send-to" options={options} value={to} onChange={setTo} single placeholder="Runner or crew" />
             <div className="mt-6 flex justify-end">
                 <Button disabled={!who || send.isPending}>Send a copy</Button>
             </div>

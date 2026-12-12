@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Loading, Say } from '@/components/common';
 import { FileContents, FileIcon } from '@/components/files/file-body';
+import { type FileDraft, FileForm } from '@/components/files/file-form';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
@@ -20,6 +21,8 @@ export interface PickedFile {
     name: string;
     type: FileKind;
     link: boolean;
+    /** Written just now, for this message */
+    draft?: FileDraft;
 }
 
 /** Files sent with a message: copies open right there, links go to where the file is kept. */
@@ -142,35 +145,56 @@ function SaveForm({ file, onDone }: { file: ChatFile; onDone: () => void }) {
     );
 }
 
-const HOW = { copy: 'Attach a copy', link: 'Send a link' };
+const HOW = { new: 'New file', copy: 'A copy', link: 'A link' };
 
-/** Picks a file for the next message, from the character's files or their crews', as a copy or a link. */
-export function FilePicker({ open, onOpenChange, asRunnerId, crewChat, picked, onPick }: { open: boolean; onOpenChange: (open: boolean) => void; asRunnerId: string; /** In a crew's chat, a copy goes to the crew */ crewChat: boolean; picked: PickedFile[]; onPick: (file: PickedFile) => void }) {
+/**
+ * A file for the next message: a new one written there and then, or one from the character's files or
+ * their crews', as a copy or a link. NPCs keep no files, so theirs are always new.
+ */
+export function FilePicker({ open, onOpenChange, asRunnerId, npc, crewChat, picked, onPick }: { open: boolean; onOpenChange: (open: boolean) => void; asRunnerId: string; npc: boolean; /** In a crew's chat, a copy goes to the crew */ crewChat: boolean; picked: PickedFile[]; onPick: (file: PickedFile) => void }) {
+    const lands = crewChat ? "a copy lands in the crew's Inbox" : "a copy lands in everyone else's Inbox";
+    const pick = (f: PickedFile) => {
+        onPick(f);
+        onOpenChange(false);
+    };
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent aria-describedby={undefined}>
                 <DialogTitle
-                    help={`attach a copy: it opens from the message, and ${crewChat ? "a copy lands in the crew's Inbox" : "a copy lands in everyone else's Inbox"}. send a link: it points to the file where it is, and only opens for people who can see the files there (a crew's players, say). up to ${MAX_CHAT_FILES} a message.`}
+                    help={npc ? `it opens from the message, and ${lands}. up to ${MAX_CHAT_FILES} a message.` : `new file: write one now. it stays on your Agent too. a copy: of one you have already. either way it opens from the message, and ${lands}. a link: it points to the file where it is, and only opens for people who can see the files there (a crew's players, say). up to ${MAX_CHAT_FILES} a message.`}
                 >
                     Send a file
                 </DialogTitle>
-                {open && (
-                    <PickerBody
-                        asRunnerId={asRunnerId}
-                        taken={picked}
-                        onPick={(f) => {
-                            onPick(f);
-                            onOpenChange(false);
-                        }}
-                    />
-                )}
+                {open && <PickerBody asRunnerId={asRunnerId} npc={npc} taken={picked} onPick={pick} onCancel={() => onOpenChange(false)} />}
             </DialogContent>
         </Dialog>
     );
 }
 
-function PickerBody({ asRunnerId, taken, onPick }: { asRunnerId: string; taken: PickedFile[]; onPick: (file: PickedFile) => void }) {
-    const [how, setHow] = useState<keyof typeof HOW>('copy');
+function PickerBody({ npc, onCancel, ...props }: { asRunnerId: string; npc: boolean; taken: PickedFile[]; onPick: (file: PickedFile) => void; onCancel: () => void }) {
+    const [how, setHow] = useState<keyof typeof HOW>('new');
+    const write = <FileForm action="Attach" busy={false} onSave={(draft) => props.onPick({ id: crypto.randomUUID(), name: draft.name, type: draft.type, link: false, draft })} onCancel={onCancel} />;
+    if (npc) return write;
+    return (
+        <div className="mt-4 space-y-3">
+            <Tabs value={how} onValueChange={(v) => setHow(v as keyof typeof HOW)}>
+                <TabsList className="mb-0">
+                    {Object.entries(HOW).map(([k, label]) => (
+                        <TabsTrigger key={k} value={k}>
+                            {label}
+                        </TabsTrigger>
+                    ))}
+                </TabsList>
+            </Tabs>
+            {/* Stays put, so a look at the other tabs loses nothing that was typed */}
+            <div hidden={how !== 'new'}>{write}</div>
+            {how !== 'new' && <KeptFiles {...props} link={how === 'link'} />}
+        </div>
+    );
+}
+
+/** Looks through the character's files and their crews' for one to send. */
+function KeptFiles({ asRunnerId, taken, link, onPick }: { asRunnerId: string; taken: PickedFile[]; link: boolean; onPick: (file: PickedFile) => void }) {
     const owners = useFileOwners([asRunnerId]);
     const [from, setFrom] = useState('');
     const owner = owners.find((o) => ownerOption(o).value === from) ?? owners[0];
@@ -188,20 +212,11 @@ function PickerBody({ asRunnerId, taken, onPick }: { asRunnerId: string; taken: 
     const drives = !searching && !spot ? [...spots.values()].filter((s) => !s.above.length && files.some((f) => spotOf(f) === s.key)) : [];
     const groups = new Map((list?.drives ?? []).map((d) => [driveSpot(d), d.group]));
     const up = spot?.above.at(-1);
-    const choose = (f: FileRow) => (f.type === 'folder' ? setAt(f.id) : onPick({ id: f.id, name: f.name, type: f.type, link: how === 'link' }));
+    const choose = (f: FileRow) => (f.type === 'folder' ? setAt(f.id) : onPick({ id: f.id, name: f.name, type: f.type, link }));
     const row = cn(optionClass, 'w-full gap-3 px-2 text-left text-sm hover:bg-muted focus-visible:bg-muted');
 
     return (
-        <div className="mt-4 space-y-3">
-            <Tabs value={how} onValueChange={(v) => setHow(v as keyof typeof HOW)}>
-                <TabsList className="mb-0">
-                    {Object.entries(HOW).map(([k, label]) => (
-                        <TabsTrigger key={k} value={k}>
-                            {label}
-                        </TabsTrigger>
-                    ))}
-                </TabsList>
-            </Tabs>
+        <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
                 <Select
                     aria-label="Whose files"

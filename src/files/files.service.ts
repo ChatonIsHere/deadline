@@ -357,7 +357,7 @@ export class FilesService {
         return { owner, name: runner.handle, slug: runner.slug, playerId: runner.ownerId, all: true, others: 'admins' };
     }
 
-    /** Anyone can be sent a file: a character who's still around, or a crew. Nothing of theirs is shown to the sender. */
+    /** Any player's character who's still around, or a crew. Nothing of theirs is shown to the sender. NPCs keep no files: they're sent one in a message. */
     private async recipient(owner: FileOwner): Promise<Access> {
         if (owner.kind === 'crews') {
             const crew = await this.prisma.crew.findUnique({ where: { id: owner.id }, select: { name: true, slug: true } });
@@ -366,6 +366,7 @@ export class FilesService {
         }
         const runner = await this.prisma.runner.findUnique({ where: { id: owner.id }, select: { handle: true, slug: true, ownerId: true, status: true } });
         if (!runner) throw new NotFoundException('No such runner.');
+        if (!runner.ownerId) throw new BadRequestException(`${runner.handle} is an NPC. Attach it to a message to them instead.`);
         if (runner.status !== 'active') throw new BadRequestException(`${runner.handle} is ${runner.status}.`);
         return { owner, name: runner.handle, slug: runner.slug, playerId: runner.ownerId, all: false, others: '' };
     }

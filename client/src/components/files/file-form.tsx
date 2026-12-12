@@ -15,8 +15,8 @@ export type FileDraft = Pick<FileContent, 'type' | 'name' | 'fields' | 'imageId'
 export const gibberish = (bytes = 360) => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(bytes))));
 const cipherOf = (type: FileKind) => fileType(type).fields.find((f) => f.kind === 'cipher');
 
-/** A new file (no `file`: pick its kind) or one being changed. */
-export function FileForm({ file, busy, onSave, onCancel }: { file?: FileDraft; busy: boolean; onSave: (draft: FileDraft) => void; onCancel: () => void }) {
+/** A new file (no `file`: pick its kind) or one being changed. `action`: what the button says. */
+export function FileForm({ file, action = file ? 'Save' : 'Create', busy, onSave, onCancel }: { file?: FileDraft; action?: string; busy: boolean; onSave: (draft: FileDraft) => void; onCancel: () => void }) {
     const [type, setType] = useState<FileKind>(file?.type ?? 'memo');
     const [name, setName] = useState(file?.name ?? '');
     const [fields, setFields] = useState<Record<string, string>>(file?.fields ?? {});
@@ -77,7 +77,7 @@ export function FileForm({ file, busy, onSave, onCancel }: { file?: FileDraft; b
                 <Button type="button" variant="ghost" onClick={onCancel}>
                     Cancel
                 </Button>
-                <Button disabled={!name.trim() || busy}>{file ? 'Save' : 'Create'}</Button>
+                <Button disabled={!name.trim() || busy}>{action}</Button>
             </div>
         </form>
     );
