@@ -103,6 +103,13 @@ export const FILE_TYPES = {
         content: 'Transcript',
         fields: [line('who', "Who's on it", 'e.g. Councilman Reyes and an unknown woman'), line('when', 'When and where'), content('Transcript', 'who says what, line by line'), description('e.g. eleven minutes. Reyes agrees to a price, then a third voice cuts in')],
     },
+    footage: {
+        label: 'Footage',
+        ext: 'cam',
+        hint: 'video, or a security camera',
+        image: true,
+        fields: [line('source', 'Camera', "e.g. Nix's cybereyes, or the lobby's camera"), line('when', 'When and where'), body('text', 'What it shows', 'e.g. two men carry a crate in. one comes out')],
+    },
     messages: {
         label: 'Message log',
         ext: 'log',
@@ -195,7 +202,7 @@ export interface FileOwner {
     kind: (typeof FILE_OWNERS)[number];
     id: string;
 }
-const ownerInput = z.object({ kind: z.enum(FILE_OWNERS), id: uuid });
+export const ownerInput = z.object({ kind: z.enum(FILE_OWNERS), id: uuid });
 
 /** What a storage can be, in the order the picker lists them. The key is what's saved, so it never changes. */
 export const STORAGE_KINDS = { holophone: 'Holophone', agent: 'Agent', internal_agent: 'Internal Agent', shard: 'Shard' } as const;
@@ -219,12 +226,16 @@ const driveInput = z.object({ netId: uuid.nullable(), nodeId: z.string().min(1).
 const placeInput = z.union([z.object({ folderId: uuid }), driveInput]);
 export type FilePlace = z.infer<typeof placeInput>;
 
-const name = z.string().trim().min(1, 'Give it a name.').max(MAX_FILE_NAME);
+/** Somewhere among someone's files */
+export const saveTo = z.object({ owner: ownerInput, place: placeInput });
+export type SaveTo = z.infer<typeof saveTo>;
+
+export const name = z.string().trim().min(1, 'Give it a name.').max(MAX_FILE_NAME);
 const fields = z.record(z.string().max(40), z.string().max(MAX_FILE_TEXT + MENTION_ROOM));
 
 export const folderInput = z.object({ place: placeInput, name });
 export type FolderInput = z.infer<typeof folderInput>;
-const newFile = z.object({ type: z.enum(FILE_KEYS as [FileKind, ...FileKind[]]), name, fields, imageId: uuid.nullable().default(null) });
+export const newFile = z.object({ type: z.enum(FILE_KEYS as [FileKind, ...FileKind[]]), name, fields, imageId: uuid.nullable().default(null) });
 export type NewFile = z.infer<typeof newFile>;
 export const fileInput = newFile.extend({ place: placeInput });
 export type FileInput = z.infer<typeof fileInput>;

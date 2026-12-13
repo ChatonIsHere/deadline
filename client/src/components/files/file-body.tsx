@@ -1,5 +1,5 @@
 import { type FileContent, type FileKind, fileType } from '@shared/files';
-import { Aperture, BrainCircuit, Bug, Contact, Copy, FileLock2, FileText, Folder, Image, KeyRound, type LucideIcon, Map, MessagesSquare, Mic, ReceiptText, StickyNote } from 'lucide-react';
+import { Aperture, BrainCircuit, Bug, Contact, Copy, FileLock2, FileText, Folder, Image, KeyRound, type LucideIcon, Map, MessagesSquare, Mic, ReceiptText, StickyNote, Video } from 'lucide-react';
 import { toast } from 'sonner';
 import { MentionText } from '@/components/mentions';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ const ICONS: Record<FileKind | 'folder', LucideIcon> = {
     credentials: KeyRound,
     contact: Contact,
     recording: Mic,
+    footage: Video,
     messages: MessagesSquare,
     braindance: BrainCircuit,
     blueprint: Map,

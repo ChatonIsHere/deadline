@@ -2,6 +2,7 @@ import type { GigView, Rewards } from '@shared/schemas';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Money, Say } from '@/components/common';
+import { RecordsButtons } from '@/components/gig-records';
 import { Markdown } from '@/components/markdown';
 import { MentionBox } from '@/components/mentions';
 import { RunnerAvatar, RunnerChip, StarPicker } from '@/components/runner';
@@ -17,7 +18,9 @@ export function DebriefCard({ gig }: { gig: GigView }) {
     if (!crew) return null;
     return (
         <Card className="space-y-4 [--frame:var(--color-success)]">
-            <CardTitle help="the GM's wrap-up. everyone on the gig got their cut by DM.">Debrief</CardTitle>
+            <CardTitle help="the GM's wrap-up. everyone on the gig got their cut by DM. records: files about the gig, kept among your runner's or their crew's." actions={<RecordsButtons gig={gig} />}>
+                Debrief
+            </CardTitle>
             {gig.summary ? <Markdown text={gig.summary} /> : <Say>no summary filed.</Say>}
             <div>
                 <p className={cn('mb-1', overlineClass)}>Crew rewards</p>

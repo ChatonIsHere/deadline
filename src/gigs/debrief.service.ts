@@ -15,6 +15,7 @@ import { checkEb, checkIp } from '../limits';
 import { discordText } from '../shared/mentions';
 import { splitPot } from '../shared/pay';
 import { type CompleteInput, fixerCutOf, type GigCrew, type GigView, type Me } from '../shared/schemas';
+import { GigRecordsService, type SavedByItself } from './gig-records.service';
 import { ACTIVE, GigsService, toCard } from './gigs.service';
 
 /** What one runner earned from a gig: the crew's rewards plus any of their own. */
@@ -30,6 +31,9 @@ export interface Payout {
     dt?: number;
     /** The bank account their pay went into, when they bank */
     banked?: string | null;
+    runnerId?: string;
+    /** Their records of the gig, when they're saved by themselves */
+    records?: SavedByItself | null;
 }
 
 /** What the player fixer got on top, for their DM and their DEADLINE message. */
@@ -60,6 +64,7 @@ export class DebriefService {
         private readonly emoji: EmojiService,
         @Optional() private readonly bank?: BankService,
         @Optional() private readonly chats?: ChatsService,
+        @Optional() private readonly records?: GigRecordsService,
     ) {}
 
     /** Completes the gig. Everyone in a slot gets the crew rewards, plus their own if given. */
@@ -160,9 +165,11 @@ export class DebriefService {
         }
 
         const view = await this.gigs.view(id);
+        // The gig's done whatever becomes of anyone's records of it
+        const saved = (await this.records?.saveThemselves(view, slots.map((s) => s.runner!)).catch((err) => void this.logger.error(`Couldn't save records of ${gig.name}: ${err}`))) ?? new Map<string, SavedByItself>();
         // Each runner hears what their crews got
         const hqLines = (runnerId: string) => crews.filter((c) => hq.has(c.id) && c.runners.some((r) => r.id === runnerId)).map((c) => `${c.name} +${hq.get(c.id)}`);
-        const payouts = slots.map((s) => ({ ...payoutFor(view, s.userId!, s.runnerId!), hq: hqLines(s.runnerId!), dt: dt.get(s.runnerId!) ?? 0, banked: banked.get(s.runnerId!) ?? null }));
+        const payouts = slots.map((s) => ({ ...payoutFor(view, s.userId!, s.runnerId!), hq: hqLines(s.runnerId!), dt: dt.get(s.runnerId!) ?? 0, banked: banked.get(s.runnerId!) ?? null, runnerId: s.runnerId!, records: saved.get(s.runnerId!) ?? null }));
         this.gigs.post(id, {
             note: (done, emoji) => debriefMessages(done, emoji, config.PUBLIC_URL),
             after: (latest) => this.posts.sendPayouts(latest, payouts),

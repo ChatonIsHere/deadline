@@ -677,6 +677,20 @@ describe('GigsService', () => {
             );
         });
 
+        it("says where a runner's records went, and finishes the gig whatever happens to them", async () => {
+            const records = { saveThemselves: async (): Promise<Map<string, unknown>> => new Map([[ids.a, { text: 'Gig report.dossier', path: '/runners/a/files?at=1' }]]) };
+            const withRecords = new DebriefService(prisma, gigs, posts, { send: async () => [], fire: () => {} } as never, { forGig: async () => new Map() } as never, { get: () => '' } as never, undefined, undefined, records as never);
+            for (const fails of [false, true]) {
+                if (fails) records.saveThemselves = async () => Promise.reject(new Error('no'));
+                payouts = [];
+                const gig = await gigs.create(admin, input(one));
+                await gigs.join('a', gig.id);
+                assert.equal((await withRecords.complete(admin, gig.id, noRewards)).status, 'completed');
+                await settle();
+                assert.deepEqual(payouts.map((p) => [p.runnerId, p.records?.path ?? null]), [[ids.a, fails ? null : '/runners/a/files?at=1']]);
+            }
+        });
+
         it('gives HQ IP to crews that were on the gig, and tells their runners', async () => {
             const moxes = await crews.create(admin, { name: 'Moxes', tagline: '', runnerId: ids.a });
             const slotted = await crews.create(admin, { name: 'Slotted', tagline: '', runnerId: ids.c });

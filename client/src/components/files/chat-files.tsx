@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { Loading, Say } from '@/components/common';
 import { FileContents, FileIcon } from '@/components/files/file-body';
 import { type FileDraft, FileForm } from '@/components/files/file-form';
+import { ownerOption } from '@/components/files/place-fields';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
@@ -12,7 +13,7 @@ import { optionClass, Select } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { MIN_SEARCH } from '@/components/ui/tag-input';
 import { api, artThumbUrl, useAction } from '@/lib/api';
-import { driveHint, driveSpot, filesUrl, type NamedOwner, placeOptions, spotOf, spotsOf, useChatFile, useFile, useFileOwners, useFiles } from '@/lib/files';
+import { driveHint, driveSpot, filesUrl, placeOptions, spotOf, spotsOf, useChatFile, useFile, useFileOwners, useFiles } from '@/lib/files';
 import { cn, searchable } from '@/lib/utils';
 
 /** A file picked to go with the next message. */
@@ -103,8 +104,6 @@ function SaveDialog({ open, onClose, file }: { open: boolean; onClose: () => voi
         </Dialog>
     );
 }
-
-const ownerOption = (o: NamedOwner) => ({ value: `${o.kind}:${o.id}`, label: o.name, hint: o.kind === 'crews' ? 'crew' : 'runner' });
 
 function SaveForm({ file, onDone }: { file: ChatFile; onDone: () => void }) {
     const owners = useFileOwners();

@@ -392,6 +392,9 @@ model Runner {
   requestsMade  MoneyRequest[] @relation("RequestFrom")
   requestsOwed  MoneyRequest[] @relation("RequestTo")
 
+  /// Gig records saved by themselves when one finishes: AutoRecords in shared/gig-records.ts. Null: not set
+  autoRecords     Json?            @map("auto_records")
+  gigRecords      GigRecord[]
   adminCuts       AdminCut[]
   adminCutPayouts AdminCutPayout[]
 
@@ -458,6 +461,7 @@ model Gig {
   slots       GigSlot[]
   reserves    GigReserve[]
   rewards     GigReward[]
+  records     GigRecord[]
   ipEntries   IpEntry[]
   ratings     FixerRating[]
   crewHq      CrewHqEntry[]
@@ -740,6 +744,8 @@ model StoredFile {
   inside StoredFile[]     @relation("FolderContents")
   image  Image?           @relation(fields: [imageId], references: [id], onDelete: SetNull)
   links  ChatMessageFile[]
+  /// A folder of a gig's records
+  gigRecords GigRecord[]
 
   @@index([crewId])
   @@index([runnerId])
@@ -979,6 +985,22 @@ model GigReward {
   @@unique([gigId, runnerId])
   @@index([runnerId])
   @@map("gig_rewards")
+}
+
+/// The folder a runner's records of a finished gig are in. It goes with the folder, so they can be saved again.
+model GigRecord {
+  gigId    String @map("gig_id") @db.Uuid
+  runnerId String @map("runner_id") @db.Uuid
+  folderId String @map("folder_id") @db.Uuid
+
+  gig    Gig        @relation(fields: [gigId], references: [id], onDelete: Cascade)
+  runner Runner     @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  folder StoredFile @relation(fields: [folderId], references: [id], onDelete: Cascade)
+
+  @@id([gigId, runnerId])
+  @@index([runnerId])
+  @@index([folderId])
+  @@map("gig_records")
 }
 
 /// A link a runner had before they confirmed a different handle: it still finds them.

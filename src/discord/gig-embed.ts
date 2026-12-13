@@ -208,6 +208,7 @@ export function payoutMessage(gig: GigView, payout: Payout, emoji: EmojiLookup, 
             { name: 'IP', value: String(payout.ip || '-'), inline: true },
             ...(payout.dt ? [{ name: 'DT', value: `+${payout.dt}`, inline: true }] : []),
             ...(payout.hq.length ? [{ name: 'HQ IP', value: cut(payout.hq.join('\n')), inline: true }] : []),
+            ...(payout.records ? [{ name: 'Records', value: cut(payout.records.text) }] : []),
             ...(payout.extras.length ? [{ name: 'Extras', value: cut(payout.extras.map((e) => `- ${e}`).join('\n')) }] : []),
         );
 
@@ -219,7 +220,11 @@ export function payoutMessage(gig: GigView, payout: Payout, emoji: EmojiLookup, 
             .addOptions([5, 4, 3, 2, 1].map((n) => ({ label: plainStars(n), value: String(n) })));
         rows.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu));
     }
-    rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(gigLinks(gig, threadUrl, boardUrl)));
+    const links = gigLinks(gig, threadUrl, boardUrl);
+    // To the folder they went in, or the window that saves some
+    const open = payout.records?.path;
+    if (payout.runnerId) links.push(new ButtonBuilder().setLabel(open ? 'Open records' : 'Save records').setStyle(ButtonStyle.Link).setURL(`${boardUrl}${open ?? `/gigs/${gig.ref}?records=${payout.runnerId}`}`));
+    rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(links));
     return { embeds: [embed], components: rows };
 }
 

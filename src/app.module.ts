@@ -57,6 +57,8 @@ import { DiscountsService } from './settings/discounts.service';
 import { SettingsService } from './settings/settings.service';
 import { GigsController } from './gigs/gigs.controller';
 import { GigsService } from './gigs/gigs.service';
+import { GigRecordsController } from './gigs/gig-records.controller';
+import { GigRecordsService } from './gigs/gig-records.service';
 import { LibraryController } from './library/library.controller';
 import { LibraryService } from './library/library.service';
 import { ActivitiesController } from './runners/activities.controller';
@@ -80,7 +82,7 @@ import { NewsService } from './news/news.service';
         // Messages, their text and typing are for chats' threads (see botIntents)
         NecordModule.forRootAsync({ useFactory: async () => ({ token: config.DISCORD_TOKEN, intents: await botIntents() }) }),
     ],
-    controllers: [AuthController, AvailabilityController, GigsController, CrewsController, HqController, NetController, OwnNetController, FilesController, AllFilesController, SettingsController, LibraryController, RunnersController, ActivitiesController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
+    controllers: [AuthController, AvailabilityController, GigsController, GigRecordsController, CrewsController, HqController, NetController, OwnNetController, FilesController, AllFilesController, SettingsController, LibraryController, RunnersController, ActivitiesController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
     providers: [
         GifsService,
         QuinnService,
@@ -109,6 +111,7 @@ import { NewsService } from './news/news.service';
         BotProfileService,
         GigsService,
         DebriefService,
+        GigRecordsService,
         DowntimeService,
         ActivitiesService,
         AdminCutService,

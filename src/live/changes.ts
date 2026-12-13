@@ -212,6 +212,8 @@ const RULES: Record<string, Rule> = {
                 ['gigs'],
             ),
     },
+    // Asked for with the files: a folder deleted takes its record with it (['files', 'gig', id])
+    GigRecord: { topics: ['files'] },
     FixerRating: { topics: ['gigs', 'fixers', 'runners'] },
     Runner: {
         topics: ['runners', 'fixers', 'gigs', 'crews'],

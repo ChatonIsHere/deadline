@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, type StoredFile } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { ChatsService } from '../chats/chats.service';
@@ -26,6 +26,7 @@ import {
     type FilePlace,
     type FileRow,
     type FileView,
+    type NewFile,
     hasOnboardAgent,
     holdsPicture,
     type FolderInput,
@@ -129,6 +130,58 @@ export class FilesService {
         const row = await this.add(user, access, input.place, { type: input.type, name: input.name, fields, imageId });
         await this.library.refreshUsage([imageId]);
         return this.open(user, access, row);
+    }
+
+    /**
+     * Several files at once, all or none, in a new folder somewhere or one that's there. `then`
+     * writes whatever goes with them. Returns the folder.
+     */
+    async addTogether(user: Me, owner: FileOwner, to: { place: FilePlace; folder: string } | { folderId: string }, files: NewFile[], then?: (tx: Db, folderId: string) => Promise<void>): Promise<string> {
+        const access = await this.access(user, owner);
+        const rows = await Promise.all(
+            files.map(async (f) => {
+                const fields = this.fields(f.type, f.fields);
+                return { type: f.type, name: f.name, fields, imageId: await this.picture(f.type, fields, f.imageId, null) };
+            }),
+        );
+        const by = { ...whose(owner), byUserId: user.id, byName: user.name };
+        const folderId = await this.prisma.$transaction(async (tx) => {
+            await this.lock(tx, owner);
+            const { at, depth } = await this.placed(tx, user, access, 'folderId' in to ? to : to.place);
+            let id = at.folderId;
+            if ('place' in to) {
+                if (depth >= MAX_FOLDER_DEPTH) throw this.tooDeep();
+                await this.roomFor(tx, access, rows.length + 1);
+                id = (await tx.storedFile.create({ data: { ...by, ...at, type: 'folder', name: to.folder } })).id;
+            } else await this.roomFor(tx, access, rows.length);
+            await tx.storedFile.createMany({ data: rows.map((r) => ({ ...by, ...r, folderId: id })) });
+            await then?.(tx, id!);
+            return id!;
+        });
+        await this.library.refreshUsage(rows.map((r) => r.imageId));
+        return folderId;
+    }
+
+    /** A folder, and whose it is, or null when it's gone or the one asking can't see it. */
+    async folder(user: Me, folderId: string): Promise<(FileOwner & { name: string; slug: string; folderId: string; folder: string }) | null> {
+        const row = await this.prisma.storedFile.findFirst({ where: { id: folderId, type: 'folder' }, select: { name: true, crewId: true, runnerId: true } });
+        if (!row) return null;
+        const owner: FileOwner = row.crewId ? { kind: 'crews', id: row.crewId } : { kind: 'runners', id: row.runnerId! };
+        const access = await this.access(user, owner).catch(() => null);
+        return access && { ...owner, name: access.name, slug: access.slug, folderId, folder: row.name };
+    }
+
+    /** What a place is called ("Moxes: Loot / Jobs"), or null when it's gone or the one asking can't keep things there. */
+    async placeName(user: Me, owner: FileOwner, place: FilePlace): Promise<string | null> {
+        try {
+            const access = await this.access(user, owner);
+            await this.placed(this.prisma, user, access, place);
+            const at = 'folderId' in place ? (await this.row(owner, place.folderId)).name : (await this.drives(this.prisma, user, access)).find((d) => driveKey(d) === driveKey(place))!.name;
+            return `${access.name}: ${at}`;
+        } catch (err) {
+            if (err instanceof HttpException) return null;
+            throw err;
+        }
     }
 
     /** Renames a folder, or saves what's in a file. */

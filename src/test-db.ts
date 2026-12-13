@@ -28,6 +28,7 @@ const TABLES = [
     'gig_slots',
     'gig_reserves',
     'gig_rewards',
+    'gig_records',
     'fixer_ratings',
     'regions',
     'images',
