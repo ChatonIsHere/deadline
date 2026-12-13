@@ -1,3 +1,4 @@
+import { CUT_ACTIVITY, cutCanGrow, percentText } from '@shared/admin-cut';
 import { LIFESTYLES, periodName, signed } from '@shared/downtime';
 import type { DowntimeEntryView, DowntimeStart, DowntimeView, HustleResult, RunnerActivity, RunnerView } from '@shared/schemas';
 import type { EntryRolled } from '@shared/dice';
@@ -8,6 +9,7 @@ import { createContext, type FormEvent, useContext, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { Alert, ConfirmDialog, Eb, FieldError, Help, Money, Say, Stat } from '@/components/common';
+import { CutSoFar } from '@/components/admin-cut';
 import { MentionText } from '@/components/mentions';
 import { MoreMenu } from '@/components/ui/menu';
 import { Button } from '@/components/ui/button';
@@ -101,6 +103,16 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                         <Say>no living situation or lifestyle set, so no DT. set them under Living.</Say>
                     ) : null}
 
+                    {d.cut && (
+                        <section className="space-y-2 border-t border-border pt-3">
+                            <div className="flex items-center gap-2">
+                                <h3 className={headingClass}>DEADLINE's cut</h3>
+                                <Help end>{`you get a percent of everything gigs pay their crews this month, paid when the month turns over.${d.cut.perChunk ? ` each ${d.cut.chunkDt} DT on DEADLINE admin work, under Spend DT, adds ${percentText(d.cut.perChunk)}, up to ${percentText(d.cut.max)}.` : ''}`}</Help>
+                            </div>
+                            <CutSoFar cut={d.cut} />
+                        </section>
+                    )}
+
                     {/* The latest few, whatever month; the whole log month by month in a window, from More */}
                     <section className="space-y-2 border-t border-border pt-3">
                         <h3 className={headingClass}>Latest</h3>
@@ -121,7 +133,7 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                         </DialogContent>
                     </Dialog>
 
-                    <SpendDialog open={panel === 'spend'} onOpenChange={(open) => setPanel(open ? 'spend' : null)} url={url} balance={d.balance} activities={d.activities} editUrl={`/runners/${runner.slug}/edit`} />
+                    <SpendDialog open={panel === 'spend'} onOpenChange={(open) => setPanel(open ? 'spend' : null)} url={url} balance={d.balance} activities={d.cut && !cutCanGrow(d.cut, d.cut.dt) ? d.activities.filter((a) => a.id !== CUT_ACTIVITY) : d.activities} editUrl={`/runners/${runner.slug}/edit`} />
                     <ConfirmDialog
                         open={panel === 'skip'}
                         onOpenChange={(open) => setPanel(open ? 'skip' : null)}

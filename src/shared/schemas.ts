@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { CutNow } from './admin-cut';
 import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, ROOM_LIVING, type Discount, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
 import { HQ_PLACES, type ImprovementKey } from './hq';
 import type { ChatEmoji, ChatSticker } from './chat-text';
@@ -898,6 +899,8 @@ export interface DowntimeView extends LivingChoice {
     pastMonths: string[];
     /** What they can pick to spend DT on, in the admins' order */
     activities: RunnerActivity[];
+    /** DEADLINE's cut so far this month, for the one runner who gets it */
+    cut: CutNow | null;
 }
 
 export type IpKind = 'set' | 'gig' | 'spend' | 'role' | 'correct';

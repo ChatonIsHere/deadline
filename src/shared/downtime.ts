@@ -1,4 +1,4 @@
-import { NIGHT_CITY_TZ, wallTime } from './time';
+import { fromWallTime, NIGHT_CITY_TZ, wallTime } from './time';
 
 // Downtime (DT) from where a character lives and how they live, by the campaign's house rules.
 
@@ -176,6 +176,12 @@ export function periodAt(ms: number, tz: string): string {
     const w = wallTime(ms, tz);
     if (w.day === 1 && w.hour < 12) return w.month === 1 ? key(w.year - 1, 12) : key(w.year, w.month - 1);
     return key(w.year, w.month);
+}
+
+/** When a DT month starts on a player's clock: noon on the 1st. */
+export function periodStart(period: string, tz: string): number {
+    const [year, month] = period.split('-').map(Number);
+    return fromWallTime({ year, month, day: 1, hour: 12, minute: 0 }, tz);
 }
 
 export function previousPeriod(period: string): string {

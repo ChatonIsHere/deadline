@@ -152,6 +152,7 @@ export const GIG_OWN = new Set([
     'rewardText',
     'fixerCutPercent',
     'fixerCutEb',
+    'completedAt',
 ]);
 
 /** A crew's columns that only show on the crew (its page, card and HQ): not its name, link, logo or ranks, which runner pages and gigs show. */
@@ -287,6 +288,8 @@ const RULES: Record<string, Rule> = {
     NewsBox: { topics: ['news'] },
     // Costs and activities show on every runner's downtime
     CostDiscount: { topics: ['discounts', 'runners'] },
+    AdminCut: { topics: ['activities', 'runners'] },
+    AdminCutPayout: { topics: ['activities', 'runners'] },
     DowntimeActivity: { topics: ['activities', 'runners'] },
     DowntimeActivityCrew: { topics: ['activities', 'runners'] },
     DowntimeActivityPlayer: { topics: ['activities', 'runners'] },

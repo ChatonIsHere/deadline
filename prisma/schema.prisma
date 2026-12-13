@@ -392,6 +392,9 @@ model Runner {
   requestsMade  MoneyRequest[] @relation("RequestFrom")
   requestsOwed  MoneyRequest[] @relation("RequestTo")
 
+  adminCuts       AdminCut[]
+  adminCutPayouts AdminCutPayout[]
+
   @@index([ownerId])
   @@index([imageId])
   @@index([crewHomeId])
@@ -445,6 +448,8 @@ model Gig {
   /// A player fixer's cut, on top of the crew's pay: the percent the admin gave and what it came to
   fixerCutPercent    Int?      @map("fixer_cut_percent")
   fixerCutEb         Int?      @map("fixer_cut_eb")
+  /// When an admin completed it: which month's DEADLINE cut it counts in
+  completedAt        DateTime? @map("completed_at") @db.Timestamptz(3)
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   fixerRunner Runner?        @relation(fields: [fixerRunnerId], references: [id], onDelete: SetNull)
@@ -461,6 +466,7 @@ model Gig {
   @@index([status])
   @@index([fixerRunnerId])
   @@index([imageId])
+  @@index([completedAt])
   @@map("gigs")
 }
 
@@ -1109,6 +1115,8 @@ model DowntimeEntry {
   paidAt        DateTime?    @map("paid_at") @db.Timestamptz(3)
   /// Spent on an activity from the list
   activityId    String?      @map("activity_id") @db.Uuid
+  /// Spent on DEADLINE's admin work, which raises the runner's cut of the month (AdminCut)
+  adminCut      Boolean      @default(false) @map("admin_cut")
   /// An activity's roll for Roll with Quinn: the dice, what it's for and the band, then what it came to (EntryRoll)
   roll          Json?
   /// When Quinn was asked to roll it (an activity's, or a month start's Morale Boost roll): only once
@@ -1965,4 +1973,46 @@ model MoneyRequest {
   @@index([toRunnerId])
   @@index([crewId])
   @@map("money_requests")
+}
+
+/// DEADLINE's administrative cut: one row (id 1). One runner gets a percent of everything gigs paid
+/// their crews in a month, more for DT they spend on it. Percents in hundredths (100 is 1%).
+model AdminCut {
+  id        Int     @id @default(1)
+  runnerId  String? @map("runner_id") @db.Uuid
+  /// The month they were picked in, "2026-12": the first they're paid for
+  fromMonth String? @map("from_month")
+  base      Int     @default(100)
+  perChunk  Int     @default(50) @map("per_chunk")
+  chunkDt   Int     @default(7) @map("chunk_dt")
+  /// For the whole percent, the base included
+  max       Int     @default(300)
+
+  runner Runner? @relation(fields: [runnerId], references: [id], onDelete: SetNull)
+
+  @@map("admin_cut")
+}
+
+/// A month's DEADLINE cut, paid once when the runner's month turned over. Gigs completed after
+/// `since`, up to `until`, counted in it.
+model AdminCutPayout {
+  month    String   @id
+  runnerId String?  @map("runner_id") @db.Uuid
+  name     String
+  since    DateTime @db.Timestamptz(3)
+  until    DateTime @db.Timestamptz(3)
+  gigs     Int
+  total    BigInt
+  dt       Int
+  percent  Int
+  eb       Int
+  /// Where it went, when they bank
+  banked   String?
+  /// Why nothing was paid
+  note     String?
+
+  runner Runner? @relation(fields: [runnerId], references: [id], onDelete: SetNull)
+
+  @@index([runnerId])
+  @@map("admin_cut_payouts")
 }

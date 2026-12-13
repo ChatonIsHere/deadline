@@ -3,6 +3,7 @@ import { ACTIVITY_AUDIENCES, type ActivityAudience, type ActivityInput, type Dow
 import { bandPay, DICE_NOTATION, ROLL_USES, type RollUse } from '@shared/dice';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useState } from 'react';
+import { AdminCutCard } from '@/components/admin-cut';
 import { AdminTabs } from '@/components/admin-tabs';
 import { PageFrame } from '@/components/page-nav';
 import { ConfirmButton, FieldError, Loading, Say } from '@/components/common';
@@ -77,10 +78,13 @@ export function DowntimeActivitiesPage() {
                             ))}
                         </ul>
                     </Card>
-                    <Card className="space-y-3">
-                        <CardTitle>New activity</CardTitle>
-                        <ActivityForm value={blank()} />
-                    </Card>
+                    <div className="space-y-5">
+                        <AdminCutCard />
+                        <Card className="space-y-3">
+                            <CardTitle>New activity</CardTitle>
+                            <ActivityForm value={blank()} />
+                        </Card>
+                    </div>
                 </div>
             )}
         </PageFrame>

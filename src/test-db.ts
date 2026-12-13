@@ -46,6 +46,8 @@ const TABLES = [
     'push_subscriptions',
     'bank_accounts',
     'cost_discounts',
+    'admin_cut',
+    'admin_cut_payouts',
 ];
 
 export async function emptyDb() {

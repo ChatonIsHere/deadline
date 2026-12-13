@@ -104,6 +104,7 @@ export class DebriefService {
                 where: { id },
                 data: {
                     status: 'completed',
+                    completedAt: new Date(),
                     summary: input.summary,
                     rewardEb: gig.splitPay && !slots.length ? null : input.eb,
                     rewardIp: input.ip,

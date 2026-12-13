@@ -1,5 +1,6 @@
 import { type APIEmbed, type APIEmbedField, ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, StringSelectMenuBuilder } from 'discord.js';
 import type { FixerCut, Payout } from '../gigs/debrief.service';
+import { type CutNow, percentText } from '../shared/admin-cut';
 import { periodName, signed } from '../shared/downtime';
 import { groupSlots, slotCount } from '../shared/slots';
 import { discordText } from '../shared/mentions';
@@ -235,6 +236,21 @@ export function fixerCutMessage(gig: GigView, fixerCut: FixerCut, emoji: EmojiLo
             { name: 'Pay', value: `${money(fixerCut.eb, emoji)}${fixerCut.banked ? `\ninto ${cut(fixerCut.banked, 200)}` : ''}`, inline: true },
         );
     return { embeds: [embed], components: [new ActionRowBuilder<ButtonBuilder>().addComponents(boardButton(gig, boardUrl))] };
+}
+
+/** DEADLINE's administrative cut, for the player whose runner gets it: at their month's turnover. */
+export function cutMessage(handle: string, month: CutNow, banked: string | null, emoji: EmojiLookup, url: string) {
+    const embed = new EmbedBuilder()
+        .setColor(SITE.yellow)
+        .setTitle(`DEADLINE's cut // ${periodName(month.month)}`)
+        .setURL(url)
+        .setDescription('Somebody keeps the board running. The board pays.')
+        .addFields(
+            { name: 'Runner', value: cut(handle, 200), inline: true },
+            { name: 'Cut', value: `${percentText(month.percent)} of ${money(month.total, emoji)}\nfrom ${month.gigs === 1 ? '1 gig' : `${month.gigs} gigs`}`, inline: true },
+            { name: 'Pay', value: `${money(month.eb, emoji)}${banked ? `\ninto ${cut(banked, 200)}` : ''}`, inline: true },
+        );
+    return { embeds: [embed] };
 }
 
 /** One character's start of the month. */

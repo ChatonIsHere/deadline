@@ -1,3 +1,4 @@
+import { CUT_ACTIVITY } from '../shared/admin-cut';
 import { atHandle } from '../shared/slug';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { zonesOf } from '../auth/zones';
@@ -22,6 +23,7 @@ import { EFFECTS_FROM, fitsDice, type HumanityEffect, incidentOf, monthlyDice } 
 import { bandPay, type EntryRoll, type EntryRolled, hustlePay, hustleTwice, type QuinnRoll } from '../shared/dice';
 import { type DiceRoller, QuinnService } from '../dice/quinn.service';
 import { activitiesFor } from './activities.service';
+import { AdminCutService, checkCutSpend, cutActivity, cutFor } from './admin-cut.service';
 import { choiceOf, discountsOf, monthlyDue } from './living';
 import type { CyberwareInstallInput, CyberwareRemoveInput, DowntimeEntryView, DowntimeInput, DowntimeMonthView, DowntimeStart, DowntimeView, HumanityChangeInput, HumanityDue, HumanityEnvironmentInput, HumanityIncidentInput, HumanitySetInput, HumanityView, HustleResult, Me, PayBillInput } from '../shared/schemas';
 
@@ -74,6 +76,7 @@ export class DowntimeService {
         @Optional() private readonly discounts?: DiscountsService,
         /** Roll with Quinn, for players who switch it on */
         @Optional() @Inject(QuinnService) private readonly dice?: DiceRoller,
+        @Optional() private readonly cut?: AdminCutService,
     ) {}
 
     /** Each runner's discount on its living costs, from its player's and its crews' (see DiscountsService). */
@@ -85,6 +88,12 @@ export class DowntimeService {
     @Cron('*/5 * * * *')
     async tick() {
         if (!this.client.isReady()) return;
+        // DEADLINE's cut first, so it's there for the month's living costs
+        try {
+            await this.cut?.pay();
+        } catch (err) {
+            this.logger.error(`DEADLINE's cut failed: ${err}`);
+        }
         try {
             await this.run();
         } catch (err) {
@@ -328,13 +337,15 @@ export class DowntimeService {
     /** The private panel on a runner's profile. Only call for their player or an admin. */
     async view(r: Runner, now = Date.now(), shared?: PanelContext): Promise<DowntimeView> {
         const { month, perks } = shared ?? (await this.panelContext(r, now));
-        const [entries, discounts, past, owed, recent, activities] = await Promise.all([
+        const [entries, discounts, past, owed, recent, activities, cutWork, cut] = await Promise.all([
             this.prisma.downtimeEntry.findMany({ where: { runnerId: r.id, month }, orderBy: { createdAt: 'desc' } }),
             this.discountsOf(this.prisma, [r]),
             this.prisma.downtimeEntry.groupBy({ by: ['month'], where: { runnerId: r.id, month: { lt: month } }, orderBy: { month: 'desc' } }),
             owedBills(this.prisma, r.id),
             this.prisma.downtimeEntry.findMany({ where: { runnerId: r.id }, orderBy: { createdAt: 'desc' }, take: RECENT_ENTRIES }),
             activitiesFor(this.prisma, r),
+            cutActivity(this.prisma, r.id),
+            zonesOf(this.prisma, [r.ownerId]).then((zones) => cutFor(this.prisma, r.id, month, zones.get(r.ownerId!)!, now)),
         ]);
         const monthly = entries.find((e) => e.kind === 'monthly');
         const choice = choiceOf(r, perks.crewHome);
@@ -355,7 +366,8 @@ export class DowntimeService {
             entries: entries.map(entryView),
             recent: recent.map((e) => ({ ...entryView(e), month: e.month })),
             pastMonths: past.map((p) => p.month),
-            activities,
+            activities: cutWork ? [cutWork, ...activities] : activities,
+            cut,
         };
     }
 
@@ -433,10 +445,12 @@ export class DowntimeService {
             const { runner, month, balance } = await this.open(tx, user, runnerId, now);
             if (amount > balance) throw new BadRequestException(voice.notEnoughDt(balance));
             // On an activity from the list: one they can pick, and the roll it makes, for Roll with Quinn
-            const activity = activityId ? (await activitiesFor(tx, runner)).find((a) => a.id === activityId) : null;
+            const onCut = activityId === CUT_ACTIVITY;
+            const activity = onCut ? await cutActivity(tx, runnerId) : activityId ? (await activitiesFor(tx, runner)).find((a) => a.id === activityId) : null;
             if (activityId && !activity) throw new BadRequestException('No such activity.');
+            if (onCut) await checkCutSpend(tx, runnerId, month, amount);
             const roll: EntryRoll | null = activity?.dice ? { dice: activity.dice, use: activity.rollUse, band: activity.band } : null;
-            const entry = await tx.downtimeEntry.create({ data: { runnerId, month, amount: -amount, kind: 'spend', note, activityId: activity?.id ?? null, ...(roll && { roll: roll as object }), createdBy: user.id } });
+            const entry = await tx.downtimeEntry.create({ data: { runnerId, month, amount: -amount, kind: 'spend', note, activityId: onCut ? null : (activity?.id ?? null), adminCut: onCut, ...(roll && { roll: roll as object }), createdBy: user.id } });
             return entry.id;
         });
     }
