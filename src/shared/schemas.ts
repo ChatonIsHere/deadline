@@ -18,7 +18,7 @@ import { HANDLE, HANDLE_RULES, RESERVED_SLUGS } from './slug';
 // Shared by the server (request validation) and the client (forms).
 
 /** Parts of the board that refresh live: each is the first part of the web app's query keys. */
-export const LIVE_TOPICS = ['gigs', 'runners', 'fixers', 'crews', 'library', 'settings', 'availability', 'news', 'activities', 'discounts', 'files'] as const;
+export const LIVE_TOPICS = ['gigs', 'runners', 'fixers', 'crews', 'library', 'settings', 'availability', 'news', 'activities', 'discounts', 'files', 'compendium'] as const;
 export type LiveTopic = (typeof LIVE_TOPICS)[number];
 /**
  * What changed, as the live connection says it. `topics`: everything under them. `lists`: the
@@ -445,11 +445,12 @@ const timezone = z.string().max(64).refine(isTimeZone, 'Unknown timezone');
  * after a gig. downtime: DT and what's due each month. crewInvites: invites to a crew. crewRent:
  * founders, when their crew's HQ rent is due. bank: money into your runners' accounts, and
  * invites to share one. loans: every step of a loan, either side, and reminders when payments are due.
- * fixerApprovals, fixerRatings: gigs you put out. approvals: admins, gigs waiting for sign-off.
+ * fixerApprovals, fixerRatings: gigs you put out. approvals: admins, gigs and
+ * compendium entries waiting for sign-off. compendium: the answer to an entry you sent in.
  * unpaidRent: admins, at each month start, runners' living costs and crews' HQ rent that didn't come out.
  * Nobody is told about things they did themselves.
  */
-export const NOTIFY_KINDS = ['gigUpdates', 'payouts', 'downtime', 'crewInvites', 'crewRent', 'bank', 'loans', 'fixerApprovals', 'fixerRatings', 'approvals', 'unpaidRent'] as const;
+export const NOTIFY_KINDS = ['gigUpdates', 'payouts', 'downtime', 'crewInvites', 'crewRent', 'bank', 'loans', 'fixerApprovals', 'fixerRatings', 'compendium', 'approvals', 'unpaidRent'] as const;
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 
 /** New gig heads-ups: none, every gig, gigs with slots for your crews, or gigs from fixers you pick. */
@@ -472,6 +473,7 @@ export const NOTIFY_DEFAULTS: NotifySettings = {
     loans: true,
     fixerApprovals: true,
     fixerRatings: true,
+    compendium: true,
     approvals: true,
     unpaidRent: true,
     newGigs: 'off',

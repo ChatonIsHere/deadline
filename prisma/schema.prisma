@@ -1209,10 +1209,48 @@ model Image {
   chatImages        ChatMessageImage[]
   newsArticles      NewsArticle[]
   newsBoxes         NewsBox[]
+  compendiumEntries CompendiumEntry[]  @relation("CompendiumPicture")
+  compendiumSent    CompendiumEntry[]  @relation("CompendiumSentPicture")
 
   @@index([regionId])
   @@index([unusedSince])
   @@map("images")
+}
+
+/// A compendium entry a player made (shared/compendium/homebrew.ts). `data` is what's in the
+/// compendium, once an admin has approved it; `sent` is what's waiting for one (or was turned
+/// down), new or a change, with the one in the compendium staying up meanwhile.
+model CompendiumEntry {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind        String
+  /// The end of its link, fixed once it's made. One of a kind in its table.
+  slug        String
+  data        Json?
+  imageId     String?   @map("image_id") @db.Uuid
+  sent        Json?
+  sentImageId String?   @map("sent_image_id") @db.Uuid
+  /// When it was sent in, while it waits for an admin
+  sentAt      DateTime? @map("sent_at") @db.Timestamptz(3)
+  /// Why it was turned down, until it's sent again
+  reason      String?
+  byUserId    String    @map("by_user_id")
+  byName      String    @map("by_name")
+  /// The admin who answered last
+  reviewedBy  String?   @map("reviewed_by")
+  /// Counts up with each change
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  image     Image? @relation("CompendiumPicture", fields: [imageId], references: [id], onDelete: SetNull)
+  sentImage Image? @relation("CompendiumSentPicture", fields: [sentImageId], references: [id], onDelete: SetNull)
+
+  @@unique([kind, slug])
+  @@index([byUserId])
+  @@index([sentAt])
+  @@index([imageId])
+  @@index([sentImageId])
+  @@map("compendium_entries")
 }
 
 /// Stored files no longer used (old gig cards, old frame versions), deleted 30 days after.

@@ -1,4 +1,5 @@
 import { PageNav } from '@/components/page-nav';
+import { useHomebrew } from '@/lib/homebrew';
 
 const TABS = [
     { to: '/admin/settings', label: 'Settings' },
@@ -6,6 +7,7 @@ const TABS = [
     { to: '/admin/availability', label: 'Player availability' },
     { to: '/admin/costs', label: 'Living costs' },
     { to: '/admin/downtime', label: 'Downtime activities' },
+    { to: '/admin/compendium', label: 'Compendium' },
     { to: '/admin/chats', label: 'All chats' },
     { to: '/admin/files', label: 'All files' },
 ];
@@ -16,5 +18,6 @@ const TABS = [
  * pinned while that box is on screen: pass it to PageFrame as `nav`, which also puts the gap under it.
  */
 export function AdminTabs() {
-    return <PageNav label="Admin" items={TABS} />;
+    const entries = useHomebrew().data?.waiting ?? [];
+    return <PageNav label="Admin" items={TABS.map((t) => (t.to === '/admin/compendium' ? { ...t, waiting: entries.map((e) => `${e.sent!.data.name} by ${e.by}`) } : t))} />;
 }

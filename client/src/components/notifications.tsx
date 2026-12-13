@@ -85,9 +85,11 @@ export function NotificationsCard({ prefs }: { prefs: Prefs | undefined }) {
                 </Group>
             )}
 
+            <Group title="Compendium">{kind('compendium', 'Entries you made', 'when an admin approves one, turns it down, or takes it out.')}</Group>
+
             {me.isAdmin && (
                 <Group title="Admin">
-                    {kind('approvals', 'Gigs to approve', 'when a fixer sends in a gig for sign-off.')}
+                    {kind('approvals', 'Waiting for approval', 'when a fixer sends in a gig for sign-off, or a player sends in a compendium entry.')}
                     {kind('unpaidRent', 'Unpaid rent', "at each month start: runners whose living costs didn't come out of their accounts, and crews whose HQ rent didn't.")}
                 </Group>
             )}

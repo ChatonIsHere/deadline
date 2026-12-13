@@ -284,6 +284,7 @@ const RULES: Record<string, Rule> = {
     },
     Image: { topics: ['library'] },
     Region: { topics: ['library'] },
+    CompendiumEntry: { topics: ['compendium'] },
     Settings: { topics: ['settings'] },
     UserPrefs: { topics: ['availability'] },
     NewsArticle: { topics: ['news'] },

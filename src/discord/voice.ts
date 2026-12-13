@@ -143,6 +143,10 @@ export const voice = {
     ratingIn: (gigName: string, by: string, stars: number, comment: string | null, emoji: EmojiLookup) =>
         say('info', `${n(by)} reviewed ${n(gigName)}: ${starRow(stars, emoji)}`, comment ? [{ name: 'Review', value: comment }] : undefined),
     needsApproval: (gigName: string, fixer: string) => say('act', `${n(fixer)} wants ${n(gigName)} on the board. it needs an admin's sign-off.`),
+    entryWaiting: (by: string, name: string) => say('act', `${n(by)} wants ${n(name)} in the compendium. it needs an admin's sign-off.`),
+    entryApproved: (name: string) => say('good', `${n(name)} is in the compendium.`),
+    entryRefused: (name: string, reason: string) => say('bad', `${n(name)} was turned down for the compendium.`, [{ name: 'Why', value: reason }]),
+    entryRemoved: (name: string) => say('bad', `${n(name)} was taken out of the compendium.`),
     newGig: () => say('act', 'new contract on the board.'),
 
     board: (url: string, open: number) => say('info', `${open} contract(s) live. full list on the [gig board](${url}/gigs).`),

@@ -94,6 +94,8 @@ const router = createBrowserRouter(
                 <Route path="reference" lazy={async () => ({ Component: (await import('@/pages/reference')).ReferenceIndexPage })} />
                 <Route path="reference/:page" lazy={async () => ({ Component: (await import('@/pages/reference')).ReferencePage })} />
                 <Route path="compendium" lazy={async () => ({ Component: (await import('@/pages/compendium')).CompendiumIndexPage })} />
+                <Route path="compendium/entries" lazy={page('compendium-entries', 'YourEntriesPage')} />
+                <Route path="compendium/entries/:id" lazy={page('compendium-entries', 'EntryFormPage')} />
                 {/* One route for the table and its open entry, so opening one keeps the table (and its scroll) as it is */}
                 <Route path="compendium/:kind/:id?" lazy={async () => ({ Component: (await import('@/pages/compendium')).CompendiumKindPage })} />
                 {/* Night City Today: a window of its own inside the board (see NewsSite) */}
@@ -113,6 +115,7 @@ const router = createBrowserRouter(
                 <Route path="admin/availability" lazy={page('availability', 'AvailabilityPage')} />
                 <Route path="admin/costs" lazy={page('discounts', 'DiscountsPage')} />
                 <Route path="admin/downtime" lazy={page('downtime-activities', 'DowntimeActivitiesPage')} />
+                <Route path="admin/compendium" lazy={page('compendium-entries', 'WaitingEntriesPage')} />
                 <Route path="admin/files" lazy={page('all-files', 'AllFilesPage')} />
                 <Route path="admin/chats" lazy={page('all-chats', 'AllChatsPage')}>
                     <Route path=":id" element={<ChatPage back="/admin/chats" />} />

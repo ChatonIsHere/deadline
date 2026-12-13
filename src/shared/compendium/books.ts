@@ -86,6 +86,8 @@ export const BOOKS = {
     'hsg-pregens': { title: 'Pregens: HSG Characters (Jumpstart rules)', tag: 'HSG pregens', inPlay: false, dlc: true },
     // The table's own rules, on the House rules reference page: always in play, no page numbers
     house: { title: 'House rules', tag: 'House rule', inPlay: true },
+    // Entries players made and an admin approved (homebrew.ts): from the board, not a book
+    homebrew: { title: 'Homebrew', tag: 'Homebrew', inPlay: true },
     // The table's add-ons (homebrew): off until an admin turns them on in Settings
     corgo77: { title: "Corgo's 77 Collection V3 (Corgopolis, homebrew)", tag: 'Corgo 77', inPlay: true, addon: true },
 } as const satisfies Record<string, Book>;

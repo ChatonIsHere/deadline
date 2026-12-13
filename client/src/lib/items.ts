@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Entry } from '@shared/compendium';
 import type { BookId } from '@shared/compendium/books';
+import { homebrewEntry } from '@shared/compendium/homebrew';
 import { useHiddenBooks } from './addons';
+import { useHomebrew } from './homebrew';
 import foundryUrl from './cpr-items.json?url';
 
 // Cyberpunk RED's items, for the board's name boxes to suggest: everything in the compendium
@@ -61,8 +63,17 @@ export const itemKey = (name: string) =>
         .replace(/[^\p{L}\p{N}]+/gu, ' ')
         .trim();
 
+/** By name, the first where two share one */
+function byNameOf(items: CatalogItem[]) {
+    const byName = new Map<string, CatalogItem>();
+    for (const item of items) if (!byName.has(itemKey(item.name))) byName.set(itemKey(item.name), item);
+    return byName;
+}
+
 let catalog: Catalog | null = null;
 let loading: Promise<Catalog> | null = null;
+/** A compendium entry as the name boxes list it, or null for one nobody can own. Set once the compendium loads. */
+let itemOf: (e: Entry) => CatalogItem | null = () => null;
 
 /** The compendium's kinds as the inventory groups them. NPCs aren't things you keep. */
 function kindOf(e: Entry): ItemKind | null {
@@ -107,12 +118,11 @@ function load(): Promise<Catalog> {
         .then(([{ ALL_ENTRIES, BOOKS, PRICE_CATEGORIES, inPlay, checkWithGm }, extra]) => {
             // Books the campaign uses first, so their spelling of a name wins
             const entries = [...ALL_ENTRIES].sort((a, b) => Number(inPlay(b)) - Number(inPlay(a)));
-            const items: CatalogItem[] = [];
-            for (const e of entries) {
+            itemOf = (e) => {
                 const kind = kindOf(e);
-                if (!kind) continue;
+                if (!kind) return null;
                 const per = Number(/^per (\d+)/.exec(e.unit ?? '')?.[1] ?? 1);
-                items.push({
+                return {
                     name: e.name,
                     kind,
                     price: e.cost ?? (e.price ? PRICE_CATEGORIES[e.price] : 0),
@@ -122,10 +132,10 @@ function load(): Promise<Catalog> {
                     entry: { kind: e.kind, id: e.id },
                     hl: e.kind === 'cyberware' ? e.hl : undefined,
                     seats: e.kind === 'vehicles' ? e.seats : undefined,
-                });
-            }
-            const byName = new Map<string, CatalogItem>();
-            for (const item of items) if (!byName.has(itemKey(item.name))) byName.set(itemKey(item.name), item);
+                };
+            };
+            const items = entries.map(itemOf).filter((i): i is CatalogItem => !!i);
+            const byName = byNameOf(items);
             // Foundry's, unless the compendium has it, or has it without Foundry's "(Body)", "(Poor)" or "(Basic)"
             for (const item of extra) {
                 const key = itemKey(item.name);
@@ -143,10 +153,11 @@ function load(): Promise<Catalog> {
     return loading;
 }
 
-/** The item list, or null while it loads (or if it couldn't). Without add-on books that are off. */
+/** The item list, or null while it loads (or if it couldn't): with players' own approved entries, and without add-on books that are off. */
 export function useItemCatalog(): Catalog | null {
     const [loaded, setLoaded] = useState(catalog);
     const hidden = useHiddenBooks();
+    const homebrew = useHomebrew().data?.live;
     useEffect(() => {
         if (loaded) return;
         let live = true;
@@ -159,14 +170,14 @@ export function useItemCatalog(): Catalog | null {
         };
     }, [loaded]);
     return useMemo(() => {
-        if (!loaded || !hidden.size) return loaded;
+        if (!loaded) return loaded;
         const off = (item: CatalogItem) => !!item.books?.length && item.books.every((b) => hidden.has(b));
-        if (!loaded.items.some(off)) return loaded;
-        const items = loaded.items.filter((item) => !off(item));
-        const byName = new Map<string, CatalogItem>();
-        for (const item of items) if (!byName.has(itemKey(item.name))) byName.set(itemKey(item.name), item);
-        return { items, byName };
-    }, [loaded, hidden]);
+        // After the books', so theirs is the one a shared name means
+        const own = (homebrew ?? []).map((e) => itemOf(homebrewEntry(e))).filter((i): i is CatalogItem => !!i);
+        if (!own.length && !loaded.items.some(off)) return loaded;
+        const items = [...loaded.items.filter((item) => !off(item)), ...own];
+        return { items, byName: byNameOf(items) };
+    }, [loaded, hidden, homebrew]);
 }
 
 /** "500eb", "10eb per 10", or nothing where the book gives no price. */

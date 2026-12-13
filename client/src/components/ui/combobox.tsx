@@ -50,10 +50,12 @@ export function Combobox({
     maxLength,
     placeholder,
     'aria-label': ariaLabel,
+    'aria-invalid': invalid,
 }: {
     id: string;
     /** Its name, when there's no label for it on the page */
     'aria-label'?: string;
+    'aria-invalid'?: boolean;
     value: string;
     onChange: (value: string) => void;
     suggestions: Suggestion[];
@@ -92,6 +94,7 @@ export function Combobox({
                 <Input
                     id={id}
                     aria-label={ariaLabel}
+                    aria-invalid={invalid}
                     value={value}
                     maxLength={maxLength}
                     placeholder={placeholder}
