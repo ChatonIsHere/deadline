@@ -140,6 +140,8 @@ model UserPrefs {
   tourDoneAt     DateTime? @map("tour_done_at") @db.Timestamptz
   /// What they pinned to their Navigation page ({ to, label, tag }[], in order). Null: the defaults
   pins           Json?
+  /// What they pinned in the compendium ("kind/id"[], in the order pinned), shown table by table
+  compendiumPins Json      @default("[]") @map("compendium_pins")
 
   @@map("user_prefs")
 }

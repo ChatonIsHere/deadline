@@ -500,6 +500,9 @@ export const DEFAULT_PINS: Pin[] = [
     { to: '/compendium', label: 'Compendium', tag: 'BOOKS' },
 ];
 
+/** A compendium entry someone pinned: its table and its id there, "weapons/militech-avenger" */
+export const compendiumPinInput = z.string().max(160).regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, 'Not a compendium entry.');
+
 /** Only what's sent changes. */
 export const prefsInput = z
     .object({
@@ -516,6 +519,8 @@ export const prefsInput = z
         oneTapHustle: z.boolean(),
         /** The Navigation page's pins, in order: the whole list each time */
         pins: z.array(pinInput).max(60),
+        /** What's pinned in the compendium, every table's together: the whole list each time */
+        compendiumPins: z.array(compendiumPinInput).max(500, 'That is 500 pins: take some out first.'),
     })
     .partial();
 export type PrefsInput = z.infer<typeof prefsInput>;
@@ -533,6 +538,8 @@ export interface Prefs {
     oneTapHustle: boolean;
     /** The Navigation page's pins, in order */
     pins: Pin[];
+    /** What's pinned in the compendium, every table's together ("kind/id") */
+    compendiumPins: string[];
 }
 
 /** Where a player is in the walkthrough. Not done: it runs on their next visit, from `step` if they'd started. */

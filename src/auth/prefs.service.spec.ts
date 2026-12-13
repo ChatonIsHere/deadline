@@ -1,7 +1,8 @@
 import { emptyDb, prisma } from '../test-db';
 import assert from 'node:assert/strict';
 import { after, beforeEach, describe, it } from 'node:test';
-import { availabilityInput, DEFAULT_PINS, NOTIFY_DEFAULTS } from '../shared/schemas';
+import { ALL_ENTRIES } from '../shared/compendium';
+import { availabilityInput, DEFAULT_PINS, NOTIFY_DEFAULTS, prefsInput } from '../shared/schemas';
 import { TOUR_PARTS } from '../shared/tour';
 import { PrefsService } from './prefs.service';
 
@@ -22,7 +23,7 @@ describe('PrefsService', () => {
         await prisma.runner.create({ data: { handle: 'Vex', slug: 'vex', role: 'Solo', ownerId: 'a' } });
         await prefs.finishSetup('a', false, { timezone: 'Europe/London', reminders: false });
         assert.equal(await prefs.setUp('a'), true);
-        assert.deepEqual(await prefs.get('a'), { reminders: false, playerView: false, timezone: 'Europe/London', notify: NOTIFY_DEFAULTS, infiniteScroll: false, gifs: false, quinnDice: false, oneTapHustle: false, pins: DEFAULT_PINS });
+        assert.deepEqual(await prefs.get('a'), { reminders: false, playerView: false, timezone: 'Europe/London', notify: NOTIFY_DEFAULTS, infiniteScroll: false, gifs: false, quinnDice: false, oneTapHustle: false, pins: DEFAULT_PINS, compendiumPins: [] });
 
         await prefs.finishSetup('admin', true, { timezone: 'America/New_York', reminders: true });
         assert.equal(await prefs.setUp('admin'), true);
@@ -39,6 +40,22 @@ describe('PrefsService', () => {
         assert.deepEqual((await prefs.get('a')).pins, [bank, gigs]);
         await prefs.set('a', { pins: [] });
         assert.deepEqual((await prefs.get('a')).pins, []);
+    });
+
+    it('keeps what they pinned in the compendium, each entry once, apart from their Navigation pins', async () => {
+        assert.deepEqual((await prefs.get('a')).compendiumPins, []);
+        await prefs.set('a', { compendiumPins: ['weapons/tech-bow', 'cyberware/smart-lens', 'weapons/tech-bow'] });
+        await prefs.set('a', { gifs: true });
+        const saved = await prefs.get('a');
+        assert.deepEqual(saved.compendiumPins, ['weapons/tech-bow', 'cyberware/smart-lens']);
+        assert.deepEqual(saved.pins, DEFAULT_PINS);
+        await prefs.set('a', { compendiumPins: [] });
+        assert.deepEqual((await prefs.get('a')).compendiumPins, []);
+    });
+
+    it('takes every entry in the compendium as a pin, and nothing else', () => {
+        for (const e of ALL_ENTRIES) assert.ok(prefsInput.safeParse({ compendiumPins: [`${e.kind}/${e.id}`] }).success, `${e.kind}/${e.id}`);
+        for (const bad of ['weapons', '/weapons/x', 'weapons/<b>', 'a/b/c']) assert.equal(prefsInput.safeParse({ compendiumPins: [bad] }).success, false);
     });
 
     it('keeps the walkthrough step, and done stays done', async () => {
@@ -68,7 +85,7 @@ describe('PrefsService', () => {
     it('changes only the prefs given', async () => {
         await prefs.set('a', { timezone: 'Asia/Tokyo' });
         await prefs.set('a', { reminders: false });
-        assert.deepEqual(await prefs.get('a'), { reminders: false, playerView: false, timezone: 'Asia/Tokyo', notify: NOTIFY_DEFAULTS, infiniteScroll: false, gifs: false, quinnDice: false, oneTapHustle: false, pins: DEFAULT_PINS });
+        assert.deepEqual(await prefs.get('a'), { reminders: false, playerView: false, timezone: 'Asia/Tokyo', notify: NOTIFY_DEFAULTS, infiniteScroll: false, gifs: false, quinnDice: false, oneTapHustle: false, pins: DEFAULT_PINS, compendiumPins: [] });
         // Roll with Quinn has its own switch (through Dox Box), and leaves the rest alone
         await prefs.setQuinnDice('a', true);
         assert.deepEqual([(await prefs.get('a')).quinnDice, (await prefs.get('a')).timezone, await prefs.quinnDice('a'), await prefs.quinnDice('b')], [true, 'Asia/Tokyo', true, false]);

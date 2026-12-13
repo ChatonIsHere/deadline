@@ -1,10 +1,11 @@
-import { useDeferredValue, useMemo } from 'react';
+import { type CSSProperties, useDeferredValue, useMemo } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Search, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Pin, Search, X } from 'lucide-react';
 import { DropdownMenu as M } from 'radix-ui';
 import { ALL_ENTRIES, BOOKS, type BookId, CHECK_WITH_GM, checkWithGm, COMPENDIUM_GROUPS, type Column, compendiumUrl, costOf, type Entry, inPlay, KIND_BY_ID, KINDS, type Kind, type KindInfo, type MartialArt, type Npc, priceLines, priceText, shown, sourceText } from '@shared/compendium';
 import { useHiddenBooks } from '@/lib/addons';
 import { useFillHeight } from '@/lib/fill-height';
+import { useCompendiumPins } from '@/lib/pins';
 import { Gallery, type GalleryPicture } from '@/components/art';
 import { Help, LinkCard, Say } from '@/components/common';
 import { DiceFor, Lines, Text } from '@/components/ref-text';
@@ -202,19 +203,30 @@ export function CompendiumKindPage() {
     const info = KIND_BY_ID[kind as Kind] as KindInfo | undefined;
     const quinnOn = useQuinnOn();
     const hidden = useHiddenBooks();
+    const { isPinned } = useCompendiumPins();
+    const [side, height] = useFillHeight<HTMLDivElement>();
     if (!info) return <Say>no compendium table by that name.</Say>;
     const open = id ? info.entries.find((e) => e.id === id && shown(e, hidden)) : undefined;
+    const pinned = info.entries.filter((e) => isPinned(e) && shown(e, hidden)).sort((a, b) => a.name.localeCompare(b.name));
     return (
         <DiceFor.Provider value={quinnOn ? info.title : null}>
             <div className="space-y-3">
                 <KindNav />
-                {/* Wide enough (between the side panels): the entry's column is always there, so opening one doesn't move the table. Narrower: the entry on its own, with Close */}
+                {/* Wide enough (between the side panels): the entry's column is always there, so opening one doesn't move the table. Narrower: the entry on its own, with Close, or the table, each under what's pinned */}
                 <div className="@container">
                     <div className="grid grid-cols-1 items-start gap-4 @6xl:grid-cols-[minmax(0,1fr)_26rem]">
                         <div className={cn('min-w-0', id && 'hidden @6xl:block')}>
                             <KindTable key={info.kind} info={info} openId={id} />
                         </div>
-                        {open ? <EntryPanel key={`${open.kind}-${open.id}`} entry={open} /> : <EntrySpace missing={id ? `no ${info.one} by that name.` : null} />}
+                        {/* Down to the bottom of the window: the entry scrolls in what the pins leave it */}
+                        <div
+                            ref={side}
+                            style={{ '--side': height ? `${height}px` : undefined } as CSSProperties}
+                            className={cn('min-w-0 flex-col gap-3 @6xl:order-none @6xl:flex @6xl:h-(--side)', id ? 'flex h-(--side)' : pinned.length ? 'order-first flex' : 'hidden')}
+                        >
+                            {pinned.length > 0 && <Pinned entries={pinned} openId={id} />}
+                            {open ? <EntryPanel key={`${open.kind}-${open.id}`} entry={open} /> : <EntrySpace missing={id ? `no ${info.one} by that name.` : null} />}
+                        </div>
                     </div>
                 </div>
             </div>
@@ -259,7 +271,7 @@ function KindTable({ info, openId }: { info: KindInfo; openId?: string }) {
                         {rows.length === pool.length ? pool.length : `${rows.length} of ${pool.length}`}
                         {rows.length > MAX_ROWS && `, first ${MAX_ROWS}`}
                     </span>
-                    <Help>{`${info.blurb} Sort by any column; pick a row for the whole entry.`}</Help>
+                    <Help>{`${info.blurb} Sort by any column; pick a row for the whole entry. Pin an entry to keep it in a short list above the entries, on every device you use.`}</Help>
                 </h1>
                 <Input type="search" value={q} onChange={(e) => set('q', e.target.value)} placeholder={`search ${info.title.toLowerCase()}...`} aria-label={`Search ${info.title}`} className="h-9 min-w-44 max-w-xs flex-1" />
                 <Select aria-label="Category" value={cat} onChange={(v) => set('cat', v || null)} options={[{ value: '', label: 'Every category' }, ...categories.map((c) => ({ value: c, label: c }))]} className="w-48" />
@@ -319,11 +331,44 @@ function KindTable({ info, openId }: { info: KindInfo; openId?: string }) {
     );
 }
 
+/** What they've pinned in this table, by name: just the name and where it's printed, to go between a few quickly */
+function Pinned({ entries, openId }: { entries: Entry[]; openId?: string }) {
+    const { search } = useFilters();
+    const { toggle } = useCompendiumPins();
+    return (
+        <section aria-label="Pinned" className="cut-frame flex shrink-0 flex-col p-2 text-xs [--cut:8px]">
+            <h2 className="flex items-center gap-1.5 px-1 pb-1 text-2xs tracking-wider text-muted-foreground uppercase">
+                <Pin className="size-3" aria-hidden /> Pinned <span className="font-mono">{entries.length}</span>
+            </h2>
+            {/* A few rows and half the next, so it shows there are more, then it scrolls: the entry keeps most of the column */}
+            <ul className="max-h-29 divide-y divide-border overflow-y-auto @6xl:max-h-47">
+                {entries.map((e) => (
+                    <li key={e.id} className={cn('flex items-center hover:bg-muted/40', e.id === openId && 'bg-primary/10')}>
+                        <Link
+                            to={{ pathname: compendiumUrl(e.kind, e.id), search }}
+                            state={KEEP_SCROLL}
+                            aria-current={e.id === openId ? 'page' : undefined}
+                            className={cn('flex min-w-0 flex-1 items-baseline gap-2 px-1 py-1 outline-none hover:text-primary focus-visible:text-primary', e.id === openId && 'text-primary')}
+                        >
+                            <span className="min-w-0 flex-1 truncate" title={e.name}>
+                                {e.name}
+                            </span>
+                            <span className="shrink-0 font-mono text-muted-foreground">{sourceText(e.sources[0])}</span>
+                        </Link>
+                        <button type="button" onClick={() => toggle(e)} aria-label={`Unpin ${e.name}`} title="Unpin" className="grid size-6 shrink-0 cursor-pointer place-items-center text-muted-foreground outline-none hover:text-destructive focus-visible:text-destructive pointer-coarse:size-8">
+                            <X className="size-3.5" aria-hidden />
+                        </button>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
 /** The entry's column with nothing open: kept, so the table doesn't widen and narrow as entries open and close */
 function EntrySpace({ missing }: { missing: string | null }) {
-    const [box, height] = useFillHeight<HTMLDivElement>();
     return (
-        <div ref={box} style={{ height }} className={cn('place-items-center border-2 border-dashed border-border p-4 text-center', missing ? 'grid' : 'hidden @6xl:grid')}>
+        <div className={cn('min-h-0 flex-1 place-items-center border-2 border-dashed border-border p-4 text-center', missing ? 'grid' : 'hidden @6xl:grid')}>
             <Say>{missing ?? 'pick a row for the whole entry.'}</Say>
         </div>
     );
@@ -341,9 +386,10 @@ function EntryPanel({ entry }: { entry: Entry }) {
     const info = KIND_BY_ID[entry.kind];
     const { search } = useFilters();
     const price = priceText(entry);
-    const [box, height] = useFillHeight<HTMLElement>();
+    const { ready, isPinned, toggle } = useCompendiumPins();
+    const pinned = isPinned(entry);
     return (
-        <article ref={box} style={{ maxHeight: height }} className="cut-frame space-y-3 overflow-y-auto p-4 text-sm">
+        <article className="cut-frame min-h-0 space-y-3 overflow-y-auto p-4 text-sm">
             <div className="flex items-start justify-between gap-3">
                 <div>
                     <p className="text-xs tracking-widest text-muted-foreground uppercase">
@@ -354,11 +400,16 @@ function EntryPanel({ entry }: { entry: Entry }) {
                     </h2>
                     {entry.aka?.length ? <p className="text-xs text-muted-foreground">Also: {entry.aka.join(', ')}</p> : null}
                 </div>
-                <Button asChild variant="outline" size="sm">
-                    <Link to={{ pathname: compendiumUrl(entry.kind), search }} state={KEEP_SCROLL}>
-                        Close
-                    </Link>
-                </Button>
+                <div className="flex shrink-0 gap-2">
+                    <Button type="button" variant="outline" size="sm" disabled={!ready} aria-pressed={pinned} onClick={() => toggle(entry)} title={pinned ? 'Take it out of the list above' : `Keep it in a list above the ${info.title} entries`}>
+                        <Pin className={cn(pinned && 'fill-current text-primary')} aria-hidden /> {pinned ? 'Unpin' : 'Pin'}
+                    </Button>
+                    <Button asChild variant="outline" size="sm">
+                        <Link to={{ pathname: compendiumUrl(entry.kind), search }} state={KEEP_SCROLL}>
+                            Close
+                        </Link>
+                    </Button>
+                </div>
             </div>
             {entry.kind === 'npcs' ? (
                 <NpcBlock npc={entry} />

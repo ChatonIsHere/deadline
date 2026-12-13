@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { DEFAULT_PINS, type MyAvailability, NEW_GIG_SCOPES, type Pin, pinInput, NOTIFY_DEFAULTS, NOTIFY_KINDS, type NotifySettings, type Prefs, type PrefsInput, type SetupInput, type TourInput, type TourState } from '../shared/schemas';
 import { tourPartAfter } from '../shared/tour';
 
-const DEFAULTS: Prefs = { reminders: true, notify: NOTIFY_DEFAULTS, playerView: false, timezone: null, infiniteScroll: false, gifs: false, quinnDice: false, oneTapHustle: false, pins: DEFAULT_PINS };
+const DEFAULTS: Prefs = { reminders: true, notify: NOTIFY_DEFAULTS, playerView: false, timezone: null, infiniteScroll: false, gifs: false, quinnDice: false, oneTapHustle: false, pins: DEFAULT_PINS, compendiumPins: [] };
 
 /** Stored notification settings over the defaults. Anything unknown or the wrong type is dropped. */
 export function notifySettings(value: Prisma.JsonValue): NotifySettings {
@@ -25,6 +25,9 @@ export function pinsOf(value: Prisma.JsonValue | null | undefined): Pin[] {
     });
 }
 
+/** Stored compendium pins. Anything that isn't text is dropped. */
+const compendiumPinsOf = (value: Prisma.JsonValue): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
+
 /** A jsonb list of hours. Anything else is dropped. */
 export const hourList = (value: Prisma.JsonValue): number[] => (Array.isArray(value) ? value.filter((v): v is number => typeof v === 'number') : []);
 
@@ -35,7 +38,7 @@ export class PrefsService {
 
     async get(userId: string): Promise<Prefs> {
         const row = await this.prisma.userPrefs.findUnique({ where: { userId } });
-        return row ? { reminders: row.reminders, notify: notifySettings(row.notify), playerView: row.playerView, timezone: row.timezone, infiniteScroll: row.infiniteScroll, gifs: row.gifs, quinnDice: row.quinnDice, oneTapHustle: row.oneTapHustle, pins: pinsOf(row.pins) } : DEFAULTS;
+        return row ? { reminders: row.reminders, notify: notifySettings(row.notify), playerView: row.playerView, timezone: row.timezone, infiniteScroll: row.infiniteScroll, gifs: row.gifs, quinnDice: row.quinnDice, oneTapHustle: row.oneTapHustle, pins: pinsOf(row.pins), compendiumPins: compendiumPinsOf(row.compendiumPins) } : DEFAULTS;
     }
 
     /** Notification settings for several people at once. People without a row get the defaults. */
@@ -51,9 +54,9 @@ export class PrefsService {
         return rows.map((r) => ({ userId: r.userId, notify: notifySettings(r.notify) })).filter((w) => w.notify.newGigs !== 'off');
     }
 
-    /** Changes only what's given. Notification settings merge into the ones already saved; pins replace the list (one link once). */
-    async set(userId: string, { notify, pins, ...prefs }: PrefsInput) {
-        const data = { ...prefs, ...(pins && { pins: pins.filter((p, i) => pins.findIndex((q) => q.to === p.to) === i) }), ...(notify && { notify: { ...notifySettings((await this.prisma.userPrefs.findUnique({ where: { userId }, select: { notify: true } }))?.notify ?? {}), ...notify } }) };
+    /** Changes only what's given. Notification settings merge into the ones already saved; pins (the Navigation page's and the compendium's) replace the list, each once. */
+    async set(userId: string, { notify, pins, compendiumPins, ...prefs }: PrefsInput) {
+        const data = { ...prefs, ...(pins && { pins: pins.filter((p, i) => pins.findIndex((q) => q.to === p.to) === i) }), ...(compendiumPins && { compendiumPins: [...new Set(compendiumPins)] }), ...(notify && { notify: { ...notifySettings((await this.prisma.userPrefs.findUnique({ where: { userId }, select: { notify: true } }))?.notify ?? {}), ...notify } }) };
         await this.prisma.userPrefs.upsert({ where: { userId }, create: { userId, ...data }, update: data });
     }
 
