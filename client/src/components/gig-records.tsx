@@ -105,6 +105,12 @@ function SaveForm({ gig, entry: { runner, auto, saved }, whose, onDone }: { gig:
     ]);
     /** The row being changed, or 'new' */
     const [editing, setEditing] = useState<string | null>(null);
+    /** The one that was being changed last: the keyboard goes back to it, and the list is there at once */
+    const [last, setLast] = useState<string | null>(null);
+    const stopEditing = (key: string) => {
+        setEditing(null);
+        setLast(key);
+    };
     const [touched, setTouched] = useState(false);
     useUnsavedChanges(touched);
     const change = (next: (rows: Row[]) => Row[]) => {
@@ -128,12 +134,13 @@ function SaveForm({ gig, entry: { runner, auto, saved }, whose, onDone }: { gig:
                     file={row?.file}
                     action={row ? 'Keep changes' : 'Add'}
                     busy={false}
-                    onCancel={() => setEditing(null)}
+                    onCancel={() => stopEditing(editing)}
                     onSave={(file) => {
                         // Changing one means it's wanted
-                        if (row) patch(row.key, { file, on: true });
-                        else change((now) => [...now, { key: crypto.randomUUID(), file, on: true, own: true }]);
-                        setEditing(null);
+                        const key = row?.key ?? crypto.randomUUID();
+                        if (row) patch(key, { file, on: true });
+                        else change((now) => [...now, { key, file, on: true, own: true }]);
+                        stopEditing(key);
                     }}
                 />
             </>
@@ -141,28 +148,30 @@ function SaveForm({ gig, entry: { runner, auto, saved }, whose, onDone }: { gig:
 
     return (
         <>
-            <DialogTitle help="tick what they have of the gig: they're saved as files in a folder of their own. each comes with a text to start from. edit it to say what it shows, or add files of your own.">{saved ? 'Add records' : 'Save records'}</DialogTitle>
-            <div className="mt-4 space-y-4">
+            <DialogTitle className={last ? 'animate-none!' : undefined} help="tick what they have of the gig: they're saved as files in a folder of their own. each comes with a text to start from. edit it to say what it shows, or add files of your own.">{saved ? 'Add records' : 'Save records'}</DialogTitle>
+            <div className={cn('mt-4 space-y-4', last && 'animate-none! **:animate-none!')}>
                 {whose}
                 <ul className="space-y-2">
                     {rows.map((r) => (
-                        <li key={r.key} className={cn('cut-frame flex items-center gap-3 px-3 py-2 [--cut:6px]', r.on ? '[--frame:var(--color-primary)]' : '[--frame:var(--color-border)]')}>
-                            <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                        <li key={r.key} className={cn('cut-frame flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 [--cut:6px]', r.on ? '[--frame:var(--color-primary)]' : '[--frame:var(--color-border)]')}>
+                            <label className="flex min-w-0 flex-1 basis-40 cursor-pointer items-center gap-3">
                                 <input type="checkbox" checked={r.on} onChange={(e) => patch(r.key, { on: e.target.checked })} />
                                 <FileIcon type={r.file.type} />
                                 <span className="min-w-0">
-                                    <span className="block truncate text-sm">{fileName(r.file)}</span>
+                                    <span className="block text-sm wrap-anywhere">{fileName(r.file)}</span>
                                     {r.hint && <span className="block text-xs text-muted-foreground">{r.hint}</span>}
                                 </span>
                             </label>
-                            <Button type="button" variant="outline" size="sm" aria-label={`Edit ${fileName(r.file)}`} onClick={() => setEditing(r.key)}>
-                                Edit
-                            </Button>
-                            {r.own && (
-                                <Button type="button" variant="ghost" size="icon-sm" aria-label={`Take ${fileName(r.file)} off`} title="Take it off" onClick={() => change((now) => now.filter((x) => x.key !== r.key))}>
-                                    <X />
+                            <div className="ml-auto flex gap-2">
+                                <Button type="button" variant="outline" size="sm" autoFocus={last === r.key} aria-label={`Edit ${fileName(r.file)}`} onClick={() => setEditing(r.key)}>
+                                    Edit
                                 </Button>
-                            )}
+                                {r.own && (
+                                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Take ${fileName(r.file)} off`} title="Take it off" onClick={() => change((now) => now.filter((x) => x.key !== r.key))}>
+                                        <X />
+                                    </Button>
+                                )}
+                            </div>
                         </li>
                     ))}
                 </ul>
@@ -190,11 +199,11 @@ function SaveForm({ gig, entry: { runner, auto, saved }, whose, onDone }: { gig:
                 )}
                 <div className="flex flex-wrap justify-end gap-2">
                     {saved && (
-                        <Button asChild variant="ghost">
-                            <Link to={recordsPath(saved)}>Open the folder</Link>
+                        <Button asChild variant="outline">
+                            <Link to={recordsPath(saved)}>Open records</Link>
                         </Button>
                     )}
-                    <Button type="button" variant="outline" disabled={ticked.length >= MAX_RECORDS} onClick={() => setEditing('new')}>
+                    <Button type="button" variant="outline" autoFocus={last === 'new'} disabled={ticked.length >= MAX_RECORDS} onClick={() => setEditing('new')}>
                         <Plus /> Add a file
                     </Button>
                     <Button disabled={!ticked.length || save.isPending || (!saved && (!where.to || !folder.trim()))} onClick={() => save.mutate()}>
@@ -269,7 +278,7 @@ function AutoForm({ runner, start, onDone }: { runner: RunnerView; start: AutoRe
                         </Label>
                         <ul aria-labelledby="always" className="space-y-2">
                             {RECORD_KEYS.map((key) => (
-                                <li key={key} className="grid min-h-9 grid-cols-2 items-center gap-2">
+                                <li key={key} className="grid min-h-9 grid-cols-[8.5rem_minmax(0,1fr)] items-center gap-x-2 sm:grid-cols-2 sm:gap-x-4">
                                     <label className="flex min-w-0 cursor-pointer items-center gap-2 text-sm">
                                         <input type="checkbox" checked={kinds.has(key)} onChange={(e) => set((k) => void (e.target.checked ? k.set(key, '') : k.delete(key)))} />
                                         <FileIcon type={RECORDS[key].type} />

@@ -81,7 +81,7 @@ const OWN: Record<HomebrewKind, EntryField[]> = {
         number('sp', 'SP', 100),
         number('seats', 'Seats', 1000),
         number('combatSpeed', 'Combat speed', 1000, { help: 'its MOVE in combat.' }),
-        line('topSpeed', 'Top speed', { suggest: true, placeholder: 'e.g. 100 mph (161 kph)' }),
+        line('topSpeed', 'Top speed', { suggest: true, placeholder: 'e.g. 100 mph' }),
     ],
     drones: [{ key: 'stats', label: 'Stats', type: 'text', required: true, max: 1000, placeholder: 'e.g. SDP 20, MOVE 6, Combat Number 12' }],
     'vehicle-upgrades': [line('fits', 'Fits', { required: true, suggest: true, max: 200, placeholder: 'e.g. Any land vehicle' })],

@@ -2,8 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { type CutInput, cutInput, type CutNow, type CutView, percentText } from '@shared/admin-cut';
 import { periodName } from '@shared/downtime';
 import { useState } from 'react';
-import { Link } from 'react-router';
-import { Eb, FieldError, Loading, Say, Stat } from '@/components/common';
+import { Eb, FieldError, Loading, Stat } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, headingClass } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
@@ -12,11 +11,14 @@ import { api, useAction, useRunners } from '@/lib/api';
 import { useUnsavedChanges } from '@/lib/unsaved';
 
 const URL = '/api/activities/cut';
+/** How many of the months paid are listed until the rest are asked for */
+const LATEST = 6;
 const gigCount = (n: number) => (n === 1 ? '1 gig' : `${n} gigs`);
 
 /** DEADLINE's administrative cut (shared/admin-cut.ts): who gets it, how much, the month so far and what's been paid. */
 export function AdminCutCard() {
     const { data } = useQuery({ queryKey: ['activities', 'cut'], queryFn: () => api<CutView>(URL) });
+    const [all, setAll] = useState(false);
     return (
         <Card className="space-y-4">
             <CardTitle help="one runner is paid a percent of everything gigs paid their crews in the month: each runner's pay, or the pot when it's split. extras for one runner and fixers' cuts aren't counted. it's paid when their month turns over, before their living costs, for the gigs completed in that month.">DEADLINE's cut</CardTitle>
@@ -35,10 +37,10 @@ export function AdminCutCard() {
                         <section className="space-y-2 border-t border-border pt-3">
                             <h3 className={headingClass}>Paid</h3>
                             <ul className="space-y-2 text-sm">
-                                {data.payouts.map((p) => (
+                                {(all ? data.payouts : data.payouts.slice(0, LATEST)).map((p) => (
                                     <li key={p.month} className="flex items-baseline justify-between gap-3">
                                         <span className="min-w-0">
-                                            {periodName(p.month)}, {p.name}
+                                            {periodName(p.month)} {p.month.slice(0, 4)}, {p.name}
                                             <span className="block text-xs text-muted-foreground">
                                                 {p.note ?? (
                                                     <>
@@ -53,6 +55,11 @@ export function AdminCutCard() {
                                     </li>
                                 ))}
                             </ul>
+                            {!all && data.payouts.length > LATEST && (
+                                <Button type="button" variant="outline" size="sm" onClick={() => setAll(true)}>
+                                    Show all {data.payouts.length}
+                                </Button>
+                            )}
                         </section>
                     )}
                 </>
@@ -107,7 +114,8 @@ function CutForm({ view }: { view: CutView }) {
                     </FieldError>
                 )}
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            {/* Side by side while each has room for "12.75 %" */}
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
                 <div>
                     <Label htmlFor="cut-base">Base</Label>
                     <Input id="cut-base" type="number" min={0} max={100} step="0.5" after="%" value={form.base} onChange={(e) => set({ base: e.target.value })} />
@@ -117,8 +125,8 @@ function CutForm({ view }: { view: CutView }) {
                     <Input id="cut-max" type="number" min={0} max={100} step="0.5" after="%" value={form.max} onChange={(e) => set({ max: e.target.value })} />
                 </div>
                 <div>
-                    <Label htmlFor="cut-chunk" help="that runner gets an activity of their own, DEADLINE admin work, which takes this much DT at a time.">Admin work, DT</Label>
-                    <Input id="cut-chunk" type="number" min={1} max={999} value={form.chunkDt} onChange={(e) => set({ chunkDt: e.target.value })} />
+                    <Label htmlFor="cut-chunk" help="that runner gets an activity of their own, DEADLINE admin work, which takes this much DT at a time.">Admin work</Label>
+                    <Input id="cut-chunk" type="number" min={1} max={999} after="DT" value={form.chunkDt} onChange={(e) => set({ chunkDt: e.target.value })} />
                 </div>
                 <div>
                     <Label htmlFor="cut-per">Adds each time</Label>

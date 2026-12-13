@@ -3,11 +3,12 @@ import { useHomebrew } from '@/lib/homebrew';
 
 const TABS = [
     { to: '/admin/settings', label: 'Settings' },
+    // Near the front: its count of what's waiting has to be in view from the other tabs
+    { to: '/admin/compendium', label: 'Compendium' },
     { to: '/admin/library', label: 'Image library' },
     { to: '/admin/availability', label: 'Player availability' },
     { to: '/admin/costs', label: 'Living costs' },
     { to: '/admin/downtime', label: 'Downtime activities' },
-    { to: '/admin/compendium', label: 'Compendium' },
     { to: '/admin/chats', label: 'All chats' },
     { to: '/admin/files', label: 'All files' },
 ];

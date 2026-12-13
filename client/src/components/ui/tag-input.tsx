@@ -80,14 +80,14 @@ export function TagInput({ id, options, value, onChange, placeholder, single, 'a
                 {/* The whole box focuses the text field */}
                 <div className={cn(fieldClass, 'flex min-h-9 cursor-text flex-wrap items-center gap-1.5 py-1 focus-within:border-primary')} onClick={() => input.current?.focus()}>
                     {picked.map((t) => (
-                        <span key={t.key} className="cut inline-flex items-center gap-1.5 bg-primary/20 py-0.5 pr-1 pl-2 text-xs text-primary [--cut:5px]">
+                        <span key={t.key} className="cut inline-flex max-w-full min-w-0 items-center gap-1.5 bg-primary/20 py-0.5 pr-1 pl-2 text-xs text-primary [--cut:5px]">
                             {t.icon}
-                            <span className="max-w-48 truncate">{t.label}</span>
+                            <span className="max-w-48 min-w-0 truncate">{t.label}</span>
                             <span className="text-2xs tracking-wider text-primary/70 uppercase">{t.kind}</span>
                             <button
                                 type="button"
                                 aria-label={`Remove ${t.label}`}
-                                className="cursor-pointer p-0.5 outline-none pointer-coarse:p-1.5 hover:text-foreground focus-visible:text-foreground focus-visible:shadow-[inset_0_0_0_1px_var(--color-accent)]"
+                                className="shrink-0 cursor-pointer p-0.5 outline-none pointer-coarse:p-1.5 hover:text-foreground focus-visible:text-foreground focus-visible:shadow-[inset_0_0_0_1px_var(--color-accent)]"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     remove(t.key);
@@ -109,7 +109,7 @@ export function TagInput({ id, options, value, onChange, placeholder, single, 'a
                         aria-controls={`${id}-list`}
                         aria-autocomplete="list"
                         readOnly={full}
-                        className={cn('h-6 flex-1 bg-transparent outline-none placeholder:text-muted-foreground', full ? 'w-0 min-w-0' : 'min-w-24')}
+                        className={cn('h-6 flex-1 bg-transparent outline-none placeholder:text-muted-foreground', full ? '-ml-1.5 w-0 min-w-0' : 'min-w-24')}
                         onChange={(e) => {
                             setTyped(e.target.value);
                             setOpen(true);

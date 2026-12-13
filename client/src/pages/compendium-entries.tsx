@@ -10,7 +10,7 @@ import { PageFrame } from '@/components/page-nav';
 import { PictureField } from '@/components/picture-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, overlineClass } from '@/components/ui/card';
+import { Card, headingClass } from '@/components/ui/card';
 import { Combobox } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label, Textarea } from '@/components/ui/input';
@@ -49,8 +49,7 @@ const says = (v: EntryValue | undefined) => (v === undefined ? 'nothing' : v ===
 export function YourEntriesPage() {
     const { data } = useHomebrew();
     return (
-        <div className="space-y-5">
-            <KindNav />
+        <PageFrame nav={<KindNav />}>
             <div className="flex flex-wrap items-center gap-3">
                 <h1 className="text-2xl text-primary">Your entries</h1>
                 <div className="ml-auto flex items-center gap-2">
@@ -73,13 +72,14 @@ export function YourEntriesPage() {
             ) : (
                 <Say>none yet. add one of your own, or open any entry and make one like it.</Say>
             )}
-        </div>
+        </PageFrame>
     );
 }
 
 function MineRow({ made: e }: { made: HomebrewMade }) {
     const now = (e.live ?? e.sent)!;
-    const withdraw = useAction(() => api(`/api/compendium/${e.id}/sent`, 'DELETE'), 'taken back.');
+    const refused = e.state === 'refused';
+    const withdraw = useAction(() => api(`/api/compendium/${e.id}/sent`, 'DELETE'), refused ? (e.live ? 'change dropped.' : 'deleted.') : 'taken back.');
     return (
         <li className="cut-frame flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 [--cut:6px]">
             <div className="min-w-0 flex-1 basis-60 wrap-anywhere">
@@ -87,21 +87,21 @@ function MineRow({ made: e }: { made: HomebrewMade }) {
                 <p className="text-xs text-muted-foreground">
                     {KIND_BY_ID[e.kind].title} · {String(now.data.category)}
                 </p>
-                {e.state === 'refused' && <p className="mt-1 border-l-3 border-destructive pl-2 text-sm whitespace-pre-line">{e.reason}</p>}
-            </div>
-            <div className="flex flex-wrap gap-2">
-                {e.live && <Badge variant="success">In the compendium</Badge>}
-                {e.state === 'waiting' && <Badge variant="accent">{e.live ? 'Change waiting' : 'Waiting'}</Badge>}
-                {e.state === 'refused' && <Badge variant="destructive">{e.live ? 'Change turned down' : 'Turned down'}</Badge>}
+                {/* Under the name, so every row's buttons line up */}
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                    {e.live && <Badge variant="success">In the compendium</Badge>}
+                    {e.state === 'waiting' && <Badge variant="accent">{e.live ? 'Change waiting' : 'Waiting'}</Badge>}
+                    {refused && <Badge variant="destructive">{e.live ? 'Change turned down' : 'Turned down'}</Badge>}
+                </div>
+                {refused && <p className="mt-1.5 border-l-3 border-destructive pl-2 text-sm whitespace-pre-line">{e.reason}</p>}
             </div>
             <div className="ml-auto flex gap-2">
                 {e.sent && (
                     <ConfirmButton
                         size="sm"
-                        variant="outline"
-                        label="Take it back"
-                        title={e.live ? `Take back the change to ${now.data.name}?` : `Take back ${now.data.name}?`}
-                        description={e.live ? 'The entry stays in the compendium as it is now. What you changed is lost.' : "It's deleted, and no admin will look at it."}
+                        label={!refused ? 'Take it back' : e.live ? 'Drop the change' : 'Delete'}
+                        title={e.live ? `${refused ? 'Drop' : 'Take back'} the change to ${now.data.name}?` : `${refused ? 'Delete' : 'Take back'} ${now.data.name}?`}
+                        description={e.live ? 'The entry stays in the compendium as it is now. What you changed is lost.' : refused ? 'What you wrote is lost.' : "It's deleted, and no admin will look at it."}
                         onConfirm={() => withdraw.mutate()}
                         disabled={withdraw.isPending}
                     />
@@ -170,7 +170,8 @@ function EntryForm({ kind: startKind, start, of, refused, waiting }: { kind: Hom
     const action = me.isAdmin ? (waiting ? 'Save and approve' : of ? 'Save changes' : 'Add to the compendium') : 'Send for approval';
 
     return (
-        <div className="space-y-5">
+        // Always from the top: centred, what's being typed in would move as the form grows
+        <div className="space-y-5 xl:flex-1">
             <KindNav />
             <h1 className="text-2xl text-primary">{of ? `Change ${start.data.name}` : `New ${KIND_BY_ID[kind].one}`}</h1>
             {refused && (
@@ -355,18 +356,26 @@ function WaitingCard({ made }: { made: HomebrewMade }) {
     );
 }
 
+/** What a change takes out of a field: a long text's lines that aren't in the new one, not all of it again. */
+function replaced(was: EntryValue | undefined, next: EntryValue | undefined) {
+    if (typeof was !== 'string' || typeof next !== 'string' || !was.includes('\n')) return says(was);
+    const kept = new Set(next.split('\n'));
+    const gone = was.split('\n').filter((line) => line.trim() && !kept.has(line));
+    return gone.length ? gone.join('\n') : 'the same lines, with some added or moved';
+}
+
 /** What a change would replace: each field that's different, as it is now */
 function Before({ kind, live, sent }: { kind: HomebrewKind; live: HomebrewVersion; sent: HomebrewVersion }) {
     const changed = entryFields(kind).filter((f) => JSON.stringify(live.data[f.key]) !== JSON.stringify(sent.data[f.key]));
     return (
         <section className="space-y-2 border-t border-border pt-3">
-            <h3 className={overlineClass}>What it says now</h3>
+            <h3 className={headingClass}>What it says now</h3>
             {changed.length || live.imageId !== sent.imageId ? (
                 <dl className="space-y-1">
                     {changed.map((f) => (
                         <div key={f.key} className="wrap-anywhere whitespace-pre-line">
                             <dt className="inline text-muted-foreground">{f.label}: </dt>
-                            <dd className="inline">{says(live.data[f.key])}</dd>
+                            <dd className="inline">{replaced(live.data[f.key], sent.data[f.key])}</dd>
                         </div>
                     ))}
                     {live.imageId !== sent.imageId && (
