@@ -182,7 +182,7 @@ function PictureField({ imageId, onChange }: { imageId: string | null; onChange:
                                 e.preventDefault();
                                 if (link.trim() && !fetchLink.isPending) fetchLink.mutate();
                             }}
-                            placeholder="or paste a link to one"
+                            placeholder="Or paste a link to one"
                         />
                         <Button type="button" variant="outline" disabled={!link.trim() || fetchLink.isPending} onClick={() => fetchLink.mutate()}>
                             Get it

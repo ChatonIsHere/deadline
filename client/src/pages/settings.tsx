@@ -334,7 +334,7 @@ function AddonsCard() {
     const queryClient = useQueryClient();
     const save = useAction(
         (enabled: string[]) => api<AddonsView>('/api/settings/addons', 'PUT', { enabled }),
-        'Add-ons saved.',
+        'add-ons saved.',
         (view) => queryClient.setQueryData(['settings', 'addons'], view),
     );
     const enabled = data?.enabled ?? [];

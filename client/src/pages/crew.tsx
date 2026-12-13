@@ -9,7 +9,7 @@ import { RoleIcon, RunnerAvatar, RunnerChip, RunnerTile } from '@/components/run
 import { FramePicker } from '@/components/frame-picker';
 import { UploadButton } from '@/components/upload-button';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle, overlineClass } from '@/components/ui/card';
+import { Card, CardTitle, headingClass, overlineClass } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { TagInput } from '@/components/ui/tag-input';
@@ -192,7 +192,7 @@ function Members({ crew, side }: { crew: CrewView; side?: ReactNode }) {
                             <p className="text-xs tracking-widest text-muted-foreground">// CREW</p>
                             <h1 className="text-3xl break-words text-primary">{crew.name}</h1>
                             {crew.tagline && <p className="text-accent italic">"{crew.tagline}"</p>}
-                            <p className="text-xs tracking-widest text-muted-foreground uppercase">
+                            <p className={overlineClass}>
                                 {crew.members.length} runner{crew.members.length === 1 ? '' : 's'} · {done} gig{done === 1 ? '' : 's'} done · <span className="text-primary">{crew.hqIp} HQ IP</span>
                             </p>
                             <ChatLink crewId={crew.id} label="Crew chat" />
@@ -205,7 +205,7 @@ function Members({ crew, side }: { crew: CrewView; side?: ReactNode }) {
                     if (!members.length) return null;
                     return (
                         <section key={rank} className="@container space-y-3">
-                            <h2 className="flex items-center gap-3 font-display text-xs tracking-widest text-accent uppercase">
+                            <h2 className={cn('flex items-center gap-3', headingClass)}>
                                 <span>{rank}</span>
                                 <span className="h-0.5 flex-1 bg-border" />
                             </h2>

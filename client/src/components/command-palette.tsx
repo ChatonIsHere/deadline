@@ -163,7 +163,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                         className="flex max-h-[70vh] flex-col" style={phone && visible ? { maxHeight: visible.height - 32 } : undefined}>
                         <div className="flex items-center gap-2 border-b-2 border-border px-4">
                             <span className="font-display text-primary">&gt;</span>
-                            <Command.Input autoFocus value={typed} onValueChange={setTyped} placeholder="jump to..." className="h-12 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                            <Command.Input autoFocus value={typed} onValueChange={setTyped} placeholder="Jump to..." className="h-12 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
                             <kbd className="hidden text-xs text-muted-foreground sm:block">esc</kbd>
                         </div>
                         <Command.List className="overflow-y-auto p-2">

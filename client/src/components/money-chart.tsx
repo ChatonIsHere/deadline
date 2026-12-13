@@ -183,7 +183,7 @@ function Plot({ series, byAccount, words }: { series: MoneySeries; byAccount: bo
     return (
         <div
             ref={ref}
-            className="relative rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="relative"
             style={{ height: PLOT_H + AXIS_H }}
             tabIndex={0}
             role="img"
@@ -276,7 +276,7 @@ function Row({ colour, amount, name, keyed, muted }: { colour: string; amount: n
     return (
         <p className="flex items-center gap-2">
             {/* A short stroke of the line's colour, not a box */}
-            <span className={cn('h-0.5 w-3 shrink-0 rounded-full', !keyed && 'invisible')} style={{ background: colour }} aria-hidden />
+            <span className={cn('h-0.5 w-3 shrink-0', !keyed && 'invisible')} style={{ background: colour }} aria-hidden />
             <Eb amount={amount} className={cn(muted ? 'text-muted-foreground' : 'text-foreground')} />
             {name && <span className="min-w-0 truncate text-muted-foreground">{name}</span>}
         </p>
@@ -290,7 +290,7 @@ function Legend({ series }: { series: MoneySeries }) {
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
             {series.accounts.map((a, i) => (
                 <li key={a.id} className="flex items-center gap-1.5">
-                    <span className="h-0.5 w-3 rounded-full" style={{ background: ACCOUNT_COLOURS[a.colour % ACCOUNT_COLOURS.length] }} aria-hidden />
+                    <span className="h-0.5 w-3" style={{ background: ACCOUNT_COLOURS[a.colour % ACCOUNT_COLOURS.length] }} aria-hidden />
                     <span className="text-muted-foreground">
                         {a.name}
                         {a.closed && ' (closed)'}

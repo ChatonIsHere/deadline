@@ -8,6 +8,7 @@ import { Help, LinkCard, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { optionClass, panelClass } from '@/components/ui/select';
+import { headingClass } from '@/components/ui/card';
 import { cn, searchable } from '@/lib/utils';
 import { referenceUrl } from '@/reference';
 import { useReferencePages } from '@/reference/addons';
@@ -300,7 +301,7 @@ export function ReferenceIndexPage() {
                     Quick reference
                     <Help>The rules you reach for at the table: the core rules and combat, a page for each role, kit, the world and your crew. Type to search every page at once, or pick a page from the menus. Every item, program and NPC is in the compendium.</Help>
                 </h1>
-                <Input type="search" autoFocus={!touch} value={text} onChange={(e) => setText(e.target.value)} placeholder="search the rules: slide, autofire, death save..." aria-label="Search the quick reference" className="h-9 min-w-44 flex-1" />
+                <Input type="search" autoFocus={!touch} value={text} onChange={(e) => setText(e.target.value)} placeholder="Search the rules: slide, autofire, death save..." aria-label="Search the quick reference" className="h-9 min-w-44 flex-1" />
             </div>
             {query.length > 0 ? (
                 results.length ? (
@@ -340,7 +341,7 @@ function Contents() {
         <div className="space-y-6">
             {groups.map((g) => (
                 <section key={g.name} className="space-y-2">
-                    <h2 className="text-xs tracking-widest text-accent uppercase">{g.name}</h2>
+                    <h2 className={headingClass}>{g.name}</h2>
                     <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                         {g.pages.map((page) => (
                             <li key={page.slug}>
@@ -476,7 +477,7 @@ function RefPageView({ page }: { page: RefPage }) {
                     {page.title}
                     <Help>{`${page.blurb} The search shows only the rows and cards with every word.`}</Help>
                 </h1>
-                <Input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="search this page..." aria-label="Search this page" className="h-9 min-w-44 max-w-xs flex-1" />
+                <Input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Search this page..." aria-label="Search this page" className="h-9 min-w-44 max-w-xs flex-1" />
             </div>
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
                 {/* Phones: one row that stays at the top and scrolls sideways; wide screens: a rail down the side that scrolls on its own, opening the subheadings of the section being read */}

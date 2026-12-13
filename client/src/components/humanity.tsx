@@ -268,13 +268,13 @@ function CyberwareCounter({ runnerId, h, borg = false, canRoll = false }: { runn
                         <M.Portal>
                             <M.Content align="center" sideOffset={4} className="z-50 min-w-44">
                                 <div className={panelClass}>
-                                    <M.Label className="px-2 pb-1 font-display text-xs tracking-widest text-accent uppercase">Humanity Loss</M.Label>
+                                    <M.Label className={cn('px-2 pb-1', headingClass)}>Humanity Loss</M.Label>
                                     {HUMANITY_LOSS_DICE.map((d) => (
                                         <M.Item key={d} onSelect={() => rollIn.mutate(d)} className={optionClass}>
                                             Roll {d}
                                         </M.Item>
                                     ))}
-                                    <M.Label className="px-2 pt-2 pb-1 font-display text-xs tracking-widest text-accent uppercase" title="the fixed number in place of rolling: at character creation, and in a full-body conversion">
+                                    <M.Label className={cn('px-2 pt-2 pb-1', headingClass)} title="the fixed number in place of rolling: at character creation, and in a full-body conversion">
                                         Take the number
                                     </M.Label>
                                     {HUMANITY_LOSS_DICE.map((d) => (

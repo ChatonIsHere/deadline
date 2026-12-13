@@ -222,7 +222,7 @@ function HustleButton({ url, hustles, balance }: { url: string; hustles: RunnerA
                 aria-disabled={!!blocked}
                 className={cn(blocked && 'opacity-40')}
                 title={blocked ?? `${a.dt} DT: Quinn rolls it and the pay goes in the bank`}
-                onClick={() => (blocked ? toast.info(`Can't hustle yet: ${blocked}.`) : go.mutate(a))}
+                onClick={() => (blocked ? toast.info(`can't hustle yet: ${blocked}.`) : go.mutate(a))}
             >
                 Hustle ({label(a)})
             </Button>

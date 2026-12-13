@@ -12,7 +12,7 @@ import { StaggeredImage } from '@/components/staggered-image';
 import { useFormatSession } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { hasPrivatePages, RunnerPage as RunnerFrame } from '@/components/runner-tabs';
 import { thumbUrl, useRunner, useUser } from '@/lib/api';
 import { usePhone } from '@/lib/media';
@@ -227,7 +227,7 @@ function CrewBox({ crew, big }: { crew: RunnerCrew; big?: boolean }) {
             <div className="min-w-0">
                 {/* Up to two lines before it's cut short */}
                 <h2 className={cn('line-clamp-2 text-lg leading-tight break-words text-accent', big && 'lg:text-2xl')}>{crew.name}</h2>
-                <p className="truncate font-display text-xs tracking-widest text-muted-foreground uppercase">{crew.rank}</p>
+                <p className={cn('truncate', overlineClass)}>{crew.rank}</p>
             </div>
         </LinkCard>
     );

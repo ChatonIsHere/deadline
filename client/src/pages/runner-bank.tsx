@@ -1077,7 +1077,7 @@ function Lines({ id, lines, onChange, suggestions, children }: { id: string; lin
         >
             <table className="w-full table-fixed text-sm">
                 <thead>
-                    <tr className="text-left font-display text-xs tracking-widest text-muted-foreground uppercase [&>th]:pb-1 [&>th]:font-normal">
+                    <tr className={cn('text-left [&>th]:pb-1 [&>th]:font-normal', overlineClass)}>
                         <th scope="col">Item</th>
                         <th scope="col" className="w-20 sm:w-28">
                             Price
@@ -1134,7 +1134,7 @@ function Lines({ id, lines, onChange, suggestions, children }: { id: string; lin
 function LinesTotal({ total, deal }: { total: number; deal?: string }) {
     return (
         <p className="ml-auto text-sm sm:pr-10">
-            <span className="mr-2 font-display text-xs tracking-widest text-muted-foreground uppercase">Total</span>
+            <span className={cn('mr-2', overlineClass)}>Total</span>
             {Number.isFinite(total) ? <Eb amount={total} className="text-base" /> : <span className="text-muted-foreground">–</span>}
             {deal && <span className="text-xs text-muted-foreground"> {deal}</span>}
         </p>

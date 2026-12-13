@@ -7,7 +7,7 @@ import { Eb, FieldError, Say } from '@/components/common';
 import { Markdown, MarkdownEditor } from '@/components/markdown';
 import { RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle, headingClass } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select, type SelectOption } from '@/components/ui/select';
@@ -114,7 +114,7 @@ function WillForm({ bank, will, onSaved }: { bank: RunnerBankView; will: WillVie
             }}
         >
             <section className="space-y-2">
-                <h3 className="font-display text-xs tracking-widest text-accent uppercase">Money</h3>
+                <h3 className={headingClass}>Money</h3>
                 {!rows.length && <p className="text-sm text-muted-foreground">nothing left to anyone yet: it all stays in their accounts.</p>}
                 <ol className="space-y-2">
                     {rows.map((r, i) => (

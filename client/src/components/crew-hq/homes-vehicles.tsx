@@ -316,7 +316,7 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
                 </div>
                 <div>
                     <Label htmlFor="vehicle-nickname">Nickname</Label>
-                    <Input id="vehicle-nickname" value={form.nickname} onChange={(e) => set({ nickname: e.target.value })} maxLength={60} placeholder="optional" />
+                    <Input id="vehicle-nickname" value={form.nickname} onChange={(e) => set({ nickname: e.target.value })} maxLength={60} placeholder="Optional" />
                 </div>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

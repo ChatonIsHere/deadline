@@ -108,7 +108,7 @@ export function RoleList({ value, onChange, options, mainFrom = 1 }: { value: Ro
                             aria-label={role === main ? `${role} is their main role` : `Make ${role} their main role`}
                             title={role === main ? "main role: shown as their profession" : "make this their main role"}
                             onClick={() => commit(list, role)}
-                            className={cn("max-sm:!w-7", role === main ? "text-primary hover:text-primary" : "text-muted-foreground/50 hover:text-primary")}
+                            className={cn("max-sm:!w-7", role === main ? "text-primary hover:text-primary" : "text-muted-foreground hover:text-primary")}
                         >
                             <Star className={cn(role === main && "fill-current")} aria-hidden />
                         </Button>

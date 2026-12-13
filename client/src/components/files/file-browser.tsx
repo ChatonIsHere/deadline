@@ -67,7 +67,7 @@ export function FileBrowser({ owner, noDrives }: { owner: NamedOwner; noDrives?:
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
             <div className="lg:hidden">
                 <Label htmlFor="file-drive">Drive</Label>
-                <Select id="file-drive" value={spot?.top ?? ''} onChange={go} placeholder="none yet" options={tops.map((s) => ({ value: s.key, label: s.name, hint: [driveHint(drives.get(s.key)), count(s.key) || null].filter(Boolean).join(' · ') }))} />
+                <Select id="file-drive" value={spot?.top ?? ''} onChange={go} placeholder="None yet" options={tops.map((s) => ({ value: s.key, label: s.name, hint: [driveHint(drives.get(s.key)), count(s.key) || null].filter(Boolean).join(' · ') }))} />
                 <div className="mt-3 space-y-3">
                     {noDrives}
                     <NewStorage owner={owner} onMade={go} />

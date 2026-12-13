@@ -183,9 +183,12 @@ export function Heatmap({
                                 // Striped: the clocks jump over this hour this week
                                 style={cell.skipped ? undefined : { background: `color-mix(in oklab, var(--color-primary) ${Math.round(share * 100)}%, var(--color-muted))` }}
                                 className={cn(
-                                    'h-(--cell) cursor-pointer text-center text-2xs leading-(--cell) tabular-nums outline-none lg:text-xs',
+                                    'h-(--cell) cursor-pointer text-center text-2xs leading-(--cell) tabular-nums lg:text-xs',
+                                    // Focus is white with a dark gap, over its neighbours: cyan already means everyone's free
+                                    'relative focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-background focus-visible:outline-foreground',
                                     cell.skipped && 'bg-[repeating-linear-gradient(45deg,var(--color-muted)_0_3px,transparent_3px_6px)]',
-                                    share > 0.5 ? 'text-primary-foreground' : 'text-muted-foreground',
+                                    // Whichever reads better on that much yellow
+                                    share >= 0.45 ? 'text-primary-foreground' : 'text-foreground',
                                     everyone && 'shadow-[inset_0_0_0_2px_var(--color-accent)]',
                                     // Pointing: a thin line. Pinned: a thick one, in a colour the all-free outline doesn't use
                                     hovered === i && 'shadow-[inset_0_0_0_1px_var(--color-foreground)]',

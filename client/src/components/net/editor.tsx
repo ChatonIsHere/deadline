@@ -21,6 +21,7 @@ import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { headingClass } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { eb } from './net-list';
 
@@ -97,7 +98,7 @@ export function NetEditor({
         <div className="space-y-5">
             {vehicle && settings.floorZero && (
                 <section className="cut-frame space-y-2 p-3 [--cut:8px] [--frame:var(--color-accent)]">
-                    <h3 className="font-display text-xs tracking-widest text-accent uppercase">Floor 0</h3>
+                    <h3 className={headingClass}>Floor 0</h3>
                     {design.floor0 ? (
                         <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_7rem]">
                             <div>
@@ -131,7 +132,7 @@ export function NetEditor({
             {design.branches.map((b, bi) => (
                 <section key={b.id} className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-display text-xs tracking-widest text-accent uppercase">{bi === 0 ? 'Main branch' : `Side branch ${bi}`}</h3>
+                        <h3 className={headingClass}>{bi === 0 ? 'Main branch' : `Side branch ${bi}`}</h3>
                         {bi > 0 && (
                             <>
                                 <span className="text-xs text-muted-foreground">splits off floor</span>
@@ -186,7 +187,7 @@ export function NetEditor({
 
             <section className="space-y-2">
                 <div className="flex items-center gap-2">
-                    <h3 className="font-display text-xs tracking-widest text-accent uppercase">Spare programs</h3>
+                    <h3 className={headingClass}>Spare programs</h3>
                     <span className="h-0.5 flex-1 bg-border" />
                 </div>
                 {design.programs.map((p, pi) => (

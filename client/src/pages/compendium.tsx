@@ -10,6 +10,7 @@ import { Gallery, type GalleryPicture } from '@/components/art';
 import { Help, LinkCard, Say } from '@/components/common';
 import { DiceFor, Lines, Text } from '@/components/ref-text';
 import { Button } from '@/components/ui/button';
+import { headingClass, overlineClass } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { optionClass, panelClass, Select } from '@/components/ui/select';
 import { useQuinnOn } from '@/lib/api';
@@ -86,7 +87,7 @@ export function CompendiumIndexPage() {
         <div className="space-y-3">
             <KindNav />
             <div className="flex flex-wrap items-center gap-3">
-                <Input type="search" autoFocus={!touch} value={q} onChange={(e) => set('q', e.target.value)} placeholder="search everything: monowire, smart, borgware..." aria-label="Search the compendium" className="max-w-xl flex-1" />
+                <Input type="search" autoFocus={!touch} value={q} onChange={(e) => set('q', e.target.value)} placeholder="Search everything: monowire, smart, borgware..." aria-label="Search the compendium" className="max-w-xl flex-1" />
                 <BooksToggle />
             </div>
             {query.length ? (
@@ -113,7 +114,7 @@ export function CompendiumIndexPage() {
                 <div className="space-y-6">
                     {COMPENDIUM_GROUPS.map((g) => (
                         <section key={g} className="space-y-2">
-                            <h2 className="text-xs tracking-widest text-accent uppercase">{g}</h2>
+                            <h2 className={headingClass}>{g}</h2>
                             <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                                 {KINDS.filter((k) => k.group === g).map((k) => (
                                     <li key={k.kind}>
@@ -273,7 +274,7 @@ function KindTable({ info, openId }: { info: KindInfo; openId?: string }) {
                     </span>
                     <Help>{`${info.blurb} Sort by any column; pick a row for the whole entry. Pin an entry to keep it in a short list above the entries, on every device you use.`}</Help>
                 </h1>
-                <Input type="search" value={q} onChange={(e) => set('q', e.target.value)} placeholder={`search ${info.title.toLowerCase()}...`} aria-label={`Search ${info.title}`} className="h-9 min-w-44 max-w-xs flex-1" />
+                <Input type="search" value={q} onChange={(e) => set('q', e.target.value)} placeholder={`Search ${info.title.toLowerCase()}...`} aria-label={`Search ${info.title}`} className="h-9 min-w-44 max-w-xs flex-1" />
                 <Select aria-label="Category" value={cat} onChange={(v) => set('cat', v || null)} options={[{ value: '', label: 'Every category' }, ...categories.map((c) => ({ value: c, label: c }))]} className="w-48" />
                 <Select aria-label="Book" value={book} onChange={(v) => set('book', v || null)} options={[{ value: '', label: 'Every book' }, ...books.map((b) => ({ value: b, label: BOOKS[b].title }))]} className="w-56" />
                 <BooksToggle />
@@ -337,7 +338,7 @@ function Pinned({ entries, openId }: { entries: Entry[]; openId?: string }) {
     const { toggle } = useCompendiumPins();
     return (
         <section aria-label="Pinned" className="cut-frame flex shrink-0 flex-col p-2 text-xs [--cut:8px]">
-            <h2 className="flex items-center gap-1.5 px-1 pb-1 text-2xs tracking-wider text-muted-foreground uppercase">
+            <h2 className={cn('flex items-center gap-1.5 px-1 pb-1', overlineClass)}>
                 <Pin className="size-3" aria-hidden /> Pinned <span className="font-mono">{entries.length}</span>
             </h2>
             {/* A few rows and half the next, so it shows there are more, then it scrolls: the entry keeps most of the column */}
@@ -392,7 +393,7 @@ function EntryPanel({ entry }: { entry: Entry }) {
         <article className="cut-frame min-h-0 space-y-3 overflow-y-auto p-4 text-sm">
             <div className="flex items-start justify-between gap-3">
                 <div>
-                    <p className="text-xs tracking-widest text-muted-foreground uppercase">
+                    <p className={overlineClass}>
                         {info.one} · {entry.category}
                     </p>
                     <h2 className="text-xl text-primary">
@@ -462,7 +463,7 @@ function EntryPanel({ entry }: { entry: Entry }) {
 function Moves({ moves }: { moves: MartialArt['moves'] }) {
     return (
         <section className="space-y-2">
-            <h3 className="text-2xs tracking-wider text-muted-foreground uppercase">Special moves</h3>
+            <h3 className={headingClass}>Special moves</h3>
             <ul className="space-y-2">
                 {moves.map((m) => (
                     <li key={m.name} className="border-l-3 border-border pl-3">
@@ -486,7 +487,7 @@ function Moves({ moves }: { moves: MartialArt['moves'] }) {
 function Floors({ floors, controls }: { floors: string[]; controls?: string }) {
     return (
         <section className="space-y-2">
-            <h3 className="text-2xs tracking-wider text-muted-foreground uppercase">Floors</h3>
+            <h3 className={headingClass}>Floors</h3>
             <ol className="divide-y divide-border border-2 border-border font-mono text-xs">
                 {floors.map((f, i) => {
                     // A branch's floors carry the label the book prints ("7a Dragon"); the main line comes first

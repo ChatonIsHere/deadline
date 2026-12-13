@@ -7,7 +7,7 @@ import { squareCut } from '@/components/picture';
 import { RunnerAvatar } from '@/components/runner';
 import { StaggeredImage } from '@/components/staggered-image';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Card, overlineClass } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { TagInput } from '@/components/ui/tag-input';
@@ -164,7 +164,7 @@ function Leaders({ crew, leaders }: { crew: CrewView; leaders: CrewView['members
 function Count({ label, value }: { label: string; value: number }) {
     return (
         <div>
-            <dt className="text-xs tracking-widest text-muted-foreground uppercase">{label}</dt>
+            <dt className={overlineClass}>{label}</dt>
             <dd className="font-display text-xl tabular-nums">{value}</dd>
         </div>
     );

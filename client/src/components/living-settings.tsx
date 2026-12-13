@@ -77,7 +77,7 @@ function RoomOffers({ runner, offers }: { runner: RunnerView; offers: RoomOffer[
             {offers.map((r) => {
                 const place = LIVING.find((l) => l.key === r.living);
                 return (
-                    <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-accent/40 p-3">
+                    <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 cut-frame p-3 [--cut:6px] [--frame:var(--color-accent)]">
                         <div className="min-w-60 flex-1 text-sm">
                             <p>
                                 {r.crew.name} offers {runner.handle} a room in their HQ: {r.room}
@@ -91,7 +91,7 @@ function RoomOffers({ runner, offers }: { runner: RunnerView; offers: RoomOffer[
                             <Button variant="outline" size="sm" disabled={busy} onClick={() => decline.mutate(r)}>
                                 Decline
                             </Button>
-                            <Button size="sm" disabled={busy} onClick={() => moveIn.mutate(r)}>
+                            <Button variant="accent" size="sm" disabled={busy} onClick={() => moveIn.mutate(r)}>
                                 Move in
                             </Button>
                         </div>

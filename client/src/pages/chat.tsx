@@ -31,6 +31,7 @@ import { useOffline } from '@/lib/offline';
 import { discard, type QueuedMessage, retry, sendMessage, useQueued } from '@/lib/outbox';
 import { enablePush, needsHomeScreen, pushState } from '@/lib/push';
 import { isOldOoc, setShowOoc, useMinute, useShowOoc } from '@/lib/ooc';
+import { overlineClass } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { shortTime } from '@/pages/messages';
 
@@ -350,7 +351,7 @@ function Queued({ messages, chat }: { messages: QueuedMessage[]; chat: ChatSumma
 
 function DayLine({ at }: { at: number }) {
     return (
-        <div className="my-3 flex items-center gap-3 text-xs tracking-widest text-muted-foreground uppercase">
+        <div className={cn('my-3 flex items-center gap-3', overlineClass)}>
             <span className="h-px flex-1 bg-border" />
             {new Date(at).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: new Date(at).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })}
             <span className="h-px flex-1 bg-border" />

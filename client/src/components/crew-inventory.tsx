@@ -237,7 +237,7 @@ function ItemFields({
                     value={description}
                     onChange={(description) => onChange({ description })}
                     maxLength={500}
-                    placeholder="optional: whose it is, where it's stashed, mods"
+                    placeholder="Optional: whose it is, where it's stashed, mods"
                 />
             </div>
         </div>

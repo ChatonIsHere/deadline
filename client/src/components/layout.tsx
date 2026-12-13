@@ -335,7 +335,7 @@ function PromptBar({ onOpen }: { onOpen: () => void }) {
                         to="/me"
                         title="Your settings"
                         className={cn(
-                            '-ml-2 flex max-w-[60%] shrink-0 items-center gap-2 self-stretch px-2 outline-none transition-colors duration-200 hover:bg-primary/15 focus-visible:bg-primary/15',
+                            '-ml-2 flex max-w-[60%] shrink-0 items-center gap-2 self-stretch px-2 outline-none transition-colors duration-200 hover:bg-primary/15 focus-visible:bg-primary/15 focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]',
                             offline ? 'text-destructive' : 'text-primary',
                         )}
                     >
@@ -346,7 +346,7 @@ function PromptBar({ onOpen }: { onOpen: () => void }) {
                         </span>
                     </Link>
                 )}
-                <button type="button" onClick={onOpen} aria-label="Jump to... (Ctrl+K)" className="flex min-w-0 flex-1 cursor-text items-center self-stretch text-left outline-none">
+                <button type="button" onClick={onOpen} aria-label="Jump to... (Ctrl+K)" className="flex min-w-0 flex-1 cursor-text items-center self-stretch text-left outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]">
                     <span className="min-w-0 truncate">
                         <span className="text-muted-foreground">:</span>
                         <span className="text-accent">

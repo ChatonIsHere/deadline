@@ -3,9 +3,12 @@ import { mentionBeing, mentionsIn, shownLength } from '@shared/mentions';
 import { type Editor, EditorContent, Extension, useEditor, useEditorState } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { AtSign, Bold, Code, Italic, Link, List, ListOrdered, type LucideIcon, Quote, Strikethrough } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { FieldError } from '@/components/common';
 import { freeLabel, MENTION_TITLE, type MentionItem, type MentionKeys, MentionList, MentionPopover } from '@/components/mentions';
-import { CharCount, fieldClass } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { CharCount, fieldClass, Input, Label } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
 // The rich text editor, loaded the first time one is shown (MarkdownEditor in markdown.tsx):
@@ -35,11 +38,77 @@ function typingMention(editor: Editor): { from: number; query: string } | null {
     return typing && { from: $from.start() + typing.start, query: typing.query };
 }
 
+/** What's typed as a link, as an address: https:// put in front if it's left off, a page on the board (/gigs/...) or a mailto: as it is. Null if it isn't one. */
+function linkAddress(typed: string): string | null {
+    const text = typed.trim();
+    if (!text || /\s/.test(text)) return null;
+    if (/^\/(?!\/)/.test(text) || /^mailto:[^@]+@[^@]+$/i.test(text)) return text;
+    const address = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`;
+    try {
+        const url = new URL(address);
+        return /^https?:$/.test(url.protocol) && url.hostname.includes('.') ? address : null;
+    } catch {
+        return null;
+    }
+}
+
+/** Where a link goes. Its own window, so it can sit over a form: submitting it mustn't submit the form behind. */
+function LinkDialog({ open, onOpenChange, onLink, onClosed }: { open: boolean; onOpenChange: (open: boolean) => void; onLink: (href: string) => void; onClosed: () => void }) {
+    const id = useId();
+    const [text, setText] = useState('');
+    const [error, setError] = useState('');
+    const change = (to: boolean) => {
+        setText('');
+        setError('');
+        onOpenChange(to);
+    };
+    return (
+        <Dialog open={open} onOpenChange={change}>
+            <DialogContent
+                aria-describedby={undefined}
+                onCloseAutoFocus={(e) => {
+                    e.preventDefault();
+                    onClosed();
+                }}
+            >
+                <DialogTitle>Add a link</DialogTitle>
+                <form
+                    noValidate
+                    className="space-y-4"
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const href = linkAddress(text);
+                        if (!href) return setError("That isn't a web address. Try one like https://example.com.");
+                        change(false);
+                        onLink(href);
+                    }}
+                >
+                    <div>
+                        <Label htmlFor={id}>Address</Label>
+                        <Input id={id} inputMode="url" autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. https://example.com" aria-invalid={!!error} />
+                        <FieldError className="mt-1">{error}</FieldError>
+                    </div>
+                    <div className="flex justify-end gap-2">
+                        <DialogClose asChild>
+                            <Button type="button" variant="ghost">
+                                Cancel
+                            </Button>
+                        </DialogClose>
+                        <Button type="submit">Add link</Button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 /** `max`: a character limit, counted on the markdown, a mention as its name. Shown on the toolbar once the text gets close. */
 /** `fill`: as tall as the box it's in (a flex column), the typing area stretching to fill it. */
 export default function MarkdownEditorImpl({ value, onChange, singleLine = false, max, fill = false, cards = !singleLine, label = 'Text' }: { value: string; onChange: (markdown: string) => void; singleLine?: boolean; max?: number; fill?: boolean; cards?: boolean; label?: string }) {
     const keys = useRef<MentionKeys>(null);
     const [dismissed, setDismissed] = useState<number | null>(null);
+    const [linking, setLinking] = useState(false);
     const editor = useEditor({
         extensions: [
             StarterKit.configure({
@@ -93,9 +162,11 @@ export default function MarkdownEditorImpl({ value, onChange, singleLine = false
 
     const setLink = () => {
         if (editor.isActive('link')) return chain().unsetLink().run();
-        const href = window.prompt('Link URL');
-        if (href) chain().setLink({ href }).run();
+        setLinking(true);
     };
+    // With nothing selected, the address is the text too
+    const addLink = (href: string) =>
+        editor.state.selection.empty ? chain().insertContent([{ type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] }]).run() : chain().setLink({ href }).run();
 
     const typing = active?.mention && active.mention.from !== dismissed ? active.mention : null;
     const pick = (item: MentionItem) => {
@@ -158,6 +229,7 @@ export default function MarkdownEditorImpl({ value, onChange, singleLine = false
                     <EditorContent editor={editor} className={cn(fill && 'flex flex-1 flex-col [&>div]:flex-1')} />
                 </div>
             </MentionPopover>
+            <LinkDialog open={linking} onOpenChange={setLinking} onLink={addLink} onClosed={() => editor.commands.focus()} />
         </div>
     );
 }

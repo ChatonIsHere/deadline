@@ -270,7 +270,7 @@ export function RequestMoneyDialog({ open, onOpenChange, chat, as }: { open: boo
             const message = await api<ChatMessageView>(`/api/chats/${chat.id}/messages`, 'POST', { asRunnerId: as.id, body: '', imageIds: [], stickerIds: [], request: { amount: n, note: note.trim() } });
             upsertMessage(queryClient, message);
             void queryClient.invalidateQueries({ queryKey: ['chats'] });
-            toast.success(`Asked ${of} for ${eb(n)}.`);
+            toast.success(`asked ${of} for ${eb(n)}.`);
             setAmount('');
             setNote('');
             onOpenChange(false);

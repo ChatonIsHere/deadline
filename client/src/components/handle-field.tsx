@@ -5,9 +5,11 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { FieldError, Help } from '@/components/common';
 import { Button } from '@/components/ui/button';
+import { overlineClass } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { api, useAction, useUser } from '@/lib/api';
+import { cn } from '@/lib/utils';
 
 /** What the site says about a handle as typed: why it can't be used, null when it can, or undefined while asking. */
 export function useHandleCheck(slug: string, except?: string): string | null | undefined {
@@ -84,7 +86,7 @@ export function HandleDisplay({ runner, kind = 'runners' }: { runner: Pick<Runne
     const changed = slug !== runner.slug;
     return (
         <div>
-            <p className="mb-1 flex items-center gap-2 font-display text-xs tracking-widest text-muted-foreground uppercase">
+            <p className={cn('mb-1 flex items-center gap-2', overlineClass)}>
                 Handle <Help end>{me.isAdmin ? `their link and @name. players can't change it once it's set; admins can, and the old link keeps finding them.` : `their link and @name. it was set once and can't be changed.`}</Help>
             </p>
             <div className="flex items-center justify-between gap-2">
