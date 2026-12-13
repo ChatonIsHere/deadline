@@ -139,6 +139,47 @@
         & strong {
             @apply font-bold text-foreground;
         }
+        /* A document's (the editor's `rich`) */
+        & :is(h1, h2, h3, h4, h5, h6) {
+            @apply text-sm text-foreground;
+        }
+        & h1 {
+            @apply text-lg;
+        }
+        & h2 {
+            @apply text-base;
+        }
+        & * + :is(h1, h2, h3, h4, h5, h6) {
+            margin-top: 1em;
+        }
+        & :is(h1, h2, h3, h4, h5, h6, ul, ol, blockquote, table, pre, hr) + p,
+        & * + :is(pre, table, .tableWrapper) {
+            margin-top: 0.5em;
+        }
+        & li > :is(ul, ol) {
+            margin-top: 0;
+        }
+        & hr {
+            @apply my-4 border-t-2 border-border;
+        }
+        & pre {
+            @apply overflow-x-auto bg-muted p-3 text-xs;
+            & code {
+                @apply bg-transparent p-0;
+            }
+        }
+        /* Scrolls sideways by itself when it's wider than what it's in */
+        & table {
+            @apply block w-max max-w-full overflow-x-auto;
+            border-collapse: collapse;
+        }
+        & :is(th, td) {
+            @apply border-2 border-border px-2 py-1 text-left align-top;
+            min-width: 4rem;
+        }
+        & th {
+            @apply bg-muted font-bold text-foreground;
+        }
     }
 }
 

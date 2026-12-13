@@ -61,8 +61,11 @@ export function mentionBeing(before: string): { start: number; query: string } |
     return m && { start: before.length - m[1].length - 1, query: m[1] };
 }
 
-/** For Discord, whose links need the board's whole address. Where that's more than `max`, mentions are only their names; then it's cut. */
-export function discordText(text: string, boardUrl: string, max: number): string {
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ' };
+
+/** For Discord, whose links need the board's whole address. Where that's more than `max`, mentions are only their names; then it's cut. The rich text editor writes & and < as &amp; and &lt;, which Discord would show. */
+export function discordText(written: string, boardUrl: string, max: number): string {
+    const text = written.replace(/&(amp|lt|gt|quot|nbsp);/g, (_, name: string) => ENTITIES[name]);
     const linked = text.replace(mentionRe(), (_, label: string, path: string) => `[@${label}](${boardUrl}${path})`);
     if (linked.length <= max) return linked;
     const plain = shownText(text);

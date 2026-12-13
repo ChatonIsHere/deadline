@@ -1,6 +1,7 @@
 import { type FileContent, type FileKind, fileType } from '@shared/files';
-import { Aperture, BrainCircuit, Bug, Contact, Copy, FileLock2, FileText, Folder, Image, KeyRound, type LucideIcon, Map, MessagesSquare, Mic, ReceiptText, StickyNote, Video } from 'lucide-react';
+import { Aperture, BrainCircuit, Bug, Contact, Copy, FileLock2, FileText, Folder, Image, KeyRound, type LucideIcon, Map, MessagesSquare, Mic, ReceiptText, SquareTerminal, StickyNote, Video } from 'lucide-react';
 import { toast } from 'sonner';
+import { Markdown } from '@/components/markdown';
 import { MentionText } from '@/components/mentions';
 import { Button } from '@/components/ui/button';
 import { overlineClass } from '@/components/ui/card';
@@ -17,6 +18,7 @@ const ICONS: Record<FileKind | 'folder', LucideIcon> = {
     recording: Mic,
     footage: Video,
     messages: MessagesSquare,
+    log: SquareTerminal,
     braindance: BrainCircuit,
     blueprint: Map,
     ledger: ReceiptText,
@@ -55,7 +57,7 @@ export function FileContents({ file }: { file: Pick<FileContent, 'type' | 'field
             {texts.map((f) => (
                 <div key={f.key}>
                     <p className={overlineClass}>{f.label}</p>
-                    <MentionText text={file.fields[f.key]} />
+                    {f.markdown ? <Markdown text={file.fields[f.key]} className="text-sm wrap-anywhere" /> : <MentionText text={file.fields[f.key]} />}
                 </div>
             ))}
             {filled

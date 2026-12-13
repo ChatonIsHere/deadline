@@ -143,7 +143,7 @@ describe('gig records', () => {
             await records.setAuto(a, nix.id, auto({ kinds: [{ key: 'audio', how: '' }, { key: 'video', how: 'Kiroshi optics' }] }));
             const said = await records.saveThemselves(view(), [await row(nix.id), await row(rook.id)]);
             assert.deepEqual([...said.keys()], [nix.id]);
-            assert.match(said.get(nix.id)!.text, /^Gig report\.dossier, Video\.cam, Audio\.echo, in Nix's files\.$/);
+            assert.match(said.get(nix.id)!.text, /^Gig report\.dox, Video\.cam, Audio\.wire, in Nix's files\.$/);
             assert.match(said.get(nix.id)!.path!, /^\/runners\/nix\/files\?at=/);
             assert.deepEqual(await names(nix.id), ['Audio', 'Gig report', 'The Heist', 'Video']);
             assert.deepEqual(await names(rook.id), []);

@@ -678,7 +678,7 @@ describe('GigsService', () => {
         });
 
         it("says where a runner's records went, and finishes the gig whatever happens to them", async () => {
-            const records = { saveThemselves: async (): Promise<Map<string, unknown>> => new Map([[ids.a, { text: 'Gig report.dossier', path: '/runners/a/files?at=1' }]]) };
+            const records = { saveThemselves: async (): Promise<Map<string, unknown>> => new Map([[ids.a, { text: 'Gig report.dox', path: '/runners/a/files?at=1' }]]) };
             const withRecords = new DebriefService(prisma, gigs, posts, { send: async () => [], fire: () => {} } as never, { forGig: async () => new Map() } as never, { get: () => '' } as never, undefined, undefined, records as never);
             for (const fails of [false, true]) {
                 if (fails) records.saveThemselves = async () => Promise.reject(new Error('no'));

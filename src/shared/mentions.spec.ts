@@ -36,6 +36,7 @@ describe('mentions', () => {
         assert.equal(discordText(rook, 'https://b.org', 100), '[@Rook](https://b.org/runners/1)');
         assert.equal(discordText(`see ${rook}`, 'https://b.org', 20), 'see @Rook');
         assert.equal(discordText(`see ${rook}`, 'https://b.org', 6), 'see @…');
+        assert.equal(discordText('R&amp;D, under &lt;5 &amp;lt;', 'https://b.org', 100), 'R&D, under <5 &lt;');
     });
 
     it('count as their names towards a limit', () => {

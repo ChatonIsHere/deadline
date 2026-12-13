@@ -1,6 +1,9 @@
 import { type FileContent, FILE_KEYS, type FileField, type FileKind, type FileSide, fileType, maxOf, MAX_FILE_NAME, sideOf } from '@shared/files';
+import { shownLength } from '@shared/mentions';
 import { type FormEvent, useState } from 'react';
+import { FieldError } from '@/components/common';
 import { FileIcon } from '@/components/files/file-body';
+import { MarkdownEditor } from '@/components/markdown';
 import { MentionBox } from '@/components/mentions';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Textarea } from '@/components/ui/input';
@@ -26,6 +29,8 @@ export function FileForm({ file, action = file ? 'Save' : 'Create', busy, onSave
     const shown = kind.fields.filter((f) => !kind.content || !f.side || f.side === side);
     const picture = !!kind.image && (!kind.content || side === 'content');
     const undescribed = !!kind.content && side === 'description' && !shown.some((f) => f.side && fields[f.key]?.trim());
+    /** The plain boxes stop at what they hold. The rich text one takes a paste that's too long, to be cut down. */
+    const tooLong = (f: FileField) => !!f.markdown && shownLength((fields[f.key] ?? '').trim()) > maxOf(f.kind);
     const dirty = name !== (file?.name ?? '') || (!!file && side !== (sideOf(file.type, file.fields) ?? 'content')) || imageId !== (file?.imageId ?? null) || kind.fields.some((f) => f.kind !== 'cipher' && (fields[f.key] ?? '') !== (file?.fields[f.key] ?? ''));
     useUnsavedChanges(dirty);
 
@@ -99,25 +104,33 @@ export function FileForm({ file, action = file ? 'Save' : 'Create', busy, onSave
             )}
             {picture && <PictureField imageId={imageId} onChange={setImageId} />}
             {shown.map((f) => (
-                <Field key={f.key} field={f} value={fields[f.key] ?? ''} onChange={(v) => setFields((now) => ({ ...now, [f.key]: v }))} />
+                <Field key={f.key} field={f} value={fields[f.key] ?? ''} tooLong={tooLong(f)} onChange={(v) => setFields((now) => ({ ...now, [f.key]: v }))} />
             ))}
             <div className="flex justify-end gap-2">
                 <Button type="button" variant="ghost" onClick={onCancel}>
                     Cancel
                 </Button>
-                <Button disabled={!name.trim() || undescribed || busy}>{action}</Button>
+                <Button disabled={!name.trim() || undescribed || shown.some(tooLong) || busy}>{action}</Button>
             </div>
         </form>
     );
 }
 
-function Field({ field: f, value, onChange }: { field: FileField; value: string; onChange: (value: string) => void }) {
+function Field({ field: f, value, tooLong, onChange }: { field: FileField; value: string; tooLong: boolean; onChange: (value: string) => void }) {
     const id = `file-${f.key}`;
     if (f.kind === 'line')
         return (
             <div>
                 <Label htmlFor={id}>{f.label}</Label>
                 <MentionBox line id={id} value={value} onChange={onChange} maxLength={maxOf(f.kind)} placeholder={f.placeholder} />
+            </div>
+        );
+    if (f.markdown)
+        return (
+            <div>
+                <Label help={`${f.placeholder}. paste it from anywhere: headings, lists, tables and links come with it, as markdown. colours and pictures don't.`}>{f.label}</Label>
+                <MarkdownEditor rich label={f.label} value={value} onChange={onChange} max={maxOf(f.kind)} />
+                {tooLong && <FieldError className="mt-1">Too long: {maxOf(f.kind).toLocaleString('en-GB')} characters at most. Cut it down, or split it into two files.</FieldError>}
             </div>
         );
     if (f.kind === 'text')

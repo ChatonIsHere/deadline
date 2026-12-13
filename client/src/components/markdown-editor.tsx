@@ -1,27 +1,51 @@
+import { TableKit } from '@tiptap/extension-table';
 import { Markdown as MarkdownExtension } from '@tiptap/markdown';
+import { Fragment, Slice } from '@tiptap/pm/model';
 import { mentionBeing, mentionsIn, shownLength } from '@shared/mentions';
-import { type Editor, EditorContent, Extension, useEditor, useEditorState } from '@tiptap/react';
+import { type Editor, EditorContent, Extension, type JSONContent, useEditor, useEditorState } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { AtSign, Bold, Code, Italic, Link, List, ListOrdered, type LucideIcon, Quote, Strikethrough } from 'lucide-react';
+import { AtSign, Bold, Code, Heading, Italic, Link, List, ListOrdered, type LucideIcon, Quote, Strikethrough } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { FieldError } from '@/components/common';
 import { freeLabel, MENTION_TITLE, type MentionItem, type MentionKeys, MentionList, MentionPopover } from '@/components/mentions';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { CharCount, fieldClass, Input, Label } from '@/components/ui/input';
+import { keepAll, tidyPasted } from '@/lib/paste';
 import { cn } from '@/lib/utils';
 
 // The rich text editor, loaded the first time one is shown (MarkdownEditor in markdown.tsx):
 // the editor library is a big part of the app, and most pages never need it.
 
 // Only what Discord embeds render the same way: bold, italic, strike, code, links, lists, quotes.
-// No headings or underline (markdown's __ is bold, Discord's is underline).
+// No underline (markdown's __ is bold, Discord's is underline). `rich` adds what a whole document has:
+// headings, dividers, blocks of code and tables.
 
 /** Stops Enter making new paragraphs, for one-line fields. */
 const OneLine = Extension.create({
     name: 'oneLine',
     addKeyboardShortcuts: () => ({ Enter: () => true, 'Shift-Enter': () => true }),
 });
+
+/**
+ * Line breaks as breaks of their own. In markdown one can be only a new line in the text, which the
+ * editor shows but turns into a space as soon as that paragraph is typed in.
+ */
+function withBreaks(node: JSONContent): JSONContent {
+    if (node.type === 'codeBlock' || !node.content) return node;
+    return {
+        ...node,
+        content: node.content.flatMap((n) =>
+            n.type !== 'text'
+                ? [withBreaks(n)]
+                : n.text!.split(/\n|<br\s*\/?>/i).flatMap((text, i) => [...(i ? [{ type: 'hardBreak' }] : []), ...(text ? [{ ...n, text }] : [])]),
+        ),
+    };
+}
+function read(editor: Editor, markdown: string, { rich, singleLine }: { rich: boolean; singleLine: boolean }): JSONContent {
+    const doc = editor.markdown!.parse(rich ? keepAll(markdown) : markdown);
+    return singleLine ? doc : withBreaks(doc);
+}
 
 /** What's being typed after an @, and where the @ is in the document. Links, finished mentions among them, don't count. */
 function typingMention(editor: Editor): { from: number; query: string } | null {
@@ -104,27 +128,36 @@ function LinkDialog({ open, onOpenChange, onLink, onClosed }: { open: boolean; o
 }
 
 /** `max`: a character limit, counted on the markdown, a mention as its name. Shown on the toolbar once the text gets close. */
-/** `fill`: as tall as the box it's in (a flex column), the typing area stretching to fill it. */
-export default function MarkdownEditorImpl({ value, onChange, singleLine = false, max, fill = false, cards = !singleLine, label = 'Text' }: { value: string; onChange: (markdown: string) => void; singleLine?: boolean; max?: number; fill?: boolean; cards?: boolean; label?: string }) {
+/** `fill`: as tall as the box it's in (a flex column), the typing area stretching to fill it. `rich`: a whole document, with headings, dividers, code and tables; it scrolls in its own box. */
+export default function MarkdownEditorImpl({ value, onChange, singleLine = false, max, fill = false, rich = false, cards = !singleLine, label = 'Text' }: { value: string; onChange: (markdown: string) => void; singleLine?: boolean; max?: number; fill?: boolean; rich?: boolean; cards?: boolean; label?: string }) {
     const keys = useRef<MentionKeys>(null);
     const [dismissed, setDismissed] = useState<number | null>(null);
     const [linking, setLinking] = useState(false);
+    /** The text as it was last read in or typed. Anything else came from outside. */
+    const known = useRef(value);
+    const self = useRef<Editor>(null);
     const editor = useEditor({
         extensions: [
             StarterKit.configure({
-                heading: false,
-                codeBlock: false,
-                horizontalRule: false,
+                ...(!rich && { heading: false, codeBlock: false, horizontalRule: false }),
                 underline: false,
                 link: { openOnClick: false },
                 ...(singleLine && { bulletList: false, orderedList: false, listItem: false, blockquote: false, hardBreak: false }),
             }),
             MarkdownExtension,
+            ...(rich ? [TableKit.configure({ table: { resizable: false } })] : []),
             ...(singleLine ? [OneLine] : []),
         ],
-        content: value,
-        contentType: 'markdown',
-        onUpdate: ({ editor }) => onChange(editor.getMarkdown()),
+        onBeforeCreate: ({ editor }) => {
+            self.current = editor;
+            const doc = read(editor, known.current, { rich, singleLine });
+            // Nothing in it: the editor's own empty document
+            if (doc.content?.length) editor.options.content = doc;
+        },
+        onUpdate: ({ editor }) => {
+            known.current = editor.getMarkdown();
+            onChange(known.current);
+        },
         editorProps: {
             // While there's a mention to pick, the arrows, Enter and Escape are its list's
             handleKeyDown: (_, e) => {
@@ -132,15 +165,30 @@ export default function MarkdownEditorImpl({ value, onChange, singleLine = false
                 e.stopPropagation();
                 return true;
             },
-            attributes: { 'aria-label': label, class: cn(fieldClass, 'md py-2', singleLine ? 'min-h-9' : 'min-h-32') },
+            transformPastedHTML: (html) => tidyPasted(html, rich),
+            // Plain text with several lines is read as markdown: what chats and notes copy is often that
+            clipboardTextParser: (text, _, __, view) => {
+                if (!rich || !self.current || !/\n/.test(text.trim())) return null as unknown as Slice;
+                const blocks = Fragment.fromJSON(view.state.schema, read(self.current, text.trim().replace(/\r\n?/g, '\n'), { rich, singleLine }).content);
+                // Joined to what's around it only where it's a paragraph
+                return new Slice(blocks, blocks.firstChild?.type.name === 'paragraph' ? 1 : 0, blocks.lastChild?.type.name === 'paragraph' ? 1 : 0);
+            },
+            // A code editor copies its colours as HTML: the text is what's wanted
+            handlePaste: (view, e) => {
+                if (!rich || !e.clipboardData?.types.includes('vscode-editor-data')) return false;
+                return view.pasteText(e.clipboardData.getData('text/plain'));
+            },
+            attributes: { 'aria-label': label, class: cn(fieldClass, 'md py-2', singleLine ? 'min-h-9' : rich ? 'max-h-[50dvh] min-h-48 overflow-y-auto' : 'min-h-32') },
         },
     });
 
-    // Follow changes from outside (e.g. a row above being removed). Typing doesn't trigger this,
-    // since the editor's own text already matches.
+    // Follow changes from outside (e.g. a row above being removed). Reading a text in isn't a change:
+    // only typing is, however differently the editor would write the same thing.
     useEffect(() => {
-        if (editor && value !== editor.getMarkdown()) editor.commands.setContent(value, { contentType: 'markdown' });
-    }, [editor, value]);
+        if (!editor || editor.isDestroyed || value === known.current) return;
+        known.current = value;
+        editor.commands.setContent(read(editor, value, { rich, singleLine }), { emitUpdate: false });
+    }, [editor, value, singleLine, rich]);
 
     const active = useEditorState({
         editor,
@@ -149,6 +197,7 @@ export default function MarkdownEditorImpl({ value, onChange, singleLine = false
             italic: e?.isActive('italic'),
             strike: e?.isActive('strike'),
             code: e?.isActive('code'),
+            heading: e?.isActive('heading'),
             link: e?.isActive('link'),
             bulletList: e?.isActive('bulletList'),
             orderedList: e?.isActive('orderedList'),
@@ -195,6 +244,7 @@ export default function MarkdownEditorImpl({ value, onChange, singleLine = false
         [Link, 'Link', active?.link, setLink],
         [AtSign, MENTION_TITLE, false, mention],
     ];
+    if (rich) tools.unshift([Heading, 'Heading', active?.heading, () => (active?.heading ? chain().setParagraph() : chain().setHeading({ level: 2 })).run()]);
     if (!singleLine) {
         tools.push(
             [List, 'Bullet list', active?.bulletList, () => chain().toggleBulletList().run()],
@@ -205,7 +255,7 @@ export default function MarkdownEditorImpl({ value, onChange, singleLine = false
 
     return (
         <div className={cn('min-w-0 flex-1', fill && 'flex flex-col')}>
-            <div className="mb-1 flex pointer-coarse:gap-0.5">
+            <div className={cn('mb-1 flex pointer-coarse:gap-0.5', rich && 'flex-wrap')}>
                 {tools.map(([Icon, label, on, run]) => (
                     <button
                         key={label}

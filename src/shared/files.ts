@@ -23,6 +23,8 @@ export interface FileField {
     label: string;
     kind: FileFieldKind;
     placeholder?: string;
+    /** A longer text that's markdown, written in the rich text editor */
+    markdown?: boolean;
     /** For kinds that hold the thing itself or a description of it: which it goes with. Neither: both */
     side?: FileSide;
 }
@@ -32,7 +34,7 @@ export type FileSide = 'content' | 'description';
 
 export interface FileType {
     label: string;
-    /** Shown after the name: "payroll.key" */
+    /** Shown after the name: "payroll.key". Only shown, so it can change: it should say what the file is to someone who's never seen one */
     ext: string;
     /** What it's for, in the picker */
     hint: string;
@@ -54,6 +56,8 @@ const content = (label: string, placeholder?: string): FileField => ({ ...body('
 /** What it's like, instead of the thing itself */
 const description = (placeholder: string): FileField => ({ ...body(DESCRIPTION, 'Description', placeholder), side: 'description' });
 
+const markdown = (f: FileField): FileField => ({ ...f, markdown: true });
+
 /** Every kind of file, in the order the picker lists them. The key is what's saved, so it never changes. */
 export const FILE_TYPES = {
     memo: {
@@ -64,14 +68,14 @@ export const FILE_TYPES = {
     },
     document: {
         label: 'Document',
-        ext: 'dossier',
+        ext: 'dox',
         hint: 'a text, or what one says',
         content: 'Text',
-        fields: [line('about', "What it's about", 'e.g. Arasaka shipping manifest, March'), content('Text', 'word for word'), description('e.g. forty pages of container numbers, three of them circled in red')],
+        fields: [line('about', "What it's about", 'e.g. Arasaka shipping manifest, March'), markdown(content('Text', 'word for word')), markdown(description('e.g. forty pages of container numbers, three of them circled in red'))],
     },
     image: {
         label: 'Image',
-        ext: 'vis',
+        ext: 'snap',
         hint: 'a picture, or what it shows',
         image: true,
         content: 'Picture',
@@ -91,14 +95,14 @@ export const FILE_TYPES = {
     },
     contact: {
         label: 'Contact',
-        ext: 'ping',
+        ext: 'holo',
         hint: 'someone worth knowing, or avoiding',
         image: true,
         fields: [line('who', 'Who they are', 'e.g. ripperdoc, Little China'), line('reach', 'How to reach them', 'e.g. ask for Nines at the Afterlife'), body('text', 'Notes')],
     },
     recording: {
         label: 'Recording',
-        ext: 'echo',
+        ext: 'wire',
         hint: 'a call or a wiretap',
         content: 'Transcript',
         fields: [line('who', "Who's on it", 'e.g. Councilman Reyes and an unknown woman'), line('when', 'When and where'), content('Transcript', 'who says what, line by line'), description('e.g. eleven minutes. Reyes agrees to a price, then a third voice cuts in')],
@@ -112,10 +116,17 @@ export const FILE_TYPES = {
     },
     messages: {
         label: 'Message log',
-        ext: 'log',
+        ext: 'msg',
         hint: 'a chat pulled off an Agent',
         content: 'Messages',
         fields: [line('who', 'Between', 'e.g. Viper and Dex'), line('source', 'Where it came from'), content('Messages', 'a line for each'), description('e.g. two weeks of them, all about a delivery that never came')],
+    },
+    log: {
+        label: 'System log',
+        ext: 'log',
+        hint: 'what a computer or security system recorded',
+        content: 'Entries',
+        fields: [line('system', 'System', 'e.g. Kang Tao lobby, doors and badges'), line('when', 'What it covers', 'e.g. 12 March, 01:00 to 04:00'), content('Entries', 'a line for each, e.g. 02:14 door 3 opened, badge 0447'), description('e.g. nine failed logins, then the cameras go dark for six minutes')],
     },
     braindance: {
         label: 'Braindance',
@@ -126,7 +137,7 @@ export const FILE_TYPES = {
     },
     blueprint: {
         label: 'Blueprint',
-        ext: 'grid',
+        ext: 'map',
         hint: 'a map, floor plans, a route',
         image: true,
         content: 'Picture',
@@ -134,14 +145,14 @@ export const FILE_TYPES = {
     },
     ledger: {
         label: 'Ledger',
-        ext: 'cred',
+        ext: 'eddies',
         hint: 'who paid who, and who owes',
         content: 'Entries',
         fields: [line('who', 'Whose books'), content('Entries', 'a line for each'), description("e.g. six months of payments to a clinic that doesn't exist")],
     },
     program: {
         label: 'Program',
-        ext: 'dmn',
+        ext: 'daemon',
         hint: 'software, a virus, source code',
         fields: [line('does', 'What it does'), line('source', 'Where it came from'), body('text', 'Notes'), cipher('cipher', 'Code')],
     },
