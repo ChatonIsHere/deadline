@@ -21,7 +21,7 @@ import {
 } from 'necord';
 import { BankService, eb } from '../bank/bank.service';
 import { CacheService } from '../cache/cache.service';
-import { type Actor, ChatsService, senderHandle, speakable } from '../chats/chats.service';
+import { type Actor, canTalkOoc, ChatsService, senderHandle, speakable } from '../chats/chats.service';
 import { config } from '../config';
 import { decodeText, oocText } from '../shared/chat-text';
 import { MAX_BANK_AMOUNT, MAX_BANK_NOTE, MAX_CHAT_NAME, MAX_MESSAGE } from '../shared/schemas';
@@ -372,7 +372,8 @@ export class ChatInteractions {
 
 /**
  * /ooc in a chat's thread: one message from the player, out of character. Typing "((like this))"
- * in the thread does the same. It goes under the character they speak as there (or their first),
+ * in the thread does the same. It goes under the character they speak as there (or their first; an
+ * admin with none there talks as themselves),
  * marked OOC, and the web tucks it away after a day.
  */
 @Injectable()
@@ -392,9 +393,9 @@ export class OocCommand {
             if (!chat) throw new HttpException("use this in a chat's thread.", 400);
             const user = await this.relay.actor(interaction.user.id);
             const as = (await speaker(this.chats, user, chat)) ?? speakable(user, chat)[0];
-            if (!as) throw new HttpException("you can't speak in this chat.", 403);
+            if (!as && !canTalkOoc(user, chat)) throw new HttpException("you can't speak in this chat.", 403);
             const words = oocText(text) ?? text;
-            await this.chats.send(user, chat.id, { asRunnerId: as.id, body: await this.relay.fromDiscord(chat, words.trim()), imageIds: [], stickerIds: [], ooc: true });
+            await this.chats.send(user, chat.id, { asRunnerId: as?.id ?? null, body: await this.relay.fromDiscord(chat, words.trim()), imageIds: [], stickerIds: [], ooc: true });
             await interaction.editReply(lineMessage(voice.chat('sent, out of character.')));
         } catch (err) {
             await interaction.editReply(lineMessage(explain(err, this.logger)));

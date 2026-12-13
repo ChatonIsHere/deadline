@@ -365,7 +365,7 @@ export function useChatToasts() {
         if (summary?.watching) return;
         // Titled from your side when the chat's loaded (the event's is from the sender's)
         toast(summary ? chatHeading(summary) : event.title, {
-            description: `${m.runner.handle}: ${decodeText(m.body, (id) => chats?.flatMap((c) => c.members).find((r) => r.id === id)?.handle).trim() || (m.stickers.length ? `🏷️ ${m.stickers[0].name}` : '📷 picture')}`.slice(0, 160),
+            description: `${m.player ? `${m.player.name} (OOC)` : m.runner.handle}: ${decodeText(m.body, (id) => chats?.flatMap((c) => c.members).find((r) => r.id === id)?.handle).trim() || (m.stickers.length ? `🏷️ ${m.stickers[0].name}` : '📷 picture')}`.slice(0, 160),
             action: { label: 'Open', onClick: () => navigate(chatPath(summary ?? event.chatId)) },
         });
     });

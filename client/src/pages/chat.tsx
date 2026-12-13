@@ -219,7 +219,7 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
                         const m = row.message;
                         const above = shown[i - 1];
                         const prev = above?.kind === 'message' ? above.message : undefined;
-                        const grouped = !!prev && prev.runner.id === m.runner.id && prev.ooc === m.ooc && m.createdAt - prev.createdAt < GROUP_MS;
+                        const grouped = !!prev && prev.runner.id === m.runner.id && prev.ooc === m.ooc && (!m.ooc || prev.sentBy === m.sentBy) && m.createdAt - prev.createdAt < GROUP_MS;
                         const newDay = !prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString();
                         return (
                             <li key={m.id}>
@@ -232,9 +232,8 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
                 <Queued messages={queued} chat={chat} />
             </div>
             <TypingLine chatId={chat.id} lastRunner={messages.at(-1)?.runner.id} count={messages.length} />
-            {chat.overseen ? (
-                <Say className="border-t-2 border-primary/40 py-3">admin view: the players' own chat. you can read it and delete messages; they can't see you here.</Say>
-            ) : chat.readOnly ? (
+            {chat.overseen && <Say className="border-t-2 border-primary/40 py-3">admin view: the players' own chat. they can't see you here{chat.readOnly ? '.' : ' until you write, as yourself.'}</Say>}
+            {chat.overseen && chat.readOnly ? null : chat.readOnly ? (
                 <Say className="border-t-2 border-primary/40 py-3">
                     {chat.kind === 'system'
                         ? "DEADLINE doesn't take replies."
@@ -244,7 +243,8 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
                             ? 'nobody else here can answer.'
                             : 'read-only: none of your characters can speak here.'}
                 </Say>
-            ) : chat.speakable.length ? (
+            ) : chat.speakable.length || me.isAdmin ? (
+                // Admins can talk in any chat, as themselves when there's nobody in it for them to play
                 <Composer
                     chat={chat}
                     box={composer}
@@ -369,7 +369,7 @@ function ChatHeader({ chat, back }: { chat: ChatSummary; back: string }) {
     const notify = useNotifyToggle(chat);
     const close = useCloseToggle(chat, back);
     const canNotify = !chat.archived && !chat.overseen;
-    const canClose = (chat.kind === 'direct' || chat.kind === 'group' || chat.kind === 'system') && !chat.overseen;
+    const canClose = (chat.kind === 'direct' || chat.kind === 'group' || chat.kind === 'system' || chat.visiting) && !chat.overseen;
     return (
         <div className="flex shrink-0 items-center gap-3 border-b-2 border-primary/40 pb-3">
             <Link to={back} className="-m-2 grid size-9 shrink-0 place-items-center text-muted-foreground hover:text-foreground xl:hidden" aria-label="All messages">
@@ -458,7 +458,7 @@ function useCloseToggle(chat: ChatSummary, back: string) {
         try {
             await api(`/api/chats/${chat.id}/closed`, 'PUT', { on: !chat.closed });
             await queryClient.invalidateQueries({ queryKey: ['chats'] });
-            toast.success(chat.closed ? 'chat reopened.' : "chat closed. it's back when someone says something.");
+            toast.success(chat.visiting ? "you've left. it's still in All chats." : chat.closed ? 'chat reopened.' : "chat closed. it's back when someone says something.");
             if (!chat.closed) void navigate(back);
         } catch (err) {
             toast.error((err as Error).message);
@@ -722,7 +722,7 @@ const Message = memo(function Message({
                         {m.system ? (
                             <span className="font-display font-semibold text-primary">{m.runner.handle}</span>
                         ) : m.player ? (
-                            <span className={cn('font-display font-semibold not-italic', mine ? 'text-primary' : 'text-accent')} title={`${m.player.name}, out of character (playing ${m.runner.handle})`}>
+                            <span className={cn('font-display font-semibold not-italic', mine ? 'text-primary' : 'text-accent')} title={`${m.player.name}, out of character${m.runner.slug ? ` (playing ${m.runner.handle})` : ''}`}>
                                 {m.player.name}
                             </span>
                         ) : (
@@ -939,7 +939,8 @@ const MAX_LINES = 6;
 
 /**
  * Where you type. Enter sends, Shift+Enter is a new line; on a touch screen's keyboard Enter is a new line and the button sends. With more than one character you
- * can speak as here, the one speaking is picked in the chat's header (and remembered for this chat).
+ * can speak as here, the one speaking is picked in the chat's header (and remembered for this chat). An
+ * admin with none to speak as talks as themselves, always out of character: no files or money.
  */
 function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject<HTMLTextAreaElement | null>; onEditLast: () => boolean }) {
     const me = useUser();
@@ -958,7 +959,8 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
         }
     }, [draftKey, body]);
     // The next message only: the player talking, out of character. "((like this))" or "/ooc like this" does it too.
-    const [ooc, setOoc] = useState(false);
+    const [oocNext, setOoc] = useState(false);
+    const ooc = oocNext || !speaking;
     const typedOoc = oocText(body);
     const [images, setImages] = useState<{ id: string; preview: string }[]>([]);
     const [sticker, setSticker] = useState<ChatSticker | null>(null);
@@ -1042,12 +1044,12 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
     /** Shows at once and goes in the background, or when the link is back (lib/outbox.ts). */
     const send = () => {
         const text = body.trim();
-        if (((typedOoc ?? text) === '' && !images.length && !sticker && !cards.length && !files.length && !gif) || uploading || !speaking) return;
+        if (((typedOoc ?? text) === '' && !images.length && !sticker && !cards.length && !files.length && !gif) || uploading) return;
         sendMessage(queryClient, {
             userId: me.id,
             chatId: chat.id,
             payload: {
-                asRunnerId: speaking,
+                asRunnerId: speaking || null,
                 body: encodeText(typedOoc ?? text, chat.members, expressions?.emojis),
                 ooc: ooc || typedOoc !== null,
                 imageIds: images.map((i) => i.id),
@@ -1080,7 +1082,7 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
     const canCard = cards.length < MAX_CHAT_CARDS;
     const canFile = !!speaking && files.length < MAX_CHAT_FILES;
     // Money can be asked for of the other character in a direct chat, or of the crew in its chat
-    const canAsk = chat.kind === 'direct' || chat.kind === 'crew';
+    const canAsk = !!speaking && (chat.kind === 'direct' || chat.kind === 'crew');
     const onEmoji = (e: ChatEmoji) => insert(`${body && !/\s$/.test(body.slice(0, caret)) ? ' ' : ''}:${e.name}: `);
     const onSticker = (s: ChatSticker) => {
         setSticker(s);
@@ -1205,9 +1207,9 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                                     actions={[
                                         { label: 'Pictures', icon: ImagePlus, disabled: !canAttach, run: () => file.current?.click() },
                                         { label: 'Attach record', icon: Link2, disabled: !canCard, run: () => setPicking(true) },
-                                        { label: 'Send a file', icon: Paperclip, disabled: !canFile, run: () => setFiling(true) },
-                                        ...(chat.kind === 'direct' ? [{ label: 'Send eb', icon: Banknote, disabled: !speaking, run: () => setPaying(true) }] : []),
-                                        ...(canAsk ? [{ label: 'Ask for eb', icon: HandCoins, disabled: !speaking || ooc, run: () => setAsking(true) }] : []),
+                                        ...(speaking ? [{ label: 'Send a file', icon: Paperclip, disabled: !canFile, run: () => setFiling(true) }] : []),
+                                        ...(chat.kind === 'direct' && speaking ? [{ label: 'Send eb', icon: Banknote, run: () => setPaying(true) }] : []),
+                                        ...(canAsk ? [{ label: 'Ask for eb', icon: HandCoins, disabled: ooc, run: () => setAsking(true) }] : []),
                                         ...(hasExpressions ? [{ label: 'Emoji and stickers', icon: Smile, run: () => setExpressing(true), keepFocus: true }] : []),
                                         ...(gifsOn ? [{ label: 'GIFs', icon: Film, run: () => setGifPicking(true) }] : []),
                                     ]}
@@ -1223,16 +1225,18 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                         <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Attach record" title="Attach record: a gig, runner, fixer or news story" disabled={!canCard} onClick={() => setPicking(true)}>
                             <Link2 className="size-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Send a file" title="Send a file: a copy, or a link to it" disabled={!canFile} onClick={() => setFiling(true)}>
-                            <Paperclip className="size-4" />
-                        </Button>
-                        {chat.kind === 'direct' && (
-                            <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Send eb" title="Send eb" disabled={!speaking} onClick={() => setPaying(true)}>
+                        {speaking && (
+                            <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Send a file" title="Send a file: a copy, or a link to it" disabled={!canFile} onClick={() => setFiling(true)}>
+                                <Paperclip className="size-4" />
+                            </Button>
+                        )}
+                        {chat.kind === 'direct' && speaking && (
+                            <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Send eb" title="Send eb" onClick={() => setPaying(true)}>
                                 <Banknote className="size-4" />
                             </Button>
                         )}
                         {canAsk && (
-                            <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Ask for eb" title="Ask for eb" disabled={!speaking || ooc} onClick={() => setAsking(true)}>
+                            <Button variant="ghost" size="icon" className="mb-0.5 shrink-0" aria-label="Ask for eb" title="Ask for eb" disabled={ooc} onClick={() => setAsking(true)}>
                                 <HandCoins className="size-4" />
                             </Button>
                         )}
@@ -1251,7 +1255,7 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                     onChange={(e) => {
                         setBody(e.target.value);
                         setCaret(e.target.selectionStart);
-                        if (Date.now() - lastTyping.current > TYPING_SEND_MS && e.target.value) {
+                        if (speaking && Date.now() - lastTyping.current > TYPING_SEND_MS && e.target.value) {
                             lastTyping.current = Date.now();
                             sendTyping(chat.id, speaking);
                         }
@@ -1267,19 +1271,21 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                         (ooc || typedOoc !== null) && 'border-dashed border-accent italic focus:border-accent',
                     )}
                 />
-                <Button
-                    variant={ooc ? 'default' : 'ghost'}
-                    size="sm"
-                    className={cn('mb-0.5 h-8 shrink-0 px-2', !ooc && 'text-muted-foreground')}
-                    aria-pressed={ooc}
-                    title={ooc ? 'Back in character' : 'Send the next message out of character (or type ((like this)))'}
-                    onClick={() => {
-                        setOoc((on) => !on);
-                        box.current?.focus();
-                    }}
-                >
-                    OOC
-                </Button>
+                {speaking && (
+                    <Button
+                        variant={ooc ? 'default' : 'ghost'}
+                        size="sm"
+                        className={cn('mb-0.5 h-8 shrink-0 px-2', !ooc && 'text-muted-foreground')}
+                        aria-pressed={ooc}
+                        title={ooc ? 'Back in character' : 'Send the next message out of character (or type ((like this)))'}
+                        onClick={() => {
+                            setOoc((on) => !on);
+                            box.current?.focus();
+                        }}
+                    >
+                        OOC
+                    </Button>
+                )}
                 <Button size="icon" className="mb-0.5 shrink-0" aria-label="Send" title="Send (Enter)" disabled={uploading > 0 || (!body.trim() && !images.length && !sticker && !cards.length && !files.length && !gif)} onClick={send}>
                     <SendHorizontal className="size-4" />
                 </Button>

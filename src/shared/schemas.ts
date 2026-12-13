@@ -2021,7 +2021,8 @@ export const cardPath = (c: ChatCardRef) => (c.kind === 'news' ? `/news/${c.id}`
 
 export const chatMessageInput = z
     .object({
-        asRunnerId: id,
+        /** Null: an admin as themselves, out of character. No files or money. */
+        asRunnerId: id.nullable(),
         body: z.string().trim().max(MAX_MESSAGE).default(''),
         imageIds: z.array(id).max(MAX_CHAT_IMAGES).default([]),
         /** One of the server's stickers (ChatExpressions) */
@@ -2039,7 +2040,8 @@ export const chatMessageInput = z
         gifId: z.string().regex(/^\w{1,40}$/).nullable().optional(),
     })
     .refine((m) => m.body || m.imageIds.length || m.stickerIds.length || m.cards.length || m.files.length || m.transfer || m.request || m.gifId, 'Say something.')
-    .refine((m) => !(m.transfer && m.request), 'Send money or ask for it, not both.');
+    .refine((m) => !(m.transfer && m.request), 'Send money or ask for it, not both.')
+    .refine((m) => m.asRunnerId || m.ooc, 'Pick who is speaking.');
 export type ChatMessageInput = z.infer<typeof chatMessageInput>;
 
 /** A message's words, and on a money message what the money was for. */
@@ -2108,8 +2110,10 @@ export interface ChatSummary {
     notify: boolean;
     /** The chat's Discord thread */
     discordUrl: string | null;
-    /** An admin reading players' own chat from All chats: they can read it and delete messages, nothing else */
+    /** An admin reading players' own chat from All chats: they can read it, delete messages and join in as themselves, OOC */
     overseen: boolean;
+    /** Players' own chat an admin joined by talking OOC in it. It's on their list like any other, and closing it takes them out again. */
+    visiting: boolean;
     /** The viewer closed it. It comes back when someone says something. */
     closed: boolean;
 }
@@ -2117,8 +2121,9 @@ export interface ChatSummary {
 export interface ChatMessageView {
     id: string;
     chatId: string;
+    /** Only a name to show when no character sent it: a `system` message, or an admin talking OOC (`player`) */
     runner: { id: string; slug: string; handle: string; imageId: string | null; isNpc: boolean };
-    /** From DEADLINE itself, not a character: `runner` is only a name to show */
+    /** From DEADLINE itself */
     system: boolean;
     /** Who wrote it: the player, or the admin speaking as an NPC or fixer */
     sentBy: string;

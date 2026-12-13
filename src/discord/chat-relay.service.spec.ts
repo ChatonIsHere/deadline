@@ -14,7 +14,7 @@ import { ChatRelayService, hookName, type Pending, pendingKey, threadName, fileE
 import type { MembersService } from './members.service';
 
 const person = (id: string, roles: Partial<Me> = {}): Me => ({ id, name: id, avatar: null, isOwner: false, isAdmin: false, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false, ...roles });
-const people = [person('a'), person('b'), person('admin', { isAdmin: true })];
+const people = [person('a'), person('b'), person('c'), person('admin', { isAdmin: true })];
 
 const runner = (id: string, ownerId: string | null, handle = id) => ({ id, ownerId, handle, status: 'active' as const, imageId: null, slug: id, fixerSlug: null });
 /** A group chat between these runners, with a thread. */
@@ -38,7 +38,7 @@ describe('ChatRelayService', () => {
     let cache: CacheService;
     let chat: ChatRow | null;
     let voice: string | null;
-    let sent: { user: string; runner: string; body: string; kept?: string }[];
+    let sent: { user: string; runner: string | null; body: string; kept?: string }[];
     let lastOptions: { stickers?: unknown[]; quiet?: boolean } = {};
     let threadPosts: string[];
 
@@ -78,7 +78,7 @@ describe('ChatRelayService', () => {
             attachRelay: () => {},
             byThread: async (id: string) => (chat?.threadId === id ? chat : null),
             voice: async () => voice,
-            send: async (user: Me, _chatId: string, input: { asRunnerId: string; body: string; ooc?: boolean }, opts: { discordMessageId?: string; stickers?: unknown[]; quiet?: boolean } = {}) => {
+            send: async (user: Me, _chatId: string, input: { asRunnerId: string | null; body: string; ooc?: boolean }, opts: { discordMessageId?: string; stickers?: unknown[]; quiet?: boolean } = {}) => {
                 sent.push({ user: user.id, runner: input.asRunnerId, body: input.body, kept: opts.discordMessageId, ...(input.ooc && { ooc: true }) });
                 lastOptions = opts;
                 return { id: 'm1' };
@@ -103,6 +103,14 @@ describe('ChatRelayService', () => {
         assert.deepEqual(sent, [{ user: 'a', runner: 'vex', body: 'brb, dinner', kept: undefined, ooc: true }]);
     });
 
+    it('sends what an admin with no character there types as themselves, OOC', async () => {
+        await receive(typed('admin', 'dice are down, five minutes'));
+        assert.deepEqual(sent, [{ user: 'admin', runner: null, body: 'dice are down, five minutes', kept: undefined, ooc: true }]);
+        chat!.archivedAt = new Date();
+        await receive(typed('admin', 'still here'));
+        assert.equal(sent.length, 1);
+    });
+
     it('ignores the webhook’s own posts, bots and other threads', async () => {
         await receive(typed('a', 'echo', { webhookId: 'hook' }));
         await receive(typed('a', 'bot', { author: { id: 'a', bot: true } }));
@@ -111,7 +119,7 @@ describe('ChatRelayService', () => {
     });
 
     it('turns away someone with no character in the chat', async () => {
-        const message = typed('admin', 'hello?');
+        const message = typed('c', 'hello?');
         await receive(message);
         assert.equal(message.deleted, true);
         assert.deepEqual(sent, []);
@@ -168,7 +176,7 @@ describe('ChatRelayService', () => {
             threaded: async () => [chat],
             lastMirrored: async () => ({ discordMessageId: 'seen', createdAt: at(0) }),
             unmirrored: async () => [],
-            send: async (user: Me, _c: string, input: { asRunnerId: string; body: string }, opts: { sentAt?: Date } = {}) => {
+            send: async (user: Me, _c: string, input: { asRunnerId: string | null; body: string }, opts: { sentAt?: Date } = {}) => {
                 sent.push({ user: user.id, runner: input.asRunnerId, body: input.body });
                 times.push(opts.sentAt);
                 return { id: 'x' };

@@ -20,7 +20,7 @@ import { Context, type ContextOf, On, Once } from 'necord';
 import { CacheService } from '../cache/cache.service';
 import { config } from '../config';
 import { eb } from '../bank/bank.service';
-import { type Actor, cardsOf, type ChatRelay, type ChatRow, ChatsService, gifOf, type MessageRow, moneyOf, noticeOf, senderHandle, speakable, stickersOf, toChatFile } from '../chats/chats.service';
+import { type Actor, canTalkOoc, cardsOf, type ChatRelay, type ChatRow, ChatsService, gifOf, type MessageRow, moneyOf, noticeOf, senderHandle, speakable, stickersOf, toChatFile } from '../chats/chats.service';
 import type { ChatMoneyView, ChatNoticeView } from '../shared/schemas';
 import { LibraryService } from '../library/library.service';
 import { LinkPreviewService } from '../link-preview/link-preview.service';
@@ -362,7 +362,7 @@ export class ChatRelayService implements ChatRelay {
                 threadId: thread.id,
                 // Out of character: the player, under their own name and picture
                 username: hookName(senderHandle(message, this.members)),
-                avatarURL: message.ooc && message.runner ? (this.members.member(message.sentBy).avatar ?? undefined) : message.runner?.imageId ? this.storage.url(thumbFile(message.runner.imageId)) : undefined,
+                avatarURL: message.ooc ? (this.members.member(message.sentBy).avatar ?? undefined) : message.runner?.imageId ? this.storage.url(thumbFile(message.runner.imageId)) : undefined,
                 content: words || undefined,
                 embeds,
                 files: [...files, ...stickers.files],
@@ -452,7 +452,9 @@ export class ChatRelayService implements ChatRelay {
     private async received(chat: ChatRow, message: Message<boolean>, sentAt?: Date) {
         const user = await this.actor(message.author.id);
         const options = speakable(user, chat);
-        if (!options.length) {
+        // An admin with nobody to play here talks as themselves
+        const selfOnly = !options.length && canTalkOoc(user, chat);
+        if (!options.length && !selfOnly) {
             await message.delete().catch(() => undefined);
             await this.notice(message.channel, `<@${user.id}> you can't speak in this chat.`, user.id);
             return;
@@ -475,12 +477,13 @@ export class ChatRelayService implements ChatRelay {
         const body = [await this.fromDiscord(chat, ooc ?? message.content), ...notes].filter(Boolean).join('\n').slice(0, MAX_MESSAGE);
         const stickers: ChatSticker[] = [...(message.stickers?.values() ?? [])].map((s) => ({ id: s.id, name: s.name, format: s.format }));
         if (!body && !imageIds.length && !stickers.length) return;
-        const sending = { body, imageIds, stickers, kept: keep ? message.id : undefined, sentAt, ooc: ooc !== null };
+        const sending = { body, imageIds, stickers, kept: keep ? message.id : undefined, sentAt, ooc: selfOnly || ooc !== null };
 
         const voice = await this.chats.voice(chat.id, user.id);
         const runnerId = options.length === 1 ? options[0].id : options.find((r) => r.id === voice)?.id;
         if (!keep) await message.delete().catch(() => undefined);
 
+        if (selfOnly) return this.sendFrom(user, chat.id, null, sending);
         if (!runnerId) {
             // Held until they pick who's speaking. Messages kept for their files go in as their first character.
             if (keep || sentAt) return this.sendFrom(user, chat.id, options[0].id, sending);
@@ -493,10 +496,10 @@ export class ChatRelayService implements ChatRelay {
     }
 
     /**
-     * Sends from the thread as a character. With `kept`, the player's own message stays as the
+     * Sends from the thread as a character, or for an admin as themselves (null), OOC. With `kept`, the player's own message stays as the
      * Discord copy. Whoever it mentions was pinged by the player's own message, so not again.
      */
-    async sendFrom(user: Actor, chatId: string, runnerId: string, m: { body: string; imageIds: string[]; stickers?: ChatSticker[]; kept?: string; sentAt?: Date; ooc?: boolean }) {
+    async sendFrom(user: Actor, chatId: string, runnerId: string | null, m: { body: string; imageIds: string[]; stickers?: ChatSticker[]; kept?: string; sentAt?: Date; ooc?: boolean }) {
         return this.chats.send(
             user,
             chatId,

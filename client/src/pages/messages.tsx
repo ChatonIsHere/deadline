@@ -130,7 +130,7 @@ export function ChatRow({ chat, active, to = chatPath(chat), closable }: { chat:
             </span>
         </Link>
     );
-    if (!closable || (chat.kind !== 'direct' && chat.kind !== 'group') || chat.overseen) return row;
+    if (!closable || (chat.kind !== 'direct' && chat.kind !== 'group' && !chat.visiting) || chat.overseen) return row;
     return (
         <div className="group relative">
             {row}
@@ -146,7 +146,7 @@ function CloseButton({ chat }: { chat: ChatSummary }) {
         try {
             await api(`/api/chats/${chat.id}/closed`, 'PUT', { on: !chat.closed });
             await queryClient.invalidateQueries({ queryKey: ['chats'] });
-            toast.success(chat.closed ? 'chat reopened.' : "chat closed. it's back when someone says something.");
+            toast.success(chat.visiting ? "you've left. it's still in All chats." : chat.closed ? 'chat reopened.' : "chat closed. it's back when someone says something.");
         } catch (err) {
             toast.error((err as Error).message);
         }
@@ -155,8 +155,8 @@ function CloseButton({ chat }: { chat: ChatSummary }) {
         <button
             type="button"
             onClick={() => void toggle()}
-            title={chat.closed ? 'Reopen' : 'Close chat'}
-            aria-label={chat.closed ? `Reopen ${chat.title}` : `Close ${chat.title}`}
+            title={chat.visiting ? 'Leave chat' : chat.closed ? 'Reopen' : 'Close chat'}
+            aria-label={chat.closed ? `Reopen ${chat.title}` : `${chat.visiting ? 'Leave' : 'Close'} ${chat.title}`}
             className={cn(
                 'absolute top-1 right-1 grid size-6 cursor-pointer place-items-center bg-card text-muted-foreground hover:text-foreground focus-visible:flex',
                 chat.closed ? 'flex' : 'hidden group-focus-within:grid group-hover:grid',

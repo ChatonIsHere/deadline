@@ -195,6 +195,48 @@ describe('ChatsService', () => {
             await assert.rejects(chats.get(ownerAsPlayer, chat.id), /No such chat/);
         });
 
+        it('lets admins talk in any open chat as themselves, OOC, and leave again', async () => {
+            const chat = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b], name: null });
+            const ooc = (user: Me, extra: object = {}) => chats.send(user, chat.id, { asRunnerId: null, body: 'keep it clean', imageIds: [], stickerIds: [], ooc: true, ...extra });
+            // Only admins, only out of character, and nothing a character would have to send
+            await assert.rejects(ooc(a), /can't speak as that character/);
+            await assert.rejects(ooc(c), /No such chat/);
+            await assert.rejects(ooc(ownerAsPlayer), /No such chat/);
+            await assert.rejects(ooc(admin, { ooc: false }), /can't speak as that character/);
+            await assert.rejects(ooc(admin, { asRunnerId: ids.a }), /can't speak as that character/);
+            await assert.rejects(ooc(admin, { files: [{ file: { type: 'memo', name: 'x', fields: {}, imageId: null } }] }), /Files come from a character/);
+
+            events = [];
+            const sent = await ooc(admin);
+            assert.deepEqual([sent.system, sent.ooc, sent.player, sent.sentBy], [false, true, { name: 'admin', avatar: null }, 'admin']);
+            assert.deepEqual(events[0].to.sort(), ['a', 'admin', 'b']);
+            assert.equal((await chats.get(a, chat.id)).last?.handle, 'admin (OOC)');
+            // On their list now, so they hear the answer
+            await say(b, chat.id, 'b', 'sorry');
+            const [listed] = await chats.list(admin);
+            assert.deepEqual([listed.id, listed.overseen, listed.visiting, listed.unread, listed.speakable], [chat.id, false, true, 1, []]);
+            // Not as the owner in player view, nor for other players
+            const mine = await chats.get(a, chat.id);
+            assert.equal(mine.visiting, false);
+
+            await chats.setClosed(admin, chat.id, true);
+            assert.deepEqual(await chats.list(admin), []);
+            assert.equal((await chats.get(admin, chat.id)).overseen, true);
+            await settle();
+            events = [];
+            await say(a, chat.id, 'a', 'anyway');
+            assert.deepEqual(events[0].to.sort(), ['a', 'b']);
+            // What they said is still theirs to put right
+            assert.equal((await chats.edit(admin, chat.id, sent.id, 'keep it cleaner')).body, 'keep it cleaner');
+            assert.equal(await prisma.storedFile.count(), 0);
+        });
+
+        it("doesn't let admins into a chat that's read-only, or DEADLINE's", async () => {
+            await chats.system('a', 'rent is due');
+            const notices = (await prisma.chat.findUniqueOrThrow({ where: { userId: 'a' } })).id;
+            await assert.rejects(chats.send(admin, notices, { asRunnerId: null, body: 'hi', imageIds: [], stickerIds: [], ooc: true }), /read-only/);
+        });
+
         it('lets admins speak as NPC fixers, and sees those chats as the GMs', async () => {
             const chat = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.npc], name: null });
             const asAdmin = await chats.get(admin, chat.id);
@@ -481,7 +523,7 @@ describe('ChatsService', () => {
             const seen = await chats.get(admin, direct.id);
             assert.equal(seen.overseen, true);
             assert.deepEqual(seen.speakable, []);
-            await assert.rejects(say(admin, direct.id, 'Mr Hands'), /No such chat/);
+            await assert.rejects(say(admin, direct.id, 'Mr Hands'), /can't speak as that character/);
         });
     });
 });

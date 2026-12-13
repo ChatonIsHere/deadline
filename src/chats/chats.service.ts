@@ -74,7 +74,7 @@ export const DEADLINE_USER = 'deadline';
 /** Who a message is from, by name: the character, "(OOC)" when it's their player talking. */
 /** Who a message is from, as words: the character, or for an OOC message the player (with `players`; the character without), marked (OOC). */
 export const senderHandle = (m: { runner: Pick<Runner, 'handle'> | null; ooc?: boolean; sentBy?: string }, players?: Pick<MembersService, 'member'>) =>
-    m.ooc && m.runner && m.sentBy && players ? `${players.member(m.sentBy).name} (OOC)` : `${m.runner?.handle ?? DEADLINE_SENDER.handle}${m.ooc ? ' (OOC)' : ''}`;
+    m.ooc && m.sentBy && players ? `${players.member(m.sentBy).name} (OOC)` : `${m.runner?.handle ?? DEADLINE_SENDER.handle}${m.ooc ? ' (OOC)' : ''}`;
 
 /**
  * What the Discord side does when a chat changes. ChatRelayService registers itself here, so
@@ -126,16 +126,23 @@ export function speakable(user: Actor, chat: ChatRow): Runner[] {
         .filter((r) => r.status === 'active' && (r.ownerId === user.id || (user.isAdmin && (isNpc(r) || (chat.kind === 'gig' && r.id === chat.gig?.fixerRunnerId)))));
 }
 
+/** Admins can talk in any open chat as themselves, out of character, with none of the characters in it theirs to play. */
+export const canTalkOoc = (user: Actor, chat: ChatRow): boolean => user.isAdmin && !isReadOnly(chat);
+
 /** Whether a chat has an NPC in it, which makes it one the GMs share. */
 const hasNpc = (chat: ChatRow) => chat.members.some((m) => isNpc(m.runner));
 
 /** Their own DEADLINE chat: it has no characters in it, only the player it's for. */
 const isOwnNotices = (user: Actor, chat: ChatRow) => chat.kind === 'system' && chat.userId === user.id;
 
-/** Players see chats their characters are in (even retired ones, read-only), and their DEADLINE chat. Admins also see every gig chat and every chat with an NPC. */
+/** An admin in players' own chat only because they've talked in it, out of character. */
+const isVisiting = (user: Actor, chat: ChatRow): boolean =>
+    user.isAdmin && chat.kind !== 'gig' && !hasNpc(chat) && !chat.members.some((m) => m.runner.ownerId === user.id) && chat.staff.some((s) => s.userId === user.id);
+
+/** Players see chats their characters are in (even retired ones, read-only), and their DEADLINE chat. Admins also see every gig chat, every chat with an NPC, and those they've talked in. */
 export function canSee(user: Actor, chat: ChatRow): boolean {
     if (isOwnNotices(user, chat) || chat.members.some((m) => m.runner.ownerId === user.id)) return true;
-    return user.isAdmin && (chat.kind === 'gig' || hasNpc(chat));
+    return user.isAdmin && (chat.kind === 'gig' || hasNpc(chat) || isVisiting(user, chat));
 }
 
 /** What admins can read from All chats: every chat. Everyone else, what they can see. */
@@ -145,7 +152,7 @@ export const canRead = (user: Actor, chat: ChatRow) => user.isAdmin || canSee(us
 function visibleWhere(user: Actor): Prisma.ChatWhereInput {
     const own: Prisma.ChatWhereInput = { OR: [{ members: { some: { runner: { ownerId: user.id } } } }, { userId: user.id }] };
     if (!user.isAdmin) return own;
-    return { OR: [own, { kind: 'gig' }, { members: { some: { runner: { ownerId: null } } } }] };
+    return { OR: [own, { kind: 'gig' }, { members: { some: { runner: { ownerId: null } } } }, { staff: { some: { userId: user.id } } }] };
 }
 
 /** The same card twice is once. */
@@ -168,7 +175,7 @@ export const toMessageView = (m: MessageRow, players?: Pick<MembersService, 'mem
     id: m.id,
     chatId: m.chatId,
     runner: m.runner ? { id: m.runner.id, slug: m.runner.slug, handle: m.runner.handle, imageId: m.runner.imageId, isNpc: isNpc(m.runner) } : DEADLINE_SENDER,
-    system: !m.runner,
+    system: !m.runner && !m.ooc,
     sentBy: m.sentBy,
     body: m.deletedAt ? '' : m.body,
     imageIds: m.deletedAt ? [] : m.images.map((i) => i.imageId),
@@ -187,7 +194,7 @@ export const toMessageView = (m: MessageRow, players?: Pick<MembersService, 'mem
     editedAt: m.editedAt?.getTime() ?? null,
     deleted: !!m.deletedAt,
     ooc: m.ooc,
-    player: m.ooc && m.runner && players ? (({ name, avatar }) => ({ name, avatar }))(players.member(m.sentBy)) : null,
+    player: m.ooc && players ? (({ name, avatar }) => ({ name, avatar }))(players.member(m.sentBy)) : null,
     gif: m.deletedAt ? null : gifOf(m.gif),
 });
 
@@ -364,6 +371,12 @@ export class ChatsService {
     /** Closes a direct or group chat for this person: off their list until someone says something, or they reopen it. */
     async setClosed(user: Actor, id: string, closed: boolean) {
         const chat = await this.visible(user, id);
+        // Joined only by talking: closing it is leaving, and it's back to reading it from All chats
+        if (closed && isVisiting(user, chat)) {
+            await this.prisma.$transaction([this.prisma.chatStaff.deleteMany({ where: { chatId: id, userId: user.id } }), this.prisma.chatNotify.deleteMany({ where: { chatId: id, userId: user.id } })]);
+            this.changed(await this.row(id), chat);
+            return;
+        }
         if (!CLOSABLE.includes(chat.kind)) throw new BadRequestException(`A ${chat.kind} chat can't be closed.`);
         if (closed) await this.prisma.chatHidden.createMany({ data: [{ chatId: id, userId: user.id }], skipDuplicates: true });
         else await this.prisma.chatHidden.deleteMany({ where: { chatId: id, userId: user.id } });
@@ -438,7 +451,8 @@ export class ChatsService {
     // Messages
 
     /**
-     * Sends as a character the actor can speak as. From Discord, the message's pictures are
+     * Sends as a character the actor can speak as, or for an admin as themselves (no asRunnerId),
+     * out of character: that works in any open chat and puts it on their list. From Discord, the message's pictures are
      * already stored; `discordMessageId` is a player's own message kept as the Discord copy
      * (it had files), so it isn't posted again.
      */
@@ -448,7 +462,7 @@ export class ChatsService {
         input: SendInput,
         { discordMessageId, sentAt, stickers = [], quiet = false }: { discordMessageId?: string; sentAt?: Date; stickers?: ChatSticker[]; quiet?: boolean } = {},
     ): Promise<ChatMessageView> {
-        const chat = await this.visible(user, chatId);
+        const chat = await this.readable(user, chatId);
         const cards = dedupeCards(input.cards ?? []);
         const transfer = input.transfer ?? null;
         const money = input.money ?? null;
@@ -458,8 +472,12 @@ export class ChatsService {
         if (!input.body && !input.imageIds.length && !stickers.length && !cards.length && !picked.length && !transfer && !money && !notice && !request && !input.gifId) throw new BadRequestException('Say something.');
         if (input.ooc && (transfer || money || request)) throw new BadRequestException("Money can't go in an OOC message.");
         if (transfer && request) throw new BadRequestException('Send money or ask for it, not both.');
-        const as = speakable(user, chat).find((r) => r.id === input.asRunnerId);
-        if (!as) throw new ForbiddenException(isReadOnly(chat) ? 'This chat is read-only.' : "You can't speak as that character here.");
+        const as = speakable(user, chat).find((r) => r.id === input.asRunnerId) ?? null;
+        if (!as) {
+            if (isReadOnly(chat)) throw new ForbiddenException('This chat is read-only.');
+            if (input.asRunnerId || !input.ooc || !canTalkOoc(user, chat)) throw new ForbiddenException("You can't speak as that character here.");
+            if (picked.length) throw new BadRequestException("Files come from a character. They can't go in an OOC message of your own.");
+        }
         const imageIds = [...new Set(input.imageIds)];
         if (imageIds.length) {
             const images = await this.prisma.image.findMany({ where: { id: { in: imageIds } }, select: { id: true, createdBy: true } });
@@ -479,7 +497,7 @@ export class ChatsService {
         // a runner who banks pays from one of their accounts; one who doesn't just says they sent it.
         let to: Runner | undefined;
         let from: { id: string; name: string } | null = null;
-        if (transfer) {
+        if (transfer && as) {
             if (!this.bank) throw new BadRequestException("Money can't be sent right now.");
             if (chat.kind !== 'direct') throw new BadRequestException('Money can only be sent in a direct chat.');
             to = chat.members.find((m) => m.runnerId !== as.id)?.runner;
@@ -488,7 +506,7 @@ export class ChatsService {
         }
         // Asking: of the other character in a direct chat, or of the crew in its chat
         let askOf: { toRunnerId: string } | { crewId: string } | null = null;
-        if (request) {
+        if (request && as) {
             if (chat.kind === 'direct') {
                 const other = chat.members.find((m) => m.runnerId !== as.id)?.runner;
                 if (!other || other.status !== 'active') throw new BadRequestException('There is nobody here to ask.');
@@ -497,13 +515,15 @@ export class ChatsService {
             else throw new BadRequestException('Money can only be asked for in a direct chat or a crew chat.');
         }
 
+        // Speaking for the GMs or as themselves, with no character of their own doing it
+        const joins = as ? as.ownerId !== user.id : !chat.members.some((m) => m.runner.ownerId === user.id);
         const now = new Date();
         let banked: { id: string; name: string } | null = null;
         const message = await this.prisma.$transaction(async (tx) => {
             const m = await tx.chatMessage.create({
                 data: {
                     chatId,
-                    runnerId: as.id,
+                    runnerId: as?.id,
                     sentBy: user.id,
                     body: input.body,
                     stickers: stickers.slice(0, 3) as unknown as Prisma.InputJsonValue,
@@ -519,9 +539,9 @@ export class ChatsService {
                 },
             });
             const copies = files.filter((f) => !f.link);
-            if (copies.length) await this.deliver(tx, user, chat, as, copies);
-            if (request && askOf) await tx.moneyRequest.create({ data: { chatMessageId: m.id, fromRunnerId: as.id, amount: request.amount, note: request.note, ...askOf } });
-            if (transfer && to && this.bank) {
+            if (copies.length && as) await this.deliver(tx, user, chat, as, copies);
+            if (request && askOf && as) await tx.moneyRequest.create({ data: { chatMessageId: m.id, fromRunnerId: as.id, amount: request.amount, note: request.note, ...askOf } });
+            if (transfer && to && as && this.bank) {
                 const t = await tx.bankTransfer.create({ data: { fromRunnerId: as.id, toRunnerId: to.id, amount: transfer.amount, note: transfer.note, fromAccountId: from?.id, chatMessageId: m.id, byUserId: user.id } });
                 const who = { runnerId: as.id, byName: atHandle(as), byUserId: user.id, transferId: t.id };
                 if (from) await this.bank.debit(tx, from.id, transfer.amount, { kind: 'transferOut', note: `To ${to.handle}: ${transfer.note}`, ...who });
@@ -535,12 +555,12 @@ export class ChatsService {
             await tx.chatRead.upsert({ where: { chatId_userId: { chatId, userId: user.id } }, create: { chatId, userId: user.id, lastReadAt: now }, update: { lastReadAt: now } });
             // Anyone who closed the chat sees it again
             await tx.chatHidden.deleteMany({ where: { chatId } });
-            if (as.ownerId !== user.id) await this.addStaff(chatId, user.id, tx);
+            if (joins) await this.addStaff(chatId, user.id, tx);
             return tx.chatMessage.findUniqueOrThrow({ where: { id: m.id }, include: MESSAGE_INCLUDE });
         });
         const pictures = [...imageIds, ...files.flatMap((f) => f.imageId ?? [])];
         if (pictures.length) await this.library.refreshUsage(pictures);
-        if (transfer && to && this.bank) {
+        if (transfer && to && as && this.bank) {
             const bank = this.bank;
             this.background('tell bank pages', async () => {
                 const accounts = [from?.id, (banked as { id: string } | null)?.id].filter((a): a is string => !!a);
@@ -552,7 +572,7 @@ export class ChatsService {
         }
 
         const view = toMessageView(message, this.members);
-        const latest = as.ownerId !== user.id && !chat.staff.some((s) => s.userId === user.id) ? await this.row(chatId) : chat;
+        const latest = joins && !chat.staff.some((s) => s.userId === user.id) ? await this.row(chatId) : chat;
         const title = this.title(latest, user);
         this.live.toUsers(await this.audience(latest), 'chat', { chatId, message: view, title } satisfies ChatEvent);
         this.background(`post message ${message.id}`, () => this.relayed(latest)?.posted(latest, message, quiet));
@@ -711,7 +731,8 @@ export class ChatsService {
 
     /** Your own message, while the chat is open. On a money message, what it was for can change too; how much can't. */
     async edit(user: Actor, chatId: string, messageId: string, body: string, note?: string): Promise<ChatMessageView> {
-        const chat = await this.visible(user, chatId);
+        // Readable: an admin who left players' chat can still put right what they said in it
+        const chat = await this.readable(user, chatId);
         const message = await this.message(chatId, messageId);
         if (message.sentBy !== user.id) throw new ForbiddenException('Only your own messages.');
         if (message.deletedAt) throw new BadRequestException('That message was deleted.');
@@ -918,12 +939,10 @@ export class ChatsService {
     async audience(chat: ChatRow): Promise<string[]> {
         const ids = new Set<string>(chat.userId ? [chat.userId] : []);
         for (const m of chat.members) if (m.runner.ownerId) ids.add(m.runner.ownerId);
-        for (const s of chat.staff) ids.add(s.userId);
-        if (chat.kind === 'gig' || hasNpc(chat)) {
-            for (const a of this.members.admins()) {
-                if (ids.has(a)) continue;
-                if ((await this.members.me(a))?.isAdmin) ids.add(a);
-            }
+        // Those who've spoken in it only while they're still an admin
+        for (const a of [...chat.staff.map((s) => s.userId), ...(chat.kind === 'gig' || hasNpc(chat) ? this.members.admins() : [])]) {
+            if (ids.has(a)) continue;
+            if ((await this.members.me(a))?.isAdmin) ids.add(a);
         }
         return [...ids];
     }
@@ -1073,7 +1092,7 @@ export class ChatsService {
             this.prisma.$queryRaw<
                 { chat_id: string; handle: string; ooc_by: string | null; gif: boolean; body: string; stickers: Prisma.JsonValue; cards: Prisma.JsonValue; money: Prisma.JsonValue | null; notice: Prisma.JsonValue | null; deleted_at: Date | null; created_at: Date; images: number; files: { name: string; type: string }[] | null; amount: number | null; note: string | null }[]
             >`
-                SELECT m.chat_id, COALESCE(r.handle, ${DEADLINE_SENDER.handle}) || CASE WHEN m.ooc THEN ' (OOC)' ELSE '' END AS handle, CASE WHEN m.ooc AND m.runner_id IS NOT NULL THEN m.sent_by END AS ooc_by, m.gif IS NOT NULL AS gif, m.body, m.stickers, m.cards, m.money, m.notice, m.deleted_at, m.created_at, t.amount, t.note,
+                SELECT m.chat_id, COALESCE(r.handle, ${DEADLINE_SENDER.handle}) || CASE WHEN m.ooc THEN ' (OOC)' ELSE '' END AS handle, CASE WHEN m.ooc THEN m.sent_by END AS ooc_by, m.gif IS NOT NULL AS gif, m.body, m.stickers, m.cards, m.money, m.notice, m.deleted_at, m.created_at, t.amount, t.note,
                     (SELECT count(*)::int FROM chat_message_images i WHERE i.message_id = m.id) AS images,
                     (SELECT json_agg(json_build_object('name', f.name, 'type', f.type) ORDER BY f.position) FROM chat_message_files f WHERE f.message_id = m.id) AS files
                 FROM unnest(${ids}::uuid[]) AS c(id)
@@ -1127,6 +1146,7 @@ export class ChatsService {
                 notify: notifying.has(chat.id),
                 discordUrl: chat.threadId && guildId ? `https://discord.com/channels/${guildId}/${chat.threadId}` : null,
                 overseen: !canSee(user, chat),
+                visiting: isVisiting(user, chat),
                 closed: closed.has(chat.id),
             };
         });
