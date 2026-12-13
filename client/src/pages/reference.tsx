@@ -1,5 +1,5 @@
 import { type CSSProperties, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useParams } from 'react-router';
 import { ChevronDown, Search } from 'lucide-react';
 import { DropdownMenu as M } from 'radix-ui';
 import { useQuinnOn } from '@/lib/api';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { optionClass, panelClass } from '@/components/ui/select';
 import { headingClass } from '@/components/ui/card';
+import { useUrlText } from '@/lib/url-search';
 import { cn, searchable } from '@/lib/utils';
 import { referenceUrl } from '@/reference';
 import { useReferencePages } from '@/reference/addons';
@@ -90,26 +91,10 @@ const matchingSections = (page: RefPage, q: Query) =>
         return blocks ? [{ s, blocks }] : [];
     });
 
-/**
- * A search kept in the URL's ?q, so Back comes back to it. The box answers every key; the results
- * and the URL follow the deferred text, and a change from elsewhere (the palette, Back) comes in.
- */
-function useUrlSearch() {
-    const [params, setParams] = useSearchParams();
-    const inUrl = params.get('q') ?? '';
-    const [text, setText] = useState(inUrl);
+/** The search box's text (kept in the URL's ?q, so Back comes back to it), and the words the results follow a moment behind. */
+function useSearch() {
+    const [text, setText] = useUrlText();
     const deferred = useDeferredValue(text);
-    const written = useRef(inUrl);
-    useEffect(() => {
-        if (inUrl === written.current) return;
-        written.current = inUrl;
-        setText(inUrl);
-    }, [inUrl]);
-    useEffect(() => {
-        if (deferred === written.current) return;
-        written.current = deferred;
-        setParams(deferred.trim() ? { q: deferred } : {}, { replace: true });
-    }, [deferred, setParams]);
     const query = useMemo(() => toQuery(deferred), [deferred]);
     return { text, setText, deferred, query };
 }
@@ -288,7 +273,7 @@ const MAX_RESULTS = 25;
 /** /reference: search every page as you type; with nothing typed, the pages there are. */
 export function ReferenceIndexPage() {
     const quinnOn = useQuinnOn();
-    const { text, setText, deferred, query } = useUrlSearch();
+    const { text, setText, deferred, query } = useSearch();
     const touch = useTouch();
     const { pages } = useReferencePages();
     const results = useMemo(() => (query.length ? pages.flatMap((page) => matchingSections(page, query).map((m) => ({ page, ...m }))) : []), [query, pages]);
@@ -448,7 +433,7 @@ const plain = (t: RefText) => bareTitle(t).replace(/[`*]/g, '');
 
 function RefPageView({ page }: { page: RefPage }) {
     // A search from the contents page carries on here
-    const { text, setText, query } = useUrlSearch();
+    const { text, setText, query } = useSearch();
     const shown = useMemo(() => matchingSections(page, query), [page, query]);
     const outline: Outline = useMemo(() => shown.map(({ s, blocks }) => ({ id: s.id, title: plain(s.title), subs: blocks.flatMap((b) => ('h3' in b ? [{ id: subId(s.id, b.h3), title: plain(b.h3) }] : [])) })), [shown]);
     const at = useReading(outline);

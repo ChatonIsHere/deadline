@@ -1,5 +1,5 @@
 import { type CSSProperties, useDeferredValue, useMemo } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Pin, Search, X } from 'lucide-react';
 import { DropdownMenu as M } from 'radix-ui';
 import { ALL_ENTRIES, BOOKS, type BookId, CHECK_WITH_GM, checkWithGm, COMPENDIUM_GROUPS, type Column, compendiumUrl, costOf, type Entry, inPlay, KIND_BY_ID, KINDS, type Kind, type KindInfo, type MartialArt, type Npc, priceLines, priceText, shown, sourceText } from '@shared/compendium';
@@ -14,6 +14,7 @@ import { headingClass, overlineClass } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { optionClass, panelClass, Select } from '@/components/ui/select';
 import { useQuinnOn } from '@/lib/api';
+import { useUrlFilters, useUrlText } from '@/lib/url-search';
 import { cn, searchable } from '@/lib/utils';
 import { COMPENDIUM_ART } from '@/reference/compendium-art';
 import { useTouch } from '@/lib/media';
@@ -40,24 +41,11 @@ const matches = (e: Entry, q: string[]) => q.every((w) => searchText(e).includes
 const KEEP_SCROLL = { keepScroll: true };
 
 
-/** The URL's filters: ?q= words, ?cat= category, ?book= one book, ?all=1 every book, ?sort=label, ?desc=1 */
+/** The URL's filters, the words aside (useUrlText): ?cat= category, ?book= one book, ?all=1 every book, ?sort=label, ?desc=1 */
 function useFilters() {
-    const [params, setParams] = useSearchParams();
-    // Several keys in one go: two setParams calls in a row each start from the same params, so the second undid the first (a sort was cleared by its own desc)
-    const setMany = (values: Record<string, string | null>) =>
-        setParams(
-            (p) => {
-                const next = new URLSearchParams(p);
-                for (const [key, value] of Object.entries(values)) {
-                    if (value) next.set(key, value);
-                    else next.delete(key);
-                }
-                return next;
-            },
-            { replace: true },
-        );
+    const { params, setMany } = useUrlFilters();
     const set = (key: string, value: string | null) => setMany({ [key]: value });
-    return { q: params.get('q') ?? '', cat: params.get('cat') ?? '', book: params.get('book') ?? '', all: params.get('all') === '1', sort: params.get('sort') ?? '', desc: params.get('desc') === '1', set, setMany, search: params.toString() };
+    return { cat: params.get('cat') ?? '', book: params.get('book') ?? '', all: params.get('all') === '1', sort: params.get('sort') ?? '', desc: params.get('desc') === '1', set, setMany, search: params.toString() };
 }
 
 type FullColumn = Column & { key: string };
@@ -77,7 +65,8 @@ const tags = (e: Entry) => (e.tags ?? []).map((t) => ` {pill|${t}}`).join('') + 
 
 /** /compendium: the kinds by group, and a search across all of them */
 export function CompendiumIndexPage() {
-    const { q, all, set } = useFilters();
+    const { all } = useFilters();
+    const [q, setQ] = useUrlText();
     const touch = useTouch();
     const deferred = useDeferredValue(q);
     const query = useMemo(() => words(deferred), [deferred]);
@@ -87,7 +76,7 @@ export function CompendiumIndexPage() {
         <div className="space-y-3">
             <KindNav />
             <div className="flex flex-wrap items-center gap-3">
-                <Input type="search" autoFocus={!touch} value={q} onChange={(e) => set('q', e.target.value)} placeholder="Search everything: monowire, smart, borgware..." aria-label="Search the compendium" className="max-w-xl flex-1" />
+                <Input type="search" autoFocus={!touch} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search everything: monowire, smart, borgware..." aria-label="Search the compendium" className="max-w-xl flex-1" />
                 <BooksToggle />
             </div>
             {query.length ? (
@@ -236,7 +225,8 @@ export function CompendiumKindPage() {
 }
 
 function KindTable({ info, openId }: { info: KindInfo; openId?: string }) {
-    const { q, cat, book, all, sort, desc, set, setMany, search } = useFilters();
+    const [q, setQ] = useUrlText();
+    const { cat, book, all, sort, desc, set, setMany, search } = useFilters();
     const navigate = useNavigate();
     const deferred = useDeferredValue(q);
     const query = useMemo(() => words(deferred), [deferred]);
@@ -274,12 +264,15 @@ function KindTable({ info, openId }: { info: KindInfo; openId?: string }) {
                     </span>
                     <Help>{`${info.blurb} Sort by any column; pick a row for the whole entry. Pin an entry to keep it in a short list above the entries, on every device you use.`}</Help>
                 </h1>
-                <Input type="search" value={q} onChange={(e) => set('q', e.target.value)} placeholder={`Search ${info.title.toLowerCase()}...`} aria-label={`Search ${info.title}`} className="h-9 min-w-44 max-w-xs flex-1" />
+                <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${info.title.toLowerCase()}...`} aria-label={`Search ${info.title}`} className="h-9 min-w-44 max-w-xs flex-1" />
                 <Select aria-label="Category" value={cat} onChange={(v) => set('cat', v || null)} options={[{ value: '', label: 'Every category' }, ...categories.map((c) => ({ value: c, label: c }))]} className="w-48" />
                 <Select aria-label="Book" value={book} onChange={(v) => set('book', v || null)} options={[{ value: '', label: 'Every book' }, ...books.map((b) => ({ value: b, label: BOOKS[b].title }))]} className="w-56" />
                 <BooksToggle />
                 {filtered && (
-                    <Button type="button" variant="ghost" size="sm" onClick={() => setMany({ q: null, cat: null, book: null })}>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => {
+                            setQ('');
+                            setMany({ q: null, cat: null, book: null });
+                        }}>
                         <X className="size-4" /> Clear
                     </Button>
                 )}

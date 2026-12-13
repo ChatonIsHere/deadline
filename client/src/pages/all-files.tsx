@@ -1,7 +1,7 @@
 import { FILE_KEYS, FILE_TYPES, type FileHolder, fileName, filePath, HELD_BY, type HeldBy } from '@shared/files';
 import { MemoryStick } from 'lucide-react';
 import { type ReactNode, useDeferredValue } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 import { AdminTabs } from '@/components/admin-tabs';
 import { Loading, Say } from '@/components/common';
 import { FileIcon } from '@/components/files/file-body';
@@ -17,6 +17,7 @@ import { type Tag, TagInput } from '@/components/ui/tag-input';
 import { useCrews, useFixers, useRunners, useUser } from '@/lib/api';
 import { useAllFiles } from '@/lib/files';
 import { formatDay, useTimeZone } from '@/lib/time';
+import { useUrlFilters, useUrlText } from '@/lib/url-search';
 import { cn } from '@/lib/utils';
 
 type What = 'files' | 'shards';
@@ -39,23 +40,12 @@ export function AllFilesPage() {
 }
 
 function FileSearch() {
-    const [params, setParams] = useSearchParams();
+    const { params, setMany: set } = useUrlFilters();
+    const [q, setQ] = useUrlText();
     const { data: runners } = useRunners();
     const { data: fixers } = useFixers();
     const { data: crews } = useCrews();
     const get = (key: string) => params.get(key) ?? '';
-    const set = (patch: Record<string, string>) =>
-        setParams(
-            (now) => {
-                for (const [k, v] of Object.entries(patch)) {
-                    if (v) now.set(k, v);
-                    else now.delete(k);
-                }
-                return now;
-            },
-            { replace: true, preventScrollReset: true },
-        );
-
     const what: What = get('show') === 'shards' ? 'shards' : 'files';
     const held = (get('held') in HELD_BY ? get('held') : 'all') as HeldBy;
     const holders: Tag[] = [
@@ -101,10 +91,10 @@ function FileSearch() {
                 )}
                 <div className={cn('min-w-0', what === 'files' && 'col-span-2 lg:col-span-1')}>
                     <Label htmlFor="all-q">Name or sender</Label>
-                    <Input id="all-q" value={get('q')} onChange={(e) => set({ q: e.target.value })} placeholder="Search" autoComplete="off" />
+                    <Input id="all-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" autoComplete="off" />
                 </div>
             </div>
-            <Results what={what} filters={{ q: get('q'), held: held === 'all' ? '' : held, who: get('who'), type: what === 'files' ? get('type') : '' }} />
+            <Results what={what} filters={{ q, held: held === 'all' ? '' : held, who: get('who'), type: what === 'files' ? get('type') : '' }} />
         </Card>
     );
 }

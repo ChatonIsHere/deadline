@@ -120,6 +120,7 @@ Pick a button's variant by what it says:
 - Use `Input`, `Textarea`, `Select`, `Combobox`, `TagInput`, `Toggle` and `Label`. Never a browser `select`, `alert`, `confirm` or `prompt`.
 - `Toggle` takes effect straight away. A tick box is for something saved with the rest of a form.
 - Search pickers list nothing until three characters are typed (`MIN_SEARCH`).
+- A search box shows its own text, never text read back from the address or the server: that loses letters and throws the cursor to the end. To keep a search in the address, use `useUrlText`.
 - Explanations go behind the `?` (`help` on `Label`, `CardTitle` and `DialogTitle`), at the far right of the row. Don't write paragraphs over a form or repeat what the screen already shows.
 - A window with no description gets `aria-describedby={undefined}`.
 - Placeholders are an example (`e.g. War chest`) or a short prompt (`Pick one`), never the only label.
