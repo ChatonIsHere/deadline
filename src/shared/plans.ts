@@ -11,7 +11,9 @@ export type PlanStatus = 'voting' | 'approved' | 'declined' | 'done' | 'dropped'
 export const MAX_PLAN_ITEMS = 40;
 /** Most a crew can have in the vote or to do at once */
 export const MAX_OPEN_PLANS = 30;
+/** For one cost, all of it */
 export const MAX_PLAN_COST = 10_000_000;
+export const MAX_PLAN_QUANTITY = 999;
 
 const text = (max: number) => z.string().trim().min(1, 'Required').max(max);
 const cost = z.number().int().min(0).max(MAX_PLAN_COST);
@@ -20,7 +22,11 @@ export const planInput = z.object({
     name: text(80),
     description: prose(2000).default(''),
     items: z
-        .array(z.object({ name: text(80), /** Why it's needed */ reason: z.string().trim().max(300).default(''), cost }))
+        .array(
+            z
+                .object({ name: text(80), /** Why it's needed */ reason: z.string().trim().max(300).default(''), /** For one */ cost, quantity: z.number().int().min(1).max(MAX_PLAN_QUANTITY).default(1) })
+                .refine((i) => i.cost * i.quantity <= MAX_PLAN_COST, `One cost can come to ${MAX_PLAN_COST.toLocaleString('en-GB')}eb at most.`),
+        )
         .min(1, 'Add at least one cost.')
         .max(MAX_PLAN_ITEMS),
 });
@@ -46,8 +52,10 @@ export interface PlanItemView {
     id: string;
     name: string;
     reason: string;
+    /** For one */
     cost: number;
-    /** Checked off: when, by whom, what it came to, and the account it came out of (null: no money moved on the board) */
+    quantity: number;
+    /** Checked off: when, by whom, what they all came to, and the account it came out of (null: no money moved on the board) */
     done: { at: number; by: string; paid: number; account: string | null } | null;
 }
 
@@ -103,10 +111,14 @@ export function voteOutcome(voters: number, yes: number, no: number): 'approved'
 
 export const isOpenPlan = (status: PlanStatus) => status === 'voting' || status === 'approved';
 
-export const planTotal = (items: { cost: number }[]) => items.reduce((sum, i) => sum + i.cost, 0);
+type Costed = { cost: number; quantity: number };
+export const planTotal = (items: Costed[]) => items.reduce((sum, i) => sum + i.cost * i.quantity, 0);
+
+/** "3× Automated Turret", or just its name for one */
+export const planItemName = (i: { name: string; quantity: number }) => (i.quantity > 1 ? `${i.quantity}× ${i.name}` : i.name);
 
 /** How far along it is, 0 to 100: by cost, or by how many when none of it costs anything. 100 only when everything's checked off. */
-export function planProgress(items: { cost: number; done: unknown }[]): number {
+export function planProgress(items: (Costed & { done: unknown })[]): number {
     const done = items.filter((i) => i.done);
     if (done.length === items.length) return items.length ? 100 : 0;
     const total = planTotal(items);

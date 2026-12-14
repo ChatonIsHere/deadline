@@ -11,6 +11,7 @@ import {
     type PlanCheckInput,
     type PlanDecideInput,
     type PlanInput,
+    planItemName,
     type PlanNewInput,
     planOrder,
     type PlanOrderInput,
@@ -180,7 +181,7 @@ export class PlansService {
             if (fromAccount && paid) {
                 const { plansAccountId } = await tx.crew.findUniqueOrThrow({ where: { id: crewId }, select: { plansAccountId: true } });
                 if (!plansAccountId) throw new BadRequestException('Pick an account for projects first.');
-                spent = await this.hq.spend(tx, crewId, plansAccountId, paid, { note: `${plan.name}: ${item.name}`, byUserId: user.id, byName: user.name });
+                spent = await this.hq.spend(tx, crewId, plansAccountId, paid, { note: `${plan.name}: ${planItemName(item)}`, byUserId: user.id, byName: user.name });
             }
             const now = new Date();
             await tx.crewPlanItem.update({ where: { id: itemId }, data: { doneAt: now, doneBy: byName, paid, accountId: spent?.account.id ?? null } });
@@ -190,7 +191,7 @@ export class PlansService {
         });
         if (spent) {
             await this.bank.tellCrews([crewId]);
-            this.hq.post(user, crewId, null, undefined, { amount: paid, from: spent.account.name, to: null, note: `${plan.name}: ${item.name}`, balance: { account: spent.account.name, amount: spent.left } });
+            this.hq.post(user, crewId, null, undefined, { amount: paid, from: spent.account.name, to: null, note: `${plan.name}: ${planItemName(item)}`, balance: { account: spent.account.name, amount: spent.left } });
         }
         if (finished) {
             const total = plan.items.reduce((sum, i) => sum + (i.id === itemId ? paid : (i.paid ?? 0)), 0);
@@ -210,7 +211,7 @@ export class PlansService {
             if (!item?.doneAt) throw new ConflictException("That isn't checked off.");
             const refund = item.accountId ? (item.paid ?? 0) : 0;
             if (refund && !canManageCrew(user, crew)) throw new ForbiddenException(`It was paid out of the crew's money, so only the ${crew.ranks[0]} rank can undo it.`);
-            if (refund) await this.hq.unspend(tx, crewId, item.accountId!, refund, { note: `Put back: ${plan.name}: ${item.name}`, byUserId: user.id, byName: user.name });
+            if (refund) await this.hq.unspend(tx, crewId, item.accountId!, refund, { note: `Put back: ${plan.name}: ${planItemName(item)}`, byUserId: user.id, byName: user.name });
             await tx.crewPlanItem.update({ where: { id: itemId }, data: { doneAt: null, doneBy: null, paid: null, accountId: null } });
             if (status(plan) === 'done') await tx.crewPlan.update({ where: { id: planId }, data: { status: 'approved', closedAt: null } });
             return refund;
@@ -375,7 +376,7 @@ export class PlansService {
             decidedBy: p.decidedBy,
             closedAt: p.closedAt?.getTime() ?? null,
             first: p.first && isOpenPlan(status(p)),
-            items: p.items.map((i) => ({ id: i.id, name: i.name, reason: i.reason, cost: i.cost, done: i.doneAt && { at: i.doneAt.getTime(), by: i.doneBy ?? '', paid: i.paid ?? 0, account: i.account?.name ?? null } })),
+            items: p.items.map((i) => ({ id: i.id, name: i.name, reason: i.reason, cost: i.cost, quantity: i.quantity, done: i.doneAt && { at: i.doneAt.getTime(), by: i.doneBy ?? '', paid: i.paid ?? 0, account: i.account?.name ?? null } })),
             votes: {
                 yes: votes.filter((v) => v.yes).map((v) => v.name),
                 no: votes.filter((v) => !v.yes).map((v) => v.name),

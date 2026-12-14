@@ -1,5 +1,5 @@
 import { canManageCrew } from '@shared/permissions';
-import { isOpenPlan, type PlanItemView, planProgress, planTotal, type PlansView, type PlanView } from '@shared/plans';
+import { isOpenPlan, planItemName, type PlanItemView, planProgress, planTotal, type PlansView, type PlanView } from '@shared/plans';
 import type { CrewHqView, CrewView } from '@shared/schemas';
 import { ArrowDown, ArrowUp, Check, Plus } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
@@ -208,6 +208,8 @@ function ItemRow({ url, item, view, founder, working }: { url: string; item: Pla
     const [doing, setDoing] = useState<'check' | 'undo' | null>(null);
     const undo = useAction(() => api(url, 'DELETE'), item.done?.account ? 'money put back.' : 'back on the list.');
     const { done } = item;
+    const name = planItemName(item);
+    const planned = item.cost * item.quantity;
     return (
         <li className="flex flex-wrap items-start gap-x-3 gap-y-2 py-2.5">
             <div className="min-w-40 flex-1 text-sm">
@@ -218,40 +220,41 @@ function ItemRow({ url, item, view, founder, working }: { url: string; item: Pla
                             <span className="sr-only">Done: </span>
                         </span>
                     )}
-                    {item.name}
+                    {name}
                 </p>
+                {item.quantity > 1 && <p className="text-xs text-muted-foreground">{eb(item.cost)} each</p>}
                 {item.reason && <p className="max-w-prose text-xs break-words text-muted-foreground">{item.reason}</p>}
                 {done && (
                     <p className="text-xs text-muted-foreground">
-                        {[`${done.by}, ${formatDay(done.at, tz)}`, done.account && `paid from ${done.account}`, done.paid !== item.cost && `planned ${eb(item.cost)}`].filter(Boolean).join(' · ')}
+                        {[`${done.by}, ${formatDay(done.at, tz)}`, done.account && `paid from ${done.account}`, done.paid !== planned && `planned ${eb(planned)}`].filter(Boolean).join(' · ')}
                     </p>
                 )}
             </div>
             <div className="ml-auto flex items-center gap-3">
-                <Eb amount={done ? done.paid : item.cost} className={cn('text-sm', done && 'text-success')} />
+                <Eb amount={done ? done.paid : planned} className={cn('text-sm', done && 'text-success')} />
                 {working &&
                     (done ? (
                         (founder || !done.account) && (
-                            <Button size="sm" variant="ghost" aria-label={`Undo ${item.name}`} onClick={() => setDoing('undo')}>
+                            <Button size="sm" variant="ghost" aria-label={`Undo ${name}`} onClick={() => setDoing('undo')}>
                                 Undo
                             </Button>
                         )
                     ) : (
-                        <Button size="sm" variant="outline" aria-label={`Check off ${item.name}`} onClick={() => setDoing('check')}>
+                        <Button size="sm" variant="outline" aria-label={`Check off ${name}`} onClick={() => setDoing('check')}>
                             Check off
                         </Button>
                     ))}
             </div>
             <Dialog open={doing === 'check'} onOpenChange={(o) => !o && setDoing(null)}>
                 <DialogContent aria-describedby={undefined}>
-                    <DialogTitle>Check off {item.name}</DialogTitle>
+                    <DialogTitle>Check off {name}</DialogTitle>
                     <CheckForm url={url} item={item} account={founder ? view.account : null} onDone={() => setDoing(null)} />
                 </DialogContent>
             </Dialog>
             <ConfirmDialog
                 open={doing === 'undo'}
                 onOpenChange={(o) => !o && setDoing(null)}
-                title={`Undo ${item.name}?`}
+                title={`Undo ${name}?`}
                 description={done?.account ? `It goes back on the list, and ${eb(done.paid)} goes back into ${done.account}.` : 'It goes back on the list. No money moved for it on the board.'}
                 onConfirm={() => undo.mutate()}
             />

@@ -1145,10 +1145,12 @@ model CrewPlanItem {
   name      String
   /// Why it's needed
   reason    String    @default("")
+  /// For one
   cost      Int
+  quantity  Int       @default(1)
   doneAt    DateTime? @map("done_at") @db.Timestamptz(3)
   doneBy    String?   @map("done_by")
-  /// What it came to
+  /// What it came to, for all of them
   paid      Int?
   /// The crew account that paid. Null: no money moved on the board
   accountId String?   @map("account_id") @db.Uuid

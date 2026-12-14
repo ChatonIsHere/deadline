@@ -16,8 +16,9 @@ describe('crew projects', () => {
     });
 
     it('counts progress by cost, and only says 100 when everything is done', () => {
-        const item = (cost: number, done: boolean) => ({ cost, done });
+        const item = (cost: number, done: boolean, quantity = 1) => ({ cost, done, quantity });
         assert.equal(planProgress([item(100, true), item(300, false)]), 25);
+        assert.equal(planProgress([item(100, true, 3), item(100, false)]), 75);
         assert.equal(planProgress([item(100, true), item(0, false)]), 99);
         assert.equal(planProgress([item(0, true), item(0, false)]), 50);
         assert.equal(planProgress([item(0, true), item(5, true)]), 100);

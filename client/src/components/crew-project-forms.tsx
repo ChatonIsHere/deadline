@@ -1,8 +1,8 @@
-import { MAX_PLAN_COST, MAX_PLAN_ITEMS, type PlanInput, planInput, type PlanItemView, type PlansView, type PlanView } from '@shared/plans';
+import { MAX_PLAN_COST, MAX_PLAN_ITEMS, MAX_PLAN_QUANTITY, type PlanInput, planInput, type PlanItemView, type PlansView, type PlanView } from '@shared/plans';
 import type { CrewView } from '@shared/schemas';
 import { Plus, X } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
-import { FieldError, Money } from '@/components/common';
+import { Eb, FieldError, Money } from '@/components/common';
 import { KnownItem } from '@/components/inventory-items';
 import { MentionBox } from '@/components/mentions';
 import { Button } from '@/components/ui/button';
@@ -20,7 +20,7 @@ const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 /** A cost dealt with: what it came to, and (founders) whether that comes out of the projects account. */
 export function CheckForm({ url, item, account, onDone }: { url: string; item: PlanItemView; account: PlansView['account']; onDone: () => void }) {
-    const [paid, setPaid] = useState(String(item.cost));
+    const [paid, setPaid] = useState(String(item.cost * item.quantity));
     const [from, setFrom] = useState(account ? 'account' : 'none');
     const n = Number(paid);
     const wrong = paid.trim() === '' || !Number.isInteger(n) || n < 0 || n > MAX_PLAN_COST;
@@ -38,7 +38,7 @@ export function CheckForm({ url, item, account, onDone }: { url: string; item: P
             }}
         >
             <div>
-                <Label htmlFor="check-paid">What it came to</Label>
+                <Label htmlFor="check-paid">{item.quantity > 1 ? 'What they came to' : 'What it came to'}</Label>
                 <Input id="check-paid" type="number" min={0} max={MAX_PLAN_COST} step={100} value={paid} onChange={(e) => setPaid(e.target.value)} />
                 {wrong && <FieldError className="mt-1">Enter a whole number, zero or more.</FieldError>}
             </div>
@@ -85,13 +85,17 @@ interface Line {
     key: number;
     name: string;
     reason: string;
+    quantity: string;
+    /** For one */
     cost: string;
     /** Which of the compendium's it is, picked from the list: some names are in two books at two prices */
     picked: string | null;
     /** The price filled in for it, so it can change with the name until someone types their own */
     filled: string | null;
 }
-const NEW = { name: '', reason: '', cost: '', picked: null, filled: null };
+const NEW = { name: '', reason: '', quantity: '1', cost: '', picked: null, filled: null };
+
+const lineTotal = (l: Line) => (Number(l.cost) || 0) * (Number(l.quantity) || 0);
 
 const pickKey = (i: CatalogItem) => (i.entry ? `${i.entry.kind}/${i.entry.id}` : i.name);
 /** The compendium item a cost is, if it's one */
@@ -103,7 +107,7 @@ function PlanForm({ crew, url, plan, onClose }: { crew: CrewView; url: string; p
     const [runnerId, setRunnerId] = useState(runners[0]?.id ?? '');
     const [name, setName] = useState(plan?.name ?? '');
     const [description, setDescription] = useState(plan?.description ?? '');
-    const [lines, setLines] = useState<Line[]>(() => (plan ? plan.items.map((i, key) => ({ ...NEW, key, name: i.name, reason: i.reason, cost: String(i.cost) })) : [{ ...NEW, key: 0 }]));
+    const [lines, setLines] = useState<Line[]>(() => (plan ? plan.items.map((i, key) => ({ ...NEW, key, name: i.name, reason: i.reason, quantity: String(i.quantity), cost: String(i.cost) })) : [{ ...NEW, key: 0 }]));
     const catalog = useItemCatalog();
     const suggestions = useMemo<Suggestion[]>(() => (catalog?.items ?? []).map((i) => ({ value: i.name, hint: itemFacts(i), key: pickKey(i) })), [catalog]);
     const [error, setError] = useState('');
@@ -119,7 +123,7 @@ function PlanForm({ crew, url, plan, onClose }: { crew: CrewView; url: string; p
         set(l.key, { name, picked, ...(ours || (picked && filled) ? { cost: filled ?? '', filled } : {}) });
     };
     const add = () => setLines([...lines, { key: Math.max(...lines.map((l) => l.key)) + 1, ...NEW }]);
-    const total = lines.reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
+    const total = lines.reduce((sum, l) => sum + lineTotal(l), 0);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -129,10 +133,12 @@ function PlanForm({ crew, url, plan, onClose }: { crew: CrewView; url: string; p
         if (!filled.length) return setError('Add at least one cost. It can be zero.');
         for (const l of filled) {
             if (!l.name.trim()) return setError('Give every cost a name.');
+            const many = Number(l.quantity);
+            if (!Number.isInteger(many) || many < 1 || many > MAX_PLAN_QUANTITY) return setError(`Enter how many of ${l.name.trim()}: a whole number from 1 to ${MAX_PLAN_QUANTITY}.`);
             const n = Number(l.cost);
             if (!l.cost.trim() || !Number.isInteger(n) || n < 0) return setError(`Enter what ${l.name.trim()} costs: a whole number, zero or more.`);
         }
-        const result = planInput.safeParse({ name, description, items: filled.map((l) => ({ name: l.name, reason: l.reason, cost: Number(l.cost) })) });
+        const result = planInput.safeParse({ name, description, items: filled.map((l) => ({ name: l.name, reason: l.reason, quantity: Number(l.quantity), cost: Number(l.cost) })) });
         if (!result.success) return setError(firstIssue(result.error));
         save.mutate(result.data);
     };
@@ -159,11 +165,13 @@ function PlanForm({ crew, url, plan, onClose }: { crew: CrewView; url: string; p
                 <legend className={cn(headingClass, 'mb-2')}>Costs</legend>
                 {lines.map((l, i) => {
                     const known = knownOf(catalog, l);
+                    const id = `plan-cost-${l.key}`;
                     return (
-                        <div key={l.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-border pb-3">
-                            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
+                        <div key={l.key} className="grid grid-cols-[6.5rem_minmax(0,1fr)_auto] gap-2 border-b border-border pb-4 sm:grid-cols-[minmax(0,1fr)_7rem_9.5rem_auto]">
+                            <div className="col-span-2 sm:col-span-1">
+                                <Label htmlFor={`${id}-what`}>What</Label>
                                 <Combobox
-                                    id={`plan-cost-${l.key}`}
+                                    id={`${id}-what`}
                                     aria-label={`Cost ${i + 1}: what`}
                                     value={l.name}
                                     onChange={(name) => setItem(l, name, null)}
@@ -172,17 +180,30 @@ function PlanForm({ crew, url, plan, onClose }: { crew: CrewView; url: string; p
                                     maxLength={80}
                                     placeholder="e.g. Automated Turret"
                                 />
-                                <Input aria-label={`Cost ${i + 1}: how much`} type="number" min={0} max={MAX_PLAN_COST} step={100} value={l.cost} onChange={(e) => set(l.key, { cost: e.target.value })} placeholder="eb" />
-                                {known && (
-                                    <div className="sm:col-span-2">
-                                        <KnownItem known={known} />
-                                    </div>
-                                )}
-                                <div className="sm:col-span-2">
-                                    <Input aria-label={`Cost ${i + 1}: why`} value={l.reason} onChange={(e) => set(l.key, { reason: e.target.value })} maxLength={300} placeholder="Why it's needed" />
-                                </div>
                             </div>
-                            <Button type="button" variant="ghost" size="icon" title="Remove" aria-label={`Remove cost ${i + 1}`} disabled={lines.length === 1} onClick={() => setLines(lines.filter((x) => x.key !== l.key))}>
+                            <div>
+                                <Label htmlFor={`${id}-quantity`}>How many</Label>
+                                <Input id={`${id}-quantity`} aria-label={`Cost ${i + 1}: how many`} type="number" min={1} max={MAX_PLAN_QUANTITY} value={l.quantity} onChange={(e) => set(l.key, { quantity: e.target.value })} />
+                            </div>
+                            <div className="col-span-2 sm:col-span-1">
+                                <Label htmlFor={`${id}-each`}>Price each</Label>
+                                <Input id={`${id}-each`} aria-label={`Cost ${i + 1}: price each`} type="number" min={0} max={MAX_PLAN_COST} step={100} value={l.cost} onChange={(e) => set(l.key, { cost: e.target.value })} placeholder="eb" />
+                            </div>
+                            {(known || Number(l.quantity) > 1) && (
+                                <div className="col-span-full space-y-1">
+                                    {known && <KnownItem known={known} />}
+                                    {Number(l.quantity) > 1 && (
+                                        <p className="text-right text-xs text-muted-foreground">
+                                            comes to <Eb amount={lineTotal(l)} className="text-foreground" />
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+                            <div className="col-span-full">
+                                <Label htmlFor={`${id}-why`}>Why it's needed</Label>
+                                <Input id={`${id}-why`} aria-label={`Cost ${i + 1}: why it's needed`} value={l.reason} onChange={(e) => set(l.key, { reason: e.target.value })} maxLength={300} />
+                            </div>
+                            <Button type="button" variant="ghost" size="icon" className="col-start-3 row-start-1 self-end sm:col-start-4" title="Remove" aria-label={`Remove cost ${i + 1}`} disabled={lines.length === 1} onClick={() => setLines(lines.filter((x) => x.key !== l.key))}>
                                 <X />
                             </Button>
                         </div>

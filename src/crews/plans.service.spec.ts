@@ -13,7 +13,7 @@ import { GigsService } from '../gigs/gigs.service';
 import type { LibraryService } from '../library/library.service';
 import { DowntimeService } from '../runners/downtime.service';
 import type { SettingsService } from '../settings/settings.service';
-import type { PlansView } from '../shared/plans';
+import { planTotal, type PlansView } from '../shared/plans';
 import type { Me } from '../shared/schemas';
 import { toSlug } from '../shared/slug';
 import { CrewsService } from './crews.service';
@@ -31,8 +31,8 @@ const library = { exists: async () => true, pick: async () => null, refreshUsage
 const emoji = { get: () => '' } as unknown as EmojiService;
 
 const items = [
-    { name: 'Turrets', reason: 'the roof is open', cost: 3000 },
-    { name: 'Wiring', reason: '', cost: 1000 },
+    { name: 'Turret', reason: 'the roof is open', cost: 1500, quantity: 2 },
+    { name: 'Wiring', reason: '', cost: 1000, quantity: 1 },
 ];
 
 describe('PlansService', () => {
@@ -154,6 +154,7 @@ describe('PlansService', () => {
         await prisma.crewFundEntry.create({ data: { crewId, accountId: account.id, amount: 3500 } });
         const plan = await propose(b, 'Bix', 'Roof guns');
         const [turrets, wiring] = plan.items;
+        assert.equal(planTotal(plan.items), 4000);
         await assert.rejects(plans.check(a, crewId, plan.id, turrets.id, { paid: 3000, fromAccount: false }), /approved/);
         await plans.decide(a, crewId, plan.id, { to: 'approved' });
         await assert.rejects(plans.check(a, crewId, plan.id, turrets.id, { paid: 3000, fromAccount: true }), /Pick an account/);
@@ -169,6 +170,7 @@ describe('PlansService', () => {
         const both = await Promise.allSettled([1, 2].map(() => plans.check(a, crewId, plan.id, turrets.id, { paid: 2800, fromAccount: true })));
         assert.equal(both.filter((r) => r.status === 'fulfilled').length, 1);
         assert.equal(await balance(), 700);
+        assert.equal((await prisma.crewFundEntry.findFirstOrThrow({ where: { crewId, amount: -2800 } })).note, 'Roof guns: 2× Turret');
         await assert.rejects(plans.edit(b, crewId, plan.id, { name: 'x', description: '', items }), /started/);
         await assert.rejects(plans.remove(b, crewId, plan.id), /on record/);
         // The one who put it forward checks off what moves no money
