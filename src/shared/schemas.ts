@@ -182,6 +182,7 @@ const customLiving = z.object({
     dtGig: z.number().int().min(0).max(CUSTOM_LIMITS.dtGig),
     rent: z.number().int().min(0).max(CUSTOM_LIMITS.rent),
     humanity: z.number().int().min(CUSTOM_LIMITS.minHumanity).max(CUSTOM_LIMITS.maxHumanity),
+    parking: z.number().int().min(0).max(CUSTOM_LIMITS.parking).default(0),
 });
 
 /** Where and how they live, which sets their downtime. See shared/downtime.ts. */
@@ -756,6 +757,8 @@ export interface RunnerView extends RunnerSummary {
     downtime: DowntimeView | null;
     /** Their Humanity. Only for their player and admins, like downtime. */
     humanity: HumanityView | null;
+    /** Where they park, for their Garage tab: spaces (null when nobody's said) and how many vehicles they have. Only for their player and admins, like downtime. */
+    garage: { parking: number | null; vehicles: number } | null;
     /** Their Improvement Points. Only for their player and admins, like downtime. */
     ip: IpView | null;
     /** Their will, read out for everyone once they're dead (and it has anything in it). */
@@ -1195,7 +1198,7 @@ export interface CrewHomeView {
     by: string | null;
 }
 
-export interface CrewVehicleView {
+export interface VehicleView {
     id: string;
     /** The model */
     name: string;
@@ -1221,6 +1224,21 @@ export interface CrewVehicleView {
     at: number;
 }
 
+/** A crew's or a runner's vehicles, and the spaces for them. */
+export interface GarageView {
+    /** Null when nobody's said how many there are */
+    parking: number | null;
+    /** Vehicles in those spaces: all of them, with those of whoever shares them */
+    used: number;
+    /** A runner's, when they live in a crew's HQ: the crew whose spaces they share */
+    hq: { id: string; slug: string; name: string } | null;
+    vehicles: VehicleView[];
+    /** A crew's: what the runners living in its HQ keep there */
+    residents: { runner: RunnerCard; vehicles: VehicleView[] }[];
+    /** Whether the one asking can change them */
+    canKeep: boolean;
+}
+
 export interface CrewHqView {
     name: string;
     location: string;
@@ -1235,6 +1253,7 @@ export interface CrewHqView {
     rent: { base: number; due: number; discount: number };
     /** Beds, with Rent Reduction's Upgrades. Null when the place has none to count. */
     beds: number | null;
+    /** The place's, and its accommodation's */
     parking: number | null;
     /** The Night City month it is, whether its rent is paid, and the last payments */
     rentMonth: string;
@@ -1257,7 +1276,7 @@ export interface CrewHqView {
     income: CrewIncomeView;
     improvements: CrewImprovementView[];
     homes: CrewHomeView[];
-    vehicles: CrewVehicleView[];
+    vehicles: VehicleView[];
     prisoners: { id: string; name: string; note: string; since: number }[];
     practices: { runner: RunnerCard; skills: string[]; at: number }[];
     projects: { id: string; runner: RunnerCard; name: string; weeks: number; at: number }[];
@@ -1284,6 +1303,7 @@ export type ImprovementInput = z.infer<typeof improvementInput>;
 
 export const homeInput = z.object({ living: z.enum(LIVING.filter((l) => l.price > 0).map((l) => l.key)) });
 
+/** A vehicle, as its owner writes it. */
 export const vehicleInput = z.object({
     name: text(80),
     /** Its type: "Compact Groundcar", "Superbike" (the Garage's stays a Compact Groundcar) */

@@ -103,7 +103,7 @@ export class NetService {
         if (!canDesignNet(user, crew)) throw this.designers(crew);
         if (input.kind === 'vehicle') {
             if (!input.vehicleId) throw new BadRequestException('Pick the vehicle.');
-            const vehicle = await this.prisma.crewVehicle.findFirst({ where: { id: input.vehicleId, crewId } });
+            const vehicle = await this.prisma.vehicle.findFirst({ where: { id: input.vehicleId, crewId } });
             if (!vehicle) throw new NotFoundException("That vehicle isn't the crew's.");
         }
         const vehicle = input.kind === 'vehicle';

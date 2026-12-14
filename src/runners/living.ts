@@ -15,7 +15,8 @@ export type LivingRow = Pick<Runner, 'id' | 'ownerId' | 'living' | 'lifestyle' |
 export const choiceOf = (r: Pick<Runner, 'living' | 'lifestyle' | 'customLiving'>, crewHome: CrewHomeChoice | null = null, found: string | null = null): LivingChoice => ({
     living: r.living,
     lifestyle: found ?? r.lifestyle,
-    customLiving: r.customLiving as unknown as CustomLiving | null,
+    // Places saved before parking was asked have none
+    customLiving: r.customLiving ? { parking: 0, ...(r.customLiving as unknown as Omit<CustomLiving, 'parking'>) } : null,
     crewHome,
     lifestyleFree: !!found,
 });

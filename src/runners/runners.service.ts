@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { MAIN_ROLE_START, orderedRoles } from '../shared/roles';
 import { canLogIn, canSeeGig } from '../shared/permissions';
+import { runnerParking } from '../garage/vehicles';
 import { CREW_LIVING, type CrewHomeChoice, CUSTOM_LIVING, hasLiving, LIVING, ROOM_LIVING } from '../shared/downtime';
 import { roomPlace } from '../shared/hq';
 import { config } from '../config';
@@ -152,7 +153,7 @@ export class RunnersService {
         const isFixer = this.isFixer(r);
         const mine = !!r.ownerId && this.canManage(user, r);
         // Everything at once: the database is on another host, so each wait costs a round trip
-        const [ran, fixed, memberOf, ratings, artIds, reviews, panels, ip, will] = await Promise.all([
+        const [ran, fixed, memberOf, ratings, artIds, reviews, panels, ip, garage, will] = await Promise.all([
             this.prisma.gig.findMany({ where: { slots: { some: { runnerId: id } } }, orderBy: newest }),
             this.prisma.gig.findMany({ where: { fixerRunnerId: id }, orderBy: newest }),
             this.prisma.crewMember.findMany({ where: { runnerId: id }, include: { crew: { select: { id: true, slug: true, name: true, imageId: true } } }, orderBy: { crew: { name: 'asc' } } }),
@@ -161,6 +162,7 @@ export class RunnersService {
             isFixer ? this.reviews(id) : [],
             mine ? this.downtime.panels(r) : null,
             mine ? ipView(this.prisma, r) : null,
+            mine ? runnerParking(this.prisma, r) : null,
             r.status === 'dead' ? publicWill(this.prisma, id) : null,
         ]);
 
@@ -181,6 +183,7 @@ export class RunnersService {
             downtime: panels?.downtime ?? null,
             humanity: panels?.humanity ?? null,
             ip,
+            garage: garage && { parking: garage.parking, vehicles: garage.mine },
             will,
             fixerCut: user.isAdmin && r.ownerId && isFixer ? (r.fixerCut ?? DEFAULT_FIXER_CUT) : null,
         };

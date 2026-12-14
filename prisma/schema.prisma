@@ -193,7 +193,7 @@ model Crew {
   items          CrewItem[]
   improvements   CrewImprovement[]
   homes          CrewHome[]
-  vehicles       CrewVehicle[]
+  vehicles       Vehicle[]
   nets           NetArchitecture[]
   files          StoredFile[]
   fileStorages   FileStorage[]
@@ -359,6 +359,7 @@ model Runner {
   roomOffers      CrewRentShare[]     @relation("RoomOffers")
   files           StoredFile[]
   fileStorages    FileStorage[]
+  vehicles        Vehicle[]
   practice        CrewPractice?
   projects        CrewProject[]
   memberships     CrewMember[]
@@ -617,10 +618,12 @@ model CrewHome {
   @@map("crew_homes")
 }
 
-/// A vehicle the crew keeps. The Garage's groundcar is one, and can't be removed.
-model CrewVehicle {
+/// A vehicle a crew or a runner keeps. The Garage's groundcar is one, and can't be removed. (The table's name is from when only crews had them.)
+model Vehicle {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  crewId      String   @map("crew_id") @db.Uuid
+  /// One or the other: whose it is
+  crewId      String?  @map("crew_id") @db.Uuid
+  runnerId    String?  @map("runner_id") @db.Uuid
   /// The model ("AmeriCar EconoCompact", or one of Core's own types, "Compact Groundcar")
   name        String
   /// Its type ("Compact Groundcar", "Superbike"). Empty: the book's, from the model, where it's one
@@ -646,22 +649,24 @@ model CrewVehicle {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  crew   Crew               @relation(fields: [crewId], references: [id], onDelete: Cascade)
-  photos CrewVehiclePhoto[]
+  crew   Crew?            @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  runner Runner?          @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  photos VehiclePhoto[]
   net    NetArchitecture?
 
   @@index([crewId])
+  @@index([runnerId])
   @@map("crew_vehicles")
 }
 
-/// A picture of a crew vehicle. Lowest position shows first.
-model CrewVehiclePhoto {
+/// A picture of a vehicle. Lowest position shows first.
+model VehiclePhoto {
   vehicleId String @map("vehicle_id") @db.Uuid
   imageId   String @map("image_id") @db.Uuid
   position  Int
 
-  vehicle CrewVehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  image   Image       @relation(fields: [imageId], references: [id], onDelete: Cascade)
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  image   Image   @relation(fields: [imageId], references: [id], onDelete: Cascade)
 
   @@id([vehicleId, imageId])
   @@index([imageId])
@@ -702,7 +707,7 @@ model NetArchitecture {
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   crew    Crew?        @relation(fields: [crewId], references: [id], onDelete: Cascade)
-  vehicle CrewVehicle? @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  vehicle Vehicle?     @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
   files   StoredFile[]
 
   @@index([crewId])
@@ -1203,7 +1208,7 @@ model Image {
   crews             Crew[]             @relation("CrewLogo")
   crewHqs           Crew[]             @relation("CrewHqImage")
   crewImprovements  CrewImprovement[]
-  crewVehiclePhotos CrewVehiclePhoto[]
+  vehiclePhotos     VehiclePhoto[]
   storedFiles       StoredFile[]
   chatFiles         ChatMessageFile[]
   chatImages        ChatMessageImage[]

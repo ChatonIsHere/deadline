@@ -72,12 +72,12 @@ describe('NetService', () => {
     });
 
     it("gives a vehicle floor 0, and goes when the vehicle does", async () => {
-        const vehicle = await prisma.crewVehicle.create({ data: { crewId, name: 'Van' } });
+        const vehicle = await prisma.vehicle.create({ data: { crewId, name: 'Van' } });
         const view = await net.create(a, crewId, { kind: 'vehicle', vehicleId: vehicle.id, name: '' });
         assert.equal(view.design.floor0?.driveIce, 0);
         assert.equal(view.vehicle?.name, 'Van');
         await assert.rejects(net.create(a, crewId, { kind: 'vehicle', vehicleId: vehicle.id, name: '' }), /already has/);
-        await prisma.crewVehicle.delete({ where: { id: vehicle.id } });
+        await prisma.vehicle.delete({ where: { id: vehicle.id } });
         assert.deepEqual(await net.list(a, crewId), []);
     });
 

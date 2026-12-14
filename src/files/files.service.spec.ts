@@ -51,7 +51,7 @@ describe('FilesService', () => {
     const memo = (user: Me, place: { folderId: string } | typeof drive, name = 'note') => files.addFile(user, crew, { place, type: 'memo', name, fields: { text: 'hello' }, imageId: null });
 
     it("has an Inbox and a drive for each File node, the HQ's and the vehicles'", async () => {
-        const vehicle = await prisma.crewVehicle.create({ data: { crewId, name: 'Thorton', nickname: 'Betsy' } });
+        const vehicle = await prisma.vehicle.create({ data: { crewId, name: 'Thorton', nickname: 'Betsy' } });
         await prisma.netArchitecture.create({ data: { crewId, kind: 'vehicle', vehicleId: vehicle.id, forVehicle: true, design: withFiles(true, 'van'), settings: {} } });
         assert.deepEqual((await files.list(member, crew)).drives.map((d) => [d.name, d.group, d.floor]), [['Inbox', null, null], ['one', 'HQ', 1], ['two', 'HQ', 2], ['van', 'Betsy', 1]]);
         await assert.rejects(files.list(outsider, crew), /Only the crew/);
@@ -83,7 +83,7 @@ describe('FilesService', () => {
     });
 
     it("gives a vehicle with a Communications Center its onboard Agent, which goes with the upgrade", async () => {
-        const vehicle = await prisma.crewVehicle.create({ data: { crewId, name: 'Thorton', nickname: 'Betsy', upgrades: ['Heavy Chassis', 'Communications Center (Scrambled)'] } });
+        const vehicle = await prisma.vehicle.create({ data: { crewId, name: 'Thorton', nickname: 'Betsy', upgrades: ['Heavy Chassis', 'Communications Center (Scrambled)'] } });
         const agent = { netId: null, nodeId: vehicle.id };
         const agents = async () => (await files.list(member, crew)).drives.filter((d) => d.storage).map((d) => [d.name, d.group, d.storage!.kind, d.storage!.canEdit]);
         assert.deepEqual(await agents(), [['Onboard Agent', 'Betsy', 'agent', false]]);
@@ -91,7 +91,7 @@ describe('FilesService', () => {
         await assert.rejects(files.saveStorage(founder, crew, vehicle.id, { kind: 'shard', name: 'x' }), /isn't here/);
         await assert.rejects(files.removeStorage(founder, crew, vehicle.id), /isn't here/);
         await files.setPrimary(founder, crew, agent);
-        await prisma.crewVehicle.update({ where: { id: vehicle.id }, data: { upgrades: [] } });
+        await prisma.vehicle.update({ where: { id: vehicle.id }, data: { upgrades: [] } });
         assert.deepEqual(await agents(), []);
         assert.equal((await files.get(member, crew, note.id)).drive, null);
     });

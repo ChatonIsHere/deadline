@@ -203,7 +203,7 @@ describe('RunnersService', () => {
         });
 
         it('only keeps custom numbers while living is custom', async () => {
-            const customLiving = { name: 'Flat', dtMonth: 14, dtGig: 5, rent: 500, humanity: 0 };
+            const customLiving = { name: 'Flat', dtMonth: 14, dtGig: 5, rent: 500, humanity: 0, parking: 1 };
             const vex = await runners.create(players[1], input({ living: 'custom', customLiving }));
             assert.deepEqual((await runners.get(players[1], vex.id)).downtime?.customLiving, customLiving);
             await runners.update(players[1], vex.id, input({ living: 'coffin', customLiving }));
@@ -218,7 +218,7 @@ describe('RunnersService', () => {
             assert.equal(kept.downtime?.thisMonth?.first, true);
 
             await assert.rejects(runners.setLiving(players[2], vex.id, { living: 'coffin', lifestyle: null, customLiving: null, crewHomeId: null }), /Forbidden/);
-            const customLiving = { name: 'Flat', dtMonth: 14, dtGig: 5, rent: 500, humanity: 0 };
+            const customLiving = { name: 'Flat', dtMonth: 14, dtGig: 5, rent: 500, humanity: 0, parking: 1 };
             assert.deepEqual((await runners.setLiving(admin, vex.id, { living: 'custom', lifestyle: 'low', customLiving, crewHomeId: null })).downtime?.customLiving, customLiving);
             assert.equal((await runners.setLiving(players[1], vex.id, { living: 'coffin', lifestyle: 'low', customLiving, crewHomeId: null })).downtime?.customLiving, null);
         });

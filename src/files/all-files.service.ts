@@ -106,7 +106,7 @@ export class AllFilesService {
         const runnerIds = rows.flatMap((r) => (r.runner ? [r.runner.id] : []));
         const [storages, vehicles, nets] = await Promise.all([
             this.prisma.fileStorage.findMany({ where: { OR: [{ id: { in: nodes } }, { main: true, runnerId: { in: runnerIds } }] }, select: { id: true, name: true, main: true, runnerId: true } }),
-            this.prisma.crewVehicle.findMany({ where: { id: { in: nodes } }, select: { id: true, name: true, nickname: true } }),
+            this.prisma.vehicle.findMany({ where: { id: { in: nodes } }, select: { id: true, name: true, nickname: true } }),
             this.prisma.netArchitecture.findMany({ where: { id: { in: tops.flatMap((t) => (t.netId ? [t.netId] : [])) } }, select: { id: true, design: true } }),
         ]);
         const drive = (top: Placed, row: Held) => {

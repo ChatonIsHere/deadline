@@ -17,7 +17,7 @@ import { DowntimeService } from '../runners/downtime.service';
 import { CUSTOM_LIVING, LIVING, nextPeriod, periodAt, periodName, rentStarted, ROOM_LIVING } from '../shared/downtime';
 import {
     baseBeds,
-    baseParking,
+    hqParking,
     bedsEntered,
     canUseImprovement,
     canUseUpgrade,
@@ -44,24 +44,22 @@ import {
     whoFor,
 } from '../shared/hq';
 import { canKeepInventory, canManageCrew, canSeeInventory, isFounderRank } from '../shared/permissions';
-import { type BuyInput, type ChatMoneyView, type ChatNoticeView, type CrewAccountPatch, type CrewAccountView, type CrewHqView, type CrewIncomeInput, type CrewMoveInput, type CrewView, type FundInput, type FundWithdrawInput, type HqDetailsInput, type ImprovementInput, MAX_CREW_ACCOUNTS, type Me, type CrewRentShareView, type RentInput, type RentSharesInput, rentSharesInput, type NoticeTone, type RunnerHqPerks, type VehicleInput } from '../shared/schemas';
+import { type BuyInput, type ChatMoneyView, type ChatNoticeView, type CrewAccountPatch, type CrewAccountView, type CrewHqView, type CrewIncomeInput, type CrewMoveInput, type CrewView, type FundInput, type FundWithdrawInput, type HqDetailsInput, type ImprovementInput, MAX_CREW_ACCOUNTS, type Me, type CrewRentShareView, type RentInput, type RentSharesInput, rentSharesInput, type NoticeTone, type RunnerHqPerks } from '../shared/schemas';
 import { DiscountsService } from '../settings/discounts.service';
 import { NIGHT_CITY_TZ } from '../shared/time';
 import { vehicleStats } from '../shared/vehicle-models';
-import { VEHICLE_TYPES, type VehicleType } from '../shared/vehicles';
+import { GARAGE_TYPE } from '../shared/vehicles';
+import { toVehicle, VEHICLE_INCLUDE, VEHICLE_ORDER } from '../garage/vehicles';
 import { CrewsService, hqRent } from './crews.service';
 import { rentCharged, rentSharesProblem, shareDues, type ShareCharged } from './rent-shares';
 
-/** The Garage's groundcar, with its book stats: a Compact Groundcar, whatever model the crew says it is. */
-const GARAGE_TYPE = 'Compact Groundcar';
+/** The Garage's groundcar, with its book stats */
 const GARAGE_CAR = vehicleStats(GARAGE_TYPE)!;
-
-const photoRows = (imageIds: string[]) => imageIds.map((imageId, position) => ({ imageId, position }));
 
 const HQ_INCLUDE = {
     improvements: { orderBy: { createdAt: 'asc' } },
     homes: { include: { runners: true }, orderBy: { createdAt: 'asc' } },
-    vehicles: { include: { photos: { orderBy: { position: 'asc' } } }, orderBy: [{ garage: 'desc' }, { createdAt: 'asc' }] },
+    vehicles: { include: VEHICLE_INCLUDE, orderBy: [...VEHICLE_ORDER] },
     rentPayments: { orderBy: { period: 'desc' }, take: 12 },
     fundEntries: { include: { account: { select: { name: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20 },
     prisoners: { orderBy: { since: 'asc' } },
@@ -116,7 +114,7 @@ const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 /**
  * Crew headquarters (No Place Like Home, shared/hq.ts). The crew's players see it, and admins.
  * Founders (and admins) set it up, buy Improvements and Upgrades with HQ IP, install crew
- * accommodation and mark rent paid. The inventory's keepers look after vehicles and prisoners.
+ * accommodation and mark rent paid. The inventory's keepers look after prisoners. Vehicles are GarageService's.
  * Members use the Training Area, Studio and Garage with their own runners' downtime.
  * What founders do is posted in the crew's chat as their character.
  */
@@ -205,7 +203,7 @@ export class HqService {
             await tx.crewHqEntry.create({ data: { crewId, amount: -HQ_COST, note: `HQ: ${what}`, byUserId: user.id, byName: user.name } });
             if (have) await tx.crewImprovement.update({ where: { crewId_key: { crewId, key } }, data: { upgrades: next, ...(note !== undefined && { note }) } });
             else await tx.crewImprovement.create({ data: { crewId, key, note: note ?? '' } });
-            if (key === 'garage' && !have) await tx.crewVehicle.create({ data: { crewId, ...GARAGE_CAR, garage: true, byName: user.name } });
+            if (key === 'garage' && !have) await tx.vehicle.create({ data: { crewId, ...GARAGE_CAR, garage: true, byName: user.name } });
         });
         const after = await this.row(crewId);
         const upgrades = after.improvements.find((i) => i.key === key)!.upgrades;
@@ -247,8 +245,8 @@ export class HqService {
         await this.found(user, crewId);
         const garage = await this.prisma.crewImprovement.findUnique({ where: { crewId_key: { crewId, key: 'garage' } } });
         if (!garage) throw new NotFoundException("The HQ doesn't have a Garage.");
-        const photos = await this.vehiclePhotos({ crewId, garage: true });
-        await this.prisma.$transaction([this.prisma.crewVehicle.deleteMany({ where: { crewId, garage: true } }), this.prisma.crewImprovement.delete({ where: { crewId_key: { crewId, key: 'garage' } } })]);
+        const photos = (await this.prisma.vehiclePhoto.findMany({ where: { vehicle: { crewId, garage: true } }, select: { imageId: true } })).map((p) => p.imageId);
+        await this.prisma.$transaction([this.prisma.vehicle.deleteMany({ where: { crewId, garage: true } }), this.prisma.crewImprovement.delete({ where: { crewId_key: { crewId, key: 'garage' } } })]);
         await this.library.refreshUsage([garage.imageId, ...photos]);
         this.post(user, crewId, { icon: '🏗️', title: 'The Garage is gone', lines: ["Its groundcar was destroyed beyond repair, and the Garage with it. Nothing is refunded."], tone: 'red', tab: 'improvements' });
         return this.show(user, crewId, now);
@@ -639,54 +637,6 @@ export class HqService {
         const home = await this.prisma.crewHome.findFirst({ where: { id: homeId, crewId } });
         if (!home) throw new NotFoundException("That accommodation isn't in the HQ.");
         await this.prisma.$transaction([this.prisma.runner.updateMany({ where: { crewHomeId: homeId }, data: { crewHomeId: null, living: null } }), this.prisma.crewHome.delete({ where: { id: homeId } })]);
-        return this.show(user, crewId, now);
-    }
-
-    // Vehicles. The inventory's keepers look after them.
-
-    async addVehicle(user: Me, crewId: string, input: VehicleInput, now = Date.now()): Promise<CrewHqView> {
-        await this.keep(user, crewId);
-        const { photoIds, ...fields } = input;
-        await this.checkPhotos(photoIds, []);
-        await this.prisma.crewVehicle.create({ data: { crewId, ...fields, byName: user.name, photos: { create: photoRows(photoIds) } } });
-        await this.library.refreshUsage(photoIds);
-        return this.show(user, crewId, now);
-    }
-
-    /** The Garage's groundcar stays a Compact Groundcar; which model it is, and everything else, can change. */
-    async updateVehicle(user: Me, crewId: string, vehicleId: string, input: VehicleInput, now = Date.now()): Promise<CrewHqView> {
-        await this.keep(user, crewId);
-        const vehicle = await this.prisma.crewVehicle.findFirst({ where: { id: vehicleId, crewId } });
-        if (!vehicle) throw new NotFoundException("That vehicle isn't the crew's any more.");
-        const { photoIds, ...fields } = input;
-        const had = await this.vehiclePhotos({ id: vehicleId });
-        await this.checkPhotos(photoIds, had);
-        await this.prisma.crewVehicle.update({
-            where: { id: vehicleId },
-            data: { ...fields, category: vehicle.garage ? GARAGE_TYPE : input.category, byName: user.name, photos: { deleteMany: {}, create: photoRows(photoIds) } },
-        });
-        await this.library.refreshUsage([...photoIds, ...had]);
-        return this.show(user, crewId, now);
-    }
-
-    /** New pictures have to be uploads that are still there. */
-    private async checkPhotos(photoIds: string[], had: string[]) {
-        for (const id of photoIds) if (!had.includes(id) && !(await this.library.exists(id))) throw new BadRequestException('A picture is gone. Upload it again.');
-    }
-
-    private async vehiclePhotos(where: Prisma.CrewVehicleWhereInput): Promise<string[]> {
-        return (await this.prisma.crewVehiclePhoto.findMany({ where: { vehicle: where }, select: { imageId: true } })).map((p) => p.imageId);
-    }
-
-    async removeVehicle(user: Me, crewId: string, vehicleId: string, now = Date.now()): Promise<CrewHqView> {
-        await this.keep(user, crewId);
-        const vehicle = await this.prisma.crewVehicle.findFirst({ where: { id: vehicleId, crewId } });
-        if (vehicle?.garage) throw new BadRequestException("The Garage's groundcar stays with the Garage. If it's destroyed beyond repair, say so on the Garage.");
-        if (vehicle) {
-            const photos = await this.vehiclePhotos({ id: vehicleId });
-            await this.prisma.crewVehicle.delete({ where: { id: vehicleId } });
-            await this.library.refreshUsage(photos);
-        }
         return this.show(user, crewId, now);
     }
 
@@ -1239,7 +1189,7 @@ export class HqService {
             imageId: c.hqImageId,
             rent,
             beds: beds === null ? null : beds + (reduction?.upgrades ?? 0),
-            parking: baseParking(place),
+            parking: hqParking(place, c.homes),
             rentMonth: month,
             rentPaid: rent.due <= 0 || c.rentPayments.some((p) => p.period === month) || !rentStarted(c.rentFrom, month),
             rentFrom: c.rentFrom,
@@ -1253,24 +1203,7 @@ export class HqService {
                 .filter((i) => (IMPROVEMENT_KEYS as readonly string[]).includes(i.key))
                 .map((i) => ({ key: i.key as ImprovementKey, upgrades: i.upgrades, imageId: i.imageId, note: i.note, lost: i.lost, at: i.createdAt.getTime() })),
             homes: c.homes.map((h) => ({ id: h.id, living: h.living, paid: h.paid, claimedBy: h.runners.map(toCard), by: h.byName })),
-            vehicles: c.vehicles.map((v) => ({
-                id: v.id,
-                name: v.name,
-                category: v.category || vehicleStats(v.name)?.category || '',
-                nickname: v.nickname,
-                upgrades: stringList(v.upgrades),
-                note: v.note,
-                type: (VEHICLE_TYPES as readonly string[]).includes(v.type) ? (v.type as VehicleType) : 'land',
-                sdp: v.sdp,
-                sp: v.sp,
-                seats: v.seats ?? vehicleStats(v.name)?.seats ?? null,
-                combatSpeed: v.combatSpeed,
-                topSpeed: v.topSpeed,
-                photos: v.photos.map((p) => p.imageId),
-                garage: v.garage,
-                by: v.byName,
-                at: v.updatedAt.getTime(),
-            })),
+            vehicles: c.vehicles.map(toVehicle),
             prisoners: c.prisoners.map((p) => ({ id: p.id, name: p.name, note: p.note, since: p.since.getTime() })),
             practices: c.practices.map((p) => ({ runner: toCard(p.runner), skills: stringList(p.skills), at: p.createdAt.getTime() })),
             projects: c.projects.map((p) => ({ id: p.id, runner: toCard(p.runner), name: p.name, weeks: p.weeks, at: p.createdAt.getTime() })),

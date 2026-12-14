@@ -13,12 +13,10 @@ import { GigsService } from '../gigs/gigs.service';
 import type { LibraryService } from '../library/library.service';
 import { DowntimeService } from '../runners/downtime.service';
 import type { SettingsService } from '../settings/settings.service';
-import type { CrewVehicleView, Me, VehicleInput } from '../shared/schemas';
+import type { Me } from '../shared/schemas';
 import { toSlug } from '../shared/slug';
 import { CrewsService } from './crews.service';
 
-/** A vehicle's view as its edit form would send it back. */
-const vehicleOf = (v: CrewVehicleView): VehicleInput => ({ name: v.name, category: v.category, nickname: v.nickname, upgrades: v.upgrades, note: v.note, type: v.type, sdp: v.sdp, sp: v.sp, seats: v.seats, combatSpeed: v.combatSpeed, topSpeed: v.topSpeed, photoIds: v.photos });
 import { HqService } from './hq.service';
 import { perksOf } from './hq-perks';
 import { livingFor } from '../shared/downtime';
@@ -117,33 +115,9 @@ describe('HqService', () => {
             // It comes with the book's stats
             const car = vehicles[0];
             assert.deepEqual([car.name, car.category, car.type, car.sdp, car.sp, car.seats, car.combatSpeed, car.topSpeed, car.photos], ['Compact Groundcar', 'Compact Groundcar', 'land', 50, null, 4, 20, 100, []]);
-            await assert.rejects(hq.removeVehicle(a, crewId, car.id), /stays with the Garage/);
-            // Which model it is can change; it stays a Compact Groundcar
-            const renamed = await hq.updateVehicle(a, crewId, car.id, { name: 'AmeriCar EconoCompact', category: 'Super Groundcar', nickname: 'Betsy', upgrades: ['Seating Upgrade'], note: '', type: 'land', sdp: 70, sp: 13, seats: 6, combatSpeed: 20, topSpeed: 100, photoIds: [] });
-            assert.deepEqual([renamed.vehicles[0].name, renamed.vehicles[0].category, renamed.vehicles[0].nickname, renamed.vehicles[0].upgrades, renamed.vehicles[0].sdp, renamed.vehicles[0].sp, renamed.vehicles[0].seats], ['AmeriCar EconoCompact', 'Compact Groundcar', 'Betsy', ['Seating Upgrade'], 70, 13, 6]);
-            // Pictures, in order
-            const pictures = [(await prisma.image.create({ data: { inLibrary: false, kind: 'art' } })).id, (await prisma.image.create({ data: { inLibrary: false, kind: 'art' } })).id];
-            const pictured = await hq.updateVehicle(a, crewId, car.id, { ...vehicleOf(renamed.vehicles[0]), photoIds: [pictures[1], pictures[0]] });
-            assert.deepEqual(pictured.vehicles[0].photos, [pictures[1], pictures[0]]);
             const gone = await hq.destroyGarage(a, crewId);
             assert.deepEqual([gone.improvements, gone.vehicles], [[], []]);
             assert.equal(await balance(), 0);
-        });
-
-        it("keeps a vehicle's model and type apart, the type a book model's where nobody says", async () => {
-            const blank = { nickname: '', upgrades: [], note: '', type: 'land' as const, sdp: null, sp: null, seats: null, combatSpeed: null, topSpeed: null, photoIds: [] };
-            await hq.addVehicle(a, crewId, { ...blank, name: 'The Zac', category: '' });
-            await hq.addVehicle(a, crewId, { ...blank, name: 'Old Faithful', category: 'Truck & van' });
-            const { vehicles } = await hq.addVehicle(a, crewId, { ...blank, name: 'Something homemade', category: '' });
-            // Seats too: a book model's where nobody's said
-            assert.deepEqual(
-                vehicles.map((v) => [v.name, v.category, v.seats]),
-                [
-                    ['The Zac', 'Compact Groundcar', 4],
-                    ['Old Faithful', 'Truck & van', null],
-                    ['Something homemade', '', null],
-                ],
-            );
         });
 
         it('only sells what someone in the crew can use', async () => {

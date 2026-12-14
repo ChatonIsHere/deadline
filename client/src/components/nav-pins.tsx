@@ -4,6 +4,7 @@ import {
     BookOpen,
     Bookmark,
     Briefcase,
+    CarFront,
     Building2,
     Coffee,
     Flag,
@@ -49,6 +50,7 @@ export function pinIcon(to: string): ReactNode {
     const [path] = to.split(/[?#]/);
     const [, top, slug, tab] = path.split('/');
     if (tab === 'bank' || tab === 'banking') return <EbMark className={icon} />;
+    if (tab === 'garage') return <CarFront className={icon} />;
     if (tab === 'files') return <FolderOpen className={icon} />;
     switch (top) {
         case 'gigs':

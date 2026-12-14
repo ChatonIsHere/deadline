@@ -29,6 +29,8 @@ import { AllFilesController } from './files/all-files.controller';
 import { AllFilesService } from './files/all-files.service';
 import { FilesController } from './files/files.controller';
 import { FilesService } from './files/files.service';
+import { GarageController } from './garage/garage.controller';
+import { GarageService } from './garage/garage.service';
 import { HqController } from './crews/hq.controller';
 import { NetController, OwnNetController } from './crews/net.controller';
 import { NetService } from './crews/net.service';
@@ -84,7 +86,7 @@ import { NewsService } from './news/news.service';
         // Messages, their text and typing are for chats' threads (see botIntents)
         NecordModule.forRootAsync({ useFactory: async () => ({ token: config.DISCORD_TOKEN, intents: await botIntents() }) }),
     ],
-    controllers: [AuthController, AvailabilityController, GigsController, GigRecordsController, CrewsController, HqController, NetController, OwnNetController, FilesController, AllFilesController, SettingsController, LibraryController, RunnersController, ActivitiesController, HomebrewController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
+    controllers: [AuthController, AvailabilityController, GigsController, GigRecordsController, CrewsController, HqController, GarageController, NetController, OwnNetController, FilesController, AllFilesController, SettingsController, LibraryController, RunnersController, ActivitiesController, HomebrewController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
     providers: [
         GifsService,
         QuinnService,
@@ -123,6 +125,7 @@ import { NewsService } from './news/news.service';
         CrewsService,
         InventoryService,
         HqService,
+        GarageService,
         NetService,
         FilesService,
         AllFilesService,

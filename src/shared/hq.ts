@@ -285,6 +285,13 @@ export const baseParking = (hq: HqPlace): number | null => {
     return place?.entered ? (hq.customParking ?? place.parking) : (place?.parking ?? null);
 };
 
+/** Everywhere to park at the HQ: the place's, and what comes with accommodation installed there. Null when nobody's said. */
+export const hqParking = (hq: HqPlace, homes: { living: string }[]): number | null => {
+    const own = baseParking(hq);
+    const installed = homes.reduce((sum, h) => sum + (LIVING.find((l) => l.key === h.living)?.parking ?? 0), 0);
+    return own === null && !installed ? null : (own ?? 0) + installed;
+};
+
 /**
  * What living in one of the HQ's rooms is like: the HQ's place on the living table (a listed
  * property counts as the place it's taken as). None for an HQ of its own numbers, or none yet:

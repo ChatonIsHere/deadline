@@ -5,7 +5,10 @@ export const VEHICLE_TYPES = ['land', 'sea', 'air'] as const;
 export type VehicleType = (typeof VEHICLE_TYPES)[number];
 export const VEHICLE_TYPE_NAMES: Record<VehicleType, string> = { land: 'Land', sea: 'Sea', air: 'Air' };
 
-/** Pictures a crew vehicle can have. */
+/** What the Garage's groundcar always is, whatever model the crew says it is. */
+export const GARAGE_TYPE = 'Compact Groundcar';
+
+/** Pictures a vehicle can have. */
 export const MAX_VEHICLE_PHOTOS = 6;
 
 /** Narrative speed as the books print it: "100 mph / 161 kph". */

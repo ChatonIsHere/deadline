@@ -260,8 +260,15 @@ const RULES: Record<string, Rule> = {
     CrewImprovement: { topics: ['crews', 'runners'], pin: (w) => owners(w, [['crews', 'crewId']], [], ['runners']) },
     // Accommodation members can claim shows on their HQ perks
     CrewHome: { topics: ['crews', 'runners'], pin: (w) => owners(w, [['crews', 'crewId']], [], ['runners']) },
-    CrewVehicle: { topics: ['crews'], pin: crewOnly },
-    CrewVehiclePhoto: { topics: ['crews'] },
+    Vehicle: {
+        topics: ['crews', 'runners'],
+        // A runner's may be parked at a crew's HQ, which the row doesn't say
+        pin: (w) => {
+            const change = filed(w);
+            return change?.records.some(([topic]) => topic === 'runners') ? { ...change, topics: ['crews'] } : change;
+        },
+    },
+    VehiclePhoto: { topics: ['crews', 'runners'] },
     CrewAccount: { topics: ['crews'], pin: crewOnly },
     CrewFundEntry: { topics: ['crews'], pin: crewOnly },
     // Keyed by its account, not the crew: refreshes crews as a whole (founders set them rarely)

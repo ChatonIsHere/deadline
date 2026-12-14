@@ -49,12 +49,12 @@ describe('totals', () => {
     });
 
     it('uses custom numbers', () => {
-        const customLiving = { name: 'Flat share', dtMonth: 21, dtGig: 8, rent: 1333, humanity: 3 };
+        const customLiving = { name: 'Flat share', dtMonth: 21, dtGig: 8, rent: 1333, humanity: 3, parking: 0 };
         assert.deepEqual(totals({ living: 'custom', lifestyle: 'middle', customLiving }), { dtMonth: 27, dtGig: 11, due: 1933, rent: 1333, lifestyle: 600, humanity: 3 });
     });
 
     it("takes the admins' discounts off rent and lifestyle, keeping the odd fraction on the cost", () => {
-        const customLiving = { name: 'Flat share', dtMonth: 21, dtGig: 8, rent: 1333, humanity: 3 };
+        const customLiving = { name: 'Flat share', dtMonth: 21, dtGig: 8, rent: 1333, humanity: 3, parking: 0 };
         // 15% of 1,333 is 199.95: 199 off. 100% of 600 is all of it.
         const t = totals({ living: 'custom', lifestyle: 'middle', customLiving }, { rent: 15, lifestyle: 100 });
         assert.deepEqual([t.rent, t.lifestyle, t.due], [1134, 0, 1134]);

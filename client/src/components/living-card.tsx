@@ -36,7 +36,7 @@ export function LivingCard({ value, onChange, homes = [], rooms = [], offers, di
         if (living.startsWith(`${CREW_LIVING}:`)) return onChange({ living: CREW_LIVING, crewHomeId: living.slice(CREW_LIVING.length + 1), customLiving: null });
         if (living !== CUSTOM_LIVING) return onChange({ living: living || null, customLiving: null, crewHomeId: null });
         const from = livingFor(value.living, value.customLiving, crewHome);
-        onChange({ living, crewHomeId: null, customLiving: { name: from?.label ?? 'My place', dtMonth: from?.dtMonth ?? 0, dtGig: from?.dtGig ?? 0, rent: from?.rent ?? 0, humanity: from?.humanity ?? 0 } });
+        onChange({ living, crewHomeId: null, customLiving: { name: from?.label ?? 'My place', dtMonth: from?.dtMonth ?? 0, dtGig: from?.dtGig ?? 0, rent: from?.rent ?? 0, humanity: from?.humanity ?? 0, parking: LIVING.find((l) => l.key === (crewHome?.living ?? value.living))?.parking ?? 0 } });
     };
     // A bed that's free, or theirs already
     const claimable = homes.filter((h) => h.taken < h.occupants || h.id === value.crewHomeId);
@@ -121,15 +121,18 @@ export function LivingCard({ value, onChange, homes = [], rooms = [], offers, di
             </div>
 
             {custom && (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_6rem_6rem_7rem_6rem]">
-                    <div className="col-span-2 sm:col-span-1">
-                        <Label htmlFor="custom-name">Name</Label>
-                        <Input id="custom-name" value={custom.name} onChange={(e) => setCustom({ name: e.target.value })} maxLength={60} />
+                <div className="@container">
+                    <div className="grid grid-cols-2 gap-3 @[38rem]:grid-cols-5">
+                        <div className="col-span-full">
+                            <Label htmlFor="custom-name">Name</Label>
+                            <Input id="custom-name" value={custom.name} onChange={(e) => setCustom({ name: e.target.value })} maxLength={60} />
+                        </div>
+                        <Whole id="custom-dt" label="DT / month" value={custom.dtMonth} min={0} max={CUSTOM_LIMITS.dtMonth} onChange={(dtMonth) => setCustom({ dtMonth })} />
+                        <Whole id="custom-gig" label="DT / gig" value={custom.dtGig} min={0} max={CUSTOM_LIMITS.dtGig} onChange={(dtGig) => setCustom({ dtGig })} />
+                        <Whole id="custom-rent" label="Rent" value={custom.rent} min={0} max={CUSTOM_LIMITS.rent} onChange={(rent) => setCustom({ rent })} />
+                        <Whole id="custom-humanity" label="Humanity" value={custom.humanity} min={CUSTOM_LIMITS.minHumanity} max={CUSTOM_LIMITS.maxHumanity} onChange={(humanity) => setCustom({ humanity })} />
+                        <Whole id="custom-parking" label="Parking" value={custom.parking} min={0} max={CUSTOM_LIMITS.parking} onChange={(parking) => setCustom({ parking })} />
                     </div>
-                    <Whole id="custom-dt" label="DT / month" value={custom.dtMonth} min={0} max={CUSTOM_LIMITS.dtMonth} onChange={(dtMonth) => setCustom({ dtMonth })} />
-                    <Whole id="custom-gig" label="DT / gig" value={custom.dtGig} min={0} max={CUSTOM_LIMITS.dtGig} onChange={(dtGig) => setCustom({ dtGig })} />
-                    <Whole id="custom-rent" label="Rent" value={custom.rent} min={0} max={CUSTOM_LIMITS.rent} onChange={(rent) => setCustom({ rent })} />
-                    <Whole id="custom-humanity" label="Humanity" value={custom.humanity} min={CUSTOM_LIMITS.minHumanity} max={CUSTOM_LIMITS.maxHumanity} onChange={(humanity) => setCustom({ humanity })} />
                 </div>
             )}
 

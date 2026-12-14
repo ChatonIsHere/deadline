@@ -83,7 +83,7 @@ export interface CrewHomeChoice {
 }
 
 /** Custom living can't do better than the best place on the table, or worse on humanity than the worst. */
-export const CUSTOM_LIMITS = { dtMonth: 28, dtGig: 11, minHumanity: -1, maxHumanity: 7, rent: 1_000_000 };
+export const CUSTOM_LIMITS = { dtMonth: 28, dtGig: 11, minHumanity: -1, maxHumanity: 7, rent: 1_000_000, parking: 50 };
 
 export interface CustomLiving {
     name: string;
@@ -91,6 +91,8 @@ export interface CustomLiving {
     dtGig: number;
     rent: number;
     humanity: number;
+    /** Vehicles they can keep there */
+    parking: number;
 }
 
 export interface LivingChoice {

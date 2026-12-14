@@ -21,7 +21,6 @@ import {
     prisonerInput,
     projectInput,
     runnerOnlyInput,
-    vehicleInput,
     fundInput,
     type FundInput,
     fundWithdrawInput,
@@ -30,7 +29,6 @@ import {
     type RentInput,
     rentSharesInput,
     type RentSharesInput,
-    type VehicleInput,
     roomAnswerInput,
     type RoomAnswerInput,
 } from '../shared/schemas';
@@ -150,21 +148,6 @@ export class HqController {
     @Delete('homes/:homeId')
     removeHome(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('homeId', ParseUUIDPipe) homeId: string) {
         return this.hq.removeHome(user, id, homeId);
-    }
-
-    @Post('vehicles')
-    addVehicle(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(vehicleInput)) body: VehicleInput) {
-        return this.hq.addVehicle(user, id, body);
-    }
-
-    @Patch('vehicles/:vehicleId')
-    updateVehicle(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('vehicleId', ParseUUIDPipe) vehicleId: string, @Body(new ZodPipe(vehicleInput)) body: VehicleInput) {
-        return this.hq.updateVehicle(user, id, vehicleId, body);
-    }
-
-    @Delete('vehicles/:vehicleId')
-    removeVehicle(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('vehicleId', ParseUUIDPipe) vehicleId: string) {
-        return this.hq.removeVehicle(user, id, vehicleId);
     }
 
     @Post('prisoners')

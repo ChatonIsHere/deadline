@@ -38,6 +38,8 @@ const schema = z.object({
     MAX_CREW_ALLIES: limit(50),
     // Different things in a crew's hideout (a stack of 20 grenades is one)
     MAX_CREW_ITEMS: limit(300),
+    // Vehicles a crew or a runner can keep, parked or not
+    MAX_VEHICLES: limit(50),
     MAX_PENDING_INVITES: limit(10),
     INVITE_COOLDOWN_DAYS: limit(7),
     MAX_DRAFTS: limit(10),

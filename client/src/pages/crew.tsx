@@ -17,7 +17,8 @@ import { api, useAction, useCrew, useCrewHq, useFixers, useRunners, useUser } fr
 import { useFiles } from '@/lib/files';
 import { cn } from '@/lib/utils';
 import { CrewInventory } from '@/components/crew-inventory';
-import { Homes, Vehicles } from '@/components/crew-hq/homes-vehicles';
+import { Homes } from '@/components/crew-hq/homes';
+import { Garage } from '@/components/garage';
 import { hqUrl, IMPROVEMENT_TABS, ImprovementTab, Improvements } from '@/components/crew-hq/improvements';
 import { CrewAccounts, CrewHistory, CrewManageCard, CrewMoneyCard, eb, HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
 import { FileBrowser } from '@/components/files/file-browser';
@@ -31,8 +32,8 @@ import { RoleBonuses } from '@/components/crew-hq/role-bonuses';
 /**
  * A crew's page: its members, then membership, the HQ and banking, as tabs. Everyone sees the
  * members and the HQ's IP; the crew's players (and admins) also get Membership (founders run the
- * crew there; anyone else leaves it), the HQ's record sheet, Banking, Improvements, living and
- * vehicles, the hideout's inventory, the Improvements' own tabs and the crew's NET Architectures.
+ * crew there; anyone else leaves it), the HQ's record sheet, Banking, Improvements, the
+ * hideout's inventory, the garage, the Improvements' own tabs and the crew's NET Architectures.
  * Members is /crews/<crew>, and every other tab /crews/<crew>/<tab>: membership, headquarters, bank,
  * improvements... (the old /crews/<crew>/hq/<tab> addresses still open theirs).
  */
@@ -57,7 +58,7 @@ export function Crew() {
     });
     // Only the crew's players (and admins) have the other pages
     if (tabParam && !inside) return <Navigate to={`/crews/${crew.slug}`} replace />;
-    // The HQ's page was /hq; Living's accommodation is on the HQ's page now, its vehicles in Inventory
+    // The HQ's page was /hq; Living's accommodation is on the HQ's page now, its vehicles in Garage
     if (tabParam === 'hq' || tabParam === 'living') return <Navigate to={hqUrl(crew)} replace />;
     const known = HQ_TABS.includes(tabParam ?? '') || extraTabs.some((t) => t.path === tabParam);
     // Members, unless the address names a tab; an Improvement's tab only once the HQ shows the crew has it
@@ -83,6 +84,7 @@ export function Crew() {
                     ? [
                           { to: at('improvements'), label: 'Improvements', extra: hq.improvements.length, active: tab === 'improvements' },
                           { to: at('inventory'), label: 'Inventory', active: tab === 'inventory' },
+                          { to: at('garage'), label: 'Garage', extra: hq.vehicles.length, active: tab === 'garage' },
                           ...extraTabs.map((t) => ({ to: at(t.path), label: t.label, extra: t.key === 'lockup' ? hq.prisoners.length : undefined, active: tab === t.path })),
                           { to: at('net'), label: 'NET', active: tab === 'net' },
                           { to: at('files'), label: 'Files', active: tab === 'files' },
@@ -147,11 +149,9 @@ export function Crew() {
             ) : tab === 'improvements' ? (
                 <Improvements crew={crew} hq={hq} />
             ) : tab === 'inventory' ? (
-                // The crew's gear, then its vehicles, a row each
-                <div className="space-y-5">
-                    <CrewInventory crew={crew} />
-                    <Vehicles crew={crew} hq={hq} />
-                </div>
+                <CrewInventory crew={crew} />
+            ) : tab === 'garage' ? (
+                <Garage owner={{ kind: 'crews', id: crew.id }} takers={crew.members.filter((m) => m.status === 'active' && m.ownerId).map((m) => ({ kind: 'runners' as const, id: m.id, name: m.handle }))} />
             ) : tab === 'files' ? (
                 <CrewFiles crew={crew} />
             ) : tab === 'net' ? (
@@ -395,9 +395,9 @@ export function OldCrewTab() {
 }
 
 /** The HQ tabs that are always there for the crew, by their place in the address. */
-const HQ_TABS = ['improvements', 'inventory', 'net', 'files'];
+const HQ_TABS = ['improvements', 'inventory', 'garage', 'net', 'files'];
 /** What each HQ page is, under the tabs */
-const HQ_LABELS: Record<string, string> = { overview: 'HEADQUARTERS', bank: 'BANKING', membership: 'MEMBERSHIP', improvements: 'IMPROVEMENTS', inventory: 'INVENTORY AND VEHICLES', net: 'NET', files: 'FILES' };
+const HQ_LABELS: Record<string, string> = { overview: 'HEADQUARTERS', bank: 'BANKING', membership: 'MEMBERSHIP', improvements: 'IMPROVEMENTS', inventory: 'INVENTORY', garage: 'GARAGE', net: 'NET', files: 'FILES' };
 
 /** Invites by DM. Says so when the player's DMs are closed: they'll find it on their Me page. */
 function useInvite(url: string) {

@@ -81,7 +81,7 @@ const whose = (o: FileOwner) => (o.kind === 'crews' ? { crewId: o.id, runnerId: 
 /**
  * The files crews and runners keep, on drives: the File nodes of a crew's HQ's and vehicles' NET
  * Architectures and its vehicles' onboard Agents, and for a runner their storages (a primary one,
- * and any they add) and the File nodes of their player's own architectures. Crews can hold shards
+ * and any they add), their vehicles' onboard Agents and the File nodes of their player's own architectures. Crews can hold shards
  * too. The Inbox is a folder on the primary storage: a crew's is whichever drive is picked, or the
  * first that can be, and it has no Inbox while it has none (what's sent waits unsorted). A crew's players all see its files and add to them; whoever put something there
  * changes, moves or deletes it, and so do those who design the crew's NET. A runner's are their
@@ -313,9 +313,8 @@ export class FilesService {
             if (row.kind !== 'shard') throw new BadRequestException('Only shards change hands. Copy it onto one instead.');
             await this.roomForStorage(tx, target);
             await this.roomFor(tx, target, files.length);
-            // Not by the column each ID is in, so the files' dates stay as they were
+            await this.handOver(tx, to, files);
             const { crewId, runnerId } = whose(to);
-            await tx.$executeRaw`UPDATE stored_files SET crew_id = ${crewId}::uuid, runner_id = ${runnerId}::uuid WHERE id = ANY(${files.map((f) => f.id)}::uuid[])`;
             // updateMany: it doesn't say whose the row was or is, so the pages of both refresh (live/changes.ts)
             await tx.fileStorage.updateMany({ where: { id: row.id }, data: { crewId, runnerId, fromName: from.name, byUserId: user.id, byName: user.name, createdAt: new Date() } });
             return { name: row.name, files };
@@ -346,6 +345,26 @@ export class FilesService {
         await this.library.refreshUsage(files.map((f) => f.imageId));
         if (other) this.tellShard(user, from, other, name, id, files);
         return { nodeId: id };
+    }
+
+    /**
+     * A vehicle changing hands, between a crew and a runner: what's on its onboard Agent and its
+     * NET Architecture goes with it. In the caller's transaction, once it's checked who can.
+     */
+    async carry(tx: Prisma.TransactionClient, user: Me, owner: FileOwner, to: FileOwner, vehicleId: string, netId: string | null): Promise<void> {
+        const [from, target] = [await this.access(user, owner), await this.recipient(to)];
+        for (const o of [owner, to].sort((a, b) => (a.kind + a.id < b.kind + b.id ? -1 : 1))) await this.lock(tx, o);
+        const top = await tx.storedFile.findMany({ where: { ...whose(owner), folderId: null, OR: [{ netId: null, nodeId: vehicleId }, ...(netId ? [{ netId }] : [])] }, select: COPIED });
+        const files = [...top, ...(await this.inside(tx, owner, top.filter((f) => f.type === 'folder').map((f) => f.id)))];
+        if (!files.every((f) => this.mayEdit(user, from, f))) throw new ForbiddenException("Someone else's files are on its drives. Ask them to move them off first.");
+        await this.roomFor(tx, target, files.length);
+        await this.handOver(tx, to, files);
+    }
+
+    /** Changes whose files these are, and nothing else: their dates stay as they were. */
+    private handOver(tx: Db, to: FileOwner, files: { id: string }[]) {
+        const { crewId, runnerId } = whose(to);
+        return tx.$executeRaw`UPDATE stored_files SET crew_id = ${crewId}::uuid, runner_id = ${runnerId}::uuid WHERE id = ANY(${files.map((f) => f.id)}::uuid[])`;
     }
 
     private holds(owner: FileOwner, kind: StorageKind) {
@@ -478,14 +497,17 @@ export class FilesService {
                       select: { id: true, kind: true, name: true, design: true, vehicleId: true },
                       orderBy: [{ kind: 'asc' }, { createdAt: 'asc' }],
                   });
-        const crew = runner ? null : await db.crew.findUnique({ where: { id: owner.id }, select: { primaryDrive: true, vehicles: { select: { id: true, name: true, nickname: true, upgrades: true }, orderBy: [{ garage: 'desc' }, { createdAt: 'asc' }] } } });
+        const [crew, vehicles] = await Promise.all([
+            runner ? null : db.crew.findUnique({ where: { id: owner.id }, select: { primaryDrive: true } }),
+            db.vehicle.findMany({ where: whose(owner), select: { id: true, name: true, nickname: true, upgrades: true }, orderBy: [{ garage: 'desc' }, { createdAt: 'asc' }] }),
+        ]);
         const nodesOf = (n: (typeof nets)[number], group: string): FileDrive[] => {
             const design = netDesign.safeParse(n.design);
             return design.success ? fileNodes(design.data).map((node) => ({ netId: n.id, ...node, group, storage: null, primary: false })) : [];
         };
         const nodes = [
             ...nets.filter((n) => !n.vehicleId).flatMap((n) => nodesOf(n, n.kind === 'hq' ? 'HQ' : n.name || 'NET Architecture')),
-            ...(crew?.vehicles ?? []).flatMap((v) => {
+            ...vehicles.flatMap((v) => {
                 const group = v.nickname || v.name || 'Vehicle';
                 // Its Communications Center's: nobody's to rename or delete, and it goes with the upgrade
                 const agent: FileDrive = { ...own(v.id, 'Onboard Agent', { kind: 'agent', main: false, from: null, canEdit: false }), group };

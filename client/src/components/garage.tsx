@@ -1,212 +1,197 @@
-import { HOME_PLACES, installCost, upgradeCost } from '@shared/hq';
-import { LIVING } from '@shared/downtime';
-import { canKeepInventory, canManageCrew } from '@shared/permissions';
-import { type CrewHqView, type CrewVehicleView, type CrewView, vehicleInput } from '@shared/schemas';
+import type { FileOwner } from '@shared/files';
+import { type GarageView, vehicleInput, type VehicleView } from '@shared/schemas';
 import { VEHICLE_CATEGORIES, vehicleStats } from '@shared/vehicle-models';
-import { MAX_VEHICLE_PHOTOS, narrativeSpeed, VEHICLE_TYPE_NAMES, VEHICLE_TYPES, type VehicleType } from '@shared/vehicles';
-import { Pencil, X } from 'lucide-react';
-import { type FormEvent, useMemo, useState } from 'react';
+import { GARAGE_TYPE, MAX_VEHICLE_PHOTOS, narrativeSpeed, VEHICLE_TYPE_NAMES, VEHICLE_TYPES, type VehicleType } from '@shared/vehicles';
+import { useQuery } from '@tanstack/react-query';
+import { Pencil, Plus, X } from 'lucide-react';
+import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { ArtField, ArtGallery } from '@/components/art';
-import { ConfirmButton, Eb, FieldError, Say } from '@/components/common';
+import { ConfirmDialog, FieldError, Loading, Say } from '@/components/common';
 import { MentionBox, MentionText } from '@/components/mentions';
 import { RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card, CardTitle, headingClass } from '@/components/ui/card';
 import { Combobox } from '@/components/ui/combobox';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
+import { MoreMenu } from '@/components/ui/menu';
 import { Select } from '@/components/ui/select';
-import { api, useAction, useUser } from '@/lib/api';
+import { api, useAction } from '@/lib/api';
 import { itemFacts, useItemCatalog } from '@/lib/items';
 import { cn, firstIssue } from '@/lib/utils';
-import { eb } from './record';
-
-const base = (crew: CrewView) => `/api/crews/${crew.id}/hq`;
 
 /** Most upgrades a vehicle lists (vehicleInput) */
 const MAX_UPGRADES = 20;
 
-/** What the Garage's car always is, whichever model */
-const GARAGE_TYPE = 'Compact Groundcar';
-const placeOf = (key: string) => LIVING.find((l) => l.key === key)!;
+const garageUrl = (o: FileOwner) => `/api/garage/${o.kind}/${o.id}`;
+/** Keyed under the crew or runner, so the server's word on changes to it refreshes this */
+const useGarage = (o: FileOwner) => useQuery({ queryKey: [o.kind, o.id, 'garage'], queryFn: () => api<GarageView>(garageUrl(o)), retry: false });
+
+/** Who a vehicle can be given to: a crew's runners, or the crews a runner is in */
+export interface GarageTaker extends FileOwner {
+    name: string;
+}
 
 /**
- * Accommodation founders install in the HQ: a place from the living table for its price less
- * 5,000eb, upgraded later for the difference. Crew members claim a bed under Living on their runner's downtime page.
+ * A crew's or a runner's vehicles and where they're parked. A crew's keepers look after its own;
+ * the Garage's groundcar can't be taken out or given away. Under them, what the runners living in
+ * the HQ park in its spaces, to look at. A runner's are their player's, and one living in an HQ
+ * shares its spaces.
  */
-export function Homes({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
-    const me = useUser();
-    const founder = canManageCrew(me, crew);
-    const [living, setLiving] = useState('');
-    const install = useAction(() => api(`${base(crew)}/homes`, 'POST', { living }), 'accommodation installed.', () => setLiving(''));
-    const remove = useAction((id: string) => api(`${base(crew)}/homes/${id}`, 'DELETE'), 'accommodation taken out.');
-    const picked = HOME_PLACES.find((l) => l.key === living);
-
-    return (
-        <Card className="space-y-3">
-            <CardTitle help="living space installed in the HQ. it costs its price on the living table less 5,000eb, and counts as owned: whoever claims it gets the place's DT and humanity with no rent. claim it under Living on your runner's Lifestyle page.">
-                Crew accommodation
-            </CardTitle>
-            {!hq.homes.length && <Say>none installed.</Say>}
-            <ul className="space-y-3">
-                {hq.homes.map((h) => {
-                    const place = placeOf(h.living);
-                    return (
-                        <li key={h.id} className="live-in space-y-1.5">
-                            <div className="flex flex-wrap items-baseline gap-x-3">
-                                <span className="font-display text-primary">{place.label}</span>
-                                <span className="text-xs text-muted-foreground">
-                                    {h.claimedBy.length}/{place.occupants ?? '?'} claimed · {place.dtMonth} DT a month, +{place.dtGig} a gig, humanity {place.humanity >= 0 ? '+' : ''}
-                                    {place.humanity} · <Eb amount={h.paid} /> paid
-                                </span>
-                            </div>
-                            {h.claimedBy.length > 0 && (
-                                <div className="flex flex-wrap gap-2">
-                                    {h.claimedBy.map((r) => (
-                                        <RunnerChip key={r.id} runner={r} />
-                                    ))}
-                                </div>
-                            )}
-                            {founder && <UpgradeHome crew={crew} home={h} onRemove={() => remove.mutate(h.id)} />}
-                        </li>
-                    );
-                })}
-            </ul>
-            {founder && (
-                <div className="space-y-2 border-t border-border pt-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Select
-                            aria-label="Install accommodation"
-                            className="min-w-48 flex-1"
-                            value={living}
-                            onChange={setLiving}
-                            placeholder="Install accommodation..."
-                            options={HOME_PLACES.map((l) => ({ value: l.key, label: l.label, hint: eb(installCost(l)) }))}
-                        />
-                        <ConfirmButton
-                            variant="default"
-                            size="sm"
-                            label="Install"
-                            disabled={!picked || install.isPending}
-                            title={`Install ${picked?.label ?? 'accommodation'}?`}
-                            description={picked ? `${eb(installCost(picked))} (its ${eb(picked.price)} price, less 5,000eb).` : ''}
-                            onConfirm={() => picked && install.mutate()}
-                        />
-                    </div>
-                </div>
-            )}
-        </Card>
-    );
-}
-
-function UpgradeHome({ crew, home, onRemove }: { crew: CrewView; home: CrewHqView['homes'][number]; onRemove: () => void }) {
-    const [living, setLiving] = useState('');
-    const from = placeOf(home.living);
-    const better = HOME_PLACES.filter((l) => l.price > from.price && (l.occupants === null || l.occupants >= home.claimedBy.length));
-    const to = better.find((l) => l.key === living);
-    const upgrade = useAction(() => api(`${base(crew)}/homes/${home.id}`, 'PATCH', { living }), 'accommodation upgraded.', () => setLiving(''));
-    return (
-        <div className="flex flex-wrap items-center gap-2">
-            {better.length > 0 && (
-                <>
-                    <Select className="min-w-48 flex-1" value={living} onChange={setLiving} placeholder="Upgrade to..." options={better.map((l) => ({ value: l.key, label: l.label, hint: eb(upgradeCost(from, l)) }))} />
-                    <ConfirmButton
-                        variant="outline"
-                        size="sm"
-                        label="Upgrade"
-                        disabled={!to || upgrade.isPending}
-                        title={`Upgrade to ${to?.label ?? '...'}?`}
-                        description={to ? `${eb(upgradeCost(from, to))}: the difference in price, with no discount this time.` : ''}
-                        onConfirm={() => to && upgrade.mutate()}
-                    />
-                </>
-            )}
-            <ConfirmButton size="sm" label="Take out" title={`Take out the ${from.label}?`} description="Whoever lives there has nowhere set until they pick again. Nothing is refunded." onConfirm={onRemove} />
-        </div>
-    );
-}
-
-/** The crew's vehicles. The Garage's groundcar can't be taken out; everything else is up to the inventory's keepers. */
-export function Vehicles({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
-    const me = useUser();
-    const keep = canKeepInventory(me, crew);
+export function Garage({ owner, takers }: { owner: FileOwner; takers: GarageTaker[] }) {
+    const { data: garage, isError, error } = useGarage(owner);
     const [editing, setEditing] = useState<string | null>(null);
-    const remove = useAction((id: string) => api(`${base(crew)}/vehicles/${id}`, 'DELETE'), 'vehicle gone.');
-    const full = hq.parking !== null && hq.vehicles.length > hq.parking;
+    if (isError) return <Say>{error.message}</Say>;
+    if (!garage) return <Loading>opening the garage...</Loading>;
+    const { parking, used, hq, canKeep, vehicles, residents } = garage;
+    const crew = owner.kind === 'crews';
+    const full = parking !== null && used > parking;
 
     return (
-        <Card className="space-y-3">
+        <Card className="space-y-4">
             <CardTitle
-                help="vehicles the crew keeps. the Garage comes with a Compact Groundcar, which goes with the Garage: say which model it is under Edit."
+                help={
+                    crew
+                        ? "vehicles the crew keeps, and those of runners living in the HQ, who share its parking. the Garage comes with a Compact Groundcar, which goes with the Garage: say which model it is under Edit. give one to a runner and it's theirs, with what's on its drives."
+                        : `vehicles of their own. ${hq ? "they live in the crew's HQ, so they park in its spaces and the crew sees what's there (not the notes)." : 'where they live says how many fit.'} give one to a crew they're in and it's the crew's, with what's on its drives.`
+                }
                 actions={
-                    <span className="flex items-center gap-3">
-                        {hq.parking !== null && (
-                            <span className={cn('text-xs', full ? 'text-destructive' : 'text-muted-foreground')}>
-                                {hq.vehicles.length}/{hq.parking} parking
-                            </span>
-                        )}
-                        {keep && editing !== 'new' && (
-                            <Button variant="outline" size="sm" onClick={() => setEditing('new')}>
-                                Add a vehicle
+                    <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
+                        <span className={cn('text-xs', full ? 'text-destructive' : 'text-muted-foreground')}>
+                            {parking === null ? `${used} parked` : `${used} of ${parking} spaces taken`}
+                            {full && ': too many'}
+                        </span>
+                        {canKeep && editing !== 'new' && (
+                            <Button size="sm" onClick={() => setEditing('new')}>
+                                <Plus /> Add a vehicle
                             </Button>
                         )}
                     </span>
                 }
             >
-                Vehicles
+                {hq ? (
+                    <>
+                        Parked at{' '}
+                        <Link to={`/crews/${hq.slug}/garage`} className="hover:text-primary">
+                            {hq.name} HQ
+                        </Link>
+                    </>
+                ) : (
+                    'Vehicles'
+                )}
             </CardTitle>
-            {!hq.vehicles.length && <Say>no vehicles.</Say>}
+            {canKeep && editing === 'new' && <VehicleForm owner={owner} onDone={() => setEditing(null)} />}
+            {!vehicles.length && editing !== 'new' && <Say>{parking === 0 && !used ? "nothing parked, and there's nowhere to park it." : 'no vehicles.'}</Say>}
             <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {hq.vehicles.map((v) =>
+                {vehicles.map((v) =>
                     editing === v.id ? (
                         <li key={v.id} className="md:col-span-2 xl:col-span-3">
-                            <VehicleForm crew={crew} vehicle={v} onDone={() => setEditing(null)} />
+                            <VehicleForm owner={owner} vehicle={v} onDone={() => setEditing(null)} />
                         </li>
                     ) : (
-                        <li key={v.id} className="live-in space-y-1.5">
-                            {v.photos.length > 0 && <ArtGallery artIds={v.photos} name={v.nickname || v.name} bare wide />}
-                            <div className="flex items-start gap-2">
-                                <div className="min-w-0 flex-1">
-                                    <p className="font-display text-primary">{v.nickname || v.name}</p>
-                                    <p className="text-xs text-muted-foreground">
-                                        {[v.nickname && v.name, v.category !== v.name && v.category, v.garage ? "the Garage's" : `added by ${v.by ?? 'someone'}`].filter(Boolean).join(' · ')}
-                                    </p>
-                                </div>
-                                {keep && (
-                                    <>
-                                        <Button variant="ghost" size="icon" title="Edit" aria-label={`Edit ${v.nickname || v.name}`} onClick={() => setEditing(v.id)}>
-                                            <Pencil />
-                                        </Button>
-                                        {!v.garage && (
-                                            <ConfirmButton
-                                                size="icon"
-                                                label={
-                                                    <>
-                                                        <X aria-hidden />
-                                                        <span className="sr-only">Remove {v.nickname || v.name}</span>
-                                                    </>
-                                                }
-                                                title={`Remove ${v.nickname || v.name}?`}
-                                                description="It comes off the crew's vehicles, with its pictures and notes."
-                                                onConfirm={() => remove.mutate(v.id)}
-                                            />
-                                        )}
-                                    </>
-                                )}
-                            </div>
-                            <VehicleStatsLine vehicle={v} />
-                            {v.upgrades.length > 0 && <p className="text-sm">{v.upgrades.join(' · ')}</p>}
-                            {v.note && <MentionText text={v.note} className="text-muted-foreground" />}
-                        </li>
+                        <Vehicle key={v.id} vehicle={v} crew={crew}>
+                            {canKeep && <VehicleActions owner={owner} vehicle={v} takers={takers} onEdit={() => setEditing(v.id)} />}
+                        </Vehicle>
                     ),
                 )}
             </ul>
-            {keep && editing === 'new' && <VehicleForm crew={crew} onDone={() => setEditing(null)} />}
+            {residents.map(({ runner, vehicles }) => (
+                <section key={runner.id} className="space-y-3 border-t border-border pt-4">
+                    <h3 className={cn('flex flex-wrap items-center gap-2', headingClass)}>
+                        <RunnerChip runner={runner} />
+                        lives here
+                    </h3>
+                    <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        {vehicles.map((v) => (
+                            <Vehicle key={v.id} vehicle={v} crew={false} />
+                        ))}
+                    </ul>
+                </section>
+            ))}
         </Card>
     );
 }
 
+/** One vehicle: its pictures, names, stats, upgrades and note. `children`: what can be done with it, beside its name. */
+function Vehicle({ vehicle: v, crew, children }: { vehicle: VehicleView; crew: boolean; children?: ReactNode }) {
+    return (
+        <li className="live-in space-y-1.5">
+            {v.photos.length > 0 && <ArtGallery artIds={v.photos} name={v.nickname || v.name} bare wide />}
+            <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                    <p className="font-display break-words text-primary">{v.nickname || v.name}</p>
+                    <p className="text-xs text-muted-foreground">{[v.nickname && v.name, v.category !== v.name && v.category, v.garage ? "the Garage's" : crew && `added by ${v.by ?? 'someone'}`].filter(Boolean).join(' · ')}</p>
+                </div>
+                {children}
+            </div>
+            <VehicleStatsLine vehicle={v} />
+            {v.upgrades.length > 0 && <p className="text-sm">{v.upgrades.join(' · ')}</p>}
+            {v.note && <MentionText text={v.note} className="text-muted-foreground" />}
+        </li>
+    );
+}
+
+/** Edit, and what's done now and then: giving it away and removing it. The Garage's own only has Edit. */
+function VehicleActions({ owner, vehicle: v, takers, onEdit }: { owner: FileOwner; vehicle: VehicleView; takers: GarageTaker[]; onEdit: () => void }) {
+    const [doing, setDoing] = useState<'give' | 'remove' | null>(null);
+    const name = v.nickname || v.name;
+    const remove = useAction(() => api(`${garageUrl(owner)}/${v.id}`, 'DELETE'), 'vehicle gone.');
+    const crew = owner.kind === 'crews';
+    return (
+        <span className="flex shrink-0 items-center">
+            <Button variant="ghost" size="icon" title="Edit" aria-label={`Edit ${name}`} onClick={onEdit}>
+                <Pencil />
+            </Button>
+            {!v.garage && (
+                <MoreMenu
+                    size="icon"
+                    label={`More for ${name}`}
+                    items={[
+                        takers.length > 0 && { key: 'give', label: crew ? 'Give to a runner' : 'Give to a crew', hint: "with what's on its drives", onSelect: () => setDoing('give') },
+                        { key: 'remove', label: 'Remove', danger: true, onSelect: () => setDoing('remove') },
+                    ]}
+                />
+            )}
+            <Dialog open={doing === 'give'} onOpenChange={(o) => !o && setDoing(null)}>
+                <DialogContent aria-describedby={undefined}>
+                    <DialogTitle help={`it leaves this garage for theirs. files on its onboard Agent and NET Architecture go too${crew ? ", and the architecture becomes the player's own" : ''}.`}>Give {name}</DialogTitle>
+                    <GiveForm owner={owner} vehicle={v} takers={takers} onDone={() => setDoing(null)} />
+                </DialogContent>
+            </Dialog>
+            <ConfirmDialog
+                open={doing === 'remove'}
+                onOpenChange={(o) => !o && setDoing(null)}
+                title={`Remove ${name}?`}
+                description="It goes for good, with its pictures and notes. Files on its drives wait under Unsorted."
+                onConfirm={() => remove.mutate()}
+            />
+        </span>
+    );
+}
+
+function GiveForm({ owner, vehicle, takers, onDone }: { owner: FileOwner; vehicle: VehicleView; takers: GarageTaker[]; onDone: () => void }) {
+    const [to, setTo] = useState(takers.length === 1 ? takers[0].id : '');
+    const give = useAction(() => api(`${garageUrl(owner)}/${vehicle.id}/give`, 'POST', { to: { kind: takers[0].kind, id: to } }), 'vehicle handed over.', onDone);
+    return (
+        <form
+            onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+                give.mutate();
+            }}
+            className="mt-4"
+        >
+            <Label htmlFor="vehicle-to">To</Label>
+            <Select id="vehicle-to" value={to} onChange={setTo} placeholder={owner.kind === 'crews' ? 'Pick a runner' : 'Pick a crew'} options={takers.map((t) => ({ value: t.id, label: t.name }))} />
+            <div className="mt-6 flex justify-end">
+                <Button disabled={!to || give.isPending}>Give</Button>
+            </div>
+        </form>
+    );
+}
+
 /** Its kind and stats in a line: "Land · SDP 50 · SP 13 · 4 seats · MOVE 20 · 100 mph / 161 kph". */
-function VehicleStatsLine({ vehicle: v }: { vehicle: CrewVehicleView }) {
+function VehicleStatsLine({ vehicle: v }: { vehicle: VehicleView }) {
     const stats = [
         VEHICLE_TYPE_NAMES[v.type],
         v.sdp !== null && `SDP ${v.sdp}`,
@@ -230,7 +215,7 @@ function NumberField({ id, label, value, onChange, max, hint, help }: { id: stri
     );
 }
 
-function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: CrewVehicleView; onDone: () => void }) {
+function VehicleForm({ owner, vehicle, onDone }: { owner: FileOwner; vehicle?: VehicleView; onDone: () => void }) {
     const catalog = useItemCatalog();
     const [form, setForm] = useState({
         name: vehicle?.name ?? '',
@@ -263,7 +248,7 @@ function VehicleForm({ crew, vehicle, onDone }: { crew: CrewView; vehicle?: Crew
         if (name && !form.upgrades.includes(name)) set({ upgrades: [...form.upgrades, name] });
         setAdding('');
     };
-    const save = useAction((input: unknown) => (vehicle ? api(`${base(crew)}/vehicles/${vehicle.id}`, 'PATCH', input) : api(`${base(crew)}/vehicles`, 'POST', input)), 'vehicle saved.', onDone);
+    const save = useAction((input: unknown) => (vehicle ? api(`${garageUrl(owner)}/${vehicle.id}`, 'PATCH', input) : api(garageUrl(owner), 'POST', input)), 'vehicle saved.', onDone);
     const submit = (e: FormEvent) => {
         e.preventDefault();
         const result = vehicleInput.safeParse(form);
