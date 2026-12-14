@@ -44,12 +44,6 @@ export function ItemRow({ owner, view, containerId, can, item, catalog }: { owne
     });
     const save = useAction((input: CrewItemInput) => api(url, 'PATCH', input), 'inventory updated.', () => setDoing(null));
     const remove = useAction(() => api(url, 'DELETE'), 'taken out.');
-    if (doing === 'edit')
-        return (
-            <li className="py-2">
-                <ItemForm view={view} item={item} busy={save.isPending} action="Save" onSave={save.mutate} onCancel={() => setDoing(null)} />
-            </li>
-        );
     return (
         <li className="live-in flex items-start gap-3 py-2">
             <span className="min-w-8 shrink-0 pt-0.5 text-right font-display text-lg leading-none text-primary tabular-nums">
@@ -86,6 +80,12 @@ export function ItemRow({ owner, view, containerId, can, item, catalog }: { owne
                     />
                 )}
             </span>
+            <Dialog open={doing === 'edit'} onOpenChange={(o) => !o && setDoing(null)}>
+                <DialogContent aria-describedby={undefined}>
+                    <DialogTitle>Edit {item.name}</DialogTitle>
+                    <ItemForm view={view} item={item} busy={save.isPending} action="Save" back="Cancel" onSave={save.mutate} onBack={() => setDoing(null)} />
+                </DialogContent>
+            </Dialog>
             <Dialog open={doing === 'move'} onOpenChange={(o) => !o && setDoing(null)}>
                 <DialogContent aria-describedby={undefined}>
                     <DialogTitle help={owner.kind === 'crews' ? 'to another container here, or one of your own runners in the crew.' : 'to another container here, or a crew they are in.'}>Move {item.name}</DialogTitle>
@@ -170,7 +170,7 @@ function Known({ name }: { name: string }) {
 }
 
 /** Name, how many and a note: putting something in, or changing it. Names are free text; typing suggests Cyberpunk RED's items. */
-export function ItemForm({ view, item, busy, action, onSave, onCancel }: { view: InventoryView; item?: CrewItem; busy: boolean; action: string; onSave: (input: CrewItemInput) => void; onCancel: () => void }) {
+export function ItemForm({ view, item, busy, action, back, onSave, onBack }: { view: InventoryView; item?: CrewItem; busy: boolean; action: string; back: string; onSave: (input: CrewItemInput) => void; onBack: () => void }) {
     const [form, setForm] = useState({ name: item?.name ?? '', quantity: String(item?.quantity ?? 1), description: item?.description ?? '' });
     const [error, setError] = useState('');
     const suggestions = useSuggestions(view);
@@ -186,7 +186,7 @@ export function ItemForm({ view, item, busy, action, onSave, onCancel }: { view:
         onSave(result.data);
     };
     return (
-        <form onSubmit={submit} className="cut-frame space-y-2 p-3 [--cut:8px] [--frame:var(--color-primary)]">
+        <form onSubmit={submit} className="mt-4 space-y-4">
             <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
                 <div>
                     <Label htmlFor={`${id}-name`}>Item</Label>
@@ -204,10 +204,10 @@ export function ItemForm({ view, item, busy, action, onSave, onCancel }: { view:
             </div>
             {error && <FieldError>{error}</FieldError>}
             <div className="flex justify-end gap-2">
-                <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-                    Cancel
+                <Button type="button" variant="ghost" onClick={onBack}>
+                    {back}
                 </Button>
-                <Button type="submit" size="sm" disabled={busy || !form.name.trim()}>
+                <Button type="submit" disabled={busy || !form.name.trim()}>
                     {action}
                 </Button>
             </div>

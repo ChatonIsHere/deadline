@@ -9,7 +9,6 @@ import {
     type InventoryContainer,
     type InventoryRoom,
     type InventoryView,
-    MAIN_ROOM,
     roomInput,
     usualKind,
 } from '@shared/inventory';
@@ -45,7 +44,7 @@ import {
     Warehouse,
     Wrench,
 } from 'lucide-react';
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { AccessEditor, accessSummary, type GrantNames } from '@/components/access-editor';
 import { BalancedColumns } from '@/components/balanced-columns';
@@ -105,6 +104,7 @@ const KIND_ORDER = Object.keys(KINDS);
 const orderOf = (catalog: Catalog | null, item: CrewItem) => KIND_ORDER.indexOf(catalog?.byName.get(itemKey(item.name))?.kind ?? 'other');
 
 const matches = (i: CrewItem, q: string) => itemKey(`${i.name} ${i.description}`).includes(q);
+const roomUrl = (owner: FileOwner, key: string) => `${inventoryUrl(owner)}/rooms/${key.slice('room:'.length)}`;
 const total = (items: CrewItem[] | null) => items?.reduce((n, i) => n + i.quantity, 0) ?? 0;
 
 interface Place {
@@ -123,8 +123,7 @@ export function Inventory({ owner, crew = null }: { owner: FileOwner; crew?: Cre
     const { data: view, isError, error } = useQuery({ queryKey: inventoryKey(owner), queryFn: () => api<InventoryView>(inventoryUrl(owner)), retry: false });
     const [params, setParams] = useSearchParams();
     const [search, setSearch] = useState('');
-    const [adding, setAdding] = useState<'room' | 'container' | null>(null);
-    const [history, setHistory] = useState(false);
+    const [doing, setDoing] = useState<'manage' | 'history' | null>(null);
     const pick = (key: string) =>
         setParams(
             (p) => {
@@ -134,14 +133,6 @@ export function Inventory({ owner, crew = null }: { owner: FileOwner; crew?: Cre
             },
             { replace: true },
         );
-    const addRoom = useAction(
-        (name: string) => api<InventoryView>(`${inventoryUrl(owner)}/rooms`, 'POST', { name }),
-        'room added.',
-        (v) => {
-            setAdding(null);
-            pick(v.rooms.filter((r) => r.kind === 'room').at(-1)?.key ?? '');
-        },
-    );
 
     if (isError) return <Say>{error.message}</Say>;
     if (!view) return <Loading>counting...</Loading>;
@@ -158,32 +149,24 @@ export function Inventory({ owner, crew = null }: { owner: FileOwner; crew?: Cre
     const several = view.rooms.length > 1 || !!crew;
 
     return (
-        <div className={cn('grid grid-cols-1 items-start gap-5', several && 'lg:grid-cols-[15rem_minmax(0,1fr)]')}>
-            {several && <Rooms place={place} current={q ? '' : (room?.key ?? '')} onPick={(key) => (setSearch(''), pick(key))} />}
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
+            <Rooms place={place} current={q ? '' : (room?.key ?? '')} onPick={(key) => (setSearch(''), pick(key))}>
+                <Button size="sm" variant="outline" onClick={() => setDoing('history')}>
+                    History
+                </Button>
+                {view.canBuild && (
+                    <Button size="sm" variant="outline" onClick={() => setDoing('manage')}>
+                        Manage rooms
+                    </Button>
+                )}
+            </Rooms>
             <div className="min-w-0 space-y-5">
-                <div className="flex flex-wrap items-center gap-2">
-                    {things > SEARCH_FROM && <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search everything here" aria-label="Search everything here" className="min-w-48 flex-1 sm:max-w-xs" />}
-                    <div className="ml-auto flex flex-wrap justify-end gap-2">
-                        <Button size="sm" variant="outline" onClick={() => setHistory(true)}>
-                            History
-                        </Button>
-                        {view.canBuild && view.canAddRooms && (
-                            <Button size="sm" variant="outline" onClick={() => setAdding('room')}>
-                                <Plus /> Add a room
-                            </Button>
-                        )}
-                        {view.canBuild && (
-                            <Button size="sm" onClick={() => setAdding('container')}>
-                                <Plus /> Add a container
-                            </Button>
-                        )}
-                    </div>
-                </div>
+                {things > SEARCH_FROM && <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search everything here" aria-label="Search everything here" className="sm:max-w-xs" />}
 
-                {!sections.length && <Say>{q ? 'nothing like that here.' : view.canBuild ? 'nothing to keep things in yet. add a container: shelves, a locker, a fridge.' : "nothing here you've been let into."}</Say>}
+                {!sections.length && <Say>{q ? 'nothing like that here.' : view.canBuild ? 'nothing to keep things in yet. add shelves, a locker or a fridge under manage rooms.' : "nothing here you've been let into."}</Say>}
                 {sections.map(({ room: r, containers }) => (
                     <section key={r.key} className="space-y-3" aria-label={r.name}>
-                        {several && <RoomHeading owner={owner} room={r} canChange={view.canAddRooms && r.kind === 'room'} onGone={() => pick('')} />}
+                        {several && <RoomHeading room={r} />}
                         {!containers.length && <Say>nothing in here.</Say>}
                         <BalancedColumns minWidth="100rem">
                             {containers.map((c) => (
@@ -194,25 +177,14 @@ export function Inventory({ owner, crew = null }: { owner: FileOwner; crew?: Cre
                 ))}
             </div>
 
-            <InventoryHistory owner={owner} open={history} onOpenChange={setHistory} />
-            <Dialog open={adding === 'room'} onOpenChange={(o) => !o && setAdding(null)}>
-                <DialogContent aria-describedby={undefined}>
-                    <DialogTitle>Add a room</DialogTitle>
-                    <RoomForm busy={addRoom.isPending} action="Add room" onSave={addRoom.mutate} />
-                </DialogContent>
-            </Dialog>
-            <Dialog open={adding === 'container'} onOpenChange={(o) => !o && setAdding(null)}>
-                <DialogContent aria-describedby={undefined} className="max-w-xl">
-                    <DialogTitle>Add a container</DialogTitle>
-                    <ContainerForm place={place} room={room?.key ?? MAIN_ROOM} onDone={() => setAdding(null)} />
-                </DialogContent>
-            </Dialog>
+            <InventoryHistory owner={owner} open={doing === 'history'} onOpenChange={(o) => !o && setDoing(null)} />
+            <ManageRooms place={place} open={doing === 'manage'} onOpenChange={(o) => !o && setDoing(null)} />
         </div>
     );
 }
 
-/** The rooms: a list down the side on a wide screen, a box to pick from on a narrow one. And who sets them up, for a crew's. */
-function Rooms({ place: { crew, view }, current, onPick }: { place: Place; current: string; onPick: (key: string) => void }) {
+/** The rooms: a list down the side on a wide screen, a box to pick from on a narrow one, with `children`'s buttons under them. And who sets them up, for a crew's. */
+function Rooms({ place: { crew, view }, current, onPick, children }: { place: Place; current: string; onPick: (key: string) => void; children: ReactNode }) {
     const count = (key: string) => view.containers.filter((c) => !key || c.room === key).reduce((n, c) => n + total(c.items), 0);
     const all = [{ key: '', name: 'Everywhere', icon: Boxes }, ...view.rooms.map((r) => ({ key: r.key, name: r.name, icon: roomIcon(r) }))].map((r) => ({ ...r, count: count(r.key) }));
     return (
@@ -241,8 +213,10 @@ function Rooms({ place: { crew, view }, current, onPick }: { place: Place; curre
                         ))}
                     </ul>
                 </nav>
+                <div className="mt-4 grid gap-2">{children}</div>
             </Card>
             {crew && <SetUpBy crew={crew} />}
+            <div className="flex justify-end gap-2 sm:col-span-full lg:hidden">{children}</div>
         </div>
     );
 }
@@ -272,46 +246,149 @@ function SetUpBy({ crew }: { crew: CrewView }) {
     );
 }
 
-function RoomHeading({ owner, room, canChange, onGone }: { owner: FileOwner; room: InventoryRoom; canChange: boolean; onGone: () => void }) {
-    const [doing, setDoing] = useState<'rename' | 'remove' | null>(null);
-    const url = `${inventoryUrl(owner)}/rooms/${room.key.slice('room:'.length)}`;
-    const rename = useAction(
-        (name: string) => api(url, 'PATCH', { name }),
-        'room renamed.',
-        () => setDoing(null),
-    );
-    const remove = useAction(() => api(url, 'DELETE'), 'room gone.', onGone);
+function RoomHeading({ room }: { room: InventoryRoom }) {
     const Icon = roomIcon(room);
     return (
-        <div className="flex min-h-9 items-center gap-2 border-b border-border">
-            <h2 className={cn('flex min-w-0 flex-1 items-center gap-2', headingClass)}>
-                <Icon className="size-4 shrink-0" aria-hidden />
-                <span className="min-w-0 break-words">{room.name}</span>
-            </h2>
-            {canChange && (
-                <MoreMenu
-                    size="icon"
-                    label={`More for ${room.name}`}
-                    items={[
-                        { key: 'rename', label: 'Rename', onSelect: () => setDoing('rename') },
-                        { key: 'remove', label: 'Remove', danger: true, onSelect: () => setDoing('remove') },
-                    ]}
+        <h2 className={cn('flex min-h-9 items-center gap-2 border-b border-border', headingClass)}>
+            <Icon className="size-4 shrink-0" aria-hidden />
+            <span className="min-w-0 break-words">{room.name}</span>
+        </h2>
+    );
+}
+
+type Managing = { on: 'list' } | { on: 'room'; room?: InventoryRoom } | { on: 'container'; container?: InventoryContainer; room: string } | { on: 'access'; container: InventoryContainer };
+
+/** Every room with the containers in it: adding, changing and removing both, one thing at a time in the same window. */
+function ManageRooms({ place, open, onOpenChange }: { place: Place; open: boolean; onOpenChange: (open: boolean) => void }) {
+    const [at, setAt] = useState<Managing>({ on: 'list' });
+    const list = () => setAt({ on: 'list' });
+    const title = at.on === 'list' ? 'Manage rooms' : at.on === 'access' ? `Permissions: ${at.container.name}` : at.on === 'room' ? (at.room ? `Rename ${at.room.name}` : 'Add a room') : at.container ? `Edit ${at.container.name}` : 'Add a container';
+    return (
+        <Dialog
+            open={open}
+            onOpenChange={(o) => {
+                onOpenChange(o);
+                list();
+            }}
+        >
+            <DialogContent aria-describedby={undefined} className="max-w-xl">
+                <DialogTitle>{title}</DialogTitle>
+                {at.on === 'list' && <RoomList place={place} go={setAt} />}
+                {at.on === 'room' && <RoomForm owner={place.owner} room={at.room} onDone={list} onBack={list} />}
+                {at.on === 'container' && <ContainerForm place={place} container={at.container} room={at.room} onDone={list} onBack={list} />}
+                {at.on === 'access' && place.crew && <AccessForm owner={place.owner} crew={place.crew} container={at.container} onDone={list} onBack={list} />}
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function RoomList({ place: { owner, crew, view }, go }: { place: Place; go: (to: Managing) => void }) {
+    const [removing, setRemoving] = useState<InventoryRoom | InventoryContainer | null>(null);
+    const removeRoom = useAction((key: string) => api(roomUrl(owner, key), 'DELETE'), 'room gone.');
+    return (
+        <div className="mt-4 space-y-4">
+            <ul className="divide-y divide-border border-y border-border">
+                {view.rooms.map((r) => {
+                    const Icon = roomIcon(r);
+                    const containers = view.containers.filter((c) => c.room === r.key);
+                    return (
+                        <li key={r.key} className="py-2">
+                            <div className="flex min-h-9 items-center gap-2">
+                                <Icon className="size-4 shrink-0 text-accent" aria-hidden />
+                                <span className="min-w-0 flex-1 break-words">{r.name}</span>
+                                {view.canAddRooms && r.kind === 'room' && (
+                                    <MoreMenu
+                                        size="icon"
+                                        label={`More for ${r.name}`}
+                                        items={[
+                                            { key: 'rename', label: 'Rename', onSelect: () => go({ on: 'room', room: r }) },
+                                            { key: 'remove', label: 'Remove', danger: true, onSelect: () => setRemoving(r) },
+                                        ]}
+                                    />
+                                )}
+                                <Button size="sm" variant="outline" aria-label={`Add a container to ${r.name}`} onClick={() => go({ on: 'container', room: r.key })}>
+                                    <Plus /> <span className="sm:hidden">Add</span>
+                                    <span className="max-sm:hidden">Container</span>
+                                </Button>
+                            </div>
+                            {containers.length > 0 && (
+                                <ul className="pl-6">
+                                    {containers.map((c) => (
+                                        <li key={c.id} className="flex min-h-8 items-center gap-2 text-sm">
+                                            <span className="min-w-0 flex-1 break-words text-muted-foreground">{c.name}</span>
+                                            {c.can.manage && (
+                                                <MoreMenu
+                                                    size="icon"
+                                                    label={`More for ${c.name}`}
+                                                    items={[
+                                                        crew && { key: 'access', label: 'Permissions', hint: 'who can see, store and take', onSelect: () => go({ on: 'access', container: c }) },
+                                                        { key: 'edit', label: 'Edit or move', hint: 'its name, kind, room and note', onSelect: () => go({ on: 'container', container: c, room: c.room }) },
+                                                        { key: 'remove', label: 'Remove', danger: true, onSelect: () => setRemoving(c) },
+                                                    ]}
+                                                />
+                                            )}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </li>
+                    );
+                })}
+            </ul>
+            {view.canAddRooms && (
+                <div className="flex justify-end">
+                    <Button onClick={() => go({ on: 'room' })}>
+                        <Plus /> Add a room
+                    </Button>
+                </div>
+            )}
+            {removing && 'can' in removing ? (
+                <RemoveContainer owner={owner} container={removing} open onOpenChange={() => setRemoving(null)} />
+            ) : (
+                <ConfirmDialog
+                    open={!!removing}
+                    onOpenChange={(o) => !o && setRemoving(null)}
+                    title={`Remove ${removing?.name}?`}
+                    description="Its containers go to the main room, with what's in them."
+                    onConfirm={() => removing && removeRoom.mutate(removing.key)}
                 />
             )}
-            <Dialog open={doing === 'rename'} onOpenChange={(o) => !o && setDoing(null)}>
-                <DialogContent aria-describedby={undefined}>
-                    <DialogTitle>Rename {room.name}</DialogTitle>
-                    <RoomForm name={room.name} busy={rename.isPending} action="Save" onSave={rename.mutate} />
-                </DialogContent>
-            </Dialog>
-            <ConfirmDialog open={doing === 'remove'} onOpenChange={(o) => !o && setDoing(null)} title={`Remove ${room.name}?`} description="Its containers go to the main room, with what's in them." onConfirm={() => remove.mutate()} />
         </div>
     );
 }
 
-function RoomForm({ name: was = '', busy, action, onSave }: { name?: string; busy: boolean; action: string; onSave: (name: string) => void }) {
-    const [name, setName] = useState(was);
+function RemoveContainer({ owner, container: c, open, onOpenChange }: { owner: FileOwner; container: InventoryContainer; open: boolean; onOpenChange: (open: boolean) => void }) {
+    const remove = useAction(() => api(`${inventoryUrl(owner)}/containers/${c.id}`, 'DELETE'), 'container gone.');
+    const held = total(c.items);
+    return (
+        <ConfirmDialog
+            open={open}
+            onOpenChange={onOpenChange}
+            title={`Remove ${c.name}?`}
+            description={held ? `It goes for good, with the ${held === 1 ? 'one thing' : `${held.toLocaleString('en-GB')} things`} in it. Move them somewhere else first to keep them.` : 'It goes for good. Nothing is in it.'}
+            onConfirm={() => remove.mutate()}
+        />
+    );
+}
+
+/** A form's button, with the way back to the list when it was opened from there. */
+function FormEnd({ onBack, children }: { onBack?: () => void; children: ReactNode }) {
+    return (
+        <div className="mt-6 flex justify-end gap-2">
+            {onBack && (
+                <Button type="button" variant="ghost" onClick={onBack}>
+                    Back
+                </Button>
+            )}
+            {children}
+        </div>
+    );
+}
+
+function RoomForm({ owner, room, onDone, onBack }: { owner: FileOwner; room?: InventoryRoom; onDone: () => void; onBack: () => void }) {
+    const [name, setName] = useState(room?.name ?? '');
     const [error, setError] = useState('');
+    const save = useAction((to: string) => (room ? api(roomUrl(owner, room.key), 'PATCH', { name: to }) : api(`${inventoryUrl(owner)}/rooms`, 'POST', { name: to })), room ? 'room renamed.' : 'room added.', onDone);
     return (
         <form
             className="mt-4"
@@ -319,21 +396,21 @@ function RoomForm({ name: was = '', busy, action, onSave }: { name?: string; bus
                 e.preventDefault();
                 const result = roomInput.safeParse({ name });
                 if (!result.success) return setError(firstIssue(result.error));
-                onSave(result.data.name);
+                save.mutate(result.data.name);
             }}
         >
             <Label htmlFor="room-name">Name</Label>
             <Input id="room-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="e.g. Roof" />
             {error && <FieldError>{error}</FieldError>}
-            <div className="mt-6 flex justify-end">
-                <Button disabled={busy || !name.trim()}>{action}</Button>
-            </div>
+            <FormEnd onBack={onBack}>
+                <Button disabled={save.isPending || !name.trim()}>{room ? 'Rename room' : 'Add room'}</Button>
+            </FormEnd>
         </form>
     );
 }
 
 /** A new container, or an old one's name, kind, room and note. Who can use a new one is set with it; an old one's has a window of its own. */
-function ContainerForm({ place: { owner, crew, view }, container, room, onDone }: { place: Place; container?: InventoryContainer; room: string; onDone: () => void }) {
+function ContainerForm({ place: { owner, crew, view }, container, room, onDone, onBack }: { place: Place; container?: InventoryContainer; room: string; onDone: () => void; onBack?: () => void }) {
     const [form, setForm] = useState<ContainerInput>(
         container ? { room: container.room, kind: container.kind, name: container.name, note: container.note } : { room, kind: usualKind(room), name: '', note: '', access: crew ? DEFAULT_ACCESS : undefined },
     );
@@ -383,14 +460,14 @@ function ContainerForm({ place: { owner, crew, view }, container, room, onDone }
             </div>
             {!container && crew && <AccessEditor crew={crew} rules={form.access ?? []} onChange={(access) => set({ access })} names={GRANTS} />}
             {error && <FieldError>{error}</FieldError>}
-            <div className="flex justify-end">
+            <FormEnd onBack={onBack}>
                 <Button disabled={save.isPending || (!!container && !form.name.trim())}>{container ? 'Save' : 'Add container'}</Button>
-            </div>
+            </FormEnd>
         </form>
     );
 }
 
-function AccessForm({ owner, crew, container, onDone }: { owner: FileOwner; crew: CrewView; container: InventoryContainer; onDone: () => void }) {
+function AccessForm({ owner, crew, container, onDone, onBack }: { owner: FileOwner; crew: CrewView; container: InventoryContainer; onDone: () => void; onBack?: () => void }) {
     const [rules, setRules] = useState<AccessRule[]>(container.access ?? []);
     const save = useAction((access: AccessRule[]) => api(`${inventoryUrl(owner)}/containers/${container.id}`, 'PATCH', { access }), 'permissions saved.', onDone);
     return (
@@ -402,9 +479,9 @@ function AccessForm({ owner, crew, container, onDone }: { owner: FileOwner; crew
             }}
         >
             <AccessEditor crew={crew} rules={rules} onChange={setRules} names={GRANTS} />
-            <div className="mt-6 flex justify-end">
+            <FormEnd onBack={onBack}>
                 <Button disabled={save.isPending}>Save permissions</Button>
-            </div>
+            </FormEnd>
         </form>
     );
 }
@@ -430,14 +507,12 @@ function Container({ place, container: c, q }: { place: Place; container: Invent
         `stored in ${c.name}.`,
         () => setRound((n) => n + 1),
     );
-    const remove = useAction(() => api(`${inventoryUrl(owner)}/containers/${c.id}`, 'DELETE'), 'container gone.');
     const Icon = KIND_ICONS[c.kind];
     const items = useMemo(() => [...(c.items ?? [])].sort((a, b) => orderOf(catalog, a) - orderOf(catalog, b)), [c.items, catalog]);
     // One found by its own name shows all it has
     const found = q ? items.filter((i) => matches(i, q)) : items;
     const list = found.length ? found : items;
     const shown = all || q || list.length <= SHOWN + 2 ? list : list.slice(0, SHOWN);
-    const held = total(c.items);
     const limited = limits(c.can);
 
     return (
@@ -460,7 +535,7 @@ function Container({ place, container: c, q }: { place: Place; container: Invent
                                 />
                             )}
                             {c.can.store && (
-                                <Button size="sm" variant="outline" aria-label={`Store something in ${c.name}`} aria-expanded={doing === 'store'} onClick={() => setDoing(doing === 'store' ? null : 'store')}>
+                                <Button size="sm" variant="outline" aria-label={`Store something in ${c.name}`} onClick={() => setDoing('store')}>
                                     <Plus /> Store
                                 </Button>
                             )}
@@ -484,9 +559,7 @@ function Container({ place, container: c, q }: { place: Place; container: Invent
                 )}
             </div>
 
-            {doing === 'store' && <ItemForm key={round} view={view} busy={store.isPending} action="Store it" onSave={store.mutate} onCancel={() => setDoing(null)} />}
-
-            {c.items && !c.items.length && doing !== 'store' && <p className="text-muted-foreground">empty.</p>}
+            {c.items && !c.items.length && <p className="text-muted-foreground">empty.</p>}
             {shown.length > 0 && (
                 <ul className="divide-y divide-border border-t border-border">
                     {shown.map((item) => (
@@ -502,6 +575,12 @@ function Container({ place, container: c, q }: { place: Place; container: Invent
                 </div>
             )}
 
+            <Dialog open={doing === 'store'} onOpenChange={(o) => !o && setDoing(null)}>
+                <DialogContent aria-describedby={undefined}>
+                    <DialogTitle>Store in {c.name}</DialogTitle>
+                    <ItemForm key={round} view={view} busy={store.isPending} action="Store it" back="Done" onSave={store.mutate} onBack={() => setDoing(null)} />
+                </DialogContent>
+            </Dialog>
             <InventoryHistory owner={owner} container={c} open={doing === 'history'} onOpenChange={(o) => !o && setDoing(null)} />
             <Dialog open={doing === 'edit'} onOpenChange={(o) => !o && setDoing(null)}>
                 <DialogContent aria-describedby={undefined}>
@@ -517,13 +596,7 @@ function Container({ place, container: c, q }: { place: Place; container: Invent
                     </DialogContent>
                 </Dialog>
             )}
-            <ConfirmDialog
-                open={doing === 'remove'}
-                onOpenChange={(o) => !o && setDoing(null)}
-                title={`Remove ${c.name}?`}
-                description={held ? `It goes for good, with the ${held === 1 ? 'one thing' : `${held.toLocaleString('en-GB')} things`} in it. Move them somewhere else first to keep them.` : 'It goes for good. Nothing is in it.'}
-                onConfirm={() => remove.mutate()}
-            />
+            <RemoveContainer owner={owner} container={c} open={doing === 'remove'} onOpenChange={(o) => !o && setDoing(null)} />
         </Card>
     );
 }
