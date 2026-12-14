@@ -9,6 +9,8 @@ export interface Suggestion {
     value: string;
     /** Shown on the right, and searched too. */
     hint?: string;
+    /** Which one it is, for onPick, where two share a name */
+    key?: string;
 }
 
 const MAX_SHOWN = 8;
@@ -46,6 +48,7 @@ export function Combobox({
     id,
     value,
     onChange,
+    onPick,
     suggestions,
     maxLength,
     placeholder,
@@ -58,6 +61,8 @@ export function Combobox({
     'aria-invalid'?: boolean;
     value: string;
     onChange: (value: string) => void;
+    /** One picked from the list. Without it, picking is the same as typing its name */
+    onPick?: (picked: Suggestion) => void;
     suggestions: Suggestion[];
     maxLength?: number;
     placeholder?: string;
@@ -70,7 +75,8 @@ export function Combobox({
     const show = open && matches.length > 0 && !exact;
 
     const pick = (s: Suggestion) => {
-        onChange(s.value);
+        if (onPick) onPick(s);
+        else onChange(s.value);
         setOpen(false);
     };
 

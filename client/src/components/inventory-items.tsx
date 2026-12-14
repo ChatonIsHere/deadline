@@ -16,7 +16,7 @@ import { Input, Label } from '@/components/ui/input';
 import { MoreMenu } from '@/components/ui/menu';
 import { Select } from '@/components/ui/select';
 import { api, useAction } from '@/lib/api';
-import { type Catalog, itemFacts, itemKey, KINDS, useItemCatalog } from '@/lib/items';
+import { type Catalog, type CatalogItem, itemFacts, itemKey, KINDS, useItemCatalog } from '@/lib/items';
 import { formatDay, useTimeZone } from '@/lib/time';
 import { firstIssue } from '@/lib/utils';
 
@@ -151,10 +151,13 @@ function useSuggestions(view: InventoryView): Suggestion[] {
     }, [view, catalog]);
 }
 
-/** The item's kind, price and book, under the name box, when it's one from the books, and its compendium entry in a new tab. */
 function Known({ name }: { name: string }) {
     const known = useItemCatalog()?.byName.get(itemKey(name));
-    if (!known) return null;
+    return known ? <KnownItem known={known} /> : null;
+}
+
+/** An item's kind, price and book, under the name box, when it's one from the books, and its compendium entry in a new tab. */
+export function KnownItem({ known }: { known: CatalogItem }) {
     return (
         <div className="flex items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">{itemFacts(known, true)}</p>

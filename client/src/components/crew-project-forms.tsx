@@ -1,15 +1,18 @@
 import { MAX_PLAN_COST, MAX_PLAN_ITEMS, type PlanInput, planInput, type PlanItemView, type PlansView, type PlanView } from '@shared/plans';
 import type { CrewView } from '@shared/schemas';
 import { Plus, X } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useMemo, useState } from 'react';
 import { FieldError, Money } from '@/components/common';
+import { KnownItem } from '@/components/inventory-items';
 import { MentionBox } from '@/components/mentions';
 import { Button } from '@/components/ui/button';
 import { headingClass } from '@/components/ui/card';
+import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useUser } from '@/lib/api';
+import { type Catalog, type CatalogItem, itemFacts, itemKey, useItemCatalog } from '@/lib/items';
 import { useUnsavedForm } from '@/lib/unsaved';
 import { cn, firstIssue } from '@/lib/utils';
 
@@ -69,7 +72,7 @@ export function PlanDialog({ crew, url, plan, onClose }: { crew: CrewView; url: 
     return (
         <Dialog open onOpenChange={(o) => !o && onClose()}>
             <DialogContent aria-describedby={undefined} className="max-w-2xl" onInteractOutside={(e) => e.preventDefault()}>
-                <DialogTitle help={plan ? "the votes were for what it was, so saving clears them and it's voted on again." : 'list everything it costs, with why each is needed. the crew votes on it as it stands: changing it later starts the vote again.'}>
+                <DialogTitle help={plan ? "the votes were for what it was, so saving clears them and it's voted on again." : 'list everything it costs, with why each is needed. type three letters to find something in the compendium, and its price fills in. the crew votes on it as it stands: changing it later starts the vote again.'}>
                     {plan ? `Edit ${plan.name}` : 'New project'}
                 </DialogTitle>
                 <PlanForm crew={crew} url={url} plan={plan} onClose={onClose} />
@@ -83,7 +86,16 @@ interface Line {
     name: string;
     reason: string;
     cost: string;
+    /** Which of the compendium's it is, picked from the list: some names are in two books at two prices */
+    picked: string | null;
+    /** The price filled in for it, so it can change with the name until someone types their own */
+    filled: string | null;
 }
+const NEW = { name: '', reason: '', cost: '', picked: null, filled: null };
+
+const pickKey = (i: CatalogItem) => (i.entry ? `${i.entry.kind}/${i.entry.id}` : i.name);
+/** The compendium item a cost is, if it's one */
+const knownOf = (catalog: Catalog | null, l: Pick<Line, 'name' | 'picked'>) => (l.picked && catalog?.items.find((i) => pickKey(i) === l.picked)) || catalog?.byName.get(itemKey(l.name)) || null;
 
 function PlanForm({ crew, url, plan, onClose }: { crew: CrewView; url: string; plan?: PlanView; onClose: () => void }) {
     const me = useUser();
@@ -91,13 +103,22 @@ function PlanForm({ crew, url, plan, onClose }: { crew: CrewView; url: string; p
     const [runnerId, setRunnerId] = useState(runners[0]?.id ?? '');
     const [name, setName] = useState(plan?.name ?? '');
     const [description, setDescription] = useState(plan?.description ?? '');
-    const [lines, setLines] = useState<Line[]>(() => (plan ? plan.items.map((i, key) => ({ key, name: i.name, reason: i.reason, cost: String(i.cost) })) : [{ key: 0, name: '', reason: '', cost: '' }]));
+    const [lines, setLines] = useState<Line[]>(() => (plan ? plan.items.map((i, key) => ({ ...NEW, key, name: i.name, reason: i.reason, cost: String(i.cost) })) : [{ ...NEW, key: 0 }]));
+    const catalog = useItemCatalog();
+    const suggestions = useMemo<Suggestion[]>(() => (catalog?.items ?? []).map((i) => ({ value: i.name, hint: itemFacts(i), key: pickKey(i) })), [catalog]);
     const [error, setError] = useState('');
     useUnsavedForm({ name, description, lines });
     const save = useAction((input: PlanInput) => (plan ? api(url, 'PUT', input) : api(url, 'POST', { ...input, runnerId })), plan ? "changed. it's back to the vote." : "it's up for a vote.", onClose);
 
     const set = (key: number, patch: Partial<Line>) => setLines(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-    const add = () => setLines([...lines, { key: Math.max(...lines.map((l) => l.key)) + 1, name: '', reason: '', cost: '' }]);
+    // Typing a name it knows fills in the price, but never over one that was typed. Picking one always does.
+    const setItem = (l: Line, name: string, picked: string | null) => {
+        const price = knownOf(catalog, { name, picked })?.price;
+        const filled = price ? String(price) : null;
+        const ours = l.cost === '' || l.cost === l.filled;
+        set(l.key, { name, picked, ...(ours || (picked && filled) ? { cost: filled ?? '', filled } : {}) });
+    };
+    const add = () => setLines([...lines, { key: Math.max(...lines.map((l) => l.key)) + 1, ...NEW }]);
     const total = lines.reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
 
     const submit = (e: FormEvent) => {
@@ -136,20 +157,37 @@ function PlanForm({ crew, url, plan, onClose }: { crew: CrewView; url: string; p
             </div>
             <fieldset className="space-y-3">
                 <legend className={cn(headingClass, 'mb-2')}>Costs</legend>
-                {lines.map((l, i) => (
-                    <div key={l.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-border pb-3">
-                        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
-                            <Input aria-label={`Cost ${i + 1}: what`} value={l.name} onChange={(e) => set(l.key, { name: e.target.value })} maxLength={80} placeholder="What" />
-                            <Input aria-label={`Cost ${i + 1}: how much`} type="number" min={0} max={MAX_PLAN_COST} step={100} value={l.cost} onChange={(e) => set(l.key, { cost: e.target.value })} placeholder="eb" />
-                            <div className="sm:col-span-2">
-                                <Input aria-label={`Cost ${i + 1}: why`} value={l.reason} onChange={(e) => set(l.key, { reason: e.target.value })} maxLength={300} placeholder="Why it's needed" />
+                {lines.map((l, i) => {
+                    const known = knownOf(catalog, l);
+                    return (
+                        <div key={l.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-border pb-3">
+                            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
+                                <Combobox
+                                    id={`plan-cost-${l.key}`}
+                                    aria-label={`Cost ${i + 1}: what`}
+                                    value={l.name}
+                                    onChange={(name) => setItem(l, name, null)}
+                                    onPick={(s) => setItem(l, s.value, s.key ?? null)}
+                                    suggestions={suggestions}
+                                    maxLength={80}
+                                    placeholder="e.g. Automated Turret"
+                                />
+                                <Input aria-label={`Cost ${i + 1}: how much`} type="number" min={0} max={MAX_PLAN_COST} step={100} value={l.cost} onChange={(e) => set(l.key, { cost: e.target.value })} placeholder="eb" />
+                                {known && (
+                                    <div className="sm:col-span-2">
+                                        <KnownItem known={known} />
+                                    </div>
+                                )}
+                                <div className="sm:col-span-2">
+                                    <Input aria-label={`Cost ${i + 1}: why`} value={l.reason} onChange={(e) => set(l.key, { reason: e.target.value })} maxLength={300} placeholder="Why it's needed" />
+                                </div>
                             </div>
+                            <Button type="button" variant="ghost" size="icon" title="Remove" aria-label={`Remove cost ${i + 1}`} disabled={lines.length === 1} onClick={() => setLines(lines.filter((x) => x.key !== l.key))}>
+                                <X />
+                            </Button>
                         </div>
-                        <Button type="button" variant="ghost" size="icon" title="Remove" aria-label={`Remove cost ${i + 1}`} disabled={lines.length === 1} onClick={() => setLines(lines.filter((x) => x.key !== l.key))}>
-                            <X />
-                        </Button>
-                    </div>
-                ))}
+                    );
+                })}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <Button type="button" variant="outline" size="sm" disabled={lines.length >= MAX_PLAN_ITEMS} onClick={add}>
                         <Plus /> Add cost
