@@ -1,6 +1,6 @@
 import type { Rights } from '@shared/access';
 import type { FileOwner } from '@shared/files';
-import type { InventoryPlace, InventoryView } from '@shared/inventory';
+import { CONTAINER_KINDS, type InventoryPlace, type InventoryView, type ItemMove, usualKind } from '@shared/inventory';
 import { type CrewItem, crewItemInput, type CrewItemInput, MAX_ITEM_QUANTITY } from '@shared/schemas';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Minus, Plus } from 'lucide-react';
@@ -88,7 +88,7 @@ export function ItemRow({ owner, view, containerId, can, item, catalog }: { owne
             </Dialog>
             <Dialog open={doing === 'move'} onOpenChange={(o) => !o && setDoing(null)}>
                 <DialogContent aria-describedby={undefined}>
-                    <DialogTitle help={owner.kind === 'crews' ? 'to another container here, or one of your own runners in the crew.' : 'to another container here, or a crew they are in.'}>Move {item.name}</DialogTitle>
+                    <DialogTitle help={moveHelp(owner, view)}>Move {item.name}</DialogTitle>
                     <MoveForm owner={owner} from={containerId} item={item} onDone={() => setDoing(null)} />
                 </DialogContent>
             </Dialog>
@@ -103,12 +103,25 @@ export function ItemRow({ owner, view, containerId, can, item, catalog }: { owne
     );
 }
 
+const moveHelp = (owner: FileOwner, view: InventoryView) =>
+    [
+        owner.kind === 'crews' ? 'to another container here, or one of your own runners in the crew.' : 'to another container here, or a crew they are in.',
+        view.canBuild ? 'a room or vehicle with nowhere to put it gets a container when you move something there.' : "a room or vehicle that isn't listed has no container you can store in. whoever sets up the inventory can add one.",
+        view.canBuild && owner.kind === 'crews' && 'in the same crew, the same people can use it as the one it came from.',
+    ]
+        .filter(Boolean)
+        .join(' ');
+
 function MoveForm({ owner, from, item, onDone }: { owner: FileOwner; from: string; item: CrewItem; onDone: () => void }) {
     const { data: places, isError, error } = useQuery({ queryKey: [...inventoryKey(owner), 'places'], queryFn: () => api<InventoryPlace[]>(`${inventoryUrl(owner)}/places`) });
     const [quantity, setQuantity] = useState(String(item.quantity));
     const [to, setTo] = useState('');
-    const options = (places ?? []).flatMap((p) => p.containers.filter((c) => c.id !== from).map((c) => ({ value: c.id, label: c.name, detail: `${p.name}, ${c.room}`, owner: p.owner })));
-    const move = useAction((target: FileOwner) => api(`${inventoryUrl(owner)}/items/${item.id}/move`, 'POST', { quantity: Number(quantity), to: { owner: target, container: to } }), 'moved.', onDone);
+    const options = (places ?? []).flatMap((p) => [
+        ...p.containers.filter((c) => c.id !== from).map((c) => ({ value: c.id, label: c.name, detail: `${p.name}, ${c.room}`, to: { owner: p.owner, container: c.id } })),
+        // Everyone has a "main" room, so whose it is goes in the value
+        ...p.rooms.map((r) => ({ value: `${p.owner.id}/${r.key}`, label: r.name, detail: `${p.name}, adds a container: ${CONTAINER_KINDS[usualKind(r.key)].toLowerCase()}`, to: { owner: p.owner, room: r.key } })),
+    ]);
+    const move = useAction((target: ItemMove['to']) => api(`${inventoryUrl(owner)}/items/${item.id}/move`, 'POST', { quantity: Number(quantity), to: target } satisfies ItemMove), 'moved.', onDone);
     const n = Number(quantity);
     const wrong = !Number.isInteger(n) || n < 1 || n > item.quantity;
     if (isError) return <Say>{error.message}</Say>;
@@ -120,13 +133,13 @@ function MoveForm({ owner, from, item, onDone }: { owner: FileOwner; from: strin
             onSubmit={(e: FormEvent) => {
                 e.preventDefault();
                 const target = options.find((o) => o.value === to);
-                if (target && !wrong) move.mutate(target.owner);
+                if (target && !wrong) move.mutate(target.to);
             }}
         >
             <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
                 <div>
                     <Label htmlFor="move-to">To</Label>
-                    <Select id="move-to" value={to} onChange={setTo} placeholder="Pick a container" options={options} />
+                    <Select id="move-to" value={to} onChange={setTo} placeholder="Pick where" options={options} />
                 </div>
                 <div>
                     <Label htmlFor="move-quantity">How many</Label>

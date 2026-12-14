@@ -89,6 +89,8 @@ export interface InventoryPlace {
     owner: FileOwner;
     name: string;
     containers: { id: string; name: string; room: string }[];
+    /** Rooms and vehicles with nowhere to put it, for those who can add a container: moving something there adds one */
+    rooms: { key: string; name: string }[];
 }
 
 /**
@@ -148,6 +150,7 @@ export type LogQuery = z.infer<typeof logQuery>;
 
 export const itemMove = z.object({
     quantity: z.number().int().min(1, 'At least one').max(MAX_ITEM_QUANTITY),
-    to: z.object({ owner: ownerInput, container: z.uuid() }),
+    /** A container, or a room that gets one for it */
+    to: z.union([z.object({ owner: ownerInput, container: z.uuid() }), z.object({ owner: ownerInput, room: roomKey })]),
 });
 export type ItemMove = z.infer<typeof itemMove>;

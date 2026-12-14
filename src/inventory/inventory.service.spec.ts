@@ -206,6 +206,39 @@ describe('InventoryService', () => {
         assert.deepEqual(show(await inventory.show(kid, runner.kid)), ['Pocket: ']);
     });
 
+    it('moves things to a vehicle or room with no container, which gets one', async () => {
+        await prisma.crewImprovement.create({ data: { crewId: crew.id, key: 'medbay' } });
+        const van = `vehicle:${(await prisma.vehicle.create({ data: { crewId: crew.id, name: 'Van', nickname: 'Betsy' } })).id}`;
+        const bike = `vehicle:${(await prisma.vehicle.create({ data: { runnerId: runner.keeper.id, name: 'Bike' } })).id}`;
+        const fridge = await add('Fridge', [{ to: 'role:Medtech', can: ['take', 'store'] }, { to: 'rank:Keeper', can: ['take'] }], 'medbay');
+        const med = itemOf(await inventory.store(boss, crew, fridge, thing('Speedheal', 6)), 'Speedheal');
+        const rooms = async (user: Me) => (await inventory.places(user, crew)).map((p) => [p.name, p.rooms.map((r) => r.name)]);
+
+        // Only those who can add a container are offered it
+        assert.deepEqual(await rooms(boss), [['Moxes', ['Main room', 'Betsy']], ['boss', ['Main room']]]);
+        assert.deepEqual(await rooms(medic), [['Moxes', []], ['medic', ['Main room']]]);
+        await assert.rejects(inventory.move(medic, crew, med, { quantity: 1, to: { owner: crew, room: van } }), /Only the Boss and Keeper/);
+        await assert.rejects(inventory.move(boss, crew, med, { quantity: 1, to: { owner: crew, room: bike } }), /room isn't there/);
+
+        // Not enough of it: no empty trunk is left behind
+        await assert.rejects(inventory.move(keeper, crew, med, { quantity: 9, to: { owner: crew, room: van } }), /only 6/);
+        assert.deepEqual(show(await inventory.show(boss, crew)), ['Fridge: 6 Speedheal']);
+
+        await inventory.move(keeper, crew, med, { quantity: 2, to: { owner: crew, room: van } });
+        const trunk = (await inventory.show(boss, crew)).containers.find((c) => c.name === 'Trunk')!;
+        assert.deepEqual([trunk.room, trunk.kind, trunk.items!.map((i) => [i.name, i.quantity])], [van, 'trunk', [['Speedheal', 2]]]);
+        // For whoever could use the fridge, and whoever moved it
+        assert.deepEqual(show(await inventory.show(medic, crew)), ['Fridge: 4 Speedheal', 'Trunk: 2 Speedheal']);
+        assert.deepEqual(show(await inventory.show(kid, crew)), []);
+        assert.equal((await inventory.show(keeper, crew)).containers.find((c) => c.name === 'Trunk')!.can.manage, true);
+        assert.deepEqual(await rooms(boss), [['Moxes', ['Main room']], ['boss', ['Main room']]]);
+
+        // To a runner's own vehicle
+        await inventory.move(keeper, crew, med, { quantity: 4, to: { owner: runner.keeper, room: bike } });
+        const mine = await inventory.show(keeper, runner.keeper);
+        assert.deepEqual([show(mine), mine.containers[0].room], [['Trunk: 4 Speedheal'], bike]);
+    });
+
     it('goes with a vehicle that changes hands, but for what the giver has no say over', async () => {
         const garage = new GarageService(prisma, crews, library, new FilesService(prisma, crews, library), members);
         const van = (await prisma.vehicle.create({ data: { runnerId: runner.keeper.id, name: 'Van' } })).id;

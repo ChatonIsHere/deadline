@@ -8,6 +8,7 @@ import { type AccessRule, ALL_RIGHTS, crewRights, type Grant, liveRules, readRul
 import { CREW_LIVING, ROOM_LIVING } from '../shared/downtime';
 import type { FileOwner } from '../shared/files';
 import {
+    CONTAINER_KINDS,
     type ContainerInput,
     containerKind,
     type ContainerPatch,
@@ -24,6 +25,7 @@ import {
     type LogQuery,
     MAIN_ROOM,
     ROOM_IMPROVEMENTS,
+    usualKind,
 } from '../shared/inventory';
 import { canKeepInventory, canManageCrew, canSeeInventory, isFounderRank } from '../shared/permissions';
 import { type CrewItem, type CrewItemInput, type CrewView, MAX_ITEM_QUANTITY, type Me } from '../shared/schemas';
@@ -150,11 +152,22 @@ export class InventoryService {
 
     async addContainer(user: Me, owner: FileOwner, input: ContainerInput): Promise<InventoryView> {
         const stock = await this.builder(user, owner);
-        if (!user.isAdmin) checkCount(await this.prisma.inventoryContainer.count({ where: ownedBy(owner) }), config.MAX_CONTAINERS, `${config.MAX_CONTAINERS} containers at most.`);
-        const { room, access, ...fields } = input;
-        const data = { ...ownedBy(owner), ...fields, ...(await this.placed(stock, room)), access: rulesJson(stock.crew ? this.withMaker(user, stock.crew, this.checked(stock.crew, access ?? DEFAULT_ACCESS)) : []) };
-        await this.prisma.$transaction(async (tx) => writeLog(tx, user, owner, { action: 'added', container: await tx.inventoryContainer.create({ data }) }));
+        const data = await this.newContainer(user, stock, input);
+        await this.prisma.$transaction((tx) => this.create(tx, user, owner, data));
         return this.show(user, owner);
+    }
+
+    /** One more of theirs, if there's room for it and they can have these rules. */
+    private async newContainer(user: Me, stock: Stock, { room, access, ...fields }: ContainerInput) {
+        const owned = ownedBy(stock.owner);
+        if (!user.isAdmin) checkCount(await this.prisma.inventoryContainer.count({ where: owned }), config.MAX_CONTAINERS, `${config.MAX_CONTAINERS} containers at most.`);
+        return { ...owned, ...fields, ...(await this.placed(stock, room)), access: rulesJson(stock.crew ? this.withMaker(user, stock.crew, this.checked(stock.crew, access ?? DEFAULT_ACCESS)) : []) };
+    }
+
+    private async create(tx: Tx, user: Me, owner: FileOwner, data: Awaited<ReturnType<InventoryService['newContainer']>>): Promise<ContainerRow> {
+        const container = await tx.inventoryContainer.create({ data });
+        await writeLog(tx, user, owner, { action: 'added', container });
+        return container;
     }
 
     async saveContainer(user: Me, owner: FileOwner, containerId: string, input: ContainerPatch): Promise<InventoryView> {
@@ -243,19 +256,31 @@ export class InventoryService {
         return Promise.all(
             owners.map(async (o) => {
                 const [{ name }, view] = [await this.stock(user, o), await this.show(user, o)];
-                const rooms = new Map(view.rooms.map((r) => [r.key, r.name]));
-                return { owner: o, name, containers: view.containers.filter((c) => c.can.store).map((c) => ({ id: c.id, name: c.name, room: rooms.get(c.room) ?? '' })) };
+                const names = new Map(view.rooms.map((r) => [r.key, r.name]));
+                const open = view.containers.filter((c) => c.can.store);
+                const used = new Set(open.map((c) => c.room));
+                return {
+                    owner: o,
+                    name,
+                    containers: open.map((c) => ({ id: c.id, name: c.name, room: names.get(c.room) ?? '' })),
+                    rooms: view.canBuild ? view.rooms.filter((r) => !used.has(r.key)).map((r) => ({ key: r.key, name: r.name })) : [],
+                };
             }),
         );
     }
 
-    /** Some or all of something to another container. */
+    /**
+     * Some or all of something to another container, or to a room or vehicle, which gets one for it.
+     * In the same crew, that's for whoever could use the one it came from, so nothing's let out by moving it.
+     */
     async move(user: Me, owner: FileOwner, itemId: string, { quantity, to }: ItemMove): Promise<InventoryView> {
         const item = await this.item(user, owner, itemId, ['take']);
-        if (to.container === item.containerId) throw new BadRequestException("It's in there already.");
+        if ('container' in to && to.container === item.containerId) throw new BadRequestException("It's in there already.");
         const same = to.owner.kind === owner.kind && to.owner.id === owner.id;
         if (!same && !(await this.linked(user, owner)).some((o) => o.kind === to.owner.kind && o.id === to.owner.id)) throw new ForbiddenException('Things move between a crew and your runners in it.');
-        const { stock: there, row: into } = await this.container(user, to.owner, to.container, 'store');
+        const { stock: there, row } = 'container' in to ? await this.container(user, to.owner, to.container, 'store') : { stock: await this.builder(user, to.owner), row: null };
+        const kind = 'room' in to ? usualKind(to.room) : null;
+        const made = 'room' in to && kind ? await this.newContainer(user, there, { room: to.room, kind, name: CONTAINER_KINDS[kind], note: '', access: same && there.crew ? liveRules(there.crew, readRules(item.container.access)) : undefined }) : null;
         const here = same ? null : await this.stock(user, owner);
         await this.prisma.$transaction(async (tx) => {
             const where = { id: itemId, ...ownedBy(owner) };
@@ -268,7 +293,8 @@ export class InventoryService {
                     throw now ? new BadRequestException(`There's only ${now.quantity.toLocaleString('en-GB')} of it.`) : gone();
                 }
             }
-            await this.putIn(tx, user, to.owner, to.container, { name: item.name, description: item.description, quantity });
+            const into = row ?? (await this.create(tx, user, to.owner, made!));
+            await this.putIn(tx, user, to.owner, into.id, { name: item.name, description: item.description, quantity });
             // Between a crew and a runner, each is told whose it went to or came from, not which container
             const what = { item: item.name, quantity };
             await writeLog(tx, user, owner, { action: 'out', container: item.container, ...what, other: here ? { id: null, name: there.name } : into });
