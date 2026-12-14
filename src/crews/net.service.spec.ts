@@ -13,7 +13,7 @@ import { GigsService } from '../gigs/gigs.service';
 import type { LibraryService } from '../library/library.service';
 import { DowntimeService } from '../runners/downtime.service';
 import type { SettingsService } from '../settings/settings.service';
-import type { NetView } from '../shared/net';
+import { analyse, NET_HOUSE, type NetView } from '../shared/net';
 import type { Me } from '../shared/schemas';
 import { toSlug } from '../shared/slug';
 import { CrewsService } from './crews.service';
@@ -128,6 +128,37 @@ describe('NetService', () => {
         view = await saveAs(a, view, { design: more });
         view = await net.markBought(a, crewId, view.id);
         assert.deepEqual(view.bought && [view.bought.budget, view.bought.total], [3_000, 1_000]);
+    });
+
+    it('lets admins mark things crafted, so their time and materials are spent', async () => {
+        const vehicle = await prisma.vehicle.create({ data: { crewId, name: 'Van' } });
+        let view = await net.create(a, crewId, { kind: 'vehicle', vehicleId: vehicle.id, name: '' });
+        const design = structuredClone(view.design);
+        design.branches[0].floors[0].items = [{ id: 'w', kind: 'ice', ice: 'wisp', how: 'craft' }, { id: 'n', kind: 'node', name: '', dv: 10, how: 'craft' }];
+        view = await saveAs(a, view, { design });
+        const left = (v: NetView) => analyse(v.design, NET_HOUSE, { vehicle: true, bought: v.boughtDesign, crafted: v.crafted });
+        assert.deepEqual([left(view).days, left(view).toSpend], [28.25, 1_020]);
+
+        await assert.rejects(net.markCrafted(a, crewId, view.id, { keys: ['item:n'], crafted: true }), /Only an admin/);
+        await assert.rejects(net.markCrafted(admin, crewId, view.id, { keys: ['floor:nope'], crafted: true }), /not something to craft/);
+        const marked = await net.markCrafted(admin, crewId, view.id, { keys: ['item:n'], crafted: true });
+        assert.deepEqual([left(marked).days, left(marked).toSpend, marked.total], [0.25, 20, view.total]);
+        // Whoever had it open can still save
+        assert.equal(marked.updatedAt, view.updatedAt);
+        const renamed = structuredClone(design);
+        renamed.branches[0].floors[0].items[1] = { id: 'n', kind: 'node', name: 'Brakes', dv: 10, how: 'craft' };
+        view = await saveAs(a, view, { design: renamed });
+        assert.equal(left(view).days, 0.25);
+        // Something else in its place is work to do
+        const better = structuredClone(renamed);
+        better.branches[0].floors[0].items[1] = { id: 'n', kind: 'node', name: 'Brakes', dv: 12, how: 'craft' };
+        view = await saveAs(a, view, { design: better });
+        assert.equal(left(view).days > 1, true);
+        view = await saveAs(a, view, { design: renamed });
+
+        assert.equal(left(await net.markCrafted(admin, crewId, view.id, { keys: ['item:n', 'item:w'], crafted: true })).days, 0);
+        assert.equal(left(await net.markCrafted(admin, crewId, view.id, { keys: ['item:n'], crafted: false })).days, 28);
+        assert.equal((await net.list(c, crewId))[0].design.branches[0].floors[0].items.length, 2);
     });
 
     describe("a player's own", () => {

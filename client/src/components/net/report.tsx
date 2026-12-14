@@ -1,4 +1,4 @@
-import { formatDays, type NetChange, type NetCrafter, type NetReport } from '@shared/net';
+import { formatDays, type NetChange, type NetCrafter, type NetReport, toCraft } from '@shared/net';
 import { CircleCheck, TriangleAlert } from 'lucide-react';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/input';
@@ -6,7 +6,9 @@ import { Select } from '@/components/ui/select';
 import { useRunner } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { eb } from './net-list';
-import { Eb } from '@/components/common';
+import { ConfirmButton, Eb } from '@/components/common';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 export function Fact({ label, children, bad }: { label: string; children: React.ReactNode; bad?: boolean }) {
     return (
@@ -131,7 +133,7 @@ export function NetCosts({ report }: { report: NetReport }) {
                                 <td className="py-1 pr-3">{l.label}</td>
                                 <td className="py-1 pr-3 text-muted-foreground">{l.how === 'free' ? 'House rule' : l.how === 'buy' ? 'Buy' : 'Craft'}</td>
                                 <td className="py-1 pr-3 text-right tabular-nums"><Eb amount={l.cost} /></td>
-                                <td className="py-1 text-muted-foreground">{l.craft ? formatDays(l.craft.days) : '—'}</td>
+                                <td className="py-1 text-muted-foreground">{!l.craft ? '—' : toCraft(l) ? formatDays(l.craft.days * toCraft(l)) : 'Crafted'}</td>
                             </tr>
                         ))}
                         <tr className="border-t-2 border-border font-display">
@@ -151,9 +153,18 @@ export function NetCosts({ report }: { report: NetReport }) {
 /** A runner who can be picked to craft. */
 export type Crafter = { id: string; handle: string; role: string; extraRoles: string[] };
 
+/** Admins: marking lines crafted. `unsaved`: there are changes to save first. */
+export interface CraftMarker {
+    blocked: boolean;
+    unsaved: boolean;
+    run: (input: { keys: string[]; crafted: boolean }) => void;
+}
+
 /** What's crafted: each item's DV, time and materials, and who crafts it. Their DT shows for their player and admins. */
-export function NetCrafting({ report, crafter, crafterName, runners, canEdit, buyOnly, onChange }: { report: NetReport; crafter: NetCrafter; crafterName: string | null; runners: Crafter[]; canEdit: boolean; buyOnly?: boolean; onChange: (c: NetCrafter) => void }) {
+export function NetCrafting({ report, crafter, crafterName, runners, canEdit, buyOnly, onChange, mark }: { report: NetReport; crafter: NetCrafter; crafterName: string | null; runners: Crafter[]; canEdit: boolean; buyOnly?: boolean; onChange: (c: NetCrafter) => void; mark?: CraftMarker }) {
     const crafts = report.lines.filter((l) => l.craft);
+    const started = crafts.some((l) => l.made);
+    const left = crafts.filter((l) => toCraft(l) > 0);
     const { data: runner } = useRunner(crafter.runnerId ?? undefined);
     const dt = runner?.downtime?.balance;
     // Whoever was picked stays in the list, even if they can't be picked now
@@ -182,32 +193,67 @@ export function NetCrafting({ report, crafter, crafterName, runners, canEdit, bu
                                 <th className="py-1 pr-3">DV</th>
                                 <th className="py-1 pr-3">Time</th>
                                 <th className="py-1 text-right">Materials</th>
+                                {mark && (
+                                    <th className="py-1 pl-3">
+                                        <span className="sr-only">Mark</span>
+                                    </th>
+                                )}
                             </tr>
                         </thead>
                         <tbody>
-                            {crafts.map((l) => (
-                                <tr key={l.key} className="border-t border-border">
-                                    <td className="py-1 pr-3">
-                                        {l.label} <span className="text-xs text-muted-foreground">floor {l.floor}</span>
-                                    </td>
-                                    <td className="py-1 pr-3 text-muted-foreground">{l.craft!.category}</td>
-                                    <td className="py-1 pr-3 font-display text-primary">{l.craft!.dv}</td>
-                                    <td className="py-1 pr-3">{formatDays(l.craft!.days)}</td>
-                                    <td className="py-1 text-right tabular-nums"><Eb amount={l.cost} /></td>
-                                </tr>
-                            ))}
+                            {crafts.map((l) => {
+                                const done = !toCraft(l);
+                                return (
+                                    <tr key={l.key} className={cn('border-t border-border', done && 'text-muted-foreground')}>
+                                        <td className="min-w-48 py-1 pr-3">
+                                            {l.label} <span className="text-xs text-muted-foreground">{l.floor === 'spare' ? 'spare' : `floor ${l.floor}`}</span>
+                                            {l.made > 0 && (
+                                                <Badge variant="success" className="ml-2">
+                                                    {done ? 'Crafted' : `${l.made} of ${l.qty} crafted`}
+                                                </Badge>
+                                            )}
+                                        </td>
+                                        <td className="py-1 pr-3 text-muted-foreground">{l.craft!.category}</td>
+                                        <td className={cn('py-1 pr-3 font-display', !done && 'text-primary')}>{l.craft!.dv}</td>
+                                        <td className="py-1 pr-3 whitespace-nowrap">{formatDays(l.craft!.days)}</td>
+                                        <td className="py-1 text-right tabular-nums"><Eb amount={l.cost} /></td>
+                                        {mark && (
+                                            <td className="py-1 pl-3 text-right">
+                                                <Button size="sm" variant={done ? 'ghost' : 'outline'} className="whitespace-nowrap" disabled={mark.blocked} aria-label={`${done ? 'Not crafted' : 'Mark crafted'}: ${l.label}`} onClick={() => mark.run({ keys: [l.key], crafted: !done })}>
+                                                    {done ? 'Not crafted' : 'Mark crafted'}
+                                                </Button>
+                                            </td>
+                                        )}
+                                    </tr>
+                                );
+                            })}
                             <tr className="border-t-2 border-border font-display">
                                 <td className="py-1.5 pr-3" colSpan={3}>
-                                    Total
+                                    {started ? 'Left to craft' : 'Total'}
                                 </td>
-                                <td className="py-1.5 pr-3 text-primary">{formatDays(report.days)}</td>
-                                <td className="py-1.5 text-right text-primary tabular-nums"><Eb amount={report.materials} /></td>
+                                <td className="py-1.5 pr-3 whitespace-nowrap text-primary">{formatDays(report.days)}</td>
+                                <td className="py-1.5 text-right text-primary tabular-nums"><Eb amount={report.toSpend} /></td>
+                                {mark && <td />}
                             </tr>
                         </tbody>
                     </table>
                 </div>
             ) : (
                 <p className="text-sm text-muted-foreground">{buyOnly ? "The initial setup is bought with the Server Room's budget, so nothing is crafted. Crafting opens up once it's set up." : 'Nothing is crafted. Set Black ICE, Demons, Drive-ICE or programs to Craft.'}</p>
+            )}
+            {mark && left.length > 0 && (
+                <div className="flex flex-wrap items-center justify-end gap-3">
+                    {mark.unsaved && <p className="text-xs text-muted-foreground">Save before marking anything crafted.</p>}
+                    <ConfirmButton
+                        size="sm"
+                        variant="outline"
+                        label="Mark all crafted"
+                        title="Mark everything crafted?"
+                        description={`For downtime and materials already spent: ${formatDays(report.days)} and ${eb(report.toSpend)}. Nothing is taken from anyone.`}
+                        disabled={mark.blocked}
+                        onConfirm={() => mark.run({ keys: left.map((l) => l.key), crafted: true })}
+                    />
+                </div>
             )}
             {crafter.runnerId && report.days > 0 && (
                 <p className={cn('text-sm', dt !== undefined && dt < Math.ceil(report.days) ? 'text-destructive' : 'text-muted-foreground')}>

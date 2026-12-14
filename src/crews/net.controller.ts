@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
-import { netCreateInput, type NetCreateInput, netNewInput, type NetNewInput, netSaveInput, type NetSaveInput } from '../shared/net';
+import { netCraftedInput, type NetCraftedInput, netCreateInput, type NetCreateInput, netNewInput, type NetNewInput, netSaveInput, type NetSaveInput } from '../shared/net';
 import type { Me } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { NetService } from './net.service';
@@ -39,6 +39,12 @@ export class NetController {
     @Delete(':netId/bought')
     clearBought(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('netId', ParseUUIDPipe) netId: string) {
         return this.net.clearBought(user, id, netId);
+    }
+
+    /** Admins: what's been crafted, or hasn't after all. */
+    @Put(':netId/crafted')
+    markCrafted(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('netId', ParseUUIDPipe) netId: string, @Body(new ZodPipe(netCraftedInput)) body: NetCraftedInput) {
+        return this.net.markCrafted(user, id, netId, body);
     }
 
     @Delete(':netId')
@@ -107,6 +113,11 @@ export class OwnNetController {
     @Delete(':netId/bought')
     clearBought(@CurrentUser() user: Me, @Param('netId', ParseUUIDPipe) netId: string) {
         return this.net.clearBought(user, null, netId);
+    }
+
+    @Put(':netId/crafted')
+    markCrafted(@CurrentUser() user: Me, @Param('netId', ParseUUIDPipe) netId: string, @Body(new ZodPipe(netCraftedInput)) body: NetCraftedInput) {
+        return this.net.markCrafted(user, null, netId, body);
     }
 
     @Delete(':netId')

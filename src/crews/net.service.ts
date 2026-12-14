@@ -7,11 +7,15 @@ import {
     blankDesign,
     floorCount,
     MAX_OWN_NETS,
+    netCrafted,
+    type NetCrafted,
+    type NetCraftedInput,
     type NetCreateInput,
     netCrafter,
     netDesign,
     NET_HOUSE,
     type NetKind,
+    type NetListed,
     type NetNewInput,
     type NetSaveInput,
     type NetSummary,
@@ -92,10 +96,10 @@ export class NetService {
 
     // ---- A crew's
 
-    async list(user: Me, crewId: string): Promise<NetSummary[]> {
+    async list(user: Me, crewId: string): Promise<NetListed[]> {
         await this.crewFor(user, crewId);
         const rows = await this.prisma.netArchitecture.findMany({ where: { crewId }, include: INCLUDE, orderBy: [{ kind: 'asc' }, { createdAt: 'asc' }] });
-        return rows.map((r) => this.summary(r, user));
+        return rows.map((r) => ({ ...this.summary(r, user), design: this.parts(r).design }));
     }
 
     async create(user: Me, crewId: string, input: NetCreateInput): Promise<NetView> {
@@ -155,8 +159,8 @@ export class NetService {
         await this.editable(user, row);
         const { design } = this.parts(row);
         const settings = NET_HOUSE;
-        const setup = !row.boughtDesign && row.kind === 'hq' && !!row.crewId && (await this.prisma.crewImprovement.count({ where: { crewId: row.crewId, key: 'server-room' } })) > 0;
-        const report = analyse(design, settings, { vehicle: row.forVehicle, bought: this.bought(row), buyOnly: setup });
+        const setup = await this.inSetup(row);
+        const report = analyse(design, settings, { vehicle: row.forVehicle, bought: this.bought(row), buyOnly: setup, crafted: this.crafted(row) });
         if (report.issues.length) throw new BadRequestException(`It doesn't pass the checks yet: ${report.issues[0].text}`);
         const budget = setup ? Math.min(report.total, SERVER_ROOM_BUDGET) : 0;
         const paid = (row.boughtDesign ? (report.sinceBought ?? 0) : report.total) - budget;
@@ -195,6 +199,28 @@ export class NetService {
         return this.toView(await this.row(crewId, netId), user, true);
     }
 
+    /**
+     * Admins: these lines are crafted, or aren't after all. For work that's been paid for, with its
+     * downtime and materials, away from the board: neither is taken here. Whoever has it open with
+     * changes can still save them.
+     */
+    async markCrafted(user: Me, crewId: string | null, netId: string, { keys, crafted }: NetCraftedInput): Promise<NetView> {
+        if (!user.isAdmin) throw new ForbiddenException('Only an admin marks things crafted.');
+        const row = await this.row(crewId, netId);
+        const { edit } = await this.access(user, row);
+        if (await this.inSetup(row)) throw new BadRequestException("The HQ's first setup is bought with the Server Room's budget, not crafted.");
+        const now = { ...this.crafted(row) };
+        const lines = analyse(this.parts(row).design, NET_HOUSE, { vehicle: row.forVehicle }).lines.filter((l) => l.craft && keys.includes(l.key));
+        if (!lines.length) throw new ConflictException("That's not something to craft any more. Reload to see what is.");
+        for (const l of lines) {
+            if (crafted) now[l.key] = { what: l.what, qty: l.qty };
+            else delete now[l.key];
+        }
+        const { count } = await this.prisma.netArchitecture.updateMany({ where: { id: netId, updatedAt: row.updatedAt }, data: { crafted: now, updatedAt: row.updatedAt } });
+        if (!count) throw conflict();
+        return this.toView(await this.row(crewId, netId), user, edit);
+    }
+
     async remove(user: Me, crewId: string | null, netId: string): Promise<void> {
         const row = await this.row(crewId, netId);
         await this.editable(user, row);
@@ -218,6 +244,15 @@ export class NetService {
             design: design.success ? design.data : blankDesign(row.forVehicle),
             crafter: crafter.success ? crafter.data : netCrafter.parse({}),
         };
+    }
+
+    private crafted(row: Row): NetCrafted {
+        return netCrafted.safeParse(row.crafted).data ?? {};
+    }
+
+    /** A crew HQ's first one, still to come out of the Server Room's budget */
+    private async inSetup(row: Row): Promise<boolean> {
+        return !row.boughtDesign && row.kind === 'hq' && !!row.crewId && (await this.prisma.crewImprovement.count({ where: { crewId: row.crewId, key: 'server-room' } })) > 0;
     }
 
     private bought(row: Row) {
@@ -248,7 +283,7 @@ export class NetService {
     private async toView(row: Row, user: Me, canEdit: boolean): Promise<NetView> {
         const parts = this.parts(row);
         const crafter = parts.crafter.runnerId ? await this.prisma.runner.findUnique({ where: { id: parts.crafter.runnerId }, select: { handle: true } }) : null;
-        return { ...this.summary(row, user), ...parts, crafterName: crafter?.handle ?? null, boughtDesign: this.bought(row), canEdit };
+        return { ...this.summary(row, user), ...parts, crafterName: crafter?.handle ?? null, crafted: this.crafted(row), boughtDesign: this.bought(row), canEdit };
     }
 
     /** A row, through the crew it's asked for under, or as a player's own. */

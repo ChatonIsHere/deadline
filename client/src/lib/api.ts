@@ -1,5 +1,5 @@
 import { keepPreviousData, type QueryClient, type QueryKey, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { NetSummary, NetView } from '@shared/net';
+import type { NetListed, NetSummary, NetView } from '@shared/net';
 import type { DiceAccount, DiceStatus } from '@shared/dice';
 import type { GifResults, DowntimeMonthView, HumanityView, BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, RunnerLoansView, WillView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView, AddonsView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
@@ -154,7 +154,7 @@ export const useCrew = (id: string | undefined) => useQuery({ ...queries.crew(id
 /** A crew's HQ: Improvements, rent, accommodation, vehicles. Only its players (and admins) can see it. */
 export const useCrewHq = (crewId: string, enabled = true) => useQuery({ queryKey: ['crews', crewId, 'hq'], queryFn: () => api<CrewHqView>(`/api/crews/${crewId}/hq`), retry: false, enabled });
 /** A crew's NET Architectures. Only its players (and admins) can see them. */
-export const useCrewNets = (crewId: string, enabled = true) => useQuery({ queryKey: ['crews', crewId, 'net'], queryFn: () => api<NetSummary[]>(`/api/crews/${crewId}/net`), retry: false, enabled });
+export const useCrewNets = (crewId: string, enabled = true) => useQuery({ queryKey: ['crews', crewId, 'net'], queryFn: () => api<NetListed[]>(`/api/crews/${crewId}/net`), retry: false, enabled });
 export const netKey = (crewId: string, netId: string) => ['crews', crewId, 'net', netId];
 /** A player's own NET Architectures, and ones shared with a view-only link. */
 export const useMyNets = () => useQuery({ queryKey: ['net-designs'], queryFn: () => api<NetSummary[]>('/api/net') });

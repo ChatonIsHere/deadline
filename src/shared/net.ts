@@ -268,15 +268,32 @@ export interface NetSummary {
     updatedAt: number;
 }
 
+/** A crew's, as its NET tab lists them: with the design, to lay out. */
+export interface NetListed extends NetSummary {
+    design: NetDesign;
+}
+
 export interface NetView extends NetSummary {
     design: NetDesign;
     crafter: NetCrafter;
     crafterName: string | null;
+    crafted: NetCrafted;
     /** What was bought, to price what's been added since */
     boughtDesign: NetDesign | null;
     /** Whether the one asking can change it */
     canEdit: boolean;
 }
+
+/**
+ * What's been crafted, by its line's key: an admin marks it once the downtime and materials are
+ * spent. `what` is what was made ("ice:wisp", "node:10"), so swapping it for something else is
+ * work to do again; a new name isn't. `qty` is for Drive-ICE.
+ */
+export const netCrafted = z.record(z.string(), z.object({ what: z.string(), qty: z.number().int().min(1) }));
+export type NetCrafted = z.infer<typeof netCrafted>;
+
+export const netCraftedInput = z.object({ keys: z.array(z.string().min(1).max(80)).min(1).max(300), crafted: z.boolean() });
+export type NetCraftedInput = z.infer<typeof netCraftedInput>;
 
 /** A new random ID for a floor or item. */
 export const newNetId = () => Math.random().toString(36).slice(2, 10);
@@ -325,6 +342,9 @@ export interface NetLine {
     /** How many, for Drive-ICE */
     qty: number;
     craft: (Craft & { count: number }) | null;
+    /** What's made when it's crafted, and how many of them already are (see NetCrafted) */
+    what: string;
+    made: number;
 }
 
 export interface NetIssue {
@@ -348,8 +368,9 @@ export interface NetReport {
     purchase: number;
     materials: number;
     total: number;
-    /** Crafting time, in days */
+    /** What's left to craft: its time in days, and its materials */
     days: number;
+    toSpend: number;
     /** What's been added since it was bought, or null if it hasn't been */
     sinceBought: number | null;
 }
@@ -367,6 +388,10 @@ export interface NetChange {
 
 const lineText = (l: NetLine) => (l.how === 'craft' ? `${l.label} (crafted)` : l.label);
 
+/** How much of a line is still to craft: 1 is all of it, 0 none. */
+export const toCraft = (l: NetLine) => (l.craft ? 1 - l.made / l.qty : 0);
+const daysLeft = (l: NetLine) => (l.craft?.days ?? 0) * toCraft(l);
+
 /** What changed between two versions of a design, line by line, with what each change costs. */
 export function changesBetween(before: NetReport, after: NetReport): NetChange[] {
     const old = new Map(before.lines.map((l) => [l.key, l]));
@@ -374,12 +399,12 @@ export function changesBetween(before: NetReport, after: NetReport): NetChange[]
     const changes: NetChange[] = [];
     for (const l of after.lines) {
         const o = old.get(l.key);
-        const days = l.craft?.days ?? 0;
+        const days = daysLeft(l);
         if (!o) changes.push({ kind: 'added', floor: l.floor, label: lineText(l), cost: l.cost, days });
         else if (o.label !== l.label || o.cost !== l.cost || o.how !== l.how || o.floor !== l.floor)
-            changes.push({ kind: 'changed', floor: l.floor, label: lineText(l), was: `${lineText(o)}${o.floor !== l.floor ? ` on ${o.floor}` : ''}`, cost: l.cost - o.cost, days: days - (o.craft?.days ?? 0) });
+            changes.push({ kind: 'changed', floor: l.floor, label: lineText(l), was: `${lineText(o)}${o.floor !== l.floor ? ` on ${o.floor}` : ''}`, cost: l.cost - o.cost, days: days - daysLeft(o) });
     }
-    for (const o of before.lines) if (!now.has(o.key)) changes.push({ kind: 'removed', floor: o.floor, label: lineText(o), cost: -o.cost, days: -(o.craft?.days ?? 0) });
+    for (const o of before.lines) if (!now.has(o.key)) changes.push({ kind: 'removed', floor: o.floor, label: lineText(o), cost: -o.cost, days: -daysLeft(o) });
     return changes;
 }
 
@@ -403,9 +428,10 @@ export function buyEverything(design: NetDesign): NetDesign {
 
 /**
  * Prices, checks and the crafting list for a design under these rules. `buyOnly`: a crew HQ's
- * initial setup, bought with the Server Room's budget, so nothing can be crafted.
+ * initial setup, bought with the Server Room's budget, so nothing can be crafted. `crafted`: what
+ * has been made already, so its time and materials aren't to spend again.
  */
-export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicle: boolean; bought?: NetDesign | null; buyOnly?: boolean }): NetReport {
+export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicle: boolean; bought?: NetDesign | null; buyOnly?: boolean; crafted?: NetCrafted }): NetReport {
     const issues: NetIssue[] = [];
     const lines: NetLine[] = [];
     const numbers = floorNumbers(design);
@@ -416,11 +442,12 @@ export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicl
     const materials = (c: Craft) => (settings.materials ? c.materials : 0);
     const iceCount = (f: NetFloor) => f.items.filter((i) => i.kind === 'ice').length;
 
-    const buyOrCraft = (lineKey: string, where: string, name: string, price: number, mode: 'buy' | 'craft', multiplier = 1, qty = 1) => {
-        if (mode === 'buy') lines.push({ key: lineKey, floor: where, label: name, how: 'buy', cost: price * multiplier * qty, qty, craft: null });
+    const buyOrCraft = (lineKey: string, what: string, where: string, name: string, price: number, mode: 'buy' | 'craft', multiplier = 1, qty = 1) => {
+        if (mode === 'buy') lines.push({ key: lineKey, floor: where, label: name, how: 'buy', cost: price * multiplier * qty, qty, craft: null, what, made: 0 });
         else {
             const c = craftOf(price);
-            lines.push({ key: lineKey, floor: where, label: name, how: 'craft', cost: materials(c) * multiplier * qty, qty, craft: { ...c, days: c.days * qty, count: qty } });
+            const done = opts.crafted?.[lineKey];
+            lines.push({ key: lineKey, floor: where, label: name, how: 'craft', cost: materials(c) * multiplier * qty, qty, craft: { ...c, days: c.days * qty, count: qty }, what, made: done?.what === what ? Math.min(done.qty, qty) : 0 });
         }
     };
 
@@ -433,8 +460,8 @@ export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicl
     // Floor 0, vehicles only
     if (design.floor0) {
         if (!opts.vehicle || !settings.floorZero) issues.push({ check: 8, text: opts.vehicle ? 'Floor 0 is a house rule that is switched off.' : 'Only a vehicle has floor 0.' });
-        lines.push({ key: 'floor0-node', floor: '0', label: `Quickhack node${design.floor0.node ? `: ${design.floor0.node}` : ''}`, how: 'free', cost: 0, qty: 1, craft: null });
-        if (design.floor0.driveIce > 0) buyOrCraft('drive-ice', '0', `Drive-ICE ×${design.floor0.driveIce} (breach DV${driveIceDv(design.floor0.driveIce)})`, DRIVE_ICE_PRICE, design.floor0.how, 1, design.floor0.driveIce);
+        lines.push({ key: 'floor0-node', floor: '0', label: `Quickhack node${design.floor0.node ? `: ${design.floor0.node}` : ''}`, how: 'free', cost: 0, qty: 1, craft: null, what: '', made: 0 });
+        if (design.floor0.driveIce > 0) buyOrCraft('drive-ice', 'drive-ice', '0', `Drive-ICE ×${design.floor0.driveIce} (breach DV${driveIceDv(design.floor0.driveIce)})`, DRIVE_ICE_PRICE, design.floor0.how, 1, design.floor0.driveIce);
     }
 
     let nodes = 0;
@@ -454,9 +481,9 @@ export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicl
             const n = numbers.get(f.id)!;
             const where = String(n);
             const rate = rateOf(n);
-            lines.push({ key: `floor:${f.id}`, floor: where, label: `Floor ${n}`, how: 'buy', cost: rate, qty: 1, craft: null });
+            lines.push({ key: `floor:${f.id}`, floor: where, label: `Floor ${n}`, how: 'buy', cost: rate, qty: 1, craft: null, what: '', made: 0 });
             if (f.shared) {
-                lines.push({ key: `shared:${f.id}`, floor: where, label: 'Shared-floor upgrade', how: 'buy', cost: rate / 2, qty: 1, craft: null });
+                lines.push({ key: `shared:${f.id}`, floor: where, label: 'Shared-floor upgrade', how: 'buy', cost: rate / 2, qty: 1, craft: null, what: '', made: 0 });
                 if (!settings.twoNodes) issues.push({ check: 3, text: `Floor ${n} has a shared-floor upgrade, but two nodes on one floor is switched off.`, floorId: f.id });
             }
 
@@ -467,27 +494,27 @@ export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicl
                 const above = fi > 0 ? String(numbers.get(b.floors[fi - 1].id)) : bi === 0 ? (design.floor0 ? '0' : 'entry') : parent ? String(numbers.get(parent.id)) : null;
                 if (!settings.passwordBarriers) issues.push({ check: 9, text: `Floor ${n} has a Password barrier. By RAW a Password uses its own floor.`, floorId: f.id });
                 else if (above === null) issues.push({ check: 9, text: `A Password sits between two floors. Nothing is above floor ${n}.`, floorId: f.id });
-                buyOrCraft(`item:${f.barrier.id}`, `${above ?? '?'}–${n}`, `Password DV${f.barrier.dv} (barrier)`, DV_PRICE[f.barrier.dv], f.barrier.how ?? 'buy');
+                buyOrCraft(`item:${f.barrier.id}`, `password:${f.barrier.dv}`, `${above ?? '?'}–${n}`, `Password DV${f.barrier.dv} (barrier)`, DV_PRICE[f.barrier.dv], f.barrier.how ?? 'buy');
             }
 
             const count = { node: 0, file: 0, password: 0, ice: iceCount(f), demon: 0 };
             for (const item of f.items) {
                 if (item.kind === 'node') {
                     count.node++;
-                    buyOrCraft(`item:${item.id}`, where, `Control Node DV${item.dv}${item.name ? `: ${item.name}` : ''}`, DV_PRICE[item.dv], item.how ?? 'buy');
+                    buyOrCraft(`item:${item.id}`, `node:${item.dv}`, where, `Control Node DV${item.dv}${item.name ? `: ${item.name}` : ''}`, DV_PRICE[item.dv], item.how ?? 'buy');
                 } else if (item.kind === 'file') {
                     count.file++;
-                    buyOrCraft(`item:${item.id}`, where, `File DV${item.dv}${item.name ? `: ${item.name}` : ''}`, DV_PRICE[item.dv], item.how ?? 'buy');
+                    buyOrCraft(`item:${item.id}`, `file:${item.dv}`, where, `File DV${item.dv}${item.name ? `: ${item.name}` : ''}`, DV_PRICE[item.dv], item.how ?? 'buy');
                 } else if (item.kind === 'password') {
                     count.password++;
-                    buyOrCraft(`item:${item.id}`, where, `Password DV${item.dv}`, DV_PRICE[item.dv], item.how ?? 'buy');
+                    buyOrCraft(`item:${item.id}`, `password:${item.dv}`, where, `Password DV${item.dv}`, DV_PRICE[item.dv], item.how ?? 'buy');
                 } else if (item.kind === 'ice') {
                     const rule = iceRule(item.ice);
                     // RAW: stacked Black ICE costs double or triple each to buy; at this table its materials double or triple too when crafted
-                    buyOrCraft(`item:${item.id}`, where, count.ice > 1 ? `${rule.name} (${count.ice} stacked, ×${Math.min(count.ice, ICE_PER_FLOOR)} ${item.how === 'buy' ? 'price' : 'materials'})` : rule.name, rule.price, item.how, Math.min(count.ice, ICE_PER_FLOOR));
+                    buyOrCraft(`item:${item.id}`, `ice:${item.ice}`, where, count.ice > 1 ? `${rule.name} (${count.ice} stacked, ×${Math.min(count.ice, ICE_PER_FLOOR)} ${item.how === 'buy' ? 'price' : 'materials'})` : rule.name, rule.price, item.how, Math.min(count.ice, ICE_PER_FLOOR));
                 } else {
                     count.demon++;
-                    buyOrCraft(`item:${item.id}`, where, demonRule(item.demon).name, demonRule(item.demon).price, item.how);
+                    buyOrCraft(`item:${item.id}`, `demon:${item.demon}`, where, demonRule(item.demon).name, demonRule(item.demon).price, item.how);
                 }
             }
             nodes += count.node;
@@ -519,7 +546,7 @@ export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicl
     const maxDemons = Math.max(1, Math.floor(floors / 6));
     if (demons > maxDemons) issues.push({ check: 6, text: `${floors} floors take ${maxDemons} Demon${maxDemons === 1 ? '' : 's'} at most (one per 6 floors). This has ${demons}.` });
 
-    for (const p of design.programs) buyOrCraft(`program:${p.id}`, 'spare', programRule(p.program).name, programRule(p.program).price, p.how);
+    for (const p of design.programs) buyOrCraft(`program:${p.id}`, `program:${p.program}`, 'spare', programRule(p.program).name, programRule(p.program).price, p.how);
 
     // Check 10 (house): the initial setup is bought with the budget, not crafted
     const crafted = lines.filter((l) => l.how === 'craft');
@@ -529,7 +556,7 @@ export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicl
     let sinceBought: number | null = null;
     if (opts.bought) {
         const before = new Map(analyse(opts.bought, settings, { vehicle: opts.vehicle }).lines.map((l) => [l.key, l.qty]));
-        sinceBought = lines.reduce((sum, l) => sum + (l.qty ? (Math.max(0, l.qty - (before.get(l.key) ?? 0)) * l.cost) / l.qty : 0), 0);
+        sinceBought = lines.reduce((sum, l) => sum + (l.qty ? (Math.max(0, l.qty - Math.max(before.get(l.key) ?? 0, l.made)) * l.cost) / l.qty : 0), 0);
     }
 
     const purchase = lines.filter((l) => l.how === 'buy').reduce((s, l) => s + l.cost, 0);
@@ -548,7 +575,8 @@ export function analyse(design: NetDesign, settings: NetSettings, opts: { vehicl
         purchase,
         materials: spent,
         total: purchase + spent,
-        days: lines.reduce((s, l) => s + (l.craft?.days ?? 0), 0),
+        days: lines.reduce((s, l) => s + daysLeft(l), 0),
+        toSpend: lines.reduce((s, l) => s + l.cost * toCraft(l), 0),
         sinceBought,
     };
 }

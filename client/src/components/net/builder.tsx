@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input } from '@/components/ui/input';
 import { MoreMenu } from '@/components/ui/menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { api, useAction } from '@/lib/api';
+import { api, useAction, useUser } from '@/lib/api';
 import { useUnsavedChanges } from '@/lib/unsaved';
 
 interface Draft {
@@ -92,17 +92,24 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
         (made) => navigate(`/net/${made.id}`),
     );
 
+    // Not part of the design: what an admin says is already made, whatever's being changed here
+    const me = useUser();
+    const markCrafted = useAction(
+        (input: { keys: string[]; crafted: boolean }) => api<NetView>(`${place.url}/crafted`, 'PUT', input),
+        (saved) => (queryClient.setQueryData(place.queryKey, saved), 'crafting updated.'),
+    );
+
     const [showChanges, setShowChanges] = useState(false);
     const [confirming, setConfirming] = useState<'unbought' | 'delete' | null>(null);
     // A crew HQ's first setup comes out of the Server Room's budget, bought, not crafted; after that, costs are as normal
     const setup = !!place.budget && !net.bought;
-    const report = useMemo(() => analyse(draft.design, NET_HOUSE, { vehicle: net.forVehicle, bought: net.boughtDesign, buyOnly: setup }), [draft, net.forVehicle, net.boughtDesign, setup]);
+    const report = useMemo(() => analyse(draft.design, NET_HOUSE, { vehicle: net.forVehicle, bought: net.boughtDesign, buyOnly: setup, crafted: net.crafted }), [draft, net.forVehicle, net.boughtDesign, setup, net.crafted]);
     const canEdit = net.canEdit;
     const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
     const stale = net.updatedAt !== base.updatedAt;
     const chat = place.crew ? ' It is posted in the crew chat.' : '';
     // What the unsaved changes do: line by line against what's saved, with their cost
-    const saved = useMemo(() => analyse(base.design, NET_HOUSE, { vehicle: net.forVehicle, bought: net.boughtDesign, buyOnly: setup }), [base, net.forVehicle, net.boughtDesign, setup]);
+    const saved = useMemo(() => analyse(base.design, NET_HOUSE, { vehicle: net.forVehicle, bought: net.boughtDesign, buyOnly: setup, crafted: net.crafted }), [base, net.forVehicle, net.boughtDesign, setup, net.crafted]);
     const changes = useMemo(() => {
         if (!dirty) return null;
         const notes = [
@@ -267,7 +274,7 @@ export function NetBuilder({ net, place }: { net: NetView; place: NetPlace }) {
                     </div>
                 </TabsContent>
                 <TabsContent value="costs" className="space-y-5">
-                    <NetCrafting report={report} crafter={draft.crafter} crafterName={net.crafterName} runners={place.crafters} canEdit={canEdit} buyOnly={setup} onChange={(crafter) => set({ crafter })} />
+                    <NetCrafting report={report} crafter={draft.crafter} crafterName={net.crafterName} runners={place.crafters} canEdit={canEdit} buyOnly={setup} onChange={(crafter) => set({ crafter })} mark={me.isAdmin && place.url && !setup ? { blocked: dirty || markCrafted.isPending, unsaved: dirty, run: markCrafted.mutate } : undefined} />
                     <NetCosts report={report} />
                 </TabsContent>
             </Tabs>

@@ -804,6 +804,8 @@ model NetArchitecture {
   settings     Json
   /// NetCrafter: who crafts, their base and LUCK
   crafter      Json      @default("{}")
+  /// NetCrafted: what an admin has marked crafted, its downtime and materials spent
+  crafted      Json      @default("{}")
   /// The design when it was marked bought, to price what's added since
   boughtDesign Json?     @map("bought_design")
   boughtAt     DateTime? @map("bought_at") @db.Timestamptz(3)

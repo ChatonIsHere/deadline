@@ -4,11 +4,13 @@ import type { CrewHqView, CrewView } from '@shared/schemas';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Eb, Say } from '@/components/common';
+import { NetDiagram } from '@/components/net/diagram';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useCrewNets, useUser } from '@/lib/api';
+import { cn } from '@/lib/utils';
 
 export const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
@@ -41,11 +43,23 @@ export function NetList({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     return (
         <div className="space-y-5">
             {nets.length ? (
-                <div className="grid gap-3 md:grid-cols-2">
+                <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2">
                     {nets.map((n) => (
-                        <Link key={n.id} to={netUrl(crew, n.id)} className="cut-frame block space-y-2 p-4 hover:[--frame:var(--color-primary)]">
+                        // One with side branches takes the whole width
+                        <Card key={n.id} className={cn('space-y-3', n.design.branches.length > 1 && 'md:col-span-2')}>
+                            <CardTitle
+                                className="text-sm"
+                                actions={
+                                    <Button asChild size="sm" variant="outline">
+                                        <Link to={netUrl(crew, n.id)} aria-label={`Open ${netTitle(n)}`}>
+                                            Open
+                                        </Link>
+                                    </Button>
+                                }
+                            >
+                                {netTitle(n)}
+                            </CardTitle>
                             <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-display text-primary">{netTitle(n)}</span>
                                 <Badge variant="muted">{n.kind === 'hq' ? 'HQ' : 'Vehicle'}</Badge>
                                 {n.bought ? <Badge variant="success">Bought</Badge> : <Badge variant={n.valid ? 'accent' : 'destructive'}>{n.valid ? 'Passes' : 'Fails checks'}</Badge>}
                             </div>
@@ -53,7 +67,8 @@ export function NetList({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                                 {n.floors} floors · <Eb amount={n.total} />
                                 {n.bought && ` · bought by ${n.bought.by ?? 'someone'}`}
                             </p>
-                        </Link>
+                            <NetDiagram design={n.design} />
+                        </Card>
                     ))}
                 </div>
             ) : (
