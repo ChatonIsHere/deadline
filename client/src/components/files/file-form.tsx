@@ -61,11 +61,12 @@ export function FileForm({ file, action = file ? 'Save' : 'Create', busy, onSave
                             title={fileType(k).hint}
                             onClick={() => pick(k)}
                             className={cn(
-                                'cut flex cursor-pointer items-center gap-2 px-2.5 py-2 text-left text-sm outline-none [--cut:6px] focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]',
+                                'cut flex cursor-pointer items-center gap-2 px-2.5 py-2 text-left text-sm max-[359px]:px-2 outline-none [--cut:6px] focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]',
                                 k === type ? 'bg-primary text-primary-foreground' : 'bg-muted hover:text-primary',
                             )}
                         >
-                            <FileIcon type={k} className={cn(k === type && 'text-primary-foreground')} />
+                            {/* The narrowest phones have room for the name only */}
+                            <FileIcon type={k} className={cn('max-[359px]:hidden', k === type && 'text-primary-foreground')} />
                             <span className="min-w-0 truncate">{fileType(k).label}</span>
                         </button>
                     ))}
