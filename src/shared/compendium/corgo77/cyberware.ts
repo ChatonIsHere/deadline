@@ -168,7 +168,7 @@ const NEURALWARE: Cyberware[] = [
         'Self-ICE',
         1000,
         'Very Expensive',
-        "[Self-ICE](/compendium/cyberware/self-ice) counts as Borgware for Maximum Humanity Loss. Your Neuroport's NET Architecture gains a floor that holds one Black ICE (bought separately).",
+        "[Self-ICE](/compendium/cyberware/self-ice) counts as Borgware for Maximum Humanity Loss. Your Neuroport's NET Architecture gains a floor that holds one Black ICE (bought separately). You choose whether it sits in front of its Passwall or behind it.",
     ),
     enh('67', 'ice-silo-c77', 'ICE-Silo', 'Neuroport', 1000, 'Very Expensive', 'The [Neuroport](/compendium/cyberware/neuroport) gains **2 Neuralware option slots**, for [Self-ICE](/compendium/cyberware/self-ice) only.'),
     cw('67', {

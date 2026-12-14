@@ -11,6 +11,7 @@ import { prose } from './mentions';
 import { MAX_BEQUESTS, MAX_WILL_NOTE } from './will';
 import { MAX_ART } from './images';
 import { type ChatFile, chatFileInput, MAX_CHAT_FILES } from './files';
+import type { NeuroportView } from './neuroport';
 import type { Spaces } from './parking';
 import { MAX_VEHICLE_PHOTOS, VEHICLE_TYPES, type VehicleType } from './vehicles';
 import { isTimeZone, WEEK_HOURS } from './time';
@@ -760,6 +761,8 @@ export interface RunnerView extends RunnerSummary {
     humanity: HumanityView | null;
     /** Where they park, for their Garage tab: spaces (null when nobody's said) and how many vehicles they have. Only for their player and admins, like downtime. */
     garage: { parking: number | null; vehicles: number } | null;
+    /** Their Neuroport's NET Architecture. Only for their player and admins, like downtime. */
+    neuroport: NeuroportView | null;
     /** Their Improvement Points. Only for their player and admins, like downtime. */
     ip: IpView | null;
     /** Their will, read out for everyone once they're dead (and it has anything in it). */

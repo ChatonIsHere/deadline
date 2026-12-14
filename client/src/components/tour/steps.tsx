@@ -143,7 +143,7 @@ export const STEPS: TourStep[] = [
         anchor: 'runner-picture',
         route: () => '/runners/new',
         title: () => 'A picture (or later)',
-        body: () => <p>a square picture shows on gigs, crews and their profile; the gallery holds more, any shape. this, the tagline and the bio can all wait: they’re on Edit public profile.</p>,
+        body: () => <p>a square picture shows on gigs, crews and their profile; the gallery holds more, any shape. this, the tagline and the bio can all wait: they’re on Edit runner.</p>,
         interactive: true,
         skip: making,
         setup: true,
@@ -193,7 +193,7 @@ export const STEPS: TourStep[] = [
         body: (ctx) => (
             <>
                 <p>
-                    only you and the GMs see these: <b className="text-foreground">lifestyle</b> and <b className="text-foreground">banking</b>, next. <b className="text-foreground">edit public profile</b> changes the alias, picture and bio.
+                    only you and the GMs see these: <b className="text-foreground">lifestyle</b> and <b className="text-foreground">banking</b>, next. <b className="text-foreground">edit runner</b> changes the alias, picture and bio.
                 </p>
             </>
         ),

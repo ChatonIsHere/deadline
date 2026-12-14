@@ -117,6 +117,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
             {/* Outside the form, so nothing in its windows submits it */}
             <div className='max-lg:contents lg:space-y-5'>
                 <PictureCard form={form} set={set} />
+                {runner?.neuroport && <NeuroportCard runner={runner} on={runner.neuroport.on} />}
                 {/* Phones: the very end of the page, after the save button */}
                 {runner && (
                     <div className='max-lg:order-last'>
@@ -230,7 +231,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
     return runner ? (
         <RunnerPage
             runner={runner}
-            label='EDIT PUBLIC PROFILE'
+            label='EDIT RUNNER'
             secret={false}
             aside={
                 <div className='flex flex-wrap items-center justify-end gap-3'>
@@ -278,6 +279,19 @@ function PictureCard({ form, set }: { form: RunnerInput; set: (patch: Partial<Ru
                     </div>
                 </DialogContent>
             </Dialog>
+        </Card>
+    );
+}
+
+/** Whether they've a Neuroport tab. Most runners' Neuroports have nothing in them to show. */
+function NeuroportCard({ runner, on }: { runner: RunnerView; on: boolean }) {
+    const turn = useAction((to: boolean) => api<RunnerView>(`/api/runners/${runner.id}/neuroport`, 'PUT', { on: to }), (r) => (r.neuroport?.on ? 'neuroport tab on.' : 'neuroport tab off.'), undefined, { put: 'runners' });
+    return (
+        <Card className='space-y-3'>
+            <CardTitle help="a tab with their Neuroport as a NET Architecture, for Self-ICE, Firewall Ports and the like. only you and the admins see it. what's in it is kept while the tab is off.">Neuroport</CardTitle>
+            <Button type='button' variant='outline' size='sm' className='w-full' disabled={turn.isPending} onClick={() => turn.mutate(!on)}>
+                {on ? 'Turn off' : 'Turn on'}
+            </Button>
         </Card>
     );
 }

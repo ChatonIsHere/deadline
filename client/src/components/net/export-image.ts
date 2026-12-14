@@ -1,4 +1,5 @@
 import { driveIceDv, floorNumbers, formatDays, levelOf, type NetDesign, type NetReport } from '@shared/net';
+import type { NeuroportReport } from '@shared/neuroport';
 import { floorDv, itemLabel } from './diagram';
 
 // The layout drawn as a picture to save or paste: the same rows as the page (Floor tile, what's
@@ -7,7 +8,8 @@ import { floorDv, itemLabel } from './diagram';
 
 const SCALE = 2;
 const PAD = 32;
-const COL = 330;
+/** A branch's width at least: one on its own fills the picture */
+const MIN_COL = 330;
 const GAP = 28;
 const TILE = 60;
 const DV_W = 52;
@@ -30,7 +32,8 @@ interface Cell {
     lines: { text: string; color: 'fg' | 'ice' | 'demon' | 'muted' }[];
     dv: number | null;
     zero?: boolean;
-    barrier?: number;
+    /** Between it and the floor above: "PASSWORD  ·  DV6" */
+    barriers?: string[];
     from?: number | null;
 }
 
@@ -105,6 +108,8 @@ function flow(ctx: CanvasRenderingContext2D, parts: string[], width: number): st
     return line ? [...lines, line] : lines;
 }
 
+const barrierText = (name: string, dv: number) => `${name.toUpperCase()}  ·  DV${dv}`;
+
 function cellsOf(design: NetDesign) {
     const numbers = floorNumbers(design);
     const levels = new Map<number, Cell[]>();
@@ -124,7 +129,7 @@ function cellsOf(design: NetDesign) {
                 col: bi,
                 number: String(numbers.get(f.id)),
                 dv: floorDv(f),
-                barrier: f.barrier?.dv,
+                barriers: f.barrier ? [barrierText('Password', f.barrier.dv)] : undefined,
                 from: bi > 0 && fi === 0 ? b.from : undefined,
                 lines: f.items.length ? f.items.map((i) => ({ text: itemLabel(i), color: i.kind === 'ice' ? 'ice' : i.kind === 'demon' ? 'demon' : 'fg' })) : [{ text: 'Empty', color: 'muted' }],
             }),
@@ -134,29 +139,64 @@ function cellsOf(design: NetDesign) {
 }
 
 /** Draws the architecture. `title` heads it; `byline` says whose it is. */
-export async function drawNet(design: NetDesign, report: NetReport, { title, byline }: { title: string; byline: string }): Promise<HTMLCanvasElement> {
+export function drawNet(design: NetDesign, report: NetReport, { title, byline }: { title: string; byline: string }): Promise<HTMLCanvasElement> {
+    const ok = !report.issues.length;
+    return draw({
+        levels: cellsOf(design),
+        cols: design.branches.length,
+        title,
+        facts: [`${report.floors} floors`, `Purchase ${eb(report.purchase)}`, `Materials ${eb(report.materials)}`, `Total ${eb(report.total)}`, ...(report.days ? [`Crafting ${formatDays(report.days)}`] : [])],
+        status: { text: ok ? 'PASSES EVERY CHECK' : `FAILS ${report.issues.length} CHECK${report.issues.length === 1 ? '' : 'S'}`, ok },
+        byline,
+    });
+}
+
+/** Draws a runner's Neuroport the same way, Passwalls stacked between its floors. */
+export function drawNeuroport(report: NeuroportReport, { title, byline }: { title: string; byline: string }): Promise<HTMLCanvasElement> {
+    const levels = new Map<number, Cell[]>();
+    let barriers: string[] = [];
+    for (const row of report.rows) {
+        if (row.type === 'passwall') barriers.push(barrierText('Passwall', row.dv));
+        else {
+            levels.set(row.number, [{ col: 0, number: String(row.number), dv: row.dv, barriers, lines: row.contents.map(({ text, tone }) => ({ text, color: tone === 'plain' ? 'fg' : tone })) }]);
+            barriers = [];
+        }
+    }
+    return draw({ levels, cols: 1, title, facts: [`${report.floors} floor${report.floors === 1 ? '' : 's'}`, report.passwalls ? `${report.passwalls} Passwall${report.passwalls === 1 ? '' : 's'}, DV${report.breachDv} to Breach` : 'No Passwalls'], byline });
+}
+
+interface Drawing {
+    levels: Map<number, Cell[]>;
+    cols: number;
+    title: string;
+    facts: string[];
+    status?: { text: string; ok: boolean };
+    byline: string;
+}
+
+async function draw({ levels, cols, title, facts: told, status, byline }: Drawing): Promise<HTMLCanvasElement> {
     await Promise.all([document.fonts.load(`700 26px ${DISPLAY}`), document.fonts.load(`500 14px ${DISPLAY}`), document.fonts.load(`13px ${MONO}`)]).catch(() => undefined);
     const c = palette();
-    const levels = cellsOf(design);
     const maxLevel = Math.max(0, ...levels.keys());
-    const cols = design.branches.length;
-    const width = Math.max(560, PAD * 2 + cols * COL + (cols - 1) * GAP);
-    const textWidth = COL - TILE - DV_W - INNER * 2 - 20;
+    const width = Math.max(560, PAD * 2 + cols * MIN_COL + (cols - 1) * GAP);
+    const colW = (width - PAD * 2 - (cols - 1) * GAP) / cols;
+    const textWidth = colW - TILE - DV_W - INNER * 2 - 20;
 
     // Measure first: long names wrap onto a second line, and the costs onto more
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d')!;
     ctx.font = `13px ${MONO}`;
     for (const cells of levels.values()) for (const cell of cells) cell.lines = cell.lines.flatMap((line) => wrap(ctx, line.text, textWidth).map((text) => ({ ...line, text })));
-    const facts = flow(ctx, [`${report.floors} floors`, `Purchase ${eb(report.purchase)}`, `Materials ${eb(report.materials)}`, `Total ${eb(report.total)}`, ...(report.days ? [`Crafting ${formatDays(report.days)}`] : [])], width - PAD * 2);
+    const facts = flow(ctx, told, width - PAD * 2);
 
+    const most = (cells: Cell[]) => Math.max(0, ...cells.map((cell) => cell.barriers?.length ?? 0));
     const rowH: number[] = [];
     const aboveH: number[] = [];
     for (let l = 0; l <= maxLevel; l++) {
         const cells = levels.get(l) ?? [];
         rowH[l] = cells.length ? Math.max(MIN_ROW, ...cells.map((cell) => cell.lines.length * LINE + ROW_PAD * 2)) : 0;
         const label = cells.some((cell) => cell.from !== undefined) ? BRANCH_LABEL : 0;
-        aboveH[l] = l === 0 ? 0 : label + (cells.some((cell) => cell.barrier) ? BARRIER + 8 : SPACER);
+        aboveH[l] = l === 0 ? 0 : label + (most(cells) ? most(cells) * (BARRIER + 4) + 4 : SPACER);
     }
 
     const HEADER = 100 + facts.length * 20;
@@ -195,12 +235,12 @@ export async function drawNet(design: NetDesign, report: NetReport, { title, byl
     }
     y += 2;
     ctx.font = `700 13px ${DISPLAY}`;
-    const ok = !report.issues.length;
-    ctx.fillStyle = ok ? c.success : c.destructive;
-    const status = ok ? 'PASSES EVERY CHECK' : `FAILS ${report.issues.length} CHECK${report.issues.length === 1 ? '' : 'S'}`;
-    ctx.fillText(status, PAD, y);
+    if (status) {
+        ctx.fillStyle = status.ok ? c.success : c.destructive;
+        ctx.fillText(status.text, PAD, y);
+    }
     if (byline) {
-        const after = PAD + ctx.measureText(status).width + 14;
+        const after = status ? PAD + ctx.measureText(status.text).width + 14 : PAD;
         ctx.font = `12px ${MONO}`;
         ctx.fillStyle = c.mutedFg;
         ctx.fillText(fit(ctx, byline, width - after - PAD), after, y);
@@ -208,7 +248,7 @@ export async function drawNet(design: NetDesign, report: NetReport, { title, byl
     y = PAD + HEADER;
 
     // The rows
-    const colX = (col: number) => PAD + col * (COL + GAP);
+    const colX = (col: number) => PAD + col * (colW + GAP);
     for (let l = 0; l <= maxLevel; l++) {
         const cells = levels.get(l) ?? [];
         const top = y + aboveH[l];
@@ -221,17 +261,17 @@ export async function drawNet(design: NetDesign, report: NetReport, { title, byl
                 ctx.fillText(`↳ branches off floor ${cell.from}`, x, ay + BRANCH_LABEL / 2);
                 ay += BRANCH_LABEL;
             }
-            if (cell.barrier) {
-                const by = top - BARRIER - 4;
-                cutPath(ctx, x, by, COL, BARRIER, 5);
+            cell.barriers?.forEach((text, i, all) => {
+                const by = top - (all.length - i) * (BARRIER + 4);
+                cutPath(ctx, x, by, colW, BARRIER, 5);
                 ctx.fillStyle = c.destructive;
                 ctx.fill();
                 ctx.font = `700 12px ${DISPLAY}`;
                 ctx.fillStyle = '#ffffff';
                 ctx.textAlign = 'center';
-                ctx.fillText(`PASSWORD  ·  DV${cell.barrier}`, x + COL / 2, by + BARRIER / 2);
+                ctx.fillText(text, x + colW / 2, by + BARRIER / 2);
                 ctx.textAlign = 'left';
-            }
+            });
             const h = rowH[l];
             // Floor tile
             cutPath(ctx, x, top, TILE, h, 7);
@@ -245,7 +285,7 @@ export async function drawNet(design: NetDesign, report: NetReport, { title, byl
             ctx.fillText(cell.number, x + TILE / 2, top + h / 2 + 8);
             // What's there
             const bx = x + TILE + INNER;
-            const bw = COL - TILE - DV_W - INNER * 2;
+            const bw = colW - TILE - DV_W - INNER * 2;
             cutPath(ctx, bx, top, bw, h, 7);
             ctx.fillStyle = c.card;
             ctx.fill();

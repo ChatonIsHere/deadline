@@ -2,6 +2,7 @@ import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get,
 import { MembersService } from '../discord/members.service';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import { cyberwareInstallInput, type CyberwareInstallInput, cyberwareRemoveInput, type CyberwareRemoveInput, DOWNTIME_MONTH, downtimeInput, type DowntimeInput, humanityChangeInput, humanityEnvironmentInput, type HumanityEnvironmentInput, humanityIncidentInput, type HumanityIncidentInput, payBillInput, type PayBillInput, type HumanityChangeInput, humanityRestoreInput, humanitySetInput, type HumanitySetInput, hustleInput, type HustleInput, type HustleResult, fixerCutInput, type FixerCutInput, foundInput, ipSetInput, type IpSetInput, ipSpendInput, type IpSpendInput, type FoundInput, handleInput, type HandleInput, livingInput, type LivingInput, type Me, retireInput, type RetireInput, runnerInput, type RunnerInput } from '../shared/schemas';
+import { neuroportInput, type NeuroportInput } from '../shared/neuroport';
 import type { EntryRolled, QuinnRoll } from '../shared/dice';
 import { ZodPipe } from '../zod.pipe';
 import { HqService } from '../crews/hq.service';
@@ -146,6 +147,12 @@ export class RunnersController {
     @HttpCode(204)
     setFixerCut(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(fixerCutInput)) body: FixerCutInput) {
         return this.runners.setFixerCut(user, id, body.percent);
+    }
+
+    /** Whether a runner has a Neuroport tab, and what's in the Neuroport. Their player or an admin. */
+    @Put('runners/:id/neuroport')
+    setNeuroport(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(neuroportInput)) body: NeuroportInput) {
+        return this.runners.setNeuroport(user, id, body);
     }
 
     /** A piece of cyberware going in: its Humanity Loss, and 2 off the maximum. Their player or an admin. `roll`: Quinn rolls the loss (their player), and what it rolled comes back. */

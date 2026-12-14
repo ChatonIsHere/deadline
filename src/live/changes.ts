@@ -108,6 +108,8 @@ export const RUNNER_OWN = new Set([
     'lifestyle',
     'customLiving',
     'parkingSpaces',
+    'neuroportOn',
+    'neuroport',
     'foundLifestyle',
     'downtimeGrantedFor',
     'downtimeWarnedFor',

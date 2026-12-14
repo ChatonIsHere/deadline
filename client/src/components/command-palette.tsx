@@ -30,7 +30,8 @@ const RUNNER_TABS = [
     { tab: 'inventory', label: 'Inventory', words: 'stash gear items rooms containers' },
     { tab: 'garage', label: 'Garage', words: 'vehicles cars bikes parking' },
     { tab: 'files', label: 'Files', words: 'holophone agent shards storage inbox folders memos credentials' },
-    { tab: 'edit', label: 'Edit public profile', words: 'edit' },
+    { tab: 'neuroport', label: 'Neuroport', words: 'net architecture self-ice passwall firewall port' },
+    { tab: 'edit', label: 'Edit runner', words: 'edit public profile retire' },
 ];
 /** A crew's pages for its players, and what else finds them */
 const CREW_TABS = [

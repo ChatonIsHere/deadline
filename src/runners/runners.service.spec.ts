@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { emptyDb, prisma, withLimits } from '../test-db';
 import { BankService } from '../bank/bank.service';
 import assert from 'node:assert/strict';
@@ -362,5 +363,24 @@ describe('RunnersService', () => {
         await assert.rejects(runners.update(admin, vex.id, input({ ownerId: 'a' })), /off their live gigs/);
         // Editing other things is fine
         assert.equal((await runners.update(admin, vex.id, input({ handle: 'Vex Prime' }))).handle, 'Vex Prime');
+    });
+
+    it("keeps a Neuroport for a runner's player, tab or no tab, and shows it to nobody else", async () => {
+        const vex = await runners.create(person('a'), input());
+        assert.deepEqual(vex.neuroport, { on: false, design: { parts: [], deck: true } });
+        const design = { parts: [{ id: 'w', kind: 'passwall' as const, from: 'self-ice' as const, firewall: null }], deck: false };
+        assert.deepEqual((await runners.setNeuroport(person('a'), vex.id, { on: true })).neuroport?.on, true);
+        assert.deepEqual((await runners.setNeuroport(person('a'), vex.id, { design })).neuroport, { on: true, design });
+        // Off and on again, it's as they left it
+        assert.deepEqual((await runners.setNeuroport(person('a'), vex.id, { on: false })).neuroport, { on: false, design });
+        // Saving the rest of them leaves it alone
+        assert.deepEqual((await runners.update(person('a'), vex.id, input({ tagline: 'new' }))).neuroport, { on: false, design });
+
+        assert.equal((await runners.get(person('b'), vex.id)).neuroport, null);
+        assert.deepEqual((await runners.get(admin, vex.id)).neuroport?.design, design);
+        await assert.rejects(runners.setNeuroport(person('b'), vex.id, { on: true }), ForbiddenException);
+        const npc = await runners.create(admin, input({ handle: 'Padre', role: 'Fixer', ownerId: null }));
+        assert.equal(npc.neuroport, null);
+        await assert.rejects(runners.setNeuroport(admin, npc.id, { on: true }), /NPC/);
     });
 });

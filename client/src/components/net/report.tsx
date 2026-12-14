@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { eb } from './net-list';
 import { Eb } from '@/components/common';
 
-function Fact({ label, children, bad }: { label: string; children: React.ReactNode; bad?: boolean }) {
+export function Fact({ label, children, bad }: { label: string; children: React.ReactNode; bad?: boolean }) {
     return (
         <div>
             <dt className="text-xs tracking-wider text-muted-foreground uppercase">{label}</dt>

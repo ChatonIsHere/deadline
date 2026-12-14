@@ -3,6 +3,7 @@ import {
     Archive,
     BookOpen,
     Bookmark,
+    BrainCircuit,
     Briefcase,
     CarFront,
     Building2,
@@ -58,6 +59,7 @@ export function pinIcon(to: string): ReactNode {
             return <Briefcase className={icon} />;
         case 'runners':
             if (tab === 'downtime') return <Coffee className={icon} />;
+            if (tab === 'neuroport') return <BrainCircuit className={icon} />;
             if (tab === 'edit') return <Pencil className={icon} />;
             return slug ? <User className={icon} /> : <Users className={icon} />;
         case 'fixers':

@@ -23,7 +23,7 @@ export const floorDv = (f: NetFloor) => {
     return dvs.length ? Math.max(...dvs) : null;
 };
 
-function Row({ number, contents, dv, bad, tone = 'floor' }: { number: string; contents: React.ReactNode; dv: number | null; bad?: boolean; tone?: 'floor' | 'zero' }) {
+export function Row({ number, contents, dv, bad, tone = 'floor' }: { number: string; contents: React.ReactNode; dv: number | null; bad?: boolean; tone?: 'floor' | 'zero' }) {
     return (
         <div className={cn('grid grid-cols-[3.5rem_minmax(0,1fr)_3rem] gap-1', bad && 'outline-2 outline-offset-2 outline-destructive')}>
             <div className={cn('cut grid place-items-center py-2 font-display text-sm [--cut:6px]', tone === 'zero' ? 'bg-accent text-accent-foreground' : 'bg-primary text-primary-foreground')}>
@@ -45,10 +45,11 @@ function Row({ number, contents, dv, bad, tone = 'floor' }: { number: string; co
     );
 }
 
-function Barrier({ dv }: { dv: number }) {
+/** Between floors: a Password, or a Neuroport's Passwall. */
+export function Barrier({ dv, name = 'Password' }: { dv: number; name?: string }) {
     return (
         <div className="cut my-1 flex items-center justify-center gap-2 bg-destructive/80 px-2 py-0.5 font-display text-xs tracking-widest text-foreground uppercase [--cut:4px]">
-            Password <span className="opacity-80">DV{dv}</span>
+            {name} <span className="opacity-80">DV{dv}</span>
         </div>
     );
 }

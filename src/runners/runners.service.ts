@@ -14,6 +14,7 @@ import { canLogIn, canSeeGig } from '../shared/permissions';
 import { runnerParking } from '../garage/vehicles';
 import { CREW_LIVING, type CrewHomeChoice, CUSTOM_LIVING, hasLiving, LIVING, ROOM_LIVING } from '../shared/downtime';
 import { roomPlace } from '../shared/hq';
+import { type NeuroportInput, savedNeuroport } from '../shared/neuroport';
 import { config } from '../config';
 import { checkCount } from '../limits';
 import { DEFAULT_FIXER_CUT, FIXER_ROLE, type FixerSummary, type GigLink, type HandleCheck, type HandleToSet, type LivingInput, type Me, type Rating, type RetireInput, type RunnerCard, type Review, type RunnerInput, type RunnerSummary, type RunnerView } from '../shared/schemas';
@@ -183,6 +184,7 @@ export class RunnersService {
             downtime: panels?.downtime ?? null,
             humanity: panels?.humanity ?? null,
             ip,
+            neuroport: mine ? { on: r.neuroportOn, design: savedNeuroport(r.neuroport) } : null,
             garage: garage && { parking: garage.parking, vehicles: garage.mine },
             will,
             fixerCut: user.isAdmin && r.ownerId && isFixer ? (r.fixerCut ?? DEFAULT_FIXER_CUT) : null,
@@ -255,6 +257,15 @@ export class RunnersService {
         if (ownerId !== r.ownerId) await this.prisma.gig.updateMany({ where: { fixerRunnerId: id }, data: { fixerId: ownerId } });
         await this.library.refreshUsage([input.imageId, r.imageId, ...artIds, ...hadArt]);
         this.gigs.refresh(await this.liveGigs(id));
+        return this.get(user, id);
+    }
+
+    /** Whether there's a Neuroport tab, and what's in it. Turning the tab off keeps the design. */
+    async setNeuroport(user: Me, id: string, { on, design }: NeuroportInput): Promise<RunnerView> {
+        const r = await this.row(id);
+        if (!this.canManage(user, r)) throw new ForbiddenException();
+        if (!r.ownerId) throw new BadRequestException('NPC fixers have no Neuroport tab.');
+        await this.prisma.runner.update({ where: { id }, data: { neuroportOn: on, neuroport: design } });
         return this.get(user, id);
     }
 

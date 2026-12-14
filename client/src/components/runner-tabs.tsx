@@ -11,7 +11,7 @@ import { PrivateMark } from '@/components/ui/card';
 import { api, useRunnerBank, useRunnerLoans, useUser } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
-export type RunnerTab = 'profile' | 'downtime' | 'bank' | 'inventory' | 'garage' | 'files' | 'edit';
+export type RunnerTab = 'profile' | 'downtime' | 'bank' | 'inventory' | 'garage' | 'neuroport' | 'files' | 'edit';
 
 export interface RunnerAlert {
     key: string;
@@ -58,7 +58,7 @@ export function useRunnerAlerts(runner: RunnerView): RunnerAlert[] {
 const tabLink = (runner: RunnerView, tab: RunnerTab) => `/runners/${runner.slug}${tab === 'profile' ? '' : `/${tab}`}`;
 
 /**
- * Public profile · Lifestyle · Banking · Inventory · Garage (with parking) · Files · Edit public profile, the first thing on a runner's pages for their player and
+ * Public profile · Lifestyle · Banking · Inventory · Garage (with parking) · Neuroport (if they want it) · Files · Edit runner, the first thing on a runner's pages for their player and
  * admins, pinned to the top as the page scrolls. Downtime and Bank show what's in them, and a blue
  * count of what's waiting on you there. It has to be a child of the page itself, not of a smaller
  * box, or it only stays pinned while that box is on screen.
@@ -88,8 +88,9 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
         { tab: 'inventory', label: 'Inventory' },
         // Somewhere to park, or something parked there anyway
         ...(runner.garage && (runner.garage.parking !== 0 || runner.garage.vehicles) ? [{ tab: 'garage' as const, label: 'Garage', extra: runner.garage.vehicles || undefined }] : []),
+        ...(runner.neuroport?.on ? [{ tab: 'neuroport' as const, label: 'Neuroport' }] : []),
         { tab: 'files', label: 'Files' },
-        ...(canEdit ? [{ tab: 'edit' as const, label: 'Edit public profile' }] : []),
+        ...(canEdit ? [{ tab: 'edit' as const, label: 'Edit runner' }] : []),
     ];
     return (
         <PageNav

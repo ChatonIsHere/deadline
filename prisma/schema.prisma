@@ -310,6 +310,9 @@ model Runner {
   customLiving       Json?        @map("custom_living")
   /// What their own place's parking spaces are for, as a crew's hqSpaces
   parkingSpaces      Json?        @map("parking_spaces")
+  /// Their player wants a Neuroport tab, and what's in the Neuroport (see shared/neuroport.ts). Null: nothing added. Private to their player and admins.
+  neuroportOn        Boolean      @default(false) @map("neuroport_on")
+  neuroport          Json?
   /// Found resources: a lifestyle (key) they came by. The next month start gives its DT and Humanity and charges no lifestyle, then clears it.
   foundLifestyle     String?      @map("found_lifestyle")
   /// The last DT month ("2026-11") they were paid for
