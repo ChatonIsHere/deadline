@@ -1,4 +1,5 @@
 import { LIVING, type Living } from './downtime';
+import { addSpaces, placeSpaces, savedSpaces, type Spaces } from './parking';
 
 // Crew headquarters, from No Place Like Home (R. Talsorian's base building DLC), with the
 // campaign's own rules: rent from the living table or the property listings, and crew accommodation.
@@ -285,11 +286,14 @@ export const baseParking = (hq: HqPlace): number | null => {
     return place?.entered ? (hq.customParking ?? place.parking) : (place?.parking ?? null);
 };
 
+/** What the founders said the place's own spaces are for, `set` being the crew's hqSpaces. Null: nothing. */
+export const hqOwnSpaces = (hq: HqPlace, set: unknown): Spaces[] | null => savedSpaces(set, hq.living, baseParking(hq));
+
 /** Everywhere to park at the HQ: the place's, and what comes with accommodation installed there. Null when nobody's said. */
-export const hqParking = (hq: HqPlace, homes: { living: string }[]): number | null => {
-    const own = baseParking(hq);
+export const hqSpaces = (hq: HqPlace, homes: { living: string }[], set: unknown): Spaces[] | null => {
+    const own = placeSpaces(hqOwnSpaces(hq, set), baseParking(hq));
     const installed = homes.reduce((sum, h) => sum + (LIVING.find((l) => l.key === h.living)?.parking ?? 0), 0);
-    return own === null && !installed ? null : (own ?? 0) + installed;
+    return own === null && !installed ? null : addSpaces(own ?? [], 'any', installed);
 };
 
 /**

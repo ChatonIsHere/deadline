@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { ChatsService } from '../chats/chats.service';
 import { config } from '../config';
 import { CrewsService } from '../crews/crews.service';
@@ -10,6 +11,8 @@ import { LibraryService } from '../library/library.service';
 import { checkCount } from '../limits';
 import { PrismaService } from '../prisma/prisma.service';
 import type { FileOwner } from '../shared/files';
+import { baseParking } from '../shared/hq';
+import { spacesFor, type SpacesInput } from '../shared/parking';
 import { canKeepInventory, canSeeInventory } from '../shared/permissions';
 import type { ChatNoticeView, GarageView, Me, VehicleInput } from '../shared/schemas';
 import { GARAGE_TYPE } from '../shared/vehicles';
@@ -52,7 +55,7 @@ export class GarageService {
     async show(user: Me, owner: FileOwner): Promise<GarageView> {
         const garage = await this.garage(user, owner);
         const crew = owner.kind === 'crews';
-        const [rows, { hq, parking, used }, residents] = await Promise.all([
+        const [rows, { hq, parking, used, spaces, out, set, number }, residents] = await Promise.all([
             this.prisma.vehicle.findMany({ where: whose(owner), include: VEHICLE_INCLUDE, orderBy: [...VEHICLE_ORDER] }),
             crew ? crewParking(this.prisma, owner.id) : this.prisma.runner.findUniqueOrThrow({ where: { id: owner.id } }).then((r) => runnerParking(this.prisma, r)),
             crew ? this.prisma.runner.findMany({ where: { ...livesInHq(owner.id), vehicles: { some: {} } }, include: { vehicles: { include: VEHICLE_INCLUDE, orderBy: [...VEHICLE_ORDER] } }, orderBy: { handle: 'asc' } }) : [],
@@ -60,12 +63,30 @@ export class GarageService {
         return {
             parking,
             used,
+            spaces,
+            out,
+            own: { set, number, canSet: garage.canKeep && (crew || !hq) },
             hq: crew ? null : hq,
             canKeep: garage.canKeep,
             vehicles: rows.map(toVehicle),
             // Their notes are between them and their player
             residents: residents.map((r) => ({ runner: toCard(r), vehicles: r.vehicles.map((v) => ({ ...toVehicle(v), note: '' })) })),
         };
+    }
+
+    /** Says what the place's spaces are for, and how many there are. Null: its own number of them, for any vehicle. */
+    async setSpaces(user: Me, owner: FileOwner, { spaces }: SpacesInput): Promise<GarageView> {
+        await this.keep(user, owner);
+        if (owner.kind === 'crews') {
+            const { hqLiving: living, hqRent: customRent, hqBeds: customBeds, hqParking: customParking } = await this.prisma.crew.findUniqueOrThrow({ where: { id: owner.id } });
+            await this.prisma.crew.update({ where: { id: owner.id }, data: { hqSpaces: spaces ? { for: spacesFor(living, baseParking({ living, customRent, customBeds, customParking })), spaces } : Prisma.DbNull } });
+        } else {
+            const runner = await this.prisma.runner.findUniqueOrThrow({ where: { id: owner.id } });
+            const { hq, number } = await runnerParking(this.prisma, runner);
+            if (hq) throw new BadRequestException(`${runner.handle} parks at ${hq.name}'s HQ. Its spaces are the crew's to change.`);
+            await this.prisma.runner.update({ where: { id: owner.id }, data: { parkingSpaces: spaces ? { for: spacesFor(runner.living, number), spaces } : Prisma.DbNull } });
+        }
+        return this.show(user, owner);
     }
 
     async add(user: Me, owner: FileOwner, input: VehicleInput): Promise<GarageView> {

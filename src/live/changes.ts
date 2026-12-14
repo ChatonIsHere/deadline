@@ -107,6 +107,7 @@ export const RUNNER_OWN = new Set([
     'living',
     'lifestyle',
     'customLiving',
+    'parkingSpaces',
     'foundLifestyle',
     'downtimeGrantedFor',
     'downtimeWarnedFor',
@@ -156,7 +157,7 @@ export const GIG_OWN = new Set([
 ]);
 
 /** A crew's columns that only show on the crew (its page, card and HQ): not its name, link, logo or ranks, which runner pages and gigs show. */
-const CREW_OWN = new Set(['tagline', 'inventoryRank', 'hqName', 'hqLocation', 'hqDescription', 'hqImageId', 'rentRemindedFor']);
+const CREW_OWN = new Set(['tagline', 'inventoryRank', 'hqName', 'hqLocation', 'hqDescription', 'hqImageId', 'hqSpaces', 'rentRemindedFor']);
 
 interface Rule {
     /** What a write refreshes when it can't be pinned to records: whole topics. */

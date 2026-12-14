@@ -1,6 +1,7 @@
-import { Body, Controller, Delete, Get, Param, ParseEnumPipe, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseEnumPipe, ParseUUIDPipe, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import { type FileOwner, storageGive, type StorageGive } from '../shared/files';
+import { type SpacesInput, spacesInput } from '../shared/parking';
 import { type Me, vehicleInput, type VehicleInput } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { GarageService } from './garage.service';
@@ -24,6 +25,12 @@ export class GarageController {
     @Post()
     add(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @OwnerId() id: string, @Body(new ZodPipe(vehicleInput)) body: VehicleInput) {
         return this.garage.add(user, { kind, id }, body);
+    }
+
+    /** What its parking spaces are for. */
+    @Put('spaces')
+    setSpaces(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @OwnerId() id: string, @Body(new ZodPipe(spacesInput)) body: SpacesInput) {
+        return this.garage.setSpaces(user, { kind, id }, body);
     }
 
     @Patch(':vehicleId')

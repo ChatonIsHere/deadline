@@ -173,6 +173,8 @@ model Crew {
   hqRent          Int?    @map("hq_rent")
   hqBeds          Int?    @map("hq_beds")
   hqParking       Int?    @map("hq_parking")
+  /// What its parking spaces are for, { for, spaces } (src/shared/parking.ts). Null: any vehicle
+  hqSpaces        Json?   @map("hq_spaces")
   hqImageId       String? @map("hq_image_id") @db.Uuid
   /// The Night City month founders were last told rent is due for ("2026-12")
   rentRemindedFor String? @map("rent_reminded_for")
@@ -306,6 +308,8 @@ model Runner {
   lifestyle          String?
   /// The numbers when living is "custom": a shared or owned place
   customLiving       Json?        @map("custom_living")
+  /// What their own place's parking spaces are for, as a crew's hqSpaces
+  parkingSpaces      Json?        @map("parking_spaces")
   /// Found resources: a lifestyle (key) they came by. The next month start gives its DT and Humanity and charges no lifestyle, then clears it.
   foundLifestyle     String?      @map("found_lifestyle")
   /// The last DT month ("2026-11") they were paid for

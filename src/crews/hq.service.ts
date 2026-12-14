@@ -17,7 +17,7 @@ import { DowntimeService } from '../runners/downtime.service';
 import { CUSTOM_LIVING, LIVING, nextPeriod, periodAt, periodName, rentStarted, ROOM_LIVING } from '../shared/downtime';
 import {
     baseBeds,
-    hqParking,
+    hqSpaces,
     bedsEntered,
     canUseImprovement,
     canUseUpgrade,
@@ -43,6 +43,7 @@ import {
     WEEK_DT,
     whoFor,
 } from '../shared/hq';
+import { spaceCount } from '../shared/parking';
 import { canKeepInventory, canManageCrew, canSeeInventory, isFounderRank } from '../shared/permissions';
 import { type BuyInput, type ChatMoneyView, type ChatNoticeView, type CrewAccountPatch, type CrewAccountView, type CrewHqView, type CrewIncomeInput, type CrewMoveInput, type CrewView, type FundInput, type FundWithdrawInput, type HqDetailsInput, type ImprovementInput, MAX_CREW_ACCOUNTS, type Me, type CrewRentShareView, type RentInput, type RentSharesInput, rentSharesInput, type NoticeTone, type RunnerHqPerks } from '../shared/schemas';
 import { DiscountsService } from '../settings/discounts.service';
@@ -1177,6 +1178,7 @@ export class HqService {
         const rent = hqRent(c, c.improvements, this.rentDiscount(c.id));
         const reduction = c.improvements.find((i) => i.key === 'rent-reduction');
         const beds = baseBeds(place);
+        const spaces = hqSpaces(place, c.homes, c.hqSpaces);
         const month = rentMonth(now);
         return {
             name: c.hqName,
@@ -1189,7 +1191,7 @@ export class HqService {
             imageId: c.hqImageId,
             rent,
             beds: beds === null ? null : beds + (reduction?.upgrades ?? 0),
-            parking: hqParking(place, c.homes),
+            parking: spaces && spaceCount(spaces),
             rentMonth: month,
             rentPaid: rent.due <= 0 || c.rentPayments.some((p) => p.period === month) || !rentStarted(c.rentFrom, month),
             rentFrom: c.rentFrom,

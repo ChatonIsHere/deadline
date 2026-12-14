@@ -1,4 +1,5 @@
 import type { FileOwner } from '@shared/files';
+import { MAX_SPACES, SPACE_KINDS, spaceCount, type SpaceKind, type Spaces, spacesInput } from '@shared/parking';
 import { type GarageView, vehicleInput, type VehicleView } from '@shared/schemas';
 import { VEHICLE_CATEGORIES, vehicleStats } from '@shared/vehicle-models';
 import { GARAGE_TYPE, MAX_VEHICLE_PHOTOS, narrativeSpeed, VEHICLE_TYPE_NAMES, VEHICLE_TYPES, type VehicleType } from '@shared/vehicles';
@@ -42,11 +43,15 @@ export interface GarageTaker extends FileOwner {
 export function Garage({ owner, takers }: { owner: FileOwner; takers: GarageTaker[] }) {
     const { data: garage, isError, error } = useGarage(owner);
     const [editing, setEditing] = useState<string | null>(null);
+    const [spacing, setSpacing] = useState(false);
     if (isError) return <Say>{error.message}</Say>;
     if (!garage) return <Loading>opening the garage...</Loading>;
-    const { parking, used, hq, canKeep, vehicles, residents } = garage;
+    const { parking, used, spaces, out, own, hq, canKeep, vehicles, residents } = garage;
     const crew = owner.kind === 'crews';
-    const full = parking !== null && used > parking;
+    const left = new Set(out);
+    const full = parking !== null && (used > parking || out.length > 0);
+    // Only worth a list when they aren't all for anything
+    const sorted = spaces.some((s) => s.kind !== 'any');
 
     return (
         <Card className="space-y-4">
@@ -57,11 +62,12 @@ export function Garage({ owner, takers }: { owner: FileOwner; takers: GarageTake
                         : `vehicles of their own. ${hq ? "they live in the crew's HQ, so they park in its spaces and the crew sees what's there (not the notes)." : 'where they live says how many fit.'} give one to a crew they're in and it's the crew's, with what's on its drives and in it.`
                 }
                 actions={
-                    <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
-                        <span className={cn('text-xs', full ? 'text-destructive' : 'text-muted-foreground')}>
-                            {parking === null ? `${used} parked` : `${used} of ${parking} spaces taken`}
-                            {full && ': too many'}
-                        </span>
+                    <span className="flex flex-wrap items-center justify-end gap-2">
+                        {own.canSet && (
+                            <Button size="sm" variant="outline" onClick={() => setSpacing(true)}>
+                                Spaces
+                            </Button>
+                        )}
                         {canKeep && editing !== 'new' && (
                             <Button size="sm" onClick={() => setEditing('new')}>
                                 <Plus /> Add a vehicle
@@ -81,6 +87,31 @@ export function Garage({ owner, takers }: { owner: FileOwner; takers: GarageTake
                     'Vehicles'
                 )}
             </CardTitle>
+            <p className={cn('text-sm', full ? 'text-destructive' : 'text-muted-foreground')}>
+                {parking === null ? `${used} parked.` : `${used} vehicle${used === 1 ? '' : 's'}, ${parking} space${parking === 1 ? '' : 's'}${full ? (used > parking ? ': too many.' : '. not all of them fit.') : '.'}`}
+            </p>
+            {sorted && (
+                <ul className="flex flex-wrap gap-2" aria-label="Parking spaces">
+                    {spaces.map((s) => (
+                        <li key={s.kind} className="cut flex items-baseline gap-2 bg-muted px-2 py-1 text-sm [--cut:4px]">
+                            {SPACE_KINDS[s.kind].label}
+                            <span className={cn('font-display tabular-nums', s.taken < s.count ? 'text-primary' : 'text-muted-foreground')} aria-label={`${s.taken} of ${s.count} taken`}>
+                                {s.taken}/{s.count}
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            <Dialog open={spacing} onOpenChange={setSpacing}>
+                <DialogContent aria-describedby={undefined}>
+                    <DialogTitle
+                        help={`what each parking space is for. a smaller vehicle fits in a bigger one's space: a bike in a car's, a car in a truck's.${crew ? ' accommodation installed in the HQ brings its own on top, for any vehicle.' : ''} somewhere new to live, or a new number of spaces for it, starts this again.`}
+                    >
+                        Parking spaces
+                    </DialogTitle>
+                    <SpacesForm owner={owner} own={own} onDone={() => setSpacing(false)} />
+                </DialogContent>
+            </Dialog>
             {canKeep && editing === 'new' && <VehicleForm owner={owner} onDone={() => setEditing(null)} />}
             {!vehicles.length && editing !== 'new' && <Say>{parking === 0 && !used ? "nothing parked, and there's nowhere to park it." : 'no vehicles.'}</Say>}
             <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -90,7 +121,7 @@ export function Garage({ owner, takers }: { owner: FileOwner; takers: GarageTake
                             <VehicleForm owner={owner} vehicle={v} onDone={() => setEditing(null)} />
                         </li>
                     ) : (
-                        <Vehicle key={v.id} vehicle={v} crew={crew}>
+                        <Vehicle key={v.id} vehicle={v} crew={crew} out={left.has(v.id)}>
                             {canKeep && <VehicleActions owner={owner} vehicle={v} takers={takers} onEdit={() => setEditing(v.id)} />}
                         </Vehicle>
                     ),
@@ -104,7 +135,7 @@ export function Garage({ owner, takers }: { owner: FileOwner; takers: GarageTake
                     </h3>
                     <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                         {vehicles.map((v) => (
-                            <Vehicle key={v.id} vehicle={v} crew={false} />
+                            <Vehicle key={v.id} vehicle={v} crew={false} out={left.has(v.id)} />
                         ))}
                     </ul>
                 </section>
@@ -113,8 +144,8 @@ export function Garage({ owner, takers }: { owner: FileOwner; takers: GarageTake
     );
 }
 
-/** One vehicle: its pictures, names, stats, upgrades and note. `children`: what can be done with it, beside its name. */
-function Vehicle({ vehicle: v, crew, children }: { vehicle: VehicleView; crew: boolean; children?: ReactNode }) {
+/** One vehicle: its pictures, names, stats, upgrades and note. `out`: there's no space for it. `children`: what can be done with it, beside its name. */
+function Vehicle({ vehicle: v, crew, out, children }: { vehicle: VehicleView; crew: boolean; out: boolean; children?: ReactNode }) {
     return (
         <li className="live-in space-y-1.5">
             {v.photos.length > 0 && <ArtGallery artIds={v.photos} name={v.nickname || v.name} bare wide />}
@@ -125,10 +156,69 @@ function Vehicle({ vehicle: v, crew, children }: { vehicle: VehicleView; crew: b
                 </div>
                 {children}
             </div>
+            {out && <p className="text-sm text-destructive">no space left that fits it.</p>}
             <VehicleStatsLine vehicle={v} />
             {v.upgrades.length > 0 && <p className="text-sm">{v.upgrades.join(' · ')}</p>}
             {v.note && <MentionText text={v.note} className="text-muted-foreground" />}
         </li>
+    );
+}
+
+/** What the place's spaces are for and how many of each, or its own number of them for any vehicle. */
+function SpacesForm({ owner, own, onDone }: { owner: FileOwner; own: GarageView['own']; onDone: () => void }) {
+    const [rows, setRows] = useState<{ kind: SpaceKind; count: string }[]>(() => (own.set ?? [{ kind: 'any' as const, count: own.number || 1 }]).map((s) => ({ ...s, count: String(s.count) })));
+    const [error, setError] = useState('');
+    const save = useAction((spaces: Spaces[] | null) => api(`${garageUrl(owner)}/spaces`, 'PUT', { spaces }), 'parking spaces saved.', onDone);
+    const kinds = Object.keys(SPACE_KINDS) as SpaceKind[];
+    const unused = kinds.filter((k) => !rows.some((r) => r.kind === k));
+    const set = (i: number, patch: Partial<(typeof rows)[number]>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+    const total = spaceCount(rows.map((r) => ({ kind: r.kind, count: Number(r.count) || 0 })));
+    return (
+        <form
+            className="mt-4 space-y-4"
+            onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+                const result = spacesInput.safeParse({ spaces: rows.map((r) => ({ kind: r.kind, count: Number(r.count) })) });
+                if (!result.success) return setError(firstIssue(result.error));
+                save.mutate(result.data.spaces);
+            }}
+        >
+            <ul className="space-y-2">
+                {rows.map((r, i) => (
+                    <li key={r.kind} className="grid grid-cols-[minmax(0,1fr)_2.25rem] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_7.5rem_2.25rem]">
+                        <Select
+                            aria-label="What they're for"
+                            value={r.kind}
+                            onChange={(kind) => set(i, { kind: kind as SpaceKind })}
+                            options={kinds.filter((k) => k === r.kind || unused.includes(k)).map((k) => ({ value: k, label: SPACE_KINDS[k].label, hint: SPACE_KINDS[k].takes }))}
+                        />
+                        <Input type="number" min={1} max={MAX_SPACES} className="max-sm:col-start-1 max-sm:row-start-2" value={r.count} onChange={(e) => set(i, { count: e.target.value })} aria-label={`How many: ${SPACE_KINDS[r.kind].label}`} />
+                        <Button type="button" variant="ghost" size="icon" title="Remove" aria-label={`Remove ${SPACE_KINDS[r.kind].label}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}>
+                            <X />
+                        </Button>
+                    </li>
+                ))}
+            </ul>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-muted-foreground">
+                    {total} space{total === 1 ? '' : 's'} in all{own.number !== null && total !== own.number && `. the place comes with ${own.number}`}.
+                </p>
+                {unused.length > 0 && (
+                    <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => setRows([...rows, { kind: unused.find((k) => k !== 'any') ?? unused[0], count: '1' }])}>
+                        <Plus /> Another kind
+                    </Button>
+                )}
+            </div>
+            {error && <FieldError>{error}</FieldError>}
+            <div className="flex flex-wrap justify-end gap-2">
+                {own.set && (
+                    <Button type="button" variant="outline" disabled={save.isPending} onClick={() => save.mutate(null)}>
+                        Back to any vehicle
+                    </Button>
+                )}
+                <Button disabled={save.isPending}>Save</Button>
+            </div>
+        </form>
     );
 }
 

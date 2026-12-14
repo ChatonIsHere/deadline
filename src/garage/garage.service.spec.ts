@@ -117,6 +117,37 @@ describe('GarageService', () => {
         assert.deepEqual([await at({ living: 'custom', customLiving: { name: 'Loft', parking: 4 } }), await at({ customLiving: { name: 'Loft' } }), await at({ living: 'coffin' })], [4, 0, 0]);
     });
 
+    it("takes what a place's spaces are for, until it's another place", async () => {
+        const spaces = async (user: Me, owner: FileOwner) => {
+            const g = await garage.show(user, owner);
+            return [g.parking, g.spaces.map((s) => `${s.kind} ${s.taken}/${s.count}`).join(', '), g.out.map((id) => [...g.vehicles, ...g.residents.flatMap((r) => r.vehicles)].find((v) => v.id === id)!.name)];
+        };
+        await garage.add(founder, crew, { ...blank, name: 'Zac', category: 'Compact Groundcar' });
+        await garage.add(founder, crew, { ...blank, name: 'Bird', category: 'AV-4', type: 'air' });
+        assert.deepEqual(await spaces(founder, crew), [2, 'any 2/2', []]);
+        await assert.rejects(garage.setSpaces(member, crew, { spaces: [] }), /sets up the crew's inventory/);
+        // More than the place comes with: a bike fits in a corner
+        await garage.setSpaces(founder, crew, { spaces: [{ kind: 'compact', count: 5 }, { kind: 'bike', count: 2 }] });
+        assert.deepEqual(await spaces(member, crew), [7, 'compact 1/5, bike 0/2', ['Bird']]);
+
+        // Who lives there shares them, and is told about their own
+        await garage.add(member, vex, { ...blank, name: 'Hopper', category: 'Gyrocopter', type: 'air' });
+        const own = await garage.setSpaces(member, vex, { spaces: [{ kind: 'air', count: 1 }] });
+        assert.deepEqual([own.own, own.out], [{ set: [{ kind: 'air', count: 1 }], number: 1, canSet: true }, []]);
+        const home = await prisma.crewHome.create({ data: { crewId: crew.id, living: 'middle-2', paid: 0 } });
+        await prisma.runner.update({ where: { id: vex.id }, data: { living: 'crew', crewHomeId: home.id } });
+        // The accommodation's own space takes anything
+        assert.deepEqual(await spaces(member, vex), [8, 'compact 1/5, bike 0/2, any 1/1', ['Hopper']]);
+        assert.equal((await garage.show(member, vex)).own.canSet, false);
+        await assert.rejects(garage.setSpaces(member, vex, { spaces: null }), /the crew's to change/);
+
+        await prisma.crew.update({ where: { id: crew.id }, data: { hqLiving: 'high-5' } });
+        assert.deepEqual((await garage.show(founder, crew)).own, { set: null, number: 5, canSet: true });
+        await prisma.crew.update({ where: { id: crew.id }, data: { hqLiving: 'middle-4' } });
+        assert.equal((await garage.show(founder, crew)).parking, 8);
+        assert.equal((await garage.setSpaces(founder, crew, { spaces: null })).parking, 3);
+    });
+
     it('goes between a runner and their crew with what is on it, its NET becoming the player’s own', async () => {
         const van = (await garage.add(founder, crew, { ...blank, nickname: 'Betsy', upgrades: ['Communications Center'] })).vehicles[0];
         const design = blankDesign(true);

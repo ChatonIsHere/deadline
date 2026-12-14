@@ -300,7 +300,7 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
                         <Input id="hq-beds" type="number" min={0} max={50} value={form.customBeds} onChange={(e) => set({ customBeds: e.target.value })} />
                     </div>
                     <div>
-                        <Label htmlFor="hq-parking" help={form.living === CUSTOM_LIVING ? 'how many vehicles the crew can keep there.' : "the listing doesn't say, so this starts at a place on the living table with about the same rent (none for industrial ones). change it if yours has more or fewer: it's how many vehicles the crew can keep there."}>
+                        <Label htmlFor="hq-parking" help={form.living === CUSTOM_LIVING ? 'how many vehicles the crew can keep there. what each space is for is set on the Garage tab, under Spaces; a new number here starts that again.' : "the listing doesn't say, so this starts at a place on the living table with about the same rent (none for industrial ones). change it if yours has more or fewer: it's how many vehicles the crew can keep there. what each space is for is set on the Garage tab, under Spaces; a new number here starts that again."}>
                             Parking
                         </Label>
                         <Input id="hq-parking" type="number" min={0} max={50} value={form.customParking} onChange={(e) => set({ customParking: e.target.value })} />

@@ -11,6 +11,7 @@ import { prose } from './mentions';
 import { MAX_BEQUESTS, MAX_WILL_NOTE } from './will';
 import { MAX_ART } from './images';
 import { type ChatFile, chatFileInput, MAX_CHAT_FILES } from './files';
+import type { Spaces } from './parking';
 import { MAX_VEHICLE_PHOTOS, VEHICLE_TYPES, type VehicleType } from './vehicles';
 import { isTimeZone, WEEK_HOURS } from './time';
 import { HANDLE, HANDLE_RULES, RESERVED_SLUGS } from './slug';
@@ -1230,6 +1231,12 @@ export interface GarageView {
     parking: number | null;
     /** Vehicles in those spaces: all of them, with those of whoever shares them */
     used: number;
+    /** Those spaces by what they're for (src/shared/parking.ts), and how many of each are taken */
+    spaces: (Spaces & { taken: number })[];
+    /** The vehicles listed here that don't fit in any that's left */
+    out: string[];
+    /** The place's own: what they were said to be for (null: any vehicle), the number it comes with, and whether the one asking can say. A runner's in an HQ are the crew's to say */
+    own: { set: Spaces[] | null; number: number | null; canSet: boolean };
     /** A runner's, when they live in a crew's HQ: the crew whose spaces they share */
     hq: { id: string; slug: string; name: string } | null;
     vehicles: VehicleView[];
