@@ -33,7 +33,7 @@ import {
     Wrench,
 } from 'lucide-react';
 import { Dialog as D } from 'radix-ui';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { EbMark, Help, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
@@ -307,45 +307,82 @@ export function useSwipeUp(onUp: () => void) {
     };
 }
 
+/**
+ * Swiping the tray down, from anywhere on it, takes it along with the finger and closes it. Pins
+ * that have been scrolled go back to their top first, and while editing, a finger on a square
+ * carries the square. Touch events, as the browser takes the pointer away once it might scroll.
+ */
+function useSwipeDown(tray: HTMLElement | null, onDown: () => void) {
+    const down = useEffectEvent(onDown);
+    useEffect(() => {
+        if (!tray) return;
+        let from: { x: number; y: number } | null = null;
+        let pulling = false;
+        let last = { y: 0, at: 0, speed: 0 };
+        const start = (e: TouchEvent) => {
+            const on = e.target as HTMLElement;
+            const scrolled = on.closest('[data-tray-pins]')?.scrollTop ?? 0;
+            const { clientX: x, clientY: y } = e.touches[0];
+            from = e.touches.length === 1 && scrolled <= 0 && !on.closest('[data-pin].touch-none') ? { x, y } : null;
+            last = { y, at: e.timeStamp, speed: 0 };
+        };
+        const move = (e: TouchEvent) => {
+            if (!from) return;
+            const { clientX: x, clientY: y } = e.touches[0];
+            // The first move says which it is: down is ours, anything else is the browser's
+            if (!pulling && (y <= from.y || y - from.y < Math.abs(x - from.x) || !e.cancelable)) {
+                if (x !== from.x || y !== from.y) from = null;
+                return;
+            }
+            pulling = true;
+            e.preventDefault();
+            last = { y, at: e.timeStamp, speed: (y - last.y) / Math.max(1, e.timeStamp - last.at) };
+            tray.style.translate = `0 ${Math.max(0, y - from.y)}px`;
+        };
+        const end = (e: TouchEvent) => {
+            const far = pulling && from ? last.y - from.y : 0;
+            // Far enough, or a quick flick. It slides the rest of the way from where it was let go
+            const flicked = last.speed > 0.4 && e.timeStamp - last.at < 100;
+            if (e.type === 'touchend' && (far > 80 || (far > 24 && flicked))) down();
+            else tray.style.translate = '';
+            from = null;
+            pulling = false;
+        };
+        tray.addEventListener('touchstart', start, { passive: true });
+        tray.addEventListener('touchmove', move, { passive: false });
+        tray.addEventListener('touchend', end);
+        tray.addEventListener('touchcancel', end);
+        return () => {
+            tray.removeEventListener('touchstart', start);
+            tray.removeEventListener('touchmove', move);
+            tray.removeEventListener('touchend', end);
+            tray.removeEventListener('touchcancel', end);
+        };
+    }, [tray]);
+}
+
 /** What the pins are and how to add them, behind the ? */
 export const PINS_HELP =
-    'Your own page of shortcuts. Pin anything you can reach from Ctrl+K (the prompt bar): a page, a gig, a runner, a crew, or one of their tabs, such as a runner\'s Banking. In the palette, press the pin beside it, or Shift+Enter on the highlighted one. Edit lets you drag them into a new order (or move them with the arrows) and take them off. On phones, swipe the channel bar up to open them.';
+    'Your own page of shortcuts. Pin anything you can reach from Ctrl+K (the prompt bar): a page, a gig, a runner, a crew, or one of their tabs, such as a runner\'s Banking. In the palette, press the pin beside it, or Shift+Enter on the highlighted one. Edit lets you drag them into a new order (or move them with the arrows) and take them off. On phones, swipe the channel bar up to open them, and down to put them away.';
 
 /** Phones: the pins in a tray that slides up over the channel bar */
 export function NavTray({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-    const start = useRef<number | null>(null);
     const close = () => onOpenChange(false);
-    // Swiping the top of the tray down closes it
-    const swipeDown = {
-        onPointerDown: (e: React.PointerEvent) => {
-            start.current = e.clientY;
-        },
-        onPointerMove: (e: React.PointerEvent) => {
-            if (start.current !== null && e.clientY - start.current > 48) {
-                start.current = null;
-                close();
-            }
-        },
-        onPointerUp: () => {
-            start.current = null;
-        },
-        onPointerCancel: () => {
-            start.current = null;
-        },
-    };
+    const [tray, setTray] = useState<HTMLElement | null>(null);
+    useSwipeDown(tray, close);
     return (
         <D.Root open={open} onOpenChange={onOpenChange}>
             <D.Portal>
                 <D.Overlay className="overlay fixed inset-0 z-40 bg-background/80" />
-                <D.Content aria-describedby={undefined} className="tray fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col border-t-2 border-primary bg-background pb-[env(safe-area-inset-bottom)]">
-                    <div {...swipeDown} className="shrink-0 touch-none px-4 pt-2 pb-3">
+                <D.Content ref={setTray} aria-describedby={undefined} className="tray fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col border-t-2 border-primary bg-background pb-[env(safe-area-inset-bottom)]">
+                    <div className="shrink-0 touch-none px-4 pt-2 pb-3">
                         <div className="mx-auto mb-3 h-1 w-12 bg-primary/60" aria-hidden />
                         <div className="flex items-center gap-2">
                             <D.Title className="font-display text-sm tracking-widest text-primary uppercase">00 Navigation</D.Title>
                             <Help end>{PINS_HELP}</Help>
                         </div>
                     </div>
-                    <div className="min-h-0 overflow-y-auto px-4 pb-4">
+                    <div data-tray-pins className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-4">
                         <PinBoard onGo={close} />
                     </div>
                 </D.Content>
