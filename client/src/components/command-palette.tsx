@@ -38,6 +38,7 @@ const CREW_TABS = [
     { tab: 'membership', label: 'Membership', words: 'members ranks invite leave' },
     { tab: 'headquarters', label: 'Headquarters', words: 'hq rent living rooms' },
     { tab: 'bank', label: 'Banking', words: 'bank accounts money eb eddies rent shares' },
+    { tab: 'projects', label: 'Projects', words: 'vote proposals plans costs' },
     { tab: 'improvements', label: 'Improvements', words: 'hq ip upgrades' },
     { tab: 'inventory', label: 'Inventory', words: 'stash gear items rooms containers' },
     { tab: 'garage', label: 'Garage', words: 'vehicles cars bikes parking' },

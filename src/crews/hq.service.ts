@@ -109,7 +109,7 @@ const hqNotice = (slug: string, n: HqNotice): ChatNoticeView => ({
     tone: n.tone ?? 'yellow',
     link: n.tab ? { label: n.label ?? 'Open', path: `/crews/${slug}/${n.tab}` } : null,
 });
-const TAB_LABEL: Record<string, string> = { bank: 'Open crew banking', improvements: 'Open improvements', living: 'Open living', overview: 'Open the HQ' };
+const TAB_LABEL: Record<string, string> = { bank: 'Open crew banking', improvements: 'Open improvements', living: 'Open living', overview: 'Open the HQ', projects: 'Open projects' };
 const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 /**
@@ -419,6 +419,19 @@ export class HqService {
         this.post(user, crew.id, null, runner.id, { amount: input.amount, from: from.name, to: runner.handle, note: input.note, balance: { account: from.name, amount: left } });
     }
 
+    /** Pays a project's cost out of one of the crew's accounts. Out of the rent account while it has shares, only money that's no one's share. Founders only: whoever calls it checks. What's left. */
+    async spend(tx: Tx, crewId: string, accountId: string, amount: number, entry: { note: string; byUserId: string; byName: string }): Promise<{ account: { id: string; name: string }; left: number }> {
+        const account = await this.bank.crewAccount(tx, crewId, accountId);
+        const shareRunnerId = await this.outOfShare(tx, account, amount, null);
+        return { account, left: await this.bank.debitCrew(tx, account, amount, { ...entry, shareRunnerId }) };
+    }
+
+    /** Puts it back: into the account it came from, or the crew's primary if that's closed. */
+    async unspend(tx: Tx, crewId: string, accountId: string, amount: number, entry: { note: string; byUserId: string; byName: string }) {
+        const open = await tx.crewAccount.count({ where: { id: accountId, crewId, closedAt: null } });
+        await this.bank.creditCrew(tx, await this.bank.crewAccount(tx, crewId, open ? accountId : null), amount, entry);
+    }
+
     /** A founder moves money between two of the crew's accounts. */
     async moveBetween(user: Me, crewId: string, input: CrewMoveInput, now = Date.now()): Promise<CrewHqView> {
         await this.found(user, crewId);
@@ -545,6 +558,7 @@ export class HqService {
             await tx.paySplit.deleteMany({ where: { crewAccountId: account.id } });
             await tx.crewIncomeSplit.deleteMany({ where: { crewAccountId: account.id } });
             await tx.crewAccountPin.deleteMany({ where: { crewAccountId: account.id } });
+            await tx.crew.updateMany({ where: { id: crewId, plansAccountId: account.id }, data: { plansAccountId: null } });
             if (!others.some((o) => o.primary)) {
                 await tx.crewAccount.update({ where: { id: others[0].id }, data: { primary: true } });
                 await tx.crewIncomeSplit.deleteMany({ where: { crewAccountId: others[0].id } });
@@ -846,7 +860,7 @@ export class HqService {
     }
 
     /** A notice from DEADLINE in the crew's chat, for what nobody did by hand. */
-    private announce(crew: { id: string; slug: string }, notice: HqNotice) {
+    announce(crew: { id: string; slug: string }, notice: HqNotice) {
         if (!this.chats) return;
         this.chats.announce(crew.id, hqNotice(crew.slug, { ...notice, label: notice.label ?? (notice.tab ? TAB_LABEL[notice.tab] : undefined) })).catch((err) => this.logger.warn(`Couldn't post to crew ${crew.id}'s chat: ${err}`));
     }

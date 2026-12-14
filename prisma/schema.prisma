@@ -182,7 +182,10 @@ model Crew {
   rentFrom        String? @map("rent_from")
   /// Which drive is its primary storage, where the Inbox is (driveKey in src/shared/files.ts). None: the first that can be
   primaryDrive    String? @map("primary_drive")
+  /// The account its projects are paid from (src/shared/plans.ts)
+  plansAccountId  String? @map("plans_account_id") @db.Uuid
 
+  plansAccount   CrewAccount?           @relation("CrewPlansAccount", fields: [plansAccountId], references: [id], onDelete: SetNull)
   image          Image?                 @relation("CrewLogo", fields: [imageId], references: [id], onDelete: SetNull)
   hqImage        Image?                 @relation("CrewHqImage", fields: [hqImageId], references: [id], onDelete: SetNull)
   members        CrewMember[]
@@ -211,6 +214,8 @@ model Crew {
   prisoners      CrewPrisoner[]
   practices      CrewPractice[]
   projects       CrewProject[]
+  plans          CrewPlan[]
+  planOrders     CrewPlanOrder[]
   chat           Chat?
   moneyRequests  MoneyRequest[]
   activities     DowntimeActivityCrew[]
@@ -945,6 +950,8 @@ model CrewAccount {
   shares   CrewRentShare[]
   income   CrewIncomeSplit[]
   pins     CrewAccountPin[]
+  plansFor Crew[]            @relation("CrewPlansAccount")
+  planItems CrewPlanItem[]
 
   @@index([crewId])
   @@map("crew_accounts")
@@ -1096,6 +1103,88 @@ model CrewProject {
   @@index([crewId])
   @@index([runnerId])
   @@map("crew_projects")
+}
+
+/// A project the crew votes on and works through ("Projects" on the web; src/shared/plans.ts).
+/// CrewProject above is a Rockerboy's in the Studio.
+model CrewPlan {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  crewId      String    @map("crew_id") @db.Uuid
+  name        String
+  description String    @default("")
+  /// PlanStatus
+  status      String    @default("voting")
+  /// Goes up with each edit, which clears its votes
+  version     Int       @default(1)
+  /// A founder put it ahead of the crew's order
+  first       Boolean   @default(false)
+  byUserId    String    @map("by_user_id")
+  byName      String    @map("by_name")
+  decidedAt   DateTime? @map("decided_at") @db.Timestamptz(3)
+  /// The founder or admin who decided it over the vote. Null: the vote did
+  decidedBy   String?   @map("decided_by")
+  /// Turned down, finished or dropped
+  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  crew  Crew           @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  items CrewPlanItem[]
+  votes CrewPlanVote[]
+
+  @@index([crewId])
+  @@map("crew_plans")
+}
+
+/// One cost of a project, checked off as it's dealt with
+model CrewPlanItem {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  planId    String    @map("plan_id") @db.Uuid
+  /// The plan's crew, so open pages know whose changed
+  crewId    String    @map("crew_id") @db.Uuid
+  position  Int
+  name      String
+  /// Why it's needed
+  reason    String    @default("")
+  cost      Int
+  doneAt    DateTime? @map("done_at") @db.Timestamptz(3)
+  doneBy    String?   @map("done_by")
+  /// What it came to
+  paid      Int?
+  /// The crew account that paid. Null: no money moved on the board
+  accountId String?   @map("account_id") @db.Uuid
+
+  plan    CrewPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  account CrewAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([planId])
+  @@map("crew_plan_items")
+}
+
+/// A runner's vote on a project. Kept with their name as it was, so it stands after they're gone
+model CrewPlanVote {
+  planId   String   @map("plan_id") @db.Uuid
+  runnerId String   @map("runner_id") @db.Uuid
+  crewId   String   @map("crew_id") @db.Uuid
+  name     String
+  yes      Boolean
+  at       DateTime @default(now()) @db.Timestamptz(3)
+
+  plan CrewPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@id([planId, runnerId])
+  @@map("crew_plan_votes")
+}
+
+/// The order a runner wants the crew's projects done in (plan IDs, first to last)
+model CrewPlanOrder {
+  crewId   String @map("crew_id") @db.Uuid
+  runnerId String @map("runner_id") @db.Uuid
+  plans    Json
+
+  crew Crew @relation(fields: [crewId], references: [id], onDelete: Cascade)
+
+  @@id([crewId, runnerId])
+  @@map("crew_plan_orders")
 }
 
 /// Extra rewards for one runner, on top of the crew's.

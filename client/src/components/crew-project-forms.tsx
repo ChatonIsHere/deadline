@@ -1,0 +1,171 @@
+import { MAX_PLAN_COST, MAX_PLAN_ITEMS, type PlanInput, planInput, type PlanItemView, type PlansView, type PlanView } from '@shared/plans';
+import type { CrewView } from '@shared/schemas';
+import { Plus, X } from 'lucide-react';
+import { type FormEvent, useState } from 'react';
+import { FieldError, Money } from '@/components/common';
+import { MentionBox } from '@/components/mentions';
+import { Button } from '@/components/ui/button';
+import { headingClass } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Input, Label } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { api, useAction, useUser } from '@/lib/api';
+import { useUnsavedForm } from '@/lib/unsaved';
+import { cn, firstIssue } from '@/lib/utils';
+
+const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
+
+/** A cost dealt with: what it came to, and (founders) whether that comes out of the projects account. */
+export function CheckForm({ url, item, account, onDone }: { url: string; item: PlanItemView; account: PlansView['account']; onDone: () => void }) {
+    const [paid, setPaid] = useState(String(item.cost));
+    const [from, setFrom] = useState(account ? 'account' : 'none');
+    const n = Number(paid);
+    const wrong = paid.trim() === '' || !Number.isInteger(n) || n < 0 || n > MAX_PLAN_COST;
+    const pays = from === 'account' && !!account && !wrong && n > 0;
+    const short = pays && account.balance !== null && n > account.balance;
+    const check = useAction(() => api(url, 'PUT', { paid: n, fromAccount: from === 'account' }), pays ? `paid ${eb(n)}.` : 'checked off.', onDone);
+    return (
+        // The buttons step by 100, which the browser would otherwise hold typed amounts to as well
+        <form
+            noValidate
+            className="mt-4 space-y-4"
+            onSubmit={(e) => {
+                e.preventDefault();
+                if (!wrong && !short) check.mutate();
+            }}
+        >
+            <div>
+                <Label htmlFor="check-paid">What it came to</Label>
+                <Input id="check-paid" type="number" min={0} max={MAX_PLAN_COST} step={100} value={paid} onChange={(e) => setPaid(e.target.value)} />
+                {wrong && <FieldError className="mt-1">Enter a whole number, zero or more.</FieldError>}
+            </div>
+            {account && (
+                <div>
+                    <Label htmlFor="check-from">Paid from</Label>
+                    <Select
+                        id="check-from"
+                        value={from}
+                        onChange={setFrom}
+                        options={[
+                            { value: 'account', label: account.name, hint: account.balance === null ? undefined : eb(account.balance) },
+                            { value: 'none', label: 'Somewhere else', hint: 'no money moves' },
+                        ]}
+                    />
+                    {short && <FieldError className="mt-1">{`${account.name} has ${eb(account.balance!)}. Pay some in first, or pick somewhere else.`}</FieldError>}
+                </div>
+            )}
+            <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={onDone}>
+                    Cancel
+                </Button>
+                <Button disabled={wrong || short || check.isPending}>{pays ? `Pay ${eb(n)}` : 'Check off'}</Button>
+            </div>
+        </form>
+    );
+}
+
+/** Putting a project forward, or changing one (which votes again). `url` is where it's saved. A click outside doesn't close it: there's a lot to lose. */
+export function PlanDialog({ crew, url, plan, onClose }: { crew: CrewView; url: string; plan?: PlanView; onClose: () => void }) {
+    return (
+        <Dialog open onOpenChange={(o) => !o && onClose()}>
+            <DialogContent aria-describedby={undefined} className="max-w-2xl" onInteractOutside={(e) => e.preventDefault()}>
+                <DialogTitle help={plan ? "the votes were for what it was, so saving clears them and it's voted on again." : 'list everything it costs, with why each is needed. the crew votes on it as it stands: changing it later starts the vote again.'}>
+                    {plan ? `Edit ${plan.name}` : 'New project'}
+                </DialogTitle>
+                <PlanForm crew={crew} url={url} plan={plan} onClose={onClose} />
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+interface Line {
+    key: number;
+    name: string;
+    reason: string;
+    cost: string;
+}
+
+function PlanForm({ crew, url, plan, onClose }: { crew: CrewView; url: string; plan?: PlanView; onClose: () => void }) {
+    const me = useUser();
+    const runners = crew.members.filter((m) => m.ownerId === me.id && m.status === 'active');
+    const [runnerId, setRunnerId] = useState(runners[0]?.id ?? '');
+    const [name, setName] = useState(plan?.name ?? '');
+    const [description, setDescription] = useState(plan?.description ?? '');
+    const [lines, setLines] = useState<Line[]>(() => (plan ? plan.items.map((i, key) => ({ key, name: i.name, reason: i.reason, cost: String(i.cost) })) : [{ key: 0, name: '', reason: '', cost: '' }]));
+    const [error, setError] = useState('');
+    useUnsavedForm({ name, description, lines });
+    const save = useAction((input: PlanInput) => (plan ? api(url, 'PUT', input) : api(url, 'POST', { ...input, runnerId })), plan ? "changed. it's back to the vote." : "it's up for a vote.", onClose);
+
+    const set = (key: number, patch: Partial<Line>) => setLines(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+    const add = () => setLines([...lines, { key: Math.max(...lines.map((l) => l.key)) + 1, name: '', reason: '', cost: '' }]);
+    const total = lines.reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
+
+    const submit = (e: FormEvent) => {
+        e.preventDefault();
+        setError('');
+        // A line left empty isn't a cost
+        const filled = lines.filter((l) => l.name.trim() || l.reason.trim() || l.cost.trim());
+        if (!filled.length) return setError('Add at least one cost. It can be zero.');
+        for (const l of filled) {
+            if (!l.name.trim()) return setError('Give every cost a name.');
+            const n = Number(l.cost);
+            if (!l.cost.trim() || !Number.isInteger(n) || n < 0) return setError(`Enter what ${l.name.trim()} costs: a whole number, zero or more.`);
+        }
+        const result = planInput.safeParse({ name, description, items: filled.map((l) => ({ name: l.name, reason: l.reason, cost: Number(l.cost) })) });
+        if (!result.success) return setError(firstIssue(result.error));
+        save.mutate(result.data);
+    };
+
+    return (
+        <form noValidate onSubmit={submit} className="mt-4 space-y-4">
+            <div className={cn('grid gap-4', !plan && runners.length > 1 && 'sm:grid-cols-2')}>
+                <div>
+                    <Label htmlFor="plan-name">Name</Label>
+                    <Input id="plan-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="e.g. Guns on the roof" />
+                </div>
+                {!plan && runners.length > 1 && (
+                    <div>
+                        <Label htmlFor="plan-as">Put forward by</Label>
+                        <Select id="plan-as" value={runnerId} onChange={setRunnerId} options={runners.map((r) => ({ value: r.id, label: r.handle }))} />
+                    </div>
+                )}
+            </div>
+            <div>
+                <Label htmlFor="plan-description">Description</Label>
+                <MentionBox id="plan-description" rows={4} value={description} onChange={setDescription} maxLength={2000} placeholder="What it is, and what the crew gets out of it" />
+            </div>
+            <fieldset className="space-y-3">
+                <legend className={cn(headingClass, 'mb-2')}>Costs</legend>
+                {lines.map((l, i) => (
+                    <div key={l.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-border pb-3">
+                        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
+                            <Input aria-label={`Cost ${i + 1}: what`} value={l.name} onChange={(e) => set(l.key, { name: e.target.value })} maxLength={80} placeholder="What" />
+                            <Input aria-label={`Cost ${i + 1}: how much`} type="number" min={0} max={MAX_PLAN_COST} step={100} value={l.cost} onChange={(e) => set(l.key, { cost: e.target.value })} placeholder="eb" />
+                            <div className="sm:col-span-2">
+                                <Input aria-label={`Cost ${i + 1}: why`} value={l.reason} onChange={(e) => set(l.key, { reason: e.target.value })} maxLength={300} placeholder="Why it's needed" />
+                            </div>
+                        </div>
+                        <Button type="button" variant="ghost" size="icon" title="Remove" aria-label={`Remove cost ${i + 1}`} disabled={lines.length === 1} onClick={() => setLines(lines.filter((x) => x.key !== l.key))}>
+                            <X />
+                        </Button>
+                    </div>
+                ))}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <Button type="button" variant="outline" size="sm" disabled={lines.length >= MAX_PLAN_ITEMS} onClick={add}>
+                        <Plus /> Add cost
+                    </Button>
+                    <p className="flex items-baseline gap-2 text-sm text-muted-foreground">
+                        Total <Money amount={total} className="text-lg" />
+                    </p>
+                </div>
+            </fieldset>
+            <FieldError>{error}</FieldError>
+            <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={onClose}>
+                    Cancel
+                </Button>
+                <Button disabled={save.isPending || !name.trim()}>{plan ? 'Save and vote again' : 'Put to the vote'}</Button>
+            </div>
+        </form>
+    );
+}

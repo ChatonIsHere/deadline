@@ -35,6 +35,8 @@ import { InventoryService } from './inventory/inventory.service';
 import { HqController } from './crews/hq.controller';
 import { NetController, OwnNetController } from './crews/net.controller';
 import { NetService } from './crews/net.service';
+import { PlansController } from './crews/plans.controller';
+import { PlansService } from './crews/plans.service';
 import { HqService } from './crews/hq.service';
 import { CacheService } from './cache/cache.service';
 import { CleanupService } from './library/cleanup.service';
@@ -87,7 +89,7 @@ import { NewsService } from './news/news.service';
         // Messages, their text and typing are for chats' threads (see botIntents)
         NecordModule.forRootAsync({ useFactory: async () => ({ token: config.DISCORD_TOKEN, intents: await botIntents() }) }),
     ],
-    controllers: [AuthController, AvailabilityController, GigsController, GigRecordsController, CrewsController, HqController, GarageController, InventoryController, NetController, OwnNetController, FilesController, AllFilesController, SettingsController, LibraryController, RunnersController, ActivitiesController, HomebrewController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
+    controllers: [AuthController, AvailabilityController, GigsController, GigRecordsController, CrewsController, HqController, GarageController, InventoryController, NetController, PlansController, OwnNetController, FilesController, AllFilesController, SettingsController, LibraryController, RunnersController, ActivitiesController, HomebrewController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
     providers: [
         GifsService,
         QuinnService,
@@ -128,6 +130,7 @@ import { NewsService } from './news/news.service';
         HqService,
         GarageService,
         NetService,
+        PlansService,
         FilesService,
         AllFilesService,
         LinkPreviewService,

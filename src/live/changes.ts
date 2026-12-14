@@ -159,7 +159,7 @@ export const GIG_OWN = new Set([
 ]);
 
 /** A crew's columns that only show on the crew (its page, card and HQ): not its name, link, logo or ranks, which runner pages and gigs show. */
-const CREW_OWN = new Set(['tagline', 'inventoryRank', 'hqName', 'hqLocation', 'hqDescription', 'hqImageId', 'hqSpaces', 'rentRemindedFor']);
+const CREW_OWN = new Set(['tagline', 'inventoryRank', 'hqName', 'hqLocation', 'hqDescription', 'hqImageId', 'hqSpaces', 'rentRemindedFor', 'plansAccountId']);
 
 interface Rule {
     /** What a write refreshes when it can't be pinned to records: whole topics. */
@@ -287,6 +287,10 @@ const RULES: Record<string, Rule> = {
     CrewPrisoner: { topics: ['crews'], pin: crewOnly },
     CrewPractice: { topics: ['crews', 'runners'], pin: crewAndRunner },
     CrewProject: { topics: ['crews', 'runners'], pin: crewAndRunner },
+    CrewPlan: { topics: ['crews'], pin: crewOnly },
+    CrewPlanItem: { topics: ['crews'], pin: crewOnly },
+    CrewPlanVote: { topics: ['crews'], pin: crewOnly },
+    CrewPlanOrder: { topics: ['crews'], pin: crewOnly },
     // A player's own designs aren't anyone else's business (their own save refreshes them)
     NetArchitecture: { topics: ['crews'], pin: crewOnly },
     // 'files' is the admins' list of everyone's

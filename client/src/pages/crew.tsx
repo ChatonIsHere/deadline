@@ -1,4 +1,5 @@
 import { canManageCrew, canSeeInventory, isFounderRank } from '@shared/permissions';
+import { isOpenPlan } from '@shared/plans';
 import type { CrewView, RunnerCard } from '@shared/schemas';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
@@ -13,7 +14,7 @@ import { Card, CardTitle, headingClass, overlineClass } from '@/components/ui/ca
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { TagInput } from '@/components/ui/tag-input';
-import { api, useAction, useCrew, useCrewHq, useFixers, useRunners, useUser } from '@/lib/api';
+import { api, useAction, useCrew, useCrewHq, useCrewPlans, useFixers, useRunners, useUser } from '@/lib/api';
 import { useFiles } from '@/lib/files';
 import { cn } from '@/lib/utils';
 import { Inventory } from '@/components/inventory';
@@ -21,6 +22,7 @@ import { Homes } from '@/components/crew-hq/homes';
 import { Garage } from '@/components/garage';
 import { hqUrl, IMPROVEMENT_TABS, ImprovementTab, Improvements } from '@/components/crew-hq/improvements';
 import { CrewAccounts, CrewHistory, CrewManageCard, CrewMoneyCard, eb, HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
+import { CrewProjects } from '@/components/crew-projects';
 import { FileBrowser } from '@/components/files/file-browser';
 import { NetList } from '@/components/net/net-list';
 import { PageFrame, PageHeader, PageNav } from '@/components/page-nav';
@@ -32,7 +34,7 @@ import { RoleBonuses } from '@/components/crew-hq/role-bonuses';
 /**
  * A crew's page: its members, then membership, the HQ and banking, as tabs. Everyone sees the
  * members and the HQ's IP; the crew's players (and admins) also get Membership (founders run the
- * crew there; anyone else leaves it), the HQ's record sheet, Banking, Improvements, the
+ * crew there; anyone else leaves it), the HQ's record sheet, Banking, Projects, Improvements, the
  * inventory, the garage, the Improvements' own tabs and the crew's NET Architectures.
  * Members is /crews/<crew>, and every other tab /crews/<crew>/<tab>: membership, headquarters, bank,
  * improvements... (the old /crews/<crew>/hq/<tab> addresses still open theirs).
@@ -43,6 +45,7 @@ export function Crew() {
     const { data: crew, isError } = useCrew(id);
     const inside = !!crew && canSeeInventory(me, crew);
     const { data: hq } = useCrewHq(crew?.id ?? '', inside);
+    const { data: plans } = useCrewPlans(crew?.id ?? '', inside);
 
     if (isError) return <Say>no such crew.</Say>;
     if (!crew) return <Loading>pulling records...</Loading>;
@@ -82,6 +85,13 @@ export function Crew() {
                 { to: at('bank'), label: 'Banking', extra: hq ? <Eb amount={hq.fund.balance} className="font-normal" /> : undefined, waiting: hq && !hq.rentPaid && canManage ? [`rent due: ${eb(hq.rent.due)}`] : undefined, active: tab === 'bank' },
                 ...(hq
                     ? [
+                          {
+                              to: at('projects'),
+                              label: 'Projects',
+                              extra: plans?.plans.filter((p) => isOpenPlan(p.status)).length || undefined,
+                              waiting: plans?.plans.filter((p) => p.status === 'voting' && plans.mine.some((m) => p.myVotes[m.id] === undefined)).map((p) => `vote on ${p.name}`),
+                              active: tab === 'projects',
+                          },
                           { to: at('improvements'), label: 'Improvements', extra: hq.improvements.length, active: tab === 'improvements' },
                           { to: at('inventory'), label: 'Inventory', active: tab === 'inventory' },
                           { to: at('garage'), label: 'Garage', extra: hq.vehicles.length, active: tab === 'garage' },
@@ -146,6 +156,8 @@ export function Crew() {
                         <RentCard crew={crew} hq={hq} />
                     </div>
                 </div>
+            ) : tab === 'projects' ? (
+                <CrewProjects crew={crew} hq={hq} />
             ) : tab === 'improvements' ? (
                 <Improvements crew={crew} hq={hq} />
             ) : tab === 'inventory' ? (
@@ -395,9 +407,9 @@ export function OldCrewTab() {
 }
 
 /** The HQ tabs that are always there for the crew, by their place in the address. */
-const HQ_TABS = ['improvements', 'inventory', 'garage', 'net', 'files'];
+const HQ_TABS = ['projects', 'improvements', 'inventory', 'garage', 'net', 'files'];
 /** What each HQ page is, under the tabs */
-const HQ_LABELS: Record<string, string> = { overview: 'HEADQUARTERS', bank: 'BANKING', membership: 'MEMBERSHIP', improvements: 'IMPROVEMENTS', inventory: 'INVENTORY', garage: 'GARAGE', net: 'NET', files: 'FILES' };
+const HQ_LABELS: Record<string, string> = { overview: 'HEADQUARTERS', bank: 'BANKING', membership: 'MEMBERSHIP', projects: 'PROJECTS', improvements: 'IMPROVEMENTS', inventory: 'INVENTORY', garage: 'GARAGE', net: 'NET', files: 'FILES' };
 
 /** Invites by DM. Says so when the player's DMs are closed: they'll find it on their Me page. */
 function useInvite(url: string) {
