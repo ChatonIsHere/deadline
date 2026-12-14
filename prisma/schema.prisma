@@ -193,6 +193,7 @@ model Crew {
   inventoryRooms      InventoryRoom[]
   inventoryContainers InventoryContainer[]
   inventoryItems      InventoryItem[]
+  inventoryLog        InventoryLog[]
   improvements   CrewImprovement[]
   homes          CrewHome[]
   vehicles       Vehicle[]
@@ -366,6 +367,7 @@ model Runner {
   inventoryRooms      InventoryRoom[]
   inventoryContainers InventoryContainer[]
   inventoryItems      InventoryItem[]
+  inventoryLog        InventoryLog[]
   practice        CrewPractice?
   projects        CrewProject[]
   memberships     CrewMember[]
@@ -608,6 +610,7 @@ model InventoryContainer {
   room    InventoryRoom?  @relation(fields: [roomId], references: [id], onDelete: SetNull)
   vehicle Vehicle?        @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
   items   InventoryItem[]
+  log     InventoryLog[]
 
   @@index([crewId])
   @@index([runnerId])
@@ -640,6 +643,39 @@ model InventoryItem {
   @@index([crewId])
   @@index([runnerId])
   @@map("crew_items")
+}
+
+/// Something that happened in an inventory: what was stored, taken or moved, and by whom. It stays
+/// with whose inventory it was when a vehicle takes the container to someone else.
+model InventoryLog {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// One or the other: whose it is
+  crewId        String?  @map("crew_id") @db.Uuid
+  runnerId      String?  @map("runner_id") @db.Uuid
+  /// Null once the container's gone
+  containerId   String?  @map("container_id") @db.Uuid
+  containerName String   @map("container_name")
+  /// src/shared/inventory.ts LOG_ACTIONS
+  action        String
+  item          String   @default("")
+  quantity      Int      @default(0)
+  /// What it was before a change: "3 Medkit"
+  was           String   @default("")
+  /// The other container of a move in the same inventory, and what to call where it went or came from
+  otherId       String?  @map("other_id") @db.Uuid
+  otherName     String   @default("") @map("other_name")
+  byUserId      String   @map("by_user_id")
+  byName        String   @map("by_name")
+  at            DateTime @default(now()) @db.Timestamptz(3)
+
+  crew      Crew?               @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  runner    Runner?             @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  container InventoryContainer? @relation(fields: [containerId], references: [id], onDelete: SetNull)
+
+  @@index([crewId, at])
+  @@index([runnerId, at])
+  @@index([containerId, at])
+  @@map("inventory_log")
 }
 
 /// An HQ Improvement a crew bought, and how many times it's been Upgraded.

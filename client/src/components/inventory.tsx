@@ -50,6 +50,7 @@ import { useSearchParams } from 'react-router';
 import { AccessEditor, accessSummary, type GrantNames } from '@/components/access-editor';
 import { BalancedColumns } from '@/components/balanced-columns';
 import { ConfirmDialog, FieldError, liveKey, Loading, Say } from '@/components/common';
+import { InventoryHistory } from '@/components/inventory-history';
 import { inventoryKey, inventoryUrl, ItemForm, ItemRow } from '@/components/inventory-items';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, headingClass } from '@/components/ui/card';
@@ -123,6 +124,7 @@ export function Inventory({ owner, crew = null }: { owner: FileOwner; crew?: Cre
     const [params, setParams] = useSearchParams();
     const [search, setSearch] = useState('');
     const [adding, setAdding] = useState<'room' | 'container' | null>(null);
+    const [history, setHistory] = useState(false);
     const pick = (key: string) =>
         setParams(
             (p) => {
@@ -159,20 +161,23 @@ export function Inventory({ owner, crew = null }: { owner: FileOwner; crew?: Cre
         <div className={cn('grid grid-cols-1 items-start gap-5', several && 'lg:grid-cols-[15rem_minmax(0,1fr)]')}>
             {several && <Rooms place={place} current={q ? '' : (room?.key ?? '')} onPick={(key) => (setSearch(''), pick(key))} />}
             <div className="min-w-0 space-y-5">
-                <div className="flex flex-wrap items-center gap-2 empty:hidden">
+                <div className="flex flex-wrap items-center gap-2">
                     {things > SEARCH_FROM && <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search everything here" aria-label="Search everything here" className="min-w-48 flex-1 sm:max-w-xs" />}
-                    {view.canBuild && (
-                        <div className="ml-auto flex flex-wrap justify-end gap-2">
-                            {view.canAddRooms && (
-                                <Button size="sm" variant="outline" onClick={() => setAdding('room')}>
-                                    <Plus /> Add a room
-                                </Button>
-                            )}
+                    <div className="ml-auto flex flex-wrap justify-end gap-2">
+                        <Button size="sm" variant="outline" onClick={() => setHistory(true)}>
+                            History
+                        </Button>
+                        {view.canBuild && view.canAddRooms && (
+                            <Button size="sm" variant="outline" onClick={() => setAdding('room')}>
+                                <Plus /> Add a room
+                            </Button>
+                        )}
+                        {view.canBuild && (
                             <Button size="sm" onClick={() => setAdding('container')}>
                                 <Plus /> Add a container
                             </Button>
-                        </div>
-                    )}
+                        )}
+                    </div>
                 </div>
 
                 {!sections.length && <Say>{q ? 'nothing like that here.' : view.canBuild ? 'nothing to keep things in yet. add a container: shelves, a locker, a fridge.' : "nothing here you've been let into."}</Say>}
@@ -189,6 +194,7 @@ export function Inventory({ owner, crew = null }: { owner: FileOwner; crew?: Cre
                 ))}
             </div>
 
+            <InventoryHistory owner={owner} open={history} onOpenChange={setHistory} />
             <Dialog open={adding === 'room'} onOpenChange={(o) => !o && setAdding(null)}>
                 <DialogContent aria-describedby={undefined}>
                     <DialogTitle>Add a room</DialogTitle>
@@ -415,7 +421,7 @@ function limits({ see, store, take }: InventoryContainer['can']): string {
 function Container({ place, container: c, q }: { place: Place; container: InventoryContainer; q: string }) {
     const { owner, crew, view } = place;
     const catalog = useItemCatalog();
-    const [doing, setDoing] = useState<'edit' | 'access' | 'remove' | 'store' | null>(null);
+    const [doing, setDoing] = useState<'edit' | 'access' | 'history' | 'remove' | 'store' | null>(null);
     const [all, setAll] = useState(false);
     // The form stays open and empties after each thing, for putting several in
     const [round, setRound] = useState(0);
@@ -441,14 +447,15 @@ function Container({ place, container: c, q }: { place: Place; container: Invent
                     className="text-sm"
                     actions={
                         <>
-                            {c.can.manage && (
+                            {(c.can.manage || c.can.see) && (
                                 <MoreMenu
                                     size="icon"
                                     label={`More for ${c.name}`}
                                     items={[
-                                        crew && { key: 'access', label: 'Permissions', hint: 'who can see, store and take', onSelect: () => setDoing('access') },
-                                        { key: 'edit', label: 'Edit or move', hint: 'its name, kind, room and note', onSelect: () => setDoing('edit') },
-                                        { key: 'remove', label: 'Remove', danger: true, onSelect: () => setDoing('remove') },
+                                        c.can.manage && crew && { key: 'access', label: 'Permissions', hint: 'who can see, store and take', onSelect: () => setDoing('access') },
+                                        c.can.manage && { key: 'edit', label: 'Edit or move', hint: 'its name, kind, room and note', onSelect: () => setDoing('edit') },
+                                        c.can.see && { key: 'history', label: 'History', hint: 'who stored and took what', onSelect: () => setDoing('history') },
+                                        c.can.manage && { key: 'remove', label: 'Remove', danger: true, onSelect: () => setDoing('remove') },
                                     ]}
                                 />
                             )}
@@ -495,6 +502,7 @@ function Container({ place, container: c, q }: { place: Place; container: Invent
                 </div>
             )}
 
+            <InventoryHistory owner={owner} container={c} open={doing === 'history'} onOpenChange={(o) => !o && setDoing(null)} />
             <Dialog open={doing === 'edit'} onOpenChange={(o) => !o && setDoing(null)}>
                 <DialogContent aria-describedby={undefined}>
                     <DialogTitle>Edit {c.name}</DialogTitle>

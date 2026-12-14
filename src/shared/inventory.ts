@@ -91,6 +91,38 @@ export interface InventoryPlace {
     containers: { id: string; name: string; room: string }[];
 }
 
+/**
+ * What the history tells. Things: stored and taken, changed (renamed or described anew), and moved
+ * out of one container into another, which each have a line. And containers: added, removed with
+ * what was in them, and gone along with a vehicle.
+ */
+export const LOG_ACTIONS = ['stored', 'took', 'changed', 'out', 'in', 'added', 'removed', 'left'] as const;
+export type LogAction = (typeof LOG_ACTIONS)[number];
+
+/** How many lines of it come at a time */
+export const LOG_PAGE = 30;
+
+export interface InventoryLogEntry {
+    id: string;
+    action: LogAction;
+    container: string;
+    /** For a container that went, how many things it had is the quantity, and there's no item */
+    item: string;
+    quantity: number;
+    /** What it was before a change */
+    was: string;
+    /** Where it went or came from. Empty when that's somewhere they aren't told about */
+    other: string;
+    by: string;
+    at: number;
+}
+
+export interface InventoryLogView {
+    entries: InventoryLogEntry[];
+    /** Whether there's more, after the last of these */
+    more: boolean;
+}
+
 const name = (max: number) => z.string().trim().min(1, 'Give it a name.').max(max);
 
 export const roomInput = z.object({ name: name(60) });
@@ -109,6 +141,10 @@ export type ContainerInput = z.infer<typeof containerInput>;
 /** Only what's sent changes. */
 export const containerPatch = containerInput.partial().extend({ note: z.string().trim().max(300).optional() });
 export type ContainerPatch = z.infer<typeof containerPatch>;
+
+/** Which part of the history: one container's or everything's, from the newest or on from a line. */
+export const logQuery = z.object({ container: z.uuid().optional(), after: z.uuid().optional() });
+export type LogQuery = z.infer<typeof logQuery>;
 
 export const itemMove = z.object({
     quantity: z.number().int().min(1, 'At least one').max(MAX_ITEM_QUANTITY),

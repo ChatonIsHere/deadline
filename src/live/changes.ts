@@ -258,6 +258,7 @@ const RULES: Record<string, Rule> = {
     InventoryRoom: { topics: ['crews', 'runners'], pin: kept },
     InventoryContainer: { topics: ['crews', 'runners'], pin: kept },
     InventoryItem: { topics: ['crews', 'runners'], pin: kept },
+    InventoryLog: { topics: ['crews', 'runners'], pin: kept },
     // What an Improvement gives shows on its members' downtime and HQ perks
     CrewImprovement: { topics: ['crews', 'runners'], pin: (w) => owners(w, [['crews', 'crewId']], [], ['runners']) },
     // Accommodation members can claim shows on their HQ perks

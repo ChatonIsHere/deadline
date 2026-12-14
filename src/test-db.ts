@@ -46,6 +46,7 @@ const TABLES = [
     'inventory_rooms',
     'inventory_containers',
     'crew_items',
+    'inventory_log',
     'chat_voices',
     'chat_notify',
     'push_subscriptions',

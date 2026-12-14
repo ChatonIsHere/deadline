@@ -14,17 +14,21 @@ import {
     DEFAULT_ACCESS,
     improvementRoom,
     type InventoryPlace,
+    type InventoryLogView,
     type InventoryRoom,
     type InventoryView,
     isRoomImprovement,
     type ItemMove,
+    LOG_PAGE,
+    type LogAction,
+    type LogQuery,
     MAIN_ROOM,
     ROOM_IMPROVEMENTS,
 } from '../shared/inventory';
 import { canKeepInventory, canManageCrew, canSeeInventory, isFounderRank } from '../shared/permissions';
 import { type CrewItem, type CrewItemInput, type CrewView, MAX_ITEM_QUANTITY, type Me } from '../shared/schemas';
 import { VEHICLE_ORDER } from '../garage/vehicles';
-import { ownedBy, rulesJson } from './containers';
+import { ownedBy, rulesJson, writeLog } from './containers';
 
 /** Whose things they are, as the one asking has them. */
 interface Stock {
@@ -81,6 +85,44 @@ export class InventoryService {
         return { rooms: stock.canBuild ? rooms : rooms.filter((r) => r.kind === 'main' || used.has(r.key)), containers: seen, canBuild: stock.canBuild, canAddRooms: stock.canAddRooms };
     }
 
+    /**
+     * What's been stored, taken and moved, newest first. They're told about the containers they can
+     * see into; founders, admins and a runner's player about the ones that are gone as well. A move
+     * from one to another they can see is one line, unless it's one container they're asking about.
+     */
+    async history(user: Me, owner: FileOwner, { container, after }: LogQuery): Promise<InventoryLogView> {
+        const stock = await this.stock(user, owner);
+        if (container) await this.container(user, owner, container, 'see');
+        const rows = await this.prisma.inventoryContainer.findMany({ where: ownedBy(owner), select: { id: true, name: true, access: true } });
+        const known = new Map(rows.filter((c) => Object.values(this.rights(user, stock, c)).some(Boolean)).map((c) => [c.id, c.name]));
+        const open = rows.filter((c) => this.rights(user, stock, c).see).map((c) => c.id);
+        const all = !stock.crew || canManageCrew(user, stock.crew);
+        const found = await this.prisma.inventoryLog.findMany({
+            where: {
+                ...ownedBy(owner),
+                ...(container ? { containerId: container } : { ...(!all && { containerId: { in: open } }), OR: [{ action: { not: 'in' } }, { otherId: null }, ...(all ? [] : [{ otherId: { notIn: open } }])] }),
+            },
+            orderBy: [{ at: 'desc' }, { id: 'desc' }],
+            take: LOG_PAGE + 1,
+            ...(after && { cursor: { id: after }, skip: 1 }),
+        });
+        return {
+            more: found.length > LOG_PAGE,
+            entries: found.slice(0, LOG_PAGE).map((l) => ({
+                id: l.id,
+                action: l.action as LogAction,
+                container: (l.containerId && known.get(l.containerId)) || l.containerName,
+                item: l.item,
+                quantity: l.quantity,
+                was: l.was,
+                // Somewhere in this inventory they can't use stays between those who can
+                other: !l.otherId || all ? ((l.otherId && known.get(l.otherId)) || l.otherName) : (known.get(l.otherId) ?? ''),
+                by: l.byName,
+                at: l.at.getTime(),
+            })),
+        };
+    }
+
     // Rooms
 
     async addRoom(user: Me, owner: FileOwner, name: string): Promise<InventoryView> {
@@ -110,9 +152,8 @@ export class InventoryService {
         const stock = await this.builder(user, owner);
         if (!user.isAdmin) checkCount(await this.prisma.inventoryContainer.count({ where: ownedBy(owner) }), config.MAX_CONTAINERS, `${config.MAX_CONTAINERS} containers at most.`);
         const { room, access, ...fields } = input;
-        await this.prisma.inventoryContainer.create({
-            data: { ...ownedBy(owner), ...fields, ...(await this.placed(stock, room)), access: rulesJson(stock.crew ? this.withMaker(user, stock.crew, this.checked(stock.crew, access ?? DEFAULT_ACCESS)) : []) },
-        });
+        const data = { ...ownedBy(owner), ...fields, ...(await this.placed(stock, room)), access: rulesJson(stock.crew ? this.withMaker(user, stock.crew, this.checked(stock.crew, access ?? DEFAULT_ACCESS)) : []) };
+        await this.prisma.$transaction(async (tx) => writeLog(tx, user, owner, { action: 'added', container: await tx.inventoryContainer.create({ data }) }));
         return this.show(user, owner);
     }
 
@@ -128,8 +169,12 @@ export class InventoryService {
 
     /** With everything in it. */
     async removeContainer(user: Me, owner: FileOwner, containerId: string): Promise<InventoryView> {
-        await this.container(user, owner, containerId, 'manage');
-        await this.prisma.inventoryContainer.deleteMany({ where: { id: containerId, ...ownedBy(owner) } });
+        const { row } = await this.container(user, owner, containerId, 'manage');
+        await this.prisma.$transaction(async (tx) => {
+            const { _sum } = await tx.inventoryItem.aggregate({ where: { containerId }, _sum: { quantity: true } });
+            const { count } = await tx.inventoryContainer.deleteMany({ where: { id: containerId, ...ownedBy(owner) } });
+            if (count) await writeLog(tx, user, owner, { action: 'removed', container: { id: null, name: row.name }, quantity: _sum.quantity ?? 0 });
+        });
         return this.show(user, owner);
     }
 
@@ -137,25 +182,40 @@ export class InventoryService {
 
     /** Puts something in. The same name and description again adds to what's there. */
     async store(user: Me, owner: FileOwner, containerId: string, input: CrewItemInput): Promise<InventoryView> {
-        await this.container(user, owner, containerId, 'store');
-        await this.prisma.$transaction((tx) => this.putIn(tx, user, owner, containerId, input));
+        const { row } = await this.container(user, owner, containerId, 'store');
+        await this.prisma.$transaction(async (tx) => {
+            await this.putIn(tx, user, owner, containerId, input);
+            await writeLog(tx, user, owner, { action: 'stored', container: row, item: input.name, quantity: input.quantity });
+        });
         return this.show(user, owner);
     }
 
     /** A new name, count or description: as good as taking it out and putting something else in. */
     async saveItem(user: Me, owner: FileOwner, itemId: string, input: CrewItemInput): Promise<InventoryView> {
-        await this.item(user, owner, itemId, ['take', 'store']);
-        const { count } = await this.prisma.inventoryItem.updateMany({ where: { id: itemId, ...ownedBy(owner) }, data: { ...input, byUserId: user.id, byName: user.name } });
-        if (!count) throw gone();
+        const { container } = await this.item(user, owner, itemId, ['take', 'store']);
+        await this.prisma.$transaction(async (tx) => {
+            const was = await this.held(tx, owner, itemId);
+            if (!was) throw gone();
+            await tx.inventoryItem.updateMany({ where: { id: itemId, ...ownedBy(owner) }, data: { ...input, byUserId: user.id, byName: user.name } });
+            const more = input.quantity - was.quantity;
+            if (was.name !== input.name || was.description !== input.description)
+                await writeLog(tx, user, owner, { action: 'changed', container, item: input.name, quantity: input.quantity, was: `${was.quantity.toLocaleString('en-GB')} ${was.name}` });
+            // Only the count: so many more, or fewer
+            else if (more) await writeLog(tx, user, owner, { action: more > 0 ? 'stored' : 'took', container, item: was.name, quantity: Math.abs(more) });
+        });
         return this.show(user, owner);
     }
 
     /** Takes some out (negative) or puts more in, from whatever is there now, so two people at once both count. */
     async count(user: Me, owner: FileOwner, itemId: string, by: number): Promise<InventoryView> {
-        await this.item(user, owner, itemId, [by < 0 ? 'take' : 'store']);
-        const { count } = await this.prisma.inventoryItem.updateMany({
-            where: { id: itemId, ...ownedBy(owner), quantity: { gte: 1 - by, lte: MAX_ITEM_QUANTITY - by } },
-            data: { quantity: { increment: by }, byUserId: user.id, byName: user.name },
+        const { container, name } = await this.item(user, owner, itemId, [by < 0 ? 'take' : 'store']);
+        const count = await this.prisma.$transaction(async (tx) => {
+            const { count } = await tx.inventoryItem.updateMany({
+                where: { id: itemId, ...ownedBy(owner), quantity: { gte: 1 - by, lte: MAX_ITEM_QUANTITY - by } },
+                data: { quantity: { increment: by }, byUserId: user.id, byName: user.name },
+            });
+            if (count) await writeLog(tx, user, owner, { action: by < 0 ? 'took' : 'stored', container, item: name, quantity: Math.abs(by) });
+            return count;
         });
         if (!count) {
             const item = await this.prisma.inventoryItem.findFirst({ where: { id: itemId, ...ownedBy(owner) } });
@@ -167,8 +227,13 @@ export class InventoryService {
     }
 
     async removeItem(user: Me, owner: FileOwner, itemId: string): Promise<InventoryView> {
-        await this.item(user, owner, itemId, ['take']);
-        await this.prisma.inventoryItem.deleteMany({ where: { id: itemId, ...ownedBy(owner) } });
+        const { container } = await this.item(user, owner, itemId, ['take']);
+        await this.prisma.$transaction(async (tx) => {
+            const item = await this.held(tx, owner, itemId);
+            if (!item) return;
+            await tx.inventoryItem.deleteMany({ where: { id: itemId, ...ownedBy(owner) } });
+            await writeLog(tx, user, owner, { action: 'took', container, item: item.name, quantity: item.quantity });
+        });
         return this.show(user, owner);
     }
 
@@ -190,7 +255,8 @@ export class InventoryService {
         if (to.container === item.containerId) throw new BadRequestException("It's in there already.");
         const same = to.owner.kind === owner.kind && to.owner.id === owner.id;
         if (!same && !(await this.linked(user, owner)).some((o) => o.kind === to.owner.kind && o.id === to.owner.id)) throw new ForbiddenException('Things move between a crew and your runners in it.');
-        await this.container(user, to.owner, to.container, 'store');
+        const { stock: there, row: into } = await this.container(user, to.owner, to.container, 'store');
+        const here = same ? null : await this.stock(user, owner);
         await this.prisma.$transaction(async (tx) => {
             const where = { id: itemId, ...ownedBy(owner) };
             // All of it goes, or what's left is counted from what's there now
@@ -203,6 +269,10 @@ export class InventoryService {
                 }
             }
             await this.putIn(tx, user, to.owner, to.container, { name: item.name, description: item.description, quantity });
+            // Between a crew and a runner, each is told whose it went to or came from, not which container
+            const what = { item: item.name, quantity };
+            await writeLog(tx, user, owner, { action: 'out', container: item.container, ...what, other: here ? { id: null, name: there.name } : into });
+            await writeLog(tx, user, to.owner, { action: 'in', container: into, ...what, other: here ? { id: null, name: here.name } : item.container });
         });
         return this.show(user, owner);
     }
@@ -216,6 +286,12 @@ export class InventoryService {
         const inventoryRank = rank !== null && isFounderRank(crew, rank) ? null : rank;
         await this.prisma.crew.update({ where: { id: crewId }, data: { inventoryRank } });
         return this.crews.get(crewId);
+    }
+
+    /** Something as it is now, kept that way until the transaction's done, so the history says what it was. */
+    private async held(tx: Tx, owner: FileOwner, itemId: string): Promise<ItemRow | null> {
+        await tx.$queryRaw`SELECT id FROM crew_items WHERE id = ${itemId}::uuid FOR UPDATE`;
+        return tx.inventoryItem.findFirst({ where: { id: itemId, ...ownedBy(owner) } });
     }
 
     private async putIn(tx: Tx, user: Me, owner: FileOwner, containerId: string, input: CrewItemInput) {
@@ -293,7 +369,7 @@ export class InventoryService {
         return { stock, row };
     }
 
-    private async item(user: Me, owner: FileOwner, itemId: string, needs: Grant[]): Promise<ItemRow> {
+    private async item(user: Me, owner: FileOwner, itemId: string, needs: Grant[]): Promise<ItemRow & { container: ContainerRow }> {
         const stock = await this.stock(user, owner);
         const item = await this.prisma.inventoryItem.findFirst({ where: { id: itemId, ...ownedBy(owner) }, include: { container: true } });
         const can = item && this.rights(user, stock, item.container);

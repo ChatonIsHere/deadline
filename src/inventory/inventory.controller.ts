@@ -1,7 +1,7 @@
-import { Body, Controller, Delete, Get, Param, ParseEnumPipe, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseEnumPipe, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import type { FileOwner } from '../shared/files';
-import { type ContainerInput, containerInput, type ContainerPatch, containerPatch, type ItemMove, itemMove, roomInput } from '../shared/inventory';
+import { type ContainerInput, containerInput, type ContainerPatch, containerPatch, type ItemMove, itemMove, type LogQuery, logQuery, roomInput } from '../shared/inventory';
 import { crewItemCountInput, crewItemInput, type CrewItemInput, type Me } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { InventoryService } from './inventory.service';
@@ -25,6 +25,12 @@ export class InventoryController {
     @Get('places')
     places(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @Id('id') id: string) {
         return this.inventory.places(user, { kind, id });
+    }
+
+    /** What's been stored, taken and moved, newest first: one container's, or all they can see into. */
+    @Get('history')
+    history(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @Id('id') id: string, @Query(new ZodPipe(logQuery)) query: LogQuery) {
+        return this.inventory.history(user, { kind, id }, query);
     }
 
     @Post('rooms')

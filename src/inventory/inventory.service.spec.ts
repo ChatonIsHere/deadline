@@ -224,6 +224,67 @@ describe('InventoryService', () => {
         assert.deepEqual([show(left), left.containers[0].room], [['Secret: '], 'main']);
     });
 
+    describe('history', () => {
+        /** "boss stored 3 Rope in Shelf", newest first */
+        const told = async (user: Me, owner: FileOwner, container?: string) =>
+            (await inventory.history(user, owner, { container })).entries.map((e) => [e.by, e.action, e.quantity || '', e.item, e.was && `(${e.was})`, e.container, e.other && `> ${e.other}`].filter(Boolean).join(' '));
+
+        it('says who stored, took, changed and moved what', async () => {
+            const shelf = await add('Shelf', [{ to: 'everyone', can: ['take', 'store'] }]);
+            const crate = await add('Crate', [{ to: 'everyone', can: ['take', 'store'] }]);
+            const rope = itemOf(await inventory.store(kid, crew, shelf, thing('Rope', 5)), 'Rope');
+            // One after another is one line, until something else happens
+            await inventory.count(medic, crew, rope, -1);
+            await inventory.count(medic, crew, rope, -1);
+            await inventory.saveItem(medic, crew, rope, thing('Rope', 4));
+            await inventory.saveItem(medic, crew, rope, thing('Thin rope', 4));
+            await inventory.move(boss, crew, rope, { quantity: 1, to: { owner: crew, container: crate } });
+            await inventory.removeItem(kid, crew, rope);
+            const expected = ['kid took 3 Thin rope Shelf', 'boss out 1 Thin rope Shelf > Crate', 'medic changed 4 Thin rope (4 Rope) Shelf', 'medic stored 1 Rope Shelf', 'medic took 2 Rope Shelf', 'kid stored 5 Rope Shelf'];
+            assert.deepEqual(await told(kid, crew), [...expected, 'boss added Crate', 'boss added Shelf']);
+            assert.deepEqual(await told(kid, crew, crate), ['boss in 1 Thin rope Crate > Shelf', 'boss added Crate']);
+        });
+
+        it('tells each one only about what they can see into', async () => {
+            const safe = await add('Safe', []);
+            const slot = await add('Slot', [{ to: 'everyone', can: ['store'] }]);
+            const shelf = await add('Shelf', [{ to: 'everyone', can: ['take'] }]);
+            await inventory.store(kid, crew, slot, thing('Note'));
+            const gold = itemOf(await inventory.store(boss, crew, safe, thing('Gold', 3)), 'Gold');
+            await inventory.move(boss, crew, gold, { quantity: 1, to: { owner: crew, container: shelf } });
+            // Where it came from isn't theirs to know
+            assert.deepEqual(await told(kid, crew), ['boss in 1 Gold Shelf', 'boss added Shelf']);
+            await assert.rejects(inventory.history(kid, crew, { container: slot }), /can't/);
+            await assert.rejects(inventory.history(kid, crew, { container: safe }), /isn't there/);
+            await assert.rejects(inventory.history(outsider, crew, {}), /Only the crew/);
+            await inventory.removeContainer(boss, crew, safe);
+            assert.deepEqual((await told(boss, crew)).slice(0, 2), ['boss removed 2 Safe', 'boss out 1 Gold Safe > Shelf']);
+            assert.deepEqual(await told(keeper, crew), ['boss in 1 Gold Shelf', 'boss added Shelf']);
+        });
+
+        it('is told on both sides between a crew and a runner, and stays behind when a vehicle goes', async () => {
+            const garage = new GarageService(prisma, crews, library, new FilesService(prisma, crews, library), members);
+            const van = (await prisma.vehicle.create({ data: { crewId: crew.id, name: 'Van' } })).id;
+            const trunk = await add('Trunk', [], `vehicle:${van}`);
+            const pocket = idOf(await inventory.addContainer(boss, runner.boss, box('Pocket')), 'Pocket');
+            const jack = itemOf(await inventory.store(boss, crew, trunk, thing('Jack', 3)), 'Jack');
+            await inventory.move(boss, crew, jack, { quantity: 1, to: { owner: runner.boss, container: pocket } });
+            await garage.give(boss, crew, van, runner.boss);
+            assert.deepEqual((await told(boss, crew)).slice(0, 2), ['boss left 2 Trunk > Van', 'boss out 1 Jack Trunk > boss']);
+            assert.deepEqual(await told(boss, runner.boss), ['boss added 2 Trunk > Van', 'boss in 1 Jack Pocket > Moxes', 'boss added Pocket']);
+            assert.deepEqual(await told(boss, runner.boss, trunk), ['boss added 2 Trunk > Van']);
+        });
+
+        it('comes a page at a time', async () => {
+            const shelf = await add('Shelf', []);
+            for (let i = 0; i < 31; i++) await inventory.store(boss, crew, shelf, thing(`Thing ${i}`));
+            const first = await inventory.history(boss, crew, {});
+            assert.deepEqual([first.entries.length, first.more], [30, true]);
+            const rest = await inventory.history(boss, crew, { after: first.entries[29].id });
+            assert.deepEqual([rest.entries.map((e) => e.item || e.action), rest.more], [['Thing 0', 'added'], false]);
+        });
+    });
+
     it('holds so much', async () => {
         await withLimits({ MAX_CREW_ITEMS: 2, MAX_CONTAINERS: 1, MAX_INVENTORY_ROOMS: 1 }, async () => {
             const shelf = await add('Shelf', []);

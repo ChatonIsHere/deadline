@@ -128,7 +128,7 @@ export class GarageService {
         const giving = owner.kind === 'crews' ? await this.crews.get(owner.id) : null;
         await this.prisma.$transaction(async (tx) => {
             await this.files.carry(tx, user, owner, to, vehicleId, vehicle.net?.id ?? null);
-            await carryContainers(tx, user, vehicleId, to, giving);
+            await carryContainers(tx, user, { id: vehicleId, called }, owner, to, giving);
             if (vehicle.net) {
                 await tx.netArchitecture.updateMany({
                     where: { id: vehicle.net.id },
