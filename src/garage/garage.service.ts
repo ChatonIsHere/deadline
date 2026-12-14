@@ -5,6 +5,7 @@ import { CrewsService } from '../crews/crews.service';
 import { MembersService } from '../discord/members.service';
 import { FilesService } from '../files/files.service';
 import { toCard } from '../gigs/gigs.service';
+import { carryContainers } from '../inventory/containers';
 import { LibraryService } from '../library/library.service';
 import { checkCount } from '../limits';
 import { PrismaService } from '../prisma/prisma.service';
@@ -32,7 +33,8 @@ interface Garage {
  * The vehicles crews and runners keep, and where they're parked. A crew's players see its own; the
  * inventory's keepers look after them. A runner's are their player's. Runners living in an HQ park
  * in its spaces, so the crew sees those vehicles there, without their notes. A vehicle can go from
- * a runner to a crew they're in and back, with what's on its onboard Agent and NET Architecture.
+ * a runner to a crew they're in and back, with what's on its onboard Agent and NET Architecture,
+ * and what's kept in it.
  */
 @Injectable()
 export class GarageService {
@@ -105,7 +107,8 @@ export class GarageService {
 
     /**
      * Hands a vehicle to a crew its runner is in, or to one of the crew's runners. What's on it
-     * goes too: files on its onboard Agent and its NET Architecture, which becomes the player's own.
+     * goes too: files on its onboard Agent, its NET Architecture, which becomes the player's own,
+     * and its containers (src/inventory/containers.ts).
      */
     async give(user: Me, owner: FileOwner, vehicleId: string, to: FileOwner): Promise<GarageView> {
         const from = await this.keep(user, owner);
@@ -122,8 +125,10 @@ export class GarageService {
         if (!vehicle) throw gone(owner);
         if (vehicle.garage) throw this.stays("It can't be given away.");
         const called = vehicle.nickname || vehicle.name;
+        const giving = owner.kind === 'crews' ? await this.crews.get(owner.id) : null;
         await this.prisma.$transaction(async (tx) => {
             await this.files.carry(tx, user, owner, to, vehicleId, vehicle.net?.id ?? null);
+            await carryContainers(tx, user, vehicleId, to, giving);
             if (vehicle.net) {
                 await tx.netArchitecture.updateMany({
                     where: { id: vehicle.net.id },
@@ -164,7 +169,7 @@ export class GarageService {
 
     private async keep(user: Me, owner: FileOwner): Promise<Garage> {
         const garage = await this.garage(user, owner);
-        if (!garage.canKeep) throw new ForbiddenException("Only whoever keeps the crew's hideout can change its vehicles.");
+        if (!garage.canKeep) throw new ForbiddenException("Only whoever sets up the crew's inventory can change its vehicles.");
         return garage;
     }
 

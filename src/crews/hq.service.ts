@@ -1102,7 +1102,7 @@ export class HqService {
 
     private async keep(user: Me, crewId: string): Promise<CrewView> {
         const crew = await this.crews.get(crewId);
-        if (!canKeepInventory(user, crew)) throw new ForbiddenException(`Only the ${crew.ranks[0]}${crew.inventoryRank ? ` and ${crew.inventoryRank}` : ''} rank${crew.inventoryRank ? 's' : ''} keep the hideout.`);
+        if (!canKeepInventory(user, crew)) throw new ForbiddenException(`Only the ${crew.ranks[0]}${crew.inventoryRank ? ` and ${crew.inventoryRank}` : ''} rank${crew.inventoryRank ? 's look' : ' looks'} after the HQ.`);
         return crew;
     }
 

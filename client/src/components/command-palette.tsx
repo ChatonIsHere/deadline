@@ -27,6 +27,7 @@ const words = (text: string) => ` ${text.toLowerCase().replace(/['’]s\b/g, '')
 const RUNNER_TABS = [
     { tab: 'downtime', label: 'Lifestyle', words: 'downtime living humanity dt' },
     { tab: 'bank', label: 'Banking', words: 'bank accounts money eb eddies loans' },
+    { tab: 'inventory', label: 'Inventory', words: 'stash gear items rooms containers' },
     { tab: 'garage', label: 'Garage', words: 'vehicles cars bikes parking' },
     { tab: 'files', label: 'Files', words: 'holophone agent shards storage inbox folders memos credentials' },
     { tab: 'edit', label: 'Edit public profile', words: 'edit' },
@@ -37,7 +38,7 @@ const CREW_TABS = [
     { tab: 'headquarters', label: 'Headquarters', words: 'hq rent living rooms' },
     { tab: 'bank', label: 'Banking', words: 'bank accounts money eb eddies rent shares' },
     { tab: 'improvements', label: 'Improvements', words: 'hq ip upgrades' },
-    { tab: 'inventory', label: 'Inventory', words: 'stash gear items' },
+    { tab: 'inventory', label: 'Inventory', words: 'stash gear items rooms containers' },
     { tab: 'garage', label: 'Garage', words: 'vehicles cars bikes parking' },
     { tab: 'net', label: 'NET', words: 'architecture netrunning' },
     { tab: 'files', label: 'Files', words: 'shards storage inbox folders memos credentials' },

@@ -27,6 +27,7 @@ export const pages = {
     'runner-bank': () => import('@/pages/runner-bank'),
     'runner-files': () => import('@/pages/runner-files'),
     'runner-garage': () => import('@/pages/runner-garage'),
+    'runner-inventory': () => import('@/pages/runner-inventory'),
     'runner-downtime': () => import('@/pages/runner-downtime'),
     'crew-net': () => import('@/pages/crew-net'),
     'net': () => import('@/pages/net'),

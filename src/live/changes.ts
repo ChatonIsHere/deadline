@@ -255,7 +255,9 @@ const RULES: Record<string, Rule> = {
                 ['crews'],
             ),
     },
-    CrewItem: { topics: ['crews'], pin: crewOnly },
+    InventoryRoom: { topics: ['crews', 'runners'], pin: kept },
+    InventoryContainer: { topics: ['crews', 'runners'], pin: kept },
+    InventoryItem: { topics: ['crews', 'runners'], pin: kept },
     // What an Improvement gives shows on its members' downtime and HQ perks
     CrewImprovement: { topics: ['crews', 'runners'], pin: (w) => owners(w, [['crews', 'crewId']], [], ['runners']) },
     // Accommodation members can claim shows on their HQ perks
@@ -307,6 +309,12 @@ const RULES: Record<string, Rule> = {
 
 function crewOnly(w: Write) {
     return owners(w, [['crews', 'crewId']]);
+}
+function kept(w: Write) {
+    return owners(w, [
+        ['crews', 'crewId'],
+        ['runners', 'runnerId'],
+    ]);
 }
 function filed(w: Write) {
     return owners(

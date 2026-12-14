@@ -252,7 +252,7 @@ export function ImprovementTab({ crew, hq, tab }: { crew: CrewView; hq: CrewHqVi
     const rule = IMPROVEMENTS.find((r) => r.key === tab)!;
     if (!have) return null;
     const help = {
-        lockup: 'one cell, three once Upgraded. whoever keeps the hideout locks people up and lets them go. once Upgraded, Lawmen get +2 to Interrogation after a day.',
+        lockup: 'one cell, three once Upgraded. whoever sets up the inventory locks people up and lets them go. once Upgraded, Lawmen get +2 to Interrogation after a day.',
         'training-area': `a crew member spends a week (${WEEK_DT} DT) to Practice a skill: +1 until the crew next earns IP from a gig. two skills for a Solo once Upgraded.`,
         studio: `Rockerboys run projects: +2 for each week (${WEEK_DT} DT) spent, until it's finished, a 1 is rolled or it's abandoned.`,
     }[tab];

@@ -8,9 +8,11 @@ import { NotifyService } from '../discord/notify.service';
 import { checkCount, checkIp, until, Window } from '../limits';
 import { type Said, voice } from '../discord/voice';
 import { GigsService, toCard } from '../gigs/gigs.service';
+import { rewriteAccess } from '../inventory/containers';
 import { LibraryService } from '../library/library.service';
 import { stringList } from '../prisma/json';
 import { PrismaService } from '../prisma/prisma.service';
+import { renameRanks, withoutRunner } from '../shared/access';
 import { canCreateCrew, canManageCrew, isFounderRank } from '../shared/permissions';
 import { type CrewInput, type CrewInvite, type CrewMember, type CrewView, DEFAULT_RANKS, type HqInput, type Me, type NewCrewInput } from '../shared/schemas';
 import { gigRef, isFreeSlugWord, isUuid, toSlug } from '../shared/slug';
@@ -105,8 +107,8 @@ export class CrewsService {
     }
 
     /**
-     * Name, tagline, logo and ranks. Renamed ranks keep their runners, and keep the inventory if
-     * that rank did. Runners in a removed rank drop to the lowest.
+     * Name, tagline, logo and ranks. Renamed ranks keep their runners, and what they can do with
+     * the inventory. Runners in a removed rank drop to the lowest.
      */
     async update(user: Me, id: string, input: CrewInput): Promise<CrewView> {
         const crew = await this.manage(user, id);
@@ -127,6 +129,7 @@ export class CrewsService {
                 const rank = renamed.get(m.rank) ?? lowest;
                 if (rank !== m.rank) await tx.crewMember.update({ where: { crewId_runnerId: { crewId: id, runnerId: m.id } }, data: { rank } });
             }
+            await rewriteAccess(tx, id, (rules) => renameRanks(rules, renamed, ranks[0]));
         });
         await this.library.refreshUsage([input.imageId, crew.imageId]);
         if (input.name !== crew.name) await this.chats?.syncCrew(id);
@@ -180,18 +183,20 @@ export class CrewsService {
         if (isFounderRank(crew, member.rank)) checkFounderLeaving(user, crew, member);
         const share = await this.rentShareLeft(id, runnerId);
 
-        await this.prisma.$transaction([
-            this.prisma.crewMember.delete({ where: { crewId_runnerId: { crewId: id, runnerId } } }),
+        await this.prisma.$transaction(async (tx) => {
+            await tx.crewMember.delete({ where: { crewId_runnerId: { crewId: id, runnerId } } });
             // What they had at the HQ stays with the crew
-            this.prisma.runner.updateMany({ where: { id: runnerId, crewHome: { crewId: id } }, data: { crewHomeId: null, living: null } }),
-            this.prisma.runner.updateMany({ where: { id: runnerId, crewRoom: { account: { crewId: id } } }, data: { crewRoomId: null, living: null } }),
-            this.prisma.crewPractice.deleteMany({ where: { runnerId, crewId: id } }),
-            this.prisma.crewProject.deleteMany({ where: { runnerId, crewId: id } }),
+            await tx.runner.updateMany({ where: { id: runnerId, crewHome: { crewId: id } }, data: { crewHomeId: null, living: null } });
+            await tx.runner.updateMany({ where: { id: runnerId, crewRoom: { account: { crewId: id } } }, data: { crewRoomId: null, living: null } });
+            await tx.crewPractice.deleteMany({ where: { runnerId, crewId: id } });
+            await tx.crewProject.deleteMany({ where: { runnerId, crewId: id } });
             // Their share of the rent goes (a room they had is empty again): what they put in stays, the crew's unassigned money
-            this.prisma.crewRentShare.deleteMany({ where: { runnerId, room: null, account: { crewId: id } } }),
-            this.prisma.crewRentShare.updateMany({ where: { runnerId, account: { crewId: id } }, data: { runnerId: null } }),
-            this.prisma.crewRentShare.updateMany({ where: { offeredToId: runnerId, account: { crewId: id } }, data: { offeredToId: null } }),
-        ]);
+            await tx.crewRentShare.deleteMany({ where: { runnerId, room: null, account: { crewId: id } } });
+            await tx.crewRentShare.updateMany({ where: { runnerId, account: { crewId: id } }, data: { runnerId: null } });
+            await tx.crewRentShare.updateMany({ where: { offeredToId: runnerId, account: { crewId: id } }, data: { offeredToId: null } });
+            // What was set for them alone goes, and isn't there again if they come back
+            await rewriteAccess(tx, id, (rules) => withoutRunner(rules, runnerId));
+        });
         await this.chats?.syncCrew(id);
         if (share) this.tellShareLeft(crew, member.handle, share);
         return this.get(id);

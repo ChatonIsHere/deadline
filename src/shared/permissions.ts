@@ -36,14 +36,14 @@ export const isFounderRank = (crew: { ranks: string[] }, rank: string) => rank =
 export const canManageCrew = (u: Me, crew: { ranks: string[]; members: { rank: string; ownerId: string | null }[] }) =>
     u.isAdmin || crew.members.some((m) => m.ownerId === u.id && isFounderRank(crew, m.rank));
 
-/** The crew's players see what's in its hideout, and admins. */
+/** The crew's players see inside its HQ, and admins. */
 export const canSeeInventory = (u: Me, crew: { members: { ownerId: string | null }[] }) => u.isAdmin || crew.members.some((m) => m.ownerId === u.id);
 
-/** Founders and admins change the hideout's inventory, and the rank picked to keep it with them. */
+/** Founders and admins look after the HQ: the inventory's rooms and containers, the vehicles, the lockup. So does the rank picked to help them. */
 export const canKeepInventory = (u: Me, crew: { ranks: string[]; inventoryRank: string | null; members: { rank: string; ownerId: string | null }[] }) =>
     canManageCrew(u, crew) || (!!crew.inventoryRank && crew.members.some((m) => m.ownerId === u.id && m.rank === crew.inventoryRank));
 
-/** Who designs the crew's NET Architectures: whoever keeps the hideout, and the crew's Netrunners' players. */
+/** Who designs the crew's NET Architectures: whoever sets up its inventory, and the crew's Netrunners' players. */
 export const canDesignNet = (
     u: Me,
     crew: { ranks: string[]; inventoryRank: string | null; members: { rank: string; ownerId: string | null; role: string; extraRoles: string[] }[] },

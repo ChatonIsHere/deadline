@@ -1136,16 +1136,16 @@ export interface CrewView {
     hqIp: number;
     /** The latest of what it earned and spent, newest first. */
     hqLog: CrewHqEntry[];
-    /** A rank that keeps the hideout's inventory along with the founders. */
+    /** A rank that looks after the HQ along with the founders: the inventory's rooms and containers, the vehicles and the lockup. */
     inventoryRank: string | null;
     /** The HQ has rent due this Night City month and it isn't marked paid */
     rentOverdue: boolean;
 }
 
-/** The most of one thing a hideout can hold. */
+/** The most of one thing a container can hold. */
 export const MAX_ITEM_QUANTITY = 99_999;
 
-/** Something kept in a crew's hideout. */
+/** Something kept in a container (shared/inventory.ts). */
 export interface CrewItem {
     id: string;
     name: string;
@@ -1156,7 +1156,7 @@ export interface CrewItem {
     at: number;
 }
 
-/** Putting something in the hideout, or changing it. Adding a name and description it already has adds to that. */
+/** Putting something in a container, or changing it. Adding a name and description it already has adds to that. */
 export const crewItemInput = z.object({
     name: text(80),
     quantity: z.number().int().min(1, 'At least one').max(MAX_ITEM_QUANTITY, `${MAX_ITEM_QUANTITY.toLocaleString('en-GB')} at most`),
@@ -1174,7 +1174,7 @@ export const crewItemCountInput = z.object({
         .refine((n) => n !== 0, 'Enter an amount'),
 });
 
-/** The rank that keeps the inventory with the founders, or null for founders only. */
+/** The rank that looks after the HQ with the founders, or null for founders only. */
 export const inventoryRankInput = z.object({ rank: z.string().trim().max(30).nullable() });
 
 // Crew HQ (shared/hq.ts)

@@ -1,0 +1,241 @@
+import { emptyDb, prisma, withLimits } from '../test-db';
+import assert from 'node:assert/strict';
+import { after, beforeEach, describe, it } from 'node:test';
+import { CrewsService } from '../crews/crews.service';
+import type { MembersService } from '../discord/members.service';
+import type { NotifyService } from '../discord/notify.service';
+import { FilesService } from '../files/files.service';
+import { GarageService } from '../garage/garage.service';
+import type { GigsService } from '../gigs/gigs.service';
+import type { LibraryService } from '../library/library.service';
+import type { AccessRule } from '../shared/access';
+import type { FileOwner } from '../shared/files';
+import type { ContainerInput, InventoryView } from '../shared/inventory';
+import { type Me, MAX_ITEM_QUANTITY } from '../shared/schemas';
+import { InventoryService } from './inventory.service';
+
+const person = (id: string, isAdmin = false): Me => ({ id, name: id, avatar: null, isOwner: false, isAdmin, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false });
+const [boss, keeper, medic, kid, outsider] = ['boss', 'keeper', 'medic', 'kid', 'outsider'].map((id) => person(id));
+const admin = person('admin', true);
+
+const members = { member: (id: string) => ({ id, name: id, avatar: null }) } as unknown as MembersService;
+const library = { exists: async () => true, refreshUsage: async () => {} } as unknown as LibraryService;
+const gigs = { gigsForCrew: async () => [], refresh: () => {}, refill: async () => {} } as unknown as GigsService;
+
+describe('InventoryService', () => {
+    let crews: CrewsService;
+    let inventory: InventoryService;
+    let crew: FileOwner;
+    /** Runners by their player */
+    let runner: Record<string, FileOwner>;
+
+    const box = (name: string, access?: AccessRule[], room = 'main'): ContainerInput => ({ room, kind: 'shelves', name, note: '', access });
+    const thing = (name: string, quantity = 1, description = '') => ({ name, quantity, description });
+    /** "Shelves: 2 Rope, 1 Axe", or "Shelves: ?" for one they can store in without seeing */
+    const show = (view: InventoryView) => view.containers.map((c) => `${c.name}: ${c.items ? c.items.map((i) => `${i.quantity} ${i.name}${i.description ? ` (${i.description})` : ''}`).join(', ') : '?'}`);
+    const idOf = (view: InventoryView, name: string) => view.containers.find((c) => c.name === name)!.id;
+    const itemOf = (view: InventoryView, name: string) => view.containers.flatMap((c) => c.items ?? []).find((i) => i.name === name)!.id;
+    /** A container of the crew's with these rules, and its ID */
+    const add = async (name: string, access: AccessRule[], room = 'main') => idOf(await inventory.addContainer(boss, crew, box(name, access, room)), name);
+
+    beforeEach(async () => {
+        await emptyDb();
+        crews = new CrewsService(prisma, members, gigs, {} as NotifyService, library);
+        inventory = new InventoryService(prisma, crews);
+        crew = { kind: 'crews', id: (await prisma.crew.create({ data: { name: 'Moxes', slug: 'moxes', ownerId: 'boss', ranks: ['Boss', 'Keeper', 'Kid'], inventoryRank: 'Keeper' } })).id };
+        runner = {};
+        for (const [ownerId, rank, role] of [['boss', 'Boss', 'Solo'], ['keeper', 'Keeper', 'Tech'], ['medic', 'Kid', 'Medtech'], ['kid', 'Kid', 'Solo']]) {
+            const { id } = await prisma.runner.create({ data: { ownerId, handle: ownerId, slug: ownerId, role } });
+            await prisma.crewMember.create({ data: { crewId: crew.id, runnerId: id, rank } });
+            runner[ownerId] = { kind: 'runners', id };
+        }
+        runner.outsider = { kind: 'runners', id: (await prisma.runner.create({ data: { ownerId: 'outsider', handle: 'outsider', slug: 'outsider', role: 'Solo' } })).id };
+    });
+    after(() => prisma.$disconnect());
+
+    it('shows each one what they can use, and nothing of the rest', async () => {
+        const fridge = await add('Fridge', [{ to: 'role:Medtech', can: ['take'] }, { to: 'everyone', can: ['store'] }]);
+        const safe = await add('Safe', []);
+        await inventory.store(boss, crew, safe, thing('Gold', 3));
+        await inventory.store(kid, crew, fridge, thing('Speedheal', 2));
+
+        assert.deepEqual(show(await inventory.show(boss, crew)), ['Fridge: 2 Speedheal', 'Safe: 3 Gold']);
+        assert.deepEqual(show(await inventory.show(admin, crew)), ['Fridge: 2 Speedheal', 'Safe: 3 Gold']);
+        assert.deepEqual(show(await inventory.show(medic, crew)), ['Fridge: 2 Speedheal']);
+        // Storing without seeing: what's in it isn't shown
+        const seen = await inventory.show(kid, crew);
+        assert.deepEqual(show(seen), ['Fridge: ?']);
+        assert.equal(seen.containers[0].access, null);
+        // The rank that sets things up goes by the permissions like anyone else
+        assert.deepEqual(show(await inventory.show(keeper, crew)), ['Fridge: ?']);
+        await assert.rejects(inventory.show(outsider, crew), /Only the crew/);
+
+        const speedheal = itemOf(await inventory.show(boss, crew), 'Speedheal');
+        await assert.rejects(inventory.removeItem(kid, crew, speedheal), /not there any more/);
+        await assert.rejects(inventory.store(kid, crew, safe, thing('Rocks')), /isn't there any more/);
+        await assert.rejects(inventory.saveContainer(medic, crew, fridge, { name: 'Mine' }), /can't change Fridge/);
+        await inventory.removeItem(medic, crew, speedheal);
+        assert.deepEqual(show(await inventory.show(boss, crew)), ['Fridge: ', 'Safe: 3 Gold']);
+    });
+
+    it('keeps storing and taking apart', async () => {
+        const locker = await add('Locker', [{ to: 'rank:Kid', can: ['see', 'store'] }, { to: 'rank:Keeper', can: ['take'] }]);
+        const rope = itemOf(await inventory.store(kid, crew, locker, thing('Rope', 3)), 'Rope');
+        await inventory.count(kid, crew, rope, 1);
+        await assert.rejects(inventory.count(kid, crew, rope, -1), /can't take things out of Locker/);
+        await assert.rejects(inventory.saveItem(kid, crew, rope, thing('String')), /can't take/);
+        await inventory.count(keeper, crew, rope, -2);
+        await assert.rejects(inventory.count(keeper, crew, rope, 1), /can't put things in Locker/);
+        assert.deepEqual(show(await inventory.show(keeper, crew)), ['Locker: 2 Rope']);
+    });
+
+    it('counts from what is there, adds the same thing to itself, and never goes below one', async () => {
+        const shelf = await add('Shelf', []);
+        const id = itemOf(await inventory.store(boss, crew, shelf, thing('Grenade (Basic)', 3)), 'Grenade (Basic)');
+        await Promise.all([inventory.count(boss, crew, id, -1), inventory.count(boss, crew, id, -1)]);
+        await assert.rejects(inventory.count(boss, crew, id, -1), /There's 1 of it/);
+        await Promise.all([inventory.store(boss, crew, shelf, thing('grenade (basic)', 2)), inventory.store(boss, crew, shelf, thing('Rope')), inventory.store(boss, crew, shelf, thing('Rope'))]);
+        await inventory.store(boss, crew, shelf, thing('Rope', 1, 'the spare'));
+        assert.deepEqual(show(await inventory.show(boss, crew)), ['Shelf: 3 Grenade (Basic), 2 Rope, 1 Rope (the spare)']);
+        await assert.rejects(inventory.store(boss, crew, shelf, thing('Rope', MAX_ITEM_QUANTITY)), /at most/);
+    });
+
+    it('has the main room, the improvements that are rooms, named ones and vehicles, and tells others only of those they use', async () => {
+        await prisma.crewImprovement.createMany({ data: ['medbay', 'morale-boost', 'garage'].map((key) => ({ crewId: crew.id, key })) });
+        const van = (await prisma.vehicle.create({ data: { crewId: crew.id, name: 'Van', nickname: 'Betsy' } })).id;
+        await assert.rejects(inventory.addRoom(kid, crew, 'Den'), /Only the Boss and Keeper ranks/);
+        const { rooms } = await inventory.addRoom(keeper, crew, 'Panic room');
+        assert.deepEqual(rooms.map((r) => r.name), ['Main room', 'Garage', 'Medbay', 'Panic room', 'Betsy']);
+        const panic = rooms[3].key;
+
+        await add('Hidden', [], panic);
+        await add('Trunk', [{ to: 'everyone', can: ['see'] }], `vehicle:${van}`);
+        const seen = await inventory.show(kid, crew);
+        assert.deepEqual([seen.rooms.map((r) => r.name), show(seen), seen.canBuild], [['Main room', 'Betsy'], ['Trunk: '], false]);
+        await assert.rejects(inventory.addContainer(boss, crew, box('Desk', [], 'workshop')), /room isn't there/);
+
+        // What was in them isn't lost with them
+        await inventory.renameRoom(boss, crew, panic.slice(5), 'Vault');
+        await inventory.removeRoom(boss, crew, panic.slice(5));
+        await prisma.vehicle.delete({ where: { id: van } });
+        const left = await inventory.show(boss, crew);
+        assert.deepEqual(left.containers.map((c) => [c.name, c.room]), [['Hidden', 'main'], ['Trunk', 'main']]);
+    });
+
+    it('lets whoever makes a container use it, and whoever manages it say who else can', async () => {
+        await assert.rejects(inventory.addContainer(kid, crew, box('Mine')), /Only the Boss/);
+        const made = await inventory.addContainer(keeper, crew, box('Workbench', [{ to: 'role:Tech', can: ['see'] }]));
+        const id = idOf(made, 'Workbench');
+        assert.deepEqual(made.containers[0].access, [{ to: 'role:Tech', can: ['see'] }, { to: 'rank:Keeper', can: ['see', 'store', 'take', 'manage'] }]);
+        // Without saying: everyone can use it
+        assert.deepEqual((await inventory.addContainer(boss, crew, box('Box'))).containers[0].access, [{ to: 'everyone', can: ['see', 'store', 'take'] }]);
+
+        await inventory.saveContainer(keeper, crew, id, { access: [{ to: `runner:${runner.kid.id}`, can: ['manage'] }] });
+        assert.deepEqual(show(await inventory.show(keeper, crew)), ['Box: ']);
+        assert.deepEqual((await inventory.saveContainer(kid, crew, id, { name: 'Kid bench', kind: 'desk' })).containers.map((c) => [c.name, c.kind]), [['Box', 'shelves'], ['Kid bench', 'desk']]);
+        await assert.rejects(inventory.saveContainer(kid, crew, id, { access: [{ to: 'rank:Boss', can: [] as never[] }] }), /always/);
+        await inventory.removeContainer(kid, crew, id);
+        assert.deepEqual(show(await inventory.show(boss, crew)), ['Box: ']);
+    });
+
+    it('follows renamed ranks, and forgets a runner who leaves', async () => {
+        await add('Locker', [{ to: 'rank:Kid', can: ['see'] }, { to: `runner:${runner.medic.id}`, can: ['take'] }]);
+        const ranks = (...names: [string, string | null][]) => crews.update(boss, crew.id, { name: 'Moxes', tagline: '', imageId: null, ranks: names.map(([name, was]) => ({ name, was })) });
+        const access = async () => (await inventory.show(boss, crew)).containers[0].access!.map((r) => r.to);
+        assert.equal((await ranks(['Boss', 'Boss'], ['Quartermaster', 'Keeper'], ['Rookie', 'Kid'])).inventoryRank, 'Quartermaster');
+        assert.deepEqual(await access(), ['rank:Rookie', `runner:${runner.medic.id}`]);
+        assert.deepEqual(show(await inventory.show(kid, crew)), ['Locker: ']);
+
+        await crews.removeMember(boss, crew.id, runner.medic.id);
+        await crews.addMember(admin, crew.id, runner.medic.id);
+        assert.deepEqual(await access(), ['rank:Rookie']);
+        await ranks(['Boss', 'Boss'], ['Newbie', null]);
+        assert.deepEqual(await access(), []);
+        assert.deepEqual(show(await inventory.show(kid, crew)), []);
+    });
+
+    it('lets founders pick a rank to set things up with them', async () => {
+        await assert.rejects(inventory.setRank(kid, crew.id, 'Kid'), /Forbidden/);
+        await assert.rejects(inventory.setRank(boss, crew.id, 'Nobody'), /No such rank/);
+        assert.equal((await inventory.setRank(boss, crew.id, 'Boss')).inventoryRank, null);
+        assert.equal((await inventory.show(keeper, crew)).canBuild, false);
+        assert.equal((await inventory.setRank(boss, crew.id, 'Kid')).inventoryRank, 'Kid');
+        assert.equal((await inventory.show(kid, crew)).canBuild, true);
+    });
+
+    it("is a runner's player's alone: rooms in a place of their own, a bedroom in an HQ", async () => {
+        const mine = runner.kid;
+        await assert.rejects(inventory.show(boss, mine), /Only kid's player/);
+        await inventory.addRoom(kid, mine, 'Attic');
+        const attic = (await inventory.show(kid, mine)).rooms[1].key;
+        await inventory.addContainer(kid, mine, box('Chest', undefined, attic));
+        const home = await inventory.show(kid, mine);
+        assert.deepEqual([home.rooms.map((r) => r.name), home.containers[0].room, home.containers[0].access, home.canAddRooms], [['Main room', 'Attic'], attic, null, true]);
+
+        // Moving into the HQ: it's all in the bedroom, and back in its room if they move out again
+        await prisma.runner.update({ where: { id: mine.id }, data: { living: 'crew' } });
+        const hq = await inventory.show(kid, mine);
+        assert.deepEqual([hq.rooms.map((r) => r.name), hq.containers[0].room, hq.canAddRooms], [['Bedroom'], 'main', false]);
+        await assert.rejects(inventory.addRoom(kid, mine, 'Den'), /bedroom at the HQ/);
+        await prisma.runner.update({ where: { id: mine.id }, data: { living: 'low-1' } });
+        assert.equal((await inventory.show(kid, mine)).containers[0].room, attic);
+    });
+
+    it('moves things between containers, and between a crew and your runner in it', async () => {
+        const shelf = await add('Shelf', [{ to: 'everyone', can: ['take'] }]);
+        const crate = await add('Crate', [{ to: 'everyone', can: ['store'] }]);
+        const pocket = idOf(await inventory.addContainer(kid, runner.kid, box('Pocket')), 'Pocket');
+        const stranger = idOf(await inventory.addContainer(outsider, runner.outsider, box('Theirs')), 'Theirs');
+        const ammo = itemOf(await inventory.store(boss, crew, shelf, thing('Ammo', 10, 'AP')), 'Ammo');
+        const to = (owner: FileOwner, container: string) => ({ owner, container });
+
+        assert.deepEqual((await inventory.places(kid, crew)).map((p) => [p.name, p.containers.map((c) => c.name)]), [['Moxes', ['Crate']], ['kid', ['Pocket']]]);
+        assert.deepEqual((await inventory.places(kid, runner.kid)).map((p) => p.name), ['kid', 'Moxes']);
+
+        await inventory.move(kid, crew, ammo, { quantity: 4, to: to(runner.kid, pocket) });
+        await assert.rejects(inventory.move(kid, crew, ammo, { quantity: 7, to: to(crew, crate) }), /only 6/);
+        await assert.rejects(inventory.move(kid, crew, ammo, { quantity: 1, to: to(crew, shelf) }), /in there already/);
+        await assert.rejects(inventory.move(kid, crew, ammo, { quantity: 1, to: to(runner.outsider, stranger) }), /between a crew and your runners/);
+        await inventory.move(kid, crew, ammo, { quantity: 6, to: to(crew, crate) });
+        assert.deepEqual(show(await inventory.show(boss, crew)), ['Crate: 6 Ammo (AP)', 'Shelf: ']);
+        const mine = await inventory.show(kid, runner.kid);
+        assert.deepEqual(show(mine), ['Pocket: 4 Ammo (AP)']);
+        // Back again, on top of what's there
+        await inventory.move(kid, runner.kid, itemOf(mine, 'Ammo'), { quantity: 4, to: to(crew, crate) });
+        assert.deepEqual(show(await inventory.show(boss, crew)), ['Crate: 10 Ammo (AP)', 'Shelf: ']);
+        assert.deepEqual(show(await inventory.show(kid, runner.kid)), ['Pocket: ']);
+    });
+
+    it('goes with a vehicle that changes hands, but for what the giver has no say over', async () => {
+        const garage = new GarageService(prisma, crews, library, new FilesService(prisma, crews, library), members);
+        const van = (await prisma.vehicle.create({ data: { runnerId: runner.keeper.id, name: 'Van' } })).id;
+        const trunk = idOf(await inventory.addContainer(keeper, runner.keeper, box('Trunk', undefined, `vehicle:${van}`)), 'Trunk');
+        await inventory.store(keeper, runner.keeper, trunk, thing('Jack'));
+
+        await garage.give(keeper, runner.keeper, van, crew);
+        const theirs = await inventory.show(kid, crew);
+        assert.deepEqual([show(theirs), theirs.containers[0].room, theirs.containers[0].can.take], [['Trunk: 1 Jack'], `vehicle:${van}`, true]);
+        assert.deepEqual(show(await inventory.show(keeper, runner.keeper)), []);
+
+        await add('Secret', [], `vehicle:${van}`);
+        await garage.give(keeper, crew, van, runner.keeper);
+        assert.deepEqual(show(await inventory.show(keeper, runner.keeper)), ['Trunk: 1 Jack']);
+        const left = await inventory.show(boss, crew);
+        assert.deepEqual([show(left), left.containers[0].room], [['Secret: '], 'main']);
+    });
+
+    it('holds so much', async () => {
+        await withLimits({ MAX_CREW_ITEMS: 2, MAX_CONTAINERS: 1, MAX_INVENTORY_ROOMS: 1 }, async () => {
+            const shelf = await add('Shelf', []);
+            await assert.rejects(add('Another', []), /1 containers at most/);
+            await inventory.addRoom(boss, crew, 'Den');
+            await assert.rejects(inventory.addRoom(boss, crew, 'Den 2'), /1 rooms/);
+            await inventory.store(boss, crew, shelf, thing('Rope'));
+            await inventory.store(boss, crew, shelf, thing('Tape'));
+            // More of something already there is fine
+            await inventory.store(boss, crew, shelf, thing('Rope', 2));
+            await assert.rejects(inventory.store(boss, crew, shelf, thing('Torch')), /2 different things at most/);
+            await inventory.store(admin, crew, shelf, thing('Torch'));
+        });
+    });
+});

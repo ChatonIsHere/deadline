@@ -22,7 +22,6 @@ import { QuinnService } from './dice/quinn.service';
 import { ChatsService } from './chats/chats.service';
 import { CrewsController } from './crews/crews.controller';
 import { CrewsService } from './crews/crews.service';
-import { InventoryService } from './crews/inventory.service';
 import { HomebrewController } from './compendium/homebrew.controller';
 import { HomebrewService } from './compendium/homebrew.service';
 import { AllFilesController } from './files/all-files.controller';
@@ -31,6 +30,8 @@ import { FilesController } from './files/files.controller';
 import { FilesService } from './files/files.service';
 import { GarageController } from './garage/garage.controller';
 import { GarageService } from './garage/garage.service';
+import { InventoryController } from './inventory/inventory.controller';
+import { InventoryService } from './inventory/inventory.service';
 import { HqController } from './crews/hq.controller';
 import { NetController, OwnNetController } from './crews/net.controller';
 import { NetService } from './crews/net.service';
@@ -86,7 +87,7 @@ import { NewsService } from './news/news.service';
         // Messages, their text and typing are for chats' threads (see botIntents)
         NecordModule.forRootAsync({ useFactory: async () => ({ token: config.DISCORD_TOKEN, intents: await botIntents() }) }),
     ],
-    controllers: [AuthController, AvailabilityController, GigsController, GigRecordsController, CrewsController, HqController, GarageController, NetController, OwnNetController, FilesController, AllFilesController, SettingsController, LibraryController, RunnersController, ActivitiesController, HomebrewController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
+    controllers: [AuthController, AvailabilityController, GigsController, GigRecordsController, CrewsController, HqController, GarageController, InventoryController, NetController, OwnNetController, FilesController, AllFilesController, SettingsController, LibraryController, RunnersController, ActivitiesController, HomebrewController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
     providers: [
         GifsService,
         QuinnService,

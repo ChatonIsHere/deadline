@@ -1,0 +1,117 @@
+import { z } from 'zod';
+import { type AccessRule, accessInput, type Rights } from './access';
+import { type FileOwner, ownerInput } from './files';
+import { IMPROVEMENTS, type ImprovementKey } from './hq';
+import { type CrewItem, MAX_ITEM_QUANTITY } from './schemas';
+
+// Inventories: what crews keep at their HQ and runners where they live. Things go in containers,
+// containers go in rooms, and who can see, store and take is set on each container.
+
+/** The room everyone has. A container whose room is gone shows here. */
+export const MAIN_ROOM = 'main';
+
+/** HQ Improvements that are a room. The others are something done to the place, or to the rent. */
+export const ROOM_IMPROVEMENTS = ['garage', 'lockup', 'lounge', 'medbay', 'server-room', 'studio', 'training-area', 'workshop', 'workstation'] as const satisfies readonly ImprovementKey[];
+export type RoomImprovement = (typeof ROOM_IMPROVEMENTS)[number];
+export const isRoomImprovement = (key: string): key is RoomImprovement => (ROOM_IMPROVEMENTS as readonly string[]).includes(key);
+export const improvementRoom = (key: RoomImprovement) => IMPROVEMENTS.find((i) => i.key === key)!.name;
+
+/** What a container can be, in the order the picker lists them. The key is what's saved, so it never changes. */
+export const CONTAINER_KINDS = {
+    shelves: 'Shelves',
+    cabinet: 'Cabinet',
+    drawers: 'Drawers',
+    locker: 'Locker',
+    safe: 'Safe',
+    crate: 'Crate',
+    'ammo-box': 'Ammo box',
+    'gun-rack': 'Gun rack',
+    'armor-stand': 'Armor stand',
+    workbench: 'Workbench',
+    'tool-chest': 'Tool chest',
+    'medical-fridge': 'Medical fridge',
+    'medicine-cabinet': 'Medicine cabinet',
+    fridge: 'Fridge',
+    'server-rack': 'Server rack',
+    desk: 'Desk',
+    wardrobe: 'Wardrobe',
+    bag: 'Bag',
+    trunk: 'Trunk',
+    glovebox: 'Glovebox',
+    other: 'Something else',
+} as const;
+export type ContainerKind = keyof typeof CONTAINER_KINDS;
+export const containerKind = (key: string): ContainerKind => (key in CONTAINER_KINDS ? (key as ContainerKind) : 'other');
+
+/** What a new container in a room is likely to be */
+export const usualKind = (room: string): ContainerKind => {
+    if (room.startsWith('vehicle:')) return 'trunk';
+    const usual: Partial<Record<string, ContainerKind>> = { garage: 'tool-chest', lockup: 'locker', lounge: 'fridge', medbay: 'medical-fridge', 'server-room': 'server-rack', 'training-area': 'gun-rack', workshop: 'workbench', workstation: 'workbench' };
+    return usual[room] ?? 'shelves';
+};
+
+/** What everyone in the crew can do with a new container unless whoever makes it says otherwise. */
+export const DEFAULT_ACCESS: AccessRule[] = [{ to: 'everyone', can: ['see', 'store', 'take'] }];
+
+/** A place containers go: "main", an HQ Improvement's key, "room:<id>" for one they named, or "vehicle:<id>". */
+export interface InventoryRoom {
+    key: string;
+    name: string;
+    kind: 'main' | 'improvement' | 'room' | 'vehicle';
+}
+
+export interface InventoryContainer {
+    id: string;
+    /** The key of the room it's in */
+    room: string;
+    kind: ContainerKind;
+    name: string;
+    note: string;
+    /** What the one looking can do with it. They can see it, or store in it, or it isn't listed */
+    can: Rights;
+    /** A crew's: who can do what, for those who can change it. Null for everyone else */
+    access: AccessRule[] | null;
+    /** Null when they can store in it without seeing what's there */
+    items: CrewItem[] | null;
+}
+
+export interface InventoryView {
+    rooms: InventoryRoom[];
+    containers: InventoryContainer[];
+    /** Whether they can put new containers in */
+    canBuild: boolean;
+    /** Whether they can add rooms: not in a runner's when they live in an HQ, where they have a bedroom */
+    canAddRooms: boolean;
+}
+
+/** Somewhere something can be moved to: their own, a crew of theirs, or a runner of theirs in this crew. */
+export interface InventoryPlace {
+    owner: FileOwner;
+    name: string;
+    containers: { id: string; name: string; room: string }[];
+}
+
+const name = (max: number) => z.string().trim().min(1, 'Give it a name.').max(max);
+
+export const roomInput = z.object({ name: name(60) });
+
+/** A room's key, as a container is put in one */
+const roomKey = z.string().max(60);
+export const containerInput = z.object({
+    room: roomKey,
+    kind: z.enum(Object.keys(CONTAINER_KINDS) as [ContainerKind, ...ContainerKind[]]),
+    name: name(60),
+    note: z.string().trim().max(300).default(''),
+    /** A crew's. Left out: DEFAULT_ACCESS */
+    access: accessInput.optional(),
+});
+export type ContainerInput = z.infer<typeof containerInput>;
+/** Only what's sent changes. */
+export const containerPatch = containerInput.partial().extend({ note: z.string().trim().max(300).optional() });
+export type ContainerPatch = z.infer<typeof containerPatch>;
+
+export const itemMove = z.object({
+    quantity: z.number().int().min(1, 'At least one').max(MAX_ITEM_QUANTITY),
+    to: z.object({ owner: ownerInput, container: z.uuid() }),
+});
+export type ItemMove = z.infer<typeof itemMove>;

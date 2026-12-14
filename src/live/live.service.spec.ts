@@ -64,7 +64,7 @@ describe('what a write changed', () => {
 
     it('reads compound keys, and ignores a NOT', () => {
         assert.deepEqual(whatChanged('CrewMember', w('delete', { where: { crewId_runnerId: { crewId: 'c1', runnerId: 'r1' } } }, { count: 1 }))?.records, [['crews', 'c1'], ['runners', 'r1']]);
-        assert.deepEqual(whatChanged('CrewItem', w('deleteMany', { where: { NOT: { crewId: 'c1' } } }, { count: 1 }))?.topics, ['crews']);
+        assert.deepEqual(whatChanged('CrewPrisoner', w('deleteMany', { where: { NOT: { crewId: 'c1' } } }, { count: 1 }))?.topics, ['crews']);
     });
 
     it("keeps gig details to the gig, and its name to everywhere it's listed", () => {

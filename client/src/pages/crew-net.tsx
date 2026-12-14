@@ -6,7 +6,7 @@ import { NetBuilder } from '@/components/net/builder';
 import { netKey, useCrew, useCrewHq, useNet, useUser } from '@/lib/api';
 
 /**
- * A crew's NET Architecture, kept with the crew: whoever keeps the hideout and the crew's
+ * A crew's NET Architecture, kept with the crew: whoever sets up its inventory and the crew's
  * Netrunners build it, and the crew's players can look (and copy it into their own).
  */
 export function CrewNetPage() {

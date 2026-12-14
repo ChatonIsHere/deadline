@@ -32,7 +32,7 @@ const conflict = () => new ConflictException('Someone else saved this design whi
 /**
  * NET Architectures. A player keeps their own: they make, save and change them, and can share a
  * view-only link that anyone signed in can open (and copy). A crew's are kept with the crew: its
- * HQ's and its vehicles'. The crew's players see those; whoever keeps the hideout and the crew's
+ * HQ's and its vehicles'. The crew's players see those; whoever sets up its inventory and the crew's
  * Netrunners design them. The board prices and checks a design (src/shared/net.ts) but doesn't
  * move eddies.
  */

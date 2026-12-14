@@ -36,8 +36,10 @@ const schema = z.object({
     MAX_CREWS_PER_RUNNER: limit(3),
     MAX_CREW_MEMBERS: limit(30),
     MAX_CREW_ALLIES: limit(50),
-    // Different things in a crew's hideout (a stack of 20 grenades is one)
+    // Different things in a crew's or runner's inventory (a stack of 20 grenades is one), and what they're kept in
     MAX_CREW_ITEMS: limit(300),
+    MAX_CONTAINERS: limit(60),
+    MAX_INVENTORY_ROOMS: limit(20),
     // Vehicles a crew or a runner can keep, parked or not
     MAX_VEHICLES: limit(50),
     MAX_PENDING_INVITES: limit(10),

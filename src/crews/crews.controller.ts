@@ -1,11 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
+import { InventoryService } from '../inventory/inventory.service';
 import {
     crewInput,
     type CrewInput,
-    crewItemCountInput,
-    crewItemInput,
-    type CrewItemInput,
     frameInput,
     type FrameInput,
     hqInput,
@@ -19,7 +17,6 @@ import {
 } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { CrewsService } from './crews.service';
-import { InventoryService } from './inventory.service';
 
 type RunnerRef = { runnerId: string };
 
@@ -70,34 +67,7 @@ export class CrewsController {
         return this.crews.hq(user, id, body);
     }
 
-    // The hideout's inventory. The crew's players see it; founders (and inventoryRank) keep it.
-
-    @Get(':id/inventory')
-    items(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
-        return this.inventory.list(user, id);
-    }
-
-    @Post(':id/inventory')
-    addItem(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(crewItemInput)) body: CrewItemInput) {
-        return this.inventory.add(user, id, body);
-    }
-
-    @Patch(':id/inventory/:itemId')
-    updateItem(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('itemId', ParseUUIDPipe) itemId: string, @Body(new ZodPipe(crewItemInput)) body: CrewItemInput) {
-        return this.inventory.update(user, id, itemId, body);
-    }
-
-    @Post(':id/inventory/:itemId/count')
-    countItem(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('itemId', ParseUUIDPipe) itemId: string, @Body(new ZodPipe(crewItemCountInput)) body: { by: number }) {
-        return this.inventory.count(user, id, itemId, body.by);
-    }
-
-    @Delete(':id/inventory/:itemId')
-    removeItem(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('itemId', ParseUUIDPipe) itemId: string) {
-        return this.inventory.remove(user, id, itemId);
-    }
-
-    /** Founders pick a rank to keep the inventory with them (null: founders only). */
+    /** Founders pick a rank to set up the inventory's rooms and containers with them (null: founders only). */
     @Patch(':id/inventory-rank')
     inventoryRank(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(inventoryRankInput)) body: { rank: string | null }) {
         return this.inventory.setRank(user, id, body.rank);

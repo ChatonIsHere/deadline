@@ -16,7 +16,7 @@ import { TagInput } from '@/components/ui/tag-input';
 import { api, useAction, useCrew, useCrewHq, useFixers, useRunners, useUser } from '@/lib/api';
 import { useFiles } from '@/lib/files';
 import { cn } from '@/lib/utils';
-import { CrewInventory } from '@/components/crew-inventory';
+import { Inventory } from '@/components/inventory';
 import { Homes } from '@/components/crew-hq/homes';
 import { Garage } from '@/components/garage';
 import { hqUrl, IMPROVEMENT_TABS, ImprovementTab, Improvements } from '@/components/crew-hq/improvements';
@@ -33,7 +33,7 @@ import { RoleBonuses } from '@/components/crew-hq/role-bonuses';
  * A crew's page: its members, then membership, the HQ and banking, as tabs. Everyone sees the
  * members and the HQ's IP; the crew's players (and admins) also get Membership (founders run the
  * crew there; anyone else leaves it), the HQ's record sheet, Banking, Improvements, the
- * hideout's inventory, the garage, the Improvements' own tabs and the crew's NET Architectures.
+ * inventory, the garage, the Improvements' own tabs and the crew's NET Architectures.
  * Members is /crews/<crew>, and every other tab /crews/<crew>/<tab>: membership, headquarters, bank,
  * improvements... (the old /crews/<crew>/hq/<tab> addresses still open theirs).
  */
@@ -149,7 +149,7 @@ export function Crew() {
             ) : tab === 'improvements' ? (
                 <Improvements crew={crew} hq={hq} />
             ) : tab === 'inventory' ? (
-                <CrewInventory crew={crew} />
+                <Inventory owner={{ kind: 'crews', id: crew.id }} crew={crew} />
             ) : tab === 'garage' ? (
                 <Garage owner={{ kind: 'crews', id: crew.id }} takers={crew.members.filter((m) => m.status === 'active' && m.ownerId).map((m) => ({ kind: 'runners' as const, id: m.id, name: m.handle }))} />
             ) : tab === 'files' ? (

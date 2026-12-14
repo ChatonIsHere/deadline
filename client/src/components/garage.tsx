@@ -53,8 +53,8 @@ export function Garage({ owner, takers }: { owner: FileOwner; takers: GarageTake
             <CardTitle
                 help={
                     crew
-                        ? "vehicles the crew keeps, and those of runners living in the HQ, who share its parking. the Garage comes with a Compact Groundcar, which goes with the Garage: say which model it is under Edit. give one to a runner and it's theirs, with what's on its drives."
-                        : `vehicles of their own. ${hq ? "they live in the crew's HQ, so they park in its spaces and the crew sees what's there (not the notes)." : 'where they live says how many fit.'} give one to a crew they're in and it's the crew's, with what's on its drives.`
+                        ? "vehicles the crew keeps, and those of runners living in the HQ, who share its parking. the Garage comes with a Compact Groundcar, which goes with the Garage: say which model it is under Edit. give one to a runner and it's theirs, with what's on its drives and in it."
+                        : `vehicles of their own. ${hq ? "they live in the crew's HQ, so they park in its spaces and the crew sees what's there (not the notes)." : 'where they live says how many fit.'} give one to a crew they're in and it's the crew's, with what's on its drives and in it.`
                 }
                 actions={
                     <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
@@ -148,14 +148,14 @@ function VehicleActions({ owner, vehicle: v, takers, onEdit }: { owner: FileOwne
                     size="icon"
                     label={`More for ${name}`}
                     items={[
-                        takers.length > 0 && { key: 'give', label: crew ? 'Give to a runner' : 'Give to a crew', hint: "with what's on its drives", onSelect: () => setDoing('give') },
+                        takers.length > 0 && { key: 'give', label: crew ? 'Give to a runner' : 'Give to a crew', hint: "with what's on its drives and in it", onSelect: () => setDoing('give') },
                         { key: 'remove', label: 'Remove', danger: true, onSelect: () => setDoing('remove') },
                     ]}
                 />
             )}
             <Dialog open={doing === 'give'} onOpenChange={(o) => !o && setDoing(null)}>
                 <DialogContent aria-describedby={undefined}>
-                    <DialogTitle help={`it leaves this garage for theirs. files on its onboard Agent and NET Architecture go too${crew ? ", and the architecture becomes the player's own" : ''}.`}>Give {name}</DialogTitle>
+                    <DialogTitle help={`it leaves this garage for theirs. files on its onboard Agent and NET Architecture go too, and the containers in it. ${crew ? "the architecture becomes the player's own. containers you can't take things from stay, in the main room." : 'everyone in the crew can use those until a founder says otherwise.'}`}>Give {name}</DialogTitle>
                     <GiveForm owner={owner} vehicle={v} takers={takers} onDone={() => setDoing(null)} />
                 </DialogContent>
             </Dialog>
@@ -163,7 +163,7 @@ function VehicleActions({ owner, vehicle: v, takers, onEdit }: { owner: FileOwne
                 open={doing === 'remove'}
                 onOpenChange={(o) => !o && setDoing(null)}
                 title={`Remove ${name}?`}
-                description="It goes for good, with its pictures and notes. Files on its drives wait under Unsorted."
+                description="It goes for good, with its pictures and notes. Files on its drives wait under Unsorted, and its containers in the inventory's main room."
                 onConfirm={() => remove.mutate()}
             />
         </span>

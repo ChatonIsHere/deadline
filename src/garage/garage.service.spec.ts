@@ -76,7 +76,7 @@ describe('GarageService', () => {
     });
 
     it("lets a crew's players look and its keepers change, and a runner's player only", async () => {
-        await assert.rejects(garage.add(member, crew, blank), /keeps the crew's hideout/);
+        await assert.rejects(garage.add(member, crew, blank), /sets up the crew's inventory/);
         await garage.add(founder, crew, blank);
         assert.deepEqual([(await garage.show(member, crew)).vehicles.length, (await garage.show(member, crew)).canKeep], [1, false]);
         await assert.rejects(garage.show(outsider, crew), /Only the crew/);
@@ -127,7 +127,7 @@ describe('GarageService', () => {
         await put({ folderId: folder.id }, 'east');
         await put({ netId: net.id, nodeId: 'van' }, 'keys');
 
-        await assert.rejects(garage.give(member, crew, van.id, vex), /keeps the crew's hideout/);
+        await assert.rejects(garage.give(member, crew, van.id, vex), /sets up the crew's inventory/);
         await assert.rejects(garage.give(founder, crew, van.id, crew), /from a runner to their crew/);
         assert.equal((await garage.give(founder, crew, van.id, vex)).vehicles.length, 0);
         assert.deepEqual((await garage.show(member, vex)).vehicles.map((v) => v.nickname), ['Betsy']);
