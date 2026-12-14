@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseEnumPipe, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
-import { fileCopy, type FileCopy, fileEdit, type FileEdit, fileInput, type FileInput, fileKeep, type FileKeep, fileMove, type FileMove, type FileOwner, fileSend, type FileSend, folderInput, type FolderInput, MAIN_NODE, storageCopy, type StorageCopy, storageInput, type StorageInput, primaryInput, type PrimaryInput } from '../shared/files';
+import { accessSpot, type AccessSpot, fileAccessInput, type FileAccessInput } from '../shared/file-access';
+import { fileEdit, type FileEdit, fileInput, type FileInput, fileKeep, type FileKeep, type FileOwner, filesPicked, type FilesPicked, filesPlace, type FilesPlace, filesSend, type FilesSend, folderInput, type FolderInput, MAIN_NODE, storageCopy, type StorageCopy, storageGive, type StorageGive, storageInput, type StorageInput, primaryInput, type PrimaryInput } from '../shared/files';
 import type { Me } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { FilesService } from './files.service';
@@ -38,6 +39,47 @@ export class FilesController {
         return this.files.keep(user, { kind, id }, body);
     }
 
+    // ---- Several at once: all of them or none
+
+    /** Somewhere among the same files, or someone else's. */
+    @Post('move')
+    move(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @OwnerId() id: string, @Body(new ZodPipe(filesPlace)) body: FilesPlace) {
+        return this.files.move(user, { kind, id }, body.ids, body.place, body.to ?? undefined);
+    }
+
+    @Post('copy')
+    copy(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @OwnerId() id: string, @Body(new ZodPipe(filesPlace)) body: FilesPlace) {
+        return this.files.copy(user, { kind, id }, body.ids, body.place, body.to ?? undefined);
+    }
+
+    /** Copies to someone's Inbox. */
+    @Post('send')
+    @HttpCode(204)
+    async send(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @OwnerId() id: string, @Body(new ZodPipe(filesSend)) body: FilesSend) {
+        await this.files.send(user, { kind, id }, body.ids, body.to);
+    }
+
+    @Post('delete')
+    @HttpCode(204)
+    async remove(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @OwnerId() id: string, @Body(new ZodPipe(filesPicked)) body: FilesPicked) {
+        await this.files.remove(user, { kind, id }, body.ids);
+    }
+
+    // ---- Who in a crew can do what with a drive, a folder or a file
+
+    /** Reads them. A POST because which one it's about takes a body. */
+    @Post('access')
+    @HttpCode(200)
+    access(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @OwnerId() id: string, @Body(new ZodPipe(accessSpot)) body: { on: AccessSpot }) {
+        return this.files.permissions(user, { kind, id }, body.on);
+    }
+
+    @Put('access')
+    @HttpCode(204)
+    async setAccess(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @OwnerId() id: string, @Body(new ZodPipe(fileAccessInput)) body: FileAccessInput) {
+        await this.files.setPermissions(user, { kind, id }, body);
+    }
+
     // ---- Storages: a runner's devices and shards, and a crew's shards. `node` is "agent" for the runner's primary one, or its ID.
 
     @Post('storages')
@@ -73,7 +115,7 @@ export class FilesController {
     /** Hands a shard over, with everything on it. */
     @Post('storages/:node/give')
     @HttpCode(204)
-    async give(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @OwnerId() id: string, @StorageId() node: string, @Body(new ZodPipe(fileSend)) body: FileSend) {
+    async give(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @OwnerId() id: string, @StorageId() node: string, @Body(new ZodPipe(storageGive)) body: StorageGive) {
         await this.files.give(user, { kind, id }, node, body.to);
     }
 
@@ -91,27 +133,5 @@ export class FilesController {
     @Put(':fileId')
     save(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @OwnerId() id: string, @FileId() fileId: string, @Body(new ZodPipe(fileEdit)) body: FileEdit) {
         return this.files.save(user, { kind, id }, fileId, body);
-    }
-
-    @Post(':fileId/move')
-    move(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @OwnerId() id: string, @FileId() fileId: string, @Body(new ZodPipe(fileMove)) body: FileMove) {
-        return this.files.move(user, { kind, id }, fileId, body.place);
-    }
-
-    @Post(':fileId/copy')
-    copy(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @OwnerId() id: string, @FileId() fileId: string, @Body(new ZodPipe(fileCopy)) body: FileCopy) {
-        return this.files.copy(user, { kind, id }, fileId, body.place);
-    }
-
-    @Post(':fileId/send')
-    @HttpCode(204)
-    async send(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @OwnerId() id: string, @FileId() fileId: string, @Body(new ZodPipe(fileSend)) body: FileSend) {
-        await this.files.send(user, { kind, id }, fileId, body.to);
-    }
-
-    @Delete(':fileId')
-    @HttpCode(204)
-    async remove(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @OwnerId() id: string, @FileId() fileId: string) {
-        await this.files.remove(user, { kind, id }, fileId);
     }
 }

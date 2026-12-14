@@ -8,7 +8,7 @@ import { Link, useSearchParams } from 'react-router';
 import { Loading } from '@/components/common';
 import { FileIcon } from '@/components/files/file-body';
 import { type FileDraft, FileForm } from '@/components/files/file-form';
-import { usePlace } from '@/components/files/place-fields';
+import { saveToOf, usePlace } from '@/components/files/place-fields';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
@@ -120,7 +120,7 @@ function SaveForm({ gig, entry: { runner, auto, saved }, whose, onDone }: { gig:
     const patch = (key: string, p: Partial<Row>) => change((now) => now.map((r) => (r.key === key ? { ...r, ...p } : r)));
     const ticked = rows.filter((r) => r.on);
     const save = useAction(
-        () => api<SavedRecords>(`/api/gig-records/gigs/${gig.id}`, 'POST', { runnerId: runner.id, to: saved ? null : { ...where.to!, folder: folder.trim() }, files: ticked.map((r) => r.file) }),
+        () => api<SavedRecords>(`/api/gig-records/gigs/${gig.id}`, 'POST', { runnerId: runner.id, to: saved ? null : { ...saveToOf(where.to)!, folder: folder.trim() }, files: ticked.map((r) => r.file) }),
         (at) => `records saved in ${at.name}'s files.`,
         onDone,
     );
@@ -252,7 +252,7 @@ function AutoForm({ runner, start, onDone }: { runner: RunnerView; start: AutoRe
         setTouched(true);
     };
     const save = useAction(
-        () => api(`/api/gig-records/runners/${runner.id}`, 'PUT', { on, kinds: [...kinds].map(([key, how]) => ({ key, how })), to: where.to } satisfies AutoRecords),
+        () => api(`/api/gig-records/runners/${runner.id}`, 'PUT', { on, kinds: [...kinds].map(([key, how]) => ({ key, how })), to: saveToOf(where.to) } satisfies AutoRecords),
         on ? `${runner.handle}'s records save themselves from now on.` : 'gig records are saved by hand.',
         onDone,
     );

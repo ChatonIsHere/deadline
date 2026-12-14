@@ -103,7 +103,7 @@ describe('gig records', () => {
         await save(a, nix.id, [note('three')], null);
         assert.equal(await prisma.storedFile.count({ where: { folderId: saved.folderId } }), 3);
 
-        await files.remove(a, { kind: 'runners', id: nix.id }, saved.folderId);
+        await files.remove(a, { kind: 'runners', id: nix.id }, [saved.folderId]);
         assert.equal((await records.list(a, gigId))[0].saved, null);
         await assert.rejects(save(a, nix.id, [note()], null), /folder is gone/);
         await save(a, nix.id);

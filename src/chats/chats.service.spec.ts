@@ -329,6 +329,16 @@ describe('ChatsService', () => {
             await assert.rejects(chats.send(a, chat.id, { asRunnerId: ids.a, body: '', imageIds: [], stickerIds: [], ooc: true, transfer: { amount: 5, note: 'x', fromAccountId: null } }), /OOC/);
         });
 
+        it("sends a crew's files only for someone its permissions show them to", async () => {
+            const chat = await chats.create(b, { asRunnerId: ids.b, recipientIds: [ids.c], name: null });
+            const crew = await prisma.crew.create({ data: { name: 'Moxes', slug: 'moxes', ownerId: 'a', ranks: ['Founder', 'Member'], members: { create: [{ runnerId: ids.a, rank: 'Founder' }, { runnerId: ids.b, rank: 'Member' }] } } });
+            const plan = await prisma.storedFile.create({ data: { crewId: crew.id, nodeId: 'shard', byUserId: 'a', byName: 'a', type: 'memo', name: 'plan' } });
+            const send = (link: boolean) => chats.send(b, chat.id, { asRunnerId: ids.b, body: '', imageIds: [], stickerIds: [], files: [{ id: plan.id, link }] });
+            assert.equal((await send(false)).files.length, 1);
+            await prisma.storedFile.update({ where: { id: plan.id }, data: { access: [{ to: 'role:Medtech', can: ['see'] }] } });
+            for (const link of [false, true]) await assert.rejects(send(link), /isn't there any more/);
+        });
+
         it('sends files: a copy into their Inbox, or a link to where it is', async () => {
             const chat = await chats.create(a, { asRunnerId: ids.a, recipientIds: [ids.b, ids.c], name: 'Job' });
             const owner = { byUserId: 'a', byName: 'a', runnerId: ids.a, nodeId: 'agent' };

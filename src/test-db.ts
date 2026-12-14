@@ -42,6 +42,7 @@ const TABLES = [
     'chat_message_files',
     'stored_files',
     'file_storages',
+    'file_drive_access',
     'inventory_rooms',
     'inventory_containers',
     'crew_items',

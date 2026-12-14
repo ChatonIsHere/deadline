@@ -245,7 +245,7 @@ export const MAIN_NODE = 'agent';
 export const INBOX_NODE = 'inbox';
 export const isInbox = (d: { netId: string | null; nodeId: string } | null) => !!d && d.netId === null && d.nodeId === INBOX_NODE;
 
-const driveInput = z.object({ netId: uuid.nullable(), nodeId: z.string().min(1).max(40) });
+export const driveInput = z.object({ netId: uuid.nullable(), nodeId: z.string().min(1).max(40) });
 /** Where something goes: a folder, or the top of a drive (no netId: a storage, by MAIN_NODE or its ID). */
 const placeInput = z.union([z.object({ folderId: uuid }), driveInput]);
 export type FilePlace = z.infer<typeof placeInput>;
@@ -266,14 +266,23 @@ export type FileInput = z.infer<typeof fileInput>;
 /** Renames a folder, or saves a file. `updatedAt`: the version you started from, so two people can't overwrite each other. */
 export const fileEdit = z.object({ name, fields: fields.default({}), imageId: uuid.nullable().default(null), updatedAt: z.number().int() });
 export type FileEdit = z.infer<typeof fileEdit>;
-export const fileMove = z.object({ place: placeInput });
-export type FileMove = z.infer<typeof fileMove>;
-/** Copies a file, or a folder with everything in it, to somewhere among the same files. */
-export const fileCopy = z.object({ place: placeInput });
-export type FileCopy = z.infer<typeof fileCopy>;
-/** Sends a copy of a file, or a folder with everything in it. */
-export const fileSend = z.object({ to: ownerInput });
-export type FileSend = z.infer<typeof fileSend>;
+/** Files and folders picked together: a folder is everything in it */
+const picked = z
+    .array(uuid)
+    .min(1)
+    .max(MAX_FILES)
+    .transform((ids) => [...new Set(ids)]);
+export const filesPicked = z.object({ ids: picked });
+export type FilesPicked = z.infer<typeof filesPicked>;
+/** Moves or copies them somewhere: among the same files, or (with `to`) someone else's the one asking can add to. */
+export const filesPlace = z.object({ ids: picked, place: placeInput, to: ownerInput.nullable().default(null) });
+export type FilesPlace = z.infer<typeof filesPlace>;
+/** Sends copies to someone's Inbox. */
+export const filesSend = z.object({ ids: picked, to: ownerInput });
+export type FilesSend = z.infer<typeof filesSend>;
+/** Hands a shard over. */
+export const storageGive = z.object({ to: ownerInput });
+export type StorageGive = z.infer<typeof storageGive>;
 /** A new storage, or a new name and kind for one. */
 export const storageInput = z.object({ kind: z.enum(STORAGE_KEYS as [StorageKind, ...StorageKind[]]), name });
 export type StorageInput = z.infer<typeof storageInput>;
@@ -313,6 +322,12 @@ export interface FileDrive {
     storage: StorageView | null;
     /** The primary storage: the Inbox is a folder at the top of it */
     primary: boolean;
+    /** Whether the one asking can add to it. Nothing is added to an Inbox: there it's whether they can put away what's in it */
+    canAdd: boolean;
+    /** Whether they can say who else can do what with it. Crews' only */
+    canShare: boolean;
+    /** Has permissions of its own, not the usual ones */
+    ruled: boolean;
 }
 
 /** A folder or a file as it's listed, without what's in it. */
@@ -330,8 +345,14 @@ export interface FileRow {
     updatedAt: number;
     /** Whether the one asking can change or delete it */
     canEdit: boolean;
-    /** Whether they can move it: anyone in the crew can put away what's in the Inbox or unsorted */
+    /** Whether they can move it: anyone who can add to the Inbox can put away what's in it, or unsorted */
     canMove: boolean;
+    /** A folder they can add to */
+    canAdd: boolean;
+    /** Whether they can say who else can do what with it. Crews' only */
+    canShare: boolean;
+    /** Has permissions of its own, instead of going by what it's in */
+    ruled: boolean;
 }
 
 export interface FileList {

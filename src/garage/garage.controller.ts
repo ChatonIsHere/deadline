@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, ParseEnumPipe, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
-import { type FileOwner, fileSend, type FileSend } from '../shared/files';
+import { type FileOwner, storageGive, type StorageGive } from '../shared/files';
 import { type Me, vehicleInput, type VehicleInput } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { GarageService } from './garage.service';
@@ -38,7 +38,7 @@ export class GarageController {
 
     /** To a crew its runner is in, or to one of the crew's runners. */
     @Post(':vehicleId/give')
-    give(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @OwnerId() id: string, @VehicleId() vehicleId: string, @Body(new ZodPipe(fileSend)) body: FileSend) {
+    give(@CurrentUser() user: Me, @OwnerKind() kind: Kind, @OwnerId() id: string, @VehicleId() vehicleId: string, @Body(new ZodPipe(storageGive)) body: StorageGive) {
         return this.garage.give(user, { kind, id }, vehicleId, body.to);
     }
 }

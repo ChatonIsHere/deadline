@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type { Db, Tx } from '../prisma/prisma.service';
 import { type AccessRule, crewRights, readRules } from '../shared/access';
 import type { FileOwner } from '../shared/files';
@@ -25,11 +25,25 @@ export async function carryContainers(tx: Tx, user: Me, vehicleId: string, to: F
     await tx.inventoryItem.updateMany({ where: { containerId: { in: going } }, data: ownedBy(to) });
 }
 
-/** Changes who can do what with everything a crew keeps: its ranks changed, or a runner left. */
+/** Changes who can do what with everything a crew keeps, its files too: its ranks changed, or a runner left. */
 export async function rewriteAccess(db: Db, crewId: string, change: (rules: AccessRule[]) => AccessRule[]): Promise<void> {
-    for (const { id, access } of await db.inventoryContainer.findMany({ where: { crewId }, select: { id: true, access: true } })) {
+    /** The rules after the change, or null when it doesn't touch them */
+    const changed = (access: Prisma.JsonValue) => {
         const rules = readRules(access);
         const next = change(rules);
-        if (JSON.stringify(next) !== JSON.stringify(rules)) await db.inventoryContainer.updateMany({ where: { id, crewId }, data: { access: rulesJson(next) } });
+        return JSON.stringify(next) === JSON.stringify(rules) ? null : rulesJson(next);
+    };
+    for (const { id, access: had } of await db.inventoryContainer.findMany({ where: { crewId }, select: { id: true, access: true } })) {
+        const access = changed(had);
+        if (access) await db.inventoryContainer.updateMany({ where: { id, crewId }, data: { access } });
+    }
+    for (const { drive, access: had } of await db.fileDriveAccess.findMany({ where: { crewId } })) {
+        const access = changed(had);
+        if (access) await db.fileDriveAccess.updateMany({ where: { crewId, drive }, data: { access } });
+    }
+    for (const { id, updatedAt, access: had } of await db.storedFile.findMany({ where: { crewId, access: { not: Prisma.AnyNull } }, select: { id: true, updatedAt: true, access: true } })) {
+        const access = changed(had);
+        // The file itself hasn't changed
+        if (access) await db.storedFile.updateMany({ where: { id, crewId }, data: { access, updatedAt } });
     }
 }

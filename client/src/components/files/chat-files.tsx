@@ -5,15 +5,16 @@ import { Link } from 'react-router';
 import { Loading, Say } from '@/components/common';
 import { FileContents, FileIcon } from '@/components/files/file-body';
 import { type FileDraft, FileForm } from '@/components/files/file-form';
-import { ownerOption } from '@/components/files/place-fields';
+import { usePlace } from '@/components/files/place-fields';
+import { FileTree } from '@/components/files/tree';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Input, Label } from '@/components/ui/input';
-import { optionClass, Select } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import { optionClass } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { MIN_SEARCH } from '@/components/ui/tag-input';
 import { api, artThumbUrl, useAction } from '@/lib/api';
-import { driveHint, driveSpot, filesUrl, placeOptions, spotOf, spotsOf, useChatFile, useFile, useFileOwners, useFiles } from '@/lib/files';
+import { filesUrl, spotOf, spotPath, spotsOf, useAllFileLists, useChatFile, useFile, useFileOwners } from '@/lib/files';
 import { cn, searchable } from '@/lib/utils';
 
 /** A file picked to go with the next message. */
@@ -107,36 +108,14 @@ function SaveDialog({ open, onClose, file }: { open: boolean; onClose: () => voi
 
 function SaveForm({ file, onDone }: { file: ChatFile; onDone: () => void }) {
     const owners = useFileOwners();
-    const [picked, setPicked] = useState('');
-    const owner = owners.find((o) => ownerOption(o).value === picked) ?? owners[0];
-    const { data: list } = useFiles(owner ?? null);
-    const places = list ? placeOptions(list) : [];
-    const [at, setAt] = useState('');
-    const place = places.find((p) => p.value === at);
-    const save = useAction(() => api(`${filesUrl(owner)}/keep`, 'POST', { chatFileId: file.id, place: place?.place ?? null }), () => `saved in ${owner.name}'s files.`, onDone);
-    if (!owner) return <p className="text-sm text-muted-foreground">you need a runner to keep files.</p>;
+    const { to, fields } = usePlace('save', owners, null, true);
+    const save = useAction(() => api(`${filesUrl(to!.owner)}/keep`, 'POST', { chatFileId: file.id, place: to!.place }), () => `saved in ${to!.owner.name}'s files.`, onDone);
+    if (!owners.length) return <p className="text-sm text-muted-foreground">you need a runner to keep files.</p>;
     return (
         <div className="mt-4 space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                    <Label htmlFor="save-owner">Whose files</Label>
-                    <Select
-                        id="save-owner"
-                        value={ownerOption(owner).value}
-                        onChange={(v) => {
-                            setPicked(v);
-                            setAt('');
-                        }}
-                        options={owners.map(ownerOption)}
-                    />
-                </div>
-                <div>
-                    <Label htmlFor="save-at">Where</Label>
-                    <Select id="save-at" value={at} onChange={setAt} options={[{ value: '', label: 'Inbox' }, ...places]} />
-                </div>
-            </div>
+            {fields}
             <div className="flex justify-end">
-                <Button disabled={save.isPending} onClick={() => save.mutate()}>
+                <Button disabled={!to || save.isPending} onClick={() => save.mutate()}>
                     Save
                 </Button>
             </div>
@@ -191,64 +170,35 @@ function PickerBody({ npc, onCancel, ...props }: { asRunnerId: string; npc: bool
     );
 }
 
-/** Looks through the character's files and their crews' for one to send. */
+/** Looks through the character's files and their crews' for one to send: in the tree, or by name in all of them. */
 function KeptFiles({ asRunnerId, taken, link, onPick }: { asRunnerId: string; taken: PickedFile[]; link: boolean; onPick: (file: PickedFile) => void }) {
     const owners = useFileOwners([asRunnerId]);
-    const [from, setFrom] = useState('');
-    const owner = owners.find((o) => ownerOption(o).value === from) ?? owners[0];
-    const { data: list } = useFiles(owner ?? null);
-    const [at, setAt] = useState('');
     const [typed, setTyped] = useState('');
-
-    const spots = list ? spotsOf(list) : new Map<string, never>();
-    const spot = spots.get(at);
     const q = searchable(typed);
     const searching = q.length >= MIN_SEARCH;
-    const files = (list?.files ?? []).filter((f) => !taken.some((t) => t.id === f.id));
-    // Searching looks everywhere; otherwise what's in the open folder, or the drives that have something
-    const shown = searching ? files.filter((f) => f.type !== 'folder' && searchable(fileName(f)).includes(q)).slice(0, 50) : spot ? files.filter((f) => spotOf(f) === spot.key) : [];
-    const drives = !searching && !spot ? [...spots.values()].filter((s) => !s.above.length && files.some((f) => spots.get(spotOf(f))?.top === s.key)) : [];
-    const hints = new Map((list?.drives ?? []).map((d) => [driveSpot(d), driveHint(d)]));
-    const up = spot?.above.at(-1);
-    const choose = (f: FileRow) => (f.type === 'folder' ? setAt(f.id) : onPick({ id: f.id, name: f.name, type: f.type, link }));
-    const row = cn(optionClass, 'w-full gap-3 px-2 text-left text-sm hover:bg-muted focus-visible:bg-muted');
+    const lists = useAllFileLists(owners, searching);
+    const hide = (f: FileRow) => taken.some((t) => t.id === f.id);
+    const choose = (f: FileRow) => f.type !== 'folder' && onPick({ id: f.id, name: f.name, type: f.type, link });
+    const found = searching ? lists.flatMap(({ owner, list }) => {
+        const spots = spotsOf(list);
+        return list.files.filter((f) => f.type !== 'folder' && !hide(f) && searchable(fileName(f)).includes(q)).map((f) => ({ f, where: `${owner.name}: ${spotPath(spots.get(spotOf(f))!)}` }));
+    }) : [];
 
     return (
         <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-                <Select
-                    aria-label="Whose files"
-                    value={owner ? ownerOption(owner).value : ''}
-                    onChange={(v) => {
-                        setFrom(v);
-                        setAt('');
-                    }}
-                    options={owners.map(ownerOption)}
-                />
-                <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search" aria-label="Search files" />
-            </div>
-            <div className="h-72 overflow-y-auto">
-                {spot && !searching && (
-                    <button type="button" className={cn(row, 'text-muted-foreground')} onClick={() => setAt(up?.key ?? '')}>
-                        <span className="w-4 text-center">..</span>
-                        <span className="min-w-0 truncate">{[...spot.above.map((a) => a.name), spot.name].join(' / ')}</span>
-                    </button>
-                )}
-                {drives.map((s) => (
-                    <button key={s.key} type="button" className={row} onClick={() => setAt(s.key)}>
-                        <FileIcon type="folder" />
-                        <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                        <span className="text-xs text-muted-foreground">{hints.get(s.key)}</span>
-                    </button>
-                ))}
-                {shown.map((f) => (
-                    <button key={f.id} type="button" className={row} onClick={() => choose(f)}>
+            <Input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search" aria-label="Search files" />
+            <div data-tree-box className="h-72 overflow-y-auto">
+                {!searching && <FileTree label="Files" owners={owners} at={null} home={owners[0]} can={() => false} onPick={() => undefined} files={{ onPick: choose, hide }} />}
+                {found.slice(0, 50).map(({ f, where }) => (
+                    <button key={f.id} type="button" className={cn(optionClass, 'w-full gap-3 px-2 text-left text-sm hover:bg-muted focus-visible:bg-muted')} onClick={() => choose(f)}>
                         <FileIcon type={f.type} />
-                        <span className="min-w-0 flex-1 truncate">{fileName(f)}</span>
-                        <span className="text-xs text-muted-foreground">{f.type === 'folder' ? '' : fileType(f.type).label}</span>
+                        <span className="min-w-0 flex-1">
+                            <span className="block truncate">{fileName(f)}</span>
+                            <span className="block truncate text-xs text-muted-foreground">{where}</span>
+                        </span>
                     </button>
                 ))}
-                {list && !shown.length && !drives.length && <p className="px-2 py-1.5 text-sm text-muted-foreground">{searching ? 'nothing by that name.' : 'no files here yet.'}</p>}
+                {searching && !found.length && <p className="px-2 py-1.5 text-sm text-muted-foreground">nothing by that name.</p>}
             </div>
         </div>
     );

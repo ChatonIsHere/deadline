@@ -5,6 +5,7 @@ import { BankService, eb } from '../bank/bank.service';
 import { MembersService } from '../discord/members.service';
 import { LibraryService } from '../library/library.service';
 import { LiveService } from '../live/live.service';
+import { fileRights, type FileRights, filesCrew } from '../files/rights';
 import { type Db, PrismaService } from '../prisma/prisma.service';
 import { PushService } from '../push/push.service';
 import { SettingsService } from '../settings/settings.service';
@@ -643,7 +644,13 @@ export class ChatsService {
         const rows = await this.prisma.storedFile.findMany({
             where: { id: { in: ids }, type: { not: 'folder' }, ...(!user.isAdmin && { OR: [{ runner: mine }, { crew: { members: { some: { runner: mine } } } }] }) },
         });
-        if (rows.length !== ids.length) throw new BadRequestException("One of those files isn't there any more. Pick it again.");
+        // In a crew, only what its permissions let them see
+        const crews = new Map<string, FileRights>();
+        for (const crewId of new Set(rows.flatMap((r) => r.crewId ?? []))) {
+            const crew = await filesCrew(this.prisma, crewId);
+            if (crew) crews.set(crewId, await fileRights(this.prisma, user, crew));
+        }
+        if (rows.length !== ids.length || !rows.every((r) => !r.crewId || crews.get(r.crewId)?.file(r.id).see)) throw new BadRequestException("One of those files isn't there any more. Pick it again.");
         const files: SentFile[] = [];
         for (const p of picked) {
             if ('id' in p) {

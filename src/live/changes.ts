@@ -291,6 +291,7 @@ const RULES: Record<string, Rule> = {
         topics: ['crews', 'runners', 'files'],
         pin: filed,
     },
+    FileDriveAccess: { topics: ['crews'], pin: crewOnly },
     Image: { topics: ['library'] },
     Region: { topics: ['library'] },
     CompendiumEntry: { topics: ['compendium'] },

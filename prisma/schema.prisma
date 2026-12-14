@@ -199,6 +199,7 @@ model Crew {
   nets           NetArchitecture[]
   files          StoredFile[]
   fileStorages   FileStorage[]
+  fileDriveAccess FileDriveAccess[]
   rentPayments   CrewRentPayment[]
   fundEntries    CrewFundEntry[]
   accounts       CrewAccount[]
@@ -804,6 +805,8 @@ model StoredFile {
   byName    String   @map("by_name")
   /// The character or crew that sent it, by the name they had
   fromName  String?  @map("from_name")
+  /// Who in the crew can do what with it (shared/file-access.ts). Null: whoever can with what it's in. Never set on a runner's
+  access    Json?
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -823,6 +826,19 @@ model StoredFile {
   @@index([folderId])
   @@index([imageId])
   @@map("stored_files")
+}
+
+/// Who can do what with one of a crew's drives, where that's not the usual (shared/file-access.ts).
+model FileDriveAccess {
+  crewId String @map("crew_id") @db.Uuid
+  /// driveKey: the architecture's ID (none for storages and the Inbox) and the node's
+  drive  String
+  access Json
+
+  crew Crew @relation(fields: [crewId], references: [id], onDelete: Cascade)
+
+  @@id([crewId, drive])
+  @@map("file_drive_access")
 }
 
 /**

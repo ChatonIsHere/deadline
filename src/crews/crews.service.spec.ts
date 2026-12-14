@@ -308,6 +308,21 @@ describe('CrewsService', () => {
         await assert.rejects(crews.create(c, { name: 'New', tagline: '', runnerId: ids.c }), /can't be used/);
     });
 
+    it("keeps who can see the crew's files right as its ranks change and runners leave", async () => {
+        const crew = await make();
+        await crews.addMember(admin, crew.id, ids.b);
+        const access = [{ to: 'rank:Member', can: ['see'] }, { to: `runner:${ids.b}`, can: ['see', 'store'] }];
+        await prisma.fileDriveAccess.create({ data: { crewId: crew.id, drive: ':inbox', access } });
+        const file = await prisma.storedFile.create({ data: { crewId: crew.id, nodeId: 'inbox', type: 'memo', name: 'plan', byUserId: 'a', byName: 'a', access } });
+        const open = await prisma.storedFile.create({ data: { crewId: crew.id, nodeId: 'inbox', type: 'memo', name: 'open', byUserId: 'a', byName: 'a' } });
+        await crews.update(a, crew.id, { name: 'Moxes', tagline: '', imageId: null, ranks: [{ name: 'Founder', was: 'Founder' }, { name: 'Kid', was: 'Member' }] });
+        await crews.removeMember(a, crew.id, ids.b);
+        const now = await prisma.storedFile.findUniqueOrThrow({ where: { id: file.id } });
+        for (const rules of [now.access, (await prisma.fileDriveAccess.findFirstOrThrow()).access]) assert.deepEqual(rules, [{ to: 'rank:Kid', can: ['see'] }]);
+        assert.deepEqual(now.updatedAt, file.updatedAt);
+        assert.equal((await prisma.storedFile.findUniqueOrThrow({ where: { id: open.id } })).access, null);
+    });
+
     it('moves the link when a crew is renamed', async () => {
         const crew = await make();
         const renamed = await crews.update(a, crew.id, { name: 'The Moxes', tagline: '', imageId: null, ranks: crew.ranks.map((name) => ({ name, was: name })) });
