@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { api, useAction } from '@/lib/api';
+import { api, useAction, useUser } from '@/lib/api';
 import { useFileOwners } from '@/lib/files';
 import { useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
@@ -27,6 +27,7 @@ export const useAutoRecords = (runnerId: string) => useQuery({ queryKey: ['runne
 
 /** On a finished gig: saves records of it for the runners you had on it (admins: anyone's), or opens the ones there are. `?records=<runner>` opens the window, from the payout DM. */
 export function RecordsButtons({ gig }: { gig: GigView }) {
+    const me = useUser();
     const { data: entries } = useGigRecords(gig.id);
     const [params, setParams] = useSearchParams();
     const [opened, setOpened] = useState(false);
@@ -37,8 +38,10 @@ export function RecordsButtons({ gig }: { gig: GigView }) {
         setOpened(false);
         if (asked) setParams((p) => (p.delete('records'), p), { replace: true, preventScrollReset: true });
     };
-    // With more than one runner, whose they are is picked in the window
-    const saved = entries.length === 1 ? entries[0].saved : null;
+    // Their own runner's, when they had one on it (admins see everyone's). With more than one, whose they are is picked in the window
+    const mine = entries.filter((e) => e.runner.ownerId === me.id);
+    const main = mine.length === 1 ? mine[0] : entries.length === 1 ? entries[0] : null;
+    const saved = main?.saved ?? null;
     return (
         <>
             <Button size="sm" variant={saved ? 'outline' : 'default'} onClick={() => setOpened(true)}>
@@ -47,7 +50,7 @@ export function RecordsButtons({ gig }: { gig: GigView }) {
             {saved && <OpenRecords saved={saved} />}
             <Dialog open={open} onOpenChange={(o) => !o && close()}>
                 <DialogContent className="max-w-2xl" aria-describedby={undefined}>
-                    {open && <RecordsWindow gig={gig} entries={entries} start={asked} onDone={close} />}
+                    {open && <RecordsWindow gig={gig} entries={entries} start={(entries.find((e) => e.runner.id === asked) ?? mine[0] ?? entries[0]).runner.id} onDone={close} />}
                 </DialogContent>
             </Dialog>
         </>
@@ -62,8 +65,9 @@ function OpenRecords({ saved }: { saved: SavedRecords }) {
     );
 }
 
-function RecordsWindow({ gig, entries, start, onDone }: { gig: GigView; entries: GigRecordsView[]; start: string | null; onDone: () => void }) {
-    const [runnerId, setRunnerId] = useState(entries.some((e) => e.runner.id === start) ? start! : entries[0].runner.id);
+/** `start`: whose they are to begin with: the one the payout DM was for, or the one saving's own runner */
+function RecordsWindow({ gig, entries, start, onDone }: { gig: GigView; entries: GigRecordsView[]; start: string; onDone: () => void }) {
+    const [runnerId, setRunnerId] = useState(start);
     const entry = entries.find((e) => e.runner.id === runnerId) ?? entries[0];
     return (
         <SaveForm
