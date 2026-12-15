@@ -165,8 +165,8 @@ const TABS: { key: string; label: string; short: string; icon: LucideIcon }[] = 
     { key: 'runner', label: 'Runner', short: 'RNR', icon: User },
     { key: 'inventory', label: 'Inventory', short: 'INV', icon: Package },
     { key: 'gigs', label: 'Gigs', short: 'GIG', icon: Briefcase },
-    { key: 'books', label: 'Compendium and quick reference', short: 'REF', icon: BookOpen },
     { key: 'messages', label: 'Messages', short: 'MSG', icon: MessageSquare },
+    { key: 'books', label: 'Compendium and quick reference', short: 'REF', icon: BookOpen },
     { key: 'settings', label: 'Settings', short: 'SET', icon: Settings },
 ];
 
@@ -223,10 +223,7 @@ function Board() {
                 ) : (
                     <>
                         {active.length > 1 ? <RunnerWheel runners={active} current={runner!.id} onPick={pick} unread={unreadBy} /> : runner && <RunnerAvatar runner={runner} large className="mx-auto size-20 text-2xl" />}
-                        <div className="mt-2 min-w-0 space-y-1 text-center">
-                            <p className="truncate font-display text-lg text-primary uppercase">{runner?.handle ?? 'Deadline'}</p>
-                            {runner && <Roles runner={runner} className="justify-center" />}
-                        </div>
+                        <p className="mt-2 truncate text-center font-display text-lg text-primary uppercase">{runner?.handle ?? 'Deadline'}</p>
                     </>
                 )}
             </header>
@@ -296,7 +293,11 @@ function RunnerTab({ runner, gig }: { runner: RunnerCard; gig: GigView | undefin
                     <GigCard gig={gig} />
                 </section>
             )}
-            <Card>
+            <Card className="space-y-3">
+                <div className="space-y-1">
+                    <Roles runner={runner} />
+                    {runner.tagline && <p className="text-muted-foreground italic">{runner.tagline}</p>}
+                </div>
                 <dl className="grid grid-cols-2 gap-3">
                     <Fact label="Humanity" value={humanity} />
                     <Fact label="IP" value={ip != null ? ip.toLocaleString('en-GB') : 'not set'} />
