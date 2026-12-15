@@ -2,25 +2,25 @@ import { LIFESTYLES, livingFor } from '@shared/downtime';
 import type { FileOwner } from '@shared/files';
 import type { InventoryView } from '@shared/inventory';
 import { itemText } from '@shared/panel';
-import { type GigView, isLive, type RunnerCard, type RunnerView } from '@shared/schemas';
+import { type GigView, isLive, type RunnerCard } from '@shared/schemas';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, BookOpen, Briefcase, Copy, ExternalLink, type LucideIcon, MessageSquare, MessageSquarePlus, Package, User } from 'lucide-react';
+import { ArrowLeft, BookOpen, Briefcase, Copy, ExternalLink, LogOut, type LucideIcon, MessageSquare, MessageSquarePlus, Package, Settings, User } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { ChatIcon, NewChatDialog, UnreadBadge, useUnreadCount } from '@/components/chat';
 import { Eb, Loading, Say } from '@/components/common';
 import { GigCard } from '@/components/gig-card';
 import { inventoryKey, inventoryUrl } from '@/components/inventory-items';
-import { RunnerAvatar } from '@/components/runner';
+import { Roles, RunnerAvatar } from '@/components/runner';
 import { RunnerWheel } from '@/components/runner-wheel';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
-import { MoreMenu } from '@/components/ui/menu';
 import { Select } from '@/components/ui/select';
-import { api, ApiError, queries, useChat, useChats, useGig, useGigs, useMe, useMyRunners, useRunner, useRunnerBank, useUser } from '@/lib/api';
+import { api, ApiError, queries, useChat, useChats, useGigs, useMe, useMyRunners, useRunner, useRunnerBank, useUser } from '@/lib/api';
 import { itemKey } from '@/lib/items';
 import { useLiveUpdates } from '@/lib/live';
+import { useMinute } from '@/lib/ooc';
 import { popOut } from '@/lib/panel';
 import { cn } from '@/lib/utils';
 import { ChatRow } from '@/pages/messages';
@@ -189,22 +189,36 @@ const TABS: { key: string; label: string; short: string; icon: LucideIcon }[] = 
     { key: 'gigs', label: 'Gigs', short: 'GIG', icon: Briefcase },
     { key: 'books', label: 'Compendium and quick reference', short: 'REF', icon: BookOpen },
     { key: 'messages', label: 'Messages', short: 'MSG', icon: MessageSquare },
+    { key: 'settings', label: 'Settings', short: 'SET', icon: Settings },
 ];
 
-/** "Solo 6, Tech 2" */
-const rolesText = (r: RunnerCard) => r.roles.map((role) => (r.ranks[role] ? `${role} ${r.ranks[role]}` : role)).join(', ');
+/**
+ * The gig a runner's on right now: one they have a place on that's started and isn't finished.
+ * The latest to start, if there's more than one.
+ */
+function currentGig(gigs: GigView[] | undefined, runnerId: string, now: number): GigView | undefined {
+    return (gigs ?? [])
+        .filter((g) => isLive(g.status) && g.sessionAt != null && g.sessionAt <= now && g.slots.some((s) => s.runner?.id === runnerId))
+        .sort((a, b) => b.sessionAt! - a.sessionAt!)[0];
+}
 
 /** Signed in: their runners on a wheel at the top, the tab's page, and the tabs along the bottom */
 function Board() {
     const { data: runners } = useMyRunners();
+    const gigs = useGigs();
     const { data: chats } = useChats();
     const unread = useUnreadCount();
-    const [runnerId, setRunnerId] = useState<string | null>(() => localStorage.getItem('deadline-panel-runner'));
+    const now = useMinute();
+    // Picked here since it opened; until then, whoever's on a gig now, or whoever was picked last time
+    const [runnerId, setRunnerId] = useState<string | null>(null);
     const [saved, setTab] = useState(() => localStorage.getItem('deadline-panel-tab') ?? 'runner');
     const tab = TABS.some((t) => t.key === saved) ? saved : 'runner';
     const queryClient = useQueryClient();
     const active = useMemo(() => (runners ?? []).filter((r) => r.status === 'active'), [runners]);
-    const runner = active.find((r) => r.id === runnerId) ?? active[0] ?? null;
+    const onGig = active.find((r) => currentGig(gigs.data, r.id, now));
+    const lastTime = localStorage.getItem('deadline-panel-runner');
+    const runner = active.find((r) => r.id === runnerId) ?? onGig ?? active.find((r) => r.id === lastTime) ?? active[0] ?? null;
+    const ready = !!runners && !gigs.isPending;
     // Each runner's unread messages, for their place on the wheel
     const unreadBy = useMemo(() => {
         const by: Record<string, number> = {};
@@ -221,32 +235,27 @@ function Board() {
     };
     const logOut = () => void api('/api/panel/logout', 'POST').then(() => queryClient.resetQueries());
     const shown = TABS.find((t) => t.key === tab)!;
+    const gig = runner ? currentGig(gigs.data, runner.id, now) : undefined;
 
     return (
         <div className="flex h-dvh flex-col">
             <header className="shrink-0 border-b-2 border-primary/40 px-3 pt-3 pb-2">
-                {!runners ? (
+                {!ready ? (
                     <Loading>finding your runners...</Loading>
                 ) : (
                     <>
                         {active.length > 1 ? <RunnerWheel runners={active} current={runner!.id} onPick={pick} unread={unreadBy} /> : runner && <RunnerAvatar runner={runner} large className="mx-auto size-20 text-2xl" />}
-                        <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
-                            <Button asChild size="icon" variant="ghost" title="Open on Deadline" aria-label={runner ? `Open ${runner.handle} on Deadline` : 'Open Deadline'}>
-                                <a href={runner ? `/runners/${runner.slug}` : '/gigs'}>
-                                    <ExternalLink />
-                                </a>
-                            </Button>
-                            <div className="min-w-0 text-center">
-                                <p className="truncate font-display text-lg text-primary uppercase">{runner?.handle ?? 'Deadline'}</p>
-                                {runner && <p className="truncate text-muted-foreground">{rolesText(runner)}</p>}
-                            </div>
-                            <MoreMenu size="icon" label="More for the sidebar" items={[{ key: 'out', label: 'Disconnect', hint: 'log the sidebar out. Deadline stays logged in', onSelect: logOut }]} />
+                        <div className="mt-2 min-w-0 space-y-1 text-center">
+                            <p className="truncate font-display text-lg text-primary uppercase">{runner?.handle ?? 'Deadline'}</p>
+                            {runner && <Roles runner={runner} className="justify-center" />}
                         </div>
                     </>
                 )}
             </header>
             <main id="panel-page" role="tabpanel" aria-label={shown.label} className="min-h-0 flex-1 overflow-y-auto p-3">
-                {!runners ? null : tab === 'books' ? (
+                {!ready ? null : tab === 'settings' ? (
+                    <SettingsTab runner={runner} onDisconnect={logOut} />
+                ) : tab === 'books' ? (
                     <Suspense fallback={<Loading>opening the books...</Loading>}>
                         <PanelBooks />
                     </Suspense>
@@ -259,7 +268,7 @@ function Board() {
                 ) : tab === 'messages' ? (
                     <MessagesTab key={runner.id} runner={runner} />
                 ) : (
-                    <RunnerTab runner={runner} />
+                    <RunnerTab runner={runner} gig={gig} />
                 )}
             </main>
             <nav role="tablist" aria-label="Sidebar" className="flex shrink-0 border-t-2 border-primary/40 bg-background pb-[env(safe-area-inset-bottom)]">
@@ -290,16 +299,10 @@ function Board() {
     );
 }
 
-/** The gig to show as theirs now: the next of theirs that's on */
-function currentGig(gigs: RunnerView['gigs']) {
-    return gigs.filter((g) => isLive(g.status)).sort((a, b) => (a.sessionAt ?? Infinity) - (b.sessionAt ?? Infinity))[0];
-}
-
-function RunnerTab({ runner }: { runner: RunnerCard }) {
+/** `gig`: the one they're on right now, if they are */
+function RunnerTab({ runner, gig }: { runner: RunnerCard; gig: GigView | undefined }) {
     const { data: profile } = useRunner(runner.slug);
     const { data: bank } = useRunnerBank(runner.id);
-    const now = profile && currentGig(profile.gigs);
-    const { data: gig } = useGig(now?.ref);
     if (!profile) return <Loading>reading {runner.handle}...</Loading>;
     const humanity = profile.humanity?.current != null ? `${profile.humanity.current}/${profile.humanity.max ?? '?'}` : 'not set';
     const ip = profile.ip?.current;
@@ -309,7 +312,12 @@ function RunnerTab({ runner }: { runner: RunnerCard }) {
     const lifestyle = d && LIFESTYLES.find((l) => l.key === d.lifestyle);
     return (
         <div className="space-y-3">
-            {runner.tagline && <p className="text-center text-muted-foreground italic">{runner.tagline}</p>}
+            {gig && (
+                <section className="space-y-2" aria-label="Current gig">
+                    <p className={overlineClass}>Current gig</p>
+                    <GigCard gig={gig} />
+                </section>
+            )}
             <Card>
                 <dl className="grid grid-cols-2 gap-3">
                     <Fact label="Humanity" value={humanity} />
@@ -318,10 +326,6 @@ function RunnerTab({ runner }: { runner: RunnerCard }) {
                     {bank && <Fact label="Bank" value={<Eb amount={accounts.reduce((n, a) => n + a.balance, 0)} />} />}
                 </dl>
             </Card>
-            <section className="space-y-2" aria-label="Current gig">
-                <p className={overlineClass}>Current gig</p>
-                {!now ? <Say>no gig on. find one under Gigs.</Say> : gig ? <GigCard gig={gig} /> : <Loading>reading the brief...</Loading>}
-            </section>
             {d && (
                 <Card className="space-y-2">
                     <CardTitle>Living</CardTitle>
@@ -371,6 +375,36 @@ function RunnerTab({ runner }: { runner: RunnerCard }) {
                 </Card>
             )}
         </div>
+    );
+}
+
+/** Opening Deadline itself, and disconnecting */
+function SettingsTab({ runner, onDisconnect }: { runner: RunnerCard | null; onDisconnect: () => void }) {
+    const me = useUser();
+    return (
+        <Card className="space-y-4">
+            <CardTitle help="the sidebar has a sign-in of its own. disconnecting logs it out; Deadline stays logged in.">Sidebar</CardTitle>
+            <p>
+                Connected as <span className="text-primary">{me.name}</span>.
+            </p>
+            <div className="flex flex-col gap-2">
+                {runner && (
+                    <Button asChild variant="outline" className="w-full">
+                        <a href={`/runners/${runner.slug}`}>
+                            <ExternalLink /> <span className="truncate">Open {runner.handle} on Deadline</span>
+                        </a>
+                    </Button>
+                )}
+                <Button asChild variant="outline" className="w-full">
+                    <a href="/gigs">
+                        <ExternalLink /> Open Deadline
+                    </a>
+                </Button>
+                <Button variant="danger" className="w-full" onClick={onDisconnect}>
+                    <LogOut /> Disconnect
+                </Button>
+            </div>
+        </Card>
     );
 }
 
