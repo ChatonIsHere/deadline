@@ -35,6 +35,7 @@ export function Select({
     placeholder,
     disabled,
     className,
+    onClosed,
     'aria-label': ariaLabel,
 }: {
     id?: string;
@@ -45,6 +46,8 @@ export function Select({
     placeholder?: string;
     disabled?: boolean;
     className?: string;
+    /** When the list closes: true to keep focus from going back to the box, for somewhere else to have it */
+    onClosed?: () => boolean;
 }) {
     const hasEmpty = options.some((o) => o.value === '');
     const detailed = options.some((o) => o.detail);
@@ -59,7 +62,7 @@ export function Select({
                 </S.Icon>
             </S.Trigger>
             <S.Portal>
-                <S.Content position="popper" sideOffset={4} collisionPadding={8} className={cn('z-50', detailed ? 'w-max max-w-[min(38rem,calc(100vw-1rem))] min-w-(--radix-select-trigger-width)' : 'w-max max-w-[min(max(var(--radix-select-trigger-width),24rem),calc(100vw-1rem))] min-w-(--radix-select-trigger-width)')}>
+                <S.Content position="popper" sideOffset={4} collisionPadding={8} onCloseAutoFocus={(e) => onClosed?.() && e.preventDefault()} className={cn('z-50', detailed ? 'w-max max-w-[min(38rem,calc(100vw-1rem))] min-w-(--radix-select-trigger-width)' : 'w-max max-w-[min(max(var(--radix-select-trigger-width),24rem),calc(100vw-1rem))] min-w-(--radix-select-trigger-width)')}>
                     <div className={panelClass}>
                         {/* Ten single-line options before it scrolls */}
                         <S.Viewport className="max-h-[min(20.5rem,var(--radix-select-content-available-height))]">
