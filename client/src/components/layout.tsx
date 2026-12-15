@@ -15,6 +15,7 @@ import { NightCityClock, ShortcutsDialog, useAppBadge, useChannelKeys, useMessag
 import { api, isOutdated, useCrew, useGig, useGigs, useMe, useNews, useRunner, useSettings } from '@/lib/api';
 import { useNewCount } from '@/lib/seen';
 import { useLiveUpdates } from '@/lib/live';
+import { inPopout, useLinksOut } from '@/lib/panel';
 import { forgetSavedData, quickBootNext, useOffline } from '@/lib/offline';
 import { useOutbox } from '@/lib/outbox';
 import { startPush } from '@/lib/push';
@@ -105,11 +106,15 @@ export function Layout() {
     useLiveUpdates(!!me);
     const { pathname } = useLocation();
     useReloadWhenOutdated(pathname);
+    // A popout (lib/panel.ts): its links to other records open popouts of their own
+    useLinksOut(inPopout);
     const [palette, setPalette] = useState(false);
     // On phones the page scrolls inside this (see useScrollMemory)
     const scroller = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
+        // A popout shows one record: no jumping elsewhere
+        if (inPopout) return;
         const onKey = (e: KeyboardEvent) => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
                 e.preventDefault();
@@ -139,13 +144,10 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
     const { pathname } = useLocation();
     const navigate = useNavigate();
     const unread = useUnreadCount();
-    useChatToasts();
     useOutbox(me.id);
     useLinkToasts();
     useScrollMemory(scroller);
     useAppBadge(unread);
-    useMessageBlip();
-    useSoundPrompt();
     const [keys, setKeys] = useState(false);
     // Phones: the pins, in a tray swiped up out of the channel bar
     const [tray, setTray] = useState(false);
@@ -156,7 +158,7 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
     const freshGigs = useNewCount(me.id, 'gigs', gigs?.filter((g) => isLive(g.status)).map((g) => g.id));
     const freshNews = useNewCount(me.id, 'news', news?.filter((a) => a.published).map((a) => a.id));
     useEffect(() => {
-        void startPush(navigate);
+        if (!inPopout) void startPush(navigate);
     }, [navigate]);
 
     // 00 is Navigation, your pins: a channel on desktop, the tray under the channel bar on phones
@@ -173,7 +175,7 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
         ...(me.isAdmin ? [{ to: '/admin/settings', section: '/admin', label: 'Admin', short: 'ADM', icon: Shield }] : []),
     ];
 
-    useChannelKeys(channels, () => setKeys(true));
+    useChannelKeys(inPopout ? [] : channels, () => setKeys(true));
 
     // The corner + makes whatever the list page shows. Nowhere else.
     const fab =
@@ -194,17 +196,23 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
         // bars with it. Desktop scrolls the page, and the prompt bar sticks to the bottom of the
         // window, like a terminal's command line.
         <div className="fixed inset-0 flex flex-col xl:static xl:block xl:min-h-screen">
-            <Rail channels={channels} />
-            <ChatTab />
-            <ChatFlyout />
-            {/* Runners from before handles were fixed: their handles, picked once */}
-            <HandlePrompt />
-            {/* The month's long term Humanity effects for each runner, the first time in after it turns over */}
-            <EffectsPrompt />
+            {/* A popout (lib/panel.ts) is one record and nothing else: none of the board around it, and the board's windows (other tabs, the sidebar) say what's new */}
+            {!inPopout && (
+                <>
+                    <Rail channels={channels} />
+                    <ChatTab />
+                    <ChatFlyout />
+                    <Alerts />
+                    {/* Runners from before handles were fixed: their handles, picked once */}
+                    <HandlePrompt />
+                    {/* The month's long term Humanity effects for each runner, the first time in after it turns over */}
+                    <EffectsPrompt />
+                    {/* The walkthrough: everyone's first visit, and whenever they ask for it again */}
+                    <Tour />
+                </>
+            )}
             {/* An old runner or fixer link: the address swaps to their handle's */}
             <CanonicalRunnerPath />
-            {/* The walkthrough: everyone's first visit, and whenever they ask for it again */}
-            <Tour />
             {/* A new page: a refresh line rolls down the screen (motion.css) */}
             <div key={pathname} className="route-sweep" aria-hidden />
 
@@ -218,7 +226,13 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
                             {/* Bottom padding keeps content clear of the corner + on phones. Desktop pads evenly, so the page centres on the same line as the channel tab. */}
                             {/* Desktop: centred on the whole window, and narrow enough to clear the channel tab on the left (13rem tab, then the 2rem padding as a gap). Very wide screens give every page more room. */}
                             {/* Desktop: pages sit in the middle of the space above the prompt bar, and taller ones start at the top. A page with tabs fills it instead (xl:flex-1), keeping its tab bar up top and centring what's under it. */}
-                            <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 pb-24 md:px-8 xl:w-[min(72rem,calc(100%-26rem))] xl:pb-6 3xl:w-[min(96rem,calc(100%-26rem))] 3xl:max-w-[96rem]">
+                            {/* A popout: the window's full width, with no channel tab to clear */}
+                            <main
+                                className={cn(
+                                    'mx-auto flex w-full flex-1 flex-col px-4 pt-6 md:px-8 xl:pb-6',
+                                    inPopout ? 'pb-6' : 'max-w-6xl pb-24 xl:w-[min(72rem,calc(100%-26rem))] 3xl:w-[min(96rem,calc(100%-26rem))] 3xl:max-w-[96rem]',
+                                )}
+                            >
                                 {/* The prompt bar says where you are; this says it to a screen reader on the lists, which have no heading */}
                                 {LIST_TITLES[pathname] && <h1 className="sr-only">{LIST_TITLES[pathname]}</h1>}
                                 {me.isAdmin && <SetupReminder />}
@@ -230,10 +244,10 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
                         </>
                     )}
                 </div>
-                <PromptBar onOpen={() => setPalette(true)} />
+                <PromptBar onOpen={inPopout ? undefined : () => setPalette(true)} />
             </div>
 
-            {fab && (
+            {fab && !inPopout && (
                 <Button
                     asChild
                     size="icon"
@@ -247,7 +261,7 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
             )}
 
             {/* Swipe it up (or tap the handle) for the Navigation tray. touch-none: the swipe is ours, not the browser's */}
-            <nav aria-label="Channels" data-tour="channels" {...swipeUp} className="relative shrink-0 touch-none border-t-2 border-primary/40 bg-background xl:hidden">
+            <nav aria-label="Channels" data-tour="channels" {...swipeUp} className={cn('relative shrink-0 touch-none border-t-2 border-primary/40 bg-background xl:hidden', inPopout && 'hidden')}>
                 <button type="button" onClick={() => setTray(true)} aria-label="Navigation: your pins" title="Navigation" className="group absolute -top-4 left-1/2 flex h-6 w-28 -translate-x-1/2 cursor-pointer items-start justify-center outline-none">
                     <span className="mt-2.5 h-1 w-10 bg-primary/60 group-focus-visible:bg-accent" />
                 </button>
@@ -256,11 +270,23 @@ function SignedIn({ palette, setPalette, scroller }: { palette: boolean; setPale
                 </div>
             </nav>
 
-            <CommandPalette open={palette} onOpenChange={setPalette} />
-            <NavTray open={tray} onOpenChange={setTray} />
-            <ShortcutsDialog open={keys} onOpenChange={setKeys} channels={channels} />
+            {!inPopout && (
+                <>
+                    <CommandPalette open={palette} onOpenChange={setPalette} />
+                    <NavTray open={tray} onOpenChange={setTray} />
+                    <ShortcutsDialog open={keys} onOpenChange={setKeys} channels={channels} />
+                </>
+            )}
         </div>
     );
+}
+
+/** New messages as toasts and a blip, and asking about sound: the board's, not a popout's */
+function Alerts() {
+    useChatToasts();
+    useMessageBlip();
+    useSoundPrompt();
+    return null;
 }
 
 const channelNo = (n: number) => String(n).padStart(2, '0');
@@ -310,13 +336,24 @@ function Rail({ channels }: { channels: Channel[] }) {
 /**
  * Where you are, as a shell prompt (name@DEADLINE:~/gigs$), in place of page titles. Your
  * picture, name and @DEADLINE go to your settings. The rest of the bar (or Ctrl+K) opens
- * the jump-anywhere palette.
+ * the jump-anywhere palette. Without `onOpen` (a popout), it only says where you are.
  */
-function PromptBar({ onOpen }: { onOpen: () => void }) {
+function PromptBar({ onOpen }: { onOpen?: () => void }) {
     const { data: me } = useMe();
     const path = usePath();
     const typed = useRetyped(path ? `/${path}` : '');
     const offline = useOffline();
+    const prompt = (
+        <span className="min-w-0 truncate">
+            <span className="text-muted-foreground">:</span>
+            <span className="text-accent">
+                ~{typed.text.slice(0, typed.text.length - typed.selected)}
+                {typed.selected > 0 && <span className="bg-primary text-primary-foreground">{typed.text.slice(typed.text.length - typed.selected)}</span>}
+            </span>
+            <span className="text-muted-foreground">$</span>
+            <span className={cn('blink ml-1.5 inline-block h-4 w-2 translate-y-0.5', offline ? 'bg-destructive' : 'bg-primary')} />
+        </span>
+    );
     return (
         // Phones: the first row, under the browser bar. Desktop: stuck to the bottom of the window.
         // Offline, it goes red and says so.
@@ -346,17 +383,13 @@ function PromptBar({ onOpen }: { onOpen: () => void }) {
                         </span>
                     </Link>
                 )}
-                <button type="button" onClick={onOpen} aria-label="Jump to... (Ctrl+K)" className="flex min-w-0 flex-1 cursor-text items-center self-stretch text-left outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]">
-                    <span className="min-w-0 truncate">
-                        <span className="text-muted-foreground">:</span>
-                        <span className="text-accent">
-                            ~{typed.text.slice(0, typed.text.length - typed.selected)}
-                            {typed.selected > 0 && <span className="bg-primary text-primary-foreground">{typed.text.slice(typed.text.length - typed.selected)}</span>}
-                        </span>
-                        <span className="text-muted-foreground">$</span>
-                        <span className={cn('blink ml-1.5 inline-block h-4 w-2 translate-y-0.5', offline ? 'bg-destructive' : 'bg-primary')} />
-                    </span>
-                </button>
+                {onOpen ? (
+                    <button type="button" onClick={onOpen} aria-label="Jump to... (Ctrl+K)" className="flex min-w-0 flex-1 cursor-text items-center self-stretch text-left outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]">
+                        {prompt}
+                    </button>
+                ) : (
+                    <span className="flex min-w-0 flex-1 items-center self-stretch">{prompt}</span>
+                )}
             </span>
             {offline && (
                 <span
@@ -369,9 +402,11 @@ function PromptBar({ onOpen }: { onOpen: () => void }) {
             )}
             <NightCityClock />
             {/* Desktop only: on phones the prompt itself is the button */}
-            <button type="button" onClick={onOpen} aria-label="Jump to... (Ctrl+K)" className="group hidden shrink-0 cursor-pointer items-center self-stretch text-muted-foreground outline-none xl:flex">
-                <kbd className="cut bg-muted px-2 py-0.5 text-xs tracking-widest [--cut:4px] group-hover:bg-primary group-hover:text-primary-foreground group-focus-visible:bg-accent group-focus-visible:text-accent-foreground">CTRL K</kbd>
-            </button>
+            {onOpen && (
+                <button type="button" onClick={onOpen} aria-label="Jump to... (Ctrl+K)" className="group hidden shrink-0 cursor-pointer items-center self-stretch text-muted-foreground outline-none xl:flex">
+                    <kbd className="cut bg-muted px-2 py-0.5 text-xs tracking-widest [--cut:4px] group-hover:bg-primary group-hover:text-primary-foreground group-focus-visible:bg-accent group-focus-visible:text-accent-foreground">CTRL K</kbd>
+                </button>
+            )}
         </header>
     );
 }

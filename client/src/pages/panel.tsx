@@ -21,7 +21,7 @@ import { api, ApiError, queries, useChat, useChats, useGigs, useMe, useMyRunners
 import { itemKey } from '@/lib/items';
 import { useLiveUpdates } from '@/lib/live';
 import { useMinute } from '@/lib/ooc';
-import { popOut } from '@/lib/panel';
+import { useLinksOut } from '@/lib/panel';
 import { cn } from '@/lib/utils';
 import { ChatRow } from '@/pages/messages';
 import { MiniChatView, OocToggle, SpeakingAs } from '@/pages/chat';
@@ -57,28 +57,6 @@ export function CopyButton({ text, children = 'Copy' }: { text: string; children
             <Copy /> {children}
         </Button>
     );
-}
-
-/**
- * Links in the sidebar don't take it away from itself: Deadline's pages open in a window of
- * their own (lib/panel.ts), other sites in a tab. Caught before the router's links see the click.
- */
-function useLinksOut() {
-    useEffect(() => {
-        const out = (e: MouseEvent) => {
-            if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-            const a = (e.target as Element | null)?.closest?.('a[href]');
-            if (!(a instanceof HTMLAnchorElement) || a.hasAttribute('download')) return;
-            const url = new URL(a.href, location.href);
-            const ours = url.origin === location.origin;
-            if (ours && (url.pathname === '/panel' || url.pathname.startsWith('/panel/'))) return;
-            e.preventDefault();
-            if (ours) popOut(url.pathname + url.search + url.hash);
-            else window.open(url.href, '_blank', 'noopener');
-        };
-        document.addEventListener('click', out, true);
-        return () => document.removeEventListener('click', out, true);
-    }, []);
 }
 
 export function PanelPage() {
@@ -396,7 +374,8 @@ function SettingsTab({ runner, onDisconnect }: { runner: RunnerCard | null; onDi
                     </Button>
                 )}
                 <Button asChild variant="outline" className="w-full">
-                    <a href="/gigs">
+                    {/* The whole board, in a tab: not a popout */}
+                    <a href="/gigs" target="_blank" rel="noreferrer">
                         <ExternalLink /> Open Deadline
                     </a>
                 </Button>

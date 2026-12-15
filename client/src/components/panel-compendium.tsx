@@ -34,8 +34,13 @@ export default function PanelBooks() {
             }}
         >
             <TabsList className="mb-3">
-                <TabsTrigger value="compendium">Compendium</TabsTrigger>
-                <TabsTrigger value="reference">Quick reference</TabsTrigger>
+                {/* Two, so they share the width */}
+                <TabsTrigger value="compendium" className="flex-1">
+                    Compendium
+                </TabsTrigger>
+                <TabsTrigger value="reference" className="flex-1">
+                    Quick reference
+                </TabsTrigger>
             </TabsList>
             <TabsContent value="compendium">
                 <Compendium />
