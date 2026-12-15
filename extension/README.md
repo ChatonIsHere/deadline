@@ -16,8 +16,8 @@ A browser extension that opens Deadline in the browser's side panel (Chrome, Edg
 The sidebar can't use Deadline's normal cookie: inside the extension's frame it's a third-party cookie, and browsers block those.
 
 1. The sidebar opens `/panel/connect` in a popup. That page is first-party, so it's signed in as usual (or sends the player through Discord, then back).
-2. The player says yes. The page asks for a one-off code (`POST /api/panel/code`, good for two minutes) and posts it to the sidebar with `postMessage`.
-3. The sidebar trades the code for its own session (`POST /api/panel/session`), which sets `deadline_panel`: `SameSite=None; Secure; Partitioned`. It's kept only inside the extension, lasts 90 days, and can be ended from the sidebar's menu (Disconnect).
+2. Once signed in, the page asks for a one-off code (`POST /api/panel/code`, good for two minutes) and posts it to the sidebar with `postMessage`, to Deadline's own origin only, then closes. There's nothing to agree to: the sidebar is ours. Logging in through Discord cuts the popup off from the sidebar (Discord's `Cross-Origin-Opener-Policy`), so the page says so instead, and the sidebar, seeing the popup close without a code, asks the player to press Connect again; that time they're already signed in.
+3. The sidebar trades the code for its own session (`POST /api/panel/session`), which sets `deadline_panel`: `SameSite=None; Secure; Partitioned`. It's kept only inside the extension, lasts 90 days, and can be ended from the sidebar's Settings tab (Disconnect).
 
 `/panel` pages may be framed only by `'self'`, `chrome-extension:` and `moz-extension:` (see `src/main.ts`).
 

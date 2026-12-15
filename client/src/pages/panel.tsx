@@ -5,7 +5,7 @@ import { itemText } from '@shared/panel';
 import { type GigView, isLive, type RunnerCard } from '@shared/schemas';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, BookOpen, Briefcase, Copy, ExternalLink, LogOut, type LucideIcon, MessageSquare, Package, Plus, Search, Settings, User } from 'lucide-react';
-import { lazy, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ChatIcon, NewChatDialog, UnreadBadge, useUnreadCount } from '@/components/chat';
 import { Eb, Loading, Say } from '@/components/common';
@@ -106,59 +106,75 @@ export function PanelPage() {
 /** Not signed in here yet: the Connect window, where the board's sign-in is, gives the sidebar a session of its own */
 function Connect() {
     const queryClient = useQueryClient();
-    const [waiting, setWaiting] = useState(false);
+    // The Connect window, while it's open and can still answer
+    const [popup, setPopup] = useState<Window | null>(null);
+    // It went without a code: most likely it logged in through Discord, which cuts it off from
+    // here (a window that goes to another site and back can't answer whoever opened it). Already
+    // logged in, the next one stays on Deadline and can.
+    const [again, setAgain] = useState(false);
     const [error, setError] = useState('');
     useEffect(() => {
         const heard = (e: MessageEvent<Connected>) => {
             if (e.origin !== location.origin || e.data?.type !== 'deadline-panel' || typeof e.data.code !== 'string') return;
             setError('');
+            setPopup(null);
+            setAgain(false);
             api('/api/panel/session', 'POST', { code: e.data.code })
                 .then(() => queryClient.invalidateQueries({ queryKey: queries.me.queryKey }))
-                .catch((err: Error) => setError(err.message))
-                .finally(() => setWaiting(false));
+                .catch((err: Error) => setError(err.message));
         };
         window.addEventListener('message', heard);
         return () => window.removeEventListener('message', heard);
     }, [queryClient]);
+    useEffect(() => {
+        if (!popup) return;
+        const timer = setInterval(() => {
+            if (!popup.closed) return;
+            setPopup(null);
+            setAgain(true);
+        }, 500);
+        return () => clearInterval(timer);
+    }, [popup]);
     return (
         <Card className="space-y-4">
             <CardTitle help="the sidebar shows your runners, their inventory, gigs and messages, and the compendium and quick reference. it sends messages too; everything else is done on Deadline itself.">
                 Connect to Deadline
             </CardTitle>
-            <p>Log in once, in a window of its own, and the sidebar stays connected.</p>
+            <p>{again ? 'Logged in? Press Connect again to finish.' : 'Log in once, in a window of its own, and the sidebar stays connected.'}</p>
             {error && <p className="text-destructive">{error}</p>}
             <div className="flex justify-end">
-                <Button
-                    disabled={waiting}
-                    onClick={() => {
-                        setWaiting(!!window.open('/panel/connect', 'deadline-connect', 'popup,width=480,height=640'));
-                    }}
-                >
-                    {waiting ? 'Waiting for the window' : 'Connect'}
+                <Button disabled={!!popup} onClick={() => setPopup(window.open('/panel/connect', 'deadline-connect', 'popup,width=480,height=640'))}>
+                    {popup ? 'Waiting for the window' : again ? 'Connect again' : 'Connect'}
                 </Button>
             </div>
         </Card>
     );
 }
 
-/** The Connect window: opened by the sidebar, signed in as the board is. Hands the sidebar a code, then closes. */
+/**
+ * The Connect window: opened by the sidebar, signed in as the board is. Hands the sidebar a code
+ * as soon as it can, then closes. Nothing to agree to: the code only goes to the page that opened
+ * it, and only if that's one of Deadline's (the sidebar's frame), so no other site can get one.
+ */
 export function PanelConnectPage() {
     const me = useMe();
     const [done, setDone] = useState(false);
     const [error, setError] = useState('');
     const opener = window.opener as Window | null;
-    const connect = async () => {
-        setError('');
-        try {
-            const { code } = await api<{ code: string }>('/api/panel/code', 'POST');
-            // Only to a page of ours: the sidebar's frame
-            opener!.postMessage({ type: 'deadline-panel', code } satisfies Connected, location.origin);
-            setDone(true);
-            window.close();
-        } catch (err) {
-            setError((err as Error).message);
-        }
-    };
+    // Once, though React runs effects twice in development
+    const asked = useRef(false);
+    const signedIn = !!me.data;
+    useEffect(() => {
+        if (!signedIn || !opener || asked.current) return;
+        asked.current = true;
+        api<{ code: string }>('/api/panel/code', 'POST')
+            .then(({ code }) => {
+                opener.postMessage({ type: 'deadline-panel', code } satisfies Connected, location.origin);
+                setDone(true);
+                window.close();
+            })
+            .catch((err: Error) => setError(err.message));
+    }, [signedIn, opener]);
     return (
         <main className="mx-auto max-w-md p-5">
             {me.isPending ? (
@@ -172,24 +188,18 @@ export function PanelConnectPage() {
                         </Button>
                     </div>
                 </Card>
+            ) : !opener ? (
+                // Back from logging in through Discord, which cuts the window off from the sidebar that opened it
+                <Card className="space-y-4">
+                    <CardTitle>Logged in</CardTitle>
+                    <p>Close this window and press Connect in the sidebar again to finish.</p>
+                </Card>
+            ) : error ? (
+                <Say>{error}</Say>
             ) : done ? (
                 <Say>connected. you can close this window.</Say>
-            ) : !opener ? (
-                <Say>open this from the Connect button in the sidebar.</Say>
             ) : (
-                <Card className="space-y-4">
-                    <CardTitle help="the sidebar gets a sign-in of its own. disconnect it from its menu.">Connect the sidebar?</CardTitle>
-                    <p>
-                        It shows what you can see on Deadline, as <span className="text-primary">{me.data.name}</span>, and sends messages as your runners. Anything else is done on Deadline itself.
-                    </p>
-                    {error && <p className="text-destructive">{error}</p>}
-                    <div className="flex justify-end gap-2">
-                        <Button variant="ghost" onClick={() => window.close()}>
-                            Cancel
-                        </Button>
-                        <Button onClick={() => void connect()}>Connect</Button>
-                    </div>
-                </Card>
+                <Loading>connecting the sidebar...</Loading>
             )}
         </main>
     );
