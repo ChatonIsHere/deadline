@@ -5,11 +5,10 @@ import { Say } from '@/components/common';
 import { useKinds } from '@/components/compendium-entry';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, overlineClass } from '@/components/ui/card';
-import { Input, Label } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { MIN_SEARCH } from '@/components/ui/tag-input';
 import { searchable } from '@/lib/utils';
-import { CopyButton } from '@/pages/panel';
+import { CopyButton, SearchBox } from '@/pages/panel';
 import { ReferenceResults } from '@/pages/reference';
 
 // The sidebar's books (pages/panel.tsx): find a compendium entry and copy it, or search the quick
@@ -34,11 +33,11 @@ export default function PanelBooks() {
             }}
         >
             <TabsList className="mb-3">
-                {/* Two, so they share the width */}
-                <TabsTrigger value="compendium" className="flex-1">
+                {/* Two, so they share the width; low, to leave the room for what's found */}
+                <TabsTrigger value="compendium" className="flex-1 py-1">
                     Compendium
                 </TabsTrigger>
-                <TabsTrigger value="reference" className="flex-1">
+                <TabsTrigger value="reference" className="flex-1 py-1">
                     Quick reference
                 </TabsTrigger>
             </TabsList>
@@ -73,19 +72,15 @@ function Compendium() {
 
     return (
         <div className="space-y-3">
-            <div>
-                <Label htmlFor="panel-compendium">Search the compendium</Label>
-                <Input
-                    id="panel-compendium"
-                    type="search"
-                    value={search}
-                    onChange={(e) => {
-                        setSearch(e.target.value);
-                        setOpen(null);
-                    }}
-                    placeholder="e.g. Heavy Pistol"
-                />
-            </div>
+            <SearchBox
+                value={search}
+                onChange={(text) => {
+                    setSearch(text);
+                    setOpen(null);
+                }}
+                label="Search the compendium"
+                placeholder="e.g. Heavy Pistol"
+            />
             {open ? (
                 <EntryCard found={open} onBack={() => setOpen(null)} />
             ) : q.length < MIN_SEARCH ? (
@@ -144,10 +139,7 @@ function Reference() {
     const deferred = useDeferredValue(search);
     return (
         <div className="space-y-3">
-            <div>
-                <Label htmlFor="panel-reference">Search the quick reference</Label>
-                <Input id="panel-reference" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="e.g. autofire" />
-            </div>
+            <SearchBox value={search} onChange={setSearch} label="Search the quick reference" placeholder="e.g. autofire" />
             {searchable(deferred).trim().length < MIN_SEARCH ? <Say>type three letters or more.</Say> : <ReferenceResults text={deferred} dice={false} />}
         </div>
     );

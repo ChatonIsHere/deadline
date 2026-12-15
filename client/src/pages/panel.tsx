@@ -4,7 +4,7 @@ import type { InventoryView } from '@shared/inventory';
 import { itemText } from '@shared/panel';
 import { type GigView, isLive, type RunnerCard } from '@shared/schemas';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, BookOpen, Briefcase, Copy, ExternalLink, LogOut, type LucideIcon, MessageSquare, MessageSquarePlus, Package, Settings, User } from 'lucide-react';
+import { ArrowLeft, BookOpen, Briefcase, Copy, ExternalLink, LogOut, type LucideIcon, MessageSquare, Package, Plus, Search, Settings, User } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { ChatIcon, NewChatDialog, UnreadBadge, useUnreadCount } from '@/components/chat';
@@ -15,7 +15,7 @@ import { Roles, RunnerAvatar } from '@/components/runner';
 import { RunnerWheel } from '@/components/runner-wheel';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, overlineClass } from '@/components/ui/card';
-import { Input, Label } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, ApiError, queries, useChat, useChats, useGigs, useMe, useMyRunners, useRunner, useRunnerBank, useUser } from '@/lib/api';
 import { itemKey } from '@/lib/items';
@@ -48,6 +48,40 @@ export async function copy(text: string, what = 'copied.') {
     } catch {
         toast.error("couldn't copy. select the text and copy it yourself.", { id: 'panel-copy' });
     }
+}
+
+/** A search box with no label over it: its magnifying glass at the right says what it's for */
+export function SearchBox({ value, onChange, label, placeholder }: { value: string; onChange: (text: string) => void; /** What it searches, for screen readers */ label: string; placeholder: string }) {
+    return (
+        <div className="relative">
+            <Input value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} placeholder={placeholder} className="pr-9" />
+            <Search className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        </div>
+    );
+}
+
+/** A few choices side by side, one picked, filling the width: each as wide as its words need, and the room left shared out */
+function Choices({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[] }) {
+    return (
+        <div role="radiogroup" aria-label={label} className="flex gap-1.5">
+            {options.map((o) => (
+                <button
+                    key={o.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={o.value === value}
+                    title={o.label}
+                    onClick={() => onChange(o.value)}
+                    className={cn(
+                        'cut min-w-0 flex-auto cursor-pointer truncate px-2.5 py-2 text-sm outline-none [--cut:6px] focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]',
+                        o.value === value ? 'bg-primary text-primary-foreground' : 'bg-muted hover:text-primary',
+                    )}
+                >
+                    {o.label}
+                </button>
+            ))}
+        </div>
+    );
 }
 
 /** A button that copies, with what it copies as its name */
@@ -415,14 +449,9 @@ function InventoryTab({ runner }: { runner: RunnerCard }) {
         .filter((c) => c.items.length);
     return (
         <div className="space-y-3">
-            <div>
-                <Label htmlFor="panel-owner">Whose</Label>
-                <Select id="panel-owner" value={key} onChange={setPicked} options={owners} />
-            </div>
-            <div>
-                <Label htmlFor="panel-search">Search</Label>
-                <Input id="panel-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="e.g. Grenade" />
-            </div>
+            {/* Theirs and their crews': a row of them, unless there are more than fit */}
+            {owners.length > 4 ? <Select aria-label="Whose" value={key} onChange={setPicked} options={owners} /> : owners.length > 1 && <Choices label="Whose" value={key} onChange={setPicked} options={owners} />}
+            <SearchBox value={search} onChange={setSearch} label="Search the inventory" placeholder="e.g. Grenade" />
             {error ? (
                 <Say>{error.message}</Say>
             ) : !view ? (
@@ -471,18 +500,15 @@ function GigsTab() {
     const cards = (gigs ?? []).filter((g) => shown.filter(g, me.id));
     return (
         <div className="space-y-3">
-            <div>
-                <Label htmlFor="panel-gigs">Show</Label>
-                <Select
-                    id="panel-gigs"
-                    value={shown.value}
-                    onChange={(v) => {
-                        setList(v);
-                        localStorage.setItem('deadline-panel-gigs', v);
-                    }}
-                    options={GIG_LISTS.map((l) => ({ value: l.value, label: l.label }))}
-                />
-            </div>
+            <Choices
+                label="Gigs to show"
+                value={shown.value}
+                onChange={(v) => {
+                    setList(v);
+                    localStorage.setItem('deadline-panel-gigs', v);
+                }}
+                options={GIG_LISTS.map((l) => ({ value: l.value, label: l.label }))}
+            />
             {isPending ? (
                 <Loading>pulling records...</Loading>
             ) : cards.length ? (
@@ -494,7 +520,7 @@ function GigsTab() {
     );
 }
 
-/** Their chats as the runner on the wheel, and any that aren't any of their characters'. One opens in place. */
+/** Their chats as the runner on the wheel, and any that aren't any of their characters' (DEADLINE's), newest first. One opens in place. */
 function MessagesTab({ runner }: { runner: RunnerCard }) {
     const me = useUser();
     const { data: chats, isPending } = useChats();
@@ -502,42 +528,34 @@ function MessagesTab({ runner }: { runner: RunnerCard }) {
     const [starting, setStarting] = useState(false);
     if (open) return <OpenChat id={open} onBack={() => setOpen(null)} />;
     const live = (chats ?? []).filter((c) => !c.watching);
-    const theirs = live.filter((c) => c.members.some((m) => m.id === runner.id));
-    const others = live.filter((c) => !c.members.some((m) => m.ownerId === me.id || c.speakable.includes(m.id)));
+    const shown = live
+        .filter((c) => c.members.some((m) => m.id === runner.id) || !c.members.some((m) => m.ownerId === me.id || c.speakable.includes(m.id)))
+        .sort((a, b) => b.lastMessageAt - a.lastMessageAt);
     const openChat = (c: { id: string; speakable: string[] }) => {
         // Speaking as the runner on the wheel, where they can
         if (c.speakable.includes(runner.id)) localStorage.setItem(`chat-as:${c.id}`, runner.id);
         setOpen(c.id);
     };
-    const rows = (list: typeof live) => (
-        <ul className="space-y-1">
-            {list.map((c) => (
-                <li key={c.id}>
-                    <ChatRow chat={c} active={false} onOpen={() => openChat(c)} />
-                </li>
-            ))}
-        </ul>
-    );
     return (
-        <div className="space-y-3">
-            <div className="flex justify-end">
-                <Button size="sm" onClick={() => setStarting(true)}>
-                    <MessageSquarePlus /> New chat
-                </Button>
-            </div>
+        // Room at the bottom for the + over it
+        <div className="pb-20">
             {isPending ? (
                 <Loading>opening channels...</Loading>
+            ) : shown.length ? (
+                <ul className="space-y-1">
+                    {shown.map((c) => (
+                        <li key={c.id}>
+                            <ChatRow chat={c} active={false} onOpen={() => openChat(c)} />
+                        </li>
+                    ))}
+                </ul>
             ) : (
-                <>
-                    {theirs.length ? rows(theirs) : <Say>no chats for {runner.handle} yet.</Say>}
-                    {others.length > 0 && (
-                        <section className="space-y-1" aria-label="Other chats">
-                            <p className={overlineClass}>Others</p>
-                            {rows(others)}
-                        </section>
-                    )}
-                </>
+                <Say>no chats for {runner.handle} yet.</Say>
             )}
+            {/* Above the tabs, in the corner, as the board's + is */}
+            <Button size="icon" className="fixed right-4 bottom-20 z-30 size-14 [--cut:12px]" aria-label="New chat" title="New chat" onClick={() => setStarting(true)}>
+                <Plus className="size-6" />
+            </Button>
             <NewChatDialog open={starting} onOpenChange={setStarting} onStarted={(c) => openChat(c)} />
         </div>
     );
