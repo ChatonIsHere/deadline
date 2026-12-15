@@ -18,6 +18,7 @@ export const pages = {
     'me': () => import('@/pages/me'),
     'nav': () => import('@/pages/nav'),
     'news': () => import('@/pages/news'),
+    'panel': () => import('@/pages/panel'),
     'news-edit': () => import('@/pages/news-edit'),
     'availability': () => import('@/pages/availability'),
     'discounts': () => import('@/pages/discounts'),

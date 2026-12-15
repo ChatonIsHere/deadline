@@ -4,3 +4,6 @@ dist-test/
 data/
 .env
 *.tsbuildinfo
+
+# Extension store key (see extension/PUBLISHING.md)
+extension/*service-account*.json

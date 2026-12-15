@@ -10,6 +10,11 @@
     'use strict';
     var root = document.getElementById('boot');
     if (!root) return;
+    // The Roll20 panel, in a browser extension's frame: straight in
+    if (/^\/panel(\/|$)/.test(location.pathname)) {
+        root.remove();
+        return;
+    }
     var html = document.documentElement;
     var quick = false;
     /** Seen it already this session: the short version */

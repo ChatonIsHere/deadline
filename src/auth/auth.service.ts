@@ -13,6 +13,16 @@ const DISCORD_API = 'https://discord.com/api/v10';
 /** Sessions live in the cache (Redis), expiring on their own. A session is just whose it is. */
 const sessionKey = (id: string) => `sess:${id}`;
 
+/**
+ * The Roll20 panel's: the browser extension shows /panel in a frame, which can't use the board's
+ * own cookie, so it has a session of its own, which only reads (AuthGuard). It's started with a
+ * code a signed in page asks for, good for a couple of minutes and once.
+ */
+export const PANEL_DAYS = 90;
+const panelKey = (id: string) => `panel:${id}`;
+const panelCodeKey = (code: string) => `panelcode:${code}`;
+const PANEL_CODE_SECONDS = 120;
+
 @Injectable()
 export class AuthService {
     constructor(
@@ -83,5 +93,36 @@ export class AuthService {
 
     async end(sessionId: string | undefined) {
         if (sessionId) await this.cache.del(sessionKey(sessionId));
+    }
+
+    /** A one-off code for the panel to start its session with. */
+    async panelCode(userId: string): Promise<string> {
+        const code = randomBytes(24).toString('base64url');
+        await this.cache.set(panelCodeKey(code), { userId }, PANEL_CODE_SECONDS);
+        return code;
+    }
+
+    /** The panel's session, from a code: null when it's used, out of date or never was. */
+    async startPanel(code: string): Promise<string | null> {
+        const found = await this.cache.get<{ userId: string }>(panelCodeKey(code));
+        if (!found) return null;
+        await this.cache.del(panelCodeKey(code));
+        const me = await this.members.me(found.userId);
+        if (!me || !canLogIn(me)) return null;
+        const id = randomBytes(32).toString('base64url');
+        await this.cache.set(panelKey(id), { userId: found.userId }, PANEL_DAYS * 86_400);
+        return id;
+    }
+
+    async panelUser(sessionId: string | undefined): Promise<Me | null> {
+        if (!sessionId) return null;
+        const session = await this.cache.get<{ userId: string }>(panelKey(sessionId));
+        if (!session) return null;
+        const me = await this.members.me(session.userId);
+        return me && canLogIn(me) ? me : null;
+    }
+
+    async endPanel(sessionId: string | undefined) {
+        if (sessionId) await this.cache.del(panelKey(sessionId));
     }
 }

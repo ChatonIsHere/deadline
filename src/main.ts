@@ -14,6 +14,9 @@ import { StorageService } from './storage/storage.service';
 
 const ROOT = join(__dirname, '..');
 
+/** The Roll20 panel's pages: shown in a browser extension's frame, and its Connect window, opened from there */
+const isPanelPage = (path: string) => path === '/panel' || path.startsWith('/panel/');
+
 /** Requests Nest handles (including stored pictures under /images). Everything else is the web app. */
 const isServerRoute = (path: string) => path.startsWith('/api/') || path.startsWith('/auth/') || path.startsWith('/images/');
 
@@ -21,19 +24,22 @@ async function bootstrap() {
     const app = await NestFactory.create<NestExpressApplication>(AppModule);
     app.set('trust proxy', 1);
     app.use(cookieParser());
-    app.use(
-        helmet({
-            contentSecurityPolicy: isProd && {
-                directives: {
-                    defaultSrc: ["'self'"],
-                    // Pictures come straight from the bucket. blob: is the crop tool's preview of a picked file.
-                    // Discord: avatars and emoji (cdn), stickers (media). GIPHY: the GIF keyboard (media0-4.giphy.com).
-                    imgSrc: ["'self'", 'data:', 'blob:', 'https://cdn.discordapp.com', 'https://media.discordapp.net', 'https://*.giphy.com', ...(config.S3_ENDPOINT ? [new URL(config.S3_ENDPOINT).origin] : [])],
-                    styleSrc: ["'self'", "'unsafe-inline'"],
-                },
-            },
-        }),
-    );
+    const directives = {
+        defaultSrc: ["'self'"],
+        // Pictures come straight from the bucket. blob: is the crop tool's preview of a picked file.
+        // Discord: avatars and emoji (cdn), stickers (media). GIPHY: the GIF keyboard (media0-4.giphy.com).
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://cdn.discordapp.com', 'https://media.discordapp.net', 'https://*.giphy.com', ...(config.S3_ENDPOINT ? [new URL(config.S3_ENDPOINT).origin] : [])],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+    };
+    const board = helmet({ contentSecurityPolicy: isProd && { directives } });
+    // The panel can be framed by browser extensions (only ever ours, by what's in it: it only reads),
+    // and its Connect window has to be able to answer the frame that opened it
+    const panel = helmet({
+        contentSecurityPolicy: { useDefaults: isProd, directives: { ...(isProd ? directives : {}), frameAncestors: ["'self'", 'chrome-extension:', 'moz-extension:'] } },
+        xFrameOptions: false,
+        crossOriginOpenerPolicy: false,
+    });
+    app.use((req: Request, res: Response, next: NextFunction) => (isPanelPage(req.path) ? panel : board)(req, res, next));
     app.useStaticAssets(join(ROOT, 'assets'));
 
     if (isProd) {

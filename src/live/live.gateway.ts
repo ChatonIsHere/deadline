@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { ConnectedSocket, MessageBody, type OnGatewayConnection, type OnGatewayDisconnect, type OnGatewayInit, SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
 import type { Namespace, Socket } from 'socket.io';
-import { SESSION_COOKIE } from '../auth/auth.guard';
+import { PANEL_COOKIE, SESSION_COOKIE } from '../auth/auth.guard';
 import { AuthService } from '../auth/auth.service';
 import { canSee, ChatsService, speakable } from '../chats/chats.service';
 import type { Me, TypingEvent } from '../shared/schemas';
@@ -24,6 +24,8 @@ interface SocketData {
     user: Me;
     /** The session cookie, to look them up again: their roles or player view may have changed since they connected */
     session?: string;
+    /** Signed in by the Roll20 panel's session, which only reads: it can't say they're typing */
+    panel?: boolean;
     lastTyping?: number;
 }
 
@@ -51,16 +53,17 @@ export class LiveGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     }
 
     async handleConnection(client: Socket) {
-        const session = cookie(client.handshake.headers.cookie, SESSION_COOKIE);
-        const user = await this.auth.user(session).catch((err) => {
+        const header = client.handshake.headers.cookie;
+        const found = await this.signedIn(cookie(header, SESSION_COOKIE), cookie(header, PANEL_COOKIE)).catch((err) => {
             this.logger.warn(`Couldn't check a live connection: ${(err as Error).message}`);
             return null;
         });
-        if (!user) {
+        if (!found) {
             client.disconnect(true);
             return;
         }
-        (client.data as SocketData) = { user, session };
+        const { user, session, panel } = found;
+        (client.data as SocketData) = { user, session, panel };
         await client.join([SIGNED_IN, userRoom(user.id)]);
     }
 
@@ -69,11 +72,19 @@ export class LiveGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
         if (data?.user) this.live.setViewing(client.id, data.user.id, []);
     }
 
+    /** The board's own session, or else the Roll20 panel's */
+    private async signedIn(own: string | undefined, panel: string | undefined): Promise<{ user: Me; session: string; panel: boolean } | null> {
+        const user = await this.auth.user(own);
+        if (user) return { user, session: own!, panel: false };
+        const viewer = await this.auth.panelUser(panel);
+        return viewer ? { user: viewer, session: panel!, panel: true } : null;
+    }
+
     /** Who's on this socket now (cached for a minute, like every request), or null once they're signed out. */
     private async current(client: Socket): Promise<SocketData | null> {
         const data = client.data as SocketData | undefined;
         if (!data?.user) return null;
-        const user = await this.auth.user(data.session).catch(() => data.user);
+        const user = await (data.panel ? this.auth.panelUser(data.session) : this.auth.user(data.session)).catch(() => data.user);
         if (!user) return null;
         data.user = user;
         return data;
@@ -101,7 +112,7 @@ export class LiveGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     @SubscribeMessage('typing')
     async typing(@ConnectedSocket() client: Socket, @MessageBody() body: { chatId?: unknown; runnerId?: unknown }) {
         const data = await this.current(client);
-        if (!data || typeof body?.chatId !== 'string' || typeof body.runnerId !== 'string' || !isUuid(body.chatId)) return;
+        if (!data || data.panel || typeof body?.chatId !== 'string' || typeof body.runnerId !== 'string' || !isUuid(body.chatId)) return;
         const now = Date.now();
         if (data.lastTyping && now - data.lastTyping < TYPING_GAP_MS) return;
         data.lastTyping = now;

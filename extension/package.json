@@ -1,0 +1,20 @@
+{
+    "name": "deadline-panel",
+    "version": "1.0.0",
+    "private": true,
+    "description": "Deadline in a browser side panel, for playing beside a virtual tabletop",
+    "type": "module",
+    "scripts": {
+        "build": "node scripts/build.mjs",
+        "build:chrome": "node scripts/build.mjs --target=chrome",
+        "build:firefox": "node scripts/build.mjs --target=firefox",
+        "build:dev": "node scripts/build.mjs --dev",
+        "release": "node scripts/publish.mjs",
+        "release:dry": "node scripts/publish.mjs --dry-run",
+        "release:chrome": "node scripts/publish.mjs --target=chrome",
+        "release:firefox": "node scripts/publish.mjs --target=firefox"
+    },
+    "engines": {
+        "node": ">=24"
+    }
+}

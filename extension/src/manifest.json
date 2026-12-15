@@ -1,0 +1,47 @@
+{
+    "manifest_version": 3,
+    "name": "Deadline Panel",
+    "version": "0.0.0",
+    "description": "Deadline in your browser's side panel: your runner, inventory, gigs, crew NETs and the compendium, with text to copy into a game's chat.",
+    "permissions": ["sidePanel"],
+    "action": {
+        "default_title": "Open the Deadline panel",
+        "default_icon": {
+            "16": "icons/icon16.png",
+            "32": "icons/icon32.png",
+            "48": "icons/icon48.png",
+            "128": "icons/icon128.png"
+        }
+    },
+    "icons": {
+        "16": "icons/icon16.png",
+        "32": "icons/icon32.png",
+        "48": "icons/icon48.png",
+        "128": "icons/icon128.png"
+    },
+    "side_panel": {
+        "default_path": "panel.html"
+    },
+    "sidebar_action": {
+        "default_panel": "panel.html",
+        "default_title": "Deadline",
+        "default_icon": {
+            "16": "icons/icon16.png",
+            "32": "icons/icon32.png"
+        },
+        "open_at_install": false
+    },
+    "background": {
+        "scripts": ["background.js"],
+        "service_worker": "background.js"
+    },
+    "browser_specific_settings": {
+        "gecko": {
+            "id": "panel@deadline.doxbox.org",
+            "strict_min_version": "115.0",
+            "data_collection_permissions": {
+                "required": ["none"]
+            }
+        }
+    }
+}

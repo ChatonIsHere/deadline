@@ -61,6 +61,9 @@ const router = createBrowserRouter(
     createRoutesFromElements(
         <Route element={<UnsavedChangesGuard />} errorElement={<RouteError />}>
             <Route path="/login" element={<Login />} />
+            {/* The Roll20 panel, in a browser extension's frame, and its Connect window: no board around them */}
+            <Route path="/panel" lazy={page('panel', 'PanelPage')} />
+            <Route path="/panel/connect" lazy={page('panel', 'PanelConnectPage')} />
             <Route element={<Layout />}>
                 {/* Signed in, the root is the gig list */}
                 <Route index element={<Navigate to="/gigs" replace />} />
@@ -142,7 +145,9 @@ const router = createBrowserRouter(
 // Who's signed in and the channels' lists start loading at once, behind the boot screen
 // (index.html). Where pictures live comes before the first draw: every picture link is built
 // from it (it's in the page, so that's no wait, except in dev).
-void warmUp(queryClient);
+/** The Roll20 panel only wants its own page: none of the board's loading ahead */
+const inPanel = location.pathname === '/panel' || location.pathname.startsWith('/panel/');
+if (!inPanel) void warmUp(queryClient);
 void loadConfig().then(() => {
     createRoot(document.getElementById('root')!).render(
         <StrictMode>
@@ -152,5 +157,5 @@ void loadConfig().then(() => {
             </QueryClientProvider>
         </StrictMode>,
     );
-    preloadPages();
+    if (!inPanel) preloadPages();
 });
