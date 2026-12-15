@@ -1,19 +1,24 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { HttpException, Injectable, UseInterceptors } from '@nestjs/common';
 import { type AutocompleteInteraction, MessageFlags } from 'discord.js';
 import { AutocompleteInterceptor, Context, Options, SlashCommand, type SlashCommandContext, StringOption } from 'necord';
 import { PrefsService } from '../auth/prefs.service';
 import { ChatsService, speakable } from '../chats/chats.service';
 import { config } from '../config';
+import { HomebrewService } from '../compendium/homebrew.service';
 import { CrewsService } from '../crews/crews.service';
 import { GigsService } from '../gigs/gigs.service';
 import { LibraryService } from '../library/library.service';
 import { RunnersService } from '../runners/runners.service';
 import { SettingsService } from '../settings/settings.service';
-import { framedFile } from '../shared/images';
+import { ALL_ENTRIES, type Entry, hiddenAddons, shown } from '../shared/compendium';
+import { artPreviewFile, framedFile } from '../shared/images';
 import { canLogIn } from '../shared/permissions';
 import type { ChatCardRef, Me } from '../shared/schemas';
 import { isUuid } from '../shared/slug';
 import { gigCard, myGigsCard, runnerCard } from './cards';
+import { compendiumCard, entryKey, findEntries, MIN_TYPED, pickEntry, suggestionName } from './compendium-card';
 import { crewCard } from './crew-messages';
 import { EmojiService } from './emoji.service';
 import { ChatRelayService } from './chat-relay.service';
@@ -54,6 +59,29 @@ class NewRunnerOptions {
     role: string;
 }
 
+class CompendiumOptions {
+    @StringOption({ name: 'entry', description: 'Start typing a name: three letters at least', required: true, autocomplete: true, max_length: 100 })
+    entry: string;
+}
+
+/** The book art in assets/compendium-art: the first is <kind>/<id>.webp */
+const ART_DIR = join(__dirname, '..', '..', 'assets', 'compendium-art');
+
+interface Made {
+    by: string;
+    imageId: string | null;
+}
+
+/** Every compendium entry the site shows: the books' (less any add-on book an admin has turned off) and players' approved ones */
+async function compendium(homebrew: HomebrewService, settings: SettingsService): Promise<{ entries: Entry[]; made: Map<string, Made> }> {
+    const hidden = hiddenAddons(settings.addons());
+    const theirs = await homebrew.approved();
+    return {
+        entries: [...ALL_ENTRIES.filter((e) => shown(e, hidden)), ...theirs.map((t) => t.entry)],
+        made: new Map(theirs.map((t) => [entryKey(t.entry), { by: t.by, imageId: t.imageId }])),
+    };
+}
+
 class ReminderOptions {
     @StringOption({
         name: 'set',
@@ -78,6 +106,7 @@ class Suggestions extends AutocompleteInterceptor {
         private readonly runners: RunnersService,
         private readonly settings: SettingsService,
         private readonly crews: CrewsService,
+        private readonly homebrew: HomebrewService,
     ) {
         super();
     }
@@ -96,6 +125,10 @@ class Suggestions extends AutocompleteInterceptor {
             case 'crew':
                 choices = (await this.crews.list()).filter((c) => fits(c.name, typed)).map((c) => ({ name: short(c.name), value: c.id }));
                 break;
+            case 'compendium':
+                // Nothing under three letters, as on the site
+                if (typed.trim().length >= MIN_TYPED) choices = findEntries((await compendium(this.homebrew, this.settings)).entries, typed).map((e) => ({ name: suggestionName(e), value: entryKey(e) }));
+                break;
             case 'newrunner':
                 choices = this.settings
                     .get()
@@ -107,7 +140,7 @@ class Suggestions extends AutocompleteInterceptor {
     }
 }
 
-/** Slash commands. Lookups (/gig, /runner, /fixer, /crew) are posted for everyone; the rest are private. */
+/** Slash commands. Lookups (/gig, /runner, /fixer, /crew, /compendium) are posted for everyone; the rest are private. */
 @Injectable()
 export class Commands {
     constructor(
@@ -120,6 +153,8 @@ export class Commands {
         private readonly crews: CrewsService,
         private readonly chats: ChatsService,
         private readonly relay: ChatRelayService,
+        private readonly homebrew: HomebrewService,
+        private readonly settings: SettingsService,
     ) {}
 
     @SlashCommand({ name: 'board', description: 'Link to the gig board' })
@@ -188,6 +223,23 @@ export class Commands {
         const [first, ...more] = crewCard(crew, this.emoji.get, config.PUBLIC_URL, logo && `attachment://${logo.name}`);
         await interaction.reply({ ...first, files: logo ? [logo] : [] });
         for (const message of more) await interaction.followUp(message);
+    }
+
+    @UseInterceptors(Suggestions)
+    @SlashCommand({ name: 'compendium', description: 'Show a compendium entry: gear, chrome, an NPC, anything in it' })
+    async compendium(@Context() [interaction]: SlashCommandContext, @Options() { entry }: CompendiumOptions) {
+        const { entries, made } = await compendium(this.homebrew, this.settings);
+        const found = pickEntry(entries, entry);
+        if (!found) return this.oops(interaction, 'nothing in the compendium by that name.');
+        const theirs = made.get(entryKey(found));
+        // Uploaded with the reply, so Discord serves it: a player's own picture, or the book's
+        const image = theirs
+            ? theirs.imageId && (await this.library.attachment(artPreviewFile(theirs.imageId)))
+            : await readFile(join(ART_DIR, found.kind, `${found.id}.webp`)).then(
+                  (attachment) => ({ name: `${found.kind}-${found.id}.webp`, attachment }),
+                  () => null,
+              );
+        await interaction.reply({ ...compendiumCard(found, config.PUBLIC_URL, image ? `attachment://${image.name}` : null, theirs?.by), files: image ? [image] : [] });
     }
 
     @UseInterceptors(Suggestions)

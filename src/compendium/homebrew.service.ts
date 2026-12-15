@@ -5,7 +5,8 @@ import { linked, NotifyService } from '../discord/notify.service';
 import { voice } from '../discord/voice';
 import { LibraryService } from '../library/library.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { type EntryData, type HomebrewInput, type HomebrewKind, type HomebrewLive, type HomebrewMade, homebrewSlug, type HomebrewVersion, type HomebrewView, MAX_WAITING } from '../shared/compendium/homebrew';
+import type { Entry } from '../shared/compendium/types';
+import { type EntryData, homebrewEntry, type HomebrewInput, type HomebrewKind, type HomebrewLive, type HomebrewMade, homebrewSlug, type HomebrewVersion, type HomebrewView, MAX_WAITING } from '../shared/compendium/homebrew';
 import type { Me } from '../shared/schemas';
 
 const GONE = 'That entry is gone.';
@@ -61,6 +62,12 @@ export class HomebrewService {
         const live = rows.filter((e) => e.data).map((e): HomebrewLive => ({ id: e.id, kind: e.kind as HomebrewKind, slug: e.slug, data: e.data as EntryData, imageId: e.imageId, by: e.byName, byId: e.byUserId, version: e.version }));
         const waiting = user.isAdmin ? rows.filter((e) => e.sentAt).sort((a, b) => a.sentAt!.getTime() - b.sentAt!.getTime()) : [];
         return { live, mine: rows.filter((e) => e.byUserId === user.id).map(made), waiting: waiting.map(made) };
+    }
+
+    /** What's in the compendium, as entries, with who made each and its picture (for the bot's /compendium). */
+    async approved(): Promise<{ entry: Entry; by: string; imageId: string | null }[]> {
+        const rows = await this.prisma.compendiumEntry.findMany({ where: { data: { not: Prisma.DbNull } }, orderBy: { createdAt: 'asc' } });
+        return rows.map((e) => ({ entry: homebrewEntry({ kind: e.kind as HomebrewKind, slug: e.slug, data: e.data as EntryData }), by: e.byName, imageId: e.imageId }));
     }
 
     async create(user: Me, input: HomebrewInput): Promise<HomebrewMade> {
