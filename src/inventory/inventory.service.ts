@@ -10,7 +10,6 @@ import type { FileOwner } from '../shared/files';
 import {
     CONTAINER_KINDS,
     type ContainerInput,
-    containerKind,
     type ContainerPatch,
     DEFAULT_ACCESS,
     improvementRoom,
@@ -74,7 +73,7 @@ export class InventoryService {
             .map(({ row, can }) => ({
                 id: row.id,
                 room: roomOf(row, keys),
-                kind: containerKind(row.kind),
+                kind: row.kind,
                 name: row.name,
                 note: row.note,
                 can,

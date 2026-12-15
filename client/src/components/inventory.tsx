@@ -5,6 +5,8 @@ import {
     type ContainerInput,
     containerInput,
     type ContainerKind,
+    kindKey,
+    kindName,
     DEFAULT_ACCESS,
     type InventoryContainer,
     type InventoryRoom,
@@ -53,6 +55,7 @@ import { InventoryHistory } from '@/components/inventory-history';
 import { inventoryKey, inventoryUrl, ItemForm, ItemRow } from '@/components/inventory-items';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, headingClass } from '@/components/ui/card';
+import { Combobox } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { MoreMenu } from '@/components/ui/menu';
@@ -412,8 +415,14 @@ function RoomForm({ owner, room, onDone, onBack }: { owner: FileOwner; room?: In
 /** A new container, or an old one's name, kind, room and note. Who can use a new one is set with it; an old one's has a window of its own. */
 function ContainerForm({ place: { owner, crew, view }, container, room, onDone, onBack }: { place: Place; container?: InventoryContainer; room: string; onDone: () => void; onBack?: () => void }) {
     const [form, setForm] = useState<ContainerInput>(
-        container ? { room: container.room, kind: container.kind, name: container.name, note: container.note } : { room, kind: usualKind(room), name: '', note: '', access: crew ? DEFAULT_ACCESS : undefined },
+        container ? { room: container.room, kind: kindName(container.kind), name: container.name, note: container.note } : { room, kind: kindName(usualKind(room)), name: '', note: '', access: crew ? DEFAULT_ACCESS : undefined },
     );
+    // The usual kinds, then any of their own they've used here
+    const kinds = useMemo(
+        () => [...new Set([...Object.entries(CONTAINER_KINDS).flatMap(([k, label]) => (k === 'other' ? [] : [label])), ...view.containers.map((c) => kindName(c.kind))])].map((value) => ({ value })),
+        [view.containers],
+    );
+    const named = form.name.trim() || kindName(kindKey(form.kind)) || 'Container';
     // Until a kind's been picked, it's what that room usually has
     const [picked, setPicked] = useState(!!container);
     const [error, setError] = useState('');
@@ -425,7 +434,7 @@ function ContainerForm({ place: { owner, crew, view }, container, room, onDone, 
             className="mt-4 space-y-4"
             onSubmit={(e: FormEvent) => {
                 e.preventDefault();
-                const result = containerInput.safeParse({ ...form, name: form.name.trim() || (container ? '' : CONTAINER_KINDS[form.kind]) });
+                const result = containerInput.safeParse({ ...form, name: container ? form.name : named });
                 if (!result.success) return setError(firstIssue(result.error));
                 const { room: to, ...rest } = result.data;
                 // One whose room is gone shows in the main room: it's only put there if someone says so
@@ -435,24 +444,28 @@ function ContainerForm({ place: { owner, crew, view }, container, room, onDone, 
             <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                     <Label htmlFor="container-room">Room</Label>
-                    <Select id="container-room" value={form.room} onChange={(to) => set({ room: to, ...(!picked && { kind: usualKind(to) }) })} options={view.rooms.map((r) => ({ value: r.key, label: r.name }))} />
+                    <Select id="container-room" value={form.room} onChange={(to) => set({ room: to, ...(!picked && { kind: kindName(usualKind(to)) }) })} options={view.rooms.map((r) => ({ value: r.key, label: r.name }))} />
                 </div>
                 <div>
-                    <Label htmlFor="container-kind">Kind</Label>
-                    <Select
+                    <Label htmlFor="container-kind" help="type your own, or pick one of the usual ones as you type. the usual ones have their own icon.">
+                        Kind
+                    </Label>
+                    <Combobox
                         id="container-kind"
                         value={form.kind}
                         onChange={(kind) => {
                             setPicked(true);
-                            set({ kind: kind as ContainerKind });
+                            set({ kind });
                         }}
-                        options={Object.entries(CONTAINER_KINDS).map(([value, label]) => ({ value, label }))}
+                        suggestions={kinds}
+                        maxLength={40}
+                        placeholder="e.g. Locker"
                     />
                 </div>
             </div>
             <div>
                 <Label htmlFor="container-name">Name</Label>
-                <Input id="container-name" value={form.name} onChange={(e) => set({ name: e.target.value })} maxLength={60} placeholder={container ? undefined : CONTAINER_KINDS[form.kind]} />
+                <Input id="container-name" value={form.name} onChange={(e) => set({ name: e.target.value })} maxLength={60} placeholder={container ? undefined : named} />
             </div>
             <div>
                 <Label htmlFor="container-note">Note</Label>
@@ -507,7 +520,7 @@ function Container({ place, container: c, q }: { place: Place; container: Invent
         `stored in ${c.name}.`,
         () => setRound((n) => n + 1),
     );
-    const Icon = KIND_ICONS[c.kind];
+    const Icon = Object.hasOwn(KIND_ICONS, c.kind) ? KIND_ICONS[c.kind as ContainerKind] : Package;
     const items = useMemo(() => [...(c.items ?? [])].sort((a, b) => orderOf(catalog, a) - orderOf(catalog, b)), [c.items, catalog]);
     // One found by its own name shows all it has
     const found = q ? items.filter((i) => matches(i, q)) : items;

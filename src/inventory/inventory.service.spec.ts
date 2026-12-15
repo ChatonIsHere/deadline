@@ -10,7 +10,7 @@ import type { GigsService } from '../gigs/gigs.service';
 import type { LibraryService } from '../library/library.service';
 import type { AccessRule } from '../shared/access';
 import type { FileOwner } from '../shared/files';
-import type { ContainerInput, InventoryView } from '../shared/inventory';
+import { type ContainerInput, containerInput, type InventoryView, kindName } from '../shared/inventory';
 import { type Me, MAX_ITEM_QUANTITY } from '../shared/schemas';
 import { InventoryService } from './inventory.service';
 
@@ -152,6 +152,15 @@ describe('InventoryService', () => {
         await ranks(['Boss', 'Boss'], ['Newbie', null]);
         assert.deepEqual(await access(), []);
         assert.deepEqual(show(await inventory.show(kid, crew)), []);
+    });
+
+    it('keeps the usual kinds of container by key, and any other as typed', async () => {
+        const kind = (typed: string) => containerInput.parse({ room: 'main', kind: typed, name: 'Box' }).kind;
+        assert.deepEqual(['  medical   FRIDGE ', 'trunk', 'Coffin', 'Hollow  book', 'constructor'].map(kind), ['medical-fridge', 'trunk', 'Coffin', 'Hollow book', 'constructor']);
+        assert.throws(() => kind('  '), /Say what kind/);
+        await inventory.addContainer(boss, crew, { ...box('Under the floor'), kind: kind('Hollow book') });
+        const [made] = (await inventory.show(boss, crew)).containers;
+        assert.deepEqual([made.kind, kindName(made.kind), kindName('medical-fridge'), kindName('other')], ['Hollow book', 'Hollow book', 'Medical fridge', 'Something else']);
     });
 
     it('lets founders pick a rank to set things up with them', async () => {

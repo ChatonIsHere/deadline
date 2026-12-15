@@ -16,7 +16,10 @@ export type RoomImprovement = (typeof ROOM_IMPROVEMENTS)[number];
 export const isRoomImprovement = (key: string): key is RoomImprovement => (ROOM_IMPROVEMENTS as readonly string[]).includes(key);
 export const improvementRoom = (key: RoomImprovement) => IMPROVEMENTS.find((i) => i.key === key)!.name;
 
-/** What a container can be, in the order the picker lists them. The key is what's saved, so it never changes. */
+/**
+ * The usual kinds of container, suggested in the order listed. The key is what's saved, so it never
+ * changes; any other kind is saved as typed. "other" is for old ones, from before kinds were typed.
+ */
 export const CONTAINER_KINDS = {
     shelves: 'Shelves',
     cabinet: 'Cabinet',
@@ -41,7 +44,15 @@ export const CONTAINER_KINDS = {
     other: 'Something else',
 } as const;
 export type ContainerKind = keyof typeof CONTAINER_KINDS;
-export const containerKind = (key: string): ContainerKind => (key in CONTAINER_KINDS ? (key as ContainerKind) : 'other');
+const isKnown = (kind: string): kind is ContainerKind => Object.hasOwn(CONTAINER_KINDS, kind);
+/** A kind as it's shown */
+export const kindName = (kind: string): string => (isKnown(kind) ? CONTAINER_KINDS[kind] : kind);
+/** A kind as it's saved: one of the usual ones' keys, by its name or key in any case, or what was typed */
+export function kindKey(typed: string): string {
+    const text = typed.trim().replace(/\s+/g, ' ');
+    const lower = text.toLowerCase();
+    return (Object.keys(CONTAINER_KINDS) as ContainerKind[]).find((k) => k === lower || CONTAINER_KINDS[k].toLowerCase() === lower) ?? text;
+}
 
 /** What a new container in a room is likely to be */
 export const usualKind = (room: string): ContainerKind => {
@@ -64,7 +75,8 @@ export interface InventoryContainer {
     id: string;
     /** The key of the room it's in */
     room: string;
-    kind: ContainerKind;
+    /** A key of CONTAINER_KINDS, or one they typed */
+    kind: string;
     name: string;
     note: string;
     /** What the one looking can do with it. They can see it, or store in it, or it isn't listed */
@@ -133,7 +145,7 @@ export const roomInput = z.object({ name: name(60) });
 const roomKey = z.string().max(60);
 export const containerInput = z.object({
     room: roomKey,
-    kind: z.enum(Object.keys(CONTAINER_KINDS) as [ContainerKind, ...ContainerKind[]]),
+    kind: z.string().trim().min(1, 'Say what kind it is.').max(40).transform(kindKey),
     name: name(60),
     note: z.string().trim().max(300).default(''),
     /** A crew's. Left out: DEFAULT_ACCESS */
