@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, Optional, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
-import { AuthGuard, CurrentUser } from '../auth/auth.guard';
+import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Optional, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { AuthGuard, CurrentUser, FromSidebar, SidebarMay } from '../auth/auth.guard';
 import {
     chatMessageInput,
     type ChatMessageInput,
@@ -71,6 +71,7 @@ export class ChatsController {
     }
 
     @Post()
+    @SidebarMay()
     create(@CurrentUser() user: Me, @Body(new ZodPipe(newChatInput)) body: NewChatInput) {
         return this.chats.create(user, body);
     }
@@ -91,7 +92,10 @@ export class ChatsController {
     }
 
     @Post(':id/messages')
-    send(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(chatMessageInput)) body: ChatMessageInput) {
+    @SidebarMay()
+    send(@CurrentUser() user: Me, @FromSidebar() sidebar: boolean, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(chatMessageInput)) body: ChatMessageInput) {
+        // Words, emoji, stickers, GIFs and records from the sidebar: money, files and pictures on Deadline itself
+        if (sidebar && (body.transfer || body.request || body.files.length || body.imageIds.length)) throw new ForbiddenException('Send money, files and pictures on Deadline itself.');
         return this.chats.send(user, id, body, { stickers: this.relay.stickers(body.stickerIds) });
     }
 
@@ -102,11 +106,13 @@ export class ChatsController {
     }
 
     @Patch(':id/messages/:messageId')
+    @SidebarMay()
     edit(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('messageId', ParseUUIDPipe) messageId: string, @Body(new ZodPipe(editMessageInput)) body: EditMessageInput) {
         return this.chats.edit(user, id, messageId, body.body, body.note);
     }
 
     @Delete(':id/messages/:messageId')
+    @SidebarMay()
     remove(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('messageId', ParseUUIDPipe) messageId: string) {
         return this.chats.remove(user, id, messageId);
     }
@@ -123,6 +129,7 @@ export class ChatsController {
     }
 
     @Post(':id/read')
+    @SidebarMay()
     @HttpCode(204)
     async read(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
         await this.chats.read(user, id);

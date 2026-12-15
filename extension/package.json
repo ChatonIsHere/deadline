@@ -1,8 +1,8 @@
 {
-    "name": "deadline-panel",
-    "version": "1.0.0",
+    "name": "deadline-sidebar",
+    "version": "1.1.0",
     "private": true,
-    "description": "Deadline in a browser side panel, for playing beside a virtual tabletop",
+    "description": "Deadline in the browser's sidebar",
     "type": "module",
     "scripts": {
         "build": "node scripts/build.mjs",

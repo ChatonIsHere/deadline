@@ -1,4 +1,4 @@
-/* The frame fills the panel. The background is Deadline's own, so nothing flashes white while it loads. */
+/* The frame fills the sidebar. The background is Deadline's own, so nothing flashes white while it loads. */
 html,
 body {
     margin: 0;

@@ -1,17 +1,19 @@
 import { type Entry, type KindInfo, priceText } from '@shared/compendium';
-import { entryCard, entryRows, entryText, plain } from '@shared/panel';
-import { useMemo, useState } from 'react';
+import { entryRows, entryText, plain } from '@shared/panel';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { Say } from '@/components/common';
 import { useKinds } from '@/components/compendium-entry';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { MIN_SEARCH } from '@/components/ui/tag-input';
 import { searchable } from '@/lib/utils';
 import { CopyButton } from '@/pages/panel';
+import { ReferenceResults } from '@/pages/reference';
 
-// The Roll20 panel's compendium (pages/panel.tsx): find an entry and copy it, as text or as a card
-// for Roll20's chat. Its own file, as the compendium is big: it loads when the tab's opened.
+// The sidebar's books (pages/panel.tsx): find a compendium entry and copy it, or search the quick
+// reference. Its own file, as both are big: it loads when the tab's opened.
 
 /** Most entries listed for one search */
 const MOST = 30;
@@ -21,7 +23,31 @@ interface Found {
     info: KindInfo;
 }
 
-export default function PanelCompendium() {
+export default function PanelBooks() {
+    const [book, setBook] = useState(() => localStorage.getItem('deadline-panel-book') ?? 'compendium');
+    return (
+        <Tabs
+            value={book}
+            onValueChange={(b) => {
+                setBook(b);
+                localStorage.setItem('deadline-panel-book', b);
+            }}
+        >
+            <TabsList className="mb-3">
+                <TabsTrigger value="compendium">Compendium</TabsTrigger>
+                <TabsTrigger value="reference">Quick reference</TabsTrigger>
+            </TabsList>
+            <TabsContent value="compendium">
+                <Compendium />
+            </TabsContent>
+            <TabsContent value="reference">
+                <Reference />
+            </TabsContent>
+        </Tabs>
+    );
+}
+
+function Compendium() {
     const kinds = useKinds();
     const [search, setSearch] = useState('');
     const [open, setOpen] = useState<Found | null>(null);
@@ -46,6 +72,7 @@ export default function PanelCompendium() {
                 <Label htmlFor="panel-compendium">Search the compendium</Label>
                 <Input
                     id="panel-compendium"
+                    type="search"
                     value={search}
                     onChange={(e) => {
                         setSearch(e.target.value);
@@ -95,17 +122,28 @@ function EntryCard({ found: { entry, info }, onBack }: { found: Found; onBack: (
                     </div>
                 ))}
             </dl>
-            {/* Plain: its links would take the panel away from itself */}
             <p className="whitespace-pre-line">{plain(entry.text)}</p>
             <div className="flex flex-wrap justify-end gap-2">
                 <Button size="sm" variant="ghost" onClick={onBack}>
                     Back
                 </Button>
                 <CopyButton text={entryText(entry, rows)}>Copy text</CopyButton>
-                <CopyButton text={entryCard(entry, rows)} variant="default" toastText="copied. paste it in Roll20's chat.">
-                    Copy for Roll20
-                </CopyButton>
             </div>
         </Card>
+    );
+}
+
+/** The quick reference, searched as on its own page. Its links open it on Deadline. */
+function Reference() {
+    const [search, setSearch] = useState('');
+    const deferred = useDeferredValue(search);
+    return (
+        <div className="space-y-3">
+            <div>
+                <Label htmlFor="panel-reference">Search the quick reference</Label>
+                <Input id="panel-reference" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="e.g. autofire" />
+            </div>
+            {searchable(deferred).trim().length < MIN_SEARCH ? <Say>type three letters or more.</Say> : <ReferenceResults text={deferred} dice={false} />}
+        </div>
     );
 }

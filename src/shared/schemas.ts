@@ -509,7 +509,7 @@ export const DEFAULT_PINS: Pin[] = [
 /** A compendium entry someone pinned: its table and its id there, "weapons/militech-avenger" */
 export const compendiumPinInput = z.string().max(160).regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, 'Not a compendium entry.');
 
-/** The code a signed in page gave the Roll20 panel, for its own session */
+/** The code a signed in page gave the sidebar, for its own session */
 export const panelSessionInput = z.object({ code: z.string().min(16).max(64) });
 export type PanelSessionInput = z.infer<typeof panelSessionInput>;
 

@@ -105,15 +105,28 @@ export function MessagesPage() {
     );
 }
 
-export function ChatRow({ chat, active, to = chatPath(chat), closable }: { chat: ChatSummary; active: boolean; to?: string; /** Shows close (or reopen) for direct and group chats */ closable?: boolean }) {
-    const row = (
-        <Link
-            to={to}
-            className={cn(
-                'cut-frame flex items-center gap-3 p-2.5 [--cut:8px] hover:[--frame:var(--color-primary)]',
-                active && '[--fill:color-mix(in_oklab,var(--color-primary)_15%,var(--color-card))] [--frame:var(--color-primary)]',
-            )}
-        >
+export function ChatRow({
+    chat,
+    active,
+    to = chatPath(chat),
+    closable,
+    onOpen,
+}: {
+    chat: ChatSummary;
+    active: boolean;
+    to?: string;
+    /** Shows close (or reopen) for direct and group chats */
+    closable?: boolean;
+    /** Opens it where the list is (the sidebar), in place of going to it */
+    onOpen?: () => void;
+}) {
+    const className = cn(
+        'cut-frame flex items-center gap-3 p-2.5 [--cut:8px] hover:[--frame:var(--color-primary)]',
+        onOpen && 'w-full cursor-pointer text-left outline-none focus-visible:[--frame:var(--color-accent)]',
+        active && '[--fill:color-mix(in_oklab,var(--color-primary)_15%,var(--color-card))] [--frame:var(--color-primary)]',
+    );
+    const inner = (
+        <>
             <ChatIcon chat={chat} className={cn('size-10 text-base', chat.archived && 'opacity-60 grayscale')} />
             <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
@@ -128,6 +141,15 @@ export function ChatRow({ chat, active, to = chatPath(chat), closable }: { chat:
                     <UnreadBadge count={chat.unread} />
                 </span>
             </span>
+        </>
+    );
+    const row = onOpen ? (
+        <button type="button" onClick={onOpen} className={className}>
+            {inner}
+        </button>
+    ) : (
+        <Link to={to} className={className}>
+            {inner}
         </Link>
     );
     if (!closable || (chat.kind !== 'direct' && chat.kind !== 'group' && !chat.visiting) || chat.overseen) return row;

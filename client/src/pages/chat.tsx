@@ -28,6 +28,7 @@ import { api, artPreviewUrl, artUrl, uploadImage, useChat, useChatCharacters, us
 import { sendTyping, upsertMessage, useLiveEvent, useViewing } from '@/lib/live';
 import { isTouchKeyboard, useMediaQuery, usePhone, useTouchKeyboard, useVisualViewport } from '@/lib/media';
 import { useOffline } from '@/lib/offline';
+import { inPanel } from '@/lib/panel';
 import { discard, type QueuedMessage, retry, sendMessage, useQueued } from '@/lib/outbox';
 import { enablePush, needsHomeScreen, pushState } from '@/lib/push';
 import { isOldOoc, setShowOoc, useMinute, useShowOoc } from '@/lib/ooc';
@@ -1082,8 +1083,8 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
     const canAttach = images.length + uploading < MAX_CHAT_IMAGES;
     const canCard = cards.length < MAX_CHAT_CARDS;
     const canFile = !!speaking && files.length < MAX_CHAT_FILES;
-    // Money can be asked for of the other character in a direct chat, or of the crew in its chat
-    const canAsk = !!speaking && (chat.kind === 'direct' || chat.kind === 'crew');
+    // Money can be asked for of the other character in a direct chat, or of the crew in its chat. Not from the sidebar, which only sends words, records and expressions
+    const canAsk = !inPanel && !!speaking && (chat.kind === 'direct' || chat.kind === 'crew');
     const onEmoji = (e: ChatEmoji) => insert(`${body && !/\s$/.test(body.slice(0, caret)) ? ' ' : ''}:${e.name}: `);
     const onSticker = (s: ChatSticker) => {
         setSticker(s);
@@ -1206,10 +1207,10 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                             <span className="mb-0.5 shrink-0">
                                 <ComposerMenu
                                     actions={[
-                                        { label: 'Pictures', icon: ImagePlus, disabled: !canAttach, run: () => file.current?.click() },
+                                        ...(inPanel ? [] : [{ label: 'Pictures', icon: ImagePlus, disabled: !canAttach, run: () => file.current?.click() }]),
                                         { label: 'Attach record', icon: Link2, disabled: !canCard, run: () => setPicking(true) },
-                                        ...(speaking ? [{ label: 'Send a file', icon: Paperclip, disabled: !canFile, run: () => setFiling(true) }] : []),
-                                        ...(chat.kind === 'direct' && speaking ? [{ label: 'Send eb', icon: Banknote, run: () => setPaying(true) }] : []),
+                                        ...(speaking && !inPanel ? [{ label: 'Send a file', icon: Paperclip, disabled: !canFile, run: () => setFiling(true) }] : []),
+                                        ...(chat.kind === 'direct' && speaking && !inPanel ? [{ label: 'Send eb', icon: Banknote, run: () => setPaying(true) }] : []),
                                         ...(canAsk ? [{ label: 'Ask for eb', icon: HandCoins, disabled: ooc, run: () => setAsking(true) }] : []),
                                         ...(hasExpressions ? [{ label: 'Emoji and stickers', icon: Smile, run: () => setExpressing(true), keepFocus: true }] : []),
                                         ...(gifsOn ? [{ label: 'GIFs', icon: Film, run: () => setGifPicking(true) }] : []),

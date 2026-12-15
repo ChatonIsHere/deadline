@@ -1,11 +1,11 @@
 {
     "manifest_version": 3,
-    "name": "Deadline Panel",
+    "name": "Deadline Sidebar",
     "version": "0.0.0",
-    "description": "Deadline in your browser's side panel: your runner, inventory, gigs, crew NETs and the compendium, with text to copy into a game's chat.",
+    "description": "Deadline in your browser's sidebar: your runners, their inventory, gigs and messages, the compendium and the quick reference.",
     "permissions": ["sidePanel"],
     "action": {
-        "default_title": "Open the Deadline panel",
+        "default_title": "Open the Deadline sidebar",
         "default_icon": {
             "16": "icons/icon16.png",
             "32": "icons/icon32.png",
@@ -37,7 +37,7 @@
     },
     "browser_specific_settings": {
         "gecko": {
-            "id": "panel@deadline.doxbox.org",
+            "id": "sidebar@deadline.doxbox.org",
             "strict_min_version": "115.0",
             "data_collection_permissions": {
                 "required": ["none"]

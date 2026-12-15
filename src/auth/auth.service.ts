@@ -14,8 +14,8 @@ const DISCORD_API = 'https://discord.com/api/v10';
 const sessionKey = (id: string) => `sess:${id}`;
 
 /**
- * The Roll20 panel's: the browser extension shows /panel in a frame, which can't use the board's
- * own cookie, so it has a session of its own, which only reads (AuthGuard). It's started with a
+ * The sidebar's: the browser extension shows /panel in a frame, which can't use the board's own
+ * cookie, so it has a session of its own, which reads and sends messages (AuthGuard). It's started with a
  * code a signed in page asks for, good for a couple of minutes and once.
  */
 export const PANEL_DAYS = 90;

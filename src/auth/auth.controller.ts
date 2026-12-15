@@ -15,7 +15,7 @@ const STATE_COOKIE = 'deadline_oauth_state';
 const NEXT_COOKIE = 'deadline_next';
 const cookie: CookieOptions = { httpOnly: true, sameSite: 'lax', secure: isProd, path: '/' };
 /**
- * The Roll20 panel's: sent in the extension's frame, a different site from the page around it.
+ * The sidebar's: sent in the extension's frame, a different site from the page around it.
  * Partitioned, so it's kept for that frame alone and no other site can send it.
  */
 const panelCookie: CookieOptions = { httpOnly: true, sameSite: 'none', secure: true, partitioned: true, path: '/' };
@@ -113,7 +113,7 @@ export class AuthController {
         return user;
     }
 
-    /** For the Roll20 panel: a code it starts its own session with. Asked for on the board, signed in as themselves. */
+    /** For the sidebar: a code it starts its own session with. Asked for on the board, signed in as themselves. */
     @Post('api/panel/code')
     @UseGuards(AuthGuard)
     async panelCode(@CurrentUser() user: Me, @Req() req: Signed) {
@@ -121,7 +121,7 @@ export class AuthController {
         return { code: await this.auth.panelCode(user.id) };
     }
 
-    /** The panel's session, in its frame. Only ever reads (AuthGuard). */
+    /** The sidebar's session, in its frame. It reads, and sends messages (AuthGuard, SidebarMay). */
     @Post('api/panel/session')
     @HttpCode(204)
     async panelSession(@Body(new ZodPipe(panelSessionInput)) body: PanelSessionInput, @Res({ passthrough: true }) res: Response) {

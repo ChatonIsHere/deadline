@@ -24,7 +24,7 @@ interface SocketData {
     user: Me;
     /** The session cookie, to look them up again: their roles or player view may have changed since they connected */
     session?: string;
-    /** Signed in by the Roll20 panel's session, which only reads: it can't say they're typing */
+    /** Signed in by the sidebar's session (the browser extension) */
     panel?: boolean;
     lastTyping?: number;
 }
@@ -72,7 +72,7 @@ export class LiveGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
         if (data?.user) this.live.setViewing(client.id, data.user.id, []);
     }
 
-    /** The board's own session, or else the Roll20 panel's */
+    /** The board's own session, or else the sidebar's */
     private async signedIn(own: string | undefined, panel: string | undefined): Promise<{ user: Me; session: string; panel: boolean } | null> {
         const user = await this.auth.user(own);
         if (user) return { user, session: own!, panel: false };
@@ -112,7 +112,7 @@ export class LiveGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     @SubscribeMessage('typing')
     async typing(@ConnectedSocket() client: Socket, @MessageBody() body: { chatId?: unknown; runnerId?: unknown }) {
         const data = await this.current(client);
-        if (!data || data.panel || typeof body?.chatId !== 'string' || typeof body.runnerId !== 'string' || !isUuid(body.chatId)) return;
+        if (!data || typeof body?.chatId !== 'string' || typeof body.runnerId !== 'string' || !isUuid(body.chatId)) return;
         const now = Date.now();
         if (data.lastTyping && now - data.lastTyping < TYPING_GAP_MS) return;
         data.lastTyping = now;

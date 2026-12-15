@@ -56,9 +56,9 @@ async function amoVersion(guid) {
 }
 
 const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
-const zipFor = (browser) => path.join(root, 'dist', `deadline-panel-${browser}-v${version}.zip`);
+const zipFor = (browser) => path.join(root, 'dist', `deadline-sidebar-${browser}-v${version}.zip`);
 
-console.log(`\nDeadline Panel v${version} (target: ${target}${dryRun ? ', dry run' : ''})\n`);
+console.log(`\nDeadline Sidebar v${version} (target: ${target}${dryRun ? ', dry run' : ''})\n`);
 
 // What's submitted should be what's committed
 const dirty = capture('git', ['status', '--porcelain', '--', '.']);

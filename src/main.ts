@@ -14,7 +14,7 @@ import { StorageService } from './storage/storage.service';
 
 const ROOT = join(__dirname, '..');
 
-/** The Roll20 panel's pages: shown in a browser extension's frame, and its Connect window, opened from there */
+/** The sidebar's pages: shown in a browser extension's frame, and its Connect window, opened from there */
 const isPanelPage = (path: string) => path === '/panel' || path.startsWith('/panel/');
 
 /** Requests Nest handles (including stored pictures under /images). Everything else is the web app. */

@@ -272,11 +272,8 @@ const MAX_RESULTS = 25;
 
 /** /reference: search every page as you type; with nothing typed, the pages there are. */
 export function ReferenceIndexPage() {
-    const quinnOn = useQuinnOn();
-    const { text, setText, deferred, query } = useSearch();
+    const { text, setText, deferred } = useSearch();
     const touch = useTouch();
-    const { pages } = useReferencePages();
-    const results = useMemo(() => (query.length ? pages.flatMap((page) => matchingSections(page, query).map((m) => ({ page, ...m }))) : []), [query, pages]);
 
     return (
         <div className="space-y-4">
@@ -288,33 +285,40 @@ export function ReferenceIndexPage() {
                 </h1>
                 <Input type="search" autoFocus={!touch} value={text} onChange={(e) => setText(e.target.value)} placeholder="Search the rules: slide, autofire, death save..." aria-label="Search the quick reference" className="h-9 min-w-44 flex-1" />
             </div>
-            {query.length > 0 ? (
-                results.length ? (
-                    <div className="space-y-8">
-                        <p className="text-xs text-muted-foreground">
-                            {results.length} section{results.length === 1 ? '' : 's'}
-                            {results.length > MAX_RESULTS && `, the first ${MAX_RESULTS} shown. More words narrow it down.`}
-                        </p>
-                        {results.slice(0, MAX_RESULTS).map(({ page, s, blocks }) => (
-                            <section key={`${page.slug}-${s.id}`} className="min-w-0 space-y-3">
-                                <Link to={`${referenceUrl(page)}?q=${encodeURIComponent(deferred.trim())}#${s.id}`} className="group block">
-                                    <span className="font-display text-xs tracking-wider text-muted-foreground uppercase">{page.title} ›</span>{' '}
-                                    <span className="font-display text-lg text-primary group-hover:underline">{bareTitle(s.title)}</span>
-                                </Link>
-                                <ResultPage.Provider value={page.slug}>
-                                    <DiceFor.Provider value={quinnOn ? page.title : null}>
-                                        <Blocks blocks={blocks} />
-                                    </DiceFor.Provider>
-                                </ResultPage.Provider>
-                            </section>
-                        ))}
-                    </div>
-                ) : (
-                    <Say>nothing in the quick reference matches.</Say>
-                )
-            ) : (
-                <Contents />
-            )}
+            {toQuery(deferred).length > 0 ? <ReferenceResults text={deferred} /> : <Contents />}
+        </div>
+    );
+}
+
+/**
+ * The quick reference's sections with every word of `text` in them, each under a link to its page.
+ * `dice`: its dice roll with Quinn when that's on (not in the sidebar, which can't).
+ */
+export function ReferenceResults({ text, dice = true }: { text: string; dice?: boolean }) {
+    const quinnOn = useQuinnOn() && dice;
+    const { pages } = useReferencePages();
+    const query = useMemo(() => toQuery(text), [text]);
+    const results = useMemo(() => (query.length ? pages.flatMap((page) => matchingSections(page, query).map((m) => ({ page, ...m }))) : []), [query, pages]);
+    if (!results.length) return <Say>nothing in the quick reference matches.</Say>;
+    return (
+        <div className="space-y-8">
+            <p className="text-xs text-muted-foreground">
+                {results.length} section{results.length === 1 ? '' : 's'}
+                {results.length > MAX_RESULTS && `, the first ${MAX_RESULTS} shown. More words narrow it down.`}
+            </p>
+            {results.slice(0, MAX_RESULTS).map(({ page, s, blocks }) => (
+                <section key={`${page.slug}-${s.id}`} className="min-w-0 space-y-3">
+                    <Link to={`${referenceUrl(page)}?q=${encodeURIComponent(text.trim())}#${s.id}`} className="group block">
+                        <span className="font-display text-xs tracking-wider text-muted-foreground uppercase">{page.title} ›</span>{' '}
+                        <span className="font-display text-lg text-primary group-hover:underline">{bareTitle(s.title)}</span>
+                    </Link>
+                    <ResultPage.Provider value={page.slug}>
+                        <DiceFor.Provider value={quinnOn ? page.title : null}>
+                            <Blocks blocks={blocks} />
+                        </DiceFor.Provider>
+                    </ResultPage.Provider>
+                </section>
+            ))}
         </div>
     );
 }

@@ -1,33 +1,39 @@
+import { LIFESTYLES, livingFor } from '@shared/downtime';
 import type { FileOwner } from '@shared/files';
 import type { InventoryView } from '@shared/inventory';
-import { gigCard, gigText, itemText } from '@shared/panel';
-import { type GigLink, isLive, type RunnerCard } from '@shared/schemas';
+import { itemText } from '@shared/panel';
+import { type GigView, isLive, type RunnerCard, type RunnerView } from '@shared/schemas';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, ExternalLink } from 'lucide-react';
+import { ArrowLeft, BookOpen, Briefcase, Copy, ExternalLink, type LucideIcon, MessageSquare, MessageSquarePlus, Package, User } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { ChatIcon, NewChatDialog, UnreadBadge, useUnreadCount } from '@/components/chat';
 import { Eb, Loading, Say } from '@/components/common';
-import { Markdown } from '@/components/markdown';
+import { GigCard } from '@/components/gig-card';
 import { inventoryKey, inventoryUrl } from '@/components/inventory-items';
-import { NetDiagram } from '@/components/net/diagram';
+import { RunnerAvatar } from '@/components/runner';
+import { RunnerWheel } from '@/components/runner-wheel';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { MoreMenu } from '@/components/ui/menu';
 import { Select } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { api, ApiError, queries, useCrewNets, useGig, useMe, useMyRunners, useRunner, useRunnerBank } from '@/lib/api';
-import { useLiveUpdates } from '@/lib/live';
+import { api, ApiError, queries, useChat, useChats, useGig, useGigs, useMe, useMyRunners, useRunner, useRunnerBank, useUser } from '@/lib/api';
 import { itemKey } from '@/lib/items';
+import { useLiveUpdates } from '@/lib/live';
+import { popOut } from '@/lib/panel';
+import { cn } from '@/lib/utils';
+import { ChatRow } from '@/pages/messages';
+import { MiniChatView, OocToggle, SpeakingAs } from '@/pages/chat';
 
-// The Roll20 panel: Deadline in a browser extension's side panel, beside a game. It only reads,
-// and copies text for the player to paste into Roll20 themselves: nothing here goes near Roll20.
-// It has a session of its own (AuthService.panelUser), started from /panel/connect in a window
-// of its own, where the board's sign-in is.
+// The sidebar: Deadline in a browser extension's side panel, beside whatever else is open. It
+// shows things and sends messages; anything else is done on Deadline itself, which its links
+// open in a window of their own. It has a session of its own (AuthService.panelUser), started
+// from /panel/connect in a window of its own, where the board's sign-in is.
 
-const PanelCompendium = lazy(() => import('@/components/panel-compendium'));
+const PanelBooks = lazy(() => import('@/components/panel-compendium'));
 
-/** What the Connect window says when it's done: the code to start the panel's session with */
+/** What the Connect window says when it's done: the code to start the sidebar's session with */
 interface Connected {
     type: 'deadline-panel';
     code: string;
@@ -37,7 +43,7 @@ interface Connected {
 export async function copy(text: string, what = 'copied.') {
     try {
         await navigator.clipboard.writeText(text);
-        // One at a time: the panel's narrow, and copying again shouldn't stack them up
+        // One at a time: the sidebar's narrow, and copying again shouldn't stack them up
         toast.success(what, { id: 'panel-copy' });
     } catch {
         toast.error("couldn't copy. select the text and copy it yourself.", { id: 'panel-copy' });
@@ -45,21 +51,47 @@ export async function copy(text: string, what = 'copied.') {
 }
 
 /** A button that copies, with what it copies as its name */
-export function CopyButton({ text, children = 'Copy', toastText, variant = 'outline' }: { text: string; children?: ReactNode; toastText?: string; variant?: 'outline' | 'default' }) {
+export function CopyButton({ text, children = 'Copy' }: { text: string; children?: ReactNode }) {
     return (
-        <Button size="sm" variant={variant} onClick={() => void copy(text, toastText)}>
+        <Button size="sm" variant="outline" onClick={() => void copy(text)}>
             <Copy /> {children}
         </Button>
     );
 }
 
+/**
+ * Links in the sidebar don't take it away from itself: Deadline's pages open in a window of
+ * their own (lib/panel.ts), other sites in a tab. Caught before the router's links see the click.
+ */
+function useLinksOut() {
+    useEffect(() => {
+        const out = (e: MouseEvent) => {
+            if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            const a = (e.target as Element | null)?.closest?.('a[href]');
+            if (!(a instanceof HTMLAnchorElement) || a.hasAttribute('download')) return;
+            const url = new URL(a.href, location.href);
+            const ours = url.origin === location.origin;
+            if (ours && (url.pathname === '/panel' || url.pathname.startsWith('/panel/'))) return;
+            e.preventDefault();
+            if (ours) popOut(url.pathname + url.search + url.hash);
+            else window.open(url.href, '_blank', 'noopener');
+        };
+        document.addEventListener('click', out, true);
+        return () => document.removeEventListener('click', out, true);
+    }, []);
+}
+
 export function PanelPage() {
     const me = useMe();
     useLiveUpdates(!!me.data);
-    return <main className="min-h-dvh p-3">{me.data ? <Board /> : me.isError && !(me.error instanceof ApiError && me.error.status === 401) ? <Say>{me.error.message}</Say> : me.isError ? <Connect /> : <Loading>connecting...</Loading>}</main>;
+    useLinksOut();
+    if (me.data) return <Board />;
+    return (
+        <main className="min-h-dvh p-3">{me.isError && !(me.error instanceof ApiError && me.error.status === 401) ? <Say>{me.error.message}</Say> : me.isError ? <Connect /> : <Loading>connecting...</Loading>}</main>
+    );
 }
 
-/** Not signed in here yet: the Connect window, where the board's sign-in is, gives the panel a session of its own */
+/** Not signed in here yet: the Connect window, where the board's sign-in is, gives the sidebar a session of its own */
 function Connect() {
     const queryClient = useQueryClient();
     const [waiting, setWaiting] = useState(false);
@@ -78,10 +110,10 @@ function Connect() {
     }, [queryClient]);
     return (
         <Card className="space-y-4">
-            <CardTitle help="the panel shows your runners, their inventory and gigs, your crews' NET Architectures and the compendium, and copies text to paste in Roll20. it only reads: nothing changes from here.">
+            <CardTitle help="the sidebar shows your runners, their inventory, gigs and messages, and the compendium and quick reference. it sends messages too; everything else is done on Deadline itself.">
                 Connect to Deadline
             </CardTitle>
-            <p>Log in once, in a window of its own, and the panel stays connected.</p>
+            <p>Log in once, in a window of its own, and the sidebar stays connected.</p>
             {error && <p className="text-destructive">{error}</p>}
             <div className="flex justify-end">
                 <Button
@@ -97,7 +129,7 @@ function Connect() {
     );
 }
 
-/** The Connect window: opened by the panel, signed in as the board is. Hands the panel a code, then closes. */
+/** The Connect window: opened by the sidebar, signed in as the board is. Hands the sidebar a code, then closes. */
 export function PanelConnectPage() {
     const me = useMe();
     const [done, setDone] = useState(false);
@@ -107,7 +139,7 @@ export function PanelConnectPage() {
         setError('');
         try {
             const { code } = await api<{ code: string }>('/api/panel/code', 'POST');
-            // Only to a page of ours: the panel's frame
+            // Only to a page of ours: the sidebar's frame
             opener!.postMessage({ type: 'deadline-panel', code } satisfies Connected, location.origin);
             setDone(true);
             window.close();
@@ -121,7 +153,7 @@ export function PanelConnectPage() {
                 <Loading>connecting...</Loading>
             ) : !me.data ? (
                 <Card className="space-y-4">
-                    <CardTitle>Log in to connect the panel</CardTitle>
+                    <CardTitle>Log in to connect the sidebar</CardTitle>
                     <div className="flex justify-end">
                         <Button asChild>
                             <a href="/auth/login?next=/panel/connect">Log in with Discord</a>
@@ -131,12 +163,12 @@ export function PanelConnectPage() {
             ) : done ? (
                 <Say>connected. you can close this window.</Say>
             ) : !opener ? (
-                <Say>open this from the Connect button in the Roll20 panel.</Say>
+                <Say>open this from the Connect button in the sidebar.</Say>
             ) : (
                 <Card className="space-y-4">
-                    <CardTitle help="the panel gets a sign-in of its own that only reads. log out of it from its menu.">Connect the Roll20 panel?</CardTitle>
+                    <CardTitle help="the sidebar gets a sign-in of its own. disconnect it from its menu.">Connect the sidebar?</CardTitle>
                     <p>
-                        It shows what you can see on Deadline, as <span className="text-primary">{me.data.name}</span>, and can't change anything.
+                        It shows what you can see on Deadline, as <span className="text-primary">{me.data.name}</span>, and sends messages as your runners. Anything else is done on Deadline itself.
                     </p>
                     {error && <p className="text-destructive">{error}</p>}
                     <div className="flex justify-end gap-2">
@@ -151,113 +183,198 @@ export function PanelConnectPage() {
     );
 }
 
-const TABS = [
-    { key: 'runner', label: 'Runner' },
-    { key: 'inventory', label: 'Inventory' },
-    { key: 'gig', label: 'Gig' },
-    { key: 'compendium', label: 'Compendium' },
-    { key: 'net', label: 'NET' },
-] as const;
+const TABS: { key: string; label: string; short: string; icon: LucideIcon }[] = [
+    { key: 'runner', label: 'Runner', short: 'RNR', icon: User },
+    { key: 'inventory', label: 'Inventory', short: 'INV', icon: Package },
+    { key: 'gigs', label: 'Gigs', short: 'GIG', icon: Briefcase },
+    { key: 'books', label: 'Compendium and quick reference', short: 'REF', icon: BookOpen },
+    { key: 'messages', label: 'Messages', short: 'MSG', icon: MessageSquare },
+];
 
-/** Signed in: their runner at the top, and a tab for each thing */
+/** "Solo 6, Tech 2" */
+const rolesText = (r: RunnerCard) => r.roles.map((role) => (r.ranks[role] ? `${role} ${r.ranks[role]}` : role)).join(', ');
+
+/** Signed in: their runners on a wheel at the top, the tab's page, and the tabs along the bottom */
 function Board() {
     const { data: runners } = useMyRunners();
+    const { data: chats } = useChats();
+    const unread = useUnreadCount();
     const [runnerId, setRunnerId] = useState<string | null>(() => localStorage.getItem('deadline-panel-runner'));
-    const [tab, setTab] = useState<string>(() => localStorage.getItem('deadline-panel-tab') ?? 'runner');
+    const [saved, setTab] = useState(() => localStorage.getItem('deadline-panel-tab') ?? 'runner');
+    const tab = TABS.some((t) => t.key === saved) ? saved : 'runner';
     const queryClient = useQueryClient();
-    const active = (runners ?? []).filter((r) => r.status === 'active');
+    const active = useMemo(() => (runners ?? []).filter((r) => r.status === 'active'), [runners]);
     const runner = active.find((r) => r.id === runnerId) ?? active[0] ?? null;
+    // Each runner's unread messages, for their place on the wheel
+    const unreadBy = useMemo(() => {
+        const by: Record<string, number> = {};
+        for (const c of chats ?? []) if (c.unread && !c.watching) for (const m of c.members) by[m.id] = (by[m.id] ?? 0) + c.unread;
+        return by;
+    }, [chats]);
     const pick = (id: string) => {
         setRunnerId(id);
         localStorage.setItem('deadline-panel-runner', id);
     };
+    const go = (key: string) => {
+        setTab(key);
+        localStorage.setItem('deadline-panel-tab', key);
+    };
     const logOut = () => void api('/api/panel/logout', 'POST').then(() => queryClient.resetQueries());
-    if (!runners) return <Loading>finding your runners...</Loading>;
+    const shown = TABS.find((t) => t.key === tab)!;
+
     return (
-        <div className="space-y-3">
-            <div className="flex items-end gap-2">
-                <div className="min-w-0 flex-1">
-                    {active.length > 1 ? (
-                        <>
-                            <Label htmlFor="panel-runner">Runner</Label>
-                            <Select id="panel-runner" value={runner?.id ?? ''} onChange={pick} options={active.map((r) => ({ value: r.id, label: r.handle, handle: r.slug }))} />
-                        </>
-                    ) : (
-                        <p className="truncate font-display text-lg text-primary uppercase">{runner?.handle ?? 'Deadline'}</p>
-                    )}
-                </div>
-                <Button asChild size="icon" variant="outline" title="Open Deadline" aria-label="Open Deadline in a new tab">
-                    <a href={runner ? `/runners/${runner.slug}` : '/gigs'} target="_blank" rel="noreferrer">
-                        <ExternalLink />
-                    </a>
-                </Button>
-                <MoreMenu size="icon" label="More for the panel" items={[{ key: 'out', label: 'Disconnect', hint: 'log the panel out. Deadline stays logged in', onSelect: logOut }]} />
-            </div>
-            <Tabs
-                value={tab}
-                onValueChange={(t) => {
-                    setTab(t);
-                    localStorage.setItem('deadline-panel-tab', t);
-                }}
-            >
-                <TabsList className="mb-3">
-                    {TABS.map((t) => (
-                        <TabsTrigger key={t.key} value={t.key} className="px-2">
-                            {t.label}
-                        </TabsTrigger>
-                    ))}
-                </TabsList>
-                <TabsContent value="runner">{runner ? <RunnerTab runner={runner} /> : <NoRunner />}</TabsContent>
-                <TabsContent value="inventory">{runner ? <InventoryTab runner={runner} /> : <NoRunner />}</TabsContent>
-                <TabsContent value="gig">{runner ? <GigTab runner={runner} /> : <NoRunner />}</TabsContent>
-                <TabsContent value="compendium">
+        <div className="flex h-dvh flex-col">
+            <header className="shrink-0 border-b-2 border-primary/40 px-3 pt-3 pb-2">
+                {!runners ? (
+                    <Loading>finding your runners...</Loading>
+                ) : (
+                    <>
+                        {active.length > 1 ? <RunnerWheel runners={active} current={runner!.id} onPick={pick} unread={unreadBy} /> : runner && <RunnerAvatar runner={runner} large className="mx-auto size-20 text-2xl" />}
+                        <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+                            <Button asChild size="icon" variant="ghost" title="Open on Deadline" aria-label={runner ? `Open ${runner.handle} on Deadline` : 'Open Deadline'}>
+                                <a href={runner ? `/runners/${runner.slug}` : '/gigs'}>
+                                    <ExternalLink />
+                                </a>
+                            </Button>
+                            <div className="min-w-0 text-center">
+                                <p className="truncate font-display text-lg text-primary uppercase">{runner?.handle ?? 'Deadline'}</p>
+                                {runner && <p className="truncate text-muted-foreground">{rolesText(runner)}</p>}
+                            </div>
+                            <MoreMenu size="icon" label="More for the sidebar" items={[{ key: 'out', label: 'Disconnect', hint: 'log the sidebar out. Deadline stays logged in', onSelect: logOut }]} />
+                        </div>
+                    </>
+                )}
+            </header>
+            <main id="panel-page" role="tabpanel" aria-label={shown.label} className="min-h-0 flex-1 overflow-y-auto p-3">
+                {!runners ? null : tab === 'books' ? (
                     <Suspense fallback={<Loading>opening the books...</Loading>}>
-                        <PanelCompendium />
+                        <PanelBooks />
                     </Suspense>
-                </TabsContent>
-                <TabsContent value="net">{runner ? <NetTab runner={runner} /> : <NoRunner />}</TabsContent>
-            </Tabs>
+                ) : tab === 'gigs' ? (
+                    <GigsTab />
+                ) : !runner ? (
+                    <Say>no active runner yet. make one on Deadline.</Say>
+                ) : tab === 'inventory' ? (
+                    <InventoryTab runner={runner} />
+                ) : tab === 'messages' ? (
+                    <MessagesTab key={runner.id} runner={runner} />
+                ) : (
+                    <RunnerTab runner={runner} />
+                )}
+            </main>
+            <nav role="tablist" aria-label="Sidebar" className="flex shrink-0 border-t-2 border-primary/40 bg-background pb-[env(safe-area-inset-bottom)]">
+                {TABS.map((t) => (
+                    <button
+                        key={t.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={t.key === tab}
+                        aria-controls="panel-page"
+                        aria-label={t.label}
+                        title={t.label}
+                        onClick={() => go(t.key)}
+                        className={cn(
+                            'flex h-16 flex-1 cursor-pointer flex-col items-center justify-center gap-1 border-t-3 outline-none transition-colors duration-150 focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]',
+                            t.key === tab ? 'border-primary bg-primary/20 text-primary' : 'border-transparent text-muted-foreground hover:text-foreground',
+                        )}
+                    >
+                        <span className="relative">
+                            <t.icon className="size-5" aria-hidden />
+                            {t.key === 'messages' && <UnreadBadge count={unread} className="absolute -top-2 left-3.5" />}
+                        </span>
+                        <span className="font-display text-sm tracking-widest">{t.short}</span>
+                    </button>
+                ))}
+            </nav>
         </div>
     );
 }
 
-const NoRunner = () => <Say>no active runner yet. make one on Deadline.</Say>;
+/** The gig to show as theirs now: the next of theirs that's on */
+function currentGig(gigs: RunnerView['gigs']) {
+    return gigs.filter((g) => isLive(g.status)).sort((a, b) => (a.sessionAt ?? Infinity) - (b.sessionAt ?? Infinity))[0];
+}
 
 function RunnerTab({ runner }: { runner: RunnerCard }) {
     const { data: profile } = useRunner(runner.slug);
     const { data: bank } = useRunnerBank(runner.id);
+    const now = profile && currentGig(profile.gigs);
+    const { data: gig } = useGig(now?.ref);
     if (!profile) return <Loading>reading {runner.handle}...</Loading>;
-    const humanity = profile.humanity?.current != null ? `${profile.humanity.current}/${profile.humanity.max ?? '?'}` : null;
-    const ip = profile.ip?.current ?? null;
+    const humanity = profile.humanity?.current != null ? `${profile.humanity.current}/${profile.humanity.max ?? '?'}` : 'not set';
+    const ip = profile.ip?.current;
     const accounts = (bank?.accounts ?? []).filter((a) => !a.closed);
-    const total = accounts.reduce((n, a) => n + a.balance, 0);
-    const line = [runner.handle, humanity && `Humanity ${humanity}`, ip != null && `IP ${ip.toLocaleString('en-GB')}`, bank && `${total.toLocaleString('en-GB')}eb`].filter(Boolean).join(' · ');
+    const d = profile.downtime;
+    const home = d && livingFor(d.living, d.customLiving, d.crewHome);
+    const lifestyle = d && LIFESTYLES.find((l) => l.key === d.lifestyle);
     return (
-        <Card className="space-y-4">
-            <CardTitle actions={<CopyButton text={line} />}>{runner.handle}</CardTitle>
-            <dl className="grid grid-cols-2 gap-3">
-                <Fact label="Humanity" value={humanity ?? 'not set'} />
-                <Fact label="IP" value={ip != null ? ip.toLocaleString('en-GB') : 'not set'} />
-            </dl>
-            {bank && (
-                <div>
-                    <p className={overlineClass}>Bank</p>
-                    <ul className="divide-y divide-border">
-                        {accounts.map((a) => (
-                            <li key={a.id} className="flex items-center justify-between gap-3 py-1.5">
-                                <span className="min-w-0 break-words">{a.name}</span>
-                                <Eb amount={a.balance} className="tabular-nums" />
+        <div className="space-y-3">
+            {runner.tagline && <p className="text-center text-muted-foreground italic">{runner.tagline}</p>}
+            <Card>
+                <dl className="grid grid-cols-2 gap-3">
+                    <Fact label="Humanity" value={humanity} />
+                    <Fact label="IP" value={ip != null ? ip.toLocaleString('en-GB') : 'not set'} />
+                    {d && <Fact label="DT left" value={d.balance} />}
+                    {bank && <Fact label="Bank" value={<Eb amount={accounts.reduce((n, a) => n + a.balance, 0)} />} />}
+                </dl>
+            </Card>
+            <section className="space-y-2" aria-label="Current gig">
+                <p className={overlineClass}>Current gig</p>
+                {!now ? <Say>no gig on. find one under Gigs.</Say> : gig ? <GigCard gig={gig} /> : <Loading>reading the brief...</Loading>}
+            </section>
+            {d && (
+                <Card className="space-y-2">
+                    <CardTitle>Living</CardTitle>
+                    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+                        <dt className={overlineClass}>Home</dt>
+                        <dd className="break-words">{home?.label ?? (d.starting ? 'a cube hotel, to start' : 'nowhere yet')}</dd>
+                        <dt className={overlineClass}>Lifestyle</dt>
+                        <dd className="break-words">{lifestyle?.label ?? 'not picked'}</dd>
+                        <dt className={overlineClass}>A month</dt>
+                        <dd>
+                            <Eb amount={d.totals.due} />
+                        </dd>
+                    </dl>
+                </Card>
+            )}
+            {profile.crews.length > 0 && (
+                <Card className="space-y-2">
+                    <CardTitle>Crews</CardTitle>
+                    <ul className="-mx-2">
+                        {profile.crews.map((c) => (
+                            <li key={c.id}>
+                                <a href={`/crews/${c.slug}`} className="flex items-center gap-3 px-2 py-1.5 outline-none hover:bg-muted focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]">
+                                    <RunnerAvatar runner={{ handle: c.name, imageId: c.imageId }} className="size-8" />
+                                    <span className="min-w-0 flex-1 break-words text-primary">{c.name}</span>
+                                    <span className="shrink-0 text-muted-foreground">{c.rank}</span>
+                                </a>
                             </li>
                         ))}
                     </ul>
-                    {accounts.length === 0 && <Say>no accounts.</Say>}
-                </div>
+                </Card>
             )}
-        </Card>
+            {bank && (
+                <Card className="space-y-2">
+                    <CardTitle>Bank</CardTitle>
+                    {accounts.length ? (
+                        <ul className="divide-y divide-border">
+                            {accounts.map((a) => (
+                                <li key={a.id} className="flex items-center justify-between gap-3 py-1.5">
+                                    <span className="min-w-0 break-words">{a.name}</span>
+                                    <Eb amount={a.balance} />
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <Say>no accounts.</Say>
+                    )}
+                </Card>
+            )}
+        </div>
     );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+function Fact({ label, value }: { label: string; value: ReactNode }) {
     return (
         <div>
             <dt className={overlineClass}>{label}</dt>
@@ -278,29 +395,26 @@ function InventoryTab({ runner }: { runner: RunnerCard }) {
     const { data: view, error } = useQuery({ queryKey: inventoryKey(owner), queryFn: () => api<InventoryView>(inventoryUrl(owner)), retry: false });
     // Every word, anywhere in its name or note
     const words = itemKey(search).split(/\s+/).filter(Boolean);
-    const q = words.length > 0;
     const rooms = new Map(view?.rooms.map((r) => [r.key, r.name]));
     const containers = (view?.containers ?? [])
         .map((c) => ({ ...c, items: (c.items ?? []).filter((i) => words.every((w) => itemKey(`${i.name} ${i.description}`).includes(w))) }))
         .filter((c) => c.items.length);
     return (
         <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2">
-                <div className="min-w-0">
-                    <Label htmlFor="panel-owner">Whose</Label>
-                    <Select id="panel-owner" value={key} onChange={setPicked} options={owners} />
-                </div>
-                <div className="min-w-0">
-                    <Label htmlFor="panel-search">Search</Label>
-                    <Input id="panel-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="e.g. Grenade" />
-                </div>
+            <div>
+                <Label htmlFor="panel-owner">Whose</Label>
+                <Select id="panel-owner" value={key} onChange={setPicked} options={owners} />
+            </div>
+            <div>
+                <Label htmlFor="panel-search">Search</Label>
+                <Input id="panel-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="e.g. Grenade" />
             </div>
             {error ? (
                 <Say>{error.message}</Say>
             ) : !view ? (
                 <Loading>counting...</Loading>
             ) : !containers.length ? (
-                <Say>{q ? 'nothing like that.' : 'nothing kept here yet.'}</Say>
+                <Say>{words.length ? 'nothing like that.' : 'nothing kept here yet.'}</Say>
             ) : (
                 containers.map((c) => (
                     <Card key={c.id} className="space-y-1 p-3">
@@ -325,92 +439,112 @@ function InventoryTab({ runner }: { runner: RunnerCard }) {
     );
 }
 
-/** The gig to show first: one on now, the next to come, or the last they did */
-function firstGig(gigs: GigLink[]): GigLink | undefined {
-    const live = gigs.filter((g) => isLive(g.status));
-    return live.sort((a, b) => (a.sessionAt ?? Infinity) - (b.sessionAt ?? Infinity))[0] ?? gigs.filter((g) => g.status === 'completed').sort((a, b) => (b.sessionAt ?? 0) - (a.sessionAt ?? 0))[0];
-}
+const isDone = (g: GigView) => g.status === 'completed' || g.status === 'cancelled';
 
-function GigTab({ runner }: { runner: RunnerCard }) {
-    const { data: profile } = useRunner(runner.slug);
-    const gigs = useMemo(() => (profile?.gigs ?? []).filter((g) => isLive(g.status) || g.status === 'completed'), [profile?.gigs]);
-    const [picked, setPicked] = useState('');
-    const shown = gigs.find((g) => g.id === picked) ?? firstGig(gigs);
-    const { data: gig } = useGig(shown?.ref);
-    if (!profile) return <Loading>reading {runner.handle}...</Loading>;
-    if (!shown) return <Say>no gigs yet.</Say>;
+const GIG_LISTS: { value: string; label: string; filter: (g: GigView, me: string) => boolean }[] = [
+    { value: 'live', label: 'Live', filter: (g) => isLive(g.status) },
+    // Live gigs one of their runners is on, or waiting for a place on
+    { value: 'mine', label: 'Signed up', filter: (g, me) => isLive(g.status) && [...g.slots.map((s) => s.runner), ...g.reserves].some((r) => r?.ownerId === me) },
+    { value: 'old', label: 'Old gigs', filter: isDone },
+];
+
+/** The board's gigs, a card each, one under another. A card opens the gig on Deadline, in a window of its own. */
+function GigsTab() {
+    const me = useUser();
+    const { data: gigs, isPending } = useGigs();
+    const [list, setList] = useState(() => localStorage.getItem('deadline-panel-gigs') ?? 'live');
+    const shown = GIG_LISTS.find((l) => l.value === list) ?? GIG_LISTS[0];
+    const cards = (gigs ?? []).filter((g) => shown.filter(g, me.id));
     return (
         <div className="space-y-3">
-            {gigs.length > 1 && (
-                <div>
-                    <Label htmlFor="panel-gig">Gig</Label>
-                    <Select id="panel-gig" value={shown.id} onChange={setPicked} options={gigs.map((g) => ({ value: g.id, label: g.name, hint: g.status === 'completed' ? 'done' : undefined }))} />
-                </div>
-            )}
-            {!gig ? (
-                <Loading>reading the brief...</Loading>
+            <div>
+                <Label htmlFor="panel-gigs">Show</Label>
+                <Select
+                    id="panel-gigs"
+                    value={shown.value}
+                    onChange={(v) => {
+                        setList(v);
+                        localStorage.setItem('deadline-panel-gigs', v);
+                    }}
+                    options={GIG_LISTS.map((l) => ({ value: l.value, label: l.label }))}
+                />
+            </div>
+            {isPending ? (
+                <Loading>pulling records...</Loading>
+            ) : cards.length ? (
+                cards.map((g) => <GigCard key={g.id} gig={g} />)
             ) : (
-                <Card className="space-y-3">
-                    <CardTitle>{gig.name}</CardTitle>
-                    {gig.location && <p className="text-muted-foreground">{gig.location}</p>}
-                    <Markdown text={gig.brief} />
-                    <ul className="list-disc space-y-1 pl-5">
-                        {gig.primaryObjective.map((o) => (
-                            <li key={o}>{o}</li>
-                        ))}
-                        {gig.objectives
-                            .filter((o) => !o.secret && o.text.trim())
-                            .map((o) => (
-                                <li key={o.text}>
-                                    {o.text}
-                                    {o.bonus ? (
-                                        <span className="text-muted-foreground">
-                                            {' '}
-                                            +<Eb amount={o.bonus} />
-                                            {o.each ? ' each' : ''}
-                                        </span>
-                                    ) : null}
-                                </li>
-                            ))}
-                    </ul>
-                    <div className="flex flex-wrap justify-end gap-2">
-                        <CopyButton text={gigText(gig)}>Copy brief</CopyButton>
-                        <CopyButton text={gigCard(gig)} variant="default" toastText="copied. paste it in Roll20's chat.">
-                            Copy for Roll20
-                        </CopyButton>
-                    </div>
-                </Card>
+                <Say>{shown.value === 'mine' ? 'not signed up for anything.' : 'nothing on the wire.'}</Say>
             )}
         </div>
     );
 }
 
-/** The NET Architectures of their crews */
-function NetTab({ runner }: { runner: RunnerCard }) {
-    const { data: profile } = useRunner(runner.slug);
-    if (!profile) return <Loading>reading {runner.handle}...</Loading>;
-    if (!profile.crews.length) return <Say>{runner.handle} isn't in a crew.</Say>;
+/** Their chats as the runner on the wheel, and any that aren't any of their characters'. One opens in place. */
+function MessagesTab({ runner }: { runner: RunnerCard }) {
+    const me = useUser();
+    const { data: chats, isPending } = useChats();
+    const [open, setOpen] = useState<string | null>(null);
+    const [starting, setStarting] = useState(false);
+    if (open) return <OpenChat id={open} onBack={() => setOpen(null)} />;
+    const live = (chats ?? []).filter((c) => !c.watching);
+    const theirs = live.filter((c) => c.members.some((m) => m.id === runner.id));
+    const others = live.filter((c) => !c.members.some((m) => m.ownerId === me.id || c.speakable.includes(m.id)));
+    const openChat = (c: { id: string; speakable: string[] }) => {
+        // Speaking as the runner on the wheel, where they can
+        if (c.speakable.includes(runner.id)) localStorage.setItem(`chat-as:${c.id}`, runner.id);
+        setOpen(c.id);
+    };
+    const rows = (list: typeof live) => (
+        <ul className="space-y-1">
+            {list.map((c) => (
+                <li key={c.id}>
+                    <ChatRow chat={c} active={false} onOpen={() => openChat(c)} />
+                </li>
+            ))}
+        </ul>
+    );
     return (
         <div className="space-y-3">
-            {profile.crews.map((c) => (
-                <CrewNets key={c.id} crewId={c.id} name={c.name} />
-            ))}
+            <div className="flex justify-end">
+                <Button size="sm" onClick={() => setStarting(true)}>
+                    <MessageSquarePlus /> New chat
+                </Button>
+            </div>
+            {isPending ? (
+                <Loading>opening channels...</Loading>
+            ) : (
+                <>
+                    {theirs.length ? rows(theirs) : <Say>no chats for {runner.handle} yet.</Say>}
+                    {others.length > 0 && (
+                        <section className="space-y-1" aria-label="Other chats">
+                            <p className={overlineClass}>Others</p>
+                            {rows(others)}
+                        </section>
+                    )}
+                </>
+            )}
+            <NewChatDialog open={starting} onOpenChange={setStarting} onStarted={(c) => openChat(c)} />
         </div>
     );
 }
 
-function CrewNets({ crewId, name }: { crewId: string; name: string }) {
-    const { data: nets, error } = useCrewNets(crewId);
+/** One chat, filling the sidebar's page, as it is beside the side tab on the board */
+function OpenChat({ id, onBack }: { id: string; onBack: () => void }) {
+    const { data: chat, isError } = useChat(id);
+    const title = chat?.title ?? (isError ? 'Chat' : '...');
     return (
-        <section className="space-y-2" aria-label={name}>
-            <p className={overlineClass}>{name}</p>
-            {error ? <Say>{error.message}</Say> : !nets ? <Loading>tracing...</Loading> : !nets.length ? <Say>no NET Architectures.</Say> : null}
-            {nets?.map((n) => (
-                <Card key={n.id} className="space-y-2 p-3">
-                    <p className="font-display text-primary uppercase">{n.name || n.vehicle?.nickname || n.vehicle?.name || (n.kind === 'hq' ? 'HQ' : 'NET Architecture')}</p>
-                    <NetDiagram design={n.design} />
-                </Card>
-            ))}
-        </section>
+        <div className="flex h-full flex-col">
+            <div className="flex shrink-0 items-center gap-2 border-b-2 border-primary/40 pb-2">
+                <Button variant="ghost" size="icon" aria-label="Back to the chats" title="Back to the chats" onClick={onBack}>
+                    <ArrowLeft />
+                </Button>
+                {chat && <ChatIcon chat={chat} />}
+                <span className="min-w-0 flex-1 truncate font-display text-sm tracking-wider text-primary">{title}</span>
+                {chat && <SpeakingAs chat={chat} className="max-w-[45%]" />}
+                <OocToggle />
+            </div>
+            <div className="flex min-h-0 flex-1 flex-col">{chat ? <MiniChatView key={chat.id} chat={chat} /> : isError ? <Say className="py-3">no such chat. it may have been closed to you.</Say> : <Loading>opening channel...</Loading>}</div>
+        </div>
     );
 }

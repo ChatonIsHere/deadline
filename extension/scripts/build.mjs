@@ -7,7 +7,7 @@
  * Chrome's side panel and service worker, Firefox's sidebar, background page and add-on ID. The
  * version comes from package.json. --dev points the panel at dev.deadline.doxbox.org instead.
  *
- * Writes dist/<target>[-dev]/ (load it unpacked to try it) and dist/deadline-panel-<target>[-dev]-v<version>.zip
+ * Writes dist/<target>[-dev]/ (load it unpacked to try it) and dist/deadline-sidebar-<target>[-dev]-v<version>.zip
  * (what the stores take). Nothing is bundled or minified, so the zips are the source as written.
  */
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -120,7 +120,7 @@ for (const browser of target === 'all' ? ['chrome', 'firefox'] : [target]) {
     await writeFile(panel, (await readFile(panel, 'utf8')).replaceAll('__DEADLINE_URL__', site));
 
     const files = await Promise.all((await filesIn(out)).map(async (file) => ({ name: file, data: await readFile(path.join(out, file)) })));
-    const zipPath = path.join(root, 'dist', `deadline-panel-${name}-v${version}.zip`);
+    const zipPath = path.join(root, 'dist', `deadline-sidebar-${name}-v${version}.zip`);
     await writeFile(zipPath, zip(files));
     console.log(`${name}: dist/${name}/ and dist/${path.basename(zipPath)} (${files.length} files, ${site})`);
 }
