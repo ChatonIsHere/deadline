@@ -29,8 +29,10 @@ export function CardTitle({ className, help, private: secret, actions, ...props 
             {secret && <PrivateMark />}
             {/* Actions, then the "?" at the far right, where every card has it */}
             {(actions || help) && (
-                <div className="ml-auto flex max-w-full items-center justify-end gap-2">
-                    {actions}
+                // Too many buttons for the width wrap onto more rows, right-aligned, rather than spill out
+                // past the card's left edge. The "?" stays beside the last of them (the main one).
+                <div className="ml-auto flex max-w-full items-end gap-2">
+                    {actions && <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">{actions}</div>}
                     {help && <Help end>{help}</Help>}
                 </div>
             )}
