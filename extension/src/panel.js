@@ -21,7 +21,7 @@ let current = null;
 /** The site being tried, and what to do when it answers or doesn't */
 let trying = null;
 
-/** "deadline.example.org", "https://deadline.example.org/gigs" → "https://deadline.example.org". Plain http only for this computer. */
+/** "deadline.example.org", "https://deadline.example.org/gigs" → "https://deadline.example.org". Plain http becomes https, except on this computer. */
 function originOf(typed) {
     const text = typed.trim();
     if (!text) throw new Error('Type the address of your group’s Deadline.');
@@ -38,7 +38,8 @@ function originOf(typed) {
         throw new Error('That isn’t a web address. It looks like deadline.example.org.');
     }
     const local = isLocal(url.hostname);
-    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) throw new Error('The address has to start https://.');
+    if (url.protocol === 'http:' && !local) url.protocol = 'https:';
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) throw new Error('That isn’t a web address. It looks like deadline.example.org.');
     return url.origin;
 }
 
