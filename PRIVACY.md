@@ -2,45 +2,32 @@
 
 Last updated: 17 December 2026
 
-This covers Deadline at **deadline.doxbox.org**, and the **Deadline** browser extension for Chrome, Edge and Firefox.
+This covers the **Deadline** browser extension for Chrome, Edge and Firefox.
 
-Deadline is a campaign site for a Cyberpunk RED tabletop group. It's run by the group's admins, for the group's players. It has no ads, no analytics and no tracking, and nothing in it is sold or shared for marketing.
+Deadline is self-hosted: each group runs its own Deadline site, on its own servers. The extension shows the one you choose in your browser's sidebar. Its publisher runs no service behind it and receives nothing from it.
 
-## The browser extension
+## What the extension keeps
 
-The extension shows a Deadline site in your browser's sidebar. Its own code:
+One thing: the address of the Deadline you type in. It's kept in your browser's extension storage, on your computer, and never sent anywhere. Removing the extension removes it.
 
-- stores one thing: the address of your group's Deadline, which you type in. It's kept in your browser's extension storage and never sent anywhere else;
-- doesn't read, change or run anything on the pages you visit;
-- collects nothing, and sends nothing to us or anyone else.
+## What the extension sends, and to whom
 
-What you see in the sidebar is the Deadline site itself, so everything below applies to it, as it does to the site. If you point the extension at another group's Deadline, that site is run by that group, not by us.
+Nothing of its own. What you see in the sidebar is the Deadline site at the address you gave, shown as a web page. Everything you do there, signing in included, goes directly between your browser and that site, as it would in a normal tab. That site is run by whoever hosts it, usually your group's admins, and what it keeps, where and for how long is up to them.
 
-## What Deadline keeps
+The extension doesn't read, change or run anything on the pages you visit. It has no ads, analytics or tracking.
 
-- **Your Discord account.** You sign in with Discord. Deadline keeps your Discord user ID, to know who you are. Your name and picture come from Discord, and your name is kept with some of what you add, such as compendium entries.
-- **What you put in.** Your runners and everything about them, crews, gigs, inventory, vehicles, files, money and downtime in the game, messages and chats, pictures you upload, entries you add to the compendium, and your settings.
-- **Sign-in cookies.** `deadline_session` keeps you signed in to the site, for 30 days. `deadline_panel` keeps the extension's sidebar signed in, for 90 days. Two short-lived cookies are used while you sign in, for 10 minutes each. Deadline sets no other cookies.
-- **Push notifications**, if you turn them on: the address your browser gives for sending them.
-- **Small settings in your browser**, such as which tab you were on, kept in your browser's own storage.
+## What a Deadline site handles
 
-## Where it's kept
+For a fuller picture, here's what the Deadline software keeps and uses when it runs. Your host decides where it's kept, how it's backed up, and which of the optional services are turned on. Ask them about anything here, including having your data removed.
 
-- The database is on servers the group runs. It's backed up daily, with a copy kept by Hetzner in Germany.
-- Pictures and files are kept by Hetzner in Germany. A picture can be opened by anyone who has its address.
-- Sign-ins are kept until they expire or you sign out.
+- **Your Discord account.** You sign in with Discord. The site keeps your Discord user ID, and shows your Discord name and picture.
+- **What you put in.** Runners, crews, gigs, inventory, money and downtime in the game, messages, pictures and files you upload, compendium entries, and your settings.
+- **Cookies.** `deadline_session` keeps you signed in to the site (30 days). `deadline_panel` keeps the extension's sidebar signed in (90 days). Two more are used only while you sign in (10 minutes each).
+- **Outside services the host may use:** Discord (sign-in, and a bot that can post gigs, send direct messages and copy chats into Discord), GIPHY (GIFs in chats), Dox Box (dice rolls with Quinn), your browser's push service (notifications, if you turn them on), and the websites linked in messages (to show previews).
 
-## Who else sees some of it
+## Contact
 
-- **Discord**, for signing in. Deadline's bot also posts gigs, sends you direct messages, and copies chats into Discord threads, so those messages are on Discord too, under Discord's own privacy policy.
-- **GIPHY**, if an admin has turned GIFs on. Searches go through Deadline, and your browser loads the GIFs from GIPHY.
-- **Dox Box**, for dice rolls with Quinn, if you use them. It's told your Discord user ID and the roll.
-- **Your browser's push service** (Google, Mozilla or Apple), to deliver push notifications, if you turn them on.
-- **Websites linked in messages.** Deadline fetches a linked page once, to show a preview of it.
-
-## How long it's kept, and removing it
-
-Everything is kept while the campaign runs, so the game's history stays whole. To have your data, or a runner, removed, or to see what Deadline holds about you, ask an admin on the group's Discord server, or open an issue at [github.com/ChatonIsHere/deadline](https://github.com/ChatonIsHere/deadline/issues). Signing out, or Disconnect in the extension, ends a sign-in at once.
+About a Deadline site and your data on it: its host. About the extension itself: open an issue at [github.com/ChatonIsHere/deadline](https://github.com/ChatonIsHere/deadline/issues).
 
 ## Changes
 

@@ -32,7 +32,7 @@ The one-off developer registration fee has to be paid first.
    - **Homepage URL:** `https://deadline.doxbox.org`. **Support URL:** the same, or the Discord server's invite.
    - The name and summary come from the manifest.
 3. **Privacy** tab:
-   - **Single purpose:** Shows Deadline, the campaign site for a Cyberpunk RED tabletop group, in the browser's side panel. The player gives the address of their group's Deadline (such as deadline.doxbox.org).
+   - **Single purpose:** Shows Deadline, a self-hosted campaign site for Cyberpunk RED tabletop groups, in the browser's side panel. The player gives the address of their group's Deadline (such as deadline.doxbox.org).
    - **Permission justification, `sidePanel`:** The extension is a side panel and nothing else. It needs the permission to open one.
    - **Permission justification, `storage`:** Remembers the address of the player's Deadline, in the browser, so they give it once.
    - There are no host permissions to justify.
@@ -86,10 +86,10 @@ To do it by hand instead: **Submit a new add-on**, **On this site**, upload the 
 
 ### What it collects
 
-The extension's own code collects nothing and sends nothing anywhere: Firefox's `data_collection_permissions` says `none`. The sidebar inside it is Deadline's own page, which keeps a sign-in cookie for Deadline (`deadline_panel`) and shows the player's runners and messages, as the site does.
+Nothing. Deadline is self-hosted: the extension's only data is the address the player types in, kept in the browser, and everything else goes between the browser and the Deadline they chose, run by whoever hosts it. The extension's publisher runs no service behind it. The policy says so: [PRIVACY.md](../PRIVACY.md), `https://github.com/ChatonIsHere/deadline/blob/main/PRIVACY.md`.
 
-- **Firefox:** nothing to declare. The privacy policy field can stay empty, or link the same policy.
-- **Chrome:** the dashboard asks what the *item* handles, and a reviewer may count what the framed page does. The safe answer is to tick **Authentication information** and **Personal communications**, tick the three statements (not sold, not used for anything else, not used for credit), and give the **privacy policy URL**: `https://github.com/ChatonIsHere/deadline/blob/main/PRIVACY.md` ([PRIVACY.md](../PRIVACY.md)).
+- **Firefox:** `data_collection_permissions` says `none`. Link the policy on the listing if you like.
+- **Chrome:** tick none of the data types, tick the three statements (not sold, not used for anything else, not used for credit), and give the policy URL above.
 
 ## After that: credentials
 
