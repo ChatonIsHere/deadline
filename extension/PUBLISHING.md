@@ -88,8 +88,8 @@ To do it by hand instead: **Submit a new add-on**, **On this site**, upload the 
 
 The extension's own code collects nothing and sends nothing anywhere: Firefox's `data_collection_permissions` says `none`. The sidebar inside it is Deadline's own page, which keeps a sign-in cookie for Deadline (`deadline_panel`) and shows the player's runners and messages, as the site does.
 
-- **Firefox:** nothing to declare. The privacy policy field can stay empty.
-- **Chrome:** the dashboard asks what the *item* handles, and a reviewer may count what the framed page does. The safe answer is to tick **Authentication information** and **Personal communications**, tick the three statements (not sold, not used for anything else, not used for credit), and give a **privacy policy URL**. Deadline doesn't have a privacy page yet, so one is needed before submitting.
+- **Firefox:** nothing to declare. The privacy policy field can stay empty, or link the same policy.
+- **Chrome:** the dashboard asks what the *item* handles, and a reviewer may count what the framed page does. The safe answer is to tick **Authentication information** and **Personal communications**, tick the three statements (not sold, not used for anything else, not used for credit), and give the **privacy policy URL**: `https://github.com/ChatonIsHere/deadline/blob/main/PRIVACY.md` ([PRIVACY.md](../PRIVACY.md)).
 
 ## After that: credentials
 
