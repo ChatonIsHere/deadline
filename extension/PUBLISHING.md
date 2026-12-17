@@ -8,7 +8,7 @@ The Chrome Web Store's API only updates items that exist, so Chrome's first rele
 
 You need:
 
-- `dist/deadline-sidebar-chrome-v<version>.zip` and `dist/deadline-sidebar-firefox-v<version>.zip`, from `npm run build`.
+- `dist/deadline-chrome-v<version>.zip` and `dist/deadline-firefox-v<version>.zip`, from `npm run build`.
 - The pictures in `store/`:
 
 | File | Size | Chrome | Firefox |
@@ -32,10 +32,11 @@ The one-off developer registration fee has to be paid first.
    - **Homepage URL:** `https://deadline.doxbox.org`. **Support URL:** the same, or the Discord server's invite.
    - The name and summary come from the manifest.
 3. **Privacy** tab:
-   - **Single purpose:** Shows Deadline (deadline.doxbox.org), the campaign site for a Cyberpunk RED tabletop group, in the browser's side panel.
+   - **Single purpose:** Shows Deadline, the campaign site for a Cyberpunk RED tabletop group, in the browser's side panel. The player gives the address of their group's Deadline (such as deadline.doxbox.org).
    - **Permission justification, `sidePanel`:** The extension is a side panel and nothing else. It needs the permission to open one.
+   - **Permission justification, `storage`:** Remembers the address of the player's Deadline, in the browser, so they give it once.
    - There are no host permissions to justify.
-   - **Remote code:** No. The side panel shows deadline.doxbox.org in a frame, as a web page. No code from outside the package runs in the extension.
+   - **Remote code:** No. The side panel shows the player's Deadline in a frame, as a web page. No code from outside the package runs in the extension.
    - **Data usage:** see [What it collects](#what-it-collects) below.
 4. **Test instructions** tab: the reviewer note below.
 5. **Distribution** tab: **Public**, or **Unlisted** so only people with the link can find and install it. Unlisted suits a site only the group's players can sign in to. Either way, `npm run release` keeps it updated.
@@ -71,15 +72,15 @@ To do it by hand instead: **Submit a new add-on**, **On this site**, upload the 
 >
 > Anything else opens on Deadline itself, in a window of its own.
 >
-> Connect it once with the Connect button: it uses your Deadline sign-in, through Discord. Sending money, files and pictures, and anything an admin does, stays on Deadline itself.
+> The first time, give it your group's Deadline address, such as deadline.doxbox.org. Then connect it once with the Connect button: it uses your Deadline sign-in, through Discord. Sending money, files and pictures, and anything an admin does, stays on Deadline itself.
 >
-> The extension only opens a side panel. It doesn't read or change the pages you visit, and it asks for no other permissions.
+> The extension only opens a side panel, and remembers your Deadline's address. It doesn't read or change the pages you visit.
 >
 > For players on a Deadline campaign. You need a place on its Discord server to sign in.
 
 **Reviewer note** (Chrome's test instructions, AMO's notes to reviewer):
 
-> The extension shows https://deadline.doxbox.org/panel in the side panel (Chrome) or sidebar (Firefox), in a frame. Its own code is `background.js`, which opens the panel from the toolbar button, and `panel.html`, the frame. Nothing is minified.
+> The extension shows a Deadline site's /panel page in the side panel (Chrome) or sidebar (Firefox), in a frame. The first time, it asks for the address: enter deadline.doxbox.org. Its own code is `background.js`, which opens the panel from the toolbar button, and `panel.html` with `panel.js`, the address form and the frame. Nothing is minified.
 >
 > Signing in to Deadline goes through Discord and needs a role on the campaign's Discord server, so a reviewer without one sees the Connect screen and Discord's sign-in. Contact us for a test account.
 
@@ -95,12 +96,12 @@ The extension's own code collects nothing and sends nothing anywhere: Firefox's 
 ### Chrome Web Store
 
 1. In the [Google Cloud Console](https://console.cloud.google.com/), pick a project and enable **Chrome Web Store API**.
-2. **IAM & Admin → Service Accounts → Create service account** (e.g. `deadline-sidebar-release`, no roles). **Keys → Add key → JSON**, and download it.
+2. **IAM & Admin → Service Accounts → Create service account** (e.g. `deadline-extension-release`, no roles). **Keys → Add key → JSON**, and download it.
 3. In the developer dashboard's **Account settings**, copy the **Publisher ID** and add the service account's email.
 
 ### Mozilla Add-ons
 
-[API credentials](https://addons.mozilla.org/en-US/developers/addon/api/key/) → **Generate new credentials**. Copy the JWT issuer and secret (the secret is shown once). The add-on is matched by the gecko ID in `src/manifest.json`, `sidebar@deadline.doxbox.org`.
+[API credentials](https://addons.mozilla.org/en-US/developers/addon/api/key/) → **Generate new credentials**. Copy the JWT issuer and secret (the secret is shown once). The add-on is matched by the gecko ID in `src/manifest.json`, `extension@deadline.doxbox.org`. It can never change: a new ID is a new add-on.
 
 ### Where they go
 
@@ -117,7 +118,7 @@ AMO_JWT_SECRET=...
 
 ## Releasing
 
-1. Raise `version` in `package.json`. Neither store takes a version twice; the script checks first.
+1. Raise `version` in `package.json`: year.month.release, so `26.12.0`, then `26.12.1`, and `27.1.0` the first time in January. Neither store takes a version twice, even one never approved; the script checks what it can first.
 2. `npm run release:dry` to check credentials and version without submitting.
 3. `npm run release`. `release:chrome` or `release:firefox` sends to one store only, if one went through and the other didn't.
 

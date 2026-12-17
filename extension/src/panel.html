@@ -7,8 +7,21 @@
         <link rel="stylesheet" href="panel.css" />
     </head>
     <body>
+        <!-- Which Deadline: asked the first time, and again when the site's Change address button is pressed -->
+        <form id="setup" hidden novalidate>
+            <h1>Deadline</h1>
+            <label for="address">Your group's Deadline address</label>
+            <input id="address" name="address" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="e.g. deadline.example.org" aria-describedby="problem" />
+            <p id="problem" role="alert"></p>
+            <div class="buttons">
+                <button id="cancel" type="button" class="outline" hidden>Cancel</button>
+                <button id="open" type="submit">Open</button>
+            </div>
+        </form>
+        <p id="waiting" hidden>reaching deadline...</p>
         <!-- Deadline's own sidebar page. The extension adds nothing to it and reads nothing from it:
              it only frames it. clipboard-write lets its Copy buttons work in the frame. -->
-        <iframe src="__DEADLINE_URL__/panel" title="Deadline" allow="clipboard-write"></iframe>
+        <iframe id="site" title="Deadline" allow="clipboard-write" hidden></iframe>
+        <script src="panel.js"></script>
     </body>
 </html>

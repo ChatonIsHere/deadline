@@ -1,13 +1,14 @@
 /**
  * Builds the extension for Chrome (and Edge) and Firefox from src/, with nothing to install:
  *
- *   node scripts/build.mjs [--target=all|chrome|firefox] [--dev]
+ *   node scripts/build.mjs [--target=all|chrome|firefox]
  *
  * One manifest serves both. Each build keeps the keys its browser reads and drops the other's:
  * Chrome's side panel and service worker, Firefox's sidebar, background page and add-on ID. The
- * version comes from package.json. --dev points the panel at dev.deadline.doxbox.org instead.
+ * version comes from package.json. Which Deadline it shows isn't built in: the player gives the
+ * address (panel.js), so one build serves every Deadline, dev included.
  *
- * Writes dist/<target>[-dev]/ (load it unpacked to try it) and dist/deadline-sidebar-<target>[-dev]-v<version>.zip
+ * Writes dist/<target>/ (load it unpacked to try it) and dist/deadline-<target>-v<version>.zip
  * (what the stores take). Nothing is bundled or minified, so the zips are the source as written.
  */
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -19,8 +20,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const option = (name, fallback) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const target = option('target', 'all');
-const dev = args.includes('--dev');
-const site = dev ? 'https://dev.deadline.doxbox.org' : 'https://deadline.doxbox.org';
 
 const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 
@@ -28,7 +27,6 @@ const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), '
 function manifestFor(browser, base) {
     const m = structuredClone(base);
     m.version = version;
-    if (dev) m.name += ' (dev)';
     if (browser === 'chrome') {
         delete m.sidebar_action;
         delete m.browser_specific_settings;
@@ -38,8 +36,6 @@ function manifestFor(browser, base) {
         delete m.background.service_worker;
         m.permissions = m.permissions.filter((p) => p !== 'sidePanel');
         if (!m.permissions.length) delete m.permissions;
-        // A dev build is a different add-on, so both can be installed
-        if (dev) m.browser_specific_settings.gecko.id = m.browser_specific_settings.gecko.id.replace('@', '-dev@');
     }
     return m;
 }
@@ -110,17 +106,15 @@ function zip(files) {
 const base = JSON.parse(await readFile(path.join(root, 'src', 'manifest.json'), 'utf8'));
 for (const browser of target === 'all' ? ['chrome', 'firefox'] : [target]) {
     if (browser !== 'chrome' && browser !== 'firefox') throw new Error(`No such target: ${browser}`);
-    const name = `${browser}${dev ? '-dev' : ''}`;
+    const name = browser;
     const out = path.join(root, 'dist', name);
     await rm(out, { recursive: true, force: true });
     await mkdir(out, { recursive: true });
     await cp(path.join(root, 'src'), out, { recursive: true });
     await writeFile(path.join(out, 'manifest.json'), `${JSON.stringify(manifestFor(browser, base), null, 4)}\n`);
-    const panel = path.join(out, 'panel.html');
-    await writeFile(panel, (await readFile(panel, 'utf8')).replaceAll('__DEADLINE_URL__', site));
 
     const files = await Promise.all((await filesIn(out)).map(async (file) => ({ name: file, data: await readFile(path.join(out, file)) })));
-    const zipPath = path.join(root, 'dist', `deadline-sidebar-${name}-v${version}.zip`);
+    const zipPath = path.join(root, 'dist', `deadline-${name}-v${version}.zip`);
     await writeFile(zipPath, zip(files));
-    console.log(`${name}: dist/${name}/ and dist/${path.basename(zipPath)} (${files.length} files, ${site})`);
+    console.log(`${name}: dist/${name}/ and dist/${path.basename(zipPath)} (${files.length} files)`);
 }

@@ -1,9 +1,12 @@
-/* The frame fills the sidebar. The background is Deadline's own, so nothing flashes white while it loads. */
+/* The frame fills the sidebar. The background is Deadline's own, so nothing flashes white while it loads.
+   The address form uses the site's colours and its square-cut look; the fonts are the system's. */
 html,
 body {
     margin: 0;
     height: 100%;
     background: #0a0a12;
+    color: #e6e6f0;
+    font: 14px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace;
 }
 
 iframe {
@@ -11,4 +14,97 @@ iframe {
     width: 100%;
     height: 100%;
     border: 0;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 16px;
+    padding: 16px;
+    border: 2px solid #3b3b5c;
+    background: #11111c;
+}
+
+/* Changing the address while a Deadline is open: over it, at the top */
+form.over {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 1;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.6);
+}
+
+h1 {
+    margin: 0 0 8px;
+    color: #f3e600;
+    font: 700 20px/1.2 system-ui, sans-serif;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+label {
+    color: #9d9dbb;
+}
+
+input {
+    padding: 8px 10px;
+    border: 0;
+    border-bottom: 2px solid #6e6e94;
+    background: #1a1a29;
+    color: inherit;
+    font: inherit;
+}
+
+input:focus {
+    outline: none;
+    border-bottom-color: #f3e600;
+}
+
+#problem {
+    margin: 0;
+    min-height: 1.5em;
+    color: #ff3b30;
+}
+
+.buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+button {
+    padding: 8px 16px;
+    border: 2px solid #f3e600;
+    background: #f3e600;
+    color: #0a0a12;
+    font: 700 14px/1.2 system-ui, sans-serif;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+
+button.outline {
+    border-color: #3b3b5c;
+    background: transparent;
+    color: #e6e6f0;
+}
+
+button:focus-visible {
+    outline: 2px solid #00e5ff;
+    outline-offset: 2px;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+#waiting {
+    margin: 16px;
+    color: #9d9dbb;
 }

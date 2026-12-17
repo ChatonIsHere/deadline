@@ -95,7 +95,7 @@ async function amoImages(guid) {
 }
 
 const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
-const zipFor = (browser) => path.join(root, 'dist', `deadline-sidebar-${browser}-v${version}.zip`);
+const zipFor = (browser) => path.join(root, 'dist', `deadline-${browser}-v${version}.zip`);
 
 console.log(`\nDeadline extension v${version} (target: ${target}${dryRun ? ', dry run' : ''})\n`);
 

@@ -1,13 +1,23 @@
 {
-    "categories": { "firefox": ["games-entertainment", "social-communication"] },
-    "default_locale": "en-US",
-    "summary": { "en-US": "Deadline in your browser's sidebar: your runners, their inventory, gigs and messages, the compendium and the quick reference." },
-    "description": {
-        "en-US": "Keeps Deadline open in your browser's sidebar, beside whatever else you have up, whether that's a virtual tabletop, a character sheet or a call.\n\n• Your runners on a wheel at the top: turn it to switch. Humanity, IP, DT left, the bank, where they live, their crews, and the gig they're on right now.\n• Inventory: what your runner and their crews keep, room by room. Copy any item to paste it where you play.\n• Gigs: live gigs, the ones you're signed up for, and old ones. Open any in a window of its own.\n• Messages: read and send as any of your runners, in character or out of it.\n• The compendium and the quick reference: search every weapon, piece of chrome, NPC and rule.\n\nAnything else opens on Deadline itself, in a window of its own.\n\nConnect it once with the Connect button: it uses your Deadline sign-in, through Discord. Sending money, files and pictures, and anything an admin does, stays on Deadline itself.\n\nThe extension only opens a sidebar. It doesn't read or change the pages you visit, and it asks for no other permissions.\n\nFor players on a Deadline campaign. You need a place on its Discord server to sign in."
+    "slug": "deadline",
+    "categories": {
+        "firefox": [
+            "games-entertainment",
+            "social-communication"
+        ]
     },
-    "homepage": { "en-US": "https://deadline.doxbox.org" },
+    "default_locale": "en-US",
+    "summary": {
+        "en-US": "Deadline in your browser's sidebar: your runners, their inventory, gigs and messages, the compendium and the quick reference."
+    },
+    "description": {
+        "en-US": "Keeps Deadline open in your browser's sidebar, beside whatever else you have up, whether that's a virtual tabletop, a character sheet or a call.\n\n• Your runners on a wheel at the top: turn it to switch. Humanity, IP, DT left, the bank, where they live, their crews, and the gig they're on right now.\n• Inventory: what your runner and their crews keep, room by room. Copy any item to paste it where you play.\n• Gigs: live gigs, the ones you're signed up for, and old ones. Open any in a window of its own.\n• Messages: read and send as any of your runners, in character or out of it.\n• The compendium and the quick reference: search every weapon, piece of chrome, NPC and rule.\n\nAnything else opens on Deadline itself, in a window of its own.\n\nThe first time, give it your group's Deadline address, such as deadline.doxbox.org. Then connect it once with the Connect button: it uses your Deadline sign-in, through Discord. Sending money, files and pictures, and anything an admin does, stays on Deadline itself.\n\nThe extension only opens a sidebar, and remembers your Deadline's address. It doesn't read or change the pages you visit.\n\nFor players on a Deadline campaign. You need a place on its Discord server to sign in."
+    },
+    "homepage": {
+        "en-US": "https://deadline.doxbox.org"
+    },
     "version": {
         "license": "all-rights-reserved",
-        "approval_notes": "The extension shows https://deadline.doxbox.org/panel in the sidebar, in a frame. Its own code is background.js, which opens the sidebar from the toolbar button, and panel.html, the frame. Nothing is minified or bundled.\n\nSigning in to Deadline goes through Discord and needs a role on the campaign's Discord server, so a reviewer without one sees the Connect screen and Discord's sign-in. Contact us for a test account."
+        "approval_notes": "The extension shows a Deadline site's /panel page in the sidebar, in a frame. The first time, it asks for the address: enter deadline.doxbox.org. Its own code is background.js, which opens the sidebar from the toolbar button, and panel.html with panel.js, the address form and the frame. Nothing is minified or bundled.\n\nSigning in to Deadline goes through Discord and needs a role on the campaign's Discord server, so a reviewer without one sees the Connect screen and Discord's sign-in. Contact us for a test account."
     }
 }

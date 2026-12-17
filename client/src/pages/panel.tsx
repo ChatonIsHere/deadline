@@ -4,7 +4,7 @@ import type { InventoryView } from '@shared/inventory';
 import { itemText } from '@shared/panel';
 import { type GigView, isLive, type RunnerCard } from '@shared/schemas';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, BookOpen, Briefcase, Copy, ExternalLink, LogOut, type LucideIcon, MessageSquare, Package, Plus, Search, Settings, User } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, BookOpen, Briefcase, Copy, ExternalLink, LogOut, type LucideIcon, MessageSquare, Package, Plus, Search, Settings, User } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ChatIcon, NewChatDialog, UnreadBadge, useUnreadCount } from '@/components/chat';
@@ -21,7 +21,7 @@ import { api, ApiError, queries, useChat, useChats, useGigs, useMe, useMyRunners
 import { itemKey } from '@/lib/items';
 import { useLiveUpdates } from '@/lib/live';
 import { useMinute } from '@/lib/ooc';
-import { useLinksOut } from '@/lib/panel';
+import { askForAddress, inExtension, tellExtensionReady, useLinksOut } from '@/lib/panel';
 import { cn } from '@/lib/utils';
 import { ChatRow } from '@/pages/messages';
 import { MiniChatView, OocToggle, SpeakingAs } from '@/pages/chat';
@@ -97,6 +97,8 @@ export function PanelPage() {
     const me = useMe();
     useLiveUpdates(!!me.data);
     useLinksOut();
+    // The extension keeps the address it was given once a Deadline answers it
+    useEffect(tellExtensionReady, []);
     if (me.data) return <Board />;
     return (
         <main className="min-h-dvh p-3">{me.isError && !(me.error instanceof ApiError && me.error.status === 401) ? <Say>{me.error.message}</Say> : me.isError ? <Connect /> : <Loading>connecting...</Loading>}</main>
@@ -142,7 +144,13 @@ function Connect() {
             </CardTitle>
             <p>{again ? 'Logged in? Press Connect again to finish.' : 'Log in once, in a window of its own, and the sidebar stays connected.'}</p>
             {error && <p className="text-destructive">{error}</p>}
-            <div className="flex justify-end">
+            <div className="flex flex-wrap justify-end gap-2">
+                {/* The wrong Deadline: another group's, say */}
+                {inExtension && (
+                    <Button variant="outline" onClick={askForAddress}>
+                        Change address
+                    </Button>
+                )}
                 <Button disabled={!!popup} onClick={() => setPopup(window.open('/panel/connect', 'deadline-connect', 'popup,width=480,height=640'))}>
                     {popup ? 'Waiting for the window' : again ? 'Connect again' : 'Connect'}
                 </Button>
@@ -408,7 +416,7 @@ function SettingsTab({ runner, onDisconnect }: { runner: RunnerCard | null; onDi
         <Card className="space-y-4">
             <CardTitle help="the sidebar has a sign-in of its own. disconnecting logs it out; Deadline stays logged in.">Sidebar</CardTitle>
             <p>
-                Connected as <span className="text-primary">{me.name}</span>.
+                Connected as <span className="text-primary">{me.name}</span>, on <span className="text-primary">{location.host}</span>.
             </p>
             <div className="flex flex-col gap-2">
                 {runner && (
@@ -424,6 +432,11 @@ function SettingsTab({ runner, onDisconnect }: { runner: RunnerCard | null; onDi
                         <ExternalLink /> Open Deadline
                     </a>
                 </Button>
+                {inExtension && (
+                    <Button variant="outline" className="w-full" onClick={askForAddress}>
+                        <ArrowLeftRight /> Change address
+                    </Button>
+                )}
                 <Button variant="danger" className="w-full" onClick={onDisconnect}>
                     <LogOut /> Disconnect
                 </Button>

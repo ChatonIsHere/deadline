@@ -7,6 +7,22 @@ import { useEffect } from 'react';
 /** This page is the sidebar's, or its Connect window */
 export const inPanel = location.pathname === '/panel' || location.pathname.startsWith('/panel/');
 
+/** The sidebar, in the browser extension's frame: the extension's own page is around it */
+export const inExtension = inPanel && window.parent !== window;
+
+/**
+ * A word to the extension around the sidebar (extension/src/panel.js): that Deadline's answered
+ * here, or that the player wants another Deadline. They say nothing private, so they go to any
+ * parent: the extension's address differs in every browser.
+ */
+const toExtension = (said: { ready: true } | { change: true }) => {
+    if (inExtension) window.parent.postMessage({ type: 'deadline-extension', ...said }, '*');
+};
+/** Deadline's here: the extension keeps this address */
+export const tellExtensionReady = () => toExtension({ ready: true });
+/** The extension asks for another Deadline's address */
+export const askForAddress = () => toExtension({ change: true });
+
 const POPOUT_KEY = 'deadline-popout';
 
 /**
