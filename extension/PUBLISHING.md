@@ -118,7 +118,7 @@ AMO_JWT_SECRET=...
 
 ## Releasing
 
-1. Raise `version` in `package.json`: year.month.release, so `26.12.0`, then `26.12.1`, and `27.1.0` the first time in January. Neither store takes a version twice, even one never approved; the script checks what it can first.
+1. Raise `version` in `package.json`: year.month.release, so `26.12.0`, then `26.12.1`, and `27.1.0` the first time in January. Neither store takes a version twice, even one never approved; the script asks both stores first, versions in review included.
 2. `npm run release:dry` to check credentials and version without submitting.
 3. `npm run release`. `release:chrome` or `release:firefox` sends to one store only, if one went through and the other didn't.
 
@@ -129,7 +129,8 @@ Most changes don't need a release at all: the sidebar's content is the site's `/
 | Symptom | Cause |
 | --- | --- |
 | `Missing environment variable(s)` | The `.env` above is missing or incomplete. |
-| `… is on AMO already` | Raise the version. |
+| `AMO has v… already` or `v… is in review already` | Raise the version. |
+| `v… is still in review, and Chrome takes no new package` | Wait for Chrome's review to finish, or cancel it in the dashboard, then release again. `release:firefox` can go ahead meanwhile. |
 | `invalid_grant` | The service account key is wrong or revoked. |
 | Chrome 403 | The service account isn't added in the dashboard, or the API isn't enabled. |
 | Chrome 404 | Wrong Publisher ID, or the account isn't on the publisher that owns the item. |

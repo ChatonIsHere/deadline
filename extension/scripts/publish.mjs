@@ -41,16 +41,20 @@ function requireEnv(...names) {
 
 process.on('uncaughtException', (err) => {
     console.error(`\nPublish failed: ${err.message}\n`);
-    process.exit(1);
+    process.exitCode = 1; // not exit(): on Windows that aborts while a fetch is still closing
 });
 
-/** The version AMO lists now: null when there's none, undefined when it couldn't say */
-async function amoVersion(guid) {
+/**
+ * Every version AMO has of the add-on, in review or turned down included (AMO never takes one twice),
+ * newest first: [] for an add-on it hasn't got, undefined when it couldn't say. Asked as its author,
+ * since one not yet approved is hidden from everyone else.
+ */
+async function amoVersions(guid) {
     try {
-        const res = await fetch(`https://addons.mozilla.org/api/v5/addons/addon/${encodeURIComponent(guid)}/`, { headers: { Accept: 'application/json' } });
-        if (res.status === 404) return null;
+        const res = await fetch(`${AMO_API}/addons/addon/${encodeURIComponent(guid)}/versions/?filter=all_with_unlisted&page_size=50`, { headers: { Accept: 'application/json', Authorization: `JWT ${amoToken()}` } });
+        if (res.status === 404) return [];
         if (!res.ok) return undefined;
-        return (await res.json())?.current_version?.version ?? null;
+        return (await res.json()).results.map((v) => `${v.version}${v.file?.status === 'public' ? '' : ` (${v.file?.status ?? 'unknown'})`}`);
     } catch {
         return undefined;
     }
@@ -114,8 +118,11 @@ if (target === 'all' || target === 'chrome') {
     const store = await ChromeWebStore.fromEnv({ extensionId, publisherId, serviceAccountJson });
     const status = await store.fetchStatus();
     const live = status.publishedItemRevisionStatus?.distributionChannels?.[0]?.crxVersion;
-    console.log(`  published now: ${live || 'none'}`);
+    const inReview = status.submittedItemRevisionStatus?.distributionChannels?.[0]?.crxVersion;
+    console.log(`  published now: ${live || 'none'}${inReview ? `; in review: ${inReview} (${status.submittedItemRevisionStatus.state})` : ''}`);
     if (live === version) throw new Error(`v${version} is published already. Raise the version in package.json first.`);
+    if (inReview === version) throw new Error(`v${version} is in review already. Raise the version in package.json first.`);
+    if (inReview && status.submittedItemRevisionStatus.state === 'PENDING_REVIEW') throw new Error(`v${inReview} is still in review, and Chrome takes no new package until that's done. Wait for it, or cancel its review in the developer dashboard.`);
     if (status.takenDown) throw new Error('This item was taken down for a policy violation. Not publishing.');
     if (dryRun) console.log('  [dry run] would upload and publish', path.basename(zipFor('chrome')));
     else {
@@ -132,9 +139,9 @@ if (target === 'all' || target === 'firefox') {
     requireEnv('AMO_JWT_ISSUER', 'AMO_JWT_SECRET');
     const manifest = JSON.parse(await readFile(path.join(root, 'src', 'manifest.json'), 'utf8'));
     const guid = manifest.browser_specific_settings.gecko.id;
-    const listed = await amoVersion(guid);
-    console.log(`  ${guid}: published now: ${listed === null ? 'none' : (listed ?? "unknown (AMO didn't say)")}`);
-    if (listed === version) throw new Error(`v${version} is on AMO already. Raise the version in package.json first.`);
+    const versions = await amoVersions(guid);
+    console.log(`  ${guid}: ${versions === undefined ? "AMO didn't say what it has" : versions.length ? `has ${versions.slice(0, 5).join(', ')}` : 'not on AMO yet'}`);
+    if (versions?.some((v) => v.split(' ')[0] === version)) throw new Error(`AMO has v${version} already (it never takes a version twice, even one not approved). Raise the version in package.json first.`);
     // Nothing is bundled or minified, so AMO needs no separate source archive. The metadata makes the
     // listing the first time (categories, summary, description, licence); later, its version part
     // (licence, notes to the reviewer) goes with each version
