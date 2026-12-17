@@ -61,7 +61,7 @@ To do it by hand instead: **Submit a new add-on**, **On this site**, upload the 
 
 **Long description:**
 
-> Deadline Sidebar keeps Deadline open beside whatever else you have up, whether that's a virtual tabletop, a character sheet or a call.
+> Keeps Deadline open in your browser's sidebar, beside whatever else you have up, whether that's a virtual tabletop, a character sheet or a call.
 >
 > • Your runners on a wheel at the top: turn it to switch. Humanity, IP, DT left, the bank, where they live, their crews, and the gig they're on right now.
 > • Inventory: what your runner and their crews keep, room by room. Copy any item to paste it where you play.

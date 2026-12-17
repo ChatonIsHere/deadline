@@ -1,4 +1,4 @@
-# Deadline Sidebar
+# Deadline (browser extension)
 
 A browser extension that opens Deadline in the browser's side panel (Chrome, Edge) or sidebar (Firefox), to keep beside whatever else is open.
 

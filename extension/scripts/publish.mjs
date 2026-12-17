@@ -67,14 +67,23 @@ function amoToken() {
 }
 
 /**
- * The listing's screenshots (store/screenshot-*.png, in order), the first time only: once it has any,
- * they're left alone, so ones changed on the site stay. A failure here doesn't undo the submission.
+ * The listing's icon (store/icon-128.png: AMO doesn't take it from the package) and screenshots
+ * (store/screenshot-*.png, in order), each only while the listing has none, so ones changed on the
+ * site stay. A failure here doesn't undo the submission.
  */
-async function amoScreenshots(guid) {
+async function amoImages(guid) {
     const auth = () => ({ Authorization: `JWT ${amoToken()}` });
-    const res = await fetch(`${AMO_API}/addons/addon/${encodeURIComponent(guid)}/`, { headers: auth() });
-    if (!res.ok) return console.log(`  screenshots: couldn't read the listing (${res.status}); add them on the site`);
-    if ((await res.json()).previews?.length) return console.log('  screenshots: the listing has some already');
+    const addon = `${AMO_API}/addons/addon/${encodeURIComponent(guid)}/`;
+    const res = await fetch(addon, { headers: auth() });
+    if (!res.ok) return console.log(`  icon and screenshots: couldn't read the listing (${res.status}); add them on the site`);
+    const listing = await res.json();
+    if (/\/addon-icons\/default-/.test(listing.icon_url ?? '')) {
+        const form = new FormData();
+        form.append('icon', new Blob([await readFile(path.join(root, 'store', 'icon-128.png'))], { type: 'image/png' }), 'icon-128.png');
+        const up = await fetch(addon, { method: 'PATCH', headers: auth(), body: form });
+        console.log(`  icon: ${up.ok ? 'added' : `refused (${up.status} ${(await up.text()).slice(0, 200)})`}`);
+    }
+    if (listing.previews?.length) return console.log('  screenshots: the listing has some already');
     const files = (await readdir(path.join(root, 'store'))).filter((f) => /^screenshot-.*\.png$/.test(f)).sort();
     for (const [position, file] of files.entries()) {
         const form = new FormData();
@@ -88,7 +97,7 @@ async function amoScreenshots(guid) {
 const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 const zipFor = (browser) => path.join(root, 'dist', `deadline-sidebar-${browser}-v${version}.zip`);
 
-console.log(`\nDeadline Sidebar v${version} (target: ${target}${dryRun ? ', dry run' : ''})\n`);
+console.log(`\nDeadline extension v${version} (target: ${target}${dryRun ? ', dry run' : ''})\n`);
 
 // What's submitted should be what's committed
 const dirty = capture('git', ['status', '--porcelain', '--', '.']);
@@ -135,7 +144,7 @@ if (target === 'all' || target === 'firefox') {
     // The keys go through the environment, never the command line
     else {
         run('npx', webExt, { env: { ...process.env, WEB_EXT_API_KEY: process.env.AMO_JWT_ISSUER, WEB_EXT_API_SECRET: process.env.AMO_JWT_SECRET } });
-        await amoScreenshots(guid).catch((err) => console.log(`  screenshots: ${err.message}; add them on the site`));
+        await amoImages(guid).catch((err) => console.log(`  icon and screenshots: ${err.message}; add them on the site`));
     }
 }
 

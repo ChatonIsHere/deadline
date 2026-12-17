@@ -1,6 +1,6 @@
 {
     "name": "deadline-sidebar",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "private": true,
     "description": "Deadline in the browser's sidebar",
     "type": "module",

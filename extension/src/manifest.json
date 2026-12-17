@@ -1,6 +1,6 @@
 {
     "manifest_version": 3,
-    "name": "Deadline Sidebar",
+    "name": "Deadline",
     "version": "0.0.0",
     "description": "Deadline in your browser's sidebar: your runners, their inventory, gigs and messages, the compendium and the quick reference.",
     "permissions": ["sidePanel"],
