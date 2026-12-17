@@ -7,8 +7,9 @@
  * Both stores review a submission, so this queues a release rather than shipping one.
  */
 import { execFileSync } from 'node:child_process';
+import { createHmac, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ChromeWebStore } from './chrome-store.mjs';
@@ -55,6 +56,35 @@ async function amoVersion(guid) {
     }
 }
 
+const AMO_API = 'https://addons.mozilla.org/api/v5';
+
+/** A short-lived token for AMO's API, from the JWT issuer and secret */
+function amoToken() {
+    const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+    const now = Math.floor(Date.now() / 1000);
+    const body = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ iss: process.env.AMO_JWT_ISSUER, jti: randomUUID(), iat: now, exp: now + 60 })}`;
+    return `${body}.${createHmac('sha256', process.env.AMO_JWT_SECRET).update(body).digest('base64url')}`;
+}
+
+/**
+ * The listing's screenshots (store/screenshot-*.png, in order), the first time only: once it has any,
+ * they're left alone, so ones changed on the site stay. A failure here doesn't undo the submission.
+ */
+async function amoScreenshots(guid) {
+    const auth = () => ({ Authorization: `JWT ${amoToken()}` });
+    const res = await fetch(`${AMO_API}/addons/addon/${encodeURIComponent(guid)}/`, { headers: auth() });
+    if (!res.ok) return console.log(`  screenshots: couldn't read the listing (${res.status}); add them on the site`);
+    if ((await res.json()).previews?.length) return console.log('  screenshots: the listing has some already');
+    const files = (await readdir(path.join(root, 'store'))).filter((f) => /^screenshot-.*\.png$/.test(f)).sort();
+    for (const [position, file] of files.entries()) {
+        const form = new FormData();
+        form.append('image', new Blob([await readFile(path.join(root, 'store', file))], { type: 'image/png' }), file);
+        form.append('position', String(position));
+        const up = await fetch(`${AMO_API}/addons/addon/${encodeURIComponent(guid)}/previews/`, { method: 'POST', headers: auth(), body: form });
+        console.log(`  screenshot ${file}: ${up.ok ? 'added' : `refused (${up.status} ${(await up.text()).slice(0, 200)})`}`);
+    }
+}
+
 const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 const zipFor = (browser) => path.join(root, 'dist', `deadline-sidebar-${browser}-v${version}.zip`);
 
@@ -94,13 +124,19 @@ if (target === 'all' || target === 'firefox') {
     const manifest = JSON.parse(await readFile(path.join(root, 'src', 'manifest.json'), 'utf8'));
     const guid = manifest.browser_specific_settings.gecko.id;
     const listed = await amoVersion(guid);
-    console.log(`  ${guid}: published now: ${listed ?? 'unknown'}`);
+    console.log(`  ${guid}: published now: ${listed === null ? 'none' : (listed ?? "unknown (AMO didn't say)")}`);
     if (listed === version) throw new Error(`v${version} is on AMO already. Raise the version in package.json first.`);
-    // Nothing is bundled or minified, so AMO needs no separate source archive
-    const webExt = ['--yes', `web-ext@${WEB_EXT_VERSION}`, 'sign', `--source-dir=${path.join(root, 'dist', 'firefox')}`, `--artifacts-dir=${path.join(root, 'dist', 'amo')}`, '--channel=listed', '--approval-timeout=0'];
+    // Nothing is bundled or minified, so AMO needs no separate source archive. The metadata makes the
+    // listing the first time (categories, summary, description, licence); later, its version part
+    // (licence, notes to the reviewer) goes with each version
+    const metadata = path.join(root, 'store', 'amo-metadata.json');
+    const webExt = ['--yes', `web-ext@${WEB_EXT_VERSION}`, 'sign', `--source-dir=${path.join(root, 'dist', 'firefox')}`, `--artifacts-dir=${path.join(root, 'dist', 'amo')}`, '--channel=listed', `--amo-metadata=${metadata}`, '--approval-timeout=0'];
     if (dryRun) console.log(`  [dry run] would run: npx web-ext@${WEB_EXT_VERSION} sign --channel=listed`);
     // The keys go through the environment, never the command line
-    else run('npx', webExt, { env: { ...process.env, WEB_EXT_API_KEY: process.env.AMO_JWT_ISSUER, WEB_EXT_API_SECRET: process.env.AMO_JWT_SECRET } });
+    else {
+        run('npx', webExt, { env: { ...process.env, WEB_EXT_API_KEY: process.env.AMO_JWT_ISSUER, WEB_EXT_API_SECRET: process.env.AMO_JWT_SECRET } });
+        await amoScreenshots(guid).catch((err) => console.log(`  screenshots: ${err.message}; add them on the site`));
+    }
 }
 
-console.log(`\nDone. v${version} submitted: both stores review it before it reaches anyone.\n`);
+console.log(dryRun ? `\nDry run done: nothing sent.\n` : `\nDone. v${version} submitted: the stores review it before it reaches anyone.\n`);

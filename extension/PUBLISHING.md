@@ -2,9 +2,9 @@
 
 `npm run release` builds both targets, uploads the Chrome package and submits the Firefox one. Both stores review a submission, so this queues a release; it doesn't ship one at once. Taken from Quinn's (`doxbox-org/quinn-extension`).
 
-## First time: make the listings by hand
+## First time
 
-Neither store can be set up from the script. The Chrome Web Store API only updates items that exist, and AMO wants listing details on an add-on's first submission. So the first release goes in by hand, with the files and text below. After that, `npm run release` does it.
+The Chrome Web Store's API only updates items that exist, so Chrome's first release goes in by hand, with the files and text below. AMO's API can make a listing, so Firefox's goes through the script. After that, `npm run release` does both.
 
 You need:
 
@@ -41,24 +41,21 @@ The one-off developer registration fee has to be paid first.
 5. **Distribution** tab: **Public**, or **Unlisted** so only people with the link can find and install it. Unlisted suits a site only the group's players can sign in to. Either way, `npm run release` keeps it updated.
 6. **Submit for review**. Note the item's ID, from the dashboard or the item's URL: `CHROME_EXTENSION_ID` needs it.
 
-### Firefox Add-ons (AMO)
+### Firefox Add-ons (AMO): from the script
 
-1. Open the [developer hub](https://addons.mozilla.org/developers/addon/submit/distribution), **Submit a new add-on**, choose **On this site**, and upload the Firefox zip.
-2. **Does it use a minifier, bundler or code generator?** No. Nothing needs uploading for source code.
-3. Listing:
-   - **Name:** Deadline Sidebar. **Add-on URL:** `deadline-sidebar`.
-   - **Summary:** the short description below.
-   - **Description:** the long description below.
-   - **Categories:** Games & Entertainment; Social & Communication.
-   - **Homepage:** `https://deadline.doxbox.org`. **Support email or site:** yours, or the Discord server's invite.
-   - **Licence:** All Rights Reserved, unless you'd rather pick an open one.
-   - **Privacy policy:** see [What it collects](#what-it-collects).
-   - **Notes to reviewer:** the reviewer note below.
-4. Submit. Once it's in, add the five screenshots on the listing's **Edit product page** → **Images**. The icon comes from the package.
+AMO's API can make the listing, so the first Firefox release goes through the script like every later one:
+
+1. Sign in to [addons.mozilla.org](https://addons.mozilla.org) (a Mozilla account) and accept the developer agreement when it asks.
+2. [API credentials](https://addons.mozilla.org/en-US/developers/addon/api/key/) → **Generate new credentials**. Put the JWT issuer and secret in `.env` here (see [Where they go](#where-they-go)). The secret is shown once.
+3. `npm run release:firefox`.
+
+That makes the listing from `store/amo-metadata.json` (categories, summary, description, homepage, licence, and the note to the reviewer), submits v<version> for review, and adds the five screenshots. Two things to set on the listing's page afterwards, if wanted: a support email or site, and the privacy policy (see [What it collects](#what-it-collects): Firefox doesn't need one).
+
+To do it by hand instead: **Submit a new add-on**, **On this site**, upload the Firefox zip, answer **No** to a minifier or bundler, and paste the fields from `store/amo-metadata.json`.
 
 ### Text to paste
 
-**Short description** (Chrome takes it from the manifest; AMO's summary):
+**Short description** (Chrome takes it from the manifest; AMO's summary, in `store/amo-metadata.json`):
 
 > Deadline in your browser's sidebar: your runners, their inventory, gigs and messages, the compendium and the quick reference.
 
