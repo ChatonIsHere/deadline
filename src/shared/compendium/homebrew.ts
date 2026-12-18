@@ -108,7 +108,7 @@ const tidy = (value: string, lines: boolean) => (lines ? value.replace(/\r\n?/g,
  * One field's value, checked and tidied: what's kept, or what's wrong with it. Nothing for an
  * empty one that needn't be filled in. Takes what the form has (numbers as text) and what's stored.
  */
-function readField(f: EntryField, raw: unknown): { value?: EntryValue; error?: string } {
+export function readField(f: EntryField, raw: unknown): { value?: EntryValue; error?: string } {
     if (f.type === 'yes') return { value: raw === true };
     if (f.type === 'list') {
         const items = (Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : [])

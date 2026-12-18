@@ -455,6 +455,16 @@ export class DowntimeService {
         });
     }
 
+    /**
+     * Spending DT as part of something else's write (inventing, say), in its transaction: this
+     * month's, by their player or an admin, never below 0.
+     */
+    async spendWithin(tx: Tx, user: Pick<Me, 'id' | 'isAdmin'>, runnerId: string, amount: number, note: string, now = Date.now()) {
+        const { month, balance } = await this.open(tx, user, runnerId, now);
+        if (amount > balance) throw new BadRequestException(voice.notEnoughDt(balance));
+        await tx.downtimeEntry.create({ data: { runnerId, month, amount: -amount, kind: 'spend', note, createdBy: user.id } });
+    }
+
     /** Admins adding DT by hand. */
     async add(user: Me, runnerId: string, { amount, note }: DowntimeInput, now = Date.now()) {
         if (!user.isAdmin) throw new ForbiddenException();

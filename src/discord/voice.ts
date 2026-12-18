@@ -147,6 +147,11 @@ export const voice = {
     entryApproved: (name: string) => say('good', `${n(name)} is in the compendium.`),
     entryRefused: (name: string, reason: string) => say('bad', `${n(name)} was turned down for the compendium.`, [{ name: 'Why', value: reason }]),
     entryRemoved: (name: string) => say('bad', `${n(name)} was taken out of the compendium.`),
+    inventionWaiting: (runner: string, name: string) => say('act', `${n(runner)} wants to invent ${n(name)}. it needs an admin to look at it.`),
+    inventionReturned: (name: string, note: string) => say('act', `${n(name)} came back from the admins with changes to make.`, [{ name: 'What to change', value: note }]),
+    inventionPriced: (name: string, category: string) => say('act', `${n(name)} is priced: ${category}. take it or send it back.`),
+    inventionDeclined: (name: string, note: string) => say('bad', `${n(name)} was turned down.`, [{ name: 'Why', value: note }]),
+    inventionRevised: (name: string, note: string | null) => say('info', `an admin changed ${n(name)}.`, note ? [{ name: 'Why', value: note }] : undefined),
     newGig: () => say('act', 'new contract on the board.'),
 
     board: (url: string, open: number) => say('info', `${open} contract(s) live. full list on the [gig board](${url}/gigs).`),

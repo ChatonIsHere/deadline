@@ -30,6 +30,7 @@ const RUNNER_TABS = [
     { tab: 'inventory', label: 'Inventory', words: 'stash gear items rooms containers' },
     { tab: 'garage', label: 'Garage', words: 'vehicles cars bikes parking' },
     { tab: 'files', label: 'Files', words: 'holophone agent shards storage inbox folders memos credentials' },
+    { tab: 'inventions', label: 'Inventions', words: 'invent invention upgrade proposal schematic blueprint drugs' },
     { tab: 'neuroport', label: 'Neuroport', words: 'net architecture self-ice passwall firewall port' },
     { tab: 'edit', label: 'Edit runner', words: 'edit public profile retire' },
 ];
@@ -122,7 +123,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         { to: '/net', label: 'NET Architectures' },
         { to: '/news', label: 'News' },
         { to: '/me', label: 'Me' },
-        ...(me.isAdmin ? [{ to: '/admin/settings', label: 'Settings' }, { to: '/admin/library', label: 'Image library' }, { to: '/admin/availability', label: 'Player availability' }, { to: '/admin/costs', label: 'Living costs' }, { to: '/admin/downtime', label: 'Downtime activities' }, { to: '/admin/chats', label: 'All chats' }, { to: '/admin/files', label: 'All files' }] : []),
+        ...(me.isAdmin ? [{ to: '/admin/settings', label: 'Settings' }, { to: '/admin/inventions', label: 'Inventions' }, { to: '/admin/library', label: 'Image library' }, { to: '/admin/availability', label: 'Player availability' }, { to: '/admin/costs', label: 'Living costs' }, { to: '/admin/downtime', label: 'Downtime activities' }, { to: '/admin/chats', label: 'All chats' }, { to: '/admin/files', label: 'All files' }] : []),
         ...(canCreateGig(me) ? [{ to: '/gigs/new', label: 'New gig' }] : []),
         { to: '/runners/new', label: 'New runner' },
         ...(canCreateCrew(me) ? [{ to: '/crews/new', label: 'Register a crew' }] : []),

@@ -84,6 +84,9 @@ const router = createBrowserRouter(
                 <Route path="runners/:id/neuroport" lazy={page('runner-neuroport', 'RunnerNeuroportPage')} />
                 <Route path="runners/:id/garage" lazy={page('runner-garage', 'RunnerGaragePage')} />
                 <Route path="runners/:id/files" lazy={page('runner-files', 'RunnerFilesPage')} />
+                <Route path="runners/:id/inventions" lazy={page('inventions', 'RunnerInventionsPage')} />
+                <Route path="runners/:id/inventions/new" lazy={page('inventions', 'NewInventionPage')} />
+                <Route path="inventions/:id" lazy={page('inventions', 'InventionPage')} />
                 <Route path="fixers" lazy={page('runners', 'FixersPage')} />
                 <Route path="fixers/new" lazy={page('fixer-edit', 'FixerEdit')} />
                 <Route path="fixers/:id" lazy={page('fixer', 'FixerPage')} />
@@ -123,6 +126,7 @@ const router = createBrowserRouter(
                 <Route path="admin/costs" lazy={page('discounts', 'DiscountsPage')} />
                 <Route path="admin/downtime" lazy={page('downtime-activities', 'DowntimeActivitiesPage')} />
                 <Route path="admin/compendium" lazy={page('compendium-entries', 'WaitingEntriesPage')} />
+                <Route path="admin/inventions" lazy={page('inventions', 'WaitingInventionsPage')} />
                 <Route path="admin/files" lazy={page('all-files', 'AllFilesPage')} />
                 <Route path="admin/chats" lazy={page('all-chats', 'AllChatsPage')}>
                     <Route path=":id" element={<ChatPage back="/admin/chats" />} />

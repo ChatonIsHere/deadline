@@ -104,7 +104,7 @@ export const tech: RefContent = {
                             title: 'Inventions',
                             blocks: [
                                 {
-                                    p: 'The GM sets the invention\'s price category from what it would sell for, Expensive at the lowest: so inventing is always at least DV21 and a week.',
+                                    p: 'The GM sets the invention\'s price category from what it would sell for, Expensive at the lowest: so inventing is always at least DV21 and a week. An invented upgrade can be Premium (DV17, a day): the Invented Tech Upgrades DLC is later, and wins for upgrades.',
                                 },
                             ],
                         },
@@ -255,7 +255,7 @@ export const tech: RefContent = {
                 {
                     steps: [
                         'Describe the item or upgrade to the GM: what it does and how, in terms of technology that exists in the setting. A sketch helps.',
-                        'If the GM accepts it, they write its rules (the Upgrade Expertise list is the guide to balance) and set its price category from its market value, **Expensive at the lowest**.',
+                        'If the GM accepts it, they write its rules (the Upgrade Expertise list is the guide to balance) and set its price category from its market value, **Expensive at the lowest** (Premium for an invented upgrade, by the [DLC](#invented-upgrades)).',
                         'Roll `TECH + repair Skill + Invention + 1d10` against that category\'s DV, where the Skill is the one that repairs the invention (or the item it upgrades). It takes that category\'s time.',
                         'Failure: halfway through, back to the drawing board.',
                         'Success gives you the design. Build it with Fabrication, or install it with Upgrade. Another Tech can build it if you show them the blueprints.',
@@ -264,6 +264,9 @@ export const tech: RefContent = {
                 {
                     p: 'The book warns that this ability can unbalance a game: the GM may revise how an invention works (even swap it for another of the same price category) until it fits the table. Nobody cares about it until there\'s a working prototype; then they try to steal it.',
                     muted: true,
+                },
+                {
+                    callout: 'On the board: propose one from a runner\'s **Inventions** tab. It goes back and forth with the admins until one prices it; then the runner puts in the DT, records the roll halfway, and gets the schematic in their files. An upgrade can be commissioned from an NPC Tech there too.',
                 },
             ],
         },

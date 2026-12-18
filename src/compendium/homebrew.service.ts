@@ -80,6 +80,16 @@ export class HomebrewService {
         return made(row);
     }
 
+    /**
+     * One the admins have already approved another way (an invention they priced, its player
+     * putting it in the compendium): straight in, under its maker's name.
+     */
+    async addApproved(by: { userId: string; name: string }, reviewedBy: string, kind: HomebrewKind, data: EntryData, imageId: string | null): Promise<CompendiumEntry> {
+        const row = await this.add({ kind, byUserId: by.userId, byName: by.name, data: data as Prisma.InputJsonValue, imageId, reviewedBy }, homebrewSlug(nameOf(data)));
+        await this.library.refreshUsage([imageId]);
+        return row;
+    }
+
     /** Changing one: its player's waits for an admin, an admin's goes straight in (and answers what was waiting). */
     async update(user: Me, id: string, input: HomebrewInput): Promise<HomebrewMade> {
         const row = await this.find(id);

@@ -156,6 +156,14 @@ export const FILE_TYPES = {
         content: 'Picture',
         fields: [line('place', 'Where', 'e.g. Kiroshi warehouse, Watson docks'), description('e.g. two floors and a loading bay, the server room under the stairs'), body('text', 'Notes', 'ways in, guards, cameras')],
     },
+    // An invention's design: Deadline puts one in a runner's files once they know how to make it
+    schematic: {
+        label: 'Schematic',
+        ext: 'cad',
+        hint: 'how to make something invented',
+        image: true,
+        fields: [line('makes', 'What it makes', 'e.g. an upgrade for any firearm'), line('inventor', 'Invented by'), markdown(body('text', 'How it works', 'what it does, and what making it takes'))],
+    },
     ledger: {
         label: 'Ledger',
         ext: 'eb',

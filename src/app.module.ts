@@ -24,6 +24,8 @@ import { CrewsController } from './crews/crews.controller';
 import { CrewsService } from './crews/crews.service';
 import { HomebrewController } from './compendium/homebrew.controller';
 import { HomebrewService } from './compendium/homebrew.service';
+import { InventionsController } from './inventions/inventions.controller';
+import { InventionsService } from './inventions/inventions.service';
 import { AllFilesController } from './files/all-files.controller';
 import { AllFilesService } from './files/all-files.service';
 import { FilesController } from './files/files.controller';
@@ -89,7 +91,7 @@ import { NewsService } from './news/news.service';
         // Messages, their text and typing are for chats' threads (see botIntents)
         NecordModule.forRootAsync({ useFactory: async () => ({ token: config.DISCORD_TOKEN, intents: await botIntents() }) }),
     ],
-    controllers: [AuthController, AvailabilityController, GigsController, GigRecordsController, CrewsController, HqController, GarageController, InventoryController, NetController, PlansController, OwnNetController, FilesController, AllFilesController, SettingsController, LibraryController, RunnersController, ActivitiesController, HomebrewController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
+    controllers: [AuthController, AvailabilityController, GigsController, GigRecordsController, CrewsController, HqController, GarageController, InventoryController, NetController, PlansController, OwnNetController, FilesController, AllFilesController, SettingsController, LibraryController, RunnersController, ActivitiesController, HomebrewController, InventionsController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
     providers: [
         GifsService,
         QuinnService,
@@ -122,6 +124,7 @@ import { NewsService } from './news/news.service';
         DowntimeService,
         ActivitiesService,
         HomebrewService,
+        InventionsService,
         AdminCutService,
         ImprovementService,
         RunnersService,

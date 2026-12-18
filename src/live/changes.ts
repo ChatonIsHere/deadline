@@ -303,6 +303,9 @@ const RULES: Record<string, Rule> = {
     Image: { topics: ['library'] },
     Region: { topics: ['library'] },
     CompendiumEntry: { topics: ['compendium'] },
+    // Only its player and admins see one: the list refetches, and says only what's theirs
+    Invention: { topics: ['inventions'] },
+    InventionEvent: { topics: ['inventions'] },
     Settings: { topics: ['settings'] },
     UserPrefs: { topics: ['availability'] },
     NewsArticle: { topics: ['news'] },

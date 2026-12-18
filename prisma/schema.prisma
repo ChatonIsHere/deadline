@@ -418,6 +418,7 @@ model Runner {
   gigRecords      GigRecord[]
   adminCuts       AdminCut[]
   adminCutPayouts AdminCutPayout[]
+  inventions      Invention[]
 
   @@index([ownerId])
   @@index([imageId])
@@ -869,6 +870,8 @@ model StoredFile {
   links  ChatMessageFile[]
   /// A folder of a gig's records
   gigRecords GigRecord[]
+  /// The inventions it's the schematic of
+  inventions Invention[]
 
   @@index([crewId])
   @@index([runnerId])
@@ -1433,6 +1436,7 @@ model Image {
   newsBoxes         NewsBox[]
   compendiumEntries CompendiumEntry[]  @relation("CompendiumPicture")
   compendiumSent    CompendiumEntry[]  @relation("CompendiumSentPicture")
+  inventions        Invention[]
 
   @@index([regionId])
   @@index([unusedSince])
@@ -1466,6 +1470,7 @@ model CompendiumEntry {
 
   image     Image? @relation("CompendiumPicture", fields: [imageId], references: [id], onDelete: SetNull)
   sentImage Image? @relation("CompendiumSentPicture", fields: [sentImageId], references: [id], onDelete: SetNull)
+  inventions Invention[]
 
   @@unique([kind, slug])
   @@index([byUserId])
@@ -2297,4 +2302,80 @@ model AdminCutPayout {
 
   @@index([runnerId])
   @@map("admin_cut_payouts")
+}
+
+/// Something a player proposes for their runner to invent, or to commission from an NPC Tech
+/// (shared/inventions.ts). It goes back and forth with the admins until one prices it and the
+/// player accepts; then the runner invents it (DT and a roll) and knows how to make it.
+model Invention {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId     String    @map("runner_id") @db.Uuid
+  /// Who proposed it, and their name then
+  byUserId     String    @map("by_user_id")
+  byName       String    @map("by_name")
+  /// invent or commission
+  route        String
+  /// Tech, Medtech or Netrunner: who invents it. Null when it's commissioned.
+  inventAs     String?   @map("invent_as")
+  /// An upgrade to an item, or a new item
+  upgrade      Boolean
+  /// The compendium table it belongs in (HOMEBREW_KINDS)
+  kind         String
+  /// sent, returned, priced, accepted, known, declined or withdrawn
+  status       String
+  /// The entry it is, as its table's fields (the price comes from pricing)
+  data         Json
+  /// What it goes in, how it works, its downsides
+  proposal     Json      @default("{}")
+  /// What it's compared with: InventionRef[]
+  refs         Json      @default("[]")
+  imageId      String?   @map("image_id") @db.Uuid
+  /// What an admin set: InventionPricing. Null until it's priced.
+  pricing      Json?
+  /// DT put into inventing it, whether the roll halfway worked, and how many tries failed
+  dtPut        Int       @default(0) @map("dt_put")
+  rolled       Boolean   @default(false)
+  failures     Int       @default(0)
+  /// When its player put it in the compendium
+  compendiumId String?   @map("compendium_id") @db.Uuid
+  /// Its schematic in the runner's files
+  fileId       String?   @map("file_id") @db.Uuid
+  /// When it was last sent to the admins, for their list
+  sentAt       DateTime? @map("sent_at") @db.Timestamptz(3)
+  /// Counts up with each change
+  version      Int       @default(1)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  runner     Runner           @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  image      Image?           @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  compendium CompendiumEntry? @relation(fields: [compendiumId], references: [id], onDelete: SetNull)
+  file       StoredFile?      @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  events     InventionEvent[]
+
+  @@index([runnerId])
+  @@index([status])
+  @@index([imageId])
+  @@index([compendiumId])
+  @@index([fileId])
+  @@map("inventions")
+}
+
+/// Something that happened to an invention, and what it said after when that changed it.
+model InventionEvent {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  inventionId String   @map("invention_id") @db.Uuid
+  action      String
+  byUserId    String   @map("by_user_id")
+  byName      String   @map("by_name")
+  admin       Boolean  @default(false)
+  note        String?
+  /// InventionContents and its pricing, after this
+  contents    Json?
+  at          DateTime @default(now()) @db.Timestamptz(3)
+
+  invention Invention @relation(fields: [inventionId], references: [id], onDelete: Cascade)
+
+  @@index([inventionId, at])
+  @@map("invention_events")
 }

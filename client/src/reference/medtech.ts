@@ -455,7 +455,7 @@ export const medtech: RefContent = {
             source: 'Core Rulebook pp. 227–229; Berserker, Prime Time, Sixgun and Timewarp Interface RED vol. 4 pp. 4–5 (Hornet\'s Pharmacy); Immunoblockers Edgerunners Mission Kit p. 30; Emerald City Interface RED vol. 2 p. 24; Piranha Smash Black Chrome+ pp. 4–5, Interface RED vol. 4 p. 12; Red and White Lace Solo of Fortune 2045 pp. 128–129',
             blocks: [
                 {
-                    p: 'Not something Pharmaceuticals can make, but a Medtech cleans up after them: Rapidetox purges them, Addiction therapy cures the habit. Dosed: Primary Effect at once. When it ends: `WILL + Resist Torture/Drugs + 1d10` vs the Secondary DV, or the Secondary Effect is permanent until therapy. More doses extend the Primary Effect by its full duration.',
+                    p: 'Not something Pharmaceuticals can make, but a Medtech cleans up after them: Rapidetox purges them, Addiction therapy cures the habit. With an Upgraded Medbay in the crew\'s HQ, a Medtech can Upgrade, Fabricate and Invent street drugs as a Tech does, rolling `TECH + Science (Chemistry) + Medical Tech + 1d10` (No Place Like Home p. 5); a Tech can with Basic Tech (FAQ v1.3). Propose one from a runner\'s Inventions tab. Dosed: Primary Effect at once. When it ends: `WILL + Resist Torture/Drugs + 1d10` vs the Secondary DV, or the Secondary Effect is permanent until therapy. More doses extend the Primary Effect by its full duration.',
                 },
                 { table: itemTable('drugs', { filter: (e) => e.category === 'Street drug', columns: ['Effect', 'Secondary', 'Lasts'], text: false }) },
                 { p: 'Poisons, combat chemistry and drinks too: [every drug in the compendium](/compendium/drugs).', muted: true },

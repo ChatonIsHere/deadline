@@ -109,20 +109,24 @@ export interface CraftCategory {
     /** Time in days (a month is 28) */
     days: number;
     time: string;
-    /** One category lower */
-    materials: number;
+    /** One category lower (Core p. 148; Cheap is 5eb, errata v1.25). Super Luxury: half the price. */
+    materials: number | 'half';
 }
 
 /** Crafting by price category. Super Luxury takes a month per 10,000eb. */
 export const CRAFT: CraftCategory[] = [
-    { name: 'Cheap/Everyday', upTo: 20, dv: 9, days: 1 / 24, time: '1 hour', materials: 10 },
+    { name: 'Cheap', upTo: 10, dv: 9, days: 1 / 24, time: '1 hour', materials: 5 },
+    { name: 'Everyday', upTo: 20, dv: 9, days: 1 / 24, time: '1 hour', materials: 10 },
     { name: 'Costly', upTo: 50, dv: 13, days: 6 / 24, time: '6 hours', materials: 20 },
     { name: 'Premium', upTo: 100, dv: 17, days: 1, time: '1 day', materials: 50 },
     { name: 'Expensive', upTo: 500, dv: 21, days: 7, time: '1 week', materials: 100 },
     { name: 'Very Expensive', upTo: 1_000, dv: 24, days: 14, time: '2 weeks', materials: 500 },
     { name: 'Luxury', upTo: 5_000, dv: 29, days: 28, time: '1 month', materials: 1_000 },
-    { name: 'Super Luxury', upTo: Infinity, dv: 29, days: 28, time: '1 month per 10,000eb', materials: 5_000 },
+    { name: 'Super Luxury', upTo: Infinity, dv: 29, days: 28, time: '1 month per 10,000eb', materials: 'half' },
 ];
+
+/** A category's materials, for a table: "5eb", "Half the price" */
+export const materialsText = (c: CraftCategory) => (c.materials === 'half' ? 'Half the price' : `${c.materials.toLocaleString('en-GB')}eb`);
 
 /** A month of downtime, for scheduling (house). */
 export const MONTH_DAYS = 28;
@@ -138,7 +142,7 @@ export interface Craft {
 export function craftOf(price: number): Craft {
     const c = CRAFT.find((k) => price <= k.upTo)!;
     const days = c.upTo === Infinity ? MONTH_DAYS * Math.max(1, Math.ceil(price / 10_000)) : c.days;
-    return { category: c.name, dv: c.dv, days, materials: c.materials };
+    return { category: c.name, dv: c.dv, days, materials: c.materials === 'half' ? Math.ceil(price / 2) : c.materials };
 }
 
 /** "12 hours", "1 day", "35.5 days". */

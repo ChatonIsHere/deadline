@@ -1,26 +1,25 @@
-import { type ReactNode, useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Plus } from 'lucide-react';
 import { compendiumUrl, costOf, type Entry, KIND_BY_ID, sourceText } from '@shared/compendium';
-import { type EntryData, type EntryField, entryFields, type EntryValue, HOMEBREW_KINDS, type HomebrewKind, type HomebrewMade, type HomebrewVersion, isHomebrewKind, MAX_REASON, readEntry } from '@shared/compendium/homebrew';
+import { type EntryData, entryFields, type EntryValue, HOMEBREW_KINDS, type HomebrewKind, type HomebrewMade, type HomebrewVersion, isHomebrewKind, MAX_REASON, readEntry } from '@shared/compendium/homebrew';
 import { AdminTabs } from '@/components/admin-tabs';
 import { Alert, ConfirmButton, FieldError, Help, Loading, Say } from '@/components/common';
 import { EntryView, useKinds } from '@/components/compendium-entry';
+import { EntryFieldInput } from '@/components/entry-field';
 import { PageFrame } from '@/components/page-nav';
 import { PictureField } from '@/components/picture-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, headingClass } from '@/components/ui/card';
-import { Combobox } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { Label, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useUser } from '@/lib/api';
 import { asEntry, homebrewOf, useHomebrew } from '@/lib/homebrew';
 import { itemKey } from '@/lib/items';
 import { formatDay, useTimeZone } from '@/lib/time';
 import { useDraft, useUnsavedChanges } from '@/lib/unsaved';
-import { cn } from '@/lib/utils';
 import { KindNav } from '@/pages/compendium';
 
 // Players' own compendium entries: what they've made, the form for one, and the admins' list of
@@ -199,9 +198,9 @@ function EntryForm({ kind: startKind, start, of, refused, waiting }: { kind: Hom
                             </div>
                         )}
                         {fields.map((f) => (
-                            <Field key={`${kind}-${f.key}`} kind={kind} field={f} value={values[f.key] ?? ''} onChange={(v) => set(f.key, v)} error={tried ? errors[f.key] : undefined}>
+                            <EntryFieldInput key={`${kind}-${f.key}`} kind={kind} field={f} value={values[f.key] ?? ''} onChange={(v) => set(f.key, v)} error={tried ? errors[f.key] : undefined}>
                                 {f.key === 'name' && <Twins kind={kind} name={String(values.name ?? '')} id={of?.slug} />}
-                            </Field>
+                            </EntryFieldInput>
                         ))}
                         <div className="sm:col-span-2">
                             <PictureField imageId={imageId} onChange={(next) => setDraft((d) => ({ ...d, imageId: next }))} />
@@ -234,51 +233,6 @@ function Preview({ draft, by, byId }: { draft: Draft; by: string; byId: string }
         <section aria-label="Preview" className="cut-frame space-y-3 p-4 text-sm lg:sticky lg:top-4">
             <EntryView entry={entry} />
         </section>
-    );
-}
-
-/** One of an entry's fields, by its type. The long ones have the form's whole width. */
-function Field({ kind, field: f, value, onChange, error, children }: { kind: HomebrewKind; field: EntryField; value: string | boolean; onChange: (value: string | boolean) => void; error?: string; children?: ReactNode }) {
-    const id = `entry-${f.key}`;
-    const text = String(value);
-    const kinds = useKinds();
-    // What the table's other entries say there, the commonest first
-    const suggestions = useMemo(() => {
-        if (!f.suggest) return [];
-        const counts = new Map<string, number>();
-        for (const e of kinds.find((k) => k.kind === kind)!.entries) {
-            const v = (e as unknown as Record<string, unknown>)[f.key];
-            if (typeof v === 'string' && v.length <= f.max!) counts.set(v, (counts.get(v) ?? 0) + 1);
-        }
-        return [...counts].sort((a, b) => b[1] - a[1]).map(([v]) => ({ value: v }));
-    }, [kinds, kind, f]);
-    if (f.type === 'yes')
-        return (
-            <label className="flex cursor-pointer items-center gap-2 text-sm sm:self-center">
-                <input id={id} type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} /> {f.label}
-            </label>
-        );
-    const wide = f.type === 'text' || f.type === 'list' || f.max === 200;
-    const shared = { id, value: text, placeholder: f.placeholder, 'aria-invalid': !!error, 'aria-required': f.required };
-    return (
-        <div className={cn('min-w-0', wide && 'sm:col-span-2')}>
-            <Label htmlFor={id} help={f.help}>
-                {f.label}
-            </Label>
-            {f.type === 'choice' ? (
-                <Select id={id} value={text} onChange={onChange} options={[...(text ? [] : [{ value: '', label: 'Pick one' }]), ...f.options!.map((o) => ({ value: o, label: o }))]} />
-            ) : f.type === 'number' ? (
-                <Input {...shared} type="number" min={0} max={f.max} onChange={(e) => onChange(e.target.value)} />
-            ) : f.type === 'text' ? (
-                <Textarea {...shared} maxLength={f.max} className={f.key === 'text' ? 'min-h-40' : undefined} onChange={(e) => onChange(e.target.value)} />
-            ) : f.suggest ? (
-                <Combobox id={id} value={text} maxLength={f.max} placeholder={f.placeholder} onChange={onChange} suggestions={suggestions} aria-invalid={!!error} />
-            ) : (
-                <Input {...shared} maxLength={f.type === 'list' ? undefined : f.max} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
-            )}
-            <FieldError className="mt-1">{error}</FieldError>
-            {children}
-        </div>
     );
 }
 

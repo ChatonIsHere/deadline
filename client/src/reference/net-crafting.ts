@@ -1,4 +1,4 @@
-import { BLACK_ICE, CRAFT, craftOf, DEMONS, DRIVE_ICE_PRICE, MONTH_DAYS, PROGRAMS } from '@shared/net';
+import { BLACK_ICE, CRAFT, craftOf, DEMONS, DRIVE_ICE_PRICE, materialsText, MONTH_DAYS, PROGRAMS } from '@shared/net';
 import type { RefSection } from './types';
 
 // The table's rules for a Netrunner crafting NET software, built from the NET Architecture
@@ -31,7 +31,7 @@ export const netCrafting: RefSection = {
                 },
                 {
                     title: 'Materials',
-                    blocks: [{ p: 'One price category below the finished item (10eb for Cheap/Everyday). The GM may waive them. Crafted items cost their materials, not their price.' }],
+                    blocks: [{ p: 'One price category below the finished item: 5eb for Cheap, 10eb for Everyday, half the price for Super Luxury (Core p. 148). The GM may waive them. Crafted items cost their materials, not their price.' }],
                 },
                 {
                     title: 'Failing',
@@ -47,6 +47,10 @@ export const netCrafting: RefSection = {
                     tone: 'note',
                     blocks: [{ p: `Crafting takes the crafter's downtime. A month counts as ${MONTH_DAYS} days. The NET Architecture designer (command palette) adds it all up for a design: every crafted item's DV, time and materials, against the crafter's DT.` }],
                 },
+                {
+                    title: 'Inventing',
+                    blocks: [{ p: "Crafting makes what exists. A new cyberdeck, piece of hardware or program needs the crew's Upgraded Server Room: then a Netrunner invents as a Tech does, `TECH + Electronics/Security Tech + Interface + 1d10` (No Place Like Home p. 5). Propose one from a runner's Inventions tab." }],
+                },
             ],
         },
         { h3: 'By price category' },
@@ -54,7 +58,7 @@ export const netCrafting: RefSection = {
             table: {
                 head: ['Category', 'Price up to', 'DV', 'Time', 'Materials'],
                 num: [2],
-                rows: CRAFT.map((c) => [c.name, c.upTo === Infinity ? '10,000eb and up' : eb(c.upTo), String(c.dv), c.time, eb(c.materials)]),
+                rows: CRAFT.map((c) => [c.name, c.upTo === Infinity ? '10,000eb and up' : eb(c.upTo), String(c.dv), c.time, materialsText(c)]),
             },
         },
         { h3: 'Black ICE' },

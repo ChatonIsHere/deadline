@@ -1,10 +1,13 @@
 import { PageNav } from '@/components/page-nav';
 import { useHomebrew } from '@/lib/homebrew';
+import { useInventions } from '@/lib/inventions';
+import { nameOf } from '@shared/inventions';
 
 const TABS = [
     { to: '/admin/settings', label: 'Settings' },
     // Near the front: its count of what's waiting has to be in view from the other tabs
     { to: '/admin/compendium', label: 'Compendium' },
+    { to: '/admin/inventions', label: 'Inventions' },
     { to: '/admin/library', label: 'Image library' },
     { to: '/admin/availability', label: 'Player availability' },
     { to: '/admin/costs', label: 'Living costs' },
@@ -20,5 +23,10 @@ const TABS = [
  */
 export function AdminTabs() {
     const entries = useHomebrew().data?.waiting ?? [];
-    return <PageNav label="Admin" items={TABS.map((t) => (t.to === '/admin/compendium' ? { ...t, waiting: entries.map((e) => `${e.sent!.data.name} by ${e.by}`) } : t))} />;
+    const inventions = (useInventions().data?.inventions ?? []).filter((i) => i.status === 'sent');
+    const waiting: Record<string, string[]> = {
+        '/admin/compendium': entries.map((e) => `${e.sent!.data.name} by ${e.by}`),
+        '/admin/inventions': inventions.map((i) => `${nameOf(i)} by ${i.runner.handle}`),
+    };
+    return <PageNav label="Admin" items={TABS.map((t) => (waiting[t.to] ? { ...t, waiting: waiting[t.to] } : t))} />;
 }

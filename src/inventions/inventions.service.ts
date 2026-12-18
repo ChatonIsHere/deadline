@@ -1,0 +1,594 @@
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { type Invention, Prisma } from '@prisma/client';
+import { HomebrewService } from '../compendium/homebrew.service';
+import { config } from '../config';
+import type { DiceRoller } from '../dice/quinn.service';
+import { QuinnService } from '../dice/quinn.service';
+import { linked, NotifyService } from '../discord/notify.service';
+import { voice } from '../discord/voice';
+import { FilesService } from '../files/files.service';
+import { LibraryService } from '../library/library.service';
+import { rankMap, stringList } from '../prisma/json';
+import { PrismaService } from '../prisma/prisma.service';
+import { DowntimeService } from '../runners/downtime.service';
+import { KIND_BY_ID } from '../shared/compendium';
+import { type EntryData, type HomebrewKind, readEntry } from '../shared/compendium/homebrew';
+import type { QuinnRoll } from '../shared/dice';
+import { MAIN_NODE, MAX_FILE_NAME } from '../shared/files';
+import { categoryOf, categoryText, fabricationMaterials, halfwayDt, type InventionAnswer, type InventionContents, type InventionDecline, type InventionEditRaw, type InventionEvent, type InventionInput, type InventionPricing, type InventionProgress, type InventionRef, type InventionRolled, type InventionShape, type InventionsList, type InventsAs, type InventionStatus, type InventionView, inventionDt, inventProblem, inventsAs, isOpen, makesText, MAX_OPEN, nameOf, OPEN_STATUSES, OFFER_TEXT, readEdit } from '../shared/inventions';
+import { orderedRoles } from '../shared/roles';
+import type { Me } from '../shared/schemas';
+
+const GONE = 'That invention is gone.';
+const CHANGED = 'It changed while you were looking at it. Look again.';
+
+const WITH = {
+    runner: {
+        select: {
+            id: true,
+            slug: true,
+            handle: true,
+            ownerId: true,
+            roleRanks: true,
+        },
+    },
+    compendium: { select: { kind: true, slug: true } },
+} satisfies Prisma.InventionInclude;
+type Row = Prisma.InventionGetPayload<{ include: typeof WITH }>;
+
+const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
+
+/** For a write to a row that's moved on: says so, rather than a server error. */
+const changed = (err: unknown) => {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') throw new ConflictException(CHANGED);
+    throw err;
+};
+
+const shapeOf = (r: Invention): InventionShape => ({
+    route: r.route as InventionShape['route'],
+    as: r.inventAs as InventionShape['as'],
+    upgrade: r.upgrade,
+    table: r.kind as HomebrewKind,
+});
+const contentsOf = (r: Invention): InventionContents => ({
+    data: r.data as EntryData,
+    proposal: r.proposal as EntryData,
+    refs: r.refs as unknown as InventionRef[],
+    imageId: r.imageId,
+});
+const pricingOf = (r: Invention) => r.pricing as InventionPricing | null;
+
+function view(r: Row): InventionView {
+    return {
+        id: r.id,
+        runner: {
+            id: r.runner.id,
+            slug: r.runner.slug,
+            handle: r.runner.handle,
+            ownerId: r.runner.ownerId,
+        },
+        by: r.byName,
+        ...shapeOf(r),
+        ...contentsOf(r),
+        status: r.status as InventionStatus,
+        pricing: pricingOf(r),
+        interfaceRank: rankMap(r.runner.roleRanks).Netrunner ?? null,
+        dtPut: r.dtPut,
+        rolled: r.rolled,
+        failures: r.failures,
+        compendium: r.compendium
+            ? {
+                  kind: r.compendium.kind as HomebrewKind,
+                  slug: r.compendium.slug,
+              }
+            : null,
+        fileId: r.fileId,
+        version: r.version,
+        sentAt: r.sentAt?.getTime() ?? null,
+        updatedAt: r.updatedAt.getTime(),
+    };
+}
+
+/** What making it takes, a line for its schematic */
+function makingText(shape: InventionShape, p: InventionPricing): string {
+    if (shape.upgrade) {
+        const dv = p.installDv ? `DV${p.installDv}` : "the DV of the item's price category";
+        return `Fitting it: Upgrade Expertise against ${dv}, taking that category's time. Materials: Cost #1 ${p.cost1 || "the item's cost"}, and Cost #2 ${eb(p.price)}.`;
+    }
+    if (shape.table === 'drugs' && p.dose) return `A dose sells for ${eb(p.dose)}. Making doses: Fabrication against the DV and time for a dose's price category, with materials one category below.`;
+    return `Making it: Fabrication Expertise against DV${categoryOf(p.category).dv}, taking ${p.category === 'super-luxury' ? 'a month per 10,000eb' : categoryOf(p.category).time}, with ${eb(fabricationMaterials(p))} of materials.`;
+}
+
+/**
+ * Inventions players propose for their runners (see shared/inventions.ts). Each one goes back
+ * and forth: its player sends it, an admin changes it and sends it back or prices it, its player
+ * takes the price or sends it back again. Taken, the runner invents it (DT, and the roll halfway
+ * through) or, commissioned from an NPC Tech, knows it straight away. Known, its schematic goes in
+ * the runner's files, and its player can put it in the compendium. Only its player and admins see it.
+ */
+@Injectable()
+export class InventionsService {
+    private readonly logger = new Logger(InventionsService.name);
+
+    constructor(
+        private readonly prisma: PrismaService,
+        private readonly notify: NotifyService,
+        private readonly library: LibraryService,
+        private readonly files: FilesService,
+        private readonly homebrew: HomebrewService,
+        private readonly downtime: DowntimeService,
+        @Optional() @Inject(QuinnService) private readonly dice?: DiceRoller,
+    ) {}
+
+    /** Their own runners' inventions; every one for admins. Newest change first. */
+    async list(user: Me): Promise<InventionsList> {
+        const rows = await this.prisma.invention.findMany({
+            where: user.isAdmin ? {} : { runner: { ownerId: user.id } },
+            include: WITH,
+            orderBy: { updatedAt: 'desc' },
+        });
+        return { inventions: rows.map(view) };
+    }
+
+    /** One, with everything that happened to it */
+    async get(user: Me, id: string): Promise<InventionView> {
+        const row = await this.find(user, id);
+        const events = await this.prisma.inventionEvent.findMany({
+            where: { inventionId: id },
+            orderBy: { at: 'asc' },
+        });
+        const history: InventionEvent[] = events.map((e) => ({
+            id: e.id,
+            action: e.action,
+            by: e.byName,
+            admin: e.admin,
+            note: e.note,
+            contents: e.contents as InventionEvent['contents'],
+            at: e.at.getTime(),
+        }));
+        return { ...view(row), history };
+    }
+
+    /** What a runner can invent as, and in which tables: their roles, and their crews' Upgraded Medbay or Server Room */
+    async canInvent(user: Me, runnerId: string): Promise<InventsAs> {
+        const { can } = await this.inventor(user, runnerId);
+        return { can: can.map((c) => ({ as: c.as, tables: [...c.tables] })) };
+    }
+
+    async create(user: Me, input: InventionInput): Promise<InventionView> {
+        const { runner, can } = await this.inventor(user, input.runnerId);
+        if (!runner.ownerId) throw new BadRequestException("NPCs don't invent here.");
+        if (runner.status === 'dead') throw new BadRequestException(`${runner.handle} is dead.`);
+        const { shape } = input;
+        // Admins can make one for anyone: the rules are theirs to bend
+        if (!user.isAdmin && shape.route === 'invent') {
+            const problem = inventProblem(shape.as!, shape.table, can);
+            if (problem) throw new BadRequestException(problem);
+        }
+        if (!user.isAdmin) await this.checkRoom(runner.ownerId);
+        await this.checkPicture(input.imageId, []);
+        const now = new Date();
+        const row = await this.prisma.invention.create({
+            data: {
+                runnerId: runner.id,
+                byUserId: user.id,
+                byName: user.name,
+                route: shape.route,
+                inventAs: shape.as,
+                upgrade: shape.upgrade,
+                kind: shape.table,
+                status: 'sent',
+                ...this.write(input),
+                sentAt: now,
+                events: {
+                    create: this.event(user, 'create', input.note, {
+                        ...input,
+                        pricing: null,
+                    }),
+                },
+            },
+            include: WITH,
+        });
+        await this.library.refreshUsage([input.imageId]);
+        if (!user.isAdmin) this.tellAdmins(row);
+        return view(row);
+    }
+
+    /**
+     * A change. Its player sends it (back) to the admins; an admin saves it, sends it back to its
+     * player with what to change, or prices it. An admin's change to one that's been taken goes
+     * through to its schematic and its compendium entry, and its player is told.
+     */
+    async edit(user: Me, id: string, raw: InventionEditRaw): Promise<InventionView> {
+        const row = await this.find(user, id);
+        const shape = shapeOf(row);
+        const { contents, problem } = readEdit(shape, raw);
+        if (problem) throw new BadRequestException(problem);
+        if (raw.version !== row.version) throw new ConflictException(CHANGED);
+        const status = row.status as InventionStatus;
+        const theirs = row.runner.ownerId === user.id;
+        let next: InventionStatus = status;
+        let pricing = pricingOf(row);
+        switch (raw.action) {
+            case 'send':
+                if (!theirs) throw new ForbiddenException('Only its player sends it in.');
+                if (!isOpen(status)) throw new BadRequestException("It's past sending in.");
+                next = 'sent';
+                break;
+            case 'save':
+                this.adminOnly(user);
+                if (status === 'withdrawn') throw new BadRequestException('Its player withdrew it.');
+                if (raw.pricing) {
+                    if (!pricing) throw new BadRequestException("Price it first: it hasn't been.");
+                    pricing = raw.pricing;
+                }
+                break;
+            case 'return':
+                this.adminOnly(user);
+                if (!isOpen(status)) throw new BadRequestException("It's past sending back.");
+                next = 'returned';
+                break;
+            case 'price':
+                this.adminOnly(user);
+                if (!isOpen(status)) throw new BadRequestException("It's been taken already. Save the change instead.");
+                next = 'priced';
+                pricing = raw.pricing;
+                break;
+        }
+        await this.checkPicture(contents.imageId, [row.imageId]);
+        const updated = await this.update(row, {
+            ...this.write(contents),
+            status: next,
+            pricing: pricing ?? Prisma.DbNull,
+            ...(next === 'sent' && status !== 'sent' && { sentAt: new Date() }),
+            events: {
+                create: this.event(user, raw.action, raw.note, {
+                    ...contents,
+                    pricing,
+                }),
+            },
+        });
+        await this.library.refreshUsage([contents.imageId, row.imageId]);
+        const name = nameOf(updated);
+        if (next === 'sent' && status !== 'sent') this.tellAdmins(updated);
+        if (raw.action === 'return') this.tellPlayer(user, updated, voice.inventionReturned(name, raw.note));
+        if (raw.action === 'price') this.tellPlayer(user, updated, voice.inventionPriced(name, categoryText(pricing!.category, shape.upgrade)));
+        if (raw.action === 'save' && (status === 'accepted' || status === 'known')) {
+            await this.carryOver(updated);
+            this.tellPlayer(user, updated, voice.inventionRevised(name, raw.note || null));
+        }
+        return this.get(user, id);
+    }
+
+    /** Its player takes the price: the runner sets about inventing it, or knows a commissioned one already. */
+    async accept(user: Me, id: string, { version, note }: InventionAnswer): Promise<InventionView> {
+        const row = await this.answering(user, id, version, 'priced');
+        if (!user.isAdmin && row.runner.ownerId !== user.id) throw new ForbiddenException('Only its player takes the price.');
+        const known = row.route === 'commission';
+        const updated = await this.update(row, {
+            status: known ? 'known' : 'accepted',
+            events: { create: this.event(user, 'accept', note) },
+        });
+        if (known) await this.schematic(user, updated);
+        return this.get(user, id);
+    }
+
+    async decline(user: Me, id: string, { version, note }: InventionDecline): Promise<InventionView> {
+        this.adminOnly(user);
+        const row = await this.answering(user, id, version);
+        if (!isOpen(row.status as InventionStatus)) throw new BadRequestException("It's been taken already.");
+        const updated = await this.update(row, {
+            status: 'declined',
+            events: { create: this.event(user, 'decline', note) },
+        });
+        this.tellPlayer(user, updated, voice.inventionDeclined(nameOf(updated), note));
+        return this.get(user, id);
+    }
+
+    /** Its player takes it back, before it's taken. Kept to read, until they delete it. */
+    async withdraw(user: Me, id: string, { version, note }: InventionAnswer): Promise<InventionView> {
+        const row = await this.answering(user, id, version);
+        if (row.runner.ownerId !== user.id) throw new ForbiddenException('Only its player withdraws it.');
+        if (!isOpen(row.status as InventionStatus)) throw new BadRequestException("It's been taken already.");
+        await this.update(row, {
+            status: 'withdrawn',
+            events: { create: this.event(user, 'withdraw', note) },
+        });
+        return this.get(user, id);
+    }
+
+    /** Gone for good. Its player's, once it's withdrawn or turned down; an admin's, any. What it made stays. */
+    async remove(user: Me, id: string): Promise<void> {
+        const row = await this.find(user, id);
+        if (!user.isAdmin && !['withdrawn', 'declined'].includes(row.status)) throw new BadRequestException('Withdraw it first.');
+        await this.prisma.invention.delete({ where: { id } }).catch(changed);
+        await this.library.refreshUsage([row.imageId]);
+    }
+
+    /**
+     * DT put into inventing it, from this month's. Up to halfway until the roll's made (they find
+     * out halfway whether it works, Core p. 149), the rest after it worked. All of it in, it's known.
+     */
+    async progress(user: Me, id: string, { version, amount }: InventionProgress, now = Date.now()): Promise<InventionView> {
+        const row = await this.answering(user, id, version, 'accepted');
+        const p = pricingOf(row)!;
+        const need = inventionDt(p);
+        const room = (row.rolled ? need : halfwayDt(p)) - row.dtPut;
+        if (room <= 0) throw new BadRequestException(row.rolled ? "It's all in." : 'Record the roll first: they find out halfway whether it works.');
+        if (amount > room) throw new BadRequestException(`${room} DT more at most${row.rolled ? '' : ' until the roll'}.`);
+        const done = row.rolled && row.dtPut + amount >= need;
+        const updated = await this.prisma
+            .$transaction(async (tx) => {
+                await this.downtime.spendWithin(tx, user, row.runnerId, amount, `Inventing ${nameOf(row)}`, now);
+                return tx.invention.update({
+                    where: { id, version },
+                    data: {
+                        dtPut: { increment: amount },
+                        ...(done && { status: 'known' }),
+                        version: { increment: 1 },
+                        events: {
+                            create: this.event(user, 'progress', `${amount} DT`),
+                        },
+                    },
+                    include: WITH,
+                });
+            })
+            .catch(changed);
+        if (done) await this.schematic(user, updated);
+        return this.get(user, id);
+    }
+
+    /** The roll, made halfway. It worked: the rest of the time to go. It didn't: the half's lost, and they start again. */
+    async roll(user: Me, id: string, { version, success, total }: InventionRolled): Promise<InventionView> {
+        const row = await this.answering(user, id, version, 'accepted');
+        const p = pricingOf(row)!;
+        if (row.rolled) throw new BadRequestException("It's rolled already.");
+        if (row.dtPut < halfwayDt(p)) throw new BadRequestException(`Put in ${halfwayDt(p) - row.dtPut} DT more first: they find out halfway.`);
+        const rolled = total === null ? '' : ` (rolled ${total})`;
+        const done = success && row.dtPut >= inventionDt(p);
+        const updated = await this.update(row, {
+            ...(success ? { rolled: true } : { dtPut: 0, failures: { increment: 1 } }),
+            ...(done && { status: 'known' }),
+            events: {
+                create: this.event(user, 'roll', success ? `It works${rolled}.` : `It doesn't work${rolled}. ${row.dtPut} DT lost.`),
+            },
+        });
+        if (done) await this.schematic(user, updated);
+        return this.get(user, id);
+    }
+
+    /** Quinn rolls the d10 for them, to add their TECH, Skill and Expertise to. */
+    async quinn(user: Me, id: string): Promise<QuinnRoll> {
+        const row = await this.find(user, id);
+        if (row.status !== 'accepted' || row.rolled) throw new BadRequestException('Nothing to roll for.');
+        if (!this.dice) throw new BadRequestException("Roll with Quinn isn't set up on this board.");
+        const dv = categoryOf(pricingOf(row)!.category).dv;
+        return this.dice.roll(user.id, '1d10', `${row.runner.handle}: inventing ${nameOf(row)} (DV${dv})`);
+    }
+
+    /** Its player puts it in the compendium, approved already: everyone can see it. */
+    async publish(user: Me, id: string, { version }: InventionAnswer): Promise<InventionView> {
+        const row = await this.answering(user, id, version, 'known');
+        if (row.compendiumId) throw new BadRequestException("It's in the compendium already.");
+        const data = this.entryData(row);
+        const { errors } = readEntry(row.kind as HomebrewKind, data);
+        const [first] = Object.entries(errors);
+        if (first) throw new BadRequestException(`It's missing what its table needs (${first[0]}: ${first[1]}). Ask an admin to fill it in.`);
+        const ownerId = row.runner.ownerId ?? user.id;
+        const entry = await this.homebrew.addApproved({ userId: ownerId, name: row.runner.handle }, user.id, row.kind as HomebrewKind, data, row.imageId);
+        await this.update(row, {
+            compendiumId: entry.id,
+            events: { create: this.event(user, 'publish') },
+        });
+        return this.get(user, id);
+    }
+
+    /** Its schematic in the runner's files again, when it couldn't go in or was deleted */
+    async refile(user: Me, id: string, { version }: InventionAnswer): Promise<InventionView> {
+        const row = await this.answering(user, id, version, 'known');
+        if (row.fileId) throw new BadRequestException("It's in their files already.");
+        await this.schematic(user, row);
+        return this.get(user, id);
+    }
+
+    // ---- Underneath
+
+    /** A runner their player or an admin is proposing for, and what they can invent as */
+    private async inventor(user: Me, runnerId: string) {
+        const runner = await this.prisma.runner.findUnique({
+            where: { id: runnerId },
+            include: {
+                memberships: {
+                    include: {
+                        crew: {
+                            select: {
+                                improvements: {
+                                    select: { key: true, upgrades: true },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        });
+        if (!runner) throw new NotFoundException('No such runner.');
+        if (!user.isAdmin && runner.ownerId !== user.id) throw new ForbiddenException(`Only ${runner.handle}'s player can propose inventions for them.`);
+        const roles = orderedRoles({
+            role: runner.role,
+            extraRoles: stringList(runner.extraRoles),
+        });
+        return {
+            runner,
+            can: inventsAs(
+                roles,
+                runner.memberships.flatMap((m) => m.crew.improvements),
+            ),
+        };
+    }
+
+    private async find(user: Me, id: string): Promise<Row> {
+        const row = await this.prisma.invention.findUnique({
+            where: { id },
+            include: WITH,
+        });
+        if (!row || (!user.isAdmin && row.runner.ownerId !== user.id)) throw new NotFoundException(GONE);
+        return row;
+    }
+
+    /** One being answered: as they saw it, and where it should be */
+    private async answering(user: Me, id: string, version: number, status?: InventionStatus): Promise<Row> {
+        const row = await this.find(user, id);
+        if (row.version !== version) throw new ConflictException(CHANGED);
+        if (status && row.status !== status) throw new ConflictException(CHANGED);
+        return row;
+    }
+
+    private adminOnly(user: Me) {
+        if (!user.isAdmin) throw new ForbiddenException('Only admins can do that.');
+    }
+
+    /** Saves over the version that was read, or says it changed */
+    private update(row: Row, data: Prisma.InventionUncheckedUpdateInput): Promise<Row> {
+        return this.prisma.invention
+            .update({
+                where: { id: row.id, version: row.version },
+                data: { ...data, version: { increment: 1 } },
+                include: WITH,
+            })
+            .catch(changed);
+    }
+
+    private write(c: InventionContents) {
+        return {
+            data: c.data as Prisma.InputJsonValue,
+            proposal: c.proposal as Prisma.InputJsonValue,
+            refs: c.refs as unknown as Prisma.InputJsonValue,
+            imageId: c.imageId,
+        };
+    }
+
+    private event(user: Me, action: string, note?: string | null, contents?: InventionContents & { pricing: InventionPricing | null }) {
+        return {
+            action,
+            byUserId: user.id,
+            byName: user.name,
+            admin: user.isAdmin,
+            note: note || null,
+            ...(contents && {
+                contents: {
+                    data: contents.data,
+                    proposal: contents.proposal,
+                    refs: contents.refs,
+                    imageId: contents.imageId,
+                    pricing: contents.pricing,
+                } as unknown as Prisma.InputJsonValue,
+            }),
+        };
+    }
+
+    /** It as its table's entry, with its price: a dose's for a drug, Cost #2 for an upgrade */
+    private entryData(row: Invention): EntryData {
+        const p = pricingOf(row)!;
+        const drug = row.kind === 'drugs' && !row.upgrade && p.dose;
+        return {
+            ...(row.data as EntryData),
+            cost: drug ? p.dose! : p.price,
+            ...(drug && { unit: 'per dose' }),
+        };
+    }
+
+    /** Its schematic: what it makes, who invented it, and what it does and takes */
+    private schematicFields(row: Row): Record<string, string> {
+        const p = pricingOf(row)!;
+        const shape = shapeOf(row);
+        const proposal = row.proposal as EntryData;
+        const parts = [String((row.data as EntryData).text ?? ''), proposal.downsides ? `**Downsides:** ${String(proposal.downsides)}` : '', `**${categoryText(p.category, shape.upgrade)}.** ${makingText(shape, p)}`, row.route === 'commission' && p.offer ? `${p.npc}: ${OFFER_TEXT[p.offer].toLowerCase()}.` : ''];
+        return {
+            makes: makesText({ ...shape, proposal }, KIND_BY_ID[shape.table].one).slice(0, 200),
+            inventor: (row.route === 'commission' ? (p.npc ?? 'An NPC Tech') : row.runner.handle).slice(0, 200),
+            text: parts.filter(Boolean).join('\n\n'),
+        };
+    }
+
+    /**
+     * Puts its schematic in the runner's primary storage. If it won't go (their files are full),
+     * it's known all the same: the page offers to try again.
+     */
+    private async schematic(user: Me, row: Row) {
+        try {
+            const file = await this.files.addFile(
+                user,
+                { kind: 'runners', id: row.runnerId },
+                {
+                    type: 'schematic',
+                    name: nameOf(row).slice(0, MAX_FILE_NAME),
+                    fields: this.schematicFields(row),
+                    imageId: row.imageId,
+                    place: { netId: null, nodeId: MAIN_NODE },
+                },
+            );
+            await this.prisma.invention.update({
+                where: { id: row.id },
+                data: { fileId: file.id, version: { increment: 1 } },
+            });
+        } catch (err) {
+            this.logger.warn(`Couldn't put the schematic of ${row.id} in its runner's files: ${(err as Error).message}`);
+        }
+    }
+
+    /** An admin's change to one that's been taken: its schematic and its compendium entry follow */
+    private async carryOver(row: Row) {
+        if (row.status === 'known' && row.fileId)
+            await this.prisma.storedFile
+                .update({
+                    where: { id: row.fileId },
+                    data: {
+                        fields: this.schematicFields(row),
+                        name: nameOf(row).slice(0, MAX_FILE_NAME),
+                    },
+                })
+                .catch(() => undefined);
+        if (row.compendiumId) {
+            const was = await this.prisma.compendiumEntry.findUnique({
+                where: { id: row.compendiumId },
+                select: { imageId: true },
+            });
+            await this.prisma.compendiumEntry
+                .update({
+                    where: { id: row.compendiumId },
+                    data: {
+                        data: this.entryData(row) as Prisma.InputJsonValue,
+                        imageId: row.imageId,
+                        version: { increment: 1 },
+                    },
+                })
+                .catch(() => undefined);
+            await this.library.refreshUsage([row.imageId, was?.imageId]);
+        }
+    }
+
+    private async checkRoom(ownerId: string) {
+        const open = await this.prisma.invention.count({
+            where: { runner: { ownerId }, status: { in: [...OPEN_STATUSES] } },
+        });
+        if (open >= MAX_OPEN) throw new BadRequestException(`You have ${MAX_OPEN} inventions on the go. Finish or withdraw some first.`);
+    }
+
+    private async checkPicture(imageId: string | null, had: (string | null)[]) {
+        if (imageId && !had.includes(imageId) && !(await this.library.exists(imageId))) throw new BadRequestException('That picture is gone. Upload it again.');
+    }
+
+    private url(row: { id: string }) {
+        return `${config.PUBLIC_URL}/inventions/${row.id}`;
+    }
+
+    private tellAdmins(row: Row) {
+        void this.notify.toAdmins('approvals', linked(voice.inventionWaiting(row.runner.handle, nameOf(row)), 'Look at it', this.url(row))).catch((err) => this.logger.error(`Couldn't tell the admins about an invention: ${err}`));
+    }
+
+    /** Its player hears what an admin did, unless they did it themselves */
+    private tellPlayer(user: Me, row: Row, said: Parameters<typeof linked>[0]) {
+        const ownerId = row.runner.ownerId;
+        if (ownerId && ownerId !== user.id) this.notify.fire('compendium', [ownerId], linked(said, 'Open it', this.url(row)));
+    }
+}

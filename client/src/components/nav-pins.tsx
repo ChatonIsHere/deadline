@@ -32,6 +32,7 @@ import {
     Users,
     UsersRound,
     Wrench,
+    FlaskConical,
 } from 'lucide-react';
 import { Dialog as D } from 'radix-ui';
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
@@ -60,6 +61,7 @@ export function pinIcon(to: string): ReactNode {
         case 'runners':
             if (tab === 'downtime') return <Coffee className={icon} />;
             if (tab === 'neuroport') return <BrainCircuit className={icon} />;
+            if (tab === 'inventions') return <FlaskConical className={icon} />;
             if (tab === 'edit') return <Pencil className={icon} />;
             return slug ? <User className={icon} /> : <Users className={icon} />;
         case 'fixers':

@@ -1,6 +1,6 @@
 import { LIFESTYLES, LIVING, signed } from '@shared/downtime';
 import { HOME_DISCOUNT, HQ_COST, HQ_PLACES, IMPROVEMENTS, MORALE_LEVELS, MORALE_SAVING, PRACTICE_SKILLS, SERVER_ROOM_BUDGET, WEEK_DT, type Benefit } from '@shared/hq';
-import { CRAFT, DV_PRICE, TIERS } from '@shared/net';
+import { CRAFT, DV_PRICE, materialsText, TIERS } from '@shared/net';
 import type { RefContent } from './types';
 
 // Built from the board's own rules data, so it always says what the HQ and downtime pages do.
@@ -169,7 +169,7 @@ export const crew: RefContent = {
                     table: {
                         head: ['Category', 'Up to', 'DV', 'Time', 'Materials'],
                         num: [2],
-                        rows: CRAFT.map((c) => [c.name, c.upTo === Infinity ? '—' : eb(c.upTo), String(c.dv), c.time, eb(c.materials)]),
+                        rows: CRAFT.map((c) => [c.name, c.upTo === Infinity ? '—' : eb(c.upTo), String(c.dv), c.time, materialsText(c)]),
                     },
                 },
             ],
