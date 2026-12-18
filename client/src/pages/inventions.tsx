@@ -7,7 +7,7 @@ import { filePath, type FileOwner } from '@shared/files';
 import type { InventoryPlace } from '@shared/inventory';
 import { CRAFT, craftOf } from '@shared/net';
 import { useQuery } from '@tanstack/react-query';
-import { categoriesFor, categoryOf, categoryText, type CategoryKey, fabricationMaterials, halfwayDt, type InventionEvent, type InventionPricing, type InventionRef, type InventionShape, type InventionJob, type InventionView, inventionDt, inventionRoll, type InventorRole, isOpen, jobHalfway, jobKindOf, jobRoll, lowestCategory, makeProblem, makerRole, MAX_BATCH, planJob, yieldsText, MAX_NOTE, MAX_REFS, nameOf, OFFER_TEXT, OFFERS, type Offer, pricingProblem, proposalFields, readContents, thingFields, valueText } from '@shared/inventions';
+import { categoriesFor, categoryOf, categoryText, type CategoryKey, fabricationMaterials, halfwayDt, type InventionEvent, type InventionPricing, type InventionRef, type InventionShape, type InventionJob, type InventionView, hasBlueprint, inventionDt, inventionRoll, type InventorRole, isOpen, jobHalfway, jobKindOf, jobRoll, lowestCategory, makeProblem, makerRole, MAX_BATCH, planJob, yieldsText, MAX_NOTE, MAX_REFS, nameOf, OFFER_TEXT, OFFERS, type Offer, pricingProblem, proposalFields, readContents, thingFields, valueText } from '@shared/inventions';
 import type { QuinnRoll } from '@shared/dice';
 import { AdminTabs } from '@/components/admin-tabs';
 import { Alert, Choice, ConfirmButton, Eb, FieldError, Help, Loading, Say } from '@/components/common';
@@ -48,7 +48,7 @@ function useViewer(i: { runner: { ownerId: string | null } }) {
 /** One in a list: its name, what it is, how it's getting on */
 function InventionRow({ invention: i, runner }: { invention: InventionView; runner?: boolean }) {
     const me = useUser();
-    const status = statusOf(i.status, me.isAdmin && i.runner.ownerId !== me.id);
+    const status = statusOf(i.status, me.isAdmin && i.runner.ownerId !== me.id, hasBlueprint(i));
     const progress = i.status === 'accepted' && i.pricing ? `${i.dtPut} of ${inventionDt(i.pricing)} DT` : null;
     return (
         <li className="cut-frame flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 [--cut:6px]">
@@ -175,6 +175,8 @@ interface PricingDraft {
     npc: string;
     offer: Offer | '';
     batch: string;
+    blueprint: boolean;
+    blueprintCost: string;
 }
 
 interface Draft {
@@ -196,6 +198,8 @@ const toPricingDraft = (p: InventionPricing | null, upgrade: boolean): PricingDr
     npc: p?.npc ?? '',
     offer: p?.offer ?? '',
     batch: p?.batch ? String(p.batch) : '',
+    blueprint: p?.blueprint ?? false,
+    blueprintCost: p?.blueprintCost ? String(p.blueprintCost) : '',
 });
 
 const num = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : null);
@@ -208,6 +212,9 @@ const fromPricingDraft = (p: PricingDraft): InventionPricing => ({
     npc: p.npc.trim() || null,
     offer: p.offer || null,
     batch: num(p.batch),
+    blueprint: p.blueprint,
+    // Only with the blueprint: a cost left typed in for one that isn't handed over goes
+    blueprintCost: p.blueprint ? num(p.blueprintCost) : null,
 });
 
 const ROLE_HINTS: Record<InventorRole, string> = {
@@ -420,6 +427,28 @@ function PricingFields({ shape, value, onChange }: { shape: InventionShape; valu
                             ]}
                         />
                     </div>
+                    <div>
+                        <Label htmlFor="price-blueprint" help="handed over, its schematic goes in the runner's files and they can fit it again. not, they have the one they bought and nothing more.">
+                            Blueprint
+                        </Label>
+                        <Select
+                            id="price-blueprint"
+                            value={value.blueprint ? 'yes' : 'no'}
+                            onChange={(v) => set({ blueprint: v === 'yes' })}
+                            options={[
+                                { value: 'no', label: 'Not handed over' },
+                                { value: 'yes', label: 'Handed over' },
+                            ]}
+                        />
+                    </div>
+                    {value.blueprint && (
+                        <div>
+                            <Label htmlFor="price-blueprint-cost" help="what the NPC Tech wants for it on top. leave it empty if it comes with the upgrade.">
+                                For the blueprint
+                            </Label>
+                            <Input id="price-blueprint-cost" type="number" min={1} value={value.blueprintCost} placeholder="Nothing more" onChange={(e) => set({ blueprintCost: e.target.value })} />
+                        </div>
+                    )}
                 </>
             )}
             <p className="text-xs text-muted-foreground sm:col-span-2">
@@ -787,7 +816,7 @@ export function InventionPage() {
 
 function InventionBody({ invention: i, balance }: { invention: InventionView; balance: number }) {
     const viewer = useViewer(i);
-    const status = statusOf(i.status, viewer.admin && !viewer.theirs);
+    const status = statusOf(i.status, viewer.admin && !viewer.theirs, hasBlueprint(i));
     return (
         <>
             <div className="flex flex-wrap items-center gap-3">
@@ -851,6 +880,24 @@ function PriceSummary({ invention: i }: { invention: InventionView }) {
                 ] as [string, ReactNode][])),
         ...(i.route === 'invent' ? ([['To invent it', `DV${cat.dv}, ${inventionDt(p)} DT (${p.category === 'super-luxury' ? 'a month per 10,000eb' : cat.time})`]] as [string, ReactNode][]) : []),
         ...(i.route === 'commission' && p.npc ? ([['Sold by', `${p.npc}: ${OFFER_TEXT[p.offer ?? 'both'].toLowerCase()}`]] as [string, ReactNode][]) : []),
+        ...(i.route === 'commission'
+            ? ([
+                  [
+                      'Blueprint',
+                      p.blueprint ? (
+                          p.blueprintCost ? (
+                              <>
+                                  Handed over, for <Eb amount={p.blueprintCost} /> more
+                              </>
+                          ) : (
+                              'Handed over'
+                          )
+                      ) : (
+                          'Not handed over'
+                      ),
+                  ],
+              ] as [string, ReactNode][])
+            : []),
     ];
     return (
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
@@ -885,7 +932,7 @@ function StatusCard({ invention: i, balance }: { invention: InventionView; balan
             api<InventionView>(`/api/inventions/${i.id}/accept`, 'POST', {
                 version: i.version,
             }),
-        (made) => (made.status === 'known' ? 'taken. the schematic is in their files.' : 'taken. put the DT in to invent it.'),
+        (made) => (made.status === 'known' ? (made.fileId ? 'taken. the schematic is in their files.' : 'taken.') : 'taken. put the DT in to invent it.'),
         undefined,
         INVALIDATE,
     );
@@ -1301,14 +1348,14 @@ function KnownCard({ invention: i }: { invention: InventionView }) {
     const fit = jobKindOf(i) === 'fit';
     // Admins can start one for anyone; a player, as the role that could invent it
     const cannot = admin || !can ? null : makeProblem(makerRole(i), i.table, jobKindOf(i), can.can);
-    const canMake = canAct && !i.job && !cannot && (admin || !!can);
+    const canMake = canAct && !i.job && !cannot && (admin || !!can) && hasBlueprint(i);
     return (
         <Card>
             <CardTitle
                 actions={
                     canAct && (
                         <>
-                            {i.fileId ? (
+                            {!hasBlueprint(i) ? null : i.fileId ? (
                                 <Button asChild variant="outline" size="sm">
                                     <Link
                                         to={filePath(
@@ -1346,10 +1393,10 @@ function KnownCard({ invention: i }: { invention: InventionView }) {
                 Known
             </CardTitle>
             <Say>
-                {i.route === 'commission' ? `${i.runner.handle} has it, from ${i.pricing?.npc ?? 'an NPC Tech'}.` : `${i.runner.handle} knows how to make it.`}
+                {i.route === 'commission' ? `${i.runner.handle} has it, from ${i.pricing?.npc ?? 'an NPC Tech'}${hasBlueprint(i) ? ', with its blueprint' : '. no blueprint came with it'}.` : `${i.runner.handle} knows how to make it.`}
                 {i.made > 0 && ` ${fit ? 'fitted' : 'made'} ${i.made === 1 ? 'once' : `${i.made} times`} so far.`}
             </Say>
-            {canAct && cannot && <p className="mt-1 text-xs text-muted-foreground">{cannot}</p>}
+            {canAct && cannot && hasBlueprint(i) && <p className="mt-1 text-xs text-muted-foreground">{cannot}</p>}
             <div className="mt-3">
                 <PriceSummary invention={i} />
             </div>

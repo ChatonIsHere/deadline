@@ -156,6 +156,8 @@ describe('InventionsService', () => {
                     npc: null,
                     offer: null,
                     batch: null,
+                    blueprint: false,
+                    blueprintCost: null,
                 },
             }),
             /10,000eb/,
@@ -171,6 +173,8 @@ describe('InventionsService', () => {
                 npc: null,
                 offer: null,
                 batch: null,
+                blueprint: false,
+                blueprintCost: null,
             },
         });
         assert.equal(i.status, 'priced');
@@ -201,6 +205,8 @@ describe('InventionsService', () => {
                 npc: null,
                 offer: null,
                 batch: null,
+                blueprint: false,
+                blueprintCost: null,
             },
         });
         i = await inventions.accept(a, i.id, { version: i.version, note: '' });
@@ -283,6 +289,8 @@ describe('InventionsService', () => {
                 npc: null,
                 offer: null,
                 batch: null,
+                blueprint: false,
+                blueprintCost: null,
             },
         });
         i = await inventions.accept(a, i.id, { version: i.version, note: '' });
@@ -371,6 +379,8 @@ describe('InventionsService', () => {
                     npc: null,
                     offer: null,
                     batch: null,
+                    blueprint: false,
+                    blueprintCost: null,
                 },
             }),
             /NPC Tech/,
@@ -386,6 +396,8 @@ describe('InventionsService', () => {
                 npc: 'Never Naughty Nedd',
                 offer: 'kit',
                 batch: null,
+                blueprint: true,
+                blueprintCost: 2_000,
             },
         });
         i = await inventions.accept(a, i.id, { version: i.version, note: '' });
@@ -396,7 +408,7 @@ describe('InventionsService', () => {
             })
         ).fields as Record<string, string>;
         assert.equal(fields.inventor, 'Never Naughty Nedd');
-        assert.match(fields.text, /DV21.*Cost #2 1,000eb[\s\S]*Never Naughty Nedd: sells it as a kit\./);
+        assert.match(fields.text, /DV21.*Cost #2 1,000eb[\s\S]*Never Naughty Nedd: sells it as a kit, and handed over the blueprint for 2,000eb more\./);
     });
 
     it("puts a known one in the compendium at its player's say, and an admin's change follows it there", async () => {
@@ -443,6 +455,8 @@ describe('InventionsService', () => {
                     npc: null,
                     offer: null,
                     batch: null,
+                    blueprint: false,
+                    blueprintCost: null,
                 },
             }),
             /dose/,
@@ -458,6 +472,8 @@ describe('InventionsService', () => {
                 npc: null,
                 offer: null,
                 batch: 3,
+                blueprint: false,
+                blueprintCost: null,
             },
         });
         i = await inventions.accept(a, i.id, { version: i.version, note: '' });
@@ -537,7 +553,7 @@ describe('InventionsService', () => {
     /** One priced, taken and invented, straight to known (an admin's 1 DT category for speed) */
     const known = async (user: Me, runnerId: string, shape: InventionShape = UPGRADE, data: object = THING, proposal: object = PROPOSAL, extra: object = {}) => {
         let i = await propose(user, runnerId, shape, data, proposal);
-        i = await edit(admin, i, { action: 'price', pricing: { category: shape.upgrade ? 'premium' : 'expensive', price: shape.upgrade ? 100 : 500, dose: null, cost1: null, installDv: null, npc: null, offer: null, batch: null, ...extra } });
+        i = await edit(admin, i, { action: 'price', pricing: { category: shape.upgrade ? 'premium' : 'expensive', price: shape.upgrade ? 100 : 500, dose: null, cost1: null, installDv: null, npc: null, offer: null, batch: null, blueprint: false, blueprintCost: null, ...extra } });
         i = await inventions.accept(user, i.id, { version: i.version, note: '' });
         await dt(runnerId, 30);
         const half = shape.upgrade ? 1 : 4;
@@ -600,8 +616,23 @@ describe('InventionsService', () => {
         // A Solo who bought one can't fit it: that's a Tech's job
         const solo = await runner('a', 'Solo');
         let bought = await propose(a, solo.id, { route: 'commission', as: null, upgrade: true, table: 'gear' }, THING, { fits: 'Any firearm', how: 'x' });
-        bought = await edit(admin, bought, { action: 'price', pricing: { category: 'premium', price: 100, dose: null, cost1: null, installDv: null, npc: 'Tweak', offer: 'both', batch: null } });
+        bought = await edit(admin, bought, { action: 'price', pricing: { category: 'premium', price: 100, dose: null, cost1: null, installDv: null, npc: 'Tweak', offer: 'both', batch: null, blueprint: true, blueprintCost: null } });
         bought = await inventions.accept(a, bought.id, { version: bought.version, note: '' });
         await assert.rejects(inventions.startJob(a, bought.id, { version: bought.version, ...start }), /Only a Tech can fit it/);
+    });
+
+    it('gives no blueprint with a commission unless the admin says so, and files it when they do', async () => {
+        const r = await runner('a');
+        let i = await propose(a, r.id, { route: 'commission', as: null, upgrade: true, table: 'gear' }, THING, { fits: 'Any firearm', how: 'x' });
+        const pricing = { category: 'premium' as const, price: 100, dose: null, cost1: null, installDv: null, npc: 'Tweak', offer: 'install' as const, batch: null, blueprint: false, blueprintCost: 500 };
+        await assert.rejects(edit(admin, i, { action: 'price', pricing }), /needs the blueprint/);
+        i = await edit(admin, i, { action: 'price', pricing: { ...pricing, blueprintCost: null } });
+        i = await inventions.accept(a, i.id, { version: i.version, note: '' });
+        assert.deepEqual([i.status, i.fileId], ['known', null]);
+        await assert.rejects(inventions.startJob(a, i.id, { version: i.version, quantity: 1, item: 'Pistol', itemPrice: 100, container: null }), /No blueprint came with it/);
+        await assert.rejects(inventions.refile(a, i.id, { version: i.version, note: '' }), /No blueprint/);
+        // The admin lets it come after all
+        i = await edit(admin, i, { action: 'save', pricing: { ...pricing, blueprint: true } });
+        assert.ok(i.fileId);
     });
 });

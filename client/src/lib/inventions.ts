@@ -44,6 +44,8 @@ export const toValues = (fields: EntryField[], data: EntryData): Values =>
 export function statusOf(
     status: InventionStatus,
     admin: boolean,
+    /** Known without its blueprint: a commission bought as it is */
+    blueprint = true,
 ): {
     label: string;
     variant: 'accent' | 'muted' | 'success' | 'destructive' | 'default';
@@ -61,6 +63,7 @@ export function statusOf(
         case 'accepted':
             return { label: 'Inventing', variant: 'default' };
         case 'known':
+            if (!blueprint) return { label: 'Bought', variant: 'success' };
             return { label: 'Known', variant: 'success' };
         case 'declined':
             return { label: 'Turned down', variant: 'destructive' };

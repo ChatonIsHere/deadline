@@ -16,7 +16,7 @@ import { KIND_BY_ID } from '../shared/compendium';
 import { type EntryData, type HomebrewKind, readEntry } from '../shared/compendium/homebrew';
 import type { QuinnRoll } from '../shared/dice';
 import { MAIN_NODE, MAX_FILE_NAME } from '../shared/files';
-import { categoryOf, categoryText, fabricationMaterials, halfwayDt, type InventionAnswer, type InventionContents, type InventionDecline, type InventionEditRaw, type InventionEvent, type InventionInput, type InventionPricing, type InventionProgress, type InventionRef, type InventionRolled, type InventionShape, type InventionsList, type InventsAs, type InventionStatus, type InventionView, inventionDt, inventProblem, inventsAs, isOpen, type InventionJob, jobHalfway, type JobInput, jobKindOf, makeProblem, makerRole, makesText, planJob, yieldsText, MAX_OPEN, nameOf, OPEN_STATUSES, OFFER_TEXT, readEdit } from '../shared/inventions';
+import { categoryOf, categoryText, fabricationMaterials, halfwayDt, hasBlueprint, type InventionAnswer, type InventionContents, type InventionDecline, type InventionEditRaw, type InventionEvent, type InventionInput, type InventionPricing, type InventionProgress, type InventionRef, type InventionRolled, type InventionShape, type InventionsList, type InventsAs, type InventionStatus, type InventionView, inventionDt, inventProblem, inventsAs, isOpen, type InventionJob, jobHalfway, type JobInput, jobKindOf, makeProblem, makerRole, makesText, planJob, yieldsText, MAX_OPEN, nameOf, OPEN_STATUSES, OFFER_TEXT, readEdit } from '../shared/inventions';
 import { orderedRoles } from '../shared/roles';
 import type { Me } from '../shared/schemas';
 
@@ -262,6 +262,8 @@ export class InventionsService {
         if (raw.action === 'price') this.tellPlayer(user, updated, voice.inventionPriced(name, categoryText(pricing!.category, shape.upgrade)));
         if (raw.action === 'save' && (status === 'accepted' || status === 'known')) {
             await this.carryOver(updated);
+            // An admin who lets a commission's blueprint come with it afterwards: it's filed now
+            if (updated.status === 'known' && !updated.fileId && this.blueprinted(updated)) await this.schematic(user, updated);
             this.tellPlayer(user, updated, voice.inventionRevised(name, raw.note || null));
         }
         return this.get(user, id);
@@ -276,7 +278,7 @@ export class InventionsService {
             status: known ? 'known' : 'accepted',
             events: { create: this.event(user, 'accept', note) },
         });
-        if (known) await this.schematic(user, updated);
+        if (known && this.blueprinted(updated)) await this.schematic(user, updated);
         return this.get(user, id);
     }
 
@@ -387,6 +389,7 @@ export class InventionsService {
         if (row.job) throw new BadRequestException("One's under way already. Finish it or drop it first.");
         const shape = shapeOf(row);
         const kind = jobKindOf(shape);
+        if (!this.blueprinted(row)) throw new BadRequestException(`No blueprint came with it, so there's nothing to ${kind} it from.`);
         const { runner, can } = await this.inventor(user, row.runnerId);
         if (runner.status === 'dead') throw new BadRequestException(`${runner.handle} is dead.`);
         if (!user.isAdmin) {
@@ -493,6 +496,7 @@ export class InventionsService {
     async refile(user: Me, id: string, { version }: InventionAnswer): Promise<InventionView> {
         const row = await this.answering(user, id, version, 'known');
         if (row.fileId) throw new BadRequestException("It's in their files already.");
+        if (!this.blueprinted(row)) throw new BadRequestException('No blueprint came with it.');
         await this.schematic(user, row);
         return this.get(user, id);
     }
@@ -608,7 +612,7 @@ export class InventionsService {
         const p = pricingOf(row)!;
         const shape = shapeOf(row);
         const proposal = row.proposal as EntryData;
-        const parts = [String((row.data as EntryData).text ?? ''), proposal.downsides ? `**Downsides:** ${String(proposal.downsides)}` : '', `**${categoryText(p.category, shape.upgrade)}.** ${makingText(shape, p)}`, row.route === 'commission' && p.offer ? `${p.npc}: ${OFFER_TEXT[p.offer].toLowerCase()}.` : ''];
+        const parts = [String((row.data as EntryData).text ?? ''), proposal.downsides ? `**Downsides:** ${String(proposal.downsides)}` : '', `**${categoryText(p.category, shape.upgrade)}.** ${makingText(shape, p)}`, row.route === 'commission' && p.offer ? `${p.npc}: ${OFFER_TEXT[p.offer].toLowerCase()}${p.blueprint ? `, and handed over the blueprint${p.blueprintCost ? ` for ${eb(p.blueprintCost)} more` : ''}` : ''}.` : ''];
         return {
             makes: makesText({ ...shape, proposal }, KIND_BY_ID[shape.table].one).slice(0, 200),
             inventor: (row.route === 'commission' ? (p.npc ?? 'An NPC Tech') : row.runner.handle).slice(0, 200),
@@ -671,6 +675,11 @@ export class InventionsService {
                 .catch(() => undefined);
             await this.library.refreshUsage([row.imageId, was?.imageId]);
         }
+    }
+
+    /** Whether the runner has its blueprint (see hasBlueprint) */
+    private blueprinted(row: Invention): boolean {
+        return hasBlueprint({ route: row.route as InventionShape['route'], pricing: pricingOf(row) });
     }
 
     private jobOf(row: Row): InventionJob {

@@ -345,6 +345,9 @@ export const inventionPricing = z.object({
     offer: z.enum(OFFERS).nullable().default(null),
     /** A street drug's doses from one batch: one Fabrication Check's time and materials (the table's ruling: the admin sets it) */
     batch: z.number().int().min(1).max(100).nullable().default(null),
+    /** A commission's blueprint: whether the NPC Tech hands it over too, and what extra they want for it (none: it comes with it). An invention's own always comes. */
+    blueprint: z.boolean().default(false),
+    blueprintCost: z.number().int().min(1).max(100_000_000).nullable().default(null),
 });
 export type InventionPricing = z.infer<typeof inventionPricing>;
 
@@ -356,6 +359,7 @@ export function pricingProblem(shape: InventionShape, p: InventionPricing): stri
     if (shape.table === 'drugs' && !shape.upgrade && !p.dose) return 'Give a price for a dose.';
     if (shape.table === 'drugs' && !shape.upgrade && !p.batch) return 'Say how many doses a batch makes.';
     if (shape.route === 'commission' && (!p.npc || !p.offer)) return 'Say which NPC Tech sells it, and how.';
+    if (p.blueprintCost && !p.blueprint) return 'A cost for the blueprint needs the blueprint to come with it.';
     return null;
 }
 
@@ -388,6 +392,13 @@ export const JOB_KINDS = ['make', 'fit'] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 /** Most made at once */
 export const MAX_BATCH = 50;
+
+/**
+ * Whether the runner has its blueprint: always for one they invented, and for a commission only
+ * when the admin who priced it had the NPC Tech hand it over. Without it there's no schematic, and
+ * nothing to make or fit from.
+ */
+export const hasBlueprint = (i: { route: InventionRoute; pricing: Pick<InventionPricing, 'blueprint'> | null }) => i.route === 'invent' || !!i.pricing?.blueprint;
 
 /** Fitting needs Upgrade Expertise; making, Fabrication. Medtechs and Netrunners use the same stand-ins as for inventing. */
 export const jobKindOf = (i: { upgrade: boolean }): JobKind => (i.upgrade ? 'fit' : 'make');

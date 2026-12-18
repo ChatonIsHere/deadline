@@ -266,7 +266,7 @@ export const tech: RefContent = {
                     muted: true,
                 },
                 {
-                    callout: 'On the board: propose one from a runner\'s **Inventions** tab. It goes back and forth with the admins until one prices it; then the runner puts in the DT, records the roll halfway, and gets the schematic in their files. An upgrade can be commissioned from an NPC Tech there too. Once it\'s known, **Make some** or **Fit it** works the same way: DT, the roll halfway (a failure loses that half and keeps the materials), and what\'s made goes in a container they pick. A batch is one roll, and a street drug\'s batch makes as many doses as the admins set.',
+                    callout: 'On the board: propose one from a runner\'s **Inventions** tab. It goes back and forth with the admins until one prices it; then the runner puts in the DT, records the roll halfway, and gets the schematic in their files. An upgrade can be commissioned from an NPC Tech there too; its blueprint comes with it only when the admins say so, sometimes for a price. Once it\'s known, **Make some** or **Fit it** works the same way: DT, the roll halfway (a failure loses that half and keeps the materials), and what\'s made goes in a container they pick. A batch is one roll, and a street drug\'s batch makes as many doses as the admins set.',
                 },
             ],
         },
