@@ -310,6 +310,11 @@ const RULES: Record<string, Rule> = {
     UserPrefs: { topics: ['availability'] },
     NewsArticle: { topics: ['news'] },
     NewsBox: { topics: ['news'] },
+    // What's left of a coupon shows on its article
+    NewsCoupon: { topics: ['news', 'rewards'] },
+    NewsCouponClaim: { topics: ['news', 'rewards'] },
+    // Admins' record of what they gave
+    Grant: { topics: ['rewards'] },
     // Costs and activities show on every runner's downtime
     CostDiscount: { topics: ['discounts', 'runners'] },
     AdminCut: { topics: ['activities', 'runners'] },

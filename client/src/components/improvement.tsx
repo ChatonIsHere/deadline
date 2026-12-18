@@ -14,7 +14,7 @@ import { api, useAction, useRoles, useUser } from '@/lib/api';
 import { formatDay, useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
-const KIND_LABEL: Record<IpKind, string> = { set: 'Started', gig: 'Gig', spend: 'Spent', role: 'Role rank', correct: 'Corrected' };
+const KIND_LABEL: Record<IpKind, string> = { set: 'Started', gig: 'Gig', spend: 'Spent', role: 'Role rank', correct: 'Corrected', grant: 'Given' };
 const whole = (s: string, min = 0) => s !== '' && Number.isInteger(Number(s)) && Number(s) >= min && Number(s) <= MAX_IP;
 
 /**

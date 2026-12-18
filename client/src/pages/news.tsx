@@ -1,13 +1,15 @@
+import type { CouponState, CouponView } from '@shared/rewards';
 import type { NewsArticleView, NewsSummary } from '@shared/schemas';
 import { ChevronRight, Download, Home, Pencil, Plus, Radio, Rss, Search, Tv } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { Loading } from '@/components/common';
-import { exportTabloid, kicker, newsDate, SECTION_LABELS, SITE_SECTIONS, SiteArticle, timeAgo, Wordmark } from '@/components/news';
+import { CouponFace, couponMeta, exportTabloid, kicker, newsDate, SECTION_LABELS, SITE_SECTIONS, SiteArticle, timeAgo, Wordmark } from '@/components/news';
 import { Button } from '@/components/ui/button';
-import { artPreviewUrl, artThumbUrl, plainImageUrl, useMe, useNews, useNewsArticle, useUser } from '@/lib/api';
+import { api, artPreviewUrl, artThumbUrl, plainImageUrl, useAction, useMe, useMyRunners, useNews, useNewsArticle, useUser } from '@/lib/api';
 import { useNewMarkers } from '@/lib/seen';
+import { formatSession, useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
 // Night City Today: the campaign's news site, in a window of its own inside the board. Most of
@@ -373,6 +375,7 @@ export function NewsArticlePage() {
             <div className="min-w-0 border border-white/10 bg-[#0c0e14] p-5 md:p-8">
                 <ArticleTools article={article} admin={me.isAdmin} />
                 <SiteArticle article={article} />
+                <Coupons coupons={article.coupons} />
             </div>
             <Sidebar list={list ?? []} exclude={article.id} />
         </div>
@@ -392,5 +395,63 @@ function ArticleTools({ article, admin }: { article: NewsArticleView; admin: boo
                 )}
             </span>
         </div>
+    );
+}
+
+/** What a coupon that can't be had says over itself */
+const STAMP: Record<Exclude<CouponState, 'open'>, string> = { draft: 'Not out yet', off: 'Withdrawn', ended: 'Expired', full: 'All gone' };
+
+/** The story's coupons, for readers to claim. */
+function Coupons({ coupons }: { coupons: CouponView[] }) {
+    if (!coupons.length) return null;
+    return (
+        <section aria-label="Coupons" className="mt-8 grid gap-6 border-t border-white/10 pt-8 sm:grid-cols-2">
+            {coupons.map((c) => (
+                <Coupon key={c.id} coupon={c} />
+            ))}
+        </section>
+    );
+}
+
+function Coupon({ coupon: c }: { coupon: CouponView }) {
+    const tz = useTimeZone();
+    const runners = (useMyRunners().data ?? []).filter((r) => r.status === 'active');
+    const claim = useAction(
+        (body: { runnerId?: string; crewId?: string }) => api<{ got: string }>(`/api/rewards/coupons/${c.id}/claim`, 'POST', body),
+        (r) => `claimed. ${r.got}.`,
+    );
+    const done = c.scope !== 'crew' && c.mine.length > 0;
+    const stamp = c.state !== 'open' ? STAMP[c.state] : undefined;
+    const buttons =
+        c.state !== 'open' || done
+            ? null
+            : c.scope === 'player'
+              ? runners.map((r) => (
+                    <SiteButton key={r.id} disabled={claim.isPending} onClick={() => claim.mutate({ runnerId: r.id })}>
+                        Claim for {r.handle}
+                    </SiteButton>
+                ))
+              : c.scope === 'runner'
+                ? runners.length > 0 && (
+                      <SiteButton disabled={claim.isPending} onClick={() => claim.mutate({})}>
+                          Claim for {runners.length === 1 ? runners[0].handle : `all ${runners.length} of your runners`}
+                      </SiteButton>
+                  )
+                : c.crews.map((k) => (
+                      <SiteButton key={k.id} disabled={claim.isPending} onClick={() => claim.mutate({ crewId: k.id })}>
+                          Claim for {k.name}
+                      </SiteButton>
+                  ));
+    const none = c.state === 'open' && !done && (c.scope === 'crew' ? !c.crews.length && !c.mine.length : !runners.length);
+    return (
+        <CouponFace coupon={c} meta={couponMeta(c, (ms) => formatSession(ms, tz))} stamp={stamp}>
+            {buttons}
+            {c.mine.map((m) => (
+                <p key={m} className="w-full font-paper text-sm text-neutral-200">
+                    <span className="font-label font-semibold tracking-wider text-news-bright uppercase">Claimed:</span> {m}
+                </p>
+            ))}
+            {none && <p className="font-paper text-sm text-neutral-400">{c.scope === 'crew' ? "Only a crew's founder can claim this." : 'Only active runners can claim this.'}</p>}
+        </CouponFace>
     );
 }

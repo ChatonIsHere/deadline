@@ -1280,6 +1280,8 @@ enum IpKind {
   spend
   role
   correct
+  /// Given by admins, or from a coupon in the news
+  grant
 
   @@map("ip_kind")
 }
@@ -1749,8 +1751,9 @@ model NewsArticle {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  image Image?    @relation(fields: [imageId], references: [id], onDelete: SetNull)
-  boxes NewsBox[]
+  image   Image?       @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  boxes   NewsBox[]
+  coupons NewsCoupon[]
 
   @@index([publishedAt])
   @@index([imageId])
@@ -1774,6 +1777,80 @@ model NewsBox {
   @@index([articleId])
   @@index([imageId])
   @@map("news_boxes")
+}
+
+/// A coupon under an article that gives whoever claims it IP, eddies or DT, or a crew HQ IP (src/shared/rewards.ts). Lowest position first.
+model NewsCoupon {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  articleId String    @map("article_id") @db.Uuid
+  position  Int
+  title     String
+  text      String    @default("")
+  /// player: one of the player's runners, their pick. runner: every runner the player has. crew: one crew, claimed by a founder
+  scope     String
+  ip        Int?
+  eb        Int?
+  dt        Int?
+  hqIp      Int?      @map("hq_ip")
+  /// Claims stop after it
+  endsAt    DateTime? @map("ends_at") @db.Timestamptz(3)
+  /// Only the first so many players (or crews) get it
+  maxClaims Int?      @map("max_claims")
+  /// Admins can stop claims by hand
+  open      Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  article NewsArticle       @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  claims  NewsCouponClaim[]
+
+  @@index([articleId])
+  @@map("news_coupons")
+}
+
+/// A coupon claimed: once per player, or once per crew
+model NewsCouponClaim {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  couponId  String   @map("coupon_id") @db.Uuid
+  /// user:<id> or crew:<id>, one claim each
+  key       String
+  userId    String   @map("user_id")
+  crewId    String?  @map("crew_id") @db.Uuid
+  /// Who it went to, as they were called then ("@vex, @kade", "Static Wolves")
+  label     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  coupon NewsCoupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
+
+  @@unique([couponId, key])
+  @@index([userId])
+  @@map("news_coupon_claims")
+}
+
+/// IP, eddies, DT or HQ IP an admin gave by hand, to a runner, a crew or everyone (src/shared/rewards.ts). The record of it: what it gave is in each ledger.
+model Grant {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// runner, crew or everyone
+  target    String
+  runnerId  String?  @map("runner_id") @db.Uuid
+  crewId    String?  @map("crew_id") @db.Uuid
+  /// Who it went to, as they were called then ("@vex", "Static Wolves", "Everyone")
+  label     String
+  ip        Int?
+  eb        Int?
+  dt        Int?
+  hqIp      Int?     @map("hq_ip")
+  /// A crew's eddies: to each member (members) or into the crew's accounts (account)
+  crewEb    String?  @map("crew_eb")
+  note      String
+  /// How many runners and crews it reached
+  runners   Int      @default(0)
+  crews     Int      @default(0)
+  byUserId  String   @map("by_user_id")
+  byName    String   @map("by_name")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("grants")
 }
 
 /**
@@ -1884,6 +1961,8 @@ enum BankEntryKind {
   downtime
   /// Added by the player: something sold, a reward, money found
   income
+  /// Given by admins, or from a coupon in the news (src/shared/rewards.ts)
+  reward
 
   @@map("bank_entry_kind")
 }

@@ -1,4 +1,5 @@
 import { DEFAULT_SLOGAN, MAX_NEWS_BOXES, NEWS_BOX_STYLES, NEWS_SECTIONS, type NewsArticleView, type NewsBoxInput, type NewsBoxStyle, newsInput, type NewsInput, type NewsSection } from '@shared/schemas';
+import { COUPON_SCOPES, couponProblem, type CouponInput, type CouponScope, type CouponView, MAX_COUPONS, MAX_REWARD_DT } from '@shared/rewards';
 import { ArrowDown, ArrowUp, Download, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -6,19 +7,74 @@ import { toast } from 'sonner';
 import { ConfirmButton, FieldError, Help, Loading, Say } from '@/components/common';
 import { MarkdownEditor } from '@/components/markdown';
 import { PageHeader } from '@/components/page-nav';
-import { exportTabloid, SECTION_LABELS, SiteArticle, Tabloid, TABLOID_WIDTH, type PaperArticle } from '@/components/news';
+import { CouponFace, couponMeta, exportTabloid, SECTION_LABELS, SiteArticle, Tabloid, TABLOID_WIDTH, type PaperArticle } from '@/components/news';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { UploadButton } from '@/components/upload-button';
 import { api, artPreviewUrl, useAction, useNewsArticle, useUser } from '@/lib/api';
+import { formatSession, fromInput, toInput, useTimeZone } from '@/lib/time';
 import { useDraft, useUnsavedForm } from '@/lib/unsaved';
 import { cn, firstIssue } from '@/lib/utils';
 
 /** Boxes carry a key while they're edited, so moving one keeps its editor. The server never sees it. */
 type BoxForm = NewsBoxInput & { key: string };
-type Form = Omit<NewsInput, 'boxes' | 'published'> & { boxes: BoxForm[] };
+/** A coupon as it's edited: numbers and the end time as typed. */
+interface CouponForm {
+    key: string;
+    id: string | null;
+    title: string;
+    text: string;
+    scope: CouponScope;
+    ip: string;
+    eb: string;
+    dt: string;
+    hqIp: string;
+    /** A datetime-local value, on the admin's clock */
+    endsAt: string;
+    maxClaims: string;
+    open: boolean;
+}
+type Form = Omit<NewsInput, 'boxes' | 'published' | 'coupons'> & { boxes: BoxForm[]; coupons: CouponForm[] };
+
+const SCOPE_LABELS: Record<CouponScope, string> = { player: 'One runner a player picks', runner: 'Every runner a player has', crew: 'One per crew (HQ IP)' };
+const typed = (n: number | null) => (n === null ? '' : String(n));
+const count = (s: string) => (s.trim() ? Number(s) : null);
+
+const couponForm = (c: CouponView, tz: string): CouponForm => ({
+    key: crypto.randomUUID(),
+    id: c.id,
+    title: c.title,
+    text: c.text,
+    scope: c.scope,
+    ip: typed(c.ip),
+    eb: typed(c.eb),
+    dt: typed(c.dt),
+    hqIp: typed(c.hqIp),
+    endsAt: c.endsAt === null ? '' : toInput(c.endsAt, tz),
+    maxClaims: typed(c.maxClaims),
+    open: c.open,
+});
+const newCoupon = (): CouponForm => ({ key: crypto.randomUUID(), id: null, title: '', text: '', scope: 'player', ip: '', eb: '', dt: '', hqIp: '', endsAt: '', maxClaims: '', open: true });
+
+/** What the server gets: a crew's gives HQ IP only, anyone else's anything but. */
+function couponInputOf(c: CouponForm, tz: string): CouponInput {
+    const crew = c.scope === 'crew';
+    return {
+        id: c.id,
+        title: c.title,
+        text: c.text,
+        scope: c.scope,
+        ip: crew ? null : count(c.ip),
+        eb: crew ? null : count(c.eb),
+        dt: crew ? null : count(c.dt),
+        hqIp: crew ? count(c.hqIp) : null,
+        endsAt: c.endsAt ? fromInput(c.endsAt, tz) : null,
+        maxClaims: count(c.maxClaims),
+        open: c.open,
+    };
+}
 
 const BOX_STYLE_LABELS: Record<NewsBoxStyle, string> = { box: 'Panel', alert: 'Red panel', quote: 'Quote' };
 
@@ -39,6 +95,7 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
     const navigate = useNavigate();
     const [error, setError] = useState('');
     const [preview, setPreview] = useState<'tabloid' | 'site'>('tabloid');
+    const tz = useTimeZone();
     const [form, setForm] = useDraft<Form>('news', () => ({
         headline: article?.headline ?? '',
         subheadline: article?.subheadline ?? '',
@@ -52,7 +109,10 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
         slogan: article?.slogan ?? '',
         breaking: article?.breaking ?? false,
         boxes: (article?.boxes ?? []).map((b) => ({ ...b, key: crypto.randomUUID() })),
+        coupons: (article?.coupons ?? []).map((c) => couponForm(c, tz)),
     }));
+    const setCoupon = (key: string, patch: Partial<CouponForm>) => setForm((f) => ({ ...f, coupons: f.coupons.map((c) => (c.key === key ? { ...c, ...patch } : c)) }));
+    const removeCoupon = (key: string) => setForm((f) => ({ ...f, coupons: f.coupons.filter((c) => c.key !== key) }));
     const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
     const setBox = (key: string, patch: Partial<BoxForm>) => setForm((f) => ({ ...f, boxes: f.boxes.map((b) => (b.key === key ? { ...b, ...patch } : b)) }));
     const moveBox = (index: number, by: number) =>
@@ -76,9 +136,14 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
     );
 
     const submit = (published: boolean) => {
-        const result = newsInput.safeParse({ ...form, published });
+        const result = newsInput.safeParse({ ...form, published, coupons });
         if (!result.success) {
             setError(firstIssue(result.error));
+            return;
+        }
+        const problem = result.data.coupons.map(couponProblem).find(Boolean);
+        if (problem) {
+            setError(problem);
             return;
         }
         setError('');
@@ -90,7 +155,8 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
     };
 
     // What the previews and the export show: the form as it stands
-    const paper: PaperArticle = { ...form, publishedAt: article?.publishedAt ?? Date.now(), ref: article?.ref };
+    const coupons = form.coupons.map((c) => couponInputOf(c, tz));
+    const paper: PaperArticle = { ...form, coupons, publishedAt: article?.publishedAt ?? Date.now(), ref: article?.ref };
     const [exporting, setExporting] = useState(false);
     const runExport = async () => {
         setExporting(true);
@@ -208,6 +274,20 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
                     )}
                 </Card>
 
+                <Card className="space-y-4">
+                    <CardTitle help="under the story, for players to claim once each. a crew's gives HQ IP, claimed once by one of its founders. a coupon kept keeps its claims; one taken off loses its record of who claimed it, not what they got.">Coupons</CardTitle>
+                    {form.coupons.map((c) => (
+                        <CouponFields key={c.key} coupon={c} claims={article?.coupons.find((x) => x.id === c.id)?.claims ?? 0} onChange={(patch) => setCoupon(c.key, patch)} onRemove={() => removeCoupon(c.key)} />
+                    ))}
+                    {form.coupons.length < MAX_COUPONS && (
+                        <div>
+                            <Button type="button" variant="outline" size="sm" onClick={() => set({ coupons: [...form.coupons, newCoupon()] })}>
+                                <Plus className="size-3.5" /> Coupon
+                            </Button>
+                        </div>
+                    )}
+                </Card>
+
                 <Card>
                     <Label htmlFor="slogan" help="the strip along the bottom of the tabloid.">Tabloid footer</Label>
                     <Input id="slogan" value={form.slogan} onChange={(e) => set({ slogan: e.target.value })} maxLength={80} placeholder={DEFAULT_SLOGAN} />
@@ -262,11 +342,75 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
                     ) : (
                         <div className="bg-[#0c0e14] p-5 font-paper text-neutral-200">
                             <SiteArticle article={paper} />
+                            {coupons.length > 0 && (
+                                <div className="mt-8 grid gap-6 border-t border-white/10 pt-8 sm:grid-cols-2">
+                                    {coupons.map((c, i) => (
+                                        <CouponFace key={i} coupon={c} meta={couponMeta({ endsAt: c.endsAt, left: c.maxClaims === null ? null : Math.max(0, c.maxClaims - (article?.coupons.find((x) => x.id === c.id)?.claims ?? 0)) }, (ms) => formatSession(ms, tz))} stamp={c.open ? undefined : 'Withdrawn'} />
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>
             </div>
         </form>
+    );
+}
+
+/** One coupon's fields. Taking off one that's been claimed asks first. */
+function CouponFields({ coupon: c, claims, onChange, onRemove }: { coupon: CouponForm; claims: number; onChange: (patch: Partial<CouponForm>) => void; onRemove: () => void }) {
+    const id = (field: string) => `coupon-${c.key}-${field}`;
+    const amounts: [keyof CouponForm, string][] = c.scope === 'crew' ? [['hqIp', 'HQ IP']] : [['ip', 'IP'], ['eb', 'Eddies'], ['dt', 'DT']];
+    return (
+        <div className="space-y-3 border-l-3 border-primary/40 pl-3">
+            <div className="flex flex-wrap items-center gap-2">
+                <Select aria-label="Who claims it" value={c.scope} onChange={(scope) => onChange({ scope: scope as CouponScope })} options={COUPON_SCOPES.map((s) => ({ value: s, label: SCOPE_LABELS[s] }))} className="w-64" />
+                {claims > 0 && <span className="text-xs text-muted-foreground">{claims} claimed</span>}
+                <span className="ml-auto">
+                    {claims > 0 ? (
+                        <ConfirmButton label={<X className="size-4" />} aria-label="Remove" size="icon" title="Take this coupon off?" description={`What ${claims} claimed stays theirs, but the record of who claimed it goes when you save.`} onConfirm={onRemove} />
+                    ) : (
+                        <Button type="button" variant="ghost" size="icon" title="Remove" aria-label="Remove" onClick={onRemove}>
+                            <X className="size-4" />
+                        </Button>
+                    )}
+                </span>
+            </div>
+            <div>
+                <Label htmlFor={id('title')}>Title</Label>
+                <Input id={id('title')} value={c.title} onChange={(e) => onChange({ title: e.target.value })} maxLength={60} placeholder="e.g. Free drink at the Afterlife" />
+            </div>
+            <div>
+                <Label htmlFor={id('text')}>Small print</Label>
+                <Input id={id('text')} value={c.text} onChange={(e) => onChange({ text: e.target.value })} maxLength={200} placeholder="e.g. Show this at the bar." />
+            </div>
+            <div className={cn('grid gap-4', amounts.length === 1 ? 'grid-cols-2' : 'grid-cols-3')}>
+                {amounts.map(([field, label]) => (
+                    <div key={field}>
+                        <Label htmlFor={id(field)}>{label}</Label>
+                        <Input id={id(field)} type="number" min={1} max={field === 'dt' ? MAX_REWARD_DT : undefined} value={c[field] as string} onChange={(e) => onChange({ [field]: e.target.value })} />
+                    </div>
+                ))}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <Label htmlFor={id('ends')} help="claims stop after it. empty: no end.">
+                        Ends
+                    </Label>
+                    <Input id={id('ends')} type="datetime-local" value={c.endsAt} onChange={(e) => onChange({ endsAt: e.target.value })} />
+                </div>
+                <div>
+                    <Label htmlFor={id('max')} help="only the first so many players, or crews. empty: no limit.">
+                        Claims
+                    </Label>
+                    <Input id={id('max')} type="number" min={1} value={c.maxClaims} onChange={(e) => onChange({ maxClaims: e.target.value })} placeholder="No limit" />
+                </div>
+            </div>
+            <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={c.open} onChange={(e) => onChange({ open: e.target.checked })} />
+                <span>Open for claims</span>
+            </label>
+        </div>
     );
 }
 

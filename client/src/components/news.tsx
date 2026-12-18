@@ -1,7 +1,8 @@
+import { type CouponInput, givesText, SCOPE_TEXT } from '@shared/rewards';
 import { DEFAULT_SLOGAN, NEWS_SECTIONS, type NewsBoxInput, type NewsInput, type NewsSection } from '@shared/schemas';
 import { NIGHT_CITY_TZ, wallTime, YEARS_AHEAD } from '@shared/time';
 import DOMPurify from 'dompurify';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Scissors } from 'lucide-react';
 import { marked } from 'marked';
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -186,6 +187,31 @@ export function SiteArticle({ article }: { article: PaperArticle }) {
                 )}
             </div>
         </article>
+    );
+}
+
+/** `when` is when it ends, if it does, and how many are left of a limited one */
+export function couponMeta(c: { endsAt: number | null; left: number | null }, when: (ms: number) => string): string | undefined {
+    const parts = [c.endsAt !== null && `Ends ${when(c.endsAt)}`, c.left !== null && `${c.left} left`].filter(Boolean);
+    return parts.length ? `${parts.join('. ')}.` : undefined;
+}
+
+/**
+ * A coupon under a story, cut-out style: what it gives, who can have it, and `children` under
+ * that (its buttons, or what the reader got). `stamp` says it can't be had any more.
+ */
+export function CouponFace({ coupon, meta, stamp, children }: { coupon: Pick<CouponInput, 'title' | 'text' | 'scope' | 'ip' | 'eb' | 'dt' | 'hqIp'>; meta?: string; stamp?: string; children?: ReactNode }) {
+    return (
+        <div className={cn('relative border-2 border-dashed border-news/70 bg-news/5 p-4 pt-5', stamp && 'border-white/25 bg-transparent')}>
+            <Scissors aria-hidden className="absolute -top-3 left-4 size-5 bg-[#0c0e14] px-0.5 text-news-bright" />
+            <p className="font-label text-xs font-semibold tracking-widest text-news-bright uppercase">Coupon: {SCOPE_TEXT[coupon.scope]}</p>
+            <p className="mt-1 font-headline text-2xl leading-tight text-white">{coupon.title || 'Untitled'}</p>
+            <p className="mt-1 font-label text-xl font-bold tracking-wide text-news-bright">{givesText(coupon) || 'Nothing yet'}</p>
+            {coupon.text && <p className="mt-2 font-paper text-sm text-neutral-300">{coupon.text}</p>}
+            {meta && <p className="mt-2 font-paper text-xs text-neutral-400">{meta}</p>}
+            {stamp && <p className="mt-3 inline-block -rotate-3 border-2 border-news px-2 font-label text-sm font-bold tracking-widest text-news-bright uppercase">{stamp}</p>}
+            {children && <div className="mt-3 flex flex-wrap gap-2">{children}</div>}
+        </div>
     );
 }
 

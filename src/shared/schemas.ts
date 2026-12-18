@@ -16,11 +16,12 @@ import type { Spaces } from './parking';
 import { MAX_VEHICLE_PHOTOS, VEHICLE_TYPES, type VehicleType } from './vehicles';
 import { isTimeZone, WEEK_HOURS } from './time';
 import { HANDLE, HANDLE_RULES, RESERVED_SLUGS } from './slug';
+import { couponInput, type CouponView, MAX_COUPONS } from './rewards';
 
 // Shared by the server (request validation) and the client (forms).
 
 /** Parts of the board that refresh live: each is the first part of the web app's query keys. */
-export const LIVE_TOPICS = ['gigs', 'runners', 'fixers', 'crews', 'library', 'settings', 'availability', 'news', 'activities', 'discounts', 'files', 'compendium', 'inventions'] as const;
+export const LIVE_TOPICS = ['gigs', 'runners', 'fixers', 'crews', 'library', 'settings', 'availability', 'news', 'activities', 'discounts', 'files', 'compendium', 'inventions', 'rewards'] as const;
 export type LiveTopic = (typeof LIVE_TOPICS)[number];
 /**
  * What changed, as the live connection says it. `topics`: everything under them. `lists`: the
@@ -916,7 +917,7 @@ export interface DowntimeView extends LivingChoice {
     cut: CutNow | null;
 }
 
-export type IpKind = 'set' | 'gig' | 'spend' | 'role' | 'correct';
+export type IpKind = 'set' | 'gig' | 'spend' | 'role' | 'correct' | 'grant';
 export interface IpView {
     /** To spend. Null until their player sets it. */
     current: number | null;
@@ -1506,7 +1507,7 @@ export const MAX_ACCOUNTS = 7;
 /** Runners sharing one account */
 export const MAX_HOLDERS = 10;
 
-export const BANK_ENTRY_KINDS = ['opening', 'gig', 'transferIn', 'transferOut', 'spend', 'crewDonation', 'crewWithdrawal', 'rent', 'admin', 'bills', 'loan', 'repayment', 'inheritance', 'downtime', 'income'] as const;
+export const BANK_ENTRY_KINDS = ['opening', 'gig', 'transferIn', 'transferOut', 'spend', 'crewDonation', 'crewWithdrawal', 'rent', 'admin', 'bills', 'loan', 'repayment', 'inheritance', 'downtime', 'income', 'reward'] as const;
 export type BankEntryKind = (typeof BANK_ENTRY_KINDS)[number];
 
 const bankAmount = z.number().int().min(1).max(MAX_BANK_AMOUNT);
@@ -2359,6 +2360,8 @@ export const newsInput = z.object({
     /** Off keeps it a draft only admins see */
     published: z.boolean(),
     boxes: z.array(newsBoxInput).max(MAX_NEWS_BOXES),
+    /** Under the story, for players to claim (src/shared/rewards.ts) */
+    coupons: z.array(couponInput).max(MAX_COUPONS).default([]),
 });
 export type NewsInput = z.infer<typeof newsInput>;
 export type NewsBoxInput = z.infer<typeof newsBoxInput>;
@@ -2391,4 +2394,5 @@ export interface NewsArticleView extends NewsSummary {
     imageCaption: string;
     slogan: string;
     boxes: NewsBoxInput[];
+    coupons: CouponView[];
 }

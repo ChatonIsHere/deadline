@@ -8,6 +8,7 @@ const TABS = [
     // Near the front: its count of what's waiting has to be in view from the other tabs
     { to: '/admin/compendium', label: 'Compendium' },
     { to: '/admin/inventions', label: 'Inventions' },
+    { to: '/admin/rewards', label: 'Rewards' },
     { to: '/admin/library', label: 'Image library' },
     { to: '/admin/availability', label: 'Player availability' },
     { to: '/admin/costs', label: 'Living costs' },

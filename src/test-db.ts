@@ -56,6 +56,8 @@ const TABLES = [
     'admin_cut_payouts',
     'compendium_entries',
     'inventions',
+    'news_articles',
+    'grants',
 ];
 
 export async function emptyDb() {

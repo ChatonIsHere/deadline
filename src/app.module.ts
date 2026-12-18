@@ -83,6 +83,9 @@ import { PushController } from './push/push.controller';
 import { PushService } from './push/push.service';
 import { NewsController, NewsPicturesController } from './news/news.controller';
 import { NewsService } from './news/news.service';
+import { CouponsService } from './rewards/coupons.service';
+import { RewardsController } from './rewards/rewards.controller';
+import { RewardsService } from './rewards/rewards.service';
 
 // One module. The app is small enough that splitting it up would only add files.
 @Module({
@@ -91,7 +94,7 @@ import { NewsService } from './news/news.service';
         // Messages, their text and typing are for chats' threads (see botIntents)
         NecordModule.forRootAsync({ useFactory: async () => ({ token: config.DISCORD_TOKEN, intents: await botIntents() }) }),
     ],
-    controllers: [AuthController, AvailabilityController, GigsController, GigRecordsController, CrewsController, HqController, GarageController, InventoryController, NetController, PlansController, OwnNetController, FilesController, AllFilesController, SettingsController, LibraryController, RunnersController, ActivitiesController, HomebrewController, InventionsController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
+    controllers: [AuthController, AvailabilityController, GigsController, GigRecordsController, CrewsController, HqController, GarageController, InventoryController, NetController, PlansController, OwnNetController, FilesController, AllFilesController, SettingsController, LibraryController, RunnersController, ActivitiesController, HomebrewController, InventionsController, RewardsController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
     providers: [
         GifsService,
         QuinnService,
@@ -150,6 +153,8 @@ import { NewsService } from './news/news.service';
         InCharacterService,
         InCharacterInteractions,
         NewsService,
+        RewardsService,
+        CouponsService,
     ],
 })
 export class AppModule {}

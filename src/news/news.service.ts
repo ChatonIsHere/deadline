@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import type { NewsArticle, NewsBox } from '@prisma/client';
 import { LibraryService } from '../library/library.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { CouponsService } from '../rewards/coupons.service';
 import { SettingsService } from '../settings/settings.service';
 import { plainFile } from '../shared/images';
 import { type Me, type NewsArticleView, type NewsBoxStyle, type NewsInput, type NewsSection, type NewsSummary } from '../shared/schemas';
@@ -40,6 +41,7 @@ export class NewsService {
         private readonly library: LibraryService,
         private readonly storage: StorageService,
         private readonly settings: SettingsService,
+        private readonly coupons: CouponsService,
     ) {}
 
     /** Whether a story is in the breaking news ticker: breaking, published, and within the time limit. */
@@ -76,14 +78,19 @@ export class NewsService {
         const row = await this.prisma.newsArticle.findUnique({ where: { id: await this.resolve(ref) }, include: { boxes: { orderBy: { position: 'asc' } } } });
         // Drafts don't exist for players
         if (!row || (!row.publishedAt && !user.isAdmin)) throw new NotFoundException('No such article.');
-        return view(row, this.inTicker(row));
+        return { ...view(row, this.inTicker(row)), coupons: await this.coupons.forArticle(user, row.id, !!row.publishedAt) };
     }
 
     async create(user: Me, input: NewsInput): Promise<NewsArticleView> {
         this.admin(user);
         await this.checkImages(input);
-        const row = await this.prisma.newsArticle.create({
-            data: { ...fields(input), publishedAt: input.published ? new Date() : null, createdBy: user.id, boxes: { create: boxes(input) } },
+        this.coupons.check(input.coupons);
+        const row = await this.prisma.$transaction(async (tx) => {
+            const made = await tx.newsArticle.create({
+                data: { ...fields(input), publishedAt: input.published ? new Date() : null, createdBy: user.id, boxes: { create: boxes(input) } },
+            });
+            await this.coupons.sync(tx, made.id, input.coupons);
+            return made;
         });
         await this.library.refreshUsage(imagesOf(input));
         return this.get(user, row.id);
@@ -94,11 +101,13 @@ export class NewsService {
         const before = await this.prisma.newsArticle.findUnique({ where: { id }, include: { boxes: true } });
         if (!before) throw new NotFoundException('No such article.');
         await this.checkImages(input);
+        this.coupons.check(input.coupons);
         // Publishing keeps the first date it went out; taking it down makes it a draft again
         const publishedAt = input.published ? (before.publishedAt ?? new Date()) : null;
         await this.prisma.$transaction(async (tx) => {
             await tx.newsBox.deleteMany({ where: { articleId: id } });
             await tx.newsArticle.update({ where: { id }, data: { ...fields(input), publishedAt, boxes: { create: boxes(input) } } });
+            await this.coupons.sync(tx, id, input.coupons);
         });
         await this.library.refreshUsage([...imagesOf(input), before.imageId, ...before.boxes.map((b) => b.imageId)]);
         return this.get(user, id);
@@ -171,7 +180,7 @@ function summary(row: NewsArticle, inTicker: boolean): NewsSummary {
     };
 }
 
-function view(row: NewsArticle & { boxes: NewsBox[] }, inTicker: boolean): NewsArticleView {
+function view(row: NewsArticle & { boxes: NewsBox[] }, inTicker: boolean): Omit<NewsArticleView, 'coupons'> {
     return {
         ...summary(row, inTicker),
         tagline: row.tagline,

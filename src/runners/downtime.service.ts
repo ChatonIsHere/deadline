@@ -465,6 +465,15 @@ export class DowntimeService {
         await tx.downtimeEntry.create({ data: { runnerId, month, amount: -amount, kind: 'spend', note, createdBy: user.id } });
     }
 
+    /**
+     * Adding DT as part of something else's write (a grant, a coupon), in its transaction: onto
+     * this month's, for the runner's player or an admin.
+     */
+    async addWithin(tx: Tx, user: Pick<Me, 'id' | 'isAdmin'>, runnerId: string, amount: number, note: string, now = Date.now()) {
+        const { month } = await this.open(tx, user, runnerId, now);
+        await tx.downtimeEntry.create({ data: { runnerId, month, amount, kind: 'admin', note, createdBy: user.id } });
+    }
+
     /** Admins adding DT by hand. */
     async add(user: Me, runnerId: string, { amount, note }: DowntimeInput, now = Date.now()) {
         if (!user.isAdmin) throw new ForbiddenException();
