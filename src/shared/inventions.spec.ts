@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { CRAFT, craftOf, materialsText } from './net';
-import { categoryText, fabricationMaterials, halfwayDt, inventionDt, inventionEdit, inventionInput, inventionPricing, inventionRoll, inventProblem, inventsAs, pricingProblem, readEdit, type InventionShape } from './inventions';
+import { categoryText, fabricationMaterials, halfwayDt, inventionDt, inventionEdit, inventionInput, inventionPricing, inventionRoll, inventProblem, inventsAs, jobHalfway, jobRoll, makeProblem, planJob, pricingProblem, readEdit, type InventionShape } from './inventions';
 
 const tech: InventionShape = {
     route: 'invent',
@@ -66,7 +66,8 @@ describe('inventions', () => {
             table: 'drugs',
         };
         assert.match(pricingProblem(drug, price({}))!, /dose/);
-        assert.equal(pricingProblem(drug, price({ dose: 50 })), null);
+        assert.match(pricingProblem(drug, price({ dose: 50 }))!, /doses a batch/);
+        assert.equal(pricingProblem(drug, price({ dose: 50, batch: 3 })), null);
         // An upgrade to a drug (Piranha Smash) is priced as any upgrade
         assert.equal(pricingProblem({ ...drug, upgrade: true }, price({})), null);
     });
@@ -177,5 +178,30 @@ describe('inventions', () => {
             null,
         );
         assert.match(readEdit(tech, inventionEdit.parse({ ...base, proposal: {}, action: 'send' })).problem!, /Goes in/);
+    });
+
+    it('works out what making or fitting one takes: whole DT for the lot, rounded up', () => {
+        const item: InventionShape = { route: 'invent', as: 'Tech', upgrade: false, table: 'weapons' };
+        assert.deepEqual(planJob({ ...item, pricing: price({}) }, { quantity: 2, itemPrice: null }), { dv: 21, dt: 14, materials: 200, yields: 2, category: 'Expensive' });
+        assert.deepEqual(planJob({ ...item, pricing: price({ category: 'super-luxury', price: 15_000 }) }, { quantity: 1, itemPrice: null }), { dv: 29, dt: 56, materials: 7_500, yields: 1, category: 'Super Luxury' });
+        // Three batches of a Cheap drug: 3 hours, a whole DT; four doses a batch
+        const drug: InventionShape = { route: 'invent', as: 'Medtech', upgrade: false, table: 'drugs' };
+        assert.deepEqual(planJob({ ...drug, pricing: price({ dose: 10, batch: 4 }) }, { quantity: 3, itemPrice: null }), { dv: 9, dt: 1, materials: 15, yields: 12, category: 'Cheap' });
+        // Fitting: the item's category, unless the admin set the DV; Cost #1 and Cost #2
+        const upgrade: InventionShape = { route: 'invent', as: 'Tech', upgrade: true, table: 'gear' };
+        assert.equal(planJob({ ...upgrade, pricing: price({ category: 'premium', price: 100 }) }, { quantity: 1, itemPrice: null }), null);
+        assert.deepEqual(planJob({ ...upgrade, pricing: price({ category: 'premium', price: 100, installDv: 17 }) }, { quantity: 1, itemPrice: 20_000 }), { dv: 17, dt: 56, materials: 20_100, yields: 0, category: 'Super Luxury' });
+        assert.equal(jobHalfway({ dt: 7 }), 4);
+        assert.equal(jobHalfway({ dt: 1 }), 1);
+    });
+
+    it('lets those who could invent it make or fit it, with Fabrication or Upgrade Expertise', () => {
+        const medbay = inventsAs(['Medtech'], [{ key: 'medbay', upgrades: 1 }]);
+        assert.equal(makeProblem('Medtech', 'drugs', 'make', medbay), null);
+        assert.match(makeProblem('Medtech', 'drugs', 'make', inventsAs(['Medtech'], []))!, /Upgraded Medbay to make/);
+        assert.match(makeProblem('Tech', 'gear', 'fit', inventsAs(['Solo'], []))!, /Only a Tech can fit/);
+        assert.equal(jobRoll('Tech', 'fit', 'Weaponstech', null), 'TECH + Weaponstech + Upgrade + 1d10');
+        assert.equal(jobRoll('Tech', 'make', 'Basic Tech', null), 'TECH + Basic Tech + Fabrication + 1d10');
+        assert.equal(jobRoll('Netrunner', 'make', undefined, 3), 'TECH + Electronics/Security Tech + Interface (3) + 1d10');
     });
 });

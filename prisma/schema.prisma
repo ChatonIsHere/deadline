@@ -2336,6 +2336,9 @@ model Invention {
   dtPut        Int       @default(0) @map("dt_put")
   rolled       Boolean   @default(false)
   failures     Int       @default(0)
+  /// Making or fitting it, once it's known (shared/inventions.ts InventionJob), and how many times that's been done
+  job          Json?
+  made         Int       @default(0)
   /// When its player put it in the compendium
   compendiumId String?   @map("compendium_id") @db.Uuid
   /// Its schematic in the runner's files

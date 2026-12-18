@@ -7,6 +7,7 @@ import { QuinnService } from '../dice/quinn.service';
 import { linked, NotifyService } from '../discord/notify.service';
 import { voice } from '../discord/voice';
 import { FilesService } from '../files/files.service';
+import { InventoryService } from '../inventory/inventory.service';
 import { LibraryService } from '../library/library.service';
 import { rankMap, stringList } from '../prisma/json';
 import { PrismaService } from '../prisma/prisma.service';
@@ -15,7 +16,7 @@ import { KIND_BY_ID } from '../shared/compendium';
 import { type EntryData, type HomebrewKind, readEntry } from '../shared/compendium/homebrew';
 import type { QuinnRoll } from '../shared/dice';
 import { MAIN_NODE, MAX_FILE_NAME } from '../shared/files';
-import { categoryOf, categoryText, fabricationMaterials, halfwayDt, type InventionAnswer, type InventionContents, type InventionDecline, type InventionEditRaw, type InventionEvent, type InventionInput, type InventionPricing, type InventionProgress, type InventionRef, type InventionRolled, type InventionShape, type InventionsList, type InventsAs, type InventionStatus, type InventionView, inventionDt, inventProblem, inventsAs, isOpen, makesText, MAX_OPEN, nameOf, OPEN_STATUSES, OFFER_TEXT, readEdit } from '../shared/inventions';
+import { categoryOf, categoryText, fabricationMaterials, halfwayDt, type InventionAnswer, type InventionContents, type InventionDecline, type InventionEditRaw, type InventionEvent, type InventionInput, type InventionPricing, type InventionProgress, type InventionRef, type InventionRolled, type InventionShape, type InventionsList, type InventsAs, type InventionStatus, type InventionView, inventionDt, inventProblem, inventsAs, isOpen, type InventionJob, jobHalfway, type JobInput, jobKindOf, makeProblem, makerRole, makesText, planJob, yieldsText, MAX_OPEN, nameOf, OPEN_STATUSES, OFFER_TEXT, readEdit } from '../shared/inventions';
 import { orderedRoles } from '../shared/roles';
 import type { Me } from '../shared/schemas';
 
@@ -76,6 +77,8 @@ function view(r: Row): InventionView {
         dtPut: r.dtPut,
         rolled: r.rolled,
         failures: r.failures,
+        job: (r.job as InventionJob | null) ?? null,
+        made: r.made,
         compendium: r.compendium
             ? {
                   kind: r.compendium.kind as HomebrewKind,
@@ -95,7 +98,10 @@ function makingText(shape: InventionShape, p: InventionPricing): string {
         const dv = p.installDv ? `DV${p.installDv}` : "the DV of the item's price category";
         return `Fitting it: Upgrade Expertise against ${dv}, taking that category's time. Materials: Cost #1 ${p.cost1 || "the item's cost"}, and Cost #2 ${eb(p.price)}.`;
     }
-    if (shape.table === 'drugs' && p.dose) return `A dose sells for ${eb(p.dose)}. Making doses: Fabrication against the DV and time for a dose's price category, with materials one category below.`;
+    if (shape.table === 'drugs' && p.dose) {
+        const batch = p.batch ?? 1;
+        return `A dose sells for ${eb(p.dose)}. Making it: Fabrication against the DV and time for a dose's price category, with materials one category below, for a batch of ${batch} dose${batch === 1 ? '' : 's'}.`;
+    }
     return `Making it: Fabrication Expertise against DV${categoryOf(p.category).dv}, taking ${p.category === 'super-luxury' ? 'a month per 10,000eb' : categoryOf(p.category).time}, with ${eb(fabricationMaterials(p))} of materials.`;
 }
 
@@ -117,6 +123,7 @@ export class InventionsService {
         private readonly files: FilesService,
         private readonly homebrew: HomebrewService,
         private readonly downtime: DowntimeService,
+        private readonly inventory: InventoryService,
         @Optional() @Inject(QuinnService) private readonly dice?: DiceRoller,
     ) {}
 
@@ -360,10 +367,109 @@ export class InventionsService {
     /** Quinn rolls the d10 for them, to add their TECH, Skill and Expertise to. */
     async quinn(user: Me, id: string): Promise<QuinnRoll> {
         const row = await this.find(user, id);
-        if (row.status !== 'accepted' || row.rolled) throw new BadRequestException('Nothing to roll for.');
+        const job = row.job as InventionJob | null;
+        const inventing = row.status === 'accepted' && !row.rolled;
+        if (!inventing && !(row.status === 'known' && job && !job.rolled)) throw new BadRequestException('Nothing to roll for.');
         if (!this.dice) throw new BadRequestException("Roll with Quinn isn't set up on this board.");
-        const dv = categoryOf(pricingOf(row)!.category).dv;
-        return this.dice.roll(user.id, '1d10', `${row.runner.handle}: inventing ${nameOf(row)} (DV${dv})`);
+        const [doing, dv] = inventing ? ['inventing', categoryOf(pricingOf(row)!.category).dv] : [job!.kind === 'fit' ? 'fitting' : 'making', job!.dv];
+        return this.dice.roll(user.id, '1d10', `${row.runner.handle}: ${doing} ${nameOf(row)} (DV${dv})`);
+    }
+
+    // ---- Making it, or fitting it
+
+    /**
+     * Starts making some (Fabrication: items, or batches of a street drug's doses) or fitting it to
+     * an item (Upgrade Expertise). One at a time. What it takes is worked out here and kept, so a
+     * later change to its price doesn't move a job under way.
+     */
+    async startJob(user: Me, id: string, input: JobInput): Promise<InventionView> {
+        const row = await this.answering(user, id, input.version, 'known');
+        if (row.job) throw new BadRequestException("One's under way already. Finish it or drop it first.");
+        const shape = shapeOf(row);
+        const kind = jobKindOf(shape);
+        const { runner, can } = await this.inventor(user, row.runnerId);
+        if (runner.status === 'dead') throw new BadRequestException(`${runner.handle} is dead.`);
+        if (!user.isAdmin) {
+            const problem = makeProblem(makerRole(shape), shape.table, kind, can);
+            if (problem) throw new BadRequestException(problem);
+        }
+        if (kind === 'fit' && !input.item) throw new BadRequestException("Say what it's fitted to.");
+        if (kind === 'fit' && !input.itemPrice) throw new BadRequestException("Give the price of what it's fitted to: it sets the DV, the time and Cost #1.");
+        if (kind === 'make' && !input.container) throw new BadRequestException("Pick where what's made goes.");
+        const plan = planJob({ ...shape, pricing: pricingOf(row)! }, input)!;
+        let container: InventionJob['container'] = null;
+        if (input.container) {
+            const places = await this.inventory.places(user, { kind: 'runners', id: row.runnerId });
+            const place = places.find((p) => p.owner.kind === input.container!.owner.kind && p.owner.id === input.container!.owner.id);
+            const found = place?.containers.find((c) => c.id === input.container!.id);
+            if (!place || !found) throw new BadRequestException("That container isn't one they can store in.");
+            container = { owner: place.owner, id: found.id, name: `${found.name} (${place.name})` };
+        }
+        const job: InventionJob = {
+            ...plan,
+            kind,
+            quantity: kind === 'fit' ? 1 : input.quantity,
+            item: kind === 'fit' ? input.item : null,
+            itemPrice: kind === 'fit' ? input.itemPrice : null,
+            dtPut: 0,
+            rolled: false,
+            failures: 0,
+            container,
+            by: user.name,
+            startedAt: Date.now(),
+        };
+        const takes = `DV${plan.dv}, ${plan.dt} DT, ${eb(plan.materials)} of materials`;
+        const said = kind === 'fit' ? `Fitting it to ${job.item}: ${takes}.` : `Making ${yieldsText(shape, plan.yields)}: ${takes}.`;
+        await this.update(row, { job: job as unknown as Prisma.InputJsonValue, events: { create: this.event(user, kind, said) } });
+        return this.get(user, id);
+    }
+
+    /** DT into the job, as for inventing it: up to halfway, then the roll, then the rest. All in, it's done. */
+    async jobProgress(user: Me, id: string, { version, amount }: InventionProgress, now = Date.now()): Promise<InventionView> {
+        const row = await this.answering(user, id, version, 'known');
+        const job = this.jobOf(row);
+        const room = (job.rolled ? job.dt : jobHalfway(job)) - job.dtPut;
+        if (room <= 0) throw new BadRequestException(job.rolled ? "It's all in." : 'Record the roll first: they find out halfway whether it works.');
+        if (amount > room) throw new BadRequestException(`${room} DT more at most${job.rolled ? '' : ' until the roll'}.`);
+        const next = { ...job, dtPut: job.dtPut + amount };
+        const updated = await this.prisma
+            .$transaction(async (tx) => {
+                await this.downtime.spendWithin(tx, user, row.runnerId, amount, `${job.kind === 'fit' ? 'Fitting' : 'Making'} ${nameOf(row)}`, now);
+                return tx.invention.update({
+                    where: { id, version },
+                    data: { job: next as unknown as Prisma.InputJsonValue, version: { increment: 1 }, events: { create: this.event(user, 'work', `${amount} DT`) } },
+                    include: WITH,
+                });
+            })
+            .catch(changed);
+        if (next.rolled && next.dtPut >= next.dt) await this.finish(user, updated, next);
+        return this.get(user, id);
+    }
+
+    /** The job's roll, halfway. A failure loses that half and keeps the materials (the table's ruling). */
+    async jobRoll(user: Me, id: string, { version, success, total }: InventionRolled): Promise<InventionView> {
+        const row = await this.answering(user, id, version, 'known');
+        const job = this.jobOf(row);
+        if (job.rolled) throw new BadRequestException("It's rolled already.");
+        const half = jobHalfway(job);
+        if (job.dtPut < half) throw new BadRequestException(`Put in ${half - job.dtPut} DT more first: they find out halfway.`);
+        const rolled = total === null ? '' : ` (rolled ${total})`;
+        const next: InventionJob = success ? { ...job, rolled: true } : { ...job, dtPut: 0, failures: job.failures + 1 };
+        const updated = await this.update(row, {
+            job: next as unknown as Prisma.InputJsonValue,
+            events: { create: this.event(user, 'check', success ? `It works${rolled}.` : `It doesn't work${rolled}. ${job.dtPut} DT lost; the materials are kept.`) },
+        });
+        if (next.rolled && next.dtPut >= next.dt) await this.finish(user, updated, next);
+        return this.get(user, id);
+    }
+
+    /** Stops the job. The DT put in stays spent. */
+    async dropJob(user: Me, id: string, { version, note }: InventionAnswer): Promise<InventionView> {
+        const row = await this.answering(user, id, version, 'known');
+        const job = this.jobOf(row);
+        const lost = job.dtPut ? `${job.dtPut} DT put in.` : '';
+        await this.update(row, { job: Prisma.DbNull, events: { create: this.event(user, 'drop', [note, lost].filter(Boolean).join(' ')) } });
+        return this.get(user, id);
     }
 
     /** Its player puts it in the compendium, approved already: everyone can see it. */
@@ -565,6 +671,40 @@ export class InventionsService {
                 .catch(() => undefined);
             await this.library.refreshUsage([row.imageId, was?.imageId]);
         }
+    }
+
+    private jobOf(row: Row): InventionJob {
+        const job = row.job as InventionJob | null;
+        if (!job) throw new BadRequestException("Nothing's being made or fitted.");
+        return job;
+    }
+
+    /**
+     * A job done: what's made goes in its container (if it won't, the line says so, and they put it
+     * in themselves), and it's counted. Fitting changes nothing in the inventory: the item's theirs already.
+     */
+    private async finish(user: Me, row: Row, job: InventionJob) {
+        let note: string;
+        if (job.kind === 'fit') note = `Fitted to ${job.item}.`;
+        else {
+            const made = yieldsText(shapeOf(row), job.yields);
+            note = `Made ${made}, into ${job.container!.name}.`;
+            try {
+                const shape = shapeOf(row);
+                const inventor = row.route === 'commission' ? (pricingOf(row)?.npc ?? 'an NPC Tech') : row.runner.handle;
+                await this.inventory.store(user, job.container!.owner, job.container!.id, {
+                    name: nameOf(row).slice(0, 80),
+                    quantity: job.yields,
+                    description: `${makesText({ ...shape, proposal: row.proposal as EntryData }, KIND_BY_ID[shape.table].one)}, from ${inventor}'s schematic.`.slice(0, 500),
+                });
+            } catch (err) {
+                note = `Made ${made}, but they wouldn't go into ${job.container!.name} (${(err as Error).message}) Put them in by hand.`;
+            }
+        }
+        await this.prisma.invention.update({
+            where: { id: row.id },
+            data: { job: Prisma.DbNull, made: { increment: 1 }, version: { increment: 1 }, events: { create: this.event(user, job.kind === 'fit' ? 'fitted' : 'made', note) } },
+        });
     }
 
     private async checkRoom(ownerId: string) {

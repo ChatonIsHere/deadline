@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type EntryData, type EntryField, entryFields, type EntryValue, HOMEBREW_KINDS, type HomebrewKind, readField } from './compendium/homebrew';
+import { craftOf } from './net';
 
 // Inventions: a player proposes one for a runner, an admin edits it and sends it back or prices
 // it, round and round until the player accepts the price. Then the runner invents it (their DT,
@@ -342,6 +343,8 @@ export const inventionPricing = z.object({
     installDv: z.number().int().min(1).max(40).nullable().default(null),
     npc: z.string().trim().max(80).nullable().default(null),
     offer: z.enum(OFFERS).nullable().default(null),
+    /** A street drug's doses from one batch: one Fabrication Check's time and materials (the table's ruling: the admin sets it) */
+    batch: z.number().int().min(1).max(100).nullable().default(null),
 });
 export type InventionPricing = z.infer<typeof inventionPricing>;
 
@@ -351,6 +354,7 @@ export function pricingProblem(shape: InventionShape, p: InventionPricing): stri
     if (CATEGORY_KEYS.indexOf(p.category) < lowest) return shape.upgrade ? 'An upgrade is Premium at the lowest.' : 'An invention is Expensive at the lowest.';
     if (p.category === 'super-luxury' && p.price < SUPER_LUXURY_FROM) return 'Super Luxury is 10,000eb or more.';
     if (shape.table === 'drugs' && !shape.upgrade && !p.dose) return 'Give a price for a dose.';
+    if (shape.table === 'drugs' && !shape.upgrade && !p.batch) return 'Say how many doses a batch makes.';
     if (shape.route === 'commission' && (!p.npc || !p.offer)) return 'Say which NPC Tech sells it, and how.';
     return null;
 }
@@ -371,6 +375,102 @@ const FABRICATION: Record<CategoryKey, number> = {
     'super-luxury': 0,
 };
 export const fabricationMaterials = (p: Pick<InventionPricing, 'category' | 'price'>) => (p.category === 'super-luxury' ? Math.ceil(p.price / 2) : FABRICATION[p.category]);
+
+// ---- Making and fitting
+
+/**
+ * Once it's known, the runner makes it (Fabrication: a new item, or batches of a street drug) or
+ * fits it to an item (Upgrade Expertise). The table's rulings: a batch is one roll, made halfway
+ * through as when inventing; a failure loses that half and keeps the materials; time is whole DT
+ * for the lot, rounded up; and what's made goes in a container they pick.
+ */
+export const JOB_KINDS = ['make', 'fit'] as const;
+export type JobKind = (typeof JOB_KINDS)[number];
+/** Most made at once */
+export const MAX_BATCH = 50;
+
+/** Fitting needs Upgrade Expertise; making, Fabrication. Medtechs and Netrunners use the same stand-ins as for inventing. */
+export const jobKindOf = (i: { upgrade: boolean }): JobKind => (i.upgrade ? 'fit' : 'make');
+
+/** The roll to make or fit it */
+export function jobRoll(as: InventorRole, kind: JobKind, skill: string | undefined, interfaceRank: number | null): string {
+    if (as !== 'Tech') return inventionRoll(as, skill, interfaceRank);
+    return `TECH + ${skill || 'repair Skill'} + ${kind === 'fit' ? 'Upgrade' : 'Fabrication'} + 1d10`;
+}
+
+/** Who makes or fits it: its inventor's role, or a Tech for a commissioned one (fitting a kit) */
+export const makerRole = (i: { route: InventionRoute; as: InventorRole | null }): InventorRole => (i.route === 'commission' ? 'Tech' : (i.as ?? 'Tech'));
+
+/** Why the runner can't make or fit it (as their role, in its table), or nothing when they can */
+export function makeProblem(as: InventorRole, table: HomebrewKind, kind: JobKind, can: ReturnType<typeof inventsAs>): string | null {
+    const verb = kind === 'fit' ? 'fit' : 'make';
+    const role = can.find((c) => c.as === as);
+    if (as === 'Tech') return role ? null : `Only a Tech can ${verb} it.`;
+    if (!role) return as === 'Medtech' ? `A Medtech needs their crew's Upgraded Medbay to ${verb} it.` : `A Netrunner needs their crew's Upgraded Server Room to ${verb} it.`;
+    return role.tables.includes(table) ? null : `Only a Tech can ${verb} it.`;
+}
+
+/** Starting a job: how many (items, or batches of doses), or the item it's fitted to and that item's price, and where what's made goes */
+export const jobInput = z.object({
+    version: z.number().int(),
+    quantity: z.number().int().min(1, 'Make 1 or more.').max(MAX_BATCH, `${MAX_BATCH} at once at most.`).default(1),
+    item: z.string().trim().max(120).nullable().default(null),
+    itemPrice: z.number().int().min(1, "Give the item's price.").max(100_000_000).nullable().default(null),
+    container: z
+        .object({ owner: z.object({ kind: z.enum(['runners', 'crews']), id: z.uuid() }), id: z.uuid() })
+        .nullable()
+        .default(null),
+});
+export type JobInput = z.infer<typeof jobInput>;
+
+/** What a job takes: the DV, whole DT for the lot, materials in eb, and how many it makes */
+export interface JobPlan {
+    dv: number;
+    dt: number;
+    materials: number;
+    /** Items or doses made: 0 when fitting */
+    yields: number;
+    /** The price category of what's made, or of the item it's fitted to */
+    category: string;
+}
+
+/** What making some, or fitting it, takes. Null when something's missing to work it out. */
+export function planJob(i: InventionShape & { pricing: InventionPricing }, input: Pick<JobInput, 'quantity' | 'itemPrice'>): JobPlan | null {
+    const p = i.pricing;
+    const days = (d: number) => Math.max(1, Math.ceil(d - 1e-9));
+    if (i.upgrade) {
+        // Upgrade Expertise: the item's category for DV and time; Cost #1 is its price, Cost #2 the upgrade's (DLC)
+        if (!input.itemPrice) return null;
+        const c = craftOf(input.itemPrice);
+        return { dv: p.installDv ?? c.dv, dt: days(c.days), materials: input.itemPrice + p.price, yields: 0, category: c.category };
+    }
+    const n = input.quantity;
+    if (i.table === 'drugs') {
+        // A batch of doses is one Check at the dose's price category
+        const c = craftOf(p.dose ?? p.price);
+        return { dv: c.dv, dt: days(c.days * n), materials: c.materials * n, yields: n * (p.batch ?? 1), category: c.category };
+    }
+    const cat = categoryOf(p.category);
+    return { dv: cat.dv, dt: days(inventionDt(p) * n), materials: fabricationMaterials(p) * n, yields: n, category: cat.name };
+}
+export const jobHalfway = (plan: { dt: number }) => Math.ceil(plan.dt / 2);
+
+/** One under way: what's being done, what it takes, how far it's got, and where what's made goes */
+export interface InventionJob extends JobPlan {
+    kind: JobKind;
+    quantity: number;
+    item: string | null;
+    itemPrice: number | null;
+    dtPut: number;
+    rolled: boolean;
+    failures: number;
+    container: { owner: { kind: 'runners' | 'crews'; id: string }; id: string; name: string } | null;
+    by: string;
+    startedAt: number;
+}
+
+/** "3 doses", "2 Stun Bunnies": what a job makes, for lines and the inventory */
+export const yieldsText = (i: { table: HomebrewKind }, n: number) => (i.table === 'drugs' ? `${n} dose${n === 1 ? '' : 's'}` : `${n}`);
 
 /** "Very Expensive (Hot)" for an upgrade, "Very Expensive" for anything else */
 export const categoryText = (key: CategoryKey, upgrade: boolean) => (upgrade ? `${categoryOf(key).name} (${categoryOf(key).heat})` : categoryOf(key).name);
@@ -436,7 +536,7 @@ export type InventionRolled = z.infer<typeof inventionRolled>;
 /** One thing that happened to it, newest last */
 export interface InventionEvent {
     id: string;
-    /** created, send, save, return, price, accept, decline, withdraw, progress, roll, known, publish */
+    /** create, send, save, return, price, accept, decline, withdraw, progress, roll, publish; and making or fitting it: make, fit, work (DT put in), check (its roll), made, fitted, drop */
     action: string;
     by: string;
     admin: boolean;
@@ -466,6 +566,9 @@ export interface InventionView extends InventionShape, InventionContents {
     failures: number;
     /** In the compendium, when its player put it there */
     compendium: { kind: HomebrewKind; slug: string } | null;
+    /** Making or fitting it, while one's under way, and how many times it's been made or fitted */
+    job: InventionJob | null;
+    made: number;
     /** Its schematic in the runner's files, while it's there */
     fileId: string | null;
     version: number;

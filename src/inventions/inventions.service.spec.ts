@@ -4,10 +4,13 @@ import { after, beforeEach, describe, it } from 'node:test';
 import type { Client } from 'discord.js';
 import { BankService } from '../bank/bank.service';
 import { HomebrewService } from '../compendium/homebrew.service';
-import type { CrewsService } from '../crews/crews.service';
+import { CrewsService } from '../crews/crews.service';
+import type { MembersService } from '../discord/members.service';
+import type { GigsService } from '../gigs/gigs.service';
 import type { EmojiService } from '../discord/emoji.service';
 import type { NotifyService } from '../discord/notify.service';
 import { FilesService } from '../files/files.service';
+import { InventoryService } from '../inventory/inventory.service';
 import { LibraryService } from '../library/library.service';
 import type { LiveService } from '../live/live.service';
 import { DowntimeService } from '../runners/downtime.service';
@@ -28,6 +31,8 @@ const person = (id: string, isAdmin = false) =>
         timezone: null,
         needsSetup: false,
     }) as Me;
+const members = { member: (id: string) => ({ id, name: id, avatar: null }) } as unknown as MembersService;
+const gigs = { gigsForCrew: async () => [], refresh: () => {}, refill: async () => {} } as unknown as GigsService;
 const a = person('a');
 const b = person('b');
 const admin = person('admin', true);
@@ -105,7 +110,7 @@ describe('InventionsService', () => {
         const bank = new BankService(prisma, { toUsers: () => {} } as unknown as LiveService, notify);
         downtime = new DowntimeService(prisma, notify, { get: () => '' } as unknown as EmojiService, { isReady: () => true } as unknown as Client, bank);
         const files = new FilesService(prisma, {} as CrewsService, library);
-        inventions = new InventionsService(prisma, notify, library, files, new HomebrewService(prisma, library, notify), downtime);
+        inventions = new InventionsService(prisma, notify, library, files, new HomebrewService(prisma, library, notify), downtime, new InventoryService(prisma, new CrewsService(prisma, members, gigs, notify, library)));
     });
     after(() => prisma.$disconnect());
 
@@ -150,6 +155,7 @@ describe('InventionsService', () => {
                     installDv: null,
                     npc: null,
                     offer: null,
+                    batch: null,
                 },
             }),
             /10,000eb/,
@@ -164,6 +170,7 @@ describe('InventionsService', () => {
                 installDv: null,
                 npc: null,
                 offer: null,
+                batch: null,
             },
         });
         assert.equal(i.status, 'priced');
@@ -193,6 +200,7 @@ describe('InventionsService', () => {
                 installDv: null,
                 npc: null,
                 offer: null,
+                batch: null,
             },
         });
         i = await inventions.accept(a, i.id, { version: i.version, note: '' });
@@ -274,6 +282,7 @@ describe('InventionsService', () => {
                 installDv: null,
                 npc: null,
                 offer: null,
+                batch: null,
             },
         });
         i = await inventions.accept(a, i.id, { version: i.version, note: '' });
@@ -361,6 +370,7 @@ describe('InventionsService', () => {
                     installDv: 21,
                     npc: null,
                     offer: null,
+                    batch: null,
                 },
             }),
             /NPC Tech/,
@@ -375,6 +385,7 @@ describe('InventionsService', () => {
                 installDv: 21,
                 npc: 'Never Naughty Nedd',
                 offer: 'kit',
+                batch: null,
             },
         });
         i = await inventions.accept(a, i.id, { version: i.version, note: '' });
@@ -431,6 +442,7 @@ describe('InventionsService', () => {
                     installDv: null,
                     npc: null,
                     offer: null,
+                    batch: null,
                 },
             }),
             /dose/,
@@ -445,6 +457,7 @@ describe('InventionsService', () => {
                 installDv: null,
                 npc: null,
                 offer: null,
+                batch: 3,
             },
         });
         i = await inventions.accept(a, i.id, { version: i.version, note: '' });
@@ -519,5 +532,76 @@ describe('InventionsService', () => {
         await assert.rejects(edit(a, i, {}), /past sending/);
         await inventions.remove(a, i.id);
         assert.deepEqual((await inventions.list(a)).inventions, []);
+    });
+
+    /** One priced, taken and invented, straight to known (an admin's 1 DT category for speed) */
+    const known = async (user: Me, runnerId: string, shape: InventionShape = UPGRADE, data: object = THING, proposal: object = PROPOSAL, extra: object = {}) => {
+        let i = await propose(user, runnerId, shape, data, proposal);
+        i = await edit(admin, i, { action: 'price', pricing: { category: shape.upgrade ? 'premium' : 'expensive', price: shape.upgrade ? 100 : 500, dose: null, cost1: null, installDv: null, npc: null, offer: null, batch: null, ...extra } });
+        i = await inventions.accept(user, i.id, { version: i.version, note: '' });
+        await dt(runnerId, 30);
+        const half = shape.upgrade ? 1 : 4;
+        i = await inventions.progress(user, i.id, { version: i.version, amount: half });
+        i = await inventions.roll(user, i.id, { version: i.version, success: true, total: null });
+        if (i.status !== 'known') i = await inventions.progress(user, i.id, { version: i.version, amount: 3 });
+        assert.equal(i.status, 'known');
+        return i;
+    };
+
+    it('makes batches of a drug into a container: one roll, the doses its admin set', async () => {
+        const r = await runner('a', 'Medtech');
+        const crew = await prisma.crew.create({ data: { name: 'Wolves', slug: 'wolves', ownerId: 'a', ranks: ['Boss'], improvements: { create: { key: 'medbay', upgrades: 1 } } } });
+        await prisma.crewMember.create({ data: { crewId: crew.id, runnerId: r.id, rank: 'Boss' } });
+        const fridge = await prisma.inventoryContainer.create({ data: { runnerId: r.id, name: 'Fridge' } });
+        const drug: InventionShape = { route: 'invent', as: 'Medtech', upgrade: false, table: 'drugs' };
+        let i = await known(a, r.id, drug, { name: 'Glow', category: 'Street drug', primary: 'REF +1 for an hour.', text: 'A blue inhaler.' }, { how: 'x' }, { dose: 50, batch: 3 });
+
+        const container = { owner: { kind: 'runners' as const, id: r.id }, id: fridge.id };
+        await assert.rejects(inventions.startJob(a, i.id, { version: i.version, quantity: 2, item: null, itemPrice: null, container: null }), /where/);
+        await assert.rejects(inventions.startJob(b, i.id, { version: i.version, quantity: 2, item: null, itemPrice: null, container }), /gone/);
+        i = await inventions.startJob(a, i.id, { version: i.version, quantity: 2, item: null, itemPrice: null, container });
+        // A dose is Costly: DV13, 6 hours and 20eb a batch. Two batches: 12 hours, a whole DT
+        assert.deepEqual([i.job!.dv, i.job!.dt, i.job!.materials, i.job!.yields, i.job!.container!.name], [13, 1, 40, 6, `Fridge (${r.handle})`]);
+        await assert.rejects(inventions.startJob(a, i.id, { version: i.version, quantity: 1, item: null, itemPrice: null, container }), /under way/);
+        await assert.rejects(inventions.jobRoll(a, i.id, { version: i.version, success: true, total: null }), /1 DT more/);
+        i = await inventions.jobProgress(a, i.id, { version: i.version, amount: 1 });
+        i = await inventions.jobRoll(a, i.id, { version: i.version, success: true, total: 16 });
+        assert.deepEqual([i.job, i.made], [null, 1]);
+        const items = await prisma.inventoryItem.findMany({ where: { containerId: fridge.id } });
+        assert.deepEqual(
+            items.map((x) => [x.name, x.quantity]),
+            [['Glow', 6]],
+        );
+        assert.deepEqual(
+            i.history!.slice(-4).map((e) => e.action),
+            ['make', 'work', 'check', 'made'],
+        );
+        assert.match(i.history!.at(-1)!.note!, /Made 6 doses, into Fridge/);
+        const spent = await prisma.downtimeEntry.findMany({ where: { runnerId: r.id, kind: 'spend', note: 'Making Glow' } });
+        assert.equal(spent.length, 1);
+    });
+
+    it("fits an upgrade at the item's DV and time; a failure loses the half and it can be dropped", async () => {
+        const r = await runner('a');
+        let i = await known(a, r.id);
+        const start = { quantity: 1, item: 'Militech Avenger', itemPrice: 500, container: null };
+        await assert.rejects(inventions.startJob(a, i.id, { version: i.version, ...start, itemPrice: null }), /price/);
+        i = await inventions.startJob(a, i.id, { version: i.version, ...start });
+        // A 500eb pistol: Expensive, DV21 and a week. Cost #1 500eb and Cost #2 100eb
+        assert.deepEqual([i.job!.kind, i.job!.dv, i.job!.dt, i.job!.materials, i.job!.yields], ['fit', 21, 7, 600, 0]);
+        i = await inventions.jobProgress(a, i.id, { version: i.version, amount: 4 });
+        i = await inventions.jobRoll(a, i.id, { version: i.version, success: false, total: 12 });
+        assert.deepEqual([i.job!.dtPut, i.job!.failures], [0, 1]);
+        assert.match(i.history!.at(-1)!.note!, /4 DT lost; the materials are kept/);
+        i = await inventions.dropJob(a, i.id, { version: i.version, note: '' });
+        assert.equal(i.job, null);
+        assert.equal(i.made, 0);
+
+        // A Solo who bought one can't fit it: that's a Tech's job
+        const solo = await runner('a', 'Solo');
+        let bought = await propose(a, solo.id, { route: 'commission', as: null, upgrade: true, table: 'gear' }, THING, { fits: 'Any firearm', how: 'x' });
+        bought = await edit(admin, bought, { action: 'price', pricing: { category: 'premium', price: 100, dose: null, cost1: null, installDv: null, npc: 'Tweak', offer: 'both', batch: null } });
+        bought = await inventions.accept(a, bought.id, { version: bought.version, note: '' });
+        await assert.rejects(inventions.startJob(a, bought.id, { version: bought.version, ...start }), /Only a Tech can fit it/);
     });
 });
