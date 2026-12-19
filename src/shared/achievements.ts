@@ -16,7 +16,7 @@ export interface Achievement {
 }
 
 export const ACHIEVEMENTS: Achievement[] = [
-    { key: '15-minutes-of-fame', name: '15 Minutes of Fame', requirement: 'Reach Reputation 7.' },
+    { key: '15-minutes-of-fame', name: '15 Minutes of Fame', requirement: 'Reach Reputation 7.', auto: "a runner's Reputation on the board is 7 or more." },
     { key: 'bad-day', name: 'Bad Day', requirement: 'Survive a fight with 3 or more Critical Injuries across the crew, and everyone lives.' },
     { key: 'chamber-36', name: 'Chamber 36', requirement: 'Beat an enemy with a Martial Arts Base of 18 or more one-on-one, using only Brawling, Evasion, Melee Weapon and Martial Arts.' },
     { key: 'chippin-in', name: "Chippin' In", requirement: "A character's first cyberware, with its Humanity Loss.", auto: 'a runner in the crew has cyberware or borgware counted on their Humanity card.' },
@@ -33,7 +33,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     { key: 'input-output', name: 'Input/Output', requirement: 'Go on a date in Night City.' },
     { key: 'investment', name: 'Investment', requirement: 'Buy a Luxury or Super Luxury item at a Night or Midnight Market.' },
     { key: 'longshot', name: 'Longshot', requirement: 'A sniper rifle headshot kill at 800 m.' },
-    { key: 'night-city-legend', name: 'Night City Legend', requirement: 'Skill Level 10, Role Ability Rank 10, or Reputation 10.', auto: 'a runner in the crew has a role at Rank 10.' },
+    { key: 'night-city-legend', name: 'Night City Legend', requirement: 'Skill Level 10, Role Ability Rank 10, or Reputation 10.', auto: 'a runner in the crew has a role at Rank 10, or Reputation 10 on the board.' },
     { key: 'one-is-the-loneliest-number', name: 'One is the Loneliest Number', requirement: 'End a fight on exactly 1 HP.' },
     { key: 'payday', name: 'Payday', requirement: 'Complete and get paid for a Dangerous job.' },
     { key: 'perfect-attendance', name: 'Perfect Attendance', requirement: 'Every player on time for three sessions running.' },

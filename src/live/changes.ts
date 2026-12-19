@@ -284,6 +284,7 @@ const RULES: Record<string, Rule> = {
     RunnerRoom: { topics: ['runners'] },
     Furnishing: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
     Subscription: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
+    ReputationEntry: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
     CrewIncomeSplit: { topics: ['crews'], pin: crewOnly },
     // Shown on the crew's page; credits are keyed by achievement, so refresh crews as a whole
     CrewAchievement: { topics: ['crews'], pin: crewOnly },

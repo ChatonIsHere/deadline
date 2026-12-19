@@ -81,7 +81,8 @@ export class AchievementsService {
         put('the-edge', active.filter((r) => r.humanityMax != null && r.humanityMax < 20));
         if (active.length && active.every((r) => r.lifestyle && HIGH_LIFE.has(r.lifestyle))) put('high-life', active);
         put('inner-peace', active.filter((r) => r.humanityEntries.filter((e) => /therap/i.test(e.note ?? '')).reduce((n, e) => n + e.amount, 0) >= 14));
-        put('night-city-legend', active.filter((r) => Object.values(rankMap(r.roleRanks)).some((n) => n >= 10)));
+        put('night-city-legend', active.filter((r) => (r.reputation ?? 0) >= 10 || Object.values(rankMap(r.roleRanks)).some((n) => n >= 10)));
+        put('15-minutes-of-fame', active.filter((r) => (r.reputation ?? 0) >= 7));
         put(
             'clotheshorse',
             active.filter((r) => {

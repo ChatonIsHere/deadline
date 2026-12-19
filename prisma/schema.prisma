@@ -343,6 +343,9 @@ model Runner {
   /// Improvement Points to spend, and all earned since tracking started. Null until their player sets them.
   ip                 Int?
   ipEarned           Int?         @map("ip_earned")
+  /// Reputation (shared/reputation.ts): null until it's tracked. Uncool: known for cowardice or betrayal
+  reputation         Int?
+  reputationUncool   Boolean      @default(false) @map("reputation_uncool")
   /// Their will: what they write about everything but money (money is in bequests), and when it was read (they died)
   willNote           String       @default("") @map("will_note")
   willReadAt         DateTime?    @map("will_read_at") @db.Timestamptz(3)
@@ -416,6 +419,7 @@ model Runner {
   furnishings     Furnishing[]
   achievements    CrewAchievementRunner[]
   subscriptions   Subscription[]
+  reputationLog   ReputationEntry[]
 
   loansBorrowed Loan[]         @relation("LoanBorrower")
   loansLent     Loan[]         @relation("LoanLender")
@@ -2598,4 +2602,25 @@ model Subscription {
 
   @@index([runnerId])
   @@map("subscriptions")
+}
+
+/// A runner's Reputation history: where it started, deeds admins awarded, corrections (shared/reputation.ts)
+model ReputationEntry {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId  String   @map("runner_id") @db.Uuid
+  /// set, deed or correct
+  kind      String
+  level     Int
+  note      String   @default("")
+  uncool    Boolean  @default(false)
+  /// A deed that changed their Reputation
+  replaced  Boolean  @default(false)
+  byUserId  String?  @map("by_user_id")
+  byName    String?  @map("by_name")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  runner Runner @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+
+  @@index([runnerId, createdAt])
+  @@map("reputation_entries")
 }
