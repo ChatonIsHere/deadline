@@ -310,7 +310,7 @@ export class BankService {
             const share = !founder && !account.shown && (await this.shareIn(this.prisma, account.id, runnerId));
             if (!founder && !account.shown && !share) throw new NotFoundException('No such crew account.');
             const where: Prisma.CrewFundEntryWhereInput = { accountId: account.id, createdAt, ...words, ...(share && { shareRunnerId: runnerId }) };
-            const [rows, total] = await Promise.all([this.prisma.crewFundEntry.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...page }), this.prisma.crewFundEntry.count({ where })]);
+            const [rows, total] = await Promise.all([this.prisma.crewFundEntry.findMany({ where, orderBy: [{ createdAt: 'desc' }, { seq: 'desc' }], ...page }), this.prisma.crewFundEntry.count({ where })]);
             const name = `${account.crew.name}: ${account.name}`;
             return { entries: rows.map((r) => ({ id: r.id, amount: r.amount, kind: 'fund', note: r.note, by: r.byName, account: name, at: at(r.createdAt) })), total, page: q.page, size: q.size };
         }
@@ -322,7 +322,7 @@ export class BankService {
         }
         const where: Prisma.BankEntryWhereInput = { accountId: { in: accountIds }, createdAt, ...words, ...withWhom(q.with) };
         const [rows, total] = await Promise.all([
-            this.prisma.bankEntry.findMany({ where, include: { account: { select: { name: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...page }),
+            this.prisma.bankEntry.findMany({ where, include: { account: { select: { name: true } } }, orderBy: [{ createdAt: 'desc' }, { seq: 'desc' }], ...page }),
             this.prisma.bankEntry.count({ where }),
         ]);
         return { entries: rows.map((e) => ({ id: e.id, amount: e.amount, kind: e.kind, note: e.note, by: e.byName, account: e.account.name, at: at(e.createdAt) })), total, page: q.page, size: q.size };
@@ -341,7 +341,7 @@ export class BankService {
         const ids = accounts.map((a) => a.id);
         return this.series(accounts, q, now, {
             opening: async (before) => (await this.prisma.bankEntry.groupBy({ by: ['accountId'], where: { accountId: { in: ids }, createdAt: { lt: before } }, _sum: { amount: true } })).map((r) => [r.accountId, r._sum.amount ?? 0]),
-            entries: (since) => this.prisma.bankEntry.findMany({ where: { accountId: { in: ids }, ...(since !== null && { createdAt: { gte: since } }) }, select: { accountId: true, amount: true, createdAt: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+            entries: (since) => this.prisma.bankEntry.findMany({ where: { accountId: { in: ids }, ...(since !== null && { createdAt: { gte: since } }) }, select: { accountId: true, amount: true, createdAt: true }, orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }] }),
         });
     }
 
@@ -363,7 +363,7 @@ export class BankService {
         const ids = accounts.map((a) => a.id);
         return this.series(accounts, q, now, {
             opening: async (before) => (await this.prisma.crewFundEntry.groupBy({ by: ['accountId'], where: { accountId: { in: ids }, createdAt: { lt: before } }, _sum: { amount: true } })).map((r) => [r.accountId, r._sum.amount ?? 0]),
-            entries: (since) => this.prisma.crewFundEntry.findMany({ where: { accountId: { in: ids }, ...(since !== null && { createdAt: { gte: since } }) }, select: { accountId: true, amount: true, createdAt: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+            entries: (since) => this.prisma.crewFundEntry.findMany({ where: { accountId: { in: ids }, ...(since !== null && { createdAt: { gte: since } }) }, select: { accountId: true, amount: true, createdAt: true }, orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }] }),
         });
     }
 

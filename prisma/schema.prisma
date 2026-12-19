@@ -1046,6 +1046,8 @@ model CrewFundEntry {
   /// In the rent account: whose rent share it counts toward (null: no one's, the unassigned money)
   shareRunnerId String? @map("share_runner_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// The order they were written in: rows from one transaction share their time
+  seq       Int @default(autoincrement())
 
   crew        Crew        @relation(fields: [crewId], references: [id], onDelete: Cascade)
   account     CrewAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
@@ -2127,6 +2129,8 @@ model BankEntry {
   crewId     String?       @map("crew_id") @db.Uuid
   transferId String?       @map("transfer_id") @db.Uuid
   createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// The order they were written in: rows from one transaction share their time
+  seq        Int @default(autoincrement())
 
   account  BankAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
   transfer BankTransfer? @relation(fields: [transferId], references: [id], onDelete: SetNull)

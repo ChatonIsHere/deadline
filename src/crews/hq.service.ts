@@ -1174,7 +1174,7 @@ export class HqService {
         const ids = accounts.map((a) => a.id);
         const [taken, entries] = await Promise.all([
             this.bank.takenThisWeek(user.id, accounts.filter((a) => a.memberLimit !== null).map((a) => a.id)),
-            this.prisma.crewFundEntry.findMany({ where: { crewId, accountId: { in: ids } }, include: { account: { select: { name: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20 }),
+            this.prisma.crewFundEntry.findMany({ where: { crewId, accountId: { in: ids } }, include: { account: { select: { name: true } } }, orderBy: [{ createdAt: 'desc' }, { seq: 'desc' }], take: 20 }),
         ]);
         return {
             ...view,
