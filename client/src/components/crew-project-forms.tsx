@@ -169,7 +169,7 @@ function PlanForm({ crew, url, plan, onClose }: { crew: CrewView; url: string; p
                     return (
                         <div key={l.key} className="grid grid-cols-[6.5rem_minmax(0,1fr)_auto] gap-2 border-b border-border pb-4 sm:grid-cols-[minmax(0,1fr)_7rem_9.5rem_auto]">
                             <div className="col-span-2 sm:col-span-1">
-                                <Label htmlFor={`${id}-what`}>What</Label>
+                                <Label htmlFor={`${id}-what`} source={i === 0 ? { to: '/compendium', what: 'items' } : undefined}>What</Label>
                                 <Combobox
                                     id={`${id}-what`}
                                     aria-label={`Cost ${i + 1}: what`}

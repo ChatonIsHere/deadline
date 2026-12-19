@@ -380,7 +380,7 @@ function VehicleForm({ owner, vehicle, onDone }: { owner: FileOwner; vehicle?: V
                     />
                 </div>
                 <div>
-                    <Label htmlFor="vehicle-category" help={vehicle?.garage ? "the Garage's car is a Compact Groundcar, whichever model it is." : 'what kind of vehicle: Compact Groundcar, Superbike, AV-4...'}>
+                    <Label htmlFor="vehicle-category" source={{ to: '/compendium/vehicles', what: 'vehicles' }} help={vehicle?.garage ? "the Garage's car is a Compact Groundcar, whichever model it is." : 'what kind of vehicle: Compact Groundcar, Superbike, AV-4...'}>
                         Type
                     </Label>
                     {vehicle?.garage ? (
@@ -414,7 +414,7 @@ function VehicleForm({ owner, vehicle, onDone }: { owner: FileOwner; vehicle?: V
             </div>
             {form.topSpeed !== null && <p className="-mt-1 text-xs text-muted-foreground">Narrative speed: {narrativeSpeed(form.topSpeed)}</p>}
             <div>
-                <Label htmlFor="vehicle-upgrade">Vehicle Upgrades</Label>
+                <Label htmlFor="vehicle-upgrade" source={{ to: '/compendium/vehicle-upgrades', what: 'vehicle upgrades' }}>Vehicle Upgrades</Label>
                 {form.upgrades.length > 0 && (
                     <div className="mb-2 flex flex-wrap gap-1">
                         {form.upgrades.map((u) => (

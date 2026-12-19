@@ -205,7 +205,7 @@ export function ItemForm({ view, item, busy, action, back, onSave, onBack }: { v
         <form onSubmit={submit} className="mt-4 space-y-4">
             <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
                 <div>
-                    <Label htmlFor={`${id}-name`}>Item</Label>
+                    <Label htmlFor={`${id}-name`} source={{ to: '/compendium', what: 'items' }}>Item</Label>
                     <Combobox id={`${id}-name`} value={form.name} onChange={(name) => set({ name })} suggestions={suggestions} maxLength={80} placeholder="e.g. Heavy Pistol" />
                 </div>
                 <div>

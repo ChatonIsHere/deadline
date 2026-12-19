@@ -197,7 +197,7 @@ function FurnishForm({ runner, onDone }: { runner: RunnerView; onDone: () => voi
         >
             <DialogTitle help="type three letters to find home gear in the compendium: its price fills in. anything else can be typed. pick an account to pay for it, or leave it as paid already.">Furnish {runner.handle}'s bedroom</DialogTitle>
             <div>
-                <Label htmlFor="furnish-name">What</Label>
+                <Label htmlFor="furnish-name" source={{ to: '/compendium/gear?cat=Home', what: 'furnishings' }}>What</Label>
                 <Combobox
                     id="furnish-name"
                     value={name}

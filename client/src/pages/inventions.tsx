@@ -317,7 +317,7 @@ function RefsField({ refs, onChange, error }: { refs: InventionRef[]; onChange: 
     const set = (at: number, patch: Partial<InventionRef>) => onChange(refs.map((r, i) => (i === at ? { ...r, ...patch } : r)));
     return (
         <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="ref-0" help="items of about the same power or price, and why. the admins price it against these.">
+            <Label htmlFor="ref-0" source={{ to: '/compendium', what: 'items' }} help="items of about the same power or price, and why. the admins price it against these.">
                 Compared with
             </Label>
             {refs.map((r, at) => (
