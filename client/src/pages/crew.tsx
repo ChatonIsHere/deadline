@@ -14,7 +14,7 @@ import { Card, CardTitle, headingClass, overlineClass } from '@/components/ui/ca
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { TagInput } from '@/components/ui/tag-input';
-import { api, useAction, useCrew, useCrewHq, useCrewPlans, useFixers, useRunners, useUser } from '@/lib/api';
+import { api, useAction, useCrew, useCrewAchievements, useCrewHq, useCrewPlans, useFixers, useRunners, useUser } from '@/lib/api';
 import { useFiles } from '@/lib/files';
 import { cn } from '@/lib/utils';
 import { Inventory } from '@/components/inventory';
@@ -30,6 +30,7 @@ import { HqCard } from '@/components/crew-hq/hq-ip';
 import { GigList } from '@/pages/runner';
 import { useDraft } from '@/lib/unsaved';
 import { RoleBonuses } from '@/components/crew-hq/role-bonuses';
+import { AchievementRow, CrewAchievements } from '@/components/crew-achievements';
 
 /**
  * A crew's page: its members, then membership, the HQ and banking, as tabs. Everyone sees the
@@ -46,6 +47,7 @@ export function Crew() {
     const inside = !!crew && canSeeInventory(me, crew);
     const { data: hq } = useCrewHq(crew?.id ?? '', inside);
     const { data: plans } = useCrewPlans(crew?.id ?? '', inside);
+    const { data: achievements } = useCrewAchievements(crew?.id);
 
     if (isError) return <Say>no such crew.</Say>;
     if (!crew) return <Loading>pulling records...</Loading>;
@@ -65,7 +67,7 @@ export function Crew() {
     if (tabParam === 'hq' || tabParam === 'living') return <Navigate to={hqUrl(crew)} replace />;
     const known = HQ_TABS.includes(tabParam ?? '') || extraTabs.some((t) => t.path === tabParam);
     // Members, unless the address names a tab; an Improvement's tab only once the HQ shows the crew has it
-    const tab = !tabParam ? 'members' : tabParam === 'headquarters' ? 'overview' : tabParam === 'bank' || tabParam === 'membership' || !hq || known ? tabParam : 'members';
+    const tab = !tabParam ? 'members' : tabParam === 'headquarters' ? 'overview' : tabParam === 'bank' || tabParam === 'membership' || tabParam === 'achievements' || !hq || known ? tabParam : 'members';
     const url = `/api/crews/${crew.id}`;
     // Beside the record sheet for the crew, stacked; in the side column for everyone else
     const ipCard = (
@@ -81,6 +83,7 @@ export function Crew() {
             items={[
                 { to: `/crews/${crew.slug}`, label: 'Members', extra: crew.members.length, active: tab === 'members' },
                 { to: at('membership'), label: 'Membership', active: tab === 'membership' },
+                { to: at('achievements'), label: 'Achievements', extra: achievements?.unlocked.length || undefined, waiting: achievements?.unlocked.filter((a) => !a.spent && a.runners.some((r) => r.ownerId === me.id)).map((a) => `open the box for ${a.name}`), active: tab === 'achievements' },
                 { to: at('overview'), label: 'HQ', active: tab === 'overview' },
                 { to: at('bank'), label: 'Banking', extra: hq ? <Eb amount={hq.fund.balance} className="font-normal" /> : undefined, waiting: hq && !hq.rentPaid && canManage ? [`rent due: ${eb(hq.rent.due)}`] : undefined, active: tab === 'bank' },
                 ...(hq
@@ -135,6 +138,8 @@ export function Crew() {
                 <Members crew={crew} side={!inside && ipCard} />
             ) : tab === 'membership' ? (
                 <Membership crew={crew} />
+            ) : tab === 'achievements' ? (
+                <CrewAchievements crew={crew} />
             ) : !hq ? (
                 <Loading>opening the door...</Loading>
             ) : tab === 'overview' ? (
@@ -207,6 +212,7 @@ function Members({ crew, side }: { crew: CrewView; side?: ReactNode }) {
                             <p className={overlineClass}>
                                 {crew.members.length} runner{crew.members.length === 1 ? '' : 's'} · {done} gig{done === 1 ? '' : 's'} done · <span className="text-primary">{crew.hqIp} HQ IP</span>
                             </p>
+                            <AchievementRow crew={crew} />
                             <ChatLink crewId={crew.id} label="Crew chat" />
                         </div>
                     </div>
@@ -409,7 +415,7 @@ export function OldCrewTab() {
 /** The HQ tabs that are always there for the crew, by their place in the address. */
 const HQ_TABS = ['projects', 'improvements', 'inventory', 'garage', 'net', 'files'];
 /** What each HQ page is, under the tabs */
-const HQ_LABELS: Record<string, string> = { overview: 'HEADQUARTERS', bank: 'BANKING', membership: 'MEMBERSHIP', projects: 'PROJECTS', improvements: 'IMPROVEMENTS', inventory: 'INVENTORY', garage: 'GARAGE', net: 'NET', files: 'FILES' };
+const HQ_LABELS: Record<string, string> = { overview: 'HEADQUARTERS', bank: 'BANKING', membership: 'MEMBERSHIP', achievements: 'ACHIEVEMENTS', projects: 'PROJECTS', improvements: 'IMPROVEMENTS', inventory: 'INVENTORY', garage: 'GARAGE', net: 'NET', files: 'FILES' };
 
 /** Invites by DM. Says so when the player's DMs are closed: they'll find it on their Me page. */
 function useInvite(url: string) {

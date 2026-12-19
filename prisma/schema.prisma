@@ -218,6 +218,7 @@ model Crew {
   planOrders     CrewPlanOrder[]
   chat           Chat?
   moneyRequests  MoneyRequest[]
+  achievements   CrewAchievement[]
   activities     DowntimeActivityCrew[]
 
   @@index([imageId])
@@ -413,6 +414,7 @@ model Runner {
   tenancy         RunnerRoom?         @relation("RoomTenant")
   letOffers       RunnerRoom[]        @relation("RoomLetOffers")
   furnishings     Furnishing[]
+  achievements    CrewAchievementRunner[]
 
   loansBorrowed Loan[]         @relation("LoanBorrower")
   loansLent     Loan[]         @relation("LoanLender")
@@ -1106,6 +1108,51 @@ model Furnishing {
 
   @@index([runnerId])
   @@map("furnishings")
+}
+
+/// An Achievement the crew earned (src/shared/achievements.ts): once each, credited to the runners who did it.
+/// The board spots some itself (auto); admins give any. Each one opens one Mystery Box, or goes on a reroll.
+model CrewAchievement {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  crewId     String    @map("crew_id") @db.Uuid
+  /// ACHIEVEMENTS' key
+  key        String
+  note       String    @default("")
+  /// Spotted by the board, not given by an admin
+  auto       Boolean   @default(false)
+  byUserId   String?   @map("by_user_id")
+  byName     String?   @map("by_name")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// box: a Mystery Box opened; reroll: spent on a reroll. None: still to use
+  spent      String?
+  /// Which credited runner used it, and their alias then
+  spentById  String?   @map("spent_by_id") @db.Uuid
+  spentBy    String?   @map("spent_by")
+  /// The box's two rolls: 1d10 for the box, 1d6 for what's in it
+  boxRoll    Int?      @map("box_roll")
+  itemRoll   Int?      @map("item_roll")
+  /// Quinn rolled them
+  quinn      Boolean   @default(false)
+  spentAt    DateTime? @map("spent_at") @db.Timestamptz(3)
+
+  crew    Crew                    @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  runners CrewAchievementRunner[]
+
+  @@unique([crewId, key])
+  @@map("crew_achievements")
+}
+
+/// A runner an Achievement is credited to
+model CrewAchievementRunner {
+  achievementId String @map("achievement_id") @db.Uuid
+  runnerId      String @map("runner_id") @db.Uuid
+
+  achievement CrewAchievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  runner      Runner          @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+
+  @@id([achievementId, runnerId])
+  @@index([runnerId])
+  @@map("crew_achievement_runners")
 }
 
 model CrewRentPayment {

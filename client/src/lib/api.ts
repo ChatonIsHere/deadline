@@ -1,6 +1,7 @@
 import { keepPreviousData, type QueryClient, type QueryKey, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NetListed, NetSummary, NetView } from '@shared/net';
 import type { PlansView } from '@shared/plans';
+import type { CrewAchievementsView } from '@shared/achievements';
 import type { DiceAccount, DiceStatus } from '@shared/dice';
 import type { GifResults, DowntimeMonthView, HumanityView, BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, RunnerLoansView, WillView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView, AddonsView, SharingView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
@@ -158,6 +159,8 @@ export const useCrewHq = (crewId: string, enabled = true) => useQuery({ queryKey
 export const useCrewPlans = (crewId: string, enabled = true) => useQuery({ queryKey: ['crews', crewId, 'projects'], queryFn: () => api<PlansView>(`/api/crews/${crewId}/projects`), retry: false, enabled });
 /** A crew's NET Architectures. Only its players (and admins) can see them. */
 export const useCrewNets = (crewId: string, enabled = true) => useQuery({ queryKey: ['crews', crewId, 'net'], queryFn: () => api<NetListed[]>(`/api/crews/${crewId}/net`), retry: false, enabled });
+/** A crew's Achievements: anyone signed in sees them (the row on its page). */
+export const useCrewAchievements = (crewId: string | undefined) => useQuery({ queryKey: ['crews', crewId, 'achievements'], queryFn: () => api<CrewAchievementsView>(`/api/crews/${crewId}/achievements`), enabled: !!crewId });
 export const netKey = (crewId: string, netId: string) => ['crews', crewId, 'net', netId];
 /** A player's own NET Architectures, and ones shared with a view-only link. */
 export const useMyNets = () => useQuery({ queryKey: ['net-designs'], queryFn: () => api<NetSummary[]>('/api/net') });

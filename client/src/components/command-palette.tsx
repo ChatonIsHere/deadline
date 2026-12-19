@@ -38,6 +38,7 @@ const RUNNER_TABS = [
 /** A crew's pages for its players, and what else finds them */
 const CREW_TABS = [
     { tab: 'membership', label: 'Membership', words: 'members ranks invite leave' },
+    { tab: 'achievements', label: 'Achievements', words: 'mystery box reroll unlocked trophies' },
     { tab: 'headquarters', label: 'Headquarters', words: 'hq rent living rooms' },
     { tab: 'bank', label: 'Banking', words: 'bank accounts money eb eddies rent shares' },
     { tab: 'projects', label: 'Projects', words: 'vote proposals plans costs' },

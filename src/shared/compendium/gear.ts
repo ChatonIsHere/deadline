@@ -1,3 +1,4 @@
+import { MYSTERY_BOXES as MYSTERY_BOX_TABLE } from '../achievements';
 import { type Gear, PRICE_CATEGORIES, type PriceCategory } from './types';
 
 // General gear: everything a character buys or finds that isn't a weapon, ammunition, attachment, armour,
@@ -1996,18 +1997,8 @@ const PETS: G[] = [
 // ---------------------------------------------------------------------------------------------------------------
 // Mystery boxes (Interface RED vol. 4 achievements): roll 1d10 for the box, 1d6 for what's inside
 
-const BOXES: [string, string[]][] = [
-    ['Bound in rope', ['Rope ×2 (60 m each)', 'Virtuality Goggles', 'Grapple Gun', 'Vial of Poison', 'Urban Flash Jewelry', 'Cybermatrix Gang Jazzler']],
-    ['Chipped paint', ['Teargas Grenade', 'GunMart Smart Special', 'Bicycle', 'Flare Gun and a Road Flare', 'Bulletproof Shield', 'Militech Crusher']],
-    ['Dripping wet', ['Smash ×5', 'Airhypo loaded with Black Lace', 'Bodyweight AutoInjector', 'Everest VentureWare AirWell 50', 'Poison Grenade', 'TR-4 Detonator Fluid']],
-    ['Freezing cold', ['Bohemian Mirrorshades', 'Street Viper Riding Suit', 'Two Sponsored Cybereyes', 'SkidRow Trench', 'Airhypo loaded with Prime Time', 'Laser Light Street Jacket']],
-    ['Gift wrapped', ['Binoculars', 'Light Armorjack body armour', 'Excellent Quality Medium Pistol', 'Video Camera', 'NeuTongue', 'Reflex Co-Processor']],
-    ['Lime green X', ['Boxed copy of Elflines Online', 'Two Disposable Cell Phones', 'Modular Finger Cyberhand', 'Leisurewear Jewelry', 'Agent', 'Smart Glasses']],
-    ['Melted', ['Scavenged Armor body armour', 'Incendiary Grenade', 'Neo-Soviet Cyberarm', 'Stolbovoy ST-5 Assault Rifle', 'Everest VentureWare SurvivalMaster', 'Flamethrower']],
-    ['Lipstick kiss', ['Light Melee Weapon', 'Mr. Studd Sexual Implant', 'Shuriken Tornado Grenade', 'Asia Pop Footwear', 'Two Businesswear Tops', 'White Hornet Tanto']],
-    ['Reeking of oil', ['GunMart Bubba Buster', 'Overlord Handcannon', 'Nomad Leathers Footwear', 'Poor Quality Sniper Rifle', 'Sniping Scope', 'Smartgun Link']],
-    ['Signs of repair', ['Utility Tomahawk', 'Holo Projector Palm', 'Techtool', 'Audio Recorder', 'Armor Piercing Grenade', 'Techscanner cyberware']],
-];
+/** The boxes and what's in them: the list the crew Achievements open (shared/achievements.ts) */
+const BOXES = MYSTERY_BOX_TABLE;
 const MYSTERY_BOXES: G[] = BOXES.map(([box, items], i) => ({
     id: `mystery-box-${slug(box)}`,
     name: `Mystery Box: ${box}`,
