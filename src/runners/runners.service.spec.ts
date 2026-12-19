@@ -15,6 +15,7 @@ import { CORE_ROLES, type Me, type RunnerInput, runnerInput } from '../shared/sc
 import { toSlug } from '../shared/slug';
 import { DowntimeService } from './downtime.service';
 import { RunnersService } from './runners.service';
+import { SharingService } from './sharing.service';
 
 const person = (id: string, roles: Partial<Me> = {}): Me => ({ id, name: id, avatar: null, isOwner: false, isAdmin: false, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false, ...roles });
 const admin = person('admin', { isAdmin: true, isEdgerunner: false });
@@ -65,7 +66,8 @@ describe('RunnersService', () => {
         const notify = new NotifyService(prefs, members, prisma);
         gigs = new GigsService(prisma, members, posts, settings, library, prefs, notify);
         bank = new BankService(prisma, { toUsers: () => {} } as never, notify);
-        runners = new RunnersService(prisma, members, settings, library, gigs, new CrewsService(prisma, members, gigs, notify, library), new DowntimeService(prisma, notify, { get: () => '' } as never, {} as never, bank));
+        const downtime = new DowntimeService(prisma, notify, { get: () => '' } as never, {} as never, bank);
+        runners = new RunnersService(prisma, members, settings, library, gigs, new CrewsService(prisma, members, gigs, notify, library), downtime, new SharingService(prisma, downtime));
     });
 
     after(() => prisma.$disconnect());

@@ -9,6 +9,10 @@ import { HqService } from '../crews/hq.service';
 import { DowntimeService } from './downtime.service';
 import { ImprovementService } from './ip.service';
 import { RunnersService } from './runners.service';
+import { SharingService } from './sharing.service';
+import { FurnishingsService } from './furnishings.service';
+import { furnishingInput, type FurnishingInput } from '../shared/furnishings';
+import { roomAnswerInput, type RoomAnswerInput, roomOfferInput, type RoomOfferInput, roomShareInput, type RoomShareInput } from '../shared/schemas';
 
 @Controller('api')
 @UseGuards(AuthGuard)
@@ -19,7 +23,58 @@ export class RunnersController {
         private readonly downtime: DowntimeService,
         private readonly hq: HqService,
         private readonly ip: ImprovementService,
+        private readonly sharing: SharingService,
+        private readonly furnishings: FurnishingsService,
     ) {}
+
+    /** A runner's bedroom and what's in it */
+    @Get('runners/:id/bedroom')
+    bedroom(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
+        return this.furnishings.view(user, id);
+    }
+
+    @Post('runners/:id/bedroom')
+    furnish(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(furnishingInput)) body: FurnishingInput) {
+        return this.furnishings.add(user, id, body);
+    }
+
+    @Delete('runners/:id/bedroom/:furnishingId')
+    unfurnish(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('furnishingId', ParseUUIDPipe) furnishingId: string) {
+        return this.furnishings.remove(user, id, furnishingId);
+    }
+
+    /** The bedrooms a runner lets in their place, and the one they live in or are offered at someone else's. */
+    @Get('runners/:id/sharing')
+    sharingView(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
+        return this.sharing.view(user, id);
+    }
+
+    @Post('runners/:id/rooms')
+    offerRoom(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(roomOfferInput)) body: RoomOfferInput) {
+        return this.sharing.offer(user, id, body);
+    }
+
+    @Put('runners/:id/rooms/:roomId')
+    changeRoom(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('roomId', ParseUUIDPipe) roomId: string, @Body(new ZodPipe(roomShareInput)) body: RoomShareInput) {
+        return this.sharing.change(user, id, roomId, body);
+    }
+
+    @Delete('runners/:id/rooms/:roomId')
+    removeRoom(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('roomId', ParseUUIDPipe) roomId: string) {
+        return this.sharing.remove(user, id, roomId);
+    }
+
+    /** Moving in, taking a new share, or staying after the host moved */
+    @Post('rooms/:roomId/accept')
+    acceptRoom(@CurrentUser() user: Me, @Param('roomId', ParseUUIDPipe) roomId: string, @Body(new ZodPipe(roomAnswerInput)) body: RoomAnswerInput) {
+        return this.sharing.accept(user, roomId, body.runnerId);
+    }
+
+    /** Declining an offer, or moving out */
+    @Post('rooms/:roomId/leave')
+    leaveRoom(@CurrentUser() user: Me, @Param('roomId', ParseUUIDPipe) roomId: string, @Body(new ZodPipe(roomAnswerInput)) body: RoomAnswerInput) {
+        return this.sharing.leave(user, roomId, body.runnerId);
+    }
 
     @Get('runners')
     list() {

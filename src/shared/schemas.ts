@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { CutNow } from './admin-cut';
-import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, ROOM_LIVING, type Discount, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
+import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, ROOM_LIVING, SHARED_LIVING, type Discount, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
 import { HQ_PLACES, type ImprovementKey } from './hq';
 import type { ChatEmoji, ChatSticker } from './chat-text';
 import { MAX_CYBERWARE, MAX_HUMANITY, MAX_HUMANITY_LOSS } from './humanity';
@@ -186,12 +186,13 @@ const customLiving = z.object({
     rent: z.number().int().min(0).max(CUSTOM_LIMITS.rent),
     humanity: z.number().int().min(CUSTOM_LIMITS.minHumanity).max(CUSTOM_LIMITS.maxHumanity),
     parking: z.number().int().min(0).max(CUSTOM_LIMITS.parking).default(0),
+    bedrooms: z.number().int().min(1).max(CUSTOM_LIMITS.bedrooms).optional(),
 });
 
 /** Where and how they live, which sets their downtime. See shared/downtime.ts. */
 const livingFields = {
-    /** ROOM_LIVING only keeps the HQ room they're in: moving into one is accepting its offer */
-    living: z.enum([...LIVING.map((l) => l.key), CUSTOM_LIVING, CREW_LIVING, ROOM_LIVING]).nullable().default(null),
+    /** ROOM_LIVING only keeps the HQ room they're in, SHARED_LIVING the bedroom at someone's place: moving into either is accepting its offer */
+    living: z.enum([...LIVING.map((l) => l.key), CUSTOM_LIVING, CREW_LIVING, ROOM_LIVING, SHARED_LIVING]).nullable().default(null),
     lifestyle: z.enum(LIFESTYLES.map((l) => l.key)).nullable().default(null),
     customLiving: customLiving.nullable().default(null),
     /** With living "crew": the crew accommodation they're claiming. */
@@ -1995,6 +1996,65 @@ export interface RoomOffer {
     due: number;
     /** They live there */
     resident: boolean;
+}
+
+/** A share of a runner's rent, for a bedroom they let: as a crew rent share (RENT_SHARE_MODES) */
+const roomShare = {
+    mode: z.enum(RENT_SHARE_MODES),
+    value: z.number().int().min(0).max(1_000_000).nullable().default(null),
+};
+
+/** A host offering a bedroom in their place to another runner, for a share of the rent */
+export const roomOfferInput = z
+    .object({ runnerId: id, name: z.string().trim().max(MAX_ROOM_NAME).default(''), ...roomShare })
+    .refine((s) => s.mode === 'rest' || s.value !== null, { path: ['value'], message: 'Give the share an amount' })
+    .refine((s) => s.mode !== 'percent' || (s.value ?? 0) <= 100, { path: ['value'], message: 'A percent goes up to 100' });
+export type RoomOfferInput = z.input<typeof roomOfferInput>;
+
+/** A host changing a bedroom's share (its tenant takes it or moves out) or its name */
+export const roomShareInput = z
+    .object({ name: z.string().trim().min(1, 'Name the room').max(MAX_ROOM_NAME), ...roomShare })
+    .refine((s) => s.mode === 'rest' || s.value !== null, { path: ['value'], message: 'Give the share an amount' })
+    .refine((s) => s.mode !== 'percent' || (s.value ?? 0) <= 100, { path: ['value'], message: 'A percent goes up to 100' });
+export type RoomShareInput = z.input<typeof roomShareInput>;
+
+/** A bedroom a runner lets in their place (shared/sharing.ts), as the host or its tenant sees it */
+export interface LetRoomView {
+    id: string;
+    name: string;
+    host: RunnerCard;
+    /** Who lives there */
+    tenant: RunnerCard | null;
+    /** Offered to them, not moved in yet */
+    offeredTo: RunnerCard | null;
+    mode: RentShareMode;
+    value: number | null;
+    /** Its part of the rent a month, before anyone's discount */
+    part: number;
+    /** A new share the host asked for, waiting on the tenant: what it would be, and its part then */
+    ask: { mode: RentShareMode; value: number | null; part: number } | null;
+    /** The host moved since the tenant last said they'd stay: they come along, or move out */
+    moved: boolean;
+    /** The host's place, which the room gives */
+    place: { label: string; dtMonth: number; dtGig: number; humanity: number; rent: number };
+}
+
+/** A runner's shared living: the bedrooms they let in their place, and the ones they're in or offered. Their player and admins. */
+export interface SharingView {
+    /** Their own place, when it has bedrooms to let */
+    home: {
+        label: string;
+        bedrooms: number;
+        /** Its whole rent a month, before discounts */
+        rent: number;
+        /** What the tenants' shares leave them to pay, before their discount */
+        part: number;
+        rooms: LetRoomView[];
+    } | null;
+    /** The bedroom they live in at someone else's place */
+    room: LetRoomView | null;
+    /** Bedrooms offered to them */
+    offers: LetRoomView[];
 }
 
 /** A crew asking one of your runners to join. */

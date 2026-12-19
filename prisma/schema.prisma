@@ -407,6 +407,12 @@ model Runner {
   paySplits       PaySplit[]
   rentShares      CrewRentShare[]
   rentShareEntries CrewFundEntry[]    @relation("RentShareEntries")
+  /// Bedrooms they let in their place to other runners (src/shared/sharing.ts)
+  roomsLet        RunnerRoom[]        @relation("RoomsLet")
+  /// The bedroom they live in at someone else's place (living is "shared")
+  tenancy         RunnerRoom?         @relation("RoomTenant")
+  letOffers       RunnerRoom[]        @relation("RoomLetOffers")
+  furnishings     Furnishing[]
 
   loansBorrowed Loan[]         @relation("LoanBorrower")
   loansLent     Loan[]         @relation("LoanLender")
@@ -624,6 +630,8 @@ model InventoryContainer {
   vehicle Vehicle?        @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
   items   InventoryItem[]
   log     InventoryLog[]
+  /// The furnishing it is (a Hidden Compartment, a Fire Safe), which takes it away with it
+  furnishing Furnishing?
 
   @@index([crewId])
   @@index([runnerId])
@@ -1044,6 +1052,60 @@ model CrewRentShare {
   @@index([runnerId])
   @@index([offeredToId])
   @@map("crew_rent_shares")
+}
+
+/// A bedroom a runner lets in the place they live to another runner, for a share of its rent (src/shared/sharing.ts).
+/// It's there while it's offered or someone lives in it. The tenant's living is "shared": the host's place, with
+/// their share as their rent, paid at their own month start like any rent. The host pays what the shares leave.
+model RunnerRoom {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  hostId      String   @map("host_id") @db.Uuid
+  /// "Bedroom 2"
+  name        String
+  /// Who lives there. None: it's offered and nobody's moved in yet
+  tenantId    String?  @unique @map("tenant_id") @db.Uuid
+  /// Who it's offered to, until they move in
+  offeredToId String?  @map("offered_to_id") @db.Uuid
+  /// percent | fixed | rest, as a crew rent share; the host's is always the rest
+  mode        String
+  value       Int?
+  /// A new share the host asked for: the tenant takes it or moves out. Until then the old one stands
+  askMode     String?  @map("ask_mode")
+  askValue    Int?     @map("ask_value")
+  /// The host moved since the tenant last said they'd stay: they've come along, and can move out instead
+  moved       Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  host      Runner  @relation("RoomsLet", fields: [hostId], references: [id], onDelete: Cascade)
+  tenant    Runner? @relation("RoomTenant", fields: [tenantId], references: [id], onDelete: SetNull)
+  offeredTo Runner? @relation("RoomLetOffers", fields: [offeredToId], references: [id], onDelete: Cascade)
+
+  @@index([hostId])
+  @@index([offeredToId])
+  @@map("runner_rooms")
+}
+
+/// Something a runner furnished their bedroom with (src/shared/furnishings.ts): from the compendium's home gear
+/// or their own. It's theirs, and goes where they go. A few make an inventory container (Hidden Compartment).
+model Furnishing {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId    String   @map("runner_id") @db.Uuid
+  /// Its compendium entry, "gear/soundproofing". None: their own
+  entry       String?
+  name        String
+  /// What it cost, paid from their bank or already
+  cost        Int      @default(0)
+  note        String   @default("")
+  /// The inventory container it makes, while it's there
+  containerId String?  @unique @map("container_id") @db.Uuid
+  byUserId    String?  @map("by_user_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  runner    Runner              @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  container InventoryContainer? @relation(fields: [containerId], references: [id], onDelete: SetNull)
+
+  @@index([runnerId])
+  @@map("furnishings")
 }
 
 model CrewRentPayment {

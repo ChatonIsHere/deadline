@@ -125,7 +125,7 @@ export class DowntimeService {
     async startFirstMonth(r: Runner) {
         if (!r.ownerId || !r.downtimeGrantedFor || r.living === FREE_START) return;
         const month = r.downtimeGrantedFor;
-        const choice = choiceOf(r, perksFor(await perksOf(this.prisma, [r]), r.id).crewHome);
+        const choice = choiceOf(r, perksFor(await perksOf(this.prisma, [r]), r.id));
         const { rent } = totals(choice, (await this.discountsOf(this.prisma, [r])).get(r.id) ?? NO_DISCOUNT);
         if (!rent) return;
         const bill = await this.prisma.$transaction(async (tx) => {
@@ -217,7 +217,7 @@ export class DowntimeService {
             if (!count) return null;
             // Found resources as they are now, not when the run started: set or cleared since, it counts
             const [{ found_lifestyle: found } = { found_lifestyle: null }] = await tx.$queryRaw<{ found_lifestyle: string | null }[]>`SELECT found_lifestyle FROM runners WHERE id = ${r.id}::uuid FOR UPDATE`;
-            const choice = choiceOf(r, perks.crewHome, found);
+            const choice = choiceOf(r, perks, found);
             if (r.status !== 'active' || !hasLiving(choice)) return null;
             const t = totals(choice, discount);
             const { dtMonth, humanity } = t;
@@ -310,7 +310,7 @@ export class DowntimeService {
             await tx.runner.update({ where: { id: r.id }, data: { lastGigMonth: month } });
             // A month on found resources earns gig DT at that lifestyle
             const found = (await tx.downtimeEntry.findFirst({ where: { runnerId: r.id, month, kind: 'monthly' }, select: { found: true } }))?.found ?? null;
-            const { dtGig } = totals(choiceOf(r, perksFor(perks, r.id).crewHome, found));
+            const { dtGig } = totals(choiceOf(r, perksFor(perks, r.id), found));
             if (!dtGig) continue;
             await tx.downtimeEntry.create({ data: { runnerId: r.id, month, amount: dtGig, kind: 'gig', note: gigName } });
             earned.set(r.id, dtGig);
@@ -348,7 +348,7 @@ export class DowntimeService {
             zonesOf(this.prisma, [r.ownerId]).then((zones) => cutFor(this.prisma, r.id, month, zones.get(r.ownerId!)!, now)),
         ]);
         const monthly = entries.find((e) => e.kind === 'monthly');
-        const choice = choiceOf(r, perks.crewHome);
+        const choice = choiceOf(r, perks);
         const discount = discounts.get(r.id) ?? NO_DISCOUNT;
         return {
             month,
@@ -538,7 +538,7 @@ export class DowntimeService {
             this.prisma.humanityEntry.count({ where: { runnerId: r.id, month, kind: 'monthly' } }),
             this.prisma.humanityEntry.count({ where: { runnerId: r.id, month, kind: 'environment' } }),
         ]);
-        const choice = choiceOf(r, perks.crewHome);
+        const choice = choiceOf(r, perks);
         const dice = monthly?.restoreDice ?? null;
         return {
             current: r.humanity,

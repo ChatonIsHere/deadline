@@ -20,6 +20,7 @@ import { checkCount } from '../limits';
 import { DEFAULT_FIXER_CUT, FIXER_ROLE, type FixerSummary, type GigLink, type HandleCheck, type HandleToSet, type LivingInput, type Me, type Rating, type RetireInput, type RunnerCard, type Review, type RunnerInput, type RunnerSummary, type RunnerView } from '../shared/schemas';
 import { gigRef, HANDLE, HANDLE_RULES, isFreeSlugWord, isUuid, RESERVED_SLUGS, toSlug } from '../shared/slug';
 import { DowntimeService } from './downtime.service';
+import { SharingService } from './sharing.service';
 
 const UNFINISHED = ['pending', 'open', 'closed'] as const;
 const LIVE = ['open', 'closed'] as const;
@@ -35,6 +36,7 @@ export class RunnersService {
         private readonly gigs: GigsService,
         private readonly crews: CrewsService,
         private readonly downtime: DowntimeService,
+        private readonly sharing: SharingService,
         @Optional() private readonly will?: WillService,
     ) {}
 
@@ -248,9 +250,11 @@ export class RunnersService {
         // A new alias keeps the link: that's the handle
         const aliasKey = await this.aliasKey(input.handle, id);
         const alias = await this.alias(fields.fixerAlias, aliasKey, id);
+        await this.sharing.checkMove(r, { living: input.living, customLiving: input.living === CUSTOM_LIVING ? input.customLiving : null });
         const { starts, ...living } = await this.livingFields(input, ownerId, r);
         const hadArt = await this.photoIds(id);
         const updated = await this.prisma.runner.update({ where: { id }, data: { ...fields, roleOrder: orderedRoles(input), roleRanks: ranksOf(input), ...alias, ...living, ownerId, aliasKey, photos: { deleteMany: {}, create: photoRows(artIds) } } });
+        await this.sharing.moved(user, r, updated);
         if (starts) await this.downtime.startFirstMonth(updated);
         await this.linkPastGigs(updated);
         // A fixer character's gigs follow it to its new player
@@ -274,8 +278,10 @@ export class RunnersService {
         const r = await this.row(id);
         if (!this.canManage(user, r)) throw new ForbiddenException();
         if (!r.ownerId) throw new BadRequestException('NPC fixers have no downtime.');
+        await this.sharing.checkMove(r, { living: input.living, customLiving: input.living === CUSTOM_LIVING ? input.customLiving : null });
         const { starts, ...living } = await this.livingFields(input, r.ownerId, r);
         const updated = await this.prisma.runner.update({ where: { id }, data: { living: input.living, lifestyle: input.lifestyle, ...living } });
+        await this.sharing.moved(user, r, updated);
         // Living somewhere else now: their HQ room is empty again (what they put into its share stays the crew's)
         if (r.crewRoomId && !living.crewRoomId) await this.leaveRoom(r.crewRoomId, id);
         if (starts) await this.downtime.startFirstMonth(updated);
@@ -402,6 +408,8 @@ export class RunnersService {
             if (r.crewHomeId || r.crewRoomId) await this.prisma.runner.update({ where: { id }, data: { crewHomeId: null, crewRoomId: null, living: null } });
             if (r.crewRoomId) await this.leaveRoom(r.crewRoomId, id);
             await this.prisma.crewRentShare.updateMany({ where: { offeredToId: id }, data: { offeredToId: null } });
+            // Out of any place they share, either way
+            await this.sharing.gone(user, r);
         }
         this.gigs.refresh(await this.liveGigs(id));
         return this.get(user, id);
@@ -414,6 +422,7 @@ export class RunnersService {
         const crewIds = await this.crews.crewsOf(id);
         const hadArt = await this.photoIds(id);
         const filed = await this.prisma.storedFile.findMany({ where: { runnerId: id, imageId: { not: null } }, select: { imageId: true } });
+        await this.sharing.gone(user, r);
         await this.prisma.runner.delete({ where: { id } });
         await this.crews.keepFounders(crewIds);
         await this.library.refreshUsage([r.imageId, ...hadArt, ...filed.map((f) => f.imageId)]);

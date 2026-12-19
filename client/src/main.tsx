@@ -82,6 +82,7 @@ const router = createBrowserRouter(
                 <Route path="runners/:id/bank" lazy={page('runner-bank', 'RunnerBankPage')} />
                 <Route path="runners/:id/inventory" lazy={page('runner-inventory', 'RunnerInventoryPage')} />
                 <Route path="runners/:id/neuroport" lazy={page('runner-neuroport', 'RunnerNeuroportPage')} />
+                <Route path="runners/:id/bedroom" lazy={page('runner-bedroom', 'RunnerBedroomPage')} />
                 <Route path="runners/:id/garage" lazy={page('runner-garage', 'RunnerGaragePage')} />
                 <Route path="runners/:id/files" lazy={page('runner-files', 'RunnerFilesPage')} />
                 <Route path="runners/:id/inventions" lazy={page('inventions', 'RunnerInventionsPage')} />

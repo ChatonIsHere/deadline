@@ -8,7 +8,8 @@ import { ImprovementCard } from '@/components/improvement';
 import { LivingSettings } from '@/components/living-settings';
 import { RunnerHqCard } from '@/components/runner-hq';
 import { RunnerPage } from '@/components/runner-tabs';
-import { useRunner } from '@/lib/api';
+import { RoomsCard } from '@/components/shared-rooms';
+import { useRunner, useSharing } from '@/lib/api';
 
 /**
  * A runner's downtime, Humanity and Improvement Points, where they live and what their crews'
@@ -17,6 +18,7 @@ import { useRunner } from '@/lib/api';
 export function RunnerDowntimePage() {
     const { id } = useParams();
     const { data: runner, isError } = useRunner(id);
+    const sharing = useSharing(runner?.id, !!runner?.downtime).data;
 
     if (isError) return <Say>no such runner.</Say>;
     if (!runner) return <Loading>pulling records...</Loading>;
@@ -33,6 +35,7 @@ export function RunnerDowntimePage() {
                 <AfterGigCard key="after-gig" runner={runner} />
                 {runner.crews.length > 0 && <RunnerHqCard key="hq" runnerId={runner.id} />}
                 <LivingSettings key="living" runner={runner} />
+                {sharing?.home && <RoomsCard key="rooms" runner={runner} sharing={sharing} />}
             </BalancedColumns>
         </RunnerPage>
     );

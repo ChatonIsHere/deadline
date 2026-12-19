@@ -77,6 +77,8 @@ import { ImprovementService } from './runners/ip.service';
 import { RunnersController } from './runners/runners.controller';
 import { DowntimeService } from './runners/downtime.service';
 import { RunnersService } from './runners/runners.service';
+import { SharingService } from './runners/sharing.service';
+import { FurnishingsService } from './runners/furnishings.service';
 import { DebriefService } from './gigs/debrief.service';
 import { LinkPreviewService } from './link-preview/link-preview.service';
 import { PushController } from './push/push.controller';
@@ -131,6 +133,8 @@ import { RewardsService } from './rewards/rewards.service';
         AdminCutService,
         ImprovementService,
         RunnersService,
+        SharingService,
+        FurnishingsService,
         CrewsService,
         InventoryService,
         HqService,

@@ -280,6 +280,9 @@ const RULES: Record<string, Rule> = {
     // Keyed by its account, not the crew: refreshes crews as a whole (founders set them rarely)
     // Rooms offered and lived in show on the runner's Living card too
     CrewRentShare: { topics: ['crews', 'runners'] },
+    // Host, tenant and whoever it's offered to: only runner pages show it
+    RunnerRoom: { topics: ['runners'] },
+    Furnishing: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
     CrewIncomeSplit: { topics: ['crews'], pin: crewOnly },
     // A founder's own: their bank tab (the pin's own call tells them)
     CrewAccountPin: { topics: ['crews'] },

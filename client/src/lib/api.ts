@@ -2,7 +2,7 @@ import { keepPreviousData, type QueryClient, type QueryKey, useInfiniteQuery, us
 import type { NetListed, NetSummary, NetView } from '@shared/net';
 import type { PlansView } from '@shared/plans';
 import type { DiceAccount, DiceStatus } from '@shared/dice';
-import type { GifResults, DowntimeMonthView, HumanityView, BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, RunnerLoansView, WillView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView, AddonsView } from '@shared/schemas';
+import type { GifResults, DowntimeMonthView, HumanityView, BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, RunnerLoansView, WillView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView, AddonsView, SharingView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
 import { toast } from 'sonner';
 import { LIVE_TOPICS } from '@shared/schemas';
@@ -167,6 +167,9 @@ export const useSharedNet = (token: string | undefined) =>
     useQuery({ queryKey: ['net-designs', 'shared', token], queryFn: () => api<NetView>(`/api/net/shared/${token}`), retry: false, enabled: !!token });
 export const useNet = (crewId: string | undefined, netId: string | undefined) =>
     useQuery({ queryKey: netKey(crewId ?? '', netId ?? ''), queryFn: () => api<NetView>(`/api/crews/${crewId}/net/${netId}`), retry: false, enabled: !!crewId && !!netId });
+/** The bedrooms a runner lets in their place, and the one they live in or are offered at someone else's. Their player and admins. */
+export const useSharing = (runnerId: string | undefined, enabled = true) =>
+    useQuery({ queryKey: ['runners', runnerId, 'sharing'], queryFn: () => api<SharingView>(`/api/runners/${runnerId}/sharing`), retry: false, enabled: enabled && !!runnerId });
 /** What a runner gets from their crews' HQs, and accommodation they could claim. Their player and admins. */
 export const useRunnerHq = (runnerId: string | undefined, enabled = true) =>
     useQuery({ queryKey: ['runners', runnerId, 'hq'], queryFn: () => api<RunnerHqPerks>(`/api/runners/${runnerId}/hq`), retry: false, enabled: enabled && !!runnerId });

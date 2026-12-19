@@ -335,7 +335,7 @@ function RunnerTab({ runner, gig }: { runner: RunnerCard; gig: GigView | undefin
     const ip = profile.ip?.current;
     const accounts = (bank?.accounts ?? []).filter((a) => !a.closed);
     const d = profile.downtime;
-    const home = d && livingFor(d.living, d.customLiving, d.crewHome);
+    const home = d && livingFor(d.living, d.customLiving, d.crewHome, d.shared);
     const lifestyle = d && LIFESTYLES.find((l) => l.key === d.lifestyle);
     return (
         <div className="space-y-3">

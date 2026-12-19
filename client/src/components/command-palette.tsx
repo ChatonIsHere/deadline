@@ -25,7 +25,8 @@ const words = (text: string) => ` ${text.toLowerCase().replace(/['’]s\b/g, '')
 
 /** A runner's own pages, and what else finds them */
 const RUNNER_TABS = [
-    { tab: 'downtime', label: 'Lifestyle', words: 'downtime living humanity dt' },
+    { tab: 'downtime', label: 'Lifestyle', words: 'downtime living humanity dt rooms rent share' },
+    { tab: 'bedroom', label: 'Bedroom', words: 'furnish furniture furnishings room home decor' },
     { tab: 'bank', label: 'Banking', words: 'bank accounts money eb eddies loans' },
     { tab: 'inventory', label: 'Inventory', words: 'stash gear items rooms containers' },
     { tab: 'garage', label: 'Garage', words: 'vehicles cars bikes parking' },

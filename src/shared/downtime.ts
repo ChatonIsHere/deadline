@@ -73,6 +73,25 @@ export const CREW_LIVING = 'crew';
  */
 export const ROOM_LIVING = 'room';
 
+/**
+ * The living option for a bedroom in another runner's place: the host's place's numbers, with
+ * their share of its rent as their rent. They move in by accepting the host's offer of the room
+ * (shared/sharing.ts).
+ */
+export const SHARED_LIVING = 'shared';
+
+/** A bedroom someone lives in at another runner's place, as the living tables read it. */
+export interface SharedChoice {
+    /** The host's alias */
+    host: string;
+    /** The room's name, "Bedroom 2" */
+    room: string;
+    /** The host's place: what it gives everyone living there */
+    place: { label: string; dtMonth: number; dtGig: number; humanity: number };
+    /** Their part of its rent a month, before any discount of their own */
+    part: number;
+}
+
 /** Claimed crew accommodation (or an HQ room they live in), as the living tables read it. */
 export interface CrewHomeChoice {
     /** The place on the table it is */
@@ -83,7 +102,7 @@ export interface CrewHomeChoice {
 }
 
 /** Custom living can't do better than the best place on the table, or worse on humanity than the worst. */
-export const CUSTOM_LIMITS = { dtMonth: 28, dtGig: 11, minHumanity: -1, maxHumanity: 7, rent: 1_000_000, parking: 50 };
+export const CUSTOM_LIMITS = { dtMonth: 28, dtGig: 11, minHumanity: -1, maxHumanity: 7, rent: 1_000_000, parking: 50, bedrooms: 10 };
 
 export interface CustomLiving {
     name: string;
@@ -93,6 +112,8 @@ export interface CustomLiving {
     humanity: number;
     /** Vehicles they can keep there */
     parking: number;
+    /** Bedrooms, for letting the others to other runners. Places saved before this was asked have 1 */
+    bedrooms?: number;
 }
 
 export interface LivingChoice {
@@ -103,10 +124,15 @@ export interface LivingChoice {
     crewHome?: CrewHomeChoice | null;
     /** Found resources: the lifestyle is one they came by, so it costs nothing */
     lifestyleFree?: boolean;
+    /** When living is "shared": the bedroom they live in at another runner's place. Gone (null) counts as nowhere. */
+    shared?: SharedChoice | null;
+    /** A host letting rooms in their place: their own part of its rent, what the tenants' shares leave */
+    rentPart?: number | null;
 }
 
 /** What a living choice gives, or null if none is set. */
-export function livingFor(living: string | null, custom: CustomLiving | null, crewHome?: CrewHomeChoice | null): Pick<Living, 'label' | 'dtMonth' | 'dtGig' | 'rent' | 'humanity'> | null {
+export function livingFor(living: string | null, custom: CustomLiving | null, crewHome?: CrewHomeChoice | null, shared?: SharedChoice | null): Pick<Living, 'label' | 'dtMonth' | 'dtGig' | 'rent' | 'humanity'> | null {
+    if (living === SHARED_LIVING) return shared ? { ...shared.place, label: sharedLabel(shared), rent: shared.part } : null;
     if (living === CUSTOM_LIVING) return custom && { label: custom.name, dtMonth: custom.dtMonth, dtGig: custom.dtGig, rent: custom.rent, humanity: custom.humanity };
     if (living === CREW_LIVING || living === ROOM_LIVING) {
         const place = crewHome && LIVING.find((l) => l.key === crewHome.living);
@@ -114,6 +140,20 @@ export function livingFor(living: string | null, custom: CustomLiving | null, cr
         return place ? { label, dtMonth: place.dtMonth, dtGig: place.dtGig, rent: 0, humanity: place.humanity } : null;
     }
     return LIVING.find((l) => l.key === living) ?? null;
+}
+
+/** "Vex's place, Bedroom 2: Middle class, 3 occupants" */
+export const sharedLabel = (s: Pick<SharedChoice, 'host' | 'room' | 'place'>) => `${s.host}'s place, ${s.room}: ${s.place.label}`;
+
+/**
+ * How many bedrooms a place has, for letting all but one to other runners: a place on the table
+ * has one for each occupant it's for, a custom place as many as it says. Anywhere else (nowhere,
+ * a vehicle, crew accommodation, someone else's room) has none to let: 0.
+ */
+export function bedroomsOf(living: string | null, custom: CustomLiving | null): number {
+    if (living === CUSTOM_LIVING) return custom ? (custom.bedrooms ?? 1) : 0;
+    const place = LIVING.find((l) => l.key === living);
+    return place && place.rent > 0 && place.occupants ? place.occupants : 0;
 }
 
 /**
@@ -143,10 +183,12 @@ export const lessPercent = (cost: number, percent: number) => cost - Math.floor(
  * What a character's living situation and lifestyle add up to, with any discount taken off.
  * Either one unset counts as nothing. `rent` and `lifestyle` are the two parts of `due`.
  */
-export function totals({ living, lifestyle, customLiving, crewHome, lifestyleFree }: LivingChoice, discount: Discount = NO_DISCOUNT) {
-    const home = livingFor(living, customLiving, crewHome);
+export function totals({ living, lifestyle, customLiving, crewHome, lifestyleFree, shared, rentPart }: LivingChoice, discount: Discount = NO_DISCOUNT) {
+    const home = livingFor(living, customLiving, crewHome, shared);
     const style = LIFESTYLES.find((l) => l.key === lifestyle);
-    const rent = lessPercent(home?.rent ?? 0, discount.rent);
+    // A host letting rooms pays their own part of the rent; the tenants pay theirs
+    const own = home && rentPart != null && living !== SHARED_LIVING ? Math.min(rentPart, home.rent) : (home?.rent ?? 0);
+    const rent = lessPercent(own, discount.rent);
     const lifestyleCost = lifestyleFree ? 0 : lessPercent(style?.cost ?? 0, discount.lifestyle);
     return {
         dtMonth: (home?.dtMonth ?? 0) + (style?.dtMonth ?? 0),
@@ -160,7 +202,7 @@ export function totals({ living, lifestyle, customLiving, crewHome, lifestyleFre
 export type Totals = ReturnType<typeof totals>;
 
 /** Whether a character has a living situation or lifestyle at all. */
-export const hasLiving = (c: LivingChoice) => !!livingFor(c.living, c.customLiving, c.crewHome) || LIFESTYLES.some((l) => l.key === c.lifestyle);
+export const hasLiving = (c: LivingChoice) => !!livingFor(c.living, c.customLiving, c.crewHome, c.shared) || LIFESTYLES.some((l) => l.key === c.lifestyle);
 
 /** What a character's lifestyle costs a month, before any crew Morale Boost. */
 export const lifestyleCost = (lifestyle: string | null) => LIFESTYLES.find((l) => l.key === lifestyle)?.cost ?? 0;

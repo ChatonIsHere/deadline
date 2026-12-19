@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { LivingCard } from '@/components/living-card';
 import { Eb, FieldError, Say } from '@/components/common';
 import { Button } from '@/components/ui/button';
-import { api, useAction, useRunnerHq } from '@/lib/api';
+import { SharingAsks } from '@/components/shared-rooms';
+import { api, useAction, useRunnerHq, useSharing } from '@/lib/api';
 import { useUnsavedChanges } from '@/lib/unsaved';
 import { firstIssue } from '@/lib/utils';
 
@@ -29,6 +30,7 @@ function LivingEditor({ runner, saved }: { runner: RunnerView; saved: LivingInpu
     const homes = hq?.homes ?? [];
     const rooms = hq?.rooms ?? [];
     const offered = rooms.filter((r) => !r.resident);
+    const sharing = useSharing(runner.id).data;
     const dirty = JSON.stringify(value) !== JSON.stringify(saved);
     useUnsavedChanges(dirty, 'the living changes');
     const save = useAction((input: LivingInput) => api(`/api/runners/${runner.id}/living`, 'PUT', input), 'living saved.');
@@ -41,7 +43,25 @@ function LivingEditor({ runner, saved }: { runner: RunnerView; saved: LivingInpu
     };
 
     return (
-        <LivingCard id="living" value={value} onChange={(patch) => setValue((v) => ({ ...v, ...(patch as Partial<LivingInput>) }))} homes={homes} rooms={rooms} offers={offered.length > 0 && <RoomOffers runner={runner} offers={offered} />} discount={d.discount} morale={d.morale} starting={d.starting}>
+        <LivingCard
+            id="living"
+            value={value}
+            onChange={(patch) => setValue((v) => ({ ...v, ...(patch as Partial<LivingInput>) }))}
+            homes={homes}
+            rooms={rooms}
+            shared={sharing?.room ?? null}
+            rentPart={d.rentPart ?? null}
+            saved={saved}
+            offers={
+                <>
+                    {offered.length > 0 && <RoomOffers runner={runner} offers={offered} />}
+                    {sharing && <SharingAsks runner={runner} sharing={sharing} />}
+                </>
+            }
+            discount={d.discount}
+            morale={d.morale}
+            starting={d.starting}
+        >
             {!saved.living && !saved.lifestyle && <Say>pick where they live and how to start getting DT.</Say>}
             <FieldError>{error}</FieldError>
             <div className="flex justify-end gap-2">
