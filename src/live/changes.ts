@@ -289,6 +289,9 @@ const RULES: Record<string, Rule> = {
     Rumour: { topics: ['runners'] },
     RumourHeard: { topics: ['runners'] },
     RumourCheck: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
+    TeamMember: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
+    // Keyed by its Team Member: only Execs' Lifestyle pages show it
+    LoyaltyEntry: { topics: ['runners'] },
     CrewIncomeSplit: { topics: ['crews'], pin: crewOnly },
     // Shown on the crew's page; credits are keyed by achievement, so refresh crews as a whole
     CrewAchievement: { topics: ['crews'], pin: crewOnly },

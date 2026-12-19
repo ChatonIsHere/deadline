@@ -422,6 +422,7 @@ model Runner {
   reputationLog   ReputationEntry[]
   rumoursHeard    RumourHeard[]
   rumourChecks    RumourCheck[]
+  teamMembers     TeamMember[]
 
   loansBorrowed Loan[]         @relation("LoanBorrower")
   loansLent     Loan[]         @relation("LoanLender")
@@ -2677,4 +2678,44 @@ model RumourCheck {
 
   @@unique([runnerId, slot])
   @@map("rumour_checks")
+}
+
+/// One of an Exec's Team Members (shared/exec-team.ts): the board keeps the roster and Loyalty, the sheet the rest
+model TeamMember {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId  String    @map("runner_id") @db.Uuid
+  name      String
+  /// TEAM_JOBS' key
+  job       String
+  cover     String    @default("")
+  /// The 1d6 STAT row
+  row       Int
+  loyalty   Int
+  note      String    @default("")
+  /// When the last session's end was counted for them: a session with no gain costs 1
+  sessionAt DateTime? @map("session_at") @db.Timestamptz(3)
+  goneAt    DateTime? @map("gone_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  runner Runner         @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  log    LoyaltyEntry[]
+
+  @@index([runnerId])
+  @@map("team_members")
+}
+
+/// A change to a Team Member's Loyalty
+model LoyaltyEntry {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  memberId  String   @map("member_id") @db.Uuid
+  amount    Int
+  note      String   @default("")
+  /// The end of the session it was counted at (the gig), for the no-gain loss and the cap
+  gigId     String?  @map("gig_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  member TeamMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId, createdAt])
+  @@map("loyalty_entries")
 }

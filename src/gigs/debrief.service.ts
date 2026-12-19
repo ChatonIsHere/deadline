@@ -1,5 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, Optional } from '@nestjs/common';
 import { creditGigIp } from '../runners/ip.service';
+import { type Leaving, teamSessionEnd } from '../runners/exec-team.service';
+import { HR_FEE } from '../shared/exec-team';
 import { BankService, eb } from '../bank/bank.service';
 import { ChatsService } from '../chats/chats.service';
 import { debriefMessages, fixerCutMessage } from '../discord/gig-embed';
@@ -103,6 +105,7 @@ export class DebriefService {
             fixer?.ownerId && percent ? { userId: fixer.ownerId, runnerId: fixer.id, handle: fixer.fixerAlias ?? fixer.handle, percent, eb: fixerCutOf(percent, crewPay), banked: null } : null;
 
         const banked = new Map<string, string>();
+        const leaving: Leaving[] = [];
         const touched = { accounts: [] as string[], crews: [] as string[] };
         const dt = await this.prisma.$transaction(async (tx) => {
             await tx.gig.update({
@@ -157,8 +160,15 @@ export class DebriefService {
                     touched.crews.push(...paid.crewIds);
                 }
             }
+            // The session's end for Execs' Team Members: no Loyalty gained costs 1, then it's capped
+            leaving.push(...(await teamSessionEnd(tx, slots.map((s) => s.runner!), id)));
             return this.downtime.forGig(tx, slots.map((s) => s.runner!), gig.name);
         });
+        for (const l of leaving) {
+            void this.chats
+                ?.system(l.ownerId, '', [{ kind: 'gig', id }], { icon: '📉', title: `${l.handle}: ${l.name} is done`, lines: [`loyalty at 0 or below after a session: they complain to HR and transfer, or quit. HR sends a replacement at loyalty 1 for ${HR_FEE}eb.`], fields: [], tone: 'red', link: { label: 'Open the team', path: `/runners/${l.slug}/downtime` } })
+                .catch((err) => this.logger.error(`Couldn't tell ${l.handle} about ${l.name}: ${err}`));
+        }
         if ((banked.size || cut?.banked) && this.bank) {
             await this.bank.tellHolders(touched.accounts, [...slots.filter((s) => banked.has(s.runnerId!)).map((s) => s.runner!.ownerId), cut?.banked ? cut.userId : null]);
             if (touched.crews.length) await this.bank.tellCrews([...new Set(touched.crews)]);

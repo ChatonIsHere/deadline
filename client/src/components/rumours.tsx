@@ -91,7 +91,7 @@ function RollCheck({ runner, check, credibility }: { runner: RunnerView; check: 
                             Roll with Quinn
                         </Button>
                     )}
-                    <Button type="submit" variant="accent" disabled={send.isPending}>
+                    <Button type="submit" disabled={send.isPending}>
                         Listen in
                     </Button>
                 </div>
