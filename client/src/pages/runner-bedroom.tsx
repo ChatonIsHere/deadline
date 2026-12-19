@@ -1,9 +1,8 @@
 import type { Entry } from '@shared/compendium';
-import { homebrewEntry } from '@shared/compendium/homebrew';
 import { type BedroomView, FURNISHING_EFFECTS, type FurnishingView, hasBedroom, MAX_FURNISHING_COST, MAX_FURNISHING_NAME, MAX_FURNISHING_NOTE, MAX_FURNISHINGS } from '@shared/furnishings';
 import type { RunnerView } from '@shared/schemas';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { ConfirmButton, Eb, FieldError, Loading, Say } from '@/components/common';
 import { Text } from '@/components/ref-text';
@@ -14,9 +13,8 @@ import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { useHiddenBooks } from '@/lib/addons';
 import { api, useAction, useBankChoices, useRunner } from '@/lib/api';
-import { useHomebrew } from '@/lib/homebrew';
+import { type PickedEntry, pathOf, useEntriesWhere } from '@/lib/entry-pick';
 
 const useBedroom = (runnerId: string | undefined) => useQuery({ queryKey: ['runners', runnerId, 'bedroom'], queryFn: () => api<BedroomView>(`/api/runners/${runnerId}/bedroom`), enabled: !!runnerId, retry: false });
 
@@ -129,40 +127,13 @@ function Bedroom({ runner, room }: { runner: RunnerView; room: BedroomView }) {
     );
 }
 
-interface HomeGear {
-    entry: Entry;
-    price: number;
-}
-
-/** The compendium's home gear, the books' (those in play) and players' approved own, or null while it loads */
-function useHomeGear(): HomeGear[] | null {
-    const [book, setBook] = useState<HomeGear[] | null>(null);
-    const hidden = useHiddenBooks();
-    const live = useHomebrew().data?.live;
-    useEffect(() => {
-        let on = true;
-        void import('@shared/compendium').then(({ ALL_ENTRIES, PRICE_CATEGORIES }) => {
-            if (on) setBook(ALL_ENTRIES.filter(isHome).map((entry) => ({ entry, price: entry.cost ?? (entry.price ? PRICE_CATEGORIES[entry.price] : 0) })));
-        });
-        return () => {
-            on = false;
-        };
-    }, []);
-    return useMemo(() => {
-        if (!book) return null;
-        const own = (live ?? []).map(homebrewEntry).filter(isHome).map((entry) => ({ entry, price: entry.cost ?? 0 }));
-        return [...book.filter((g) => !g.entry.sources.every((s) => hidden.has(s.book))), ...own];
-    }, [book, hidden, live]);
-}
-
 const isHome = (e: Entry) => e.kind === 'gear' && e.category === 'Home';
-const pathOf = (e: Entry) => `${e.kind}/${e.id}`;
 
 /** Picking something for the bedroom: from the home gear by name (its price fills in), or anything typed. Paid from one of their accounts, or already. */
 function FurnishForm({ runner, onDone }: { runner: RunnerView; onDone: () => void }) {
-    const gear = useHomeGear();
+    const gear = useEntriesWhere(isHome);
     const [name, setName] = useState('');
-    const [picked, setPicked] = useState<HomeGear | null>(null);
+    const [picked, setPicked] = useState<PickedEntry | null>(null);
     const [cost, setCost] = useState('');
     const [note, setNote] = useState('');
     const [accountId, setAccountId] = useState('');
@@ -174,7 +145,7 @@ function FurnishForm({ runner, onDone }: { runner: RunnerView; onDone: () => voi
     const account = accounts.find((a) => a.id === accountId);
     const effect = picked && FURNISHING_EFFECTS[pathOf(picked.entry)];
 
-    const pick = (g: HomeGear | null) => {
+    const pick = (g: PickedEntry | null) => {
         setPicked(g);
         if (g) setCost(String(g.price));
     };

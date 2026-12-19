@@ -94,3 +94,37 @@ export function monthlyDice(keys: readonly string[]): { loss: number; gain: numb
 
 /** A total `n` d6s can come to: n to 6n (0 for none). */
 export const fitsDice = (n: number, total: number) => Number.isInteger(total) && total >= n && total <= 6 * n;
+
+/** What the board knows of a runner's month, for the effects it can tick for them */
+export interface EffectClues {
+    /** Their lifestyle now (Kibble is about this month), and the month just gone's */
+    lifestyle: string | null;
+    /** Where they lived: a LIVING key, or custom, crew, shared */
+    living: string | null;
+    /** Their roles: an Exec works for a Corp */
+    roles: string[];
+    /** The month just gone's bill went unpaid past the week's grace */
+    starved: boolean;
+    /** The month just gone had no downtime activities in it */
+    noActivities: boolean;
+}
+
+const CONAPT_OR_BETTER = /^(middle|high)-/;
+
+/**
+ * The effects the board can tick for the month just gone from what it keeps, for the player to
+ * check: the rest (friends, family, prison, war zones) only they know.
+ */
+export function suggestedEffects(c: EffectClues): string[] {
+    const keys: string[] = [];
+    if (c.lifestyle === 'squalid') keys.push('kibble');
+    // Neither Fresh Food nor Good Prepak, in Night City
+    if (c.lifestyle === 'squalid' || c.lifestyle === 'low') keys.push('city-prepak');
+    if (c.living === 'coffin') keys.push('cube-hotel');
+    if (c.roles.includes('Exec')) keys.push('corp');
+    if (c.starved) keys.push('starvation');
+    if (c.noActivities) keys.push('week-off');
+    if (c.lifestyle === 'high' || c.lifestyle === 'upper') keys.push('fresh-food');
+    if (c.living && CONAPT_OR_BETTER.test(c.living)) keys.push('conapt');
+    return keys;
+}

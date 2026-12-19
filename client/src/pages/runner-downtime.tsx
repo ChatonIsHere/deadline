@@ -9,6 +9,7 @@ import { LivingSettings } from '@/components/living-settings';
 import { RunnerHqCard } from '@/components/runner-hq';
 import { RunnerPage } from '@/components/runner-tabs';
 import { RoomsCard } from '@/components/shared-rooms';
+import { SubscriptionsCard } from '@/components/subscriptions';
 import { useRunner, useSharing } from '@/lib/api';
 
 /**
@@ -36,6 +37,7 @@ export function RunnerDowntimePage() {
                 {runner.crews.length > 0 && <RunnerHqCard key="hq" runnerId={runner.id} />}
                 <LivingSettings key="living" runner={runner} />
                 {sharing?.home && <RoomsCard key="rooms" runner={runner} sharing={sharing} />}
+                <SubscriptionsCard key="subscriptions" runner={runner} />
             </BalancedColumns>
         </RunnerPage>
     );

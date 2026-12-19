@@ -5,9 +5,12 @@ import type { DiscountsService } from '../settings/discounts.service';
 import { type Discount, hasLiving, type LivingChoice, NO_DISCOUNT, type Totals, totals } from '../shared/downtime';
 import { MORALE_SAVING } from '../shared/hq';
 import { asCustom } from './sharing';
+import { rankMap } from '../prisma/json';
+import { addMonths, monthlySubscriptions } from '../shared/subscriptions';
+import { periodAt } from '../shared/downtime';
 
 /** A runner row as the living tables read it. */
-export type LivingRow = Pick<Runner, 'id' | 'ownerId' | 'living' | 'lifestyle' | 'customLiving' | 'crewHomeId' | 'crewRoomId' | 'foundLifestyle'>;
+export type LivingRow = Pick<Runner, 'id' | 'ownerId' | 'living' | 'lifestyle' | 'customLiving' | 'crewHomeId' | 'crewRoomId' | 'foundLifestyle'> & Partial<Pick<Runner, 'roleRanks'>>;
 
 /**
  * Where and how a runner lives, with the crew accommodation they claimed and any place they
@@ -43,12 +46,16 @@ export async function discountsOf(db: Db, discounts: DiscountsService | undefine
 /** What each runner's next month would cost if it started now: what the month start charges, found resources and all. */
 export async function monthlyDues(db: Db, discounts: DiscountsService | undefined, runners: LivingRow[]): Promise<Map<string, number>> {
     if (!runners.length) return new Map();
-    const [perks, off] = await Promise.all([perksOf(db, runners), discountsOf(db, discounts, runners)]);
+    const [perks, off, subs] = await Promise.all([perksOf(db, runners), discountsOf(db, discounts, runners), db.subscription.findMany({ where: { runnerId: { in: runners.map((r) => r.id) } } })]);
+    // Next month, near enough for a goal: yearly subscriptions count in the month they're due
+    const next = addMonths(periodAt(Date.now(), 'UTC'), 1);
     return new Map(
         runners.map((r) => {
             const p = perksFor(perks, r.id);
             const choice = choiceOf(r, p, r.foundLifestyle);
-            return [r.id, hasLiving(choice) ? monthlyDue(totals(choice, off.get(r.id) ?? NO_DISCOUNT), p.morale).due : 0];
+            if (!hasLiving(choice)) return [r.id, 0];
+            const own = subs.filter((s) => s.runnerId === r.id);
+            return [r.id, monthlyDue(totals(choice, off.get(r.id) ?? NO_DISCOUNT), p.morale).due + (own.length ? monthlySubscriptions(own, next, choice.lifestyle, rankMap(r.roleRanks ?? {}).Exec ?? 0) : 0)];
         }),
     );
 }

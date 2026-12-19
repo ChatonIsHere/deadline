@@ -21,6 +21,8 @@ import { DiceController } from './dice/dice.controller';
 import { QuinnService } from './dice/quinn.service';
 import { ChatsService } from './chats/chats.service';
 import { AchievementsController } from './crews/achievements.controller';
+import { SubscriptionsController } from './runners/subscriptions.controller';
+import { SubscriptionsService } from './runners/subscriptions.service';
 import { AchievementsService } from './crews/achievements.service';
 import { CrewsController } from './crews/crews.controller';
 import { CrewsService } from './crews/crews.service';
@@ -98,7 +100,7 @@ import { RewardsService } from './rewards/rewards.service';
         // Messages, their text and typing are for chats' threads (see botIntents)
         NecordModule.forRootAsync({ useFactory: async () => ({ token: config.DISCORD_TOKEN, intents: await botIntents() }) }),
     ],
-    controllers: [AuthController, AvailabilityController, GigsController, GigRecordsController, CrewsController, AchievementsController, HqController, GarageController, InventoryController, NetController, PlansController, OwnNetController, FilesController, AllFilesController, SettingsController, LibraryController, RunnersController, ActivitiesController, HomebrewController, InventionsController, RewardsController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
+    controllers: [AuthController, AvailabilityController, GigsController, GigRecordsController, CrewsController, AchievementsController, SubscriptionsController, HqController, GarageController, InventoryController, NetController, PlansController, OwnNetController, FilesController, AllFilesController, SettingsController, LibraryController, RunnersController, ActivitiesController, HomebrewController, InventionsController, RewardsController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, PushController, NewsPicturesController, NewsController],
     providers: [
         GifsService,
         QuinnService,
@@ -141,6 +143,7 @@ import { RewardsService } from './rewards/rewards.service';
         InventoryService,
         HqService,
         AchievementsService,
+        SubscriptionsService,
         GarageService,
         NetService,
         PlansService,

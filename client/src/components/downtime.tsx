@@ -1,5 +1,6 @@
 import { CUT_ACTIVITY, cutCanGrow, percentText } from '@shared/admin-cut';
 import { LIFESTYLES, periodName, signed } from '@shared/downtime';
+import { daysUnpaid, GRACE_DAYS } from '@shared/subscriptions';
 import type { DowntimeEntryView, DowntimeStart, DowntimeView, HustleResult, RunnerActivity, RunnerView } from '@shared/schemas';
 import type { EntryRolled } from '@shared/dice';
 import { shownText } from '@shared/mentions';
@@ -96,6 +97,7 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                             }
                         >
                             Living costs due for {d.owed.map((b) => periodName(b.month)).join(', ')}.
+                            {d.owed.some((b) => daysUnpaid(b.since) >= GRACE_DAYS && !(d.canSkip && b.month === d.month)) && " past the week's grace: a death save every day until it's paid."}
                         </Alert>
                     )}
 

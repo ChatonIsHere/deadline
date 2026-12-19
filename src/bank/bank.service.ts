@@ -146,7 +146,7 @@ export interface GigDeposit {
  */
 export async function owedBills(db: Db, runnerId: string): Promise<OwedBill[]> {
     const rows = await db.downtimeEntry.findMany({ where: { runnerId, kind: 'monthly', billed: true, paidAt: null, rent: { gt: 0 } }, orderBy: { month: 'asc' } });
-    return rows.map((r) => ({ month: r.month, amount: r.rent ?? 0 }));
+    return rows.map((r) => ({ month: r.month, amount: r.rent ?? 0, since: r.createdAt.getTime() }));
 }
 
 const uuid = z.uuid();

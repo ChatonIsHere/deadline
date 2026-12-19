@@ -131,8 +131,8 @@ export function IncidentForm({ url, effect: e, current, max, canRoll, onDone, on
  * effect (the good life counts on its own), then what the Loss and Gain dice came to, or Quinn
  * rolls them. Nothing ticked records that nothing applied.
  */
-export function EffectsForm({ url, handle, current, max, canRoll, onDone }: { url: string; handle: string; current: number; max: number; canRoll: boolean; onDone?: () => void }) {
-    const [ticked, setTicked] = useState<string[]>([]);
+export function EffectsForm({ url, handle, current, max, canRoll, suggested = [], onDone }: { url: string; handle: string; current: number; max: number; canRoll: boolean; /** Ticked to start with: what the board can tell (where and how they live, unpaid bills, a month without activities) */ suggested?: string[]; onDone?: () => void }) {
+    const [ticked, setTicked] = useState<string[]>(suggested);
     const [loss, setLoss] = useState('');
     const [gain, setGain] = useState('');
     const dice = monthlyDice(ticked);
@@ -266,7 +266,7 @@ export function EffectsPrompt() {
     return (
         <Dialog open onOpenChange={() => {}}>
             <DialogContent className="max-w-4xl" onEscapeKeyDown={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
-                <DialogTitle help="the Mission Kit's Long Term Environmental Effects, worked out at the start of each month, after you pay your Lifestyle: tick each that applies. Loss and Gain are rolled together, and Gain never takes them above their maximum. the good life counts on its own. it stays until each runner's done.">
+                <DialogTitle help="the Mission Kit's Long Term Environmental Effects, worked out at the start of each month, after you pay your Lifestyle: tick each that applies. the board ticks the ones it can tell (where and how they live, unpaid bills, a month without activities) for you to check. Loss and Gain are rolled together, and Gain never takes them above their maximum. the good life counts on its own. it stays until each runner's done.">
                     Long term effects: {periodName(r.about)}
                 </DialogTitle>
                 <DialogDescription>Tick what applied in {periodName(r.about)}. The Kibble Lifestyle is the one about this month.</DialogDescription>
@@ -281,7 +281,7 @@ export function EffectsPrompt() {
                     {due.length > 1 && <span className={headingClass}>{due.length - 1} more after</span>}
                 </div>
                 {/* A fresh table for each runner */}
-                <EffectsForm key={r.id} url={`/api/runners/${r.id}/humanity`} handle={r.handle} current={r.current} max={r.max} canRoll={quinnOn} />
+                <EffectsForm key={r.id} url={`/api/runners/${r.id}/humanity`} handle={r.handle} current={r.current} max={r.max} canRoll={quinnOn} suggested={r.suggested} />
             </DialogContent>
         </Dialog>
     );

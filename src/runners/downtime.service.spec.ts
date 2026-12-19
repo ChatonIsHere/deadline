@@ -336,6 +336,21 @@ describe('DowntimeService', () => {
             );
         });
 
+        it('ticks the long term effects it can tell: where and how they lived, a bill unpaid past the week, a month without activities', async () => {
+            const kibble = await runner('a', { humanity: 30, humanityMax: 40, living: 'coffin', lifestyle: 'squalid', role: 'Exec', downtimeGrantedFor: '2026-12' });
+            const posh = await runner('a', { humanity: 30, humanityMax: 40, living: 'high-3', lifestyle: 'high', downtimeGrantedFor: '2026-12' });
+            await bank.open(a, { runnerId: kibble.id, name: 'Main', opening: 0 });
+            // December's bill, owed since its start and never paid; a December activity for the other
+            await prisma.downtimeEntry.create({ data: { runnerId: kibble.id, month: '2026-12', amount: 1, kind: 'monthly', rent: 600, billed: true, createdAt: new Date(DEC) } });
+            await prisma.downtimeEntry.create({ data: { runnerId: posh.id, month: '2026-12', amount: 9, kind: 'monthly', createdAt: new Date(DEC) } });
+            await prisma.downtimeEntry.create({ data: { runnerId: posh.id, month: '2026-12', amount: -2, kind: 'spend', note: 'Therapy' } });
+            await downtime.run(JAN);
+            const due = Object.fromEntries((await downtime.humanityDue('a', JAN)).map((d) => [d.id, d.suggested]));
+            assert.deepEqual(due[kibble.id], ['kibble', 'city-prepak', 'cube-hotel', 'corp', 'starvation', 'week-off']);
+            assert.deepEqual(due[posh.id], ['fresh-food', 'conapt']);
+            assert.deepEqual((await downtime.humanityView(await prisma.runner.findUniqueOrThrow({ where: { id: posh.id } }), JAN)).effectsSuggested, ['fresh-food', 'conapt']);
+        });
+
         it("asks for the month just gone's long term effects once the next has started, until they're done, at the maximum too", async () => {
             const r = await runner('a', { humanity: 30, humanityMax: 40, downtimeGrantedFor: '2026-12' });
             const maxed = await runner('a', { humanity: 40, humanityMax: 40, downtimeGrantedFor: '2026-12' });
@@ -512,9 +527,9 @@ describe('DowntimeService', () => {
             const stash = await account(r.id, 5000, 'Stash');
             await downtime.run(DEC);
             assert.equal(await bank.balance(main), 100);
-            assert.deepEqual(await owed(r.id), [{ month: '2026-12', amount: 1300 }]);
+            assert.deepEqual((await owed(r.id)).map(({ month, amount }) => ({ month, amount })), [{ month: '2026-12', amount: 1300 }]);
             assert.match(field(r.handle), /Not enough in Main/);
-            assert.deepEqual((await view(r.id)).owed, [{ month: '2026-12', amount: 1300 }]);
+            assert.deepEqual((await view(r.id)).owed.map(({ month, amount }) => ({ month, amount })), [{ month: '2026-12', amount: 1300 }]);
 
             await assert.rejects(downtime.payBill(a, r.id, { month: '2026-12', accountId: main }, DEC), /Main has 100eb/);
             await assert.rejects(downtime.payBill(person('b'), r.id, { month: '2026-12', accountId: stash }, DEC), /Forbidden/);
@@ -556,7 +571,7 @@ describe('DowntimeService', () => {
             await downtime.run(DEC);
             assert.deepEqual([await bank.balance(main), await bank.balance(rent)], [1000, 1000]);
             assert.match(field(r.handle), /Not enough in Rent or Main/);
-            assert.deepEqual(await owed(r.id), [{ month: '2026-12', amount: 1300 }]);
+            assert.deepEqual((await owed(r.id)).map(({ month, amount }) => ({ month, amount })), [{ month: '2026-12', amount: 1300 }]);
             // The admins hear about it, with a link to the runner's bank page
             const told = JSON.stringify(sent.filter((s) => s.user === 'admins').map((s) => s.message));
             assert.ok(told.includes(`Runner: ${r.handle}`) && told.includes('1,300eb for December. Not enough in Rent or Main.'), told);

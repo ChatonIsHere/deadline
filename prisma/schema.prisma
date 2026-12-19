@@ -415,6 +415,7 @@ model Runner {
   letOffers       RunnerRoom[]        @relation("RoomLetOffers")
   furnishings     Furnishing[]
   achievements    CrewAchievementRunner[]
+  subscriptions   Subscription[]
 
   loansBorrowed Loan[]         @relation("LoanBorrower")
   loansLent     Loan[]         @relation("LoanLender")
@@ -1471,6 +1472,11 @@ model DowntimeEntry {
   /// The account it was paid from, and when. Unpaid while billed and null.
   paidAccountId String?      @map("paid_account_id") @db.Uuid
   paidAt        DateTime?    @map("paid_at") @db.Timestamptz(3)
+  /// Month start only: how much of what's due (rent) was subscriptions, and the yearly ones it renewed with what they were paid through before ([{ id, was }]), for a skip to put back
+  subscriptions Int?
+  renewed       Json?
+  /// Month start only: when DEADLINE last told the player it's unpaid past the week's grace (a Death Save a day)
+  starvingAt    DateTime?    @map("starving_at") @db.Timestamptz(3)
   /// Spent on an activity from the list
   activityId    String?      @map("activity_id") @db.Uuid
   /// Spent on DEADLINE's admin work, which raises the runner's cut of the month (AdminCut)
@@ -2569,4 +2575,27 @@ model InventionEvent {
 
   @@index([inventionId, at])
   @@map("invention_events")
+}
+
+/// What a runner pays for every month or year besides living (shared/subscriptions.ts), on the month start's bill
+model Subscription {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId    String   @map("runner_id") @db.Uuid
+  /// Its compendium entry, "gear/trauma-team-silver", or null for one of their own
+  entry       String?
+  name        String
+  cost        Int
+  /// month or year
+  period      String
+  /// Paid for by someone else: listed, never charged
+  covered     Boolean  @default(false)
+  note        String   @default("")
+  /// Yearly: the last month it's paid for, "2027-11"
+  paidThrough String?  @map("paid_through")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  runner Runner @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+
+  @@index([runnerId])
+  @@map("subscriptions")
 }

@@ -3,7 +3,7 @@ import { atHandle } from '../shared/slug';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { zonesOf } from '../auth/zones';
 import { Cron } from '@nestjs/schedule';
-import type { DowntimeEntry, Runner } from '@prisma/client';
+import { type DowntimeEntry, Prisma, type Runner } from '@prisma/client';
 import { Client } from 'discord.js';
 import { BankService, owedBills } from '../bank/bank.service';
 import { config } from '../config';
@@ -19,12 +19,14 @@ import { type Discount, FREE_START, hasLiving, LIFESTYLES, NO_DISCOUNT, periodAt
 import { DiscountsService } from '../settings/discounts.service';
 import { moraleRestore } from '../shared/hq';
 import { applyHumanity, chromeRoom, humanityMaxFrom, MAX_CYBERWARE, restoreMax, shiftLoss } from '../shared/humanity';
-import { EFFECTS_FROM, fitsDice, type HumanityEffect, incidentOf, monthlyDice } from '../shared/humanity-effects';
+import { EFFECTS_FROM, fitsDice, type HumanityEffect, incidentOf, monthlyDice, suggestedEffects } from '../shared/humanity-effects';
 import { bandPay, type EntryRoll, type EntryRolled, hustlePay, hustleTwice, type QuinnRoll } from '../shared/dice';
 import { type DiceRoller, QuinnService } from '../dice/quinn.service';
 import { activitiesFor } from './activities.service';
 import { AdminCutService, checkCutSpend, cutActivity, cutFor } from './admin-cut.service';
 import { choiceOf, discountsOf, monthlyDue } from './living';
+import { rankMap, stringList } from '../prisma/json';
+import { addMonths, daysUnpaid, GRACE_DAYS, renewedOf, subscriptionsDue } from '../shared/subscriptions';
 import type { CyberwareInstallInput, CyberwareRemoveInput, DowntimeEntryView, DowntimeInput, DowntimeMonthView, DowntimeStart, DowntimeView, HumanityChangeInput, HumanityDue, HumanityEnvironmentInput, HumanityIncidentInput, HumanitySetInput, HumanityView, HustleResult, Me, PayBillInput } from '../shared/schemas';
 
 /** How many of the latest log entries (any month) the downtime card shows. */
@@ -221,7 +223,12 @@ export class DowntimeService {
             if (r.status !== 'active' || !hasLiving(choice)) return null;
             const t = totals(choice, discount);
             const { dtMonth, humanity } = t;
-            const { due, moraleSaved } = monthlyDue(t, perks.morale);
+            const living = monthlyDue(t, perks.morale);
+            const { moraleSaved } = living;
+            // Subscriptions go on the same bill: paid, owed or handed back for a skip with it
+            const subs = subscriptionsDue(await tx.subscription.findMany({ where: { runnerId: r.id } }), period, found ?? choice.lifestyle ?? null, rankMap(r.roleRanks).Exec ?? 0);
+            const due = living.due + subs.total;
+            for (const s of subs.renewed) await tx.subscription.update({ where: { id: s.id }, data: { paidThrough: addMonths(period, 11) } });
             // The board doesn't roll dice: it says what to roll, and the player rolls it (or Quinn does, rollRestore)
             const restore = perks.morale === null ? null : moraleRestore(perks.morale);
             const skippable = r.lastGigMonth !== previousPeriod(period);
@@ -234,6 +241,8 @@ export class DowntimeService {
                     amount: dtMonth,
                     kind: 'monthly',
                     rent: due,
+                    subscriptions: subs.total || null,
+                    renewed: subs.renewed.length ? subs.renewed.map((x) => ({ id: x.id, was: x.paidThrough })) : undefined,
                     humanity,
                     skippable,
                     moraleSaved: moraleSaved || null,
@@ -252,7 +261,7 @@ export class DowntimeService {
                 const next = humanity ? await this.applyMonthly(tx, r.id, r.humanity, r.humanityMax, humanity, period) : r.humanity;
                 humanityNow = { current: next, max: r.humanityMax };
             }
-            return { runnerId: r.id, handle: r.handle, dt: dtMonth, due, humanity, skippable, period, moraleSaved, restore, humanityNow, bill, found: lifestyleLabel(found) };
+            return { runnerId: r.id, handle: r.handle, dt: dtMonth, due, subscriptions: subs.total, humanity, skippable, period, moraleSaved, restore, humanityNow, bill, found: lifestyleLabel(found) };
         });
     }
 
@@ -496,8 +505,10 @@ export class DowntimeService {
             if (await tx.downtimeEntry.count({ where: { runnerId, month, kind: 'spend' } })) throw new BadRequestException(voice.dtAlreadySpent);
             await tx.downtimeEntry.update({
                 where: { id: monthly.id },
-                data: { amount: 0, rent: 0, humanity: 0, restore: null, restoreDice: null, moraleSaved: null, found: null, skippable: false, paidAccountId: null, paidAt: null, note: 'Skipped: no game last month', createdBy: user.id },
+                data: { amount: 0, rent: 0, subscriptions: null, renewed: Prisma.DbNull, humanity: 0, restore: null, restoreDice: null, moraleSaved: null, found: null, skippable: false, paidAccountId: null, paidAt: null, note: 'Skipped: no game last month', createdBy: user.id },
             });
+            // Yearly subscriptions it renewed are back to what they were paid through
+            for (const x of renewedOf(monthly.renewed)) await tx.subscription.updateMany({ where: { id: x.id, runnerId }, data: { paidThrough: x.was } });
             // Found resources it used come back for next month, unless they've found others since
             if (monthly.found && !runner.foundLifestyle) await tx.runner.update({ where: { id: runnerId }, data: { foundLifestyle: monthly.found } });
             // Living costs already paid for it come back: to the account they came from while it's open, or the primary one
@@ -555,6 +566,7 @@ export class DowntimeService {
             entries: entries.slice(0, 3).map(humanityEntryView),
             more: entries.length > 3,
             effectsDue: effectsDue(r, monthly, !!effectsDone) ? previousPeriod(month) : null,
+            effectsSuggested: effectsDue(r, monthly, !!effectsDone) ? await this.suggested(r, month, now) : [],
         };
     }
 
@@ -568,9 +580,21 @@ export class DowntimeService {
             this.prisma.downtimeEntry.findMany({ where: { runnerId: { in: ids }, month, kind: 'monthly' } }),
             this.prisma.humanityEntry.findMany({ where: { runnerId: { in: ids }, month, kind: 'environment' }, select: { runnerId: true } }),
         ]);
-        return runners
+        const due = runners
             .filter((r) => effectsDue(r, monthlies.find((m) => m.runnerId === r.id), done.some((d) => d.runnerId === r.id)))
-            .map((r) => ({ id: r.id, handle: r.handle, slug: r.slug, imageId: r.imageId, current: r.humanity!, max: r.humanityMax!, month, about: previousPeriod(month) }));
+            .map(async (r) => ({ id: r.id, handle: r.handle, slug: r.slug, imageId: r.imageId, current: r.humanity!, max: r.humanityMax!, month, about: previousPeriod(month), suggested: await this.suggested(r, month, now) }));
+        return Promise.all(due);
+    }
+
+    /** The long term effects the board can tick for the month just gone (shared/humanity-effects.ts suggestedEffects) */
+    private async suggested(r: Runner, month: string, now: number): Promise<string[]> {
+        const about = previousPeriod(month);
+        const [gone, spends] = await Promise.all([
+            this.prisma.downtimeEntry.findFirst({ where: { runnerId: r.id, month: about, kind: 'monthly' } }),
+            this.prisma.downtimeEntry.count({ where: { runnerId: r.id, month: about, kind: 'spend' } }),
+        ]);
+        const late = gone?.billed && gone.rent && !gone.note ? daysUnpaid(gone.createdAt.getTime(), gone.paidAt?.getTime() ?? now) >= GRACE_DAYS : false;
+        return suggestedEffects({ lifestyle: r.foundLifestyle ?? r.lifestyle, living: r.living, roles: [r.role, ...stringList(r.extraRoles)], starved: !!late, noActivities: !!gone && !gone.note && !spends });
     }
 
     /** Every change to their Humanity, newest first, for the history window. Their player or an admin. */

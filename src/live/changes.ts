@@ -283,6 +283,7 @@ const RULES: Record<string, Rule> = {
     // Host, tenant and whoever it's offered to: only runner pages show it
     RunnerRoom: { topics: ['runners'] },
     Furnishing: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
+    Subscription: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
     CrewIncomeSplit: { topics: ['crews'], pin: crewOnly },
     // Shown on the crew's page; credits are keyed by achievement, so refresh crews as a whole
     CrewAchievement: { topics: ['crews'], pin: crewOnly },

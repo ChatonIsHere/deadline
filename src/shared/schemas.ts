@@ -955,6 +955,8 @@ export interface HumanityView {
     more: boolean;
     /** The month just gone, "2026-12", while its Long Term Environmental Effects are still to tick (see HumanityDue); null otherwise */
     effectsDue: string | null;
+    /** The effects the board can tick for that month, to check */
+    effectsSuggested: string[];
 }
 
 /**
@@ -973,6 +975,8 @@ export interface HumanityDue {
     month: string;
     /** The month just gone that they're about, "2026-12" */
     about: string;
+    /** The effects the board can tick for them, to check */
+    suggested: string[];
 }
 
 export interface Review {
@@ -1783,6 +1787,8 @@ export type PayBillInput = z.infer<typeof payBillInput>;
 export interface OwedBill {
     month: string;
     amount: number;
+    /** When the month start billed it: a week on, it's a Death Save a day until it's paid */
+    since: number;
 }
 
 /** Money sent with a chat message: how much, what for, and from which account when the sender banks. */

@@ -1,4 +1,5 @@
 import { periodName } from '@shared/downtime';
+import { daysUnpaid, GRACE_DAYS } from '@shared/subscriptions';
 import { type BankAccountView, type BankHistoryEntry, type IncomeType, MAX_ACCOUNT_NAME, MAX_ACCOUNTS, MAX_BANK_AMOUNT, MAX_BANK_NOTE, type RunnerBankView, type RunnerCard } from '@shared/schemas';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { Plus, SlidersHorizontal, X } from 'lucide-react';
@@ -1324,11 +1325,14 @@ function OwedBills({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcc
     const pay = useAction((month: string) => api(`/api/runners/${bank.runner.id}/downtime/bills`, 'POST', { month, accountId: from?.id }), 'paid.');
     return (
         <Card role="alert" className="max-w-2xl space-y-3 [--frame:var(--color-destructive)]">
-            <CardTitle help="rent and lifestyle, each month. it comes out of the bills account at the month start when that has enough, otherwise out of the primary when that does. all of it from one account, never the others. skipping a month owes nothing.">Living costs due</CardTitle>
+            <CardTitle help="rent, lifestyle and subscriptions, each month. it comes out of the bills account at the month start when that has enough, otherwise out of the primary when that does. all of it from one account, never the others. there's a week to pay, then a death save every day until it's paid. skipping a month owes nothing.">Living costs due</CardTitle>
             <ul className="space-y-2">
                 {bank.owed.map((b) => (
                     <li key={b.month} className="flex flex-wrap items-center gap-3">
-                        <span className="min-w-0 flex-1 text-sm">{periodName(b.month)}</span>
+                        <span className="min-w-0 flex-1 text-sm">
+                            {periodName(b.month)}
+                            {daysUnpaid(b.since) >= GRACE_DAYS && <span className="text-destructive"> · {daysUnpaid(b.since)} days: a death save a day</span>}
+                        </span>
                         <Money amount={b.amount} />
                         <Button size="sm" variant="accent" onClick={() => pay.mutate(b.month)} disabled={!from || from.balance < b.amount || pay.isPending}>
                             Pay

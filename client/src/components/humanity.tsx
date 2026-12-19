@@ -140,10 +140,10 @@ export function HumanityCard({ runner }: { runner: RunnerView }) {
             </Dialog>
             <Dialog open={panel === 'effects'} onOpenChange={(open) => setPanel(open ? 'effects' : null)}>
                 <DialogContent className="max-w-4xl" aria-describedby={undefined}>
-                    <DialogTitle help="the Mission Kit's Long Term Environmental Effects, worked out at the start of each month for the month just gone: tick each that applies. the Kibble Lifestyle is the one about this month. Loss and Gain are rolled together, and the good life counts on its own.">
+                    <DialogTitle help="the Mission Kit's Long Term Environmental Effects, worked out at the start of each month for the month just gone: tick each that applies: the board ticks the ones it can tell from where and how they live, unpaid bills and a month without activities, for you to check. the Kibble Lifestyle is the one about this month. Loss and Gain are rolled together, and the good life counts on its own.">
                         Long term effects{h.effectsDue && `: ${periodName(h.effectsDue)}`}
                     </DialogTitle>
-                    <div className="mt-4">{panel === 'effects' && <EffectsForm url={url} handle={runner.handle} current={h.current ?? 0} max={h.max ?? 0} canRoll={canRoll} onDone={() => setPanel(null)} />}</div>
+                    <div className="mt-4">{panel === 'effects' && <EffectsForm url={url} handle={runner.handle} current={h.current ?? 0} max={h.max ?? 0} canRoll={canRoll} suggested={h.effectsSuggested} onDone={() => setPanel(null)} />}</div>
                 </DialogContent>
             </Dialog>
 
