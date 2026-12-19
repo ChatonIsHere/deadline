@@ -423,6 +423,7 @@ model Runner {
   rumoursHeard    RumourHeard[]
   rumourChecks    RumourCheck[]
   teamMembers     TeamMember[]
+  nightMarkets    NightMarket[]
 
   loansBorrowed Loan[]         @relation("LoanBorrower")
   loansLent     Loan[]         @relation("LoanLender")
@@ -2718,4 +2719,25 @@ model LoyaltyEntry {
 
   @@index([memberId, createdAt])
   @@map("loyalty_entries")
+}
+
+/// A Fixer's monthly Night Market, rolled by the board (shared/night-market.ts)
+model NightMarket {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId      String    @map("runner_id") @db.Uuid
+  /// "2027-02"
+  month         String
+  name          String    @default("")
+  where         String    @default("")
+  /// MarketRolls
+  rolls         Json
+  midnightItems String    @default("") @map("midnight_items")
+  note          String    @default("")
+  postedAt      DateTime? @map("posted_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  runner Runner @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+
+  @@unique([runnerId, month])
+  @@map("night_markets")
 }

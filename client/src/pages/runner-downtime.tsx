@@ -13,6 +13,7 @@ import { SubscriptionsCard } from '@/components/subscriptions';
 import { ReputationCard } from '@/components/reputation';
 import { isMediaRunner, RumoursCard } from '@/components/rumours';
 import { ExecTeamCard, isExecRunner } from '@/components/exec-team';
+import { isFixerRunner, NightMarketCard } from '@/components/night-market';
 import { useRunner, useSharing } from '@/lib/api';
 
 /**
@@ -39,6 +40,7 @@ export function RunnerDowntimePage() {
                 <ReputationCard key="reputation" runner={runner} />
                 {isMediaRunner(runner) && <RumoursCard key="rumours" runner={runner} />}
                 {isExecRunner(runner) && <ExecTeamCard key="team" runner={runner} />}
+                {isFixerRunner(runner) && <NightMarketCard key="night-market" runner={runner} />}
                 <AfterGigCard key="after-gig" runner={runner} />
                 {runner.crews.length > 0 && <RunnerHqCard key="hq" runnerId={runner.id} />}
                 <LivingSettings key="living" runner={runner} />
