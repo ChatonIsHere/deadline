@@ -4,6 +4,7 @@ import { BalancedColumns } from '@/components/balanced-columns';
 import { Loading, Say } from '@/components/common';
 import { DowntimeCard } from '@/components/downtime';
 import { HumanityCard } from '@/components/humanity';
+import { AddictionsCard } from '@/components/addictions';
 import { ImprovementCard } from '@/components/improvement';
 import { LivingSettings } from '@/components/living-settings';
 import { RunnerHqCard } from '@/components/runner-hq';
@@ -36,6 +37,7 @@ export function RunnerDowntimePage() {
             <BalancedColumns>
                 <DowntimeCard key="downtime" runner={runner} />
                 <HumanityCard key="humanity" runner={runner} />
+                <AddictionsCard key="addictions" runner={runner} />
                 <ImprovementCard key="ip" runner={runner} />
                 <ReputationCard key="reputation" runner={runner} />
                 {isMediaRunner(runner) && <RumoursCard key="rumours" runner={runner} />}

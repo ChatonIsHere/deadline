@@ -291,6 +291,7 @@ const RULES: Record<string, Rule> = {
     RumourCheck: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
     TeamMember: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
     NightMarket: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
+    Addiction: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
     // Keyed by its Team Member: only Execs' Lifestyle pages show it
     LoyaltyEntry: { topics: ['runners'] },
     CrewIncomeSplit: { topics: ['crews'], pin: crewOnly },

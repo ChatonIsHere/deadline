@@ -424,6 +424,7 @@ model Runner {
   rumourChecks    RumourCheck[]
   teamMembers     TeamMember[]
   nightMarkets    NightMarket[]
+  addictions      Addiction[]
 
   loansBorrowed Loan[]         @relation("LoanBorrower")
   loansLent     Loan[]         @relation("LoanLender")
@@ -2740,4 +2741,22 @@ model NightMarket {
 
   @@unique([runnerId, month])
   @@map("night_markets")
+}
+
+/// A runner's addiction, until therapy and a year after (shared/addictions.ts)
+model Addiction {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId  String    @map("runner_id") @db.Uuid
+  /// The compendium's drug, "drugs/black-lace", or null for one typed
+  entry     String?
+  name      String
+  effect    String    @default("")
+  note      String    @default("")
+  curedAt   DateTime? @map("cured_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  runner Runner @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+
+  @@index([runnerId])
+  @@map("addictions")
 }
