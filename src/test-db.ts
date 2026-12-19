@@ -13,6 +13,7 @@ const TABLES = [
     'settings',
     'user_prefs',
     'crews',
+    'rumours',
     'crew_members',
     'crew_allies',
     'crew_invites',
