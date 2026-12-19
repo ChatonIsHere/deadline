@@ -2,6 +2,7 @@ import type { FileOwner } from '@shared/files';
 import { MAX_SPACES, SPACE_KINDS, spaceCount, type SpaceKind, type Spaces, spacesInput } from '@shared/parking';
 import { type GarageView, vehicleInput, type VehicleView } from '@shared/schemas';
 import { VEHICLE_CATEGORIES, vehicleStats } from '@shared/vehicle-models';
+import { FAMILY_HEAD_RANK, FAMILY_REPAIR_COST, FAMILY_REPAIR_DAYS, FAMILY_UPGRADE_COST, type FamilyView } from '@shared/motorpool';
 import { GARAGE_TYPE, MAX_VEHICLE_PHOTOS, narrativeSpeed, VEHICLE_TYPE_NAMES, VEHICLE_TYPES, type VehicleType } from '@shared/vehicles';
 import { useQuery } from '@tanstack/react-query';
 import { Pencil, Plus, X } from 'lucide-react';
@@ -18,7 +19,8 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { MoreMenu } from '@/components/ui/menu';
 import { Select } from '@/components/ui/select';
-import { api, useAction } from '@/lib/api';
+import { api, useAction, useBankChoices } from '@/lib/api';
+import { clock, formatDay, useTimeZone } from '@/lib/time';
 import { itemFacts, useItemCatalog } from '@/lib/items';
 import { cn, firstIssue } from '@/lib/utils';
 
@@ -40,7 +42,8 @@ export interface GarageTaker extends FileOwner {
  * the HQ park in its spaces, to look at. A runner's are their player's, and one living in an HQ
  * shares its spaces.
  */
-export function Garage({ owner, takers }: { owner: FileOwner; takers: GarageTaker[] }) {
+/** `nomad`: a Nomad's, whose vehicles can be the Family Motorpool's */
+export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; takers: GarageTaker[]; nomad?: boolean }) {
     const { data: garage, isError, error } = useGarage(owner);
     const [editing, setEditing] = useState<string | null>(null);
     const [spacing, setSpacing] = useState(false);
@@ -112,13 +115,13 @@ export function Garage({ owner, takers }: { owner: FileOwner; takers: GarageTake
                     <SpacesForm owner={owner} own={own} onDone={() => setSpacing(false)} />
                 </DialogContent>
             </Dialog>
-            {canKeep && editing === 'new' && <VehicleForm owner={owner} onDone={() => setEditing(null)} />}
+            {canKeep && editing === 'new' && <VehicleForm owner={owner} nomad={nomad} onDone={() => setEditing(null)} />}
             {!vehicles.length && editing !== 'new' && <Say>{parking === 0 && !used ? "nothing parked, and there's nowhere to park it." : 'no vehicles.'}</Say>}
             <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {vehicles.map((v) =>
                     editing === v.id ? (
                         <li key={v.id} className="md:col-span-2 xl:col-span-3">
-                            <VehicleForm owner={owner} vehicle={v} onDone={() => setEditing(null)} />
+                            <VehicleForm owner={owner} vehicle={v} nomad={nomad} onDone={() => setEditing(null)} />
                         </li>
                     ) : (
                         <Vehicle key={v.id} vehicle={v} crew={crew} out={left.has(v.id)}>
@@ -156,6 +159,7 @@ function Vehicle({ vehicle: v, crew, out, children }: { vehicle: VehicleView; cr
                 </div>
                 {children}
             </div>
+            {v.family && <FamilyLine family={v.family} />}
             {out && <p className="text-sm text-destructive">no space left that fits it.</p>}
             <VehicleStatsLine vehicle={v} />
             {v.upgrades.length > 0 && <p className="text-sm">{v.upgrades.join(' · ')}</p>}
@@ -224,10 +228,14 @@ function SpacesForm({ owner, own, onDone }: { owner: FileOwner; own: GarageView[
 
 /** Edit, and what's done now and then: giving it away and removing it. The Garage's own only has Edit. */
 function VehicleActions({ owner, vehicle: v, takers, onEdit }: { owner: FileOwner; vehicle: VehicleView; takers: GarageTaker[]; onEdit: () => void }) {
-    const [doing, setDoing] = useState<'give' | 'remove' | null>(null);
+    const [doing, setDoing] = useState<'give' | 'remove' | 'repair' | null>(null);
     const name = v.nickname || v.name;
     const remove = useAction(() => api(`${garageUrl(owner)}/${v.id}`, 'DELETE'), 'vehicle gone.');
     const crew = owner.kind === 'crews';
+    const pool = `/api/runners/${owner.id}/motorpool/${v.id}`;
+    const takeOut = useAction(() => api(`${pool}/out`, 'POST'), 'called the Family for it.');
+    const sendBack = useAction(() => api(`${pool}/home`, 'POST'), 'sent back to the Family.');
+    const state = v.family?.state;
     return (
         <span className="flex shrink-0 items-center">
             <Button variant="ghost" size="icon" title="Edit" aria-label={`Edit ${name}`} onClick={onEdit}>
@@ -238,7 +246,10 @@ function VehicleActions({ owner, vehicle: v, takers, onEdit }: { owner: FileOwne
                     size="icon"
                     label={`More for ${name}`}
                     items={[
-                        takers.length > 0 && { key: 'give', label: crew ? 'Give to a runner' : 'Give to a crew', hint: "with what's on its drives and in it", onSelect: () => setDoing('give') },
+                        state === 'home' && { key: 'out', label: 'Take it out', hint: 'below rank 10, the one out goes back', onSelect: () => takeOut.mutate() },
+                        (state === 'out' || state === 'coming') && { key: 'home', label: 'Send it back to the Family', onSelect: () => sendBack.mutate() },
+                        state && state !== 'repair' && { key: 'repair', label: 'Destroyed: the Family repairs it', hint: `a week, ${FAMILY_REPAIR_COST}eb`, onSelect: () => setDoing('repair') },
+                        !v.family && takers.length > 0 && { key: 'give', label: crew ? 'Give to a runner' : 'Give to a crew', hint: "with what's on its drives and in it", onSelect: () => setDoing('give') },
                         { key: 'remove', label: 'Remove', danger: true, onSelect: () => setDoing('remove') },
                     ]}
                 />
@@ -247,6 +258,11 @@ function VehicleActions({ owner, vehicle: v, takers, onEdit }: { owner: FileOwne
                 <DialogContent aria-describedby={undefined}>
                     <DialogTitle help={`it leaves this garage for theirs. files on its onboard Agent and NET Architecture go too, and the containers in it. ${crew ? "the architecture becomes the player's own. containers you can't take things from stay, in the main room." : 'everyone in the crew can use those until a founder says otherwise.'}`}>Give {name}</DialogTitle>
                     <GiveForm owner={owner} vehicle={v} takers={takers} onDone={() => setDoing(null)} />
+                </DialogContent>
+            </Dialog>
+            <Dialog open={doing === 'repair'} onOpenChange={(o) => !o && setDoing(null)}>
+                <DialogContent aria-describedby={undefined}>
+                    <RepairForm runnerId={owner.id} vehicle={v} onDone={() => setDoing(null)} />
                 </DialogContent>
             </Dialog>
             <ConfirmDialog
@@ -305,7 +321,7 @@ function NumberField({ id, label, value, onChange, max, hint, help }: { id: stri
     );
 }
 
-function VehicleForm({ owner, vehicle, onDone }: { owner: FileOwner; vehicle?: VehicleView; onDone: () => void }) {
+function VehicleForm({ owner, vehicle, nomad, onDone }: { owner: FileOwner; vehicle?: VehicleView; nomad: boolean; onDone: () => void }) {
     const catalog = useItemCatalog();
     const [form, setForm] = useState({
         name: vehicle?.name ?? '',
@@ -320,6 +336,7 @@ function VehicleForm({ owner, vehicle, onDone }: { owner: FileOwner; vehicle?: V
         combatSpeed: vehicle?.combatSpeed ?? null,
         topSpeed: vehicle?.topSpeed ?? null,
         photoIds: vehicle?.photos ?? [],
+        family: !!vehicle?.family,
     });
     const [error, setError] = useState('');
     const set = (patch: Partial<typeof form>) => setForm({ ...form, ...patch });
@@ -413,6 +430,16 @@ function VehicleForm({ owner, vehicle, onDone }: { owner: FileOwner; vehicle?: V
                 <NumberField id="vehicle-top" label="Narrative (mph)" value={form.topSpeed} onChange={(topSpeed) => set({ topSpeed })} max={5000} hint="top speed" />
             </div>
             {form.topSpeed !== null && <p className="-mt-1 text-xs text-muted-foreground">Narrative speed: {narrativeSpeed(form.topSpeed)}</p>}
+            {(nomad || form.family) && !vehicle?.garage && (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    <div>
+                        <Label htmlFor="vehicle-family" help={`lent by the family motorpool: one out at a time below moto rank ${FAMILY_HEAD_RANK}, and it only takes a parking space while it's out. at rank ${FAMILY_HEAD_RANK}, new upgrades cost ${FAMILY_UPGRADE_COST.toLocaleString('en-GB')}eb each.`}>
+                            Whose
+                        </Label>
+                        <Select id="vehicle-family" value={form.family ? 'family' : 'own'} onChange={(v) => set({ family: v === 'family' })} options={[{ value: 'own', label: 'Their own' }, { value: 'family', label: "The Family's" }]} />
+                    </div>
+                </div>
+            )}
             <div>
                 <Label htmlFor="vehicle-upgrade" source={{ to: '/compendium/vehicle-upgrades', what: 'vehicle upgrades' }}>Vehicle Upgrades</Label>
                 {form.upgrades.length > 0 && (
@@ -448,6 +475,54 @@ function VehicleForm({ owner, vehicle, onDone }: { owner: FileOwner; vehicle?: V
                 </Button>
                 <Button type="submit" size="sm" disabled={save.isPending || !form.name.trim()}>
                     Save
+                </Button>
+            </div>
+        </form>
+    );
+}
+
+/** Where a Family Vehicle is */
+function FamilyLine({ family }: { family: FamilyView }) {
+    const tz = useTimeZone();
+    const text = {
+        home: 'the family\'s: with them.',
+        out: 'the family\'s: out.',
+        coming: `the family's: arriving ${family.ready ? `${formatDay(family.ready, tz)} ${clock(family.ready, tz)}` : 'soon'}.`,
+        repair: `the family's: being repaired until ${family.ready ? formatDay(family.ready, tz) : 'next week'}.`,
+    }[family.state];
+    return <p className={cn('text-sm', family.state === 'repair' ? 'text-destructive' : 'text-muted-foreground')}>{text}</p>;
+}
+
+/** Destroyed: the Family fully repairs it in a week, for 500eb from an account or paid already */
+function RepairForm({ runnerId, vehicle, onDone }: { runnerId: string; vehicle: VehicleView; onDone: () => void }) {
+    const [accountId, setAccountId] = useState('');
+    const [error, setError] = useState('');
+    const { data: choices } = useBankChoices();
+    const accounts = (choices ?? []).filter((a) => a.runnerId === runnerId);
+    const repair = useAction(() => api(`/api/runners/${runnerId}/motorpool/${vehicle.id}/repair`, 'POST', { accountId: accountId || null }), 'the Family has it. back in a week.', onDone);
+    return (
+        <form
+            className="space-y-4"
+            onSubmit={(e) => {
+                e.preventDefault();
+                const account = accounts.find((a) => a.id === accountId);
+                if (account && account.balance < FAMILY_REPAIR_COST) return setError(`${account.name} has ${account.balance.toLocaleString('en-GB')}eb. Pick another account, or say it's paid.`);
+                setError('');
+                repair.mutate();
+            }}
+        >
+            <DialogTitle help={`the family fully repairs it in ${FAMILY_REPAIR_DAYS} days for ${FAMILY_REPAIR_COST}eb. even family heads pay, to save face. they might waive it if you're broke, but your reputation suffers.`}>Repair {vehicle.nickname || vehicle.name}</DialogTitle>
+            <div>
+                <Label htmlFor="repair-from">{FAMILY_REPAIR_COST}eb from</Label>
+                <Select id="repair-from" value={accountId} onChange={setAccountId} options={[{ value: '', label: 'Paid already, or waived' }, ...accounts.map((a) => ({ value: a.id, label: a.name, hint: `${a.balance.toLocaleString('en-GB')}eb` }))]} />
+            </div>
+            <FieldError>{error}</FieldError>
+            <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={onDone}>
+                    Cancel
+                </Button>
+                <Button type="submit" disabled={repair.isPending}>
+                    Send it to the Family
                 </Button>
             </div>
         </form>

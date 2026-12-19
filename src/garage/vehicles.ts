@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { familyNow } from '../shared/motorpool';
 import type { Db } from '../prisma/prisma.service';
 import { stringList } from '../prisma/json';
 import { CREW_LIVING, CUSTOM_LIVING, type CustomLiving, LIVING, ROOM_LIVING } from '../shared/downtime';
@@ -35,6 +36,7 @@ export const toVehicle = (v: VehicleRow): VehicleView => ({
     topSpeed: v.topSpeed,
     photos: v.photos.map((p) => p.imageId),
     garage: v.garage,
+    family: v.family ? familyNow(v.familyState, v.familyReady) : null,
     by: v.byName,
     at: v.updatedAt.getTime(),
 });
@@ -50,6 +52,8 @@ export const livesInHq = (crewId: string) =>
     }) satisfies Prisma.RunnerWhereInput;
 
 /** What parking goes by */
+/** Family Vehicles take a space only while they're out with their Nomad */
+const PARKS = { NOT: { family: true, familyState: { not: 'out' } } } as const satisfies Prisma.VehicleWhereInput;
 const PARKED = { id: true, name: true, category: true, type: true, crewId: true } as const satisfies Prisma.VehicleSelect;
 const toParked = (v: { id: string; name: string; category: string; type: string }): Parked => ({ id: v.id, type: typeOf(v.type), category: categoryOf(v) });
 
@@ -81,7 +85,7 @@ const HQ = { id: true, slug: true, name: true, hqLiving: true, hqRent: true, hqB
 export async function crewParking(db: Db, crewId: string): Promise<Parking> {
     const [crew, vehicles] = await Promise.all([
         db.crew.findUniqueOrThrow({ where: { id: crewId }, select: HQ }),
-        db.vehicle.findMany({ where: { OR: [{ crewId }, { runner: livesInHq(crewId) }] }, select: PARKED, orderBy: [...VEHICLE_ORDER] }),
+        db.vehicle.findMany({ where: { OR: [{ crewId }, { runner: livesInHq(crewId) }], ...PARKS }, select: PARKED, orderBy: [...VEHICLE_ORDER] }),
     ]);
     const { id, slug, name } = crew;
     const place = { living: crew.hqLiving, customRent: crew.hqRent, customBeds: crew.hqBeds, customParking: crew.hqParking };
@@ -98,7 +102,7 @@ export async function runnerParking(
     runner: { id: string; living: string | null; customLiving: Prisma.JsonValue; parkingSpaces: Prisma.JsonValue; crewHomeId: string | null; crewRoomId: string | null },
 ): Promise<Parking & { mine: number }> {
     const [vehicles, home, room] = await Promise.all([
-        db.vehicle.findMany({ where: { runnerId: runner.id }, select: PARKED, orderBy: [...VEHICLE_ORDER] }),
+        db.vehicle.findMany({ where: { runnerId: runner.id, ...PARKS }, select: PARKED, orderBy: [...VEHICLE_ORDER] }),
         runner.living === CREW_LIVING && runner.crewHomeId ? db.crewHome.findUnique({ where: { id: runner.crewHomeId }, select: { crewId: true } }) : null,
         runner.living === ROOM_LIVING && runner.crewRoomId ? db.crewRentShare.findUnique({ where: { id: runner.crewRoomId }, select: { account: { select: { crewId: true } } } }) : null,
     ]);

@@ -15,9 +15,9 @@ import { runnerParking } from './vehicles';
 const person = (id: string): Me => ({ id, name: id, avatar: null, isOwner: false, isAdmin: false, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false });
 const [founder, member, outsider] = ['a', 'b', 'd'].map(person);
 
-const blank: VehicleInput = { name: 'Van', category: '', nickname: '', upgrades: [], note: '', type: 'land', sdp: null, sp: null, seats: null, combatSpeed: null, topSpeed: null, photoIds: [] };
+const blank: VehicleInput = { name: 'Van', category: '', nickname: '', upgrades: [], note: '', type: 'land', sdp: null, sp: null, seats: null, combatSpeed: null, topSpeed: null, photoIds: [], family: false };
 /** A vehicle's view as its edit form would send it back. */
-const inputOf = ({ photos, ...v }: VehicleView): VehicleInput => ({ ...blank, ...Object.fromEntries(Object.keys(blank).flatMap((k) => (k in v ? [[k, v[k as keyof typeof v]]] : []))), photoIds: photos });
+const inputOf = ({ photos, ...v }: VehicleView): VehicleInput => ({ ...blank, ...Object.fromEntries(Object.keys(blank).flatMap((k) => (k in v ? [[k, v[k as keyof typeof v]]] : []))), photoIds: photos, family: !!v.family });
 
 describe('GarageService', () => {
     let garage: GarageService;

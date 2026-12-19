@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { FamilyView } from './motorpool';
 import type { CutNow } from './admin-cut';
 import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, ROOM_LIVING, SHARED_LIVING, type Discount, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
 import { HQ_PLACES, type ImprovementKey } from './hq';
@@ -1234,6 +1235,8 @@ export interface VehicleView {
     photos: string[];
     /** The Garage's groundcar: can't be removed */
     garage: boolean;
+    /** A Nomad's Family Vehicle, and where it is */
+    family: FamilyView | null;
     by: string | null;
     at: number;
 }
@@ -1339,6 +1342,8 @@ export const vehicleInput = z.object({
     combatSpeed: z.number().int().min(0).max(500).nullable().default(null),
     topSpeed: z.number().int().min(0).max(5000).nullable().default(null),
     photoIds: z.array(id).max(MAX_VEHICLE_PHOTOS).default([]),
+    /** A Nomad's Family Vehicle, lent by the Family Motorpool */
+    family: z.boolean().default(false),
 });
 export type VehicleInput = z.infer<typeof vehicleInput>;
 

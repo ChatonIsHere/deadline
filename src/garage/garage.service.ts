@@ -109,7 +109,7 @@ export class GarageService {
         await this.checkPhotos(photoIds, had);
         await this.prisma.vehicle.update({
             where: { id: vehicleId },
-            data: { ...fields, category: vehicle.garage ? GARAGE_TYPE : input.category, byName: user.name, photos: { deleteMany: {}, create: photoRows(photoIds) } },
+            data: { ...fields, ...(!fields.family && { familyState: 'home', familyReady: null }), category: vehicle.garage ? GARAGE_TYPE : input.category, byName: user.name, photos: { deleteMany: {}, create: photoRows(photoIds) } },
         });
         await this.library.refreshUsage([...photoIds, ...had]);
         return this.show(user, owner);

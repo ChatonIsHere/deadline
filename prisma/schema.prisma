@@ -778,6 +778,12 @@ model Vehicle {
   topSpeed    Int?     @map("top_speed")
   /// The Garage's own: goes with the Garage
   garage      Boolean  @default(false)
+  /// A Nomad's Family Vehicle, lent by the Family Motorpool (shared/motorpool.ts)
+  family      Boolean  @default(false)
+  /// home (with the Family), out, or repair (destroyed, being fixed)
+  familyState String   @default("home") @map("family_state")
+  /// When a swapped one arrives, or a repair's done
+  familyReady DateTime? @map("family_ready") @db.Timestamptz(3)
   byName      String?  @map("by_name")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
