@@ -1,6 +1,7 @@
 import { shownText } from '@shared/mentions';
 import { splitPot } from '@shared/pay';
 import { slotCount } from '@shared/slots';
+import { type Danger, goingDark } from '@shared/gig-danger';
 import { completeInput, type CompleteInput, fixerCutOf, type GigCrew, type GigView, isLive, MAX_AMOUNT } from '@shared/schemas';
 import { CalendarClock, Minus, Plus } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
@@ -11,7 +12,9 @@ import { Markdown, MarkdownEditor } from '@/components/markdown';
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, overlineClass } from '@/components/ui/card';
+import { DANGER_HELP, DANGER_OPTIONS } from '@/components/gig-danger';
 import { Input, Label } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { api, useAction, useGig, useGigCrews, useUser } from '@/lib/api';
 import { useDraft, useUnsavedForm } from '@/lib/unsaved';
 import { useFormatSessionRange } from '@/lib/time';
@@ -68,8 +71,11 @@ function DebriefForm({ gig }: { gig: GigView }) {
     const [hq, setHq] = useDraft<Record<string, string>>('hq', {});
     // A player fixer's cut, in percent: their usual one to start with
     const [cut, setCut] = useDraft('fixer-cut', gig.fixerCutDefault === null ? '' : String(gig.fixerCutDefault));
+    // How hard it turned out to be, as posted to start with, and whether there was any combat
+    const [danger, setDanger] = useDraft<Danger | ''>('danger', gig.danger ?? '');
+    const [noCombat, setNoCombat] = useDraft('no-combat', false);
     const [error, setError] = useState('');
-    useUnsavedForm({ summary, done, crew, extra, hq, cut });
+    useUnsavedForm({ summary, done, crew, extra, hq, cut, danger, noCombat });
 
     const fromObjectives = objectivesPay(gig, done);
     const bonus = num(crew.bonus);
@@ -98,6 +104,8 @@ function DebriefForm({ gig }: { gig: GigView }) {
             runners: Object.entries(extra).map(([runnerId, a]) => ({ runnerId, eb: num(a.eb), ip: num(a.ip), text: a.text })),
             crews: Object.entries(hq).flatMap(([crewId, v]) => (num(v) ? [{ crewId, hqIp: num(v)! }] : [])),
             fixerCut: percent || null,
+            danger: danger || null,
+            noCombat,
         });
         if (!result.success) {
             setError(firstIssue(result.error));
@@ -119,6 +127,18 @@ function DebriefForm({ gig }: { gig: GigView }) {
                 <div className="space-y-5">
                     <GigDetails gig={gig} />
                     <Objectives gig={gig} done={done} onChange={setDone} />
+                    <Card className="space-y-4">
+                        <CardTitle help={DANGER_HELP}>How it went</CardTitle>
+                        <div>
+                            <Label htmlFor="danger">Danger</Label>
+                            <Select id="danger" value={danger} onChange={(d) => setDanger(d as Danger | '')} options={DANGER_OPTIONS} />
+                        </div>
+                        <label className="flex cursor-pointer items-start gap-3">
+                            <Tick checked={noCombat} onChange={setNoCombat} />
+                            <span className="min-w-0 flex-1">No combat: the crew got through it without a single Round of it</span>
+                        </label>
+                        {noCombat && !goingDark(danger || null) && <Say>going dark only counts on a Typical or Dangerous job.</Say>}
+                    </Card>
                     <Card className="space-y-4">
                         <CardTitle help={gig.splitPay ? 'the pot is divided between everyone on the gig. IP and anything else goes to each of them.' : 'everyone on the gig gets these. pay comes from the objectives ticked off, plus any bonus.'}>Crew rewards</CardTitle>
                         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-4 gap-y-3 sm:grid-cols-[auto_1fr_auto]">

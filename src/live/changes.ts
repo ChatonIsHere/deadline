@@ -140,6 +140,8 @@ export const GIG_OWN = new Set([
     'primaryObjective',
     'pay',
     'splitPay',
+    'danger',
+    'noCombat',
     'cardKey',
     'threadId',
     'overflowMessageIds',

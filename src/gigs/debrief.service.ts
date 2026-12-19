@@ -120,6 +120,8 @@ export class DebriefService {
                     rewardText: input.text,
                     fixerCutPercent: cut?.percent ?? null,
                     fixerCutEb: cut?.eb ?? null,
+                    danger: input.danger,
+                    noCombat: input.noCombat ?? false,
                 },
             });
             await tx.gigReward.deleteMany({ where: { gigId: id } });

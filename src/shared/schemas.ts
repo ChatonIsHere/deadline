@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { type Danger, dangerInput } from './gig-danger';
 import type { FamilyView } from './motorpool';
 import type { CutNow } from './admin-cut';
 import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, ROOM_LIVING, SHARED_LIVING, type Discount, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
@@ -104,6 +105,8 @@ export const gigInput = z.object({
     pay: z.number({ error: 'Set the pay' }).int().min(1, 'Set the pay').max(MAX_AMOUNT),
     /** The pay is one pot divided between the runners, rather than this much each. */
     splitPay: z.boolean().default(false),
+    /** Easy, Typical or Dangerous (shared/gig-danger.ts), if they say. */
+    danger: dangerInput,
     imageId: id.nullable(),
     objectives: z
         // `each`: paid for each time it's done ("x for each y"), not once on completion.
@@ -133,6 +136,7 @@ export const gigDraftInput = z.object({
     primaryObjective: z.array(prose(150)).max(8),
     pay: z.number().int().min(0).max(MAX_AMOUNT),
     splitPay: z.boolean().default(false),
+    danger: dangerInput,
     imageId: id.nullable(),
     objectives: z.array(z.object({ text: prose(150), bonus: z.number().int().min(1).max(MAX_AMOUNT).nullable(), each: z.boolean(), hidden: z.boolean() })).max(8),
     slots: z
@@ -170,6 +174,10 @@ export const completeInput = z.object({
     crews: z.array(z.object({ crewId: id, hqIp: z.number().int().min(1).max(MAX_AMOUNT) })).default([]),
     /** A player fixer's cut, in percent (see fixerCutOf). Left out: nothing. Ignored for NPC fixers. */
     fixerCut: z.number().int().min(0).max(100).nullable().default(null),
+    /** How hard it turned out to be. Left out: as it was posted. */
+    danger: dangerInput,
+    /** The crew got through it without a single Round of combat */
+    noCombat: z.boolean().optional(),
 });
 export type CompleteInput = z.infer<typeof completeInput>;
 
@@ -1024,6 +1032,10 @@ export interface GigView {
     pay: number;
     /** The pay is one pot divided between the runners, rather than this much each. */
     splitPay: boolean;
+    /** Easy, Typical or Dangerous, if whoever posted it said. */
+    danger: Danger | null;
+    /** Set at the debrief: no combat on it. */
+    noCombat: boolean;
     brief: string;
     /** One or more parts. */
     primaryObjective: string[];

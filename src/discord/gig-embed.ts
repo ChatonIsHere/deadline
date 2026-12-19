@@ -1,4 +1,5 @@
 import { type APIEmbed, type APIEmbedField, ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, StringSelectMenuBuilder } from 'discord.js';
+import { DANGER } from '../shared/gig-danger';
 import type { FixerCut, Payout } from '../gigs/debrief.service';
 import { type CutNow, percentText } from '../shared/admin-cut';
 import { periodName, signed } from '../shared/downtime';
@@ -105,6 +106,7 @@ export function gigMessage(plain: GigView, emoji: EmojiLookup, boardUrl: string,
         { name: 'Location', value: `${icon('location')} ${gig.location}`.trim(), inline: true },
         { name: 'Pay', value: payText(gig, emoji), inline: true },
         ...(gig.type ? [{ name: 'Type', value: `${typeIcon} ${gig.type}`.trim(), inline: true }] : []),
+        ...(gig.danger ? [{ name: 'Danger', value: DANGER[gig.danger].name, inline: true }] : []),
         ...(gig.primaryObjective.length ? [{ name: 'Primary objective', value: primaryText(gig, emoji, icon('objective', '-')) }] : []),
         ...(gig.objectives.length
             ? [

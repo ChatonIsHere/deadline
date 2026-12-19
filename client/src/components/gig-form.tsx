@@ -1,8 +1,10 @@
+import type { Danger } from '@shared/gig-danger';
 import { gigDraftInput, type GigDraftInput, gigInput, type GigInput, type GigView, type LibraryView, MAX_AMOUNT, MAX_SLOTS } from '@shared/schemas';
 import { Eye, EyeOff, Plus, Shuffle, X } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { EbMark, FieldError, Loading, Pay, Say } from '@/components/common';
+import { DANGER_HELP, DANGER_OPTIONS } from '@/components/gig-danger';
 import { MarkdownEditor } from '@/components/markdown';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -30,6 +32,8 @@ interface FormState {
     pay: string;
     /** The pay is one pot divided between the runners. */
     splitPay: boolean;
+    /** '' for not saying */
+    danger: Danger | '';
     imageId: string | null;
     /** The picture came from the library, so it follows the location. */
     imageAuto: boolean;
@@ -52,6 +56,7 @@ function toForm(gig?: GigView): FormState {
             primaryObjective: [''],
             pay: '',
             splitPay: false,
+            danger: '',
             imageId: null,
             imageAuto: true,
             objectives: [],
@@ -76,6 +81,7 @@ function toForm(gig?: GigView): FormState {
         // A draft can be saved with no pay yet
         pay: gig.pay ? String(gig.pay) : '',
         splitPay: gig.splitPay,
+        danger: gig.danger ?? '',
         imageId: gig.imageId,
         imageAuto: !gig.imageId,
         objectives: gig.objectives.map((o) => ({ text: o.text, bonus: o.bonus ? String(o.bonus) : '', each: o.each, hidden: o.hidden })),
@@ -88,6 +94,7 @@ function fromForm({ imageAuto: _, ...form }: FormState): GigInput {
         ...form,
         fixerRunnerId: form.fixerRunnerId || null,
         type: form.type.trim() || null,
+        danger: form.danger || null,
         pay: form.pay === '' ? NaN : Number(form.pay),
         // Blank extra parts are dropped rather than failing the form
         primaryObjective: form.primaryObjective.filter((p, i) => i === 0 || p.trim()),
@@ -103,6 +110,7 @@ function toDraft({ imageAuto: _, ...form }: FormState): GigDraftInput {
         ...form,
         fixerRunnerId: form.fixerRunnerId || null,
         type: form.type.trim() || null,
+        danger: form.danger || null,
         pay: Math.max(Math.floor(Number(form.pay)) || 0, 0),
         primaryObjective: form.primaryObjective.filter((p) => p.trim()),
         objectives: form.objectives.map((o) => ({ text: o.text, bonus: Number(o.bonus) > 0 ? Math.floor(Number(o.bonus)) : null, each: o.each, hidden: o.hidden })),
@@ -379,6 +387,12 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                     <div>
                         <Label htmlFor="type" help="if a forum tag has the same name, the post gets that tag.">Type (optional)</Label>
                         <Combobox id="type" value={form.type} onChange={(type) => set({ type })} suggestions={types.map((t) => ({ value: t }))} maxLength={40} />
+                    </div>
+                    <div>
+                        <Label htmlFor="danger" help={DANGER_HELP}>
+                            Danger (optional)
+                        </Label>
+                        <Select id="danger" value={form.danger ?? ''} onChange={(danger) => set({ danger: danger as Danger | '' })} options={DANGER_OPTIONS} />
                     </div>
                     <div>
                         <Label help="the primary objective's pay, up to that plus every secondary bonus. a + means per-each bonuses can add more. overall pay puts all of it in one pot, divided between the runners on the gig.">Pay</Label>

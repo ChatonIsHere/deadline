@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { goingDark } from '../shared/gig-danger';
 import { Cron } from '@nestjs/schedule';
 import type { Prisma } from '@prisma/client';
 import { toCard } from '../bank/bank.service';
@@ -112,6 +113,24 @@ export class AchievementsService {
                 : [];
             const who = [...new Set(slots.map((s) => s.runnerId!))];
             if (who.length) found.set('road-warrior', who);
+        }
+        // A Dangerous job they were paid for, and a Typical or Dangerous one with no combat
+        const gigWork = ['payday', 'going-dark'].filter((k) => !got.has(k));
+        if (gigWork.length) {
+            const ids = members.map((r) => r.id);
+            const slots = ids.length
+                ? await this.prisma.gigSlot.findMany({
+                      where: { runnerId: { in: ids }, state: 'confirmed', gig: { status: 'completed', danger: { in: ['typical', 'dangerous'] } } },
+                      select: { runnerId: true, gig: { select: { id: true, danger: true, noCombat: true, rewardEb: true, rewards: { select: { runnerId: true, eb: true, share: true } } } } },
+                  })
+                : [];
+            const paid = (s: (typeof slots)[number]) => !!s.gig.rewardEb || s.gig.rewards.some((r) => r.runnerId === s.runnerId && (!!r.eb || !!r.share));
+            const credit = (key: string, test: (s: (typeof slots)[number]) => boolean) => {
+                const who = [...new Set(slots.filter(test).map((s) => s.runnerId!))];
+                if (who.length) found.set(key, who);
+            };
+            if (gigWork.includes('payday')) credit('payday', (s) => s.gig.danger === 'dangerous' && paid(s));
+            if (gigWork.includes('going-dark')) credit('going-dark', (s) => goingDark(s.gig.danger) && s.gig.noCombat);
         }
         let made = 0;
         for (const a of todo) {

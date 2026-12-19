@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ChatLink } from '@/components/chat';
 import { ConfirmButton, DiscordIcon, GigStamp, Icon, Live, Loading, Money, Pay, Say, StatusBadge } from '@/components/common';
+import { DangerTag } from '@/components/gig-danger';
 import { ShareButton } from '@/components/share';
 import { DebriefCard, RateFixer } from '@/components/debrief';
 import { DraftBar } from '@/components/draft-bar';
@@ -190,7 +191,7 @@ export function Gig() {
                 </div>
 
                 <div className="space-y-5">
-                    <Live value={[gig.fixerName, gig.fixerRunnerId, gig.fixerImageId, gig.location, gig.pay, gig.splitPay, gig.objectives]}>
+                    <Live value={[gig.fixerName, gig.fixerRunnerId, gig.fixerImageId, gig.location, gig.danger, gig.pay, gig.splitPay, gig.objectives]}>
                         <Card className="space-y-2">
                             <CardTitle>Details</CardTitle>
                             <Detail
@@ -208,6 +209,7 @@ export function Gig() {
                                 }
                             />
                             <Detail icon="location" label="Location" value={gig.location || '-'} />
+                            {gig.danger && <Detail icon="" label="Danger" value={<DangerTag danger={gig.danger} plain />} />}
                             <Detail icon="eb" label="Pay" value={<Pay gig={gig} />} />
                             {gig.splitPay && <PotEstimate gig={gig} />}
                         </Card>
@@ -299,7 +301,8 @@ function PotEstimate({ gig }: { gig: GigView }) {
 function Detail({ icon, label, value }: { icon: string; label: string; value: ReactNode }) {
     return (
         <div className="flex items-center gap-3">
-            <Icon name={icon} />
+            {/* No icon: the space it would take, so the labels still line up */}
+            {icon ? <Icon name={icon} /> : <span className="size-4 shrink-0" />}
             <span className="w-20 text-muted-foreground">{label}</span>
             <span>{value}</span>
         </div>

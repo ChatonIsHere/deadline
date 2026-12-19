@@ -49,6 +49,29 @@ describe('AchievementsService', () => {
         assert.deepEqual(unlocked.map((u) => [u.key, u.runners.map((r) => r.handle)]).sort(), [['clotheshorse', ['Jinx']], ['road-warrior', ['Vex']]]);
     });
 
+    it('spots a paid Dangerous job, and a Typical one with no combat', async () => {
+        await prisma.runner.update({ where: { id: vex }, data: { lifestyle: 'low', cyberware: 0 } });
+        await prisma.runner.update({ where: { id: jinx }, data: { lifestyle: 'low', roleRanks: { tech: 3 } } });
+        const gig = (data: object) => prisma.gig.create({ data: { name: 'Job', fixerName: 'Rogue', location: 'Watson', brief: '', pay: 1000, status: 'completed', createdBy: admin.id, ...data } });
+        const on = (gigId: string, runnerId: string) => prisma.gigSlot.create({ data: { gigId, runnerId, state: 'confirmed', position: 0 } });
+        const service = new AchievementsService(prisma);
+
+        // Unpaid, Easy with no combat, and a fight on a Typical one: none of them count
+        await on((await gig({ danger: 'dangerous', rewardEb: null })).id, vex);
+        await on((await gig({ danger: 'easy', noCombat: true, rewardEb: 500 })).id, jinx);
+        await on((await gig({ danger: 'typical', noCombat: false, rewardEb: 1000 })).id, jinx);
+        await on((await gig({ status: 'open', danger: 'dangerous', rewardEb: 2000 })).id, jinx);
+        assert.deepEqual((await service.list(crewId)).unlocked, []);
+
+        // A runner's own pay on a Dangerous one counts for them
+        const paid = await gig({ danger: 'dangerous', rewardEb: null });
+        await on(paid.id, jinx);
+        await prisma.gigReward.create({ data: { gigId: paid.id, runnerId: jinx, eb: 500 } });
+        await on((await gig({ danger: 'typical', noCombat: true, rewardEb: 1000 })).id, vex);
+        const { unlocked } = await service.list(crewId);
+        assert.deepEqual(unlocked.map((u) => [u.key, u.runners.map((r) => r.handle)]).sort(), [['going-dark', ['Vex']], ['payday', ['Jinx']]]);
+    });
+
     it('admins give one, and a credited runner opens its box, by hand or with Quinn', async () => {
         const service = new AchievementsService(prisma, undefined, quinn([3, 5]));
         await assert.rejects(service.grant(a, crewId, { key: 'payday', runnerIds: [vex] }), /Only admins/);

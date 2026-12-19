@@ -631,6 +631,15 @@ describe('GigsService', () => {
             assert.equal((await gigs.view(gig.id, admin)).reserves.length, 0);
         });
 
+        it('keeps how dangerous a gig is, which the debrief can change, and whether there was combat', async () => {
+            const gig = await gigs.create(admin, input(one, { danger: 'typical' }));
+            assert.equal(gig.danger, 'typical');
+            assert.equal((await gigs.update(admin, gig.id, input(one))).danger, 'typical'); // left out: unchanged
+            await gigs.join('a', gig.id);
+            const done = await debrief.complete(admin, gig.id, { ...noRewards, danger: 'dangerous', noCombat: true });
+            assert.deepEqual([done.danger, done.noCombat], ['dangerous', true]);
+        });
+
         it("lets a fixer's player rate their fixer when they went as a runner", async () => {
             people.push(person('both', { isFixer: true }));
             await addRunner('both', 'Fixer Two', 'Fixer');

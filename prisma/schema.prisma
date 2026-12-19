@@ -25,6 +25,15 @@ enum GigStatus {
   @@map("gig_status")
 }
 
+/// How hard a job is meant to be, as Core's Fixer guidelines have it (pp. 381, 384, 390–392)
+enum GigDanger {
+  easy
+  typical
+  dangerous
+
+  @@map("gig_danger")
+}
+
 /// Whether a runner still takes gigs. Retired is a break (they can come back), dead is for good.
 enum RunnerStatus {
   active
@@ -463,6 +472,10 @@ model Gig {
   pay                Int
   /// Pay is one pot divided between the runners, rather than this much each
   splitPay           Boolean   @default(false) @map("split_pay")
+  /// Easy, Typical or Dangerous, if whoever posted it said
+  danger             GigDanger?
+  /// Set at the debrief: the crew finished it without a single Round of combat
+  noCombat           Boolean   @default(false) @map("no_combat")
   imageId            String?   @map("image_id") @db.Uuid
   /// Storage key of the current gig card (the picture with the name on it) for Discord
   cardKey            String?   @map("card_key")
