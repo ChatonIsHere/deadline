@@ -11,6 +11,7 @@ import { RunnerPage } from '@/components/runner-tabs';
 import { RoomsCard } from '@/components/shared-rooms';
 import { SubscriptionsCard } from '@/components/subscriptions';
 import { ReputationCard } from '@/components/reputation';
+import { isMediaRunner, RumoursCard } from '@/components/rumours';
 import { useRunner, useSharing } from '@/lib/api';
 
 /**
@@ -35,6 +36,7 @@ export function RunnerDowntimePage() {
                 <HumanityCard key="humanity" runner={runner} />
                 <ImprovementCard key="ip" runner={runner} />
                 <ReputationCard key="reputation" runner={runner} />
+                {isMediaRunner(runner) && <RumoursCard key="rumours" runner={runner} />}
                 <AfterGigCard key="after-gig" runner={runner} />
                 {runner.crews.length > 0 && <RunnerHqCard key="hq" runnerId={runner.id} />}
                 <LivingSettings key="living" runner={runner} />

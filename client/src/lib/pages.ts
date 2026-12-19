@@ -25,6 +25,7 @@ export const pages = {
     'downtime-activities': () => import('@/pages/downtime-activities'),
     'inventions': () => import('@/pages/inventions'),
     'rewards': () => import('@/pages/rewards'),
+    'rumours': () => import('@/pages/rumours'),
     'setup': () => import('@/pages/setup'),
     'runner': () => import('@/pages/runner'),
     'runner-bank': () => import('@/pages/runner-bank'),

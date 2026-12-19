@@ -9,6 +9,7 @@ const TABS = [
     { to: '/admin/compendium', label: 'Compendium' },
     { to: '/admin/inventions', label: 'Inventions' },
     { to: '/admin/rewards', label: 'Rewards' },
+    { to: '/admin/rumours', label: 'Rumours' },
     { to: '/admin/library', label: 'Image library' },
     { to: '/admin/availability', label: 'Player availability' },
     { to: '/admin/costs', label: 'Living costs' },

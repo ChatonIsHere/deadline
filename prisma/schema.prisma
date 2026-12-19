@@ -420,6 +420,8 @@ model Runner {
   achievements    CrewAchievementRunner[]
   subscriptions   Subscription[]
   reputationLog   ReputationEntry[]
+  rumoursHeard    RumourHeard[]
+  rumourChecks    RumourCheck[]
 
   loansBorrowed Loan[]         @relation("LoanBorrower")
   loansLent     Loan[]         @relation("LoanLender")
@@ -2623,4 +2625,56 @@ model ReputationEntry {
 
   @@index([runnerId, createdAt])
   @@map("reputation_entries")
+}
+
+/// A rumour the admins keep for Media runners to hear, at up to four levels of detail (shared/rumours.ts)
+model Rumour {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title     String
+  /// { vague, typical, substantial, detailed }: the levels it has
+  texts     Json
+  /// Media runners who can hear it; empty for every one
+  runnerIds Json     @default("[]") @map("runner_ids")
+  active    Boolean  @default(true)
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  heard RumourHeard[]
+
+  @@map("rumours")
+}
+
+/// How much of a rumour a runner has heard
+model RumourHeard {
+  rumourId String   @map("rumour_id") @db.Uuid
+  runnerId String   @map("runner_id") @db.Uuid
+  level    String
+  heardAt  DateTime @default(now()) @map("heard_at") @db.Timestamptz(3)
+
+  rumour Rumour @relation(fields: [rumourId], references: [id], onDelete: Cascade)
+  runner Runner @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+
+  @@id([rumourId, runnerId])
+  @@index([runnerId])
+  @@map("rumours_heard")
+}
+
+/// One of a Media runner's twice-weekly passive rumour checks: Credibility + 1d10
+model RumourCheck {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId    String    @map("runner_id") @db.Uuid
+  /// Which of the week's two it is, "2027-02-08": the day it was asked
+  slot        String
+  roll        Int?
+  credibility Int       @default(0)
+  quinn       Boolean   @default(false)
+  /// What it told them: { rumourId, level }
+  told        Json?
+  rolledAt    DateTime? @map("rolled_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  runner Runner @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+
+  @@unique([runnerId, slot])
+  @@map("rumour_checks")
 }

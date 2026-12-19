@@ -285,6 +285,10 @@ const RULES: Record<string, Rule> = {
     Furnishing: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
     Subscription: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
     ReputationEntry: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
+    // The admins' tab and Media runners' cards: few, and rarely written
+    Rumour: { topics: ['runners'] },
+    RumourHeard: { topics: ['runners'] },
+    RumourCheck: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
     CrewIncomeSplit: { topics: ['crews'], pin: crewOnly },
     // Shown on the crew's page; credits are keyed by achievement, so refresh crews as a whole
     CrewAchievement: { topics: ['crews'], pin: crewOnly },
