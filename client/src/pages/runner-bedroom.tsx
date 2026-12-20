@@ -28,7 +28,7 @@ export function RunnerBedroomPage() {
     if (!runner) return <Loading>pulling records...</Loading>;
     if (!hasPrivatePages(runner) || !hasBedroom(runner.downtime!.living)) return <Navigate to={`/runners/${runner.slug}`} replace />;
 
-    return <RunnerPage runner={runner} label="BEDROOM">{room ? <Bedroom runner={runner} room={room} /> : <Loading>opening the door...</Loading>}</RunnerPage>;
+    return <RunnerPage runner={runner} label="HOME">{room ? <Bedroom runner={runner} room={room} /> : <Loading>opening the door...</Loading>}</RunnerPage>;
 }
 
 function Bedroom({ runner, room }: { runner: RunnerView; room: BedroomView }) {
@@ -39,14 +39,14 @@ function Bedroom({ runner, room }: { runner: RunnerView; room: BedroomView }) {
         <Card className="max-w-3xl space-y-4">
             <CardTitle
                 private
-                help="furnish it from the compendium's home gear, or anything else. mostly for the look of the place, but a Hidden Compartment or Fire Safe goes in their inventory, and soundproofing is noted. it's all theirs, and moves when they do."
+                help="furnish their room, or anywhere else in the place: say where in the note. from the compendium's home gear, or anything else. mostly for the look of the place, but a Hidden Compartment or Fire Safe goes in their inventory, and soundproofing is noted. it's all theirs, and moves when they do."
                 actions={
                     <Button size="sm" disabled={full} title={full ? `${MAX_FURNISHINGS} at most.` : undefined} onClick={() => setAdding(true)}>
                         Furnish
                     </Button>
                 }
             >
-                Bedroom
+                Home
             </CardTitle>
             <div className="grid gap-3 sm:grid-cols-2">
                 <div>
@@ -166,7 +166,7 @@ function FurnishForm({ runner, onDone }: { runner: RunnerView; onDone: () => voi
                 submit();
             }}
         >
-            <DialogTitle help="type three letters to find home gear in the compendium: its price fills in. anything else can be typed. pick an account to pay for it, or leave it as paid already.">Furnish {runner.handle}'s bedroom</DialogTitle>
+            <DialogTitle help="type three letters to find home gear in the compendium: its price fills in. anything else can be typed. pick an account to pay for it, or leave it as paid already.">Furnish {runner.handle}'s home</DialogTitle>
             <div>
                 <Label htmlFor="furnish-name" source={{ to: '/compendium/gear?cat=Home', what: 'furnishings' }}>What</Label>
                 <Combobox
@@ -202,7 +202,7 @@ function FurnishForm({ runner, onDone }: { runner: RunnerView; onDone: () => voi
             </div>
             <div>
                 <Label htmlFor="furnish-note">Note</Label>
-                <Textarea id="furnish-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_FURNISHING_NOTE} placeholder="e.g. Behind the bookshelf" />
+                <Textarea id="furnish-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_FURNISHING_NOTE} placeholder="e.g. Inside the sofa in the living room" />
             </div>
             <FieldError>{error}</FieldError>
             <div className="flex justify-end gap-2">

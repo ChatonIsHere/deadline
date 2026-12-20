@@ -107,9 +107,12 @@ export interface EffectClues {
     starved: boolean;
     /** The month just gone had no downtime activities in it */
     noActivities: boolean;
+    /** A Critical Injury was open in the month just gone: healing it isn't a week off */
+    injured?: boolean;
 }
 
-const CONAPT_OR_BETTER = /^(middle|high)-/;
+/** A Corporate Conapt or better is High class housing */
+const CONAPT_OR_BETTER = /^high-/;
 
 /**
  * The effects the board can tick for the month just gone from what it keeps, for the player to
@@ -123,7 +126,7 @@ export function suggestedEffects(c: EffectClues): string[] {
     if (c.living === 'coffin') keys.push('cube-hotel');
     if (c.roles.includes('Exec')) keys.push('corp');
     if (c.starved) keys.push('starvation');
-    if (c.noActivities) keys.push('week-off');
+    if (c.noActivities && !c.injured) keys.push('week-off');
     if (c.lifestyle === 'high' || c.lifestyle === 'upper') keys.push('fresh-food');
     if (c.living && CONAPT_OR_BETTER.test(c.living)) keys.push('conapt');
     return keys;

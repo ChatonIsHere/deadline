@@ -594,7 +594,12 @@ export class DowntimeService {
             this.prisma.downtimeEntry.count({ where: { runnerId: r.id, month: about, kind: 'spend' } }),
         ]);
         const late = gone?.billed && gone.rent && !gone.note ? daysUnpaid(gone.createdAt.getTime(), gone.paidAt?.getTime() ?? now) >= GRACE_DAYS : false;
-        return suggestedEffects({ lifestyle: r.foundLifestyle ?? r.lifestyle, living: r.living, roles: [r.role, ...stringList(r.extraRoles)], starved: !!late, noActivities: !!gone && !gone.note && !spends });
+        // Open at some point in that month: had before this one started, and not treated before it began
+        const started = await this.prisma.downtimeEntry.findFirst({ where: { runnerId: r.id, month, kind: 'monthly' }, select: { createdAt: true } });
+        const injured = gone
+            ? !!(await this.prisma.criticalInjury.findFirst({ where: { runnerId: r.id, createdAt: { lt: started?.createdAt ?? new Date(now) }, OR: [{ treatedAt: null }, { treatedAt: { gte: gone.createdAt } }] }, select: { id: true } }))
+            : false;
+        return suggestedEffects({ lifestyle: r.foundLifestyle ?? r.lifestyle, living: r.living, roles: [r.role, ...stringList(r.extraRoles)], starved: !!late, noActivities: !!gone && !gone.note && !spends, injured });
     }
 
     /** Every change to their Humanity, newest first, for the history window. Their player or an admin. */

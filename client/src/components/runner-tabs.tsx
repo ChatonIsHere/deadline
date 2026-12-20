@@ -91,7 +91,7 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
     const tabs: { tab: RunnerTab; label: string; extra?: ReactNode }[] = [
         { tab: 'profile', label: 'Public profile' },
         { tab: 'downtime', label: 'Lifestyle', extra: `${runner.downtime!.balance} DT` },
-        ...(hasBedroom(runner.downtime!.living) ? [{ tab: 'bedroom' as const, label: 'Bedroom' }] : []),
+        ...(hasBedroom(runner.downtime!.living) ? [{ tab: 'bedroom' as const, label: 'Home' }] : []),
         { tab: 'bank', label: 'Banking', extra: open.length ? <Eb amount={total} className="font-normal" /> : undefined },
         { tab: 'inventory', label: 'Inventory' },
         // Somewhere to park, or something parked there anyway

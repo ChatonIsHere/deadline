@@ -434,6 +434,7 @@ model Runner {
   teamMembers     TeamMember[]
   nightMarkets    NightMarket[]
   addictions      Addiction[]
+  injuries        CriticalInjury[]
 
   loansBorrowed Loan[]         @relation("LoanBorrower")
   loansLent     Loan[]         @relation("LoanLender")
@@ -516,6 +517,7 @@ model Gig {
   rewards     GigReward[]
   records     GigRecord[]
   ipEntries   IpEntry[]
+  injuries    CriticalInjury[]
   ratings     FixerRating[]
   crewHq      CrewHqEntry[]
   chat        Chat?
@@ -2782,4 +2784,34 @@ model Addiction {
 
   @@index([runnerId])
   @@map("addictions")
+}
+
+/// A Critical Injury a runner has between sessions, until it's Treated (shared/injuries.ts)
+model CriticalInjury {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId    String    @map("runner_id") @db.Uuid
+  /// One of the book's, "broken-arm", or null for one typed
+  injury      String?
+  name        String
+  /// Body or Head
+  location    String    @default("Body")
+  /// The DV a hospital charges it at
+  dv          Int
+  note        String    @default("")
+  gigId       String?   @map("gig_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  treatedAt   DateTime? @map("treated_at") @db.Timestamptz(3)
+  /// hospital, trauma-team, medtech or paid
+  treatedBy   String?   @map("treated_by")
+  /// The Medtech, or the hospital
+  treatedWho  String    @default("") @map("treated_who")
+  /// What the visit cost, on its priciest injury (0 on the rest)
+  treatedCost Int       @default(0) @map("treated_cost")
+
+  runner Runner @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  gig    Gig?   @relation(fields: [gigId], references: [id], onDelete: SetNull)
+
+  @@index([runnerId])
+  @@index([gigId])
+  @@map("critical_injuries")
 }
