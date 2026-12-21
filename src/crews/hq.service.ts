@@ -35,6 +35,7 @@ import {
     maxUpgrades,
     moraleBenefits,
     moraleLuck,
+    parkingEntered,
     placeOf,
     PRACTICE_SKILLS,
     reducedRent,
@@ -154,7 +155,7 @@ export class HqService {
             hqLiving: input.living,
             hqRent: custom ? (input.customRent ?? 0) : null,
             hqBeds: bedsEntered(input.living) ? input.customBeds : null,
-            hqParking: bedsEntered(input.living) ? input.customParking : null,
+            hqParking: parkingEntered(input.living) ? input.customParking : null,
             hqImageId: input.imageId,
         };
         // Rent starts being asked for next month, not the moment it's set: from the month after

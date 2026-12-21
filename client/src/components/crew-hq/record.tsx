@@ -1,6 +1,6 @@
 import { canManageCrew } from '@shared/permissions';
 import { CUSTOM_LIMITS, CUSTOM_LIVING, nextPeriod, periodName } from '@shared/downtime';
-import { bedsEntered, HQ_LISTINGS, HQ_PLACES, type HqLocation, placeOf, roomPlace } from '@shared/hq';
+import { bedsEntered, HQ_LISTINGS, HQ_PLACES, type HqLocation, MAX_HQ_BEDS, parkingEntered, placeOf, roomPlace } from '@shared/hq';
 import { type CrewAccountView, type CrewHqView, type CrewRentShareView, type CrewView, MAX_BANK_AMOUNT, MAX_FUND_DONATION, MAX_GOAL, MAX_RENT_SHARES, MAX_ROOM_NAME, MAX_SPLITS, type RentShareMode, type RunnerCard } from '@shared/schemas';
 import { LIVING } from '@shared/downtime';
 import { splitGigPay } from '@shared/pay';
@@ -213,12 +213,12 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
         description: hq.description,
         living: hq.living ?? '',
         customRent: String(hq.customRent ?? ''),
-        // A listed property shows its own beds and parking until the founders change them
+        // A listed property shows its own parking, and an open building no beds, until the founders change them
         customBeds: String(hq.customBeds ?? (bedsEntered(hq.living) ? (placeOf(hq)?.beds ?? '') : '')),
-        customParking: String(hq.customParking ?? (bedsEntered(hq.living) ? (placeOf(hq)?.parking ?? '') : '')),
+        customParking: String(hq.customParking ?? (parkingEntered(hq.living) ? (placeOf(hq)?.parking ?? '') : '')),
         imageId: hq.imageId,
     });
-    // Picking a listed property fills in its beds and parking, to change if they're different
+    // Picking a listed property fills in its parking (and an open building its beds, none), to change if they're different
     const pickPlace = (living: string) => {
         const place = placeOf({ living });
         set(place?.entered ? { living, customBeds: String(place.beds ?? ''), customParking: String(place.parking ?? '') } : { living });
@@ -231,7 +231,7 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
                 living: form.living || null,
                 customRent: form.living === CUSTOM_LIVING ? Number(form.customRent) || 0 : null,
                 customBeds: bedsEntered(form.living) && form.customBeds ? Number(form.customBeds) : null,
-                customParking: bedsEntered(form.living) && form.customParking ? Number(form.customParking) : null,
+                customParking: parkingEntered(form.living) && form.customParking ? Number(form.customParking) : null,
             }),
         'HQ saved.',
         onDone,
@@ -268,7 +268,7 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
                 <MentionBox id="hq-description" rows={4} value={form.description} onChange={(description) => set({ description })} maxLength={2000} />
             </div>
             <div>
-                <Label help="sets the HQ's rent, beds and parking: a place on the living table, or a listed property. Rent Reduction makes the rent one category cheaper; the place itself stays the same.">Place</Label>
+                <Label help="sets the HQ's rent, beds and parking: a place on the living table, or a listed property. an open building (the Industrial Unit, Abandoned Motel or Abandoned Factory) starts with no bedrooms, and the crew builds as many as it wants. Rent Reduction makes the rent one category cheaper; the place itself stays the same.">Place</Label>
                 <Select
                     aria-label="Place"
                     value={form.living}
@@ -278,14 +278,14 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
                         ...HQ_PLACES.map((l) => ({
                             value: l.key,
                             label: l.label,
-                            hint: `${HQ_LISTINGS.includes(l) ? 'listing · ' : ''}${l.beds ?? 0} beds · ${l.parking ?? 0} parking · ${eb(l.rent)}/mo${l.stars ? ` · ${'★'.repeat(l.stars)}` : ''}`,
+                            hint: `${HQ_LISTINGS.includes(l) ? 'listing · ' : ''}${l.open ? 'beds built' : `${l.beds ?? 0} beds`} · ${l.parking ?? 0} parking · ${eb(l.rent)}/mo${l.stars ? ` · ${'★'.repeat(l.stars)}` : ''}`,
                         })),
                         { value: CUSTOM_LIVING, label: 'Its own rent, beds and parking' },
                     ]}
                 />
             </div>
             <Listing place={placeOf(form)} />
-            {bedsEntered(form.living) && (
+            {parkingEntered(form.living) && (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {form.living === CUSTOM_LIVING && (
                         <div>
@@ -293,12 +293,14 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
                             <Input id="hq-rent" type="number" min={0} max={CUSTOM_LIMITS.rent} value={form.customRent} onChange={(e) => set({ customRent: e.target.value })} />
                         </div>
                     )}
-                    <div>
-                        <Label htmlFor="hq-beds" help={form.living === CUSTOM_LIVING ? 'it sets how many Rent Reduction Upgrades it takes.' : "the listing doesn't say, so this starts at a place on the living table with about the same rent. change it if yours has more or fewer. it sets how many Rent Reduction Upgrades it takes."}>
-                            Beds
-                        </Label>
-                        <Input id="hq-beds" type="number" min={0} max={50} value={form.customBeds} onChange={(e) => set({ customBeds: e.target.value })} />
-                    </div>
+                    {bedsEntered(form.living) && (
+                        <div>
+                            <Label htmlFor="hq-beds" help={form.living === CUSTOM_LIVING ? 'it sets how many Rent Reduction Upgrades it takes.' : "an open building has no bedrooms until they're built or refurbished, and any number can be. put in how many there are now. it sets how many Rent Reduction Upgrades it takes."}>
+                                Beds
+                            </Label>
+                            <Input id="hq-beds" type="number" min={0} max={MAX_HQ_BEDS} value={form.customBeds} onChange={(e) => set({ customBeds: e.target.value })} />
+                        </div>
+                    )}
                     <div>
                         <Label htmlFor="hq-parking" help={form.living === CUSTOM_LIVING ? 'how many vehicles the crew can keep there. what each space is for is set on the Garage tab, under Spaces; a new number here starts that again.' : "the listing doesn't say, so this starts at a place on the living table with about the same rent (none for industrial ones). change it if yours has more or fewer: it's how many vehicles the crew can keep there. what each space is for is set on the Garage tab, under Spaces; a new number here starts that again."}>
                             Parking

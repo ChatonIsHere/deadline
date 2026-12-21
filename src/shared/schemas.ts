@@ -3,7 +3,7 @@ import { type Danger, dangerInput } from './gig-danger';
 import type { FamilyView } from './motorpool';
 import type { CutNow } from './admin-cut';
 import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, ROOM_LIVING, SHARED_LIVING, type Discount, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
-import { HQ_PLACES, type ImprovementKey } from './hq';
+import { HQ_PLACES, type ImprovementKey, MAX_HQ_BEDS } from './hq';
 import type { ChatEmoji, ChatSticker } from './chat-text';
 import { MAX_CYBERWARE, MAX_HUMANITY, MAX_HUMANITY_LOSS } from './humanity';
 import { bandPay, DICE_NOTATION, HUMANITY_LOSS_DICE, ROLL_USES, type RollUse } from './dice';
@@ -1323,7 +1323,7 @@ export const hqDetailsInput = z.object({
     description: prose(2000).default(''),
     living: z.enum([...HQ_PLACES.map((l) => l.key), CUSTOM_LIVING]).nullable().default(null),
     customRent: z.number().int().min(0).max(CUSTOM_LIMITS.rent).nullable().default(null),
-    customBeds: z.number().int().min(0).max(50).nullable().default(null),
+    customBeds: z.number().int().min(0).max(MAX_HQ_BEDS).nullable().default(null),
     customParking: z.number().int().min(0).max(50).nullable().default(null),
     imageId: id.nullable().default(null),
 });

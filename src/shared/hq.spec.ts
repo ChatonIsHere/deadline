@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { baseBeds, baseParking, bedsEntered, canUseImprovement, HQ_PLACES, improvementRule, placeOf, reducedRent, rolesFor } from './hq';
+import { baseBeds, baseParking, bedsEntered, canUseImprovement, HQ_PLACES, improvementRule, parkingEntered, placeOf, reducedRent, rolesFor } from './hq';
 import { hqDetailsInput } from './schemas';
 
 describe('HQ places', () => {
@@ -19,11 +19,11 @@ describe('HQ places', () => {
         assert.ok(HQ_PLACES.every((p) => typeof p.parking === 'number'));
     });
 
-    it("starts a listed property's beds and parking at its own, and lets the founders change them; the living table's are fixed", () => {
+    it("keeps a listed property's beds and starts its parking at its own, which the founders can change; the living table's are fixed", () => {
         const penthouse = { living: 'luxury-penthouse', customRent: null, customBeds: null, customParking: null };
         assert.deepEqual([baseBeds(penthouse), baseParking(penthouse)], [5, 5]);
-        assert.deepEqual([baseBeds({ ...penthouse, customBeds: 7 }), baseParking({ ...penthouse, customParking: 0 })], [7, 0]);
-        assert.ok(bedsEntered('luxury-penthouse') && bedsEntered('custom') && !bedsEntered('high-5'));
+        assert.deepEqual([baseBeds({ ...penthouse, customBeds: 7 }), baseParking({ ...penthouse, customParking: 0 })], [5, 0]);
+        assert.ok(!bedsEntered('luxury-penthouse') && parkingEntered('luxury-penthouse') && bedsEntered('custom') && !bedsEntered('high-5') && !parkingEntered('high-5'));
         const high = { living: 'high-5', customRent: null, customBeds: 9, customParking: 9 };
         assert.deepEqual([baseBeds(high), baseParking(high)], [5, 5]);
         const own = { living: 'custom', customRent: 800, customBeds: 2, customParking: 1 };
@@ -39,10 +39,12 @@ describe('HQ places', () => {
         assert.ok(!HQ_PLACES.some((p) => /cargo/.test(p.key)));
     });
 
-    it("takes a listing's beds from the founders, starting from its own", () => {
-        assert.equal(baseBeds({ living: 'abandoned-motel', customRent: null, customBeds: null }), 3);
-        assert.equal(baseBeds({ living: 'abandoned-motel', customRent: null, customBeds: 9 }), 9);
-        assert.deepEqual([bedsEntered('abandoned-motel'), bedsEntered('custom'), bedsEntered('low-2'), bedsEntered(null)], [true, true, false, false]);
+    it("starts an open building with no beds and takes as many as the founders have built", () => {
+        assert.deepEqual(['industrial-unit', 'abandoned-motel', 'abandoned-factory'].map((living) => baseBeds({ living, customRent: null, customBeds: null })), [0, 0, 0]);
+        assert.equal(baseBeds({ living: 'abandoned-motel', customRent: null, customBeds: 120 }), 120);
+        assert.equal(hqDetailsInput.parse({ living: 'abandoned-factory', customBeds: 120 }).customBeds, 120);
+        assert.deepEqual([bedsEntered('abandoned-motel'), bedsEntered('custom'), bedsEntered('upscale-conapt'), bedsEntered('low-2'), bedsEntered(null)], [true, true, false, false, false]);
+        assert.deepEqual(HQ_PLACES.filter((p) => p.open).map((p) => p.key), ['industrial-unit', 'abandoned-motel', 'abandoned-factory']);
         // A place on the living table keeps its own
         assert.equal(baseBeds({ living: 'low-2', customRent: null, customBeds: 9 }), 2);
     });

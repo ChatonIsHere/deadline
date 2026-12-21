@@ -95,12 +95,12 @@ export const crew: RefContent = {
             title: 'Where an HQ can be',
             source: "The living table and the campaign's property listings",
             blocks: [
-                { p: 'A place on the living table or one of the listed properties. It sets the rent, the beds (how many Rent Reduction Upgrades it can take, and crew accommodation) and parking. The listings give no beds or parking, so each starts with those of the place on the living table nearest its rent (the industrial ones have no parking), and its founders can change them. A crew can also set its own rent, beds and parking.' },
+                { p: 'A place on the living table or one of the listed properties. It sets the rent, the beds (how many Rent Reduction Upgrades it can take, and crew accommodation) and parking. The listings give no beds or parking, so each has the beds of the place on the living table nearest its rent and starts with its parking, which its founders can change (the industrial ones have none, the Abandoned Motel\'s lot holds 20). The open buildings, the Industrial Unit, Abandoned Motel and Abandoned Factory, start with no bedrooms: any number can be built or refurbished, and their founders say how many there are. A crew can also set its own rent, beds and parking.' },
                 {
                     table: {
                         head: ['Place', 'Rent / month', 'To buy', 'Beds', 'Parking', 'HQ potential', 'What\'s there'],
                         num: [3, 4, 5],
-                        rows: HQ_PLACES.map((p) => [p.label, eb(p.rent), eb(p.price), p.beds === null ? '—' : String(p.beds), String(p.parking), p.stars ? `${p.stars}/5` : '—', p.features?.join(', ') ?? '']),
+                        rows: HQ_PLACES.map((p) => [p.label, eb(p.rent), eb(p.price), p.open ? 'Built' : p.beds === null ? '—' : String(p.beds), String(p.parking), p.stars ? `${p.stars}/5` : '—', p.features?.join(', ') ?? '']),
                     },
                 },
             ],

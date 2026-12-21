@@ -212,8 +212,10 @@ export interface HqLocation {
     rent: number;
     beds: number | null;
     parking: number | null;
-    /** A listed property: its beds and parking are a start, and the founders can change them */
+    /** A listed property: its parking is a start, and the founders can change it */
     entered?: boolean;
+    /** An open building (a unit, motel or factory): it has no bedrooms until they're built, as many as the founders build */
+    open?: boolean;
     /** A listed property: the living table's place it's taken as (nearest its rent), for its beds, parking and Rent Reduction */
     like?: string;
     /** To buy outright */
@@ -224,26 +226,31 @@ export interface HqLocation {
     features?: string[];
 }
 
-/** A listed property, taken as the living table's place `like` for its beds and parking (unless `parking` is given) and for Rent Reduction. */
-const listing = (key: string, label: string, price: number, rent: number, stars: number, like: string, blurb: string, features: string[], parking?: number): HqLocation => {
+/**
+ * A listed property, taken as the living table's place `like` for its beds and parking (unless `parking` is given), for
+ * Rent Reduction and for what living in one of its rooms is like. An open one starts with no beds: they're built.
+ */
+const listing = (key: string, label: string, price: number, rent: number, stars: number, like: string, blurb: string, features: string[], open?: { parking: number }): HqLocation => {
     const same = LIVING.find((l) => l.key === like)!;
-    return { key, label, rent, beds: same.occupants, parking: parking ?? same.parking, entered: true, like, price, stars, blurb, features };
+    return { key, label, rent, beds: open ? 0 : same.occupants, parking: open?.parking ?? same.parking, entered: true, ...(open && { open: true }), like, price, stars, blurb, features };
 };
 
 /**
  * Properties that are only HQs, from the campaign's listings. Each is taken as the living table's
- * place nearest its rent (a Luxury Penthouse at 15,000eb is like High class for five): it starts
- * with that place's beds and parking (the industrial ones have no parking), which the founders can
- * change, and Rent Reduction takes it to the place below that one (High class for four, 12,000eb). The Cargo Container costs the
- * same as Low class for one and holds the same, so it is that place (see CARGO_CONTAINER).
+ * place nearest its rent (a Luxury Penthouse at 15,000eb is like High class for five): it has that
+ * place's beds, and starts with its parking, which the founders can change. Rent Reduction takes it
+ * to the place below that one (High class for four, 12,000eb). The open buildings (the Industrial Unit,
+ * Abandoned Motel and Abandoned Factory) start with no beds and no limit: the founders say how many
+ * they've built. The industrial ones have no parking, the motel a lot for 20. The Cargo Container costs
+ * the same as Low class for one and holds the same, so it is that place (see CARGO_CONTAINER).
  */
 export const HQ_LISTINGS: HqLocation[] = [
     listing('studio-apartment', 'Studio Apartment', 25_000, 1_500, 2, 'low-2', "A private space in the heart of the city. Not much room, but it's yours.", ['Living/bedroom', 'Kitchenette', 'Bathroom', 'Utilities', 'Security']),
     listing('two-bedroom-apartment', 'Two-Bedroom Apartment', 35_000, 2_500, 3, 'low-3', 'More space. More options. A solid choice for growing crews.', ['2 bedrooms', 'Living area', 'Kitchen', 'Bathroom', 'Security']),
-    listing('industrial-unit', 'Industrial Unit', 50_000, 3_500, 4, 'middle-2', 'Real space. Real work. No neighbours complaining.', ['Open floor space', 'Office', 'Bathroom', 'Storage', 'Loading door'], 0),
-    listing('abandoned-motel', 'Abandoned Motel', 75_000, 5_000, 5, 'middle-3', 'Half the rooms are empty. The other half should be.', ['Reception area', 'Multiple rooms', "Manager's office", 'Laundry', 'Parking lot'], 20),
+    listing('industrial-unit', 'Industrial Unit', 50_000, 3_500, 4, 'middle-2', 'Real space. Real work. No neighbours complaining.', ['Open floor space', 'Office', 'Bathroom', 'Storage', 'Loading door'], { parking: 0 }),
+    listing('abandoned-motel', 'Abandoned Motel', 75_000, 5_000, 5, 'middle-3', 'Half the rooms are empty. The other half should be.', ['Reception area', 'Multiple rooms', "Manager's office", 'Laundry', 'Parking lot'], { parking: 20 }),
     listing('upscale-conapt', 'Upscale Conapt', 85_000, 7_500, 4, 'middle-4', "Better security. Better views. Because you're worth it.", ['Multiple rooms', 'Lounge', 'Kitchen', '2+ bathrooms', 'Enhanced security']),
-    listing('abandoned-factory', 'Abandoned Factory', 100_000, 7_500, 5, 'middle-4', 'Large. Flexible. Full of potential.', ['Factory floor', 'Offices', 'Storage', 'Loading bay', 'Rooftop/underground access'], 0),
+    listing('abandoned-factory', 'Abandoned Factory', 100_000, 7_500, 5, 'middle-4', 'Large. Flexible. Full of potential.', ['Factory floor', 'Offices', 'Storage', 'Loading bay', 'Rooftop/underground access'], { parking: 0 }),
     listing('luxury-penthouse', 'Luxury Penthouse', 500_000, 15_000, 5, 'high-5', 'High above the chaos. Still in Night City.', ['Multiple bedrooms', 'Large lounge', 'Private garage', 'Medbay/workshop', 'Premium security']),
 ];
 
@@ -267,16 +274,22 @@ export const HQ_PLACES: HqLocation[] = [
     ...HQ_LISTINGS,
 ];
 
-/** Whether the founders set the HQ's beds and parking: its own place, or a listed property (which starts with its own). */
-export const bedsEntered = (living: string | null) => living === 'custom' || (!!living && HQ_PLACES.some((l) => l.key === living && l.entered));
+/** Most beds the founders can give an HQ: an open building has no limit but this one, to keep the number sane. */
+export const MAX_HQ_BEDS = 500;
+
+/** Whether the founders set the HQ's beds: its own place, or an open building (which starts with none). */
+export const bedsEntered = (living: string | null) => living === 'custom' || (!!living && HQ_PLACES.some((l) => l.key === living && l.open));
+
+/** Whether the founders set the HQ's parking: its own place, or a listed property (which starts with its own). */
+export const parkingEntered = (living: string | null) => living === 'custom' || (!!living && HQ_PLACES.some((l) => l.key === living && l.entered));
 
 export const placeOf = (hq: Pick<HqPlace, 'living'>): HqLocation | null => HQ_PLACES.find((l) => l.key === hq.living) ?? null;
 
-/** Beds the HQ started with: its place's, or its own number (a listed property: the founders', else the listing's). */
+/** Beds the HQ started with: its place's, or its own number (an open building: what the founders have built, none until they say). */
 export const baseBeds = (hq: HqPlace): number | null => {
     if (hq.living === 'custom') return hq.customBeds;
     const place = placeOf(hq);
-    return place?.entered ? (hq.customBeds ?? place.beds) : (place?.beds ?? hq.customBeds);
+    return place?.open ? (hq.customBeds ?? place.beds) : (place?.beds ?? hq.customBeds);
 };
 
 /** The HQ's parking, the same way: its place's, or its own number. */
