@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { Input, Label, Textarea, WithSource } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useBankChoices, useRunner } from '@/lib/api';
 import { type PickedEntry, pathOf, useEntriesWhere } from '@/lib/entry-pick';
@@ -168,19 +168,21 @@ function FurnishForm({ runner, onDone }: { runner: RunnerView; onDone: () => voi
         >
             <DialogTitle help="type three letters to find home gear in the compendium: its price fills in. anything else can be typed. pick an account to pay for it, or leave it as paid already.">Furnish {runner.handle}'s home</DialogTitle>
             <div>
-                <Label htmlFor="furnish-name" source={{ to: '/compendium/gear?cat=Home', what: 'furnishings' }}>What</Label>
-                <Combobox
-                    id="furnish-name"
-                    value={name}
-                    onChange={(v) => {
-                        setName(v);
-                        pick(gear?.find((g) => g.entry.name.toLowerCase() === v.trim().toLowerCase()) ?? null);
-                    }}
-                    onPick={(s) => pick(gear?.find((g) => pathOf(g.entry) === s.key) ?? null)}
-                    suggestions={suggestions}
-                    maxLength={MAX_FURNISHING_NAME}
-                    placeholder="e.g. Desirous Decoration"
-                />
+                <Label htmlFor="furnish-name">What</Label>
+                <WithSource source={{ to: '/compendium/gear?cat=Home', what: 'furnishings' }}>
+                    <Combobox
+                        id="furnish-name"
+                        value={name}
+                        onChange={(v) => {
+                            setName(v);
+                            pick(gear?.find((g) => g.entry.name.toLowerCase() === v.trim().toLowerCase()) ?? null);
+                        }}
+                        onPick={(s) => pick(gear?.find((g) => pathOf(g.entry) === s.key) ?? null)}
+                        suggestions={suggestions}
+                        maxLength={MAX_FURNISHING_NAME}
+                        placeholder="e.g. Desirous Decoration"
+                    />
+                </WithSource>
             </div>
             {picked && (
                 <div className="space-y-1 text-xs text-muted-foreground">

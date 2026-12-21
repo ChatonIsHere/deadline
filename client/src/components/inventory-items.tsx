@@ -12,7 +12,7 @@ import { MentionBox, MentionText } from '@/components/mentions';
 import { Button } from '@/components/ui/button';
 import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Input, Label } from '@/components/ui/input';
+import { Input, Label, WithSource } from '@/components/ui/input';
 import { MoreMenu } from '@/components/ui/menu';
 import { Select } from '@/components/ui/select';
 import { api, useAction } from '@/lib/api';
@@ -205,8 +205,10 @@ export function ItemForm({ view, item, busy, action, back, onSave, onBack }: { v
         <form onSubmit={submit} className="mt-4 space-y-4">
             <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
                 <div>
-                    <Label htmlFor={`${id}-name`} source={{ to: '/compendium', what: 'items' }}>Item</Label>
-                    <Combobox id={`${id}-name`} value={form.name} onChange={(name) => set({ name })} suggestions={suggestions} maxLength={80} placeholder="e.g. Heavy Pistol" />
+                    <Label htmlFor={`${id}-name`}>Item</Label>
+                    <WithSource source={{ to: '/compendium', what: 'items' }}>
+                        <Combobox id={`${id}-name`} value={form.name} onChange={(name) => set({ name })} suggestions={suggestions} maxLength={80} placeholder="e.g. Heavy Pistol" />
+                    </WithSource>
                 </div>
                 <div>
                     <Label htmlFor={`${id}-quantity`}>How many</Label>

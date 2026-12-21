@@ -57,7 +57,7 @@ export function YourEntriesPage() {
                             <Plus aria-hidden /> Add an entry
                         </Link>
                     </Button>
-                    <Help end>things you've made for the compendium. an admin approves each one, and each change, before everyone sees it. while a change waits, the entry stays as it was.</Help>
+                    <Help end size="button">things you've made for the compendium. an admin approves each one, and each change, before everyone sees it. while a change waits, the entry stays as it was.</Help>
                 </div>
             </div>
             {!data ? (

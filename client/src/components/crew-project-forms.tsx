@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { headingClass } from '@/components/ui/card';
 import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Input, Label } from '@/components/ui/input';
+import { Input, Label, WithSource } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useUser } from '@/lib/api';
 import { type Catalog, type CatalogItem, itemFacts, itemKey, useItemCatalog } from '@/lib/items';
@@ -169,17 +169,19 @@ function PlanForm({ crew, url, plan, onClose }: { crew: CrewView; url: string; p
                     return (
                         <div key={l.key} className="grid grid-cols-[6.5rem_minmax(0,1fr)_auto] gap-2 border-b border-border pb-4 sm:grid-cols-[minmax(0,1fr)_7rem_9.5rem_auto]">
                             <div className="col-span-2 sm:col-span-1">
-                                <Label htmlFor={`${id}-what`} source={i === 0 ? { to: '/compendium', what: 'items' } : undefined}>What</Label>
-                                <Combobox
-                                    id={`${id}-what`}
-                                    aria-label={`Cost ${i + 1}: what`}
-                                    value={l.name}
-                                    onChange={(name) => setItem(l, name, null)}
-                                    onPick={(s) => setItem(l, s.value, s.key ?? null)}
-                                    suggestions={suggestions}
-                                    maxLength={80}
-                                    placeholder="e.g. Automated Turret"
-                                />
+                                <Label htmlFor={`${id}-what`}>What</Label>
+                                <WithSource source={{ to: '/compendium', what: 'items' }}>
+                                    <Combobox
+                                        id={`${id}-what`}
+                                        aria-label={`Cost ${i + 1}: what`}
+                                        value={l.name}
+                                        onChange={(name) => setItem(l, name, null)}
+                                        onPick={(s) => setItem(l, s.value, s.key ?? null)}
+                                        suggestions={suggestions}
+                                        maxLength={80}
+                                        placeholder="e.g. Automated Turret"
+                                    />
+                                </WithSource>
                             </div>
                             <div>
                                 <Label htmlFor={`${id}-quantity`}>How many</Label>

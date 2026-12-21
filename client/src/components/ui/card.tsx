@@ -33,7 +33,11 @@ export function CardTitle({ className, help, private: secret, actions, ...props 
                 // past the card's left edge. The "?" stays beside the last of them (the main one).
                 <div className="ml-auto flex max-w-full items-end gap-2">
                     {actions && <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">{actions}</div>}
-                    {help && <Help end>{help}</Help>}
+                    {help && (
+                        <Help end size={actions ? 'button' : 'mark'}>
+                            {help}
+                        </Help>
+                    )}
                 </div>
             )}
         </div>

@@ -15,7 +15,7 @@ import { MoreMenu } from '@/components/ui/menu';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { EffectsDue, EffectsForm, IncidentForm, IncidentPicker } from '@/components/humanity-effects';
 import type { HumanityEffect } from '@shared/humanity-effects';
-import { Input, Label, stepButtonClass } from '@/components/ui/input';
+import { Input, Label, stepButtonClass, WithSource } from '@/components/ui/input';
 import { optionClass, panelClass } from '@/components/ui/select';
 import { api, useAction, useHumanityHistory, useQuinnOn, useUser } from '@/lib/api';
 import { itemKey, useItemCatalog } from '@/lib/items';
@@ -521,10 +521,12 @@ function ChangeForm({ url, current, max, onDone }: { url: string; current: numbe
                     <Input id="humanity-change" type="number" min={-current} max={max - current} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="-4" autoFocus />
                 </div>
                 <div>
-                    <Label htmlFor="humanity-note" source={{ to: '/compendium/cyberware', what: 'cyberware' }} help="what caused it. a piece of cyberware's name suggests it from the compendium and fills in its fixed Humanity Loss, if the change is empty: that's what it costs at character creation or in a full-body conversion. otherwise roll its dice and change it to what you rolled.">
+                    <Label htmlFor="humanity-note" help="what caused it. a piece of cyberware's name suggests it from the compendium and fills in its fixed Humanity Loss, if the change is empty: that's what it costs at character creation or in a full-body conversion. otherwise roll its dice and change it to what you rolled.">
                         What happened
                     </Label>
-                    <Combobox id="humanity-note" value={note} onChange={pickNote} suggestions={suggestions} maxLength={200} placeholder="Watched a friend flatline" />
+                    <WithSource source={{ to: '/compendium/cyberware', what: 'cyberware' }}>
+                        <Combobox id="humanity-note" value={note} onChange={pickNote} suggestions={suggestions} maxLength={200} placeholder="Watched a friend flatline" />
+                    </WithSource>
                 </div>
             </div>
             {piece?.hl && (

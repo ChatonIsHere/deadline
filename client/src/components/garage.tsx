@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle, headingClass } from '@/components/ui/card';
 import { Combobox } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Input, Label } from '@/components/ui/input';
+import { Input, Label, WithSource } from '@/components/ui/input';
 import { MoreMenu } from '@/components/ui/menu';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useBankChoices } from '@/lib/api';
@@ -397,13 +397,15 @@ function VehicleForm({ owner, vehicle, nomad, onDone }: { owner: FileOwner; vehi
                     />
                 </div>
                 <div>
-                    <Label htmlFor="vehicle-category" source={{ to: '/compendium/vehicles', what: 'vehicles' }} help={vehicle?.garage ? "the Garage's car is a Compact Groundcar, whichever model it is." : 'what kind of vehicle: Compact Groundcar, Superbike, AV-4...'}>
+                    <Label htmlFor="vehicle-category" help={vehicle?.garage ? "the Garage's car is a Compact Groundcar, whichever model it is." : 'what kind of vehicle: Compact Groundcar, Superbike, AV-4...'}>
                         Type
                     </Label>
                     {vehicle?.garage ? (
                         <Input id="vehicle-category" value={GARAGE_TYPE} disabled />
                     ) : (
-                        <Combobox id="vehicle-category" value={form.category} onChange={(category) => set({ category })} suggestions={categories} maxLength={60} placeholder="e.g. Compact Groundcar" />
+                        <WithSource source={{ to: '/compendium/vehicles', what: 'vehicles' }}>
+                            <Combobox id="vehicle-category" value={form.category} onChange={(category) => set({ category })} suggestions={categories} maxLength={60} placeholder="e.g. Compact Groundcar" />
+                        </WithSource>
                     )}
                 </div>
                 <div>
@@ -441,7 +443,7 @@ function VehicleForm({ owner, vehicle, nomad, onDone }: { owner: FileOwner; vehi
                 </div>
             )}
             <div>
-                <Label htmlFor="vehicle-upgrade" source={{ to: '/compendium/vehicle-upgrades', what: 'vehicle upgrades' }}>Vehicle Upgrades</Label>
+                <Label htmlFor="vehicle-upgrade">Vehicle Upgrades</Label>
                 {form.upgrades.length > 0 && (
                     <div className="mb-2 flex flex-wrap gap-1">
                         {form.upgrades.map((u) => (
@@ -455,9 +457,9 @@ function VehicleForm({ owner, vehicle, nomad, onDone }: { owner: FileOwner; vehi
                     </div>
                 )}
                 <div className="flex items-center gap-2">
-                    <div className="flex-1">
+                    <WithSource source={{ to: '/compendium/vehicle-upgrades', what: 'vehicle upgrades' }} className="flex-1">
                         <Combobox id="vehicle-upgrade" value={adding} onChange={setAdding} suggestions={upgrades} maxLength={80} placeholder="e.g. Bulletproof Glass" />
-                    </div>
+                    </WithSource>
                     <Button type="button" variant="outline" size="sm" disabled={!adding.trim() || form.upgrades.length >= MAX_UPGRADES} onClick={addUpgrade}>
                         Fit
                     </Button>

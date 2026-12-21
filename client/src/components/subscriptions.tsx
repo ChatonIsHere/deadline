@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Input, Label } from '@/components/ui/input';
+import { Input, Label, WithSource } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useSubscriptions } from '@/lib/api';
 import { type PickedEntry, pathOf, useEntriesWhere } from '@/lib/entry-pick';
@@ -119,21 +119,23 @@ function SubscriptionForm({ runner, editing, onDone }: { runner: RunnerView; edi
         >
             <DialogTitle help="type three letters to find one in the compendium: its price and how often fill in. anything else can be typed.">{editing ? `Change ${editing.name}` : 'Add a subscription'}</DialogTitle>
             <div>
-                <Label htmlFor="sub-name" source={{ to: '/compendium/gear', what: 'gear and services' }}>
+                <Label htmlFor="sub-name">
                     What
                 </Label>
-                <Combobox
-                    id="sub-name"
-                    value={name}
-                    onChange={(v) => {
-                        setName(v);
-                        pick(entries?.find((g) => g.entry.name.toLowerCase() === v.trim().toLowerCase()));
-                    }}
-                    onPick={(s) => pick(entries?.find((g) => pathOf(g.entry) === s.key))}
-                    suggestions={suggestions}
-                    maxLength={80}
-                    placeholder="e.g. Trauma Team (Silver)"
-                />
+                <WithSource source={{ to: '/compendium/gear', what: 'gear and services' }}>
+                    <Combobox
+                        id="sub-name"
+                        value={name}
+                        onChange={(v) => {
+                            setName(v);
+                            pick(entries?.find((g) => g.entry.name.toLowerCase() === v.trim().toLowerCase()));
+                        }}
+                        onPick={(s) => pick(entries?.find((g) => pathOf(g.entry) === s.key))}
+                        suggestions={suggestions}
+                        maxLength={80}
+                        placeholder="e.g. Trauma Team (Silver)"
+                    />
+                </WithSource>
             </div>
             <div className="grid grid-cols-2 gap-3">
                 <div>

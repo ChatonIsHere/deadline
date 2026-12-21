@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { Input, Label, Textarea, WithSource } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useBankChoices } from '@/lib/api';
 import { type PickedEntry, pathOf, useEntriesWhere } from '@/lib/entry-pick';
@@ -120,21 +120,23 @@ function AddForm({ runner, onDone }: { runner: RunnerView; onDone: () => void })
         >
             <DialogTitle help="type three letters to find a drug in the compendium: its secondary effect fills in. anything else can be typed.">Add an addiction</DialogTitle>
             <div>
-                <Label htmlFor="addiction-name" source={{ to: '/compendium/drugs', what: 'drugs' }}>
+                <Label htmlFor="addiction-name">
                     Drug
                 </Label>
-                <Combobox
-                    id="addiction-name"
-                    value={name}
-                    onChange={(v) => {
-                        setName(v);
-                        pick(drugs?.find((g) => g.entry.name.toLowerCase() === v.trim().toLowerCase()));
-                    }}
-                    onPick={(s) => pick(drugs?.find((g) => pathOf(g.entry) === s.key))}
-                    suggestions={suggestions}
-                    maxLength={80}
-                    placeholder="e.g. Black Lace"
-                />
+                <WithSource source={{ to: '/compendium/drugs', what: 'drugs' }}>
+                    <Combobox
+                        id="addiction-name"
+                        value={name}
+                        onChange={(v) => {
+                            setName(v);
+                            pick(drugs?.find((g) => g.entry.name.toLowerCase() === v.trim().toLowerCase()));
+                        }}
+                        onPick={(s) => pick(drugs?.find((g) => pathOf(g.entry) === s.key))}
+                        suggestions={suggestions}
+                        maxLength={80}
+                        placeholder="e.g. Black Lace"
+                    />
+                </WithSource>
             </div>
             <div>
                 <Label htmlFor="addiction-effect" help="what being hooked does to them: the drug's secondary effect.">

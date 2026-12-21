@@ -22,7 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle, headingClass, overlineClass } from '@/components/ui/card';
 import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { Input, Label, Textarea, WithSource } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useQuinnOn, useRunner, useUser } from '@/lib/api';
 import { asEntry } from '@/lib/homebrew';
@@ -107,7 +107,7 @@ export function RunnerInventionsPage() {
                                 <Plus aria-hidden /> Propose one
                             </Link>
                         </Button>
-                        <Help end>new items and upgrades, worked out with the admins. a Tech invents anything; a Medtech street drugs and a Netrunner cyberdecks, hardware and programs, once the crew's Medbay or Server Room is upgraded. anyone can commission an upgrade from an NPC Tech. once it's priced and taken, the runner puts in the DT, and its schematic goes in their files.</Help>
+                        <Help end size="button">new items and upgrades, worked out with the admins. a Tech invents anything; a Medtech street drugs and a Netrunner cyberdecks, hardware and programs, once the crew's Medbay or Server Room is upgraded. anyone can commission an upgrade from an NPC Tech. once it's priced and taken, the runner puts in the DT, and its schematic goes in their files.</Help>
                     </div>
                 )
             }
@@ -317,12 +317,14 @@ function RefsField({ refs, onChange, error }: { refs: InventionRef[]; onChange: 
     const set = (at: number, patch: Partial<InventionRef>) => onChange(refs.map((r, i) => (i === at ? { ...r, ...patch } : r)));
     return (
         <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="ref-0" source={{ to: '/compendium', what: 'items' }} help="items of about the same power or price, and why. the admins price it against these.">
+            <Label htmlFor="ref-0" help="items of about the same power or price, and why. the admins price it against these.">
                 Compared with
             </Label>
             {refs.map((r, at) => (
                 <div key={at} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto]">
-                    <Combobox id={`ref-${at}`} aria-label={`Item ${at + 1}`} value={r.name} maxLength={80} placeholder="e.g. Stun Gun" suggestions={suggestions} onChange={(name) => set(at, { name, link: null })} onPick={(s) => set(at, { name: s.value, link: s.key ?? null })} />
+                    <WithSource source={{ to: '/compendium', what: 'items' }}>
+                        <Combobox id={`ref-${at}`} aria-label={`Item ${at + 1}`} value={r.name} maxLength={80} placeholder="e.g. Stun Gun" suggestions={suggestions} onChange={(name) => set(at, { name, link: null })} onPick={(s) => set(at, { name: s.value, link: s.key ?? null })} />
+                    </WithSource>
                     <Button type="button" variant="ghost" size="icon" aria-label={`Take out item ${at + 1}`} title="Take it out" className="sm:order-last" onClick={() => onChange(refs.filter((_, i) => i !== at))}>
                         <X aria-hidden />
                     </Button>

@@ -76,7 +76,11 @@ function Section({ title, help, action, children }: { title: string; help?: stri
                 <h2 className={headingClass}>{title}</h2>
                 <span className="h-0.5 flex-1 bg-border" />
                 {action}
-                {help && <Help end>{help}</Help>}
+                {help && (
+                    <Help end size={action ? 'button' : 'mark'}>
+                        {help}
+                    </Help>
+                )}
             </div>
             {children}
         </section>

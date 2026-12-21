@@ -122,6 +122,8 @@ Pick a button's variant by what it says:
 - Search pickers list nothing until three characters are typed (`MIN_SEARCH`).
 - A search box shows its own text, never text read back from the address or the server: that loses letters and throws the cursor to the end. To keep a search in the address, use `useUrlText`.
 - Explanations go behind the `?` (`help` on `Label`, `CardTitle` and `DialogTitle`), at the far right of the row. Don't write paragraphs over a form or repeat what the screen already shows.
+- A `?` in a row of buttons is button-sized (`Help size="button"`; `CardTitle` does it when it has `actions`), so it lines up with them.
+- A field whose suggestions come from the compendium has the book at its end, in one group with the box (`WithSource`), not up by its label.
 - A window with no description gets `aria-describedby={undefined}`.
 - Placeholders are an example (`e.g. War chest`) or a short prompt (`Pick one`), never the only label.
 - What's wrong goes under the field (`FieldError`), and says how to fix it.

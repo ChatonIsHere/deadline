@@ -2,7 +2,6 @@ import { BookOpen, Minus, Plus } from 'lucide-react';
 import { type ComponentProps, type ReactNode, type Ref, useRef } from 'react';
 import { Link } from 'react-router';
 import { Help } from '@/components/common';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 export const fieldClass =
@@ -125,7 +124,6 @@ export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
     );
 }
 
-/** A field's label. `help` adds a "?" with an explanation next to it (outside the label, which can't hold a button). */
 /** Where a field's suggestions come from: the compendium's page for them, opened in a new tab so the form keeps what's typed */
 export interface FieldSource {
     to: string;
@@ -133,22 +131,28 @@ export interface FieldSource {
     what: string;
 }
 
-export function Label({ className, help, source, ...props }: ComponentProps<'label'> & { help?: string; source?: FieldSource }) {
-    const label = <label className={cn('mb-1 block font-display text-xs tracking-widest text-muted-foreground uppercase', (help || source) && 'mb-0', className)} {...props} />;
-    if (!help && !source) return label;
-    const browse = source && `Browse ${source.what} in the compendium`;
+/** A field with a book at its end that opens the compendium's page for it: one group, like − box +. Without a source it's just the field. */
+export function WithSource({ source, className, children }: { source?: FieldSource; className?: string; children: ReactNode }) {
+    if (!source) return children;
+    const browse = `Browse ${source.what} in the compendium`;
+    return (
+        <div className={cn('flex min-w-0 items-stretch gap-0.5', className)}>
+            <div className="min-w-0 flex-1">{children}</div>
+            <Link to={source.to} target="_blank" aria-label={browse} title={browse} className={cn(stepButtonClass, 'w-9 outline-none [--cut:8px] focus-visible:bg-primary focus-visible:text-primary-foreground')}>
+                <BookOpen className="size-4" aria-hidden />
+            </Link>
+        </div>
+    );
+}
+
+/** A field's label. `help` adds a "?" with an explanation next to it (outside the label, which can't hold a button). */
+export function Label({ className, help, ...props }: ComponentProps<'label'> & { help?: string }) {
+    const label = <label className={cn('mb-1 block font-display text-xs tracking-widest text-muted-foreground uppercase', help && 'mb-0', className)} {...props} />;
+    if (!help) return label;
     return (
         <div className="mb-1 flex items-center gap-2">
             {label}
-            {source && (
-                // Kept to the label's height, like the ?, so a field with one lines up with one without
-                <Button asChild variant="outline" size="icon-sm" className="-my-1.5 ml-auto pointer-coarse:-my-2">
-                    <Link to={source.to} target="_blank" aria-label={browse} title={browse}>
-                        <BookOpen aria-hidden />
-                    </Link>
-                </Button>
-            )}
-            {help && <Help end={!source}>{help}</Help>}
+            <Help end>{help}</Help>
         </div>
     );
 }

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { Combobox } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Input, Label } from '@/components/ui/input';
+import { Input, Label, WithSource } from '@/components/ui/input';
 import { Select, type SelectOption } from '@/components/ui/select';
 import { api, useAction, useBankChoices } from '@/lib/api';
 import { formatDay, useTimeZone } from '@/lib/time';
@@ -146,10 +146,12 @@ function AddForm({ runner, data, onDone }: { runner: RunnerView; data: InjuriesV
         >
             <DialogTitle help="the book's Body and Head tables, by their 2d6 roll. its effect, Quick Fix and Treatment fill in. anything else can be typed.">Add an injury</DialogTitle>
             <div>
-                <Label htmlFor="injury-pick" source={{ to: '/compendium/critical-injuries', what: 'critical injuries' }}>
+                <Label htmlFor="injury-pick">
                     Injury
                 </Label>
-                <Select id="injury-pick" value={injury} onChange={setInjury} options={INJURY_OPTIONS} />
+                <WithSource source={{ to: '/compendium/critical-injuries', what: 'critical injuries' }}>
+                    <Select id="injury-pick" value={injury} onChange={setInjury} options={INJURY_OPTIONS} />
+                </WithSource>
             </div>
             {book ? (
                 <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
