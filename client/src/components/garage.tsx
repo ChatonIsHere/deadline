@@ -1,5 +1,5 @@
 import type { FileOwner } from '@shared/files';
-import { MAX_SPACES, SPACE_KINDS, spaceCount, type SpaceKind, type Spaces, spacesInput } from '@shared/parking';
+import { MAX_SPACES, SPACE_KINDS, shownSpaces, spaceCount, type SpaceKind, type Spaces, spacesInput } from '@shared/parking';
 import { type GarageView, vehicleInput, type VehicleView } from '@shared/schemas';
 import { VEHICLE_CATEGORIES, vehicleStats } from '@shared/vehicle-models';
 import { FAMILY_HEAD_RANK, FAMILY_REPAIR_COST, FAMILY_REPAIR_DAYS, FAMILY_UPGRADE_COST, type FamilyView } from '@shared/motorpool';
@@ -77,7 +77,9 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
     const left = new Set(out);
     const full = parking !== null && out.length > 0;
     // Only worth a list when they aren't all for anything, or bikes are sharing
-    const sorted = spaces.some((s) => s.kind !== 'any' || s.bikes);
+    const shown = shownSpaces(spaces);
+    const sorted = shown.some((s) => s.kind !== 'any');
+    const total = spaceCount(shown);
 
     return (
         <Card className="space-y-4">
@@ -114,24 +116,16 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
                 )}
             </CardTitle>
             <p className={cn('text-sm', full ? 'text-destructive' : 'text-muted-foreground')}>
-                {parking === null ? `${used} parked.` : `${used} vehicle${used === 1 ? '' : 's'}, ${parking} space${parking === 1 ? '' : 's'}${full ? (used > parking ? ': too many.' : '. not all of them fit.') : '.'}`}
+                {parking === null ? `${used} parked.` : `${used} vehicle${used === 1 ? '' : 's'}, ${total} space${total === 1 ? '' : 's'}${full ? (used > total ? ': too many.' : '. not all of them fit.') : '.'}`}
             </p>
             {sorted && (
                 <ul className="flex flex-wrap gap-2" aria-label="Parking spaces">
-                    {spaces.map((s) => (
+                    {shown.map((s) => (
                         <li key={s.kind} className="cut flex items-baseline gap-2 bg-muted px-2 py-1 text-sm [--cut:4px]">
                             {SPACE_KINDS[s.kind].label}
                             <span className={cn('font-display tabular-nums', s.taken < s.count ? 'text-primary' : 'text-muted-foreground')} aria-label={`${s.taken} of ${s.count} taken`}>
                                 {s.taken}/{s.count}
                             </span>
-                            {s.bikes && (
-                                <>
-                                    Roadbikes
-                                    <span className={cn('font-display tabular-nums', s.bikes.parked < s.bikes.fit ? 'text-primary' : 'text-muted-foreground')} aria-label={`${s.bikes.parked} of ${s.bikes.fit} parked`}>
-                                        {s.bikes.parked}/{s.bikes.fit}
-                                    </span>
-                                </>
-                            )}
                         </li>
                     ))}
                 </ul>
@@ -139,7 +133,7 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
             <Dialog open={spacing} onOpenChange={setSpacing}>
                 <DialogContent aria-describedby={undefined}>
                     <DialogTitle
-                        help={`what each parking space is for. a smaller vehicle fits in a bigger one's space: a car in a truck's, or two roadbikes in either's.${crew ? ' accommodation installed in the HQ brings its own on top, for any vehicle.' : ''} somewhere new to live, or a new number of spaces for it, starts this again.`}
+                        help={`what each parking space is for. a smaller vehicle fits in a bigger one's space: a car in a truck's, or two roadbikes in either's, which then shows as two roadbike spaces.${crew ? ' accommodation installed in the HQ brings its own on top, for any vehicle.' : ''} somewhere new to live, or a new number of spaces for it, starts this again.`}
                     >
                         Parking spaces
                     </DialogTitle>

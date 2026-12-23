@@ -203,10 +203,10 @@ export const DEFAULT_TEMPLATES: ReadonlyMap<string, PropertyTemplateInput> = new
         parking: [],
     }),
     listed('industrial-unit', {
-        description: 'Concrete floor, high roof and a loading door big enough to drive through. There’s an office, a bathroom and storage. Nobody’s meant to live here, so bedrooms are yours to install, and no neighbours means no complaints.',
+        description: 'Concrete floor, high roof and a loading bay big enough to drive into. There’s an office, a bathroom and storage. Nobody’s meant to live here, so bedrooms are yours to install, and no neighbours means no complaints.',
         source: 'Homes for Runners',
         open: true,
-        rooms: [room('Open floor space', 'open'), room('Office', 'office'), room('Bathroom', 'bathroom'), room('Storage', 'storage'), room('Loading door', 'access')],
+        rooms: [room('Open floor space', 'open'), room('Office', 'office'), room('Bathroom', 'bathroom'), room('Storage', 'storage'), room('Loading bay', 'access')],
         parking: [],
     }),
     listed('abandoned-motel', {
@@ -227,7 +227,7 @@ export const DEFAULT_TEMPLATES: ReadonlyMap<string, PropertyTemplateInput> = new
         description: 'A whole factory floor with offices, storage and a loading bay, and ways in from the roof and below. It’s enormous, and yours to fit out: install as many bedrooms as you like.',
         source: 'Homes for Runners',
         open: true,
-        rooms: [room('Factory floor', 'open'), room('Offices', 'office'), room('Storage', 'storage'), room('Bathroom', 'bathroom'), room('Loading bay', 'access'), room('Rooftop/underground access', 'access')],
+        rooms: [room('Factory floor', 'open'), room('Offices', 'office'), room('Storage', 'storage'), room('Bathroom', 'bathroom'), room('Loading bay', 'access'), room('Rooftop', 'outdoor')],
         parking: [],
     }),
     listed('luxury-penthouse', {

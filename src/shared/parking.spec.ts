@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { addSpaces, fits, park, parkWith, type Parked, savedSpaces, type Spaces, spacesFor, spacesInput } from './parking';
+import { addSpaces, fits, park, parkWith, shownSpaces, type Parked, savedSpaces, type Spaces, spacesFor, spacesInput } from './parking';
 import { VEHICLE_STATS } from './vehicle-models';
 
 const v = (id: string, category: string, type: Parked['type'] = 'land'): Parked => ({ id, category, type });
@@ -48,6 +48,20 @@ describe('parking', () => {
         // Spaces set aside for someone are theirs first, and add up with the rest
         const { filled, out } = parkWith([{ kind: 'car', count: 2 }], [{ ...bike('a'), by: 'x' }, { ...bike('b'), by: 'y' }, { ...bike('c'), by: 'y' }], [{ runnerId: 'x', kind: 'car', count: 1 }]);
         assert.deepEqual([filled, out], [[{ taken: 2, bikes: { parked: 3, fit: 4 } }], []]);
+    });
+
+    it('shows a space that bikes share as two for roadbikes', () => {
+        const shown = (rows: Spaces[], vehicles: Parked[]) => {
+            const { filled } = park(rows, vehicles);
+            return shownSpaces(rows.map((r, i) => ({ ...r, ...filled[i] }))).map((s) => `${s.kind} ${s.taken}/${s.count}`);
+        };
+        const five: Spaces[] = [{ kind: 'car', count: 5 }];
+        assert.deepEqual(shown(five, [car('a'), car('b'), car('c')]), ['car 3/5']);
+        assert.deepEqual(shown(five, [car('a'), car('b'), car('c'), bike('d')]), ['car 3/4', 'bike 1/2']);
+        assert.deepEqual(shown(five, [bike('a'), bike('b'), bike('c')]), ['car 0/3', 'bike 3/4']);
+        // With the ones that were for roadbikes already
+        assert.deepEqual(shown([{ kind: 'bike', count: 1 }, { kind: 'car', count: 2 }], [bike('a'), bike('b')]), ['bike 2/3', 'car 0/1']);
+        assert.deepEqual(shown([{ kind: 'any', count: 1 }], [bike('a')]), ['bike 1/2']);
     });
 
     it('moves one over to make room for another', () => {

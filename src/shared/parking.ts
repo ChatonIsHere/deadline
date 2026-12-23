@@ -147,6 +147,17 @@ export function park(rows: readonly Spaces[], vehicles: readonly Parked[]): { fi
     return { filled, out };
 }
 
+/** The spaces as they're shown: one that bikes share is two for roadbikes, and no longer one of its own kind */
+export function shownSpaces(rows: readonly (Spaces & Filled)[]): (Spaces & { taken: number })[] {
+    const shared = rows.reduce((n, r) => ({ parked: n.parked + (r.bikes?.parked ?? 0), fit: n.fit + (r.bikes?.fit ?? 0) }), { parked: 0, fit: 0 });
+    const shown = rows.map(({ kind, count, taken, bikes }) => {
+        const gone = (bikes?.fit ?? 0) / bikesIn('any');
+        return kind === 'bike' ? { kind, count: count + shared.fit, taken: taken + shared.parked } : { kind, count: count - gone, taken: taken - gone };
+    });
+    if (shared.fit && !rows.some((r) => r.kind === 'bike')) shown.push({ kind: 'bike', count: shared.fit, taken: shared.parked });
+    return shown.filter((r) => r.count > 0);
+}
+
 const both = (a: Filled, b: Filled): Filled => ({
     taken: a.taken + b.taken,
     bikes: a.bikes && b.bikes ? { parked: a.bikes.parked + b.bikes.parked, fit: a.bikes.fit + b.bikes.fit } : (a.bikes ?? b.bikes),
