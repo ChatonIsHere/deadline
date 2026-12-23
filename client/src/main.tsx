@@ -125,6 +125,7 @@ const router = createBrowserRouter(
                 <Route path="admin/library" lazy={page('library', 'LibraryPage')} />
                 <Route path="admin/availability" lazy={page('availability', 'AvailabilityPage')} />
                 <Route path="admin/costs" lazy={page('discounts', 'DiscountsPage')} />
+                <Route path="admin/properties" lazy={page('property-templates', 'PropertyTemplatesPage')} />
                 <Route path="admin/downtime" lazy={page('downtime-activities', 'DowntimeActivitiesPage')} />
                 <Route path="admin/compendium" lazy={page('compendium-entries', 'WaitingEntriesPage')} />
                 <Route path="admin/inventions" lazy={page('inventions', 'WaitingInventionsPage')} />

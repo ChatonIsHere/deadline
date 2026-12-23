@@ -1,0 +1,251 @@
+import { z } from 'zod';
+import { CUSTOM_LIMITS, LIVING } from './downtime';
+import { HQ_LISTINGS } from './hq';
+import { MAX_SPACES, SPACE_KINDS, type SpaceKind } from './parking';
+
+// Properties: the places runners live in and crews make their HQ. Admins keep the templates
+// they're made from: the rooms, the parking, what it costs and what living there gives.
+
+/** What a room can be for, in the order the picker lists them. The key is what's saved, so it never changes. An HQ Improvement's room has the Improvement's own key. */
+export const ROOM_PURPOSES = {
+    bedroom: 'Bedroom',
+    living: 'Living space',
+    kitchen: 'Kitchen',
+    dining: 'Dining',
+    bathroom: 'Bathroom',
+    laundry: 'Laundry',
+    storage: 'Storage',
+    office: 'Office',
+    entertainment: 'Entertainment',
+    outdoor: 'Outdoors',
+    open: 'Open floor',
+    access: 'Way in',
+    garage: 'Garage',
+    lockup: 'Lockup',
+    lounge: 'Lounge',
+    medbay: 'Medbay',
+    'server-room': 'Server room',
+    studio: 'Studio',
+    'training-area': 'Training area',
+    workshop: 'Workshop',
+    workstation: 'Workstation',
+} as const;
+export type RoomPurpose = keyof typeof ROOM_PURPOSES;
+const PURPOSES = Object.keys(ROOM_PURPOSES) as [RoomPurpose, ...RoomPurpose[]];
+
+/** Whose a parking space is: the place's own, the building's (shared with its neighbours), or just the street */
+export const PARKING_ACCESS = { private: 'Private', shared: 'Shared building', street: 'Street' } as const;
+export type ParkingAccess = keyof typeof PARKING_ACCESS;
+const ACCESS = Object.keys(PARKING_ACCESS) as [ParkingAccess, ...ParkingAccess[]];
+
+export const PROPERTY_TAKERS = { both: 'Runners and crews', runners: 'Runners', crews: 'Crews' } as const;
+export type PropertyTakers = keyof typeof PROPERTY_TAKERS;
+const TAKERS = Object.keys(PROPERTY_TAKERS) as [PropertyTakers, ...PropertyTakers[]];
+
+export const MAX_TEMPLATE_ROOMS = 40;
+export const MAX_ROOM_COUNT = 50;
+export const MAX_ROOM_PURPOSES = 6;
+export const MAX_PROPERTY_PRICE = 100_000_000;
+
+/** So many of one kind of room. A room can be for several things at once (a medbay that's also the workshop). */
+export interface TemplateRoom {
+    name: string;
+    count: number;
+    purposes: RoomPurpose[];
+    /** How many people have their bedroom in each: 0 unless it's a bedroom */
+    beds: number;
+    note: string;
+}
+
+/** So many parking spaces of one kind */
+export interface TemplateParking {
+    kind: SpaceKind;
+    access: ParkingAccess;
+    count: number;
+    note: string;
+}
+
+const eb = z.number().int().min(0).max(MAX_PROPERTY_PRICE);
+
+const roomInput = z
+    .object({
+        name: z.string().trim().min(1, 'Name each room.').max(60),
+        count: z.number().int().min(1, 'At least one of each room.').max(MAX_ROOM_COUNT),
+        purposes: z.array(z.enum(PURPOSES)).min(1, 'Say what each room is for.').max(MAX_ROOM_PURPOSES),
+        beds: z.number().int().min(0).max(10),
+        note: z.string().trim().max(200).default(''),
+    })
+    .refine((r) => new Set(r.purposes).size === r.purposes.length, 'A room has each purpose once.')
+    .refine((r) => r.purposes.includes('bedroom') === r.beds > 0, 'A bedroom sleeps at least one, and nothing else sleeps anyone.');
+
+const parkingInput = z.object({
+    kind: z.enum(Object.keys(SPACE_KINDS) as [SpaceKind, ...SpaceKind[]]),
+    access: z.enum(ACCESS),
+    count: z.number().int().min(1, 'At least one space.').max(MAX_SPACES),
+    note: z.string().trim().max(200).default(''),
+});
+
+export const propertyTemplateInput = z
+    .object({
+        name: z.string().trim().min(1, 'Name it.').max(80),
+        description: z.string().trim().max(1500).default(''),
+        /** Where it's from: "CP:R p.379" */
+        source: z.string().trim().max(120).default(''),
+        takers: z.enum(TAKERS),
+        /** Any number of rooms can be built in it */
+        open: z.boolean(),
+        /** Whether anyone can take it now. Off: those who have it keep it */
+        listed: z.boolean(),
+        /** Eb a month. None: it can't be rented */
+        rent: eb.nullable(),
+        /** To buy outright. None: it can't be bought */
+        price: eb.nullable(),
+        dtMonth: z.number().int().min(0).max(CUSTOM_LIMITS.dtMonth),
+        dtGig: z.number().int().min(0).max(CUSTOM_LIMITS.dtGig),
+        humanity: z.number().int().min(CUSTOM_LIMITS.minHumanity).max(CUSTOM_LIMITS.maxHumanity),
+        rooms: z.array(roomInput).max(MAX_TEMPLATE_ROOMS),
+        parking: z.array(parkingInput).max(20),
+    })
+    .refine((t) => t.rent !== null || t.price !== null, { message: 'Give it a rent, a price or both.', path: ['rent'] })
+    .refine((t) => t.parking.reduce((n, p) => n + p.count, 0) <= MAX_SPACES, { message: `${MAX_SPACES} parking spaces at most.`, path: ['parking'] })
+    .refine((t) => t.takers === 'crews' || bedroomsIn(t.rooms) > 0, { message: 'Only crews can take a place with no bedrooms.', path: ['takers'] });
+export type PropertyTemplateInput = z.infer<typeof propertyTemplateInput>;
+
+export interface PropertyTemplateView extends PropertyTemplateInput {
+    id: string;
+    /** One the board came with: it can be changed, unlisted and put back as it was, but not deleted */
+    builtIn: boolean;
+    /** Whether a built-in one is still as it came */
+    changed: boolean;
+}
+
+export const propertyOrderInput = z.object({ ids: z.array(z.uuid()).max(500) });
+
+/** How many people can have a bedroom there */
+export const bedroomsIn = (rooms: readonly Pick<TemplateRoom, 'count' | 'beds'>[]) => rooms.reduce((n, r) => n + r.count * r.beds, 0);
+
+/** Its parking spaces, the street's left out: those are nobody's */
+export const spacesIn = (parking: readonly Pick<TemplateParking, 'access' | 'count'>[]) => parking.reduce((n, p) => n + (p.access === 'street' ? 0 : p.count), 0);
+
+/** The rooms an HQ Improvement could go in */
+export const roomsFor = (rooms: readonly TemplateRoom[], purpose: RoomPurpose) => rooms.filter((r) => r.purposes.includes(purpose));
+
+const room = (name: string, purposes: RoomPurpose | RoomPurpose[], extra: Partial<Pick<TemplateRoom, 'count' | 'beds' | 'note'>> = {}): TemplateRoom => {
+    const list = Array.isArray(purposes) ? purposes : [purposes];
+    return { name, count: 1, purposes: list, beds: list.includes('bedroom') ? 1 : 0, note: '', ...extra };
+};
+const spaces = (count: number, access: ParkingAccess, kind: SpaceKind = 'any', note = ''): TemplateParking => ({ kind, access, count, note });
+
+const LOW = [room('Living space', 'living'), room('Basic bathroom', 'bathroom'), room('Storage', 'storage'), room('Kitchenette', 'kitchen')];
+const MIDDLE = [room('Living room', 'living'), room('Bathroom', 'bathroom', { count: 2 }), room('Storage', 'storage'), room('Laundry room', 'laundry'), room('Kitchen', 'kitchen'), room('Dining room', 'dining'), room('Balcony', 'outdoor')];
+const HIGH = [room('Living room', 'living'), room('Second living room', 'living'), room('Bathroom', 'bathroom', { count: 2 }), room('Storage room', 'storage'), room('Laundry room', 'laundry'), room('Kitchen', 'kitchen'), room('Dining room', 'dining'), room('Balcony', 'outdoor')];
+/** Bedrooms, one of them the master suite */
+const suite = (beds: number) => [room('Master suite', 'bedroom'), room('Bedroom', 'bedroom', { count: beds - 1 })];
+
+type Extras = Pick<PropertyTemplateInput, 'description' | 'source' | 'rooms' | 'parking'> & Partial<Pick<PropertyTemplateInput, 'takers' | 'open' | 'name'>>;
+
+const home = (key: string, extras: Extras): [string, PropertyTemplateInput] => {
+    const l = LIVING.find((p) => p.key === key)!;
+    return [key, { name: l.label, takers: 'both', open: false, listed: true, rent: l.rent, price: l.price, dtMonth: l.dtMonth, dtGig: l.dtGig, humanity: l.humanity, ...extras }];
+};
+/** A listed property: living there gives what the living table's place it's taken as does */
+const listed = (key: string, extras: Extras): [string, PropertyTemplateInput] => {
+    const h = HQ_LISTINGS.find((p) => p.key === key)!;
+    const l = LIVING.find((p) => p.key === h.like)!;
+    return [key, { name: h.label, takers: 'crews', open: false, listed: true, rent: h.rent, price: h.price, dtMonth: l.dtMonth, dtGig: l.dtGig, humanity: l.humanity, ...extras }];
+};
+
+const LOW_TEXT = 'A plain, lockable place of your own: somewhere to sit, a kitchenette, a basic bathroom and room for your things. No parking comes with it, so a car stays on the street.';
+const MIDDLE_TEXT = 'A proper apartment in a building that looks after itself: two bathrooms, a full kitchen, a dining room, your own laundry and a small balcony. Cars go in the building garage. Close to what a Corp gives its Execs, without the Corp listening in.';
+const HIGH_TEXT = "A conapt over two floors: a master suite, two living rooms, a dining room and a balcony with a view worth paying for. The building's garage has a pad on the roof for an AV.";
+
+/**
+ * The places the board comes with, by key: the living table's, then the HQ listings. The words are
+ * the board's own, going by Core's housing (CP:R p.378-380), and the rooms are what the table settled on.
+ */
+export const DEFAULT_TEMPLATES: ReadonlyMap<string, PropertyTemplateInput> = new Map([
+    home('coffin', {
+        description: 'A windowless cell with a strong lock and a bed, desk and screen that fold out of the wall. There’s room for you and about a backpack. The shower and toilet are down the hall, shared with the whole floor, and two people in a cube never sleep well.',
+        source: 'CP:R p.378',
+        rooms: [room('Cube', 'bedroom')],
+        parking: [],
+    }),
+    home('low-1', {
+        name: 'Low class, 1 occupant (Cargo Container)',
+        description: 'A shipping container somebody turned into a home: a bed, a desk, power, a fridge and a microwave, behind a strong lock. There’s more storage than you’d expect. A car stays on the street, and in the Combat Zone it won’t stay untouched.',
+        source: 'CP:R p.379, Homes for Runners',
+        rooms: [room('Bedroom', 'bedroom'), ...LOW],
+        parking: [],
+    }),
+    home('low-2', { description: LOW_TEXT, source: 'Living table, after CP:R p.379', rooms: [room('Bedroom', 'bedroom', { count: 2 }), ...LOW], parking: [] }),
+    home('low-3', { description: LOW_TEXT, source: 'Living table, after CP:R p.379', rooms: [room('Bedroom', 'bedroom', { count: 3 }), ...LOW], parking: [] }),
+    home('middle-2', { description: MIDDLE_TEXT, source: 'Living table, after CP:R p.379', rooms: [room('Bedroom', 'bedroom', { count: 2 }), ...MIDDLE], parking: [spaces(1, 'shared')] }),
+    home('middle-3', { description: MIDDLE_TEXT, source: 'Living table, after CP:R p.379', rooms: [room('Bedroom', 'bedroom', { count: 3 }), ...MIDDLE], parking: [spaces(1, 'shared')] }),
+    home('middle-4', { description: MIDDLE_TEXT, source: 'Living table, after CP:R p.379', rooms: [room('Bedroom', 'bedroom', { count: 4 }), ...MIDDLE], parking: [spaces(2, 'shared')] }),
+    home('high-3', { description: HIGH_TEXT, source: 'Living table, after CP:R p.379', rooms: [...suite(3), ...HIGH], parking: [spaces(2, 'shared'), spaces(1, 'shared', 'air', 'Roof pad')] }),
+    home('high-4', { description: HIGH_TEXT, source: 'Living table, after CP:R p.379', rooms: [...suite(4), ...HIGH], parking: [spaces(3, 'shared'), spaces(1, 'shared', 'air', 'Roof pad')] }),
+    home('high-5', { description: HIGH_TEXT, source: 'Living table, after CP:R p.379', rooms: [...suite(5), ...HIGH], parking: [spaces(4, 'shared'), spaces(1, 'shared', 'air', 'Roof pad')] }),
+    listed('studio-apartment', {
+        description: 'One room to live and sleep in, with a kitchenette and a bathroom with its own shower. It’s in the heart of the city and there isn’t much of it, but it’s yours.',
+        source: 'Homes for Runners, CP:R p.379',
+        takers: 'both',
+        rooms: [room('Living/bedroom', ['bedroom', 'living'], { beds: 2 }), room('Bathroom with shower', 'bathroom'), room('Kitchenette', 'kitchen'), room('Storage', 'storage')],
+        parking: [],
+    }),
+    listed('two-bedroom-apartment', {
+        description: 'Two real bedrooms, a living room, a full kitchen and laundry you don’t have to share. A third can sleep in the box room, if nobody minds. A solid start for a crew that’s growing.',
+        source: 'Homes for Runners, CP:R p.379',
+        takers: 'both',
+        rooms: [room('Bedroom', 'bedroom', { count: 2 }), room('Box room', 'bedroom', { note: 'Or the living area' }), room('Living room', 'living'), room('Bathroom', 'bathroom'), room('Laundry', 'laundry'), room('Full kitchen', 'kitchen'), room('Storage', 'storage')],
+        parking: [],
+    }),
+    listed('industrial-unit', {
+        description: 'Concrete floor, high roof and a loading door big enough to drive through. There’s an office, a bathroom and storage. Nobody’s meant to live here, so any bedroom is one you build, and no neighbours means no complaints.',
+        source: 'Homes for Runners',
+        open: true,
+        rooms: [room('Open floor space', 'open'), room('Office', 'office'), room('Bathroom', 'bathroom'), room('Storage', 'storage'), room('Loading door', 'access')],
+        parking: [],
+    }),
+    listed('abandoned-motel', {
+        description: 'Reception, a manager’s office, a laundry and rows of guest rooms nobody’s slept in for years. Do up as many as you like. The lot outside holds twenty.',
+        source: 'Homes for Runners',
+        open: true,
+        rooms: [room('Reception area', 'living'), room('Manager’s office', 'office'), room('Laundry', 'laundry'), room('Bathroom', 'bathroom'), room('Guest rooms', 'open', { note: 'To be refurbished' })],
+        parking: [spaces(20, 'private', 'any', 'Open lot')],
+    }),
+    listed('upscale-conapt', {
+        description: 'Two floors, a master suite, a lounge and a second living room, a dining room and a balcony. The security is better and so are the neighbours. Its spaces are in the building’s garage.',
+        source: 'Homes for Runners, CP:R p.379',
+        takers: 'both',
+        rooms: [...suite(4), room('Lounge', ['living', 'lounge']), room('Second living room', 'living'), room('Bathroom', 'bathroom', { count: 2 }), room('Full kitchen', 'kitchen'), room('Dining room', 'dining'), room('Balcony', 'outdoor'), room('Storage room', 'storage'), room('Laundry room', 'laundry')],
+        parking: [spaces(2, 'shared')],
+    }),
+    listed('abandoned-factory', {
+        description: 'A whole factory floor with offices, storage and a loading bay, and ways in from the roof and below. It’s empty, enormous and yours to build in.',
+        source: 'Homes for Runners',
+        open: true,
+        rooms: [room('Factory floor', 'open'), room('Offices', 'office'), room('Storage', 'storage'), room('Bathroom', 'bathroom'), room('Loading bay', 'access'), room('Rooftop/underground access', 'access')],
+        parking: [],
+    }),
+    listed('luxury-penthouse', {
+        description: 'The top two floors of a tower, reached by your own elevator. There’s a master suite and four more bedrooms, all unfurnished, a large lounge, a palatial dining room, a room fitted out as both medbay and workshop, and a private roof with an infinity pool and a helipad. The garage is yours alone, with room to work on what’s in it.',
+        source: 'Homes for Runners, CP:R p.380',
+        takers: 'both',
+        rooms: [
+            ...suite(5),
+            room('Large lounge', ['living', 'lounge']),
+            room('Second living room', 'living'),
+            room('Bathroom', 'bathroom', { count: 2 }),
+            room('Storage room', 'storage'),
+            room('Full kitchen', 'kitchen'),
+            room('Palatial dining room', 'dining'),
+            room('Entertainment room', 'entertainment'),
+            room('Medbay/workshop', ['medbay', 'workshop']),
+            room('Private garage', 'garage', { note: 'Room for a vehicle workshop' }),
+            room('Private roof', 'outdoor', { note: 'Infinity pool and BBQ' }),
+            room('Private elevator', 'access'),
+            room('Laundry room', 'laundry'),
+        ],
+        parking: [spaces(5, 'private', 'any', 'Garage, good-sized spaces'), spaces(1, 'private', 'air', 'Helipad')],
+    }),
+]);

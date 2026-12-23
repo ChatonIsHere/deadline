@@ -2246,6 +2246,37 @@ enum ActivityRollUse {
   @@map("activity_roll_use")
 }
 
+/// A kind of place runners can live in and crews can make their HQ (src/shared/properties.ts). Admins keep the list
+model PropertyTemplate {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// One the board came with (DEFAULT_TEMPLATES). None: admins made it
+  key         String?  @unique
+  name        String
+  description String   @default("")
+  source      String   @default("")
+  /// both | runners | crews. Only crews when it has no bedrooms
+  takers      String   @default("both")
+  /// Any number of rooms can be built in it
+  open        Boolean  @default(false)
+  /// Off: nobody new can take it
+  listed      Boolean  @default(true)
+  /// Eb a month, and to buy outright. None: it can't be
+  rent        Int?
+  price       Int?
+  /// What living there gives, as the living table does
+  dtMonth     Int      @map("dt_month")
+  dtGig       Int      @map("dt_gig")
+  humanity    Int
+  /// TemplateRoom[] and TemplateParking[]
+  rooms       Json     @default("[]")
+  parking     Json     @default("[]")
+  position    Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("property_templates")
+}
+
 /**
  * Something to spend downtime on, picked from a list on the downtime panel: spending it records
  * its DT with the note filled in. With a role, only runners with that role see it, with what their

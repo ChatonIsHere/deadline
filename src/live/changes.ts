@@ -337,6 +337,7 @@ const RULES: Record<string, Rule> = {
     // Costs and activities show on every runner's downtime
     CostDiscount: { topics: ['discounts', 'runners'] },
     AdminCut: { topics: ['activities', 'runners'] },
+    PropertyTemplate: { topics: ['properties'] },
     AdminCutPayout: { topics: ['activities', 'runners'] },
     DowntimeActivity: { topics: ['activities', 'runners'] },
     DowntimeActivityCrew: { topics: ['activities', 'runners'] },

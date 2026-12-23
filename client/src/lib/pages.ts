@@ -23,6 +23,7 @@ export const pages = {
     'availability': () => import('@/pages/availability'),
     'discounts': () => import('@/pages/discounts'),
     'downtime-activities': () => import('@/pages/downtime-activities'),
+    'property-templates': () => import('@/pages/property-templates'),
     'inventions': () => import('@/pages/inventions'),
     'rewards': () => import('@/pages/rewards'),
     'rumours': () => import('@/pages/rumours'),
