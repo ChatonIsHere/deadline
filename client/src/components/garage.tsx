@@ -109,20 +109,11 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
                     </span>
                 }
             >
-                {hq ? (
-                    <>
-                        Parked at{' '}
-                        <Link to={`/crews/${hq.slug}/garage`} className="hover:text-primary">
-                            {hq.name} HQ
-                        </Link>
-                    </>
-                ) : (
-                    'Vehicles'
-                )}
+                Vehicles
             </CardTitle>
             <p className={cn('text-sm', full && crew ? 'text-destructive' : 'text-muted-foreground')}>
                 {!crew ? (
-                    <>{[parking === 0 ? 'no parking at home' : parking !== null && `${total} space${total === 1 ? '' : 's'} ${hq ? 'at the HQ' : 'at home'}`, onStreet.size > 0 && `${onStreet.size} on the street`, rented > 0 && `${rented} in rented parking`].filter(Boolean).join(', ') || `${vehicles.length} vehicle${vehicles.length === 1 ? '' : 's'}`}.</>
+                    <>{[parking === 0 ? 'no parking at home' : parking !== null && `${total} space${total === 1 ? '' : 's'} ${hq ? `at ${hq.name}'s HQ` : 'at home'}`, onStreet.size > 0 && `${onStreet.size} on the street`, rented > 0 && `${rented} in rented parking`].filter(Boolean).join(', ') || `${vehicles.length} vehicle${vehicles.length === 1 ? '' : 's'}`}.</>
                 ) : parking === null ? `${used} parked.` : `${used} vehicle${used === 1 ? '' : 's'}, ${total} space${total === 1 ? '' : 's'}${full ? (used > total ? ': too many.' : '. not all of them fit.') : '.'}`}
             </p>
             {sorted && (
@@ -156,7 +147,7 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
                             <VehicleForm owner={owner} vehicle={v} garage={garage} nomad={nomad} onDone={() => setEditing(null)} />
                         </li>
                     ) : (
-                        <Vehicle key={v.id} vehicle={v} crew={crew} out={crew && left.has(v.id)} street={onStreet.has(v.id)} home={garage.home?.vehicleId === v.id ? garage.home.living : null}>
+                        <Vehicle key={v.id} vehicle={v} crew={crew} out={crew && left.has(v.id)} street={onStreet.has(v.id)} at={parked.includes(v) && !v.rented && !onStreet.has(v.id) ? hq : null} home={garage.home?.vehicleId === v.id ? garage.home.living : null}>
                             {canKeep && <VehicleActions owner={owner} vehicle={v} garage={garage} street={onStreet.has(v.id)} takers={takers} onEdit={() => setEditing(v.id)} />}
                         </Vehicle>
                     ),
@@ -179,8 +170,8 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
     );
 }
 
-/** One vehicle: its pictures, names, stats, upgrades and note. `out`: there's no space for it. `street`: a runner's, on the street. `home`: how its runner lives in it, if they do. `children`: what can be done with it, beside its name. */
-function Vehicle({ vehicle: v, crew, out, street, home, children }: { vehicle: VehicleView; crew: boolean; out?: boolean; street?: boolean; home?: string | null; children?: ReactNode }) {
+/** One vehicle: its pictures, names, stats, upgrades and note. `out`: there's no space for it. `street`: a runner's, on the street. `at`: a runner's, parked at that crew's HQ. `home`: how its runner lives in it, if they do. `children`: what can be done with it, beside its name. */
+function Vehicle({ vehicle: v, crew, out, street, at, home, children }: { vehicle: VehicleView; crew: boolean; out?: boolean; street?: boolean; at?: GarageView['hq']; home?: string | null; children?: ReactNode }) {
     return (
         <li className="live-in space-y-1.5">
             {v.photos.length > 0 && <ArtGallery artIds={v.photos} name={v.nickname || v.name} bare wide />}
@@ -196,6 +187,15 @@ function Vehicle({ vehicle: v, crew, out, street, home, children }: { vehicle: V
                 {children}
             </div>
             {v.family && <FamilyLine family={v.family} />}
+            {at && (
+                <p className="text-sm text-muted-foreground">
+                    at{' '}
+                    <Link to={`/crews/${at.slug}/garage`} className="hover:text-primary">
+                        {at.name}'s HQ
+                    </Link>
+                    .
+                </p>
+            )}
             {v.rented && <RentedLine rented={v.rented} />}
             {out && <p className="text-sm text-destructive">no space left that fits it.</p>}
             <VehicleStatsLine vehicle={v} />
