@@ -42,6 +42,12 @@ describe('PrefsService', () => {
         assert.deepEqual((await prefs.get('a')).pins, []);
     });
 
+    it("a runner's vehicles pinned at their old address go to the new one, once; a crew's garage stays", async () => {
+        const pin = (to: string) => ({ to, label: 'x', tag: 'Tab' });
+        await prisma.userPrefs.create({ data: { userId: 'a', pins: ['/runners/ash/garage', '/runners/ash/vehicles', '/crews/rust/garage', '/crews/rust/vehicles?x=1', '/runners/garage'].map(pin) } });
+        assert.deepEqual((await prefs.get('a')).pins.map((p) => p.to), ['/runners/ash/vehicles', '/crews/rust/garage', '/crews/rust/garage?x=1', '/runners/garage']);
+    });
+
     it('keeps what they pinned in the compendium, each entry once, apart from their Navigation pins', async () => {
         assert.deepEqual((await prefs.get('a')).compendiumPins, []);
         await prefs.set('a', { compendiumPins: ['weapons/tech-bow', 'cyberware/smart-lens', 'weapons/tech-bow'] });

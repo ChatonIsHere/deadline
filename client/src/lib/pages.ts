@@ -22,6 +22,7 @@ export const pages = {
     'news-edit': () => import('@/pages/news-edit'),
     'availability': () => import('@/pages/availability'),
     'discounts': () => import('@/pages/discounts'),
+    'bills': () => import('@/pages/bills'),
     'downtime-activities': () => import('@/pages/downtime-activities'),
     'property-templates': () => import('@/pages/property-templates'),
     'inventions': () => import('@/pages/inventions'),

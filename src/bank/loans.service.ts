@@ -61,6 +61,13 @@ export class LoansService {
 
     // Reading
 
+    /** Every loan and plan being paid off, from the borrower's side, for the admins' Bills page (BillsService checks who's asking). */
+    async active(now = Date.now()): Promise<{ loan: LoanView; ownerId: string | null }[]> {
+        const rows = await this.prisma.loan.findMany({ where: { status: 'active' }, include: LOAN_INCLUDE, orderBy: { createdAt: 'desc' } });
+        const zones = await zonesOf(this.prisma, rows.map((l) => l.borrower.ownerId));
+        return rows.map((l) => ({ loan: this.view(l, 'borrower', zones.get(l.borrower.ownerId ?? '') ?? DEFAULT_TZ, now), ownerId: l.borrower.ownerId }));
+    }
+
     /** The runner's loans, either side, and the accounts they could borrow from. Their player and admins. */
     async forRunner(user: Actor, runnerId: string, now = Date.now()): Promise<RunnerLoansView> {
         const runner = await this.mine(user, runnerId);

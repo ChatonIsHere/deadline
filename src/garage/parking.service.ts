@@ -103,7 +103,7 @@ export class ParkingService {
                     lines: ["it's parked at home if there's room, or on the street."],
                     fields: [],
                     tone: 'cyan',
-                    link: { label: 'Open vehicles', path: `/runners/${v.runner.slug}/garage` },
+                    link: { label: 'Open vehicles', path: `/runners/${v.runner.slug}/vehicles` },
                 })
                 .catch((err: unknown) => this.logger.warn(`Couldn't tell ${v.runner?.ownerId} about parking: ${err}`));
         }

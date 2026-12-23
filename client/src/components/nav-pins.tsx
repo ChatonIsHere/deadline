@@ -53,7 +53,7 @@ export function pinIcon(to: string): ReactNode {
     const [, top, slug, tab] = path.split('/');
     if (tab === 'bank' || tab === 'banking') return <EbMark className={icon} />;
     if (tab === 'inventory') return <Package className={icon} />;
-    if (tab === 'garage') return <CarFront className={icon} />;
+    if (tab === 'garage' || tab === 'vehicles') return <CarFront className={icon} />;
     if (tab === 'files') return <FolderOpen className={icon} />;
     switch (top) {
         case 'gigs':

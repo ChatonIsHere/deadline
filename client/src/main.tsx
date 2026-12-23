@@ -20,6 +20,7 @@ import { ChatPage } from '@/pages/chat';
 import { Login } from '@/pages/login';
 import { MessagesPage } from '@/pages/messages';
 import { inPanel } from '@/lib/panel';
+import { vehiclePath } from '@shared/vehicle-links';
 
 // Pages load when first opened (lib/pages.ts), and are all fetched once the board is idle
 const page =
@@ -37,6 +38,12 @@ function preloadPages() {
 function Moved({ to }: { to: string }) {
     const { search } = useLocation();
     return <Navigate to={`${to}${search}`} replace />;
+}
+
+/** /garage and /vehicles both work for runners and crews: this goes to the one it is */
+function VehiclesMoved() {
+    const { pathname, search, hash } = useLocation();
+    return <Navigate to={`${vehiclePath(pathname.replace(/\/+$/, ''))}${search}${hash}`} replace />;
 }
 
 const queryClient = new QueryClient({
@@ -83,7 +90,9 @@ const router = createBrowserRouter(
                 <Route path="runners/:id/inventory" lazy={page('runner-inventory', 'RunnerInventoryPage')} />
                 <Route path="runners/:id/neuroport" lazy={page('runner-neuroport', 'RunnerNeuroportPage')} />
                 <Route path="runners/:id/bedroom" lazy={page('runner-bedroom', 'RunnerBedroomPage')} />
-                <Route path="runners/:id/garage" lazy={page('runner-garage', 'RunnerGaragePage')} />
+                <Route path="runners/:id/vehicles" lazy={page('runner-garage', 'RunnerGaragePage')} />
+                <Route path="runners/:id/vehicle" element={<VehiclesMoved />} />
+                <Route path="runners/:id/garage" element={<VehiclesMoved />} />
                 <Route path="runners/:id/files" lazy={page('runner-files', 'RunnerFilesPage')} />
                 <Route path="runners/:id/inventions" lazy={page('inventions', 'RunnerInventionsPage')} />
                 <Route path="runners/:id/inventions/new" lazy={page('inventions', 'NewInventionPage')} />
@@ -95,6 +104,8 @@ const router = createBrowserRouter(
                 <Route path="crews" lazy={page('crews', 'Crews')} />
                 <Route path="crews/new" lazy={page('crews', 'NewCrewPage')} />
                 <Route path="crews/:id" lazy={page('crew', 'Crew')} />
+                <Route path="crews/:id/vehicles" element={<VehiclesMoved />} />
+                <Route path="crews/:id/vehicle" element={<VehiclesMoved />} />
                 <Route path="crews/:id/:tab" lazy={page('crew', 'Crew')} />
                 <Route path="crews/:id/hq/:tab" lazy={page('crew', 'OldCrewTab')} />
                 <Route path="crews/:id/net/:netId" lazy={page('crew-net', 'CrewNetPage')} />
@@ -125,6 +136,7 @@ const router = createBrowserRouter(
                 <Route path="admin/library" lazy={page('library', 'LibraryPage')} />
                 <Route path="admin/availability" lazy={page('availability', 'AvailabilityPage')} />
                 <Route path="admin/costs" lazy={page('discounts', 'DiscountsPage')} />
+                <Route path="admin/bills" lazy={page('bills', 'BillsPage')} />
                 <Route path="admin/properties" lazy={page('property-templates', 'PropertyTemplatesPage')} />
                 <Route path="admin/downtime" lazy={page('downtime-activities', 'DowntimeActivitiesPage')} />
                 <Route path="admin/compendium" lazy={page('compendium-entries', 'WaitingEntriesPage')} />

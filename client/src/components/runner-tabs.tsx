@@ -14,7 +14,7 @@ import { useInventions } from '@/lib/inventions';
 import { nameOf, playersTurn } from '@shared/inventions';
 import { cn } from '@/lib/utils';
 
-export type RunnerTab = 'profile' | 'downtime' | 'bedroom' | 'bank' | 'inventory' | 'garage' | 'neuroport' | 'files' | 'inventions' | 'edit';
+export type RunnerTab = 'profile' | 'downtime' | 'bedroom' | 'bank' | 'inventory' | 'vehicles' | 'neuroport' | 'files' | 'inventions' | 'edit';
 
 export interface RunnerAlert {
     key: string;
@@ -61,7 +61,7 @@ export function useRunnerAlerts(runner: RunnerView): RunnerAlert[] {
 const tabLink = (runner: RunnerView, tab: RunnerTab) => `/runners/${runner.slug}${tab === 'profile' ? '' : `/${tab}`}`;
 
 /**
- * Public profile · Lifestyle · Bedroom (while they live somewhere with one) · Banking · Inventory · Garage (with parking) · Neuroport (if they want it) · Files · Inventions · Edit runner, the first thing on a runner's pages for their player and
+ * Public profile · Lifestyle · Bedroom (while they live somewhere with one) · Banking · Inventory · Vehicles · Neuroport (if they want it) · Files · Inventions · Edit runner, the first thing on a runner's pages for their player and
  * admins, pinned to the top as the page scrolls. Downtime and Bank show what's in them, and a blue
  * count of what's waiting on you there. It has to be a child of the page itself, not of a smaller
  * box, or it only stays pinned while that box is on screen.
@@ -94,8 +94,7 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
         ...(hasBedroom(runner.downtime!.living) ? [{ tab: 'bedroom' as const, label: 'Home' }] : []),
         { tab: 'bank', label: 'Banking', extra: open.length ? <Eb amount={total} className="font-normal" /> : undefined },
         { tab: 'inventory', label: 'Inventory' },
-        // Its address is still /garage, which links and pins go to
-        ...(runner.garage ? [{ tab: 'garage' as const, label: 'Vehicles', extra: runner.garage.vehicles || undefined }] : []),
+        ...(runner.garage ? [{ tab: 'vehicles' as const, label: 'Vehicles', extra: runner.garage.vehicles || undefined }] : []),
         ...(runner.neuroport?.on ? [{ tab: 'neuroport' as const, label: 'Neuroport' }] : []),
         { tab: 'files', label: 'Files' },
         { tab: 'inventions', label: 'Inventions' },

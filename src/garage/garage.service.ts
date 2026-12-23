@@ -181,7 +181,7 @@ export class GarageService {
             lines: [`**${called}**`],
             fields: [],
             tone: 'cyan',
-            link: { label: to.kind === 'crews' ? 'Open the garage' : 'Open vehicles', path: `/${to.kind}/${to.kind === 'crews' ? crew.slug : runner.slug}/garage` },
+            link: { label: to.kind === 'crews' ? 'Open the garage' : 'Open vehicles', path: `/${to.kind}/${to.kind === 'crews' ? `${crew.slug}/garage` : `${runner.slug}/vehicles`}` },
         });
         await this.checkHome(user, owner);
         return this.show(user, owner);

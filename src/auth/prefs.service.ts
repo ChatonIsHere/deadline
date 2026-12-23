@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { DEFAULT_PINS, type MyAvailability, NEW_GIG_SCOPES, type Pin, pinInput, NOTIFY_DEFAULTS, NOTIFY_KINDS, type NotifySettings, type Prefs, type PrefsInput, type SetupInput, type TourInput, type TourState } from '../shared/schemas';
 import { tourPartAfter } from '../shared/tour';
+import { vehiclePath } from '../shared/vehicle-links';
 
 const DEFAULTS: Prefs = { reminders: true, notify: NOTIFY_DEFAULTS, playerView: false, timezone: null, infiniteScroll: false, gifs: false, quinnDice: false, oneTapHustle: false, pins: DEFAULT_PINS, compendiumPins: [] };
 
@@ -19,10 +20,12 @@ export function notifySettings(value: Prisma.JsonValue): NotifySettings {
 /** Stored pins, or the defaults if they never changed them. Anything that isn't a pin is dropped. */
 export function pinsOf(value: Prisma.JsonValue | null | undefined): Pin[] {
     if (!Array.isArray(value)) return DEFAULT_PINS;
-    return value.flatMap((v) => {
+    const pins = value.flatMap((v) => {
         const pin = pinInput.safeParse(v);
-        return pin.success ? [pin.data] : [];
+        // A runner's vehicles were at /garage: pins from then go straight to where they are now
+        return pin.success ? [{ ...pin.data, to: vehiclePath(pin.data.to) }] : [];
     });
+    return pins.filter((p, i) => pins.findIndex((q) => q.to === p.to) === i);
 }
 
 /** Stored compendium pins. Anything that isn't text is dropped. */
