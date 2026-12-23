@@ -1,3 +1,4 @@
+import { stringList } from '../prisma/json';
 import { checkVehicleHome, pullParking } from '../properties/homes';
 import { inVehicle, SHARED_LIVING, VEHICLE_HOME } from '../shared/downtime';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
@@ -22,6 +23,9 @@ import { crewParking, livesInHq, runnerParking, toVehicle, VEHICLE_INCLUDE, VEHI
 
 const whose = (o: FileOwner) => (o.kind === 'crews' ? { crewId: o.id, runnerId: null } : { crewId: null, runnerId: o.id });
 const photoRows = (imageIds: string[]) => imageIds.map((imageId, position) => ({ imageId, position }));
+/** Upgrades through Moto are ones fitted, to a Family Vehicle (Core p. 161). Not said: as they were */
+const viaMoto = (v: Pick<VehicleInput, 'upgrades' | 'motoUpgrades' | 'family'>, before: string[] = []) => (v.family ? (v.motoUpgrades ?? before).filter((u) => v.upgrades.includes(u)) : []);
+
 const gone = (o: FileOwner) => new NotFoundException(o.kind === 'crews' ? "That vehicle isn't the crew's any more." : "That vehicle isn't theirs any more.");
 
 /** Whose garage it is, as the one asking has it. */
@@ -100,7 +104,7 @@ export class GarageService {
         const { photoIds, ...fields } = input;
         await this.checkPhotos(photoIds, []);
         if (!user.isAdmin) await this.roomFor(owner);
-        await this.prisma.vehicle.create({ data: { ...whose(owner), ...fields, byName: user.name, photos: { create: photoRows(photoIds) } } });
+        await this.prisma.vehicle.create({ data: { ...whose(owner), ...fields, motoUpgrades: viaMoto(input), byName: user.name, photos: { create: photoRows(photoIds) } } });
         await this.library.refreshUsage(photoIds);
         return this.show(user, owner);
     }
@@ -115,7 +119,7 @@ export class GarageService {
         await this.checkPhotos(photoIds, had);
         await this.prisma.vehicle.update({
             where: { id: vehicleId },
-            data: { ...fields, ...(!fields.family && { familyState: 'home', familyReady: null }), category: vehicle.garage ? GARAGE_TYPE : input.category, byName: user.name, photos: { deleteMany: {}, create: photoRows(photoIds) } },
+            data: { ...fields, motoUpgrades: viaMoto(input, stringList(vehicle.motoUpgrades)), ...(!fields.family && { familyState: 'home', familyReady: null }), category: vehicle.garage ? GARAGE_TYPE : input.category, byName: user.name, photos: { deleteMany: {}, create: photoRows(photoIds) } },
         });
         await this.library.refreshUsage([...photoIds, ...had]);
         await this.checkHome(user, owner);

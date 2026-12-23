@@ -48,6 +48,18 @@ describe('GarageService', () => {
     });
     after(() => prisma.$disconnect());
 
+    it("keeps which of a Family Vehicle's upgrades came through Moto", async () => {
+        const upgrades = ['Heavy Chassis', 'Housing Capacity'];
+        const van = (await garage.add(member, vex, { ...blank, family: true, upgrades, motoUpgrades: ['Housing Capacity', 'NOS'] })).vehicles[0];
+        assert.deepEqual(van.motoUpgrades, ['Housing Capacity']);
+        const save = async (patch: object) => (await garage.save(member, vex, van.id, { ...blank, family: true, upgrades, ...patch })).vehicles[0].motoUpgrades;
+        // Not said: as it was. Gone with the upgrade, or when the vehicle's their own
+        assert.deepEqual(await save({}), ['Housing Capacity']);
+        assert.deepEqual(await save({ upgrades: ['Heavy Chassis'] }), []);
+        assert.deepEqual(await save({ motoUpgrades: upgrades }), upgrades);
+        assert.deepEqual(await save({ family: false, motoUpgrades: upgrades }), []);
+    });
+
     it("keeps a vehicle's model and type apart, the type a book model's where nobody says", async () => {
         await garage.add(founder, crew, { ...blank, name: 'The Zac' });
         await garage.add(founder, crew, { ...blank, name: 'Old Faithful', category: 'Truck & van' });

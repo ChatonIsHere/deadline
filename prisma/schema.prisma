@@ -799,6 +799,8 @@ model Vehicle {
   nickname    String   @default("")
   /// Vehicle Upgrades fitted (string[])
   upgrades    Json     @default("[]")
+  /// Those a Nomad got through Moto, on a Family Vehicle (string[]). The rest were paid for, or came with it
+  motoUpgrades Json    @default("[]") @map("moto_upgrades")
   note        String   @default("")
   /// land, sea or air (src/shared/vehicles.ts)
   type        String   @default("land")

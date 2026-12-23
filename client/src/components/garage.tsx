@@ -188,7 +188,7 @@ function Vehicle({ vehicle: v, crew, out, home, children }: { vehicle: VehicleVi
             {v.family && <FamilyLine family={v.family} />}
             {out && <p className="text-sm text-destructive">no space left that fits it.</p>}
             <VehicleStatsLine vehicle={v} />
-            {v.upgrades.length > 0 && <p className="text-sm">{v.upgrades.join(' · ')}</p>}
+            {v.upgrades.length > 0 && <p className="text-sm">{v.upgrades.map((u) => (v.motoUpgrades.includes(u) ? `${u} (Moto)` : u)).join(' · ')}</p>}
             {v.note && <MentionText text={v.note} className="text-muted-foreground" />}
         </li>
     );
@@ -370,6 +370,7 @@ function VehicleForm({ owner, vehicle, garage, nomad, onDone }: { owner: FileOwn
         category: vehicle?.garage ? GARAGE_TYPE : (vehicle?.category ?? ''),
         nickname: vehicle?.nickname ?? '',
         upgrades: vehicle?.upgrades ?? [],
+        motoUpgrades: vehicle?.motoUpgrades ?? [],
         note: vehicle?.note ?? '',
         type: vehicle?.type ?? ('land' as VehicleType),
         sdp: vehicle?.sdp ?? null,
@@ -393,9 +394,13 @@ function VehicleForm({ owner, vehicle, garage, nomad, onDone }: { owner: FileOwn
     const categories = useMemo(() => VEHICLE_CATEGORIES.map((c) => ({ value: c })), []);
     const upgrades = useMemo(() => (catalog?.items ?? []).filter((i) => i.kind === 'upgrade' && (!i.entry || i.entry.kind === 'vehicle-upgrades')).map((i) => ({ value: i.name, hint: itemFacts(i) })), [catalog]);
     const [adding, setAdding] = useState('');
+    // A Nomad says how they got each one: paid for, or a Motorpool pick, which only goes on a Family Vehicle
+    const motorpool = (nomad || form.family) && !vehicle?.garage;
+    const [from, setFrom] = useState<'paid' | 'moto'>('paid');
+    const viaMoto = motorpool && from === 'moto';
     const addUpgrade = () => {
         const name = adding.trim();
-        if (name && !form.upgrades.includes(name)) set({ upgrades: [...form.upgrades, name] });
+        if (name && !form.upgrades.includes(name)) set({ upgrades: [...form.upgrades, name], ...(viaMoto && { motoUpgrades: [...form.motoUpgrades, name] }) });
         setAdding('');
     };
     const save = useAction((input: unknown) => (vehicle ? api(`${garageUrl(owner)}/${vehicle.id}`, 'PATCH', input) : api(garageUrl(owner), 'POST', input)), 'vehicle saved.', onDone);
@@ -480,13 +485,13 @@ function VehicleForm({ owner, vehicle, garage, nomad, onDone }: { owner: FileOwn
                 <NumberField id="vehicle-top" label="Narrative (mph)" value={form.topSpeed} onChange={(topSpeed) => set({ topSpeed })} max={5000} hint="top speed" />
             </div>
             {form.topSpeed !== null && <p className="-mt-1 text-xs text-muted-foreground">Narrative speed: {narrativeSpeed(form.topSpeed)}</p>}
-            {(nomad || form.family) && !vehicle?.garage && (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {motorpool && (
+                <div className="grid gap-2 sm:grid-cols-3">
                     <div>
                         <Label htmlFor="vehicle-family" help={`lent by the family motorpool: one out at a time below moto rank ${FAMILY_HEAD_RANK}, and it only takes a parking space while it's out. at rank ${FAMILY_HEAD_RANK}, new upgrades cost ${FAMILY_UPGRADE_COST.toLocaleString('en-GB')}eb each.`}>
                             Whose
                         </Label>
-                        <Select id="vehicle-family" value={form.family ? 'family' : 'own'} onChange={(v) => set({ family: v === 'family' })} options={[{ value: 'own', label: 'Their own' }, { value: 'family', label: "The Family's" }]} />
+                        <Select id="vehicle-family" value={form.family ? 'family' : 'own'} onChange={(v) => set(v === 'family' ? { family: true } : { family: false, motoUpgrades: [] })} options={[{ value: 'own', label: 'Their own' }, { value: 'family', label: "The Family's" }]} />
                     </div>
                 </div>
             )}
@@ -497,18 +502,32 @@ function VehicleForm({ owner, vehicle, garage, nomad, onDone }: { owner: FileOwn
                         {form.upgrades.map((u) => (
                             <span key={u} className="cut flex items-center gap-1 bg-muted py-0.5 pr-1 pl-2 text-xs [--cut:4px]">
                                 {u}
-                                <button type="button" className="cursor-pointer text-muted-foreground hover:text-foreground" aria-label={`Remove ${u}`} onClick={() => set({ upgrades: form.upgrades.filter((x) => x !== u) })}>
+                                {form.motoUpgrades.includes(u) && ' (Moto)'}
+                                <button type="button" className="cursor-pointer text-muted-foreground hover:text-foreground" aria-label={`Remove ${u}`} onClick={() => set({ upgrades: form.upgrades.filter((x) => x !== u), motoUpgrades: form.motoUpgrades.filter((x) => x !== u) })}>
                                     <X className="size-3" />
                                 </button>
                             </span>
                         ))}
                     </div>
                 )}
+                {motorpool && (
+                    <div className="mb-2 space-y-1">
+                        <div className="grid gap-2 sm:grid-cols-3">
+                            <div>
+                                <Label htmlFor="vehicle-upgrade-from" help={`for the next one fitted. through moto it's free and uses the pick from a new moto rank, on one of the family's vehicles, at that rank or lower. paid for, it's 1,000eb if it's open to moto rank 1, or 5,000eb. family heads (rank ${FAMILY_HEAD_RANK}) pay ${FAMILY_UPGRADE_COST.toLocaleString('en-GB')}eb each. nothing is taken from an account here. to change one already fitted, remove it and fit it again.`}>
+                                    How they get it
+                                </Label>
+                                <Select id="vehicle-upgrade-from" value={from} onChange={(v) => setFrom(v === 'moto' ? 'moto' : 'paid')} options={[{ value: 'paid', label: 'Paid for' }, { value: 'moto', label: 'Through Moto' }]} />
+                            </div>
+                        </div>
+                        {viaMoto && !form.family && <FieldError>Moto upgrades go on the Family's vehicles. Set Whose to The Family's, or pay for it.</FieldError>}
+                    </div>
+                )}
                 <div className="flex items-center gap-2">
                     <WithSource source={{ to: '/compendium/vehicle-upgrades', what: 'vehicle upgrades' }} className="flex-1">
                         <Combobox id="vehicle-upgrade" value={adding} onChange={setAdding} suggestions={upgrades} maxLength={80} placeholder="e.g. Bulletproof Glass" />
                     </WithSource>
-                    <Button type="button" variant="outline" size="sm" disabled={!adding.trim() || form.upgrades.length >= MAX_UPGRADES} onClick={addUpgrade}>
+                    <Button type="button" variant="outline" size="sm" disabled={!adding.trim() || (viaMoto && !form.family) || form.upgrades.length >= MAX_UPGRADES} onClick={addUpgrade}>
                         Fit
                     </Button>
                 </div>

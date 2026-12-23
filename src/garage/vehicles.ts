@@ -27,6 +27,7 @@ export const toVehicle = (v: VehicleRow): VehicleView => ({
     category: categoryOf(v),
     nickname: v.nickname,
     upgrades: stringList(v.upgrades),
+    motoUpgrades: stringList(v.motoUpgrades),
     note: v.note,
     type: typeOf(v.type),
     sdp: v.sdp,

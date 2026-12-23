@@ -1239,6 +1239,8 @@ export interface VehicleView {
     category: string;
     nickname: string;
     upgrades: string[];
+    /** Those of them a Nomad got through Moto */
+    motoUpgrades: string[];
     note: string;
     type: VehicleType;
     sdp: number | null;
@@ -1359,6 +1361,8 @@ export const vehicleInput = z.object({
     category: z.string().trim().max(60).default(''),
     nickname: z.string().trim().max(60).default(''),
     upgrades: z.array(text(80)).max(20).default([]),
+    /** Those of them a Nomad got through Moto: only on a Family Vehicle */
+    motoUpgrades: z.array(text(80)).max(20).optional(),
     note: prose(500).default(''),
     type: z.enum(VEHICLE_TYPES).default('land'),
     sdp: z.number().int().min(0).max(1000).nullable().default(null),
