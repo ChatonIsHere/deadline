@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
-import { type InventionAnswer, inventionAnswer, type InventionDecline, inventionDecline, inventionEdit, type InventionEditRaw, inventionInput, type InventionInput, inventionProgress, type InventionProgress, inventionRolled, type InventionRolled, jobInput, type JobInput } from '../shared/inventions';
+import { type InventionAccept, inventionAccept, type InventionAnswer, inventionAnswer, type InventionDecline, inventionDecline, inventionEdit, type InventionEditRaw, inventionInput, type InventionInput, inventionProgress, type InventionProgress, inventionRolled, type InventionRolled, jobInput, type JobInput } from '../shared/inventions';
 import type { Me } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { InventionsService } from './inventions.service';
@@ -37,7 +37,7 @@ export class InventionsController {
     }
 
     @Post(':id/accept')
-    accept(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(inventionAnswer)) body: InventionAnswer) {
+    accept(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(inventionAccept)) body: InventionAccept) {
         return this.inventions.accept(user, id, body);
     }
 

@@ -7,7 +7,7 @@ import { filePath, type FileOwner } from '@shared/files';
 import type { InventoryPlace } from '@shared/inventory';
 import { CRAFT, craftOf } from '@shared/net';
 import { useQuery } from '@tanstack/react-query';
-import { categoriesFor, categoryOf, categoryText, type CategoryKey, fabricationMaterials, halfwayDt, type InventionEvent, type InventionPricing, type InventionRef, type InventionShape, type InventionJob, type InventionView, hasBlueprint, inventionDt, inventionRoll, type InventorRole, isOpen, jobHalfway, jobKindOf, jobRoll, lowestCategory, makeProblem, makerRole, MAX_BATCH, planJob, yieldsText, MAX_NOTE, MAX_REFS, nameOf, OFFER_TEXT, OFFERS, type Offer, pricingProblem, proposalFields, readContents, thingFields, valueText } from '@shared/inventions';
+import { categoriesFor, commissionCost, jobCost, type Paying, refundable, categoryOf, categoryText, type CategoryKey, fabricationMaterials, halfwayDt, type InventionEvent, type InventionPricing, type InventionRef, type InventionShape, type InventionJob, type InventionView, hasBlueprint, inventionDt, inventionRoll, type InventorRole, isOpen, jobHalfway, jobKindOf, jobRoll, lowestCategory, makeProblem, makerRole, MAX_BATCH, planJob, yieldsText, MAX_NOTE, MAX_REFS, nameOf, OFFER_TEXT, OFFERS, type Offer, pricingProblem, proposalFields, readContents, thingFields, valueText } from '@shared/inventions';
 import type { QuinnRoll } from '@shared/dice';
 import { AdminTabs } from '@/components/admin-tabs';
 import { Alert, Choice, ConfirmButton, Eb, FieldError, Help, Loading, Say } from '@/components/common';
@@ -24,7 +24,7 @@ import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label, Textarea, WithSource } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { api, useAction, useQuinnOn, useRunner, useUser } from '@/lib/api';
+import { api, useAction, useBankChoices, useQuinnOn, useRunner, useUser } from '@/lib/api';
 import { asEntry } from '@/lib/homebrew';
 import { inventionUrl, statusOf, toValues, useCanInvent, useInvention, useInventions, type Values } from '@/lib/inventions';
 import { formatDay, useTimeZone } from '@/lib/time';
@@ -929,10 +929,12 @@ function StatusCard({ invention: i, balance }: { invention: InventionView; balan
         undefined,
         INVALIDATE,
     );
+    const [taking, setTaking] = useState(false);
     const accept = useAction(
-        () =>
+        (paying: Paying) =>
             api<InventionView>(`/api/inventions/${i.id}/accept`, 'POST', {
                 version: i.version,
+                ...paying,
             }),
         (made) => (made.status === 'known' ? (made.fileId ? 'taken. the schematic is in their files.' : 'taken.') : 'taken. put the DT in to invent it.'),
         undefined,
@@ -972,7 +974,7 @@ function StatusCard({ invention: i, balance }: { invention: InventionView; balan
                             theirs && (
                                 <>
                                     {withdrawButton}
-                                    <Button size="sm" disabled={accept.isPending} onClick={() => accept.mutate()}>
+                                    <Button size="sm" disabled={accept.isPending} onClick={() => (i.route === 'commission' ? setTaking(true) : accept.mutate({}))}>
                                         Take it
                                     </Button>
                                 </>
@@ -985,6 +987,7 @@ function StatusCard({ invention: i, balance }: { invention: InventionView; balan
                     {fromAdmins && <p className="mb-3 border-l-3 border-accent pl-2 text-sm whitespace-pre-line">{fromAdmins.note}</p>}
                     <PriceSummary invention={i} />
                     {!theirs && <Say className="mt-3">waiting on its player to take it.</Say>}
+                    <TakeDialog invention={i} open={taking} onOpenChange={setTaking} onTake={(paying) => accept.mutate(paying)} pending={accept.isPending} />
                 </Card>
             );
         case 'accepted':
@@ -1067,7 +1070,7 @@ function JobCard({ invention: i, job, balance }: { invention: InventionView; job
     };
     return (
         <Card>
-            <CardTitle actions={(theirs || admin) && <ConfirmButton size="sm" label="Stop" title={fit ? 'Stop fitting it?' : 'Stop making them?'} description={job.dtPut ? `The ${job.dtPut} DT put in stays spent.` : 'Nothing has been put in yet.'} onConfirm={() => drop.mutate()} disabled={drop.isPending} />} help="halfway through, they find out whether it works. if it doesn't, that half is lost and the materials are kept for the next try.">
+            <CardTitle actions={(theirs || admin) && <ConfirmButton size="sm" label="Stop" title={fit ? 'Stop fitting it?' : 'Stop making them?'} description={refundable(job) ? `${job.paid!.amount.toLocaleString('en-GB')}eb goes back into ${job.paid!.name}.` : [job.dtPut ? `The ${job.dtPut} DT put in stays spent.` : 'No DT is in it.', job.paid && 'So do the materials.'].filter(Boolean).join(' ')} onConfirm={() => drop.mutate()} disabled={drop.isPending} />} help="halfway through, they find out whether it works. if it doesn't, that half is lost and the materials are kept for the next try.">
                 {fit ? `Fitting it to ${job.item}` : `Making ${yieldsText(i, job.yields)}`}
             </CardTitle>
             <dl className="mb-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
@@ -1081,6 +1084,14 @@ function JobCard({ invention: i, job, balance }: { invention: InventionView; job
                         </span>
                     )}
                 </dd>
+                {job.paid && (
+                    <>
+                        <dt className="text-muted-foreground">Paid</dt>
+                        <dd className="wrap-anywhere tabular-nums">
+                            <Eb amount={job.paid.amount} /> from {job.paid.name}
+                        </dd>
+                    </>
+                )}
                 {job.container && (
                     <>
                         <dt className="text-muted-foreground">Goes in</dt>
@@ -1222,6 +1233,73 @@ function RollDialog({ invention: i, work: w, open, onOpenChange }: { invention: 
     );
 }
 
+/** Paying for it: from which of the runner's accounts (their primary unless they say), and how much (what the board makes it unless they say) */
+function usePaying(runnerId: string, cost: number, enabled: boolean) {
+    const { data: choices, isPending } = useBankChoices(enabled);
+    const accounts = (choices ?? []).filter((a) => a.runnerId === runnerId);
+    const [picked, setPicked] = useState<string | null>(null);
+    const [typed, setTyped] = useState<string | null>(null);
+    const accountId = picked ?? accounts.find((a) => a.primary)?.id ?? '';
+    const account = accounts.find((a) => a.id === accountId);
+    const amount = typed === null ? cost : num(typed);
+    const wrong = !!account && (amount === null || amount < 0);
+    const short = !!account && !wrong && account.balance < amount!;
+    const body: Paying = { accountId: account?.id ?? null, paid: account ? amount : null };
+    return { accounts, account, accountId, setPicked, value: typed ?? String(cost), setTyped, wrong, short, body, ready: !isPending && !wrong && !short };
+}
+
+function PayFields({ paying: p, help }: { paying: ReturnType<typeof usePaying>; help: string }) {
+    if (!p.accounts.length) return null;
+    return (
+        <div>
+            <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
+                <div>
+                    <Label htmlFor="pay-from">Paid from</Label>
+                    <Select id="pay-from" value={p.accountId} onChange={p.setPicked} options={[...p.accounts.map((a) => ({ value: a.id, label: a.name, hint: `${a.balance.toLocaleString('en-GB')}eb` })), { value: '', label: 'Paid already' }]} />
+                </div>
+                {p.account && (
+                    <div>
+                        <Label htmlFor="pay-amount" help={help}>
+                            Amount
+                        </Label>
+                        <Input id="pay-amount" type="number" min={0} value={p.value} onChange={(e) => p.setTyped(e.target.value)} />
+                    </div>
+                )}
+            </div>
+            {p.wrong && <FieldError className="mt-1">Enter 0 or more.</FieldError>}
+            {p.short && <FieldError className="mt-1">{`${p.account!.name} has ${p.account!.balance.toLocaleString('en-GB')}eb. Pick another account, or say it's paid.`}</FieldError>}
+        </div>
+    );
+}
+
+/** Taking a commission's price: it's paid for then */
+function TakeDialog({ invention: i, open, onOpenChange, onTake, pending }: { invention: InventionView; open: boolean; onOpenChange: (open: boolean) => void; onTake: (paying: Paying) => void; pending: boolean }) {
+    const paying = usePaying(i.runner.id, commissionCost({ ...i, pricing: i.pricing! }), open);
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent aria-describedby={undefined}>
+                <DialogTitle>Take {nameOf(i)}</DialogTitle>
+                <form
+                    className="mt-4 space-y-4"
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        if (paying.ready && !pending) onTake(paying.body);
+                    }}
+                >
+                    <PriceSummary invention={i} />
+                    <PayFields paying={paying} help="the price, the item's cost too when they fit it, and the blueprint. change it if they charge for labour, or you've agreed something else." />
+                    <div className="flex justify-end gap-2">
+                        <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+                            Cancel
+                        </Button>
+                        <Button disabled={!paying.ready || pending}>Take it</Button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 /** Starting to make some (how many, and where they go) or to fit it (to what, and its price), with what it takes */
 function JobDialog({ invention: i, open, onOpenChange }: { invention: InventionView; open: boolean; onOpenChange: (open: boolean) => void }) {
     const fit = jobKindOf(i) === 'fit';
@@ -1236,7 +1314,8 @@ function JobDialog({ invention: i, open, onOpenChange }: { invention: InventionV
     const n = num(quantity);
     const wrongCount = !fit && (n === null || n < 1 || n > MAX_BATCH);
     const plan = planJob({ ...i, pricing: i.pricing! }, { quantity: n ?? 1, itemPrice: num(itemPrice) });
-    const ready = fit ? !!item.trim() && !!plan : !wrongCount && !!to;
+    const paying = usePaying(i.runner.id, plan ? jobCost({ ...i, pricing: i.pricing! }, plan) : 0, open);
+    const ready = (fit ? !!item.trim() && !!plan : !wrongCount && !!to) && paying.ready;
     const start = useAction(
         () => {
             const target = options.find((o) => o.value === to);
@@ -1246,6 +1325,7 @@ function JobDialog({ invention: i, open, onOpenChange }: { invention: InventionV
                 item: fit ? item.trim() : null,
                 itemPrice: fit ? num(itemPrice) : null,
                 container: target ? { owner: target.owner, id: target.value } : null,
+                ...paying.body,
             });
         },
         'started. put the DT in.',
@@ -1255,7 +1335,7 @@ function JobDialog({ invention: i, open, onOpenChange }: { invention: InventionV
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent aria-describedby={undefined}>
-                <DialogTitle help={fit ? "Upgrade Expertise, at the DV and time of the item's price category. materials are Cost #1 (the item's price) and Cost #2, paid by hand." : 'Fabrication, one roll for the lot. materials are paid by hand.'}>{fit ? `Fit ${nameOf(i)}` : `Make ${nameOf(i)}`}</DialogTitle>
+                <DialogTitle help={fit ? "Upgrade Expertise, at the DV and time of the item's price category. materials are Cost #1 (the item's price) and Cost #2." : 'Fabrication, one roll for the lot.'}>{fit ? `Fit ${nameOf(i)}` : `Make ${nameOf(i)}`}</DialogTitle>
                 <form
                     className="mt-4 space-y-4"
                     onSubmit={(e) => {
@@ -1311,6 +1391,7 @@ function JobDialog({ invention: i, open, onOpenChange }: { invention: InventionV
                             )}
                         </dl>
                     )}
+                    {plan && <PayFields paying={paying} help={`the materials${fit && i.route === 'commission' ? ". the first one from a kit is Cost #1 only: Cost #2 was paid with the kit" : ''}. change it if you had some already, or got them for less.`} />}
                     <div className="flex justify-end gap-2">
                         <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
                             Cancel

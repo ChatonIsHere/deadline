@@ -421,6 +421,16 @@ export function makeProblem(as: InventorRole, table: HomebrewKind, kind: JobKind
     return role.tables.includes(table) ? null : `Only a Tech can ${verb} it.`;
 }
 
+/**
+ * Paying for it from the bank: the account, or none when it's paid already or they don't bank, and
+ * what it came to when that isn't what the board makes it (parts scavenged, a Fixer's discount)
+ */
+const paying = {
+    accountId: z.uuid().nullish(),
+    paid: z.number().int().min(0, 'Enter 0 or more.').max(100_000_000).nullish(),
+};
+export type Paying = { accountId?: string | null; paid?: number | null };
+
 /** Starting a job: how many (items, or batches of doses), or the item it's fitted to and that item's price, and where what's made goes */
 export const jobInput = z.object({
     version: z.number().int(),
@@ -431,6 +441,7 @@ export const jobInput = z.object({
         .object({ owner: z.object({ kind: z.enum(['runners', 'crews']), id: z.uuid() }), id: z.uuid() })
         .nullable()
         .default(null),
+    ...paying,
 });
 export type JobInput = z.infer<typeof jobInput>;
 
@@ -464,6 +475,21 @@ export function planJob(i: InventionShape & { pricing: InventionPricing }, input
     const cat = categoryOf(p.category);
     return { dv: cat.dv, dt: days(inventionDt(p) * n), materials: fabricationMaterials(p) * n, yields: n, category: cat.name };
 }
+/**
+ * What's to pay when a job starts: its materials. A commission bought as a kit had Cost #2 paid
+ * with it, so fitting it the first time is Cost #1 only (Invented Tech Upgrades p. 3).
+ */
+export const jobCost = (i: InventionShape & { pricing: InventionPricing; made: number }, plan: JobPlan) => (i.route === 'commission' && i.upgrade && i.pricing.offer !== 'install' && i.made === 0 ? plan.materials - i.pricing.price : plan.materials);
+
+/**
+ * What taking a commission's price comes to: Cost #2, Cost #1 as well when the NPC Tech fits it
+ * (and the admin gave it as a number), and the blueprint. A drug's is a batch of doses.
+ */
+export function commissionCost(i: InventionShape & { pricing: InventionPricing }): number {
+    const p = i.pricing;
+    const cost1 = i.upgrade && p.offer === 'install' ? Number(/^(\d+)\s*(eb)?$/i.exec((p.cost1 ?? '').replace(/,/g, ''))?.[1] ?? 0) : 0;
+    return (i.table === 'drugs' && !i.upgrade && p.dose ? p.dose * (p.batch ?? 1) : p.price) + cost1 + (p.blueprint ? (p.blueprintCost ?? 0) : 0);
+}
 export const jobHalfway = (plan: { dt: number }) => Math.ceil(plan.dt / 2);
 
 /** One under way: what's being done, what it takes, how far it's got, and where what's made goes */
@@ -478,7 +504,11 @@ export interface InventionJob extends JobPlan {
     container: { owner: { kind: 'runners' | 'crews'; id: string }; id: string; name: string } | null;
     by: string;
     startedAt: number;
+    /** Paid for from this account when it started. Missing on ones from before the bank paid */
+    paid?: { accountId: string; name: string; amount: number } | null;
 }
+/** Stopped before anything's gone into it, what was paid comes back */
+export const refundable = (job: InventionJob) => !!job.paid && !job.dtPut && !job.rolled && !job.failures;
 
 /** "3 doses", "2 Stun Bunnies": what a job makes, for lines and the inventory */
 export const yieldsText = (i: { table: HomebrewKind }, n: number) => (i.table === 'drugs' ? `${n} dose${n === 1 ? '' : 's'}` : `${n}`);
@@ -524,6 +554,9 @@ export const inventionAnswer = z.object({
     note: z.string().trim().max(MAX_NOTE).default(''),
 });
 export type InventionAnswer = z.infer<typeof inventionAnswer>;
+/** Taking the price: a commission is paid for then */
+export const inventionAccept = inventionAnswer.extend(paying);
+export type InventionAccept = z.infer<typeof inventionAccept>;
 export const inventionDecline = inventionAnswer.extend({
     note: z.string().trim().min(1, 'Say why.').max(MAX_NOTE),
 });

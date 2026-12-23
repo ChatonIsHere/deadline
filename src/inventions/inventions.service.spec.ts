@@ -110,7 +110,7 @@ describe('InventionsService', () => {
         const bank = new BankService(prisma, { toUsers: () => {} } as unknown as LiveService, notify);
         downtime = new DowntimeService(prisma, notify, { get: () => '' } as unknown as EmojiService, { isReady: () => true } as unknown as Client, bank);
         const files = new FilesService(prisma, {} as CrewsService, library);
-        inventions = new InventionsService(prisma, notify, library, files, new HomebrewService(prisma, library, notify), downtime, new InventoryService(prisma, new CrewsService(prisma, members, gigs, notify, library)));
+        inventions = new InventionsService(prisma, notify, library, files, new HomebrewService(prisma, library, notify), downtime, new InventoryService(prisma, new CrewsService(prisma, members, gigs, notify, library)), bank);
     });
     after(() => prisma.$disconnect());
 
@@ -619,6 +619,67 @@ describe('InventionsService', () => {
         bought = await edit(admin, bought, { action: 'price', pricing: { category: 'premium', price: 100, dose: null, cost1: null, installDv: null, npc: 'Tweak', offer: 'both', batch: null, blueprint: true, blueprintCost: null } });
         bought = await inventions.accept(a, bought.id, { version: bought.version, note: '' });
         await assert.rejects(inventions.startJob(a, bought.id, { version: bought.version, ...start }), /Only a Tech can fit it/);
+    });
+
+    it('takes the materials from the account they pick, and gives them back only if nothing went into it', async () => {
+        const r = await runner('a');
+        const account = await prisma.bankAccount.create({ data: { name: 'Main', holders: { create: { runnerId: r.id, primary: true } } } });
+        await prisma.bankEntry.create({ data: { accountId: account.id, amount: 1_000, kind: 'opening', byName: 'x' } });
+        const balance = async () => (await prisma.bankEntry.aggregate({ where: { accountId: account.id }, _sum: { amount: true } }))._sum.amount;
+        const start = { quantity: 1, item: 'Militech Avenger', itemPrice: 500, container: null };
+        let i = await known(a, r.id);
+        // More than's there: no job, and nothing taken
+        await assert.rejects(inventions.startJob(a, i.id, { version: i.version, ...start, itemPrice: 5_000, accountId: account.id }), /Main has 1,000eb/);
+        assert.equal((await inventions.get(a, i.id)).job, null);
+        // Someone else's account
+        const other = await runner('b');
+        const theirs = await prisma.bankAccount.create({ data: { name: 'Other', holders: { create: { runnerId: other.id, primary: true } } } });
+        await assert.rejects(inventions.startJob(a, i.id, { version: i.version, ...start, accountId: theirs.id }), /doesn't hold that account/);
+        // An old version takes nothing
+        await assert.rejects(inventions.startJob(a, i.id, { version: i.version - 1, ...start, accountId: account.id }), /changed/);
+        assert.equal(await balance(), 1_000);
+
+        i = await inventions.startJob(a, i.id, { version: i.version, ...start, accountId: account.id });
+        assert.equal(await balance(), 400);
+        assert.deepEqual([i.job!.paid!.name, i.job!.paid!.amount], ['Main', 600]);
+        assert.match(i.history!.at(-1)!.note!, /600eb from Main/);
+        i = await inventions.dropJob(a, i.id, { version: i.version, note: '' });
+        assert.equal(await balance(), 1_000);
+        assert.match(i.history!.at(-1)!.note!, /600eb back into Main/);
+
+        // Their own amount, and DT put in: it stays spent
+        i = await inventions.startJob(a, i.id, { version: i.version, ...start, accountId: account.id, paid: 450 });
+        i = await inventions.jobProgress(a, i.id, { version: i.version, amount: 1 });
+        i = await inventions.dropJob(a, i.id, { version: i.version, note: '' });
+        assert.equal(await balance(), 550);
+        // Paid already: nothing taken, and the history says so
+        i = await inventions.startJob(a, i.id, { version: i.version, ...start });
+        assert.equal(await balance(), 550);
+        assert.equal(i.job!.paid, null);
+        assert.match(i.history!.at(-1)!.note!, /Nothing taken from the bank/);
+    });
+
+    it('charges a commission when its price is taken, and Cost #1 only for the first fitted from a kit', async () => {
+        const r = await runner('a');
+        const account = await prisma.bankAccount.create({ data: { name: 'Main', holders: { create: { runnerId: r.id, primary: true } } } });
+        await prisma.bankEntry.create({ data: { accountId: account.id, amount: 5_000, kind: 'opening', byName: 'x' } });
+        const balance = async () => (await prisma.bankEntry.aggregate({ where: { accountId: account.id }, _sum: { amount: true } }))._sum.amount;
+        const pricing = { category: 'premium' as const, price: 100, dose: null, cost1: '1,000eb', installDv: null, npc: 'Tweak', offer: 'install' as const, batch: null, blueprint: true, blueprintCost: 50 };
+        const order = async (more: object) => {
+            const i = await propose(a, r.id, { route: 'commission', as: null, upgrade: true, table: 'gear' }, THING, { fits: 'Any firearm', how: 'x' });
+            return edit(admin, i, { action: 'price', pricing: { ...pricing, ...more } });
+        };
+        // Fitted by them: Cost #2, Cost #1 and the blueprint
+        let i = await order({});
+        i = await inventions.accept(a, i.id, { version: i.version, note: '', accountId: account.id });
+        assert.equal(await balance(), 3_850);
+        assert.match(i.history!.find((e) => e.action === 'accept')!.note!, /1,150eb from Main/);
+        // A kit: Cost #2 and the blueprint, then Cost #1 when it's fitted
+        i = await order({ offer: 'kit' });
+        i = await inventions.accept(a, i.id, { version: i.version, note: '', accountId: account.id });
+        assert.equal(await balance(), 3_700);
+        i = await inventions.startJob(a, i.id, { version: i.version, quantity: 1, item: 'Pistol', itemPrice: 500, container: null, accountId: account.id });
+        assert.equal(await balance(), 3_200);
     });
 
     it('gives no blueprint with a commission unless the admin says so, and files it when they do', async () => {

@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { type Invention, Prisma } from '@prisma/client';
+import { BankService } from '../bank/bank.service';
 import { HomebrewService } from '../compendium/homebrew.service';
 import { config } from '../config';
 import type { DiceRoller } from '../dice/quinn.service';
@@ -16,8 +17,9 @@ import { KIND_BY_ID } from '../shared/compendium';
 import { type EntryData, type HomebrewKind, readEntry } from '../shared/compendium/homebrew';
 import type { QuinnRoll } from '../shared/dice';
 import { MAIN_NODE, MAX_FILE_NAME } from '../shared/files';
-import { categoryOf, categoryText, fabricationMaterials, halfwayDt, hasBlueprint, type InventionAnswer, type InventionContents, type InventionDecline, type InventionEditRaw, type InventionEvent, type InventionInput, type InventionPricing, type InventionProgress, type InventionRef, type InventionRolled, type InventionShape, type InventionsList, type InventsAs, type InventionStatus, type InventionView, inventionDt, inventProblem, inventsAs, isOpen, type InventionJob, jobHalfway, type JobInput, jobKindOf, makeProblem, makerRole, makesText, planJob, yieldsText, MAX_OPEN, nameOf, OPEN_STATUSES, OFFER_TEXT, readEdit } from '../shared/inventions';
+import { categoryOf, categoryText, fabricationMaterials, halfwayDt, hasBlueprint, type InventionAccept, type InventionAnswer, commissionCost, jobCost, type Paying, refundable, type InventionContents, type InventionDecline, type InventionEditRaw, type InventionEvent, type InventionInput, type InventionPricing, type InventionProgress, type InventionRef, type InventionRolled, type InventionShape, type InventionsList, type InventsAs, type InventionStatus, type InventionView, inventionDt, inventProblem, inventsAs, isOpen, type InventionJob, jobHalfway, type JobInput, jobKindOf, makeProblem, makerRole, makesText, planJob, yieldsText, MAX_OPEN, nameOf, OPEN_STATUSES, OFFER_TEXT, readEdit } from '../shared/inventions';
 import { orderedRoles } from '../shared/roles';
+import { atHandle } from '../shared/slug';
 import type { Me } from '../shared/schemas';
 
 const GONE = 'That invention is gone.';
@@ -38,6 +40,8 @@ const WITH = {
 type Row = Prisma.InventionGetPayload<{ include: typeof WITH }>;
 
 const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
+/** For the history: where the money came from */
+const paidText = (cost: number, from: { name: string } | null) => (cost > 0 ? (from ? `${eb(cost)} from ${from.name}.` : 'Nothing taken from the bank.') : '');
 
 /** For a write to a row that's moved on: says so, rather than a server error. */
 const changed = (err: unknown) => {
@@ -124,6 +128,7 @@ export class InventionsService {
         private readonly homebrew: HomebrewService,
         private readonly downtime: DowntimeService,
         private readonly inventory: InventoryService,
+        private readonly bank: BankService,
         @Optional() @Inject(QuinnService) private readonly dice?: DiceRoller,
     ) {}
 
@@ -270,14 +275,16 @@ export class InventionsService {
     }
 
     /** Its player takes the price: the runner sets about inventing it, or knows a commissioned one already. */
-    async accept(user: Me, id: string, { version, note }: InventionAnswer): Promise<InventionView> {
+    async accept(user: Me, id: string, { version, note, ...paying }: InventionAccept): Promise<InventionView> {
         const row = await this.answering(user, id, version, 'priced');
         if (!user.isAdmin && row.runner.ownerId !== user.id) throw new ForbiddenException('Only its player takes the price.');
         const known = row.route === 'commission';
-        const updated = await this.update(row, {
-            status: known ? 'known' : 'accepted',
-            events: { create: this.event(user, 'accept', note) },
+        const cost = known ? (paying.paid ?? commissionCost({ ...shapeOf(row), pricing: pricingOf(row)! })) : 0;
+        const updated = await this.prisma.$transaction(async (tx) => {
+            const from = await this.pay(tx, user, row, paying, cost, `Commissioned: ${nameOf(row)}`);
+            return this.update(row, { status: known ? 'known' : 'accepted', events: { create: this.event(user, 'accept', [note, paidText(cost, from)].filter(Boolean).join(' ')) } }, tx);
         });
+        if (known) await this.paidFrom(user, paying, cost);
         if (known && this.blueprinted(updated)) await this.schematic(user, updated);
         return this.get(user, id);
     }
@@ -408,6 +415,7 @@ export class InventionsService {
             if (!place || !found) throw new BadRequestException("That container isn't one they can store in.");
             container = { owner: place.owner, id: found.id, name: `${found.name} (${place.name})` };
         }
+        const cost = input.paid ?? jobCost({ ...shape, pricing: pricingOf(row)!, made: row.made }, plan);
         const job: InventionJob = {
             ...plan,
             kind,
@@ -423,7 +431,12 @@ export class InventionsService {
         };
         const takes = `DV${plan.dv}, ${plan.dt} DT, ${eb(plan.materials)} of materials`;
         const said = kind === 'fit' ? `Fitting it to ${job.item}: ${takes}.` : `Making ${yieldsText(shape, plan.yields)}: ${takes}.`;
-        await this.update(row, { job: job as unknown as Prisma.InputJsonValue, events: { create: this.event(user, kind, said) } });
+        await this.prisma.$transaction(async (tx) => {
+            const from = await this.pay(tx, user, row, input, cost, `${kind === 'fit' ? 'Fitting' : 'Making'} ${nameOf(row)}: materials`);
+            job.paid = from && { accountId: from.id, name: from.name, amount: cost };
+            await this.update(row, { job: job as unknown as Prisma.InputJsonValue, events: { create: this.event(user, kind, [said, paidText(cost, from)].filter(Boolean).join(' ')) } }, tx);
+        });
+        await this.paidFrom(user, input, cost);
         return this.get(user, id);
     }
 
@@ -466,12 +479,25 @@ export class InventionsService {
         return this.get(user, id);
     }
 
-    /** Stops the job. The DT put in stays spent. */
+    /** Stops the job. The DT put in stays spent, and so do the materials, unless nothing had gone into it yet. */
     async dropJob(user: Me, id: string, { version, note }: InventionAnswer): Promise<InventionView> {
         const row = await this.answering(user, id, version, 'known');
         const job = this.jobOf(row);
         const lost = job.dtPut ? `${job.dtPut} DT put in.` : '';
-        await this.update(row, { job: Prisma.DbNull, events: { create: this.event(user, 'drop', [note, lost].filter(Boolean).join(' ')) } });
+        const back = refundable(job) ? job.paid! : null;
+        const into = await this.prisma.$transaction(async (tx) => {
+            let to: { id: string; name: string } | null = null;
+            if (back) {
+                const entry = { kind: 'spend' as const, note: `Not ${job.kind === 'fit' ? 'fitting' : 'making'} ${nameOf(row)}: materials`.slice(0, 200), runnerId: row.runnerId, byName: atHandle(row.runner), byUserId: user.id };
+                // Where it came from, while they still hold it. Otherwise their primary
+                const held = await tx.bankHolder.findFirst({ where: { accountId: back.accountId, runnerId: row.runnerId, account: { closedAt: null } }, include: { account: true } });
+                if (held) await tx.bankEntry.create({ data: { accountId: held.accountId, amount: back.amount, ...entry } });
+                to = held ? { id: held.accountId, name: held.account.name } : await this.bank.depositPrimary(tx, row.runnerId, back.amount, entry);
+            }
+            await this.update(row, { job: Prisma.DbNull, events: { create: this.event(user, 'drop', [note, lost, to && `${eb(back!.amount)} back into ${to.name}.`].filter(Boolean).join(' ')) } }, tx);
+            return to;
+        });
+        if (into) await this.bank.tellHolders([into.id], [user.id]);
         return this.get(user, id);
     }
 
@@ -558,14 +584,27 @@ export class InventionsService {
     }
 
     /** Saves over the version that was read, or says it changed */
-    private update(row: Row, data: Prisma.InventionUncheckedUpdateInput): Promise<Row> {
-        return this.prisma.invention
+    private update(row: Row, data: Prisma.InventionUncheckedUpdateInput, db: Prisma.TransactionClient = this.prisma): Promise<Row> {
+        return db.invention
             .update({
                 where: { id: row.id, version: row.version },
                 data: { ...data, version: { increment: 1 } },
                 include: WITH,
             })
             .catch(changed);
+    }
+
+    /** What it costs, out of the account they picked. None picked: it's paid already, or they don't bank. */
+    private async pay(tx: Prisma.TransactionClient, user: Me, row: Row, { accountId }: Paying, cost: number, note: string) {
+        if (!accountId || cost <= 0) return null;
+        const account = await this.bank.payingFrom(user, row.runnerId, accountId, tx);
+        if (account) await this.bank.debit(tx, account.id, cost, { kind: 'spend', note: note.slice(0, 200), runnerId: row.runnerId, byName: atHandle(row.runner), byUserId: user.id });
+        return account;
+    }
+
+    /** Everyone on the account it came out of sees it */
+    private async paidFrom(user: Me, { accountId }: Paying, cost: number) {
+        if (accountId && cost > 0) await this.bank.tellHolders([accountId], [user.id]);
     }
 
     private write(c: InventionContents) {
