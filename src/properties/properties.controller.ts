@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
-import { propertyOrderInput, type PropertyTemplateInput, propertyTemplateInput } from '../shared/properties';
+import { type InstallCosts, installCostsInput, propertyOrderInput, type PropertyTemplateInput, propertyTemplateInput } from '../shared/properties';
 import type { Me } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { PropertiesService } from './properties.service';
@@ -19,6 +19,17 @@ export class PropertiesController {
     @Post()
     create(@CurrentUser() user: Me, @Body(new ZodPipe(propertyTemplateInput)) body: PropertyTemplateInput) {
         return this.properties.create(user, body);
+    }
+
+    /** What installing a bedroom of each class costs */
+    @Get('install-costs')
+    installCosts() {
+        return this.properties.installCosts();
+    }
+
+    @Put('install-costs')
+    setInstallCosts(@CurrentUser() user: Me, @Body(new ZodPipe(installCostsInput)) body: InstallCosts) {
+        return this.properties.setInstallCosts(user, body);
     }
 
     @Put('order')

@@ -14,6 +14,7 @@ import { canLogIn, canSeeGig } from '../shared/permissions';
 import { runnerParking } from '../garage/vehicles';
 import { CREW_LIVING, type CrewHomeChoice, CUSTOM_LIVING, hasLiving, LIVING, ROOM_LIVING } from '../shared/downtime';
 import { roomPlace } from '../shared/hq';
+import { HQ_ROOMS, hqRoomGives } from '../crews/hq-perks';
 import { type NeuroportInput, savedNeuroport } from '../shared/neuroport';
 import { config } from '../config';
 import { checkCount } from '../limits';
@@ -316,10 +317,11 @@ export class RunnersService {
 
     /** The HQ room a runner lives in, kept as it is: moving into one is accepting the founders' offer of it. */
     private async crewRoom(runner?: Runner): Promise<CrewHomeChoice> {
-        const room = runner?.crewRoomId ? await this.prisma.crewRentShare.findUnique({ where: { id: runner.crewRoomId }, include: { account: { include: { crew: true } } } }) : null;
-        const living = room && roomPlace(room.account.crew.hqLiving);
-        if (!room?.room || !living) throw new BadRequestException("Move into an HQ room by accepting the crew's offer of it.");
-        return { living, crew: room.account.crew.name, room: room.room };
+        const room = runner?.crewRoomId ? await this.prisma.crewRentShare.findUnique({ where: { id: runner.crewRoomId }, include: { account: { include: { crew: { select: { name: true, ...HQ_ROOMS } } } } } }) : null;
+        const crew = room?.account.crew;
+        const gives = crew && hqRoomGives(crew, room.room);
+        if (!room?.room || !gives) throw new BadRequestException("Move into an HQ room by accepting the crew's offer of it.");
+        return { living: roomPlace(crew.hqLiving) ?? crew.hqLiving ?? '', crew: crew.name, room: room.room, gives };
     }
 
     /** Out of an HQ room: it's empty again, if it was theirs. */

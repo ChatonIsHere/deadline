@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { CUSTOM_LIMITS, LIVING } from './downtime';
-import { HQ_LISTINGS, type ImprovementKey } from './hq';
+import { CUSTOM_LIMITS, LIVING, type PlaceGives } from './downtime';
+import { HOME_DISCOUNT, HQ_LISTINGS, type ImprovementKey } from './hq';
 import type { RunnerCard } from './schemas';
 import type { VehicleType } from './vehicles';
 import { MAX_SPACES, type ParkingSpot, SPACE_KINDS, type SpaceKind } from './parking';
@@ -261,6 +261,33 @@ export const MAX_PROPERTIES = 6;
 /** The most rooms one can have: an open building can be built up to it */
 export const MAX_PROPERTY_ROOMS = 100;
 
+// Bedrooms in a crew's open building are installed, each at a class of living. All places of a class count as its cheapest.
+
+const roomClass = (key: string, label: string) => {
+    const places = LIVING.filter((l) => l.key === key || l.key.startsWith(`${key}-`));
+    const { price, dtMonth, dtGig, humanity } = places.reduce((a, b) => (b.price < a.price ? b : a));
+    return { label, price, dtMonth, dtGig, humanity };
+};
+/** The classes a bedroom can be, worst first. The key is what's saved, so it never changes. */
+export const ROOM_CLASSES = { cube: roomClass('coffin', 'Cube hotel'), low: roomClass('low', 'Low class'), middle: roomClass('middle', 'Middle class'), high: roomClass('high', 'High class') } as const;
+export type RoomClass = keyof typeof ROOM_CLASSES;
+export const CLASS_KEYS = Object.keys(ROOM_CLASSES) as [RoomClass, ...RoomClass[]];
+
+/** What installing a bedroom of each class costs, as admins set it */
+export type InstallCosts = Record<RoomClass, number>;
+/** To start with: what the class's cheapest place costs to buy, less 5,000eb */
+export const INSTALL_COSTS = Object.fromEntries(CLASS_KEYS.map((k) => [k, Math.max(0, ROOM_CLASSES[k].price - HOME_DISCOUNT)])) as InstallCosts;
+
+/** Installing a bedroom, or taking one up from the class it is: the difference. Down costs nothing. */
+export const classCost = (costs: InstallCosts, from: RoomClass | null | undefined, to: RoomClass) => Math.max(0, costs[to] - (from ? costs[from] : 0));
+export const betterClass = (from: RoomClass | null | undefined, to: RoomClass) => !from || CLASS_KEYS.indexOf(to) > CLASS_KEYS.indexOf(from);
+
+/** What living in a bedroom of that class gives */
+export function classGives(key: RoomClass): PlaceGives {
+    const { label, dtMonth, dtGig, humanity } = ROOM_CLASSES[key];
+    return { label, dtMonth, dtGig, humanity };
+}
+
 /** One room of a property */
 export interface PropertyRoom {
     id: string;
@@ -270,6 +297,8 @@ export interface PropertyRoom {
     note: string;
     /** Runners it's set aside for. Nobody: everyone's (a bedroom's are its tenants, kept with the rent) */
     for: string[];
+    /** A bedroom installed in a crew's open building: the class it is. None: it gives what the building does */
+    class?: RoomClass;
 }
 
 /** A template's rooms, one by one: "Bedroom" four times over is Bedroom 1 to 4 */
@@ -323,6 +352,17 @@ const propertyRoom = z
     .refine((r) => r.purposes.includes('bedroom') === r.beds > 0, 'A bedroom sleeps at least one, and nothing else sleeps anyone.');
 export const propertyRoomsInput = z.object({ name: z.string().trim().min(1, 'Name it.').max(80), rooms: z.array(propertyRoom).max(MAX_PROPERTY_ROOMS) });
 export type PropertyRoomsInput = z.input<typeof propertyRoomsInput>;
+
+export const installCostsInput = z
+    .object(Object.fromEntries(CLASS_KEYS.map((k) => [k, eb])) as Record<RoomClass, typeof eb>)
+    .refine((c) => CLASS_KEYS.every((k, i) => !i || c[k] >= c[CLASS_KEYS[i - 1]]), 'A better class costs at least what the one below it does.');
+
+/** Installing a bedroom, or changing one's class. `cost` is what they were shown, so a price changed meanwhile isn't paid unseen */
+const classInput = z.object({ class: z.enum(CLASS_KEYS), cost: eb, accountId: z.uuid().nullable().default(null) });
+export const installBedroomInput = classInput.extend({ name: z.string().trim().min(1, 'Name the bedroom.').max(60) });
+export type InstallBedroomInput = z.input<typeof installBedroomInput>;
+export const bedroomClassInput = classInput;
+export type BedroomClassInput = z.input<typeof bedroomClassInput>;
 
 export const parkingSpotsInput = z.object({
     spots: z.array(z.object({ runnerId: z.uuid(), kind: z.enum(Object.keys(SPACE_KINDS) as [SpaceKind, ...SpaceKind[]]), count: z.number().int().min(1, 'At least one space.').max(MAX_SPACES) })).max(60),
@@ -384,6 +424,8 @@ export interface PropertyView {
     description: string;
     source: string;
     open: boolean;
+    /** A crew's open building: its bedrooms are installed, each at a class that says what living in it gives */
+    installs: boolean;
     rent: number | null;
     price: number | null;
     dtMonth: number;
@@ -419,6 +461,7 @@ export interface PropertiesView {
     handover: { id: string; name: string; from: RunnerCard } | null;
     /** What can be taken now */
     places: PropertyTemplateView[];
+    installCosts: InstallCosts;
 }
 
 /** An order to sell, as admins see it */

@@ -1,7 +1,8 @@
 import type { Db } from '../prisma/prisma.service';
 import { sharingOf } from '../runners/sharing';
-import type { CrewHomeChoice, SharedChoice } from '../shared/downtime';
+import type { CrewHomeChoice, PlaceGives, SharedChoice } from '../shared/downtime';
 import { roomGives, roomPlace } from '../shared/hq';
+import { classGives, type PropertyRoom } from '../shared/properties';
 
 /** What a runner's crews' HQs do for their downtime. */
 export interface RunnerPerks {
@@ -15,6 +16,19 @@ export interface RunnerPerks {
     rentPart: number | null;
 }
 
+/** What `hqRoomGives` reads: the crew's columns, and the rooms of its HQ */
+export const HQ_ROOMS = { hqLiving: true, hqGives: true, properties: { where: { home: true }, select: { rooms: true } } } as const;
+type HqRooms = { hqLiving: string | null; hqGives: unknown; properties: { rooms: unknown }[] };
+const classed = (crew: HqRooms) => crew.properties.flatMap((p) => p.rooms as PropertyRoom[]).filter((r) => r.class);
+
+/** What living in one of the HQ's rooms gives: its bedroom's class where it was installed, or what the whole HQ gives. Null: nowhere set. */
+export function hqRoomGives(crew: HqRooms, room: string | null): PlaceGives | null {
+    const at = room && classed(crew).find((r) => r.name.toLowerCase() === room.toLowerCase());
+    return at ? classGives(at.class!) : roomGives(crew.hqLiving, crew.hqGives);
+}
+/** Whether it's somewhere with rooms to live in */
+export const hqHasRooms = (crew: HqRooms) => !!roomGives(crew.hqLiving, crew.hqGives) || classed(crew).length > 0;
+
 const NONE: RunnerPerks = { morale: null, crewHome: null, shared: null, rentPart: null };
 
 /** Perks for each runner, for the downtime tables. A plain function so downtime doesn't depend on crews. */
@@ -27,15 +41,15 @@ export async function perksOf(db: Db, runners: { id: string; crewHomeId: string 
             ? db.crewMember.findMany({ where: { runnerId: { in: ids } }, select: { runnerId: true, crew: { select: { improvements: { where: { key: 'morale-boost' }, select: { upgrades: true } } } } } })
             : [],
         homeIds.length ? db.crewHome.findMany({ where: { id: { in: homeIds } }, select: { id: true, living: true, crew: { select: { name: true } } } }) : [],
-        roomIds.length ? db.crewRentShare.findMany({ where: { id: { in: roomIds } }, select: { id: true, room: true, account: { select: { crew: { select: { name: true, hqLiving: true, hqGives: true } } } } } }) : [],
+        roomIds.length ? db.crewRentShare.findMany({ where: { id: { in: roomIds } }, select: { id: true, room: true, account: { select: { crew: { select: { name: true, ...HQ_ROOMS } } } } } }) : [],
         sharingOf(db, ids),
     ]);
     const home = new Map<string, CrewHomeChoice>(homes.map((h) => [h.id, { living: h.living, crew: h.crew.name }]));
     // An HQ room gives the HQ's place as it is now
     for (const r of rooms) {
         const { name, hqLiving, hqGives } = r.account.crew;
-        const living = roomPlace(hqLiving) ?? hqLiving ?? '';
-        if (roomGives(hqLiving, hqGives) && r.room) home.set(r.id, { living, crew: name, room: r.room, ...(hqGives && { gives: roomGives(hqLiving, hqGives) }) });
+        const gives = hqRoomGives(r.account.crew, r.room);
+        if (gives && r.room) home.set(r.id, { living: roomPlace(hqLiving) ?? hqLiving ?? '', crew: name, room: r.room, ...((hqGives || gives.label !== roomGives(hqLiving, null)?.label) && { gives }) });
     }
     const out = new Map<string, RunnerPerks>();
     for (const r of runners) {

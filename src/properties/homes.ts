@@ -8,7 +8,7 @@ import { asCustom } from '../runners/sharing';
 import { bedroomsOf, CUSTOM_LIMITS, CUSTOM_LIVING, type CustomLiving, LIVING, livingFor, nextPeriod, periodAt, ROOM_LIVING, SHARED_LIVING } from '../shared/downtime';
 import { baseParking, bedsEntered, hqOwnSpaces, placeOf, roomGives } from '../shared/hq';
 import { placeSpaces, savedSpaces, spaceCount, type Spaces, spacesFor } from '../shared/parking';
-import { bedroomCount, DEFAULT_TEMPLATES, needsRoom, type ParkingSpot, type PropertyRoom, roomForImprovement, roomsFrom, type TemplateParking } from '../shared/properties';
+import { bedroomCount, CLASS_KEYS, DEFAULT_TEMPLATES, needsRoom, type ParkingSpot, type PropertyRoom, ROOM_CLASSES, roomForImprovement, roomsFrom, type TemplateParking } from '../shared/properties';
 import { NIGHT_CITY_TZ } from '../shared/time';
 
 // A property someone lives in (or a crew's HQ) is where its numbers are kept. They're written through
@@ -198,7 +198,7 @@ export async function adoptCrew(tx: Db, crewId: string): Promise<Property | null
         const now = crewColumns(home);
         if (now.hqLiving === c.hqLiving) {
             if (now.hqRent === c.hqRent && (now.hqBeds ?? 0) === (c.hqBeds ?? 0) && JSON.stringify(ownSpaces(parkingOf(home))) === JSON.stringify(own.filter((s) => s.count))) return home;
-            const rooms = bedsEntered(c.hqLiving) ? withBeds(roomsOf(home), c.hqBeds ?? 0, names) : roomsOf(home);
+            const rooms = bedsEntered(c.hqLiving) ? classedAs(withBeds(roomsOf(home), c.hqBeds ?? 0, names), home.open, home) : roomsOf(home);
             return tx.property.update({ where: { id: home.id }, data: { ...(c.hqLiving === CUSTOM_LIVING && { rent: c.hqRent ?? 0 }), rooms: json(rooms), parking: json(withSpaces(parkingOf(home), own)) } });
         }
     }
@@ -216,8 +216,8 @@ export async function adoptCrew(tx: Db, crewId: string): Promise<Property | null
     const base = t ? roomsFrom(t.rooms, randomUUID) : [{ id: randomUUID(), name: 'Main floor', purposes: ['open' as const], beds: 0, note: '', for: [] }];
     // Never fewer beds than rooms shared out already
     const beds = bedsEntered(c.hqLiving) ? (c.hqBeds ?? 0) : bedroomCount(base);
-    const rooms = nameBedrooms(withBeds(base, beds, names), names);
     const gives = roomGives(c.hqLiving, null) ?? { dtMonth: 0, dtGig: 0, humanity: 0 };
+    const rooms = classedAs(nameBedrooms(withBeds(base, beds, names), names), t?.open ?? true, gives);
     const made = await tx.property.create({
         data: {
             crewId,
@@ -243,6 +243,12 @@ export async function adoptCrew(tx: Db, crewId: string): Promise<Property | null
         if (room?.id !== i.roomId) await tx.crewImprovement.update({ where: { crewId_key: { crewId, key: i.key } }, data: { roomId: room?.id ?? null } });
     }
     return made;
+}
+
+/** Bedrooms added to a crew's open building by its number of beds alone: the class the building's own numbers are */
+function classedAs(rooms: PropertyRoom[], open: boolean, gives: { dtMonth: number; dtGig: number; humanity: number }): PropertyRoom[] {
+    const as = open && CLASS_KEYS.find((k) => ROOM_CLASSES[k].dtMonth === gives.dtMonth && ROOM_CLASSES[k].dtGig === gives.dtGig && ROOM_CLASSES[k].humanity === gives.humanity);
+    return as ? rooms.map((r) => (r.beds && !r.class ? { ...r, class: as } : r)) : rooms;
 }
 
 /** The parking set for a place, after it was changed on the garage's page */

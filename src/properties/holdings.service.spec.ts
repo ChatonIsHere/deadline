@@ -362,7 +362,8 @@ describe('HoldingsService', () => {
             const [unit] = (await take(admin, C(crewId), 'industrial-unit')).properties;
             const accountId = await roomsAccount();
             await assert.rejects(hq.setRentShares(a, crewId, { shares: [{ room: 'Loft', runnerId: kit, mode: 'rest' }] }), /sleeps 0/);
-            await holdings.setRooms(a, unit.id, as(unit, [bed]));
+            await assert.rejects(holdings.setRooms(a, unit.id, as(unit, [bed])), /Install New bedroom instead/);
+            await holdings.installBedroom(admin, unit.id, { name: 'New bedroom', class: 'middle', cost: 70_000 });
             assert.equal((await prisma.crew.findUniqueOrThrow({ where: { id: crewId } })).hqBeds, 1);
             const { shares } = await hq.setRentShares(a, crewId, { shares: [{ room: 'Loft', runnerId: kit, mode: 'rest' }] });
             await month(kit);
@@ -381,6 +382,49 @@ describe('HoldingsService', () => {
             const out = await take(admin, C(crewId), 'middle-4');
             assert.deepEqual([(await runner(kit)).living, out.residents.length], [null, 0]);
             assert.deepEqual((await prisma.crewRentShare.findMany()).map((s) => [s.room, s.runnerId]), [[null, kit]]);
+        });
+
+        it('installed bedrooms are paid for by class, and give whoever lives in one what it does', async () => {
+            const accountId = await roomsAccount();
+            const [flat] = (await take(admin, C(crewId), 'middle-2')).properties;
+            await assert.rejects(holdings.installBedroom(admin, flat.id, { name: 'Loft', class: 'low', cost: 10_000 }), /isn't a crew's open building/);
+            const view = await take(admin, C(crewId), 'abandoned-factory');
+            const [factory] = view.properties;
+            assert.deepEqual([factory.installs, view.installCosts], [true, { cube: 5_000, low: 10_000, middle: 70_000, high: 220_000 }]);
+            const pay = { accountId };
+            await assert.rejects(holdings.installBedroom(b, factory.id, { name: 'Loft', class: 'low', cost: 10_000, ...pay }), /founders/);
+            await assert.rejects(holdings.installBedroom(a, factory.id, { name: 'Loft', class: 'low', cost: 10_000 }), /Pick which/);
+            await assert.rejects(holdings.installBedroom(a, factory.id, { name: 'Loft', class: 'low', cost: 10_000, ...pay }));
+            const fund = async (amount: number) => { await prisma.crewFundEntry.create({ data: { crewId, accountId, amount, note: 'In', byName: 'a' } }); };
+            await fund(300_000);
+            const left = async () => (await prisma.crewFundEntry.aggregate({ where: { accountId }, _sum: { amount: true } }))._sum.amount;
+            await holdings.installBedroom(a, factory.id, { name: 'Loft', class: 'low', cost: 10_000, ...pay });
+            await holdings.installBedroom(a, factory.id, { name: 'Den', class: 'middle', cost: 70_000, ...pay });
+            assert.equal(await left(), 220_000);
+            await assert.rejects(holdings.installBedroom(a, factory.id, { name: 'loft', class: 'low', cost: 10_000, ...pay }), /own name/);
+            // Whoever lives in it gets its class, not the building's
+            const { shares } = await hq.setRentShares(a, crewId, { shares: [{ room: 'Loft', runnerId: kit, mode: 'rest' }] });
+            await month(kit);
+            await hq.moveIn(b, crewId, shares[0].id, kit);
+            const before = await dt(kit);
+            const choice = async () => (await prisma.downtimeEntry.findFirstOrThrow({ where: { runnerId: kit, kind: 'monthly' } })).home as { dtMonth: number; humanity: number };
+            assert.deepEqual([(await choice()).dtMonth, (await choice()).humanity], [14, 0]);
+            const loft = (await holdings.view(a, C(crewId))).properties[0].rooms.find((r) => r.name === 'Loft')!;
+            // Up for the difference, by way of a cost the admins changed
+            await assert.rejects(templates.setInstallCosts(a, { cube: 0, low: 10_000, middle: 50_000, high: 220_000 }));
+            await templates.setInstallCosts(admin, { cube: 0, low: 10_000, middle: 50_000, high: 220_000 });
+            await assert.rejects(holdings.setBedroomClass(a, factory.id, loft.id, { class: 'middle', cost: 60_000, ...pay }), /costs 40,000eb now/);
+            await holdings.setBedroomClass(a, factory.id, loft.id, { class: 'middle', cost: 40_000, ...pay });
+            assert.equal(await left(), 180_000);
+            assert.deepEqual([(await choice()).dtMonth, (await dt(kit)) - before], [21, 7]);
+            await assert.rejects(holdings.setBedroomClass(a, factory.id, loft.id, { class: 'low', cost: 0, ...pay }), /better class/);
+            // Renamed it's still the class it was, and an admin can put it down
+            const now = (await holdings.view(a, C(crewId))).properties[0];
+            await holdings.setRooms(a, factory.id, { name: now.name, rooms: now.rooms.map((r) => ({ id: r.id, name: r.name === 'Loft' ? 'Attic' : r.name, purposes: r.purposes, beds: r.beds, note: r.note, for: [] })) });
+            assert.equal((await choice()).dtMonth, 21);
+            await holdings.setBedroomClass(admin, factory.id, loft.id, { class: 'low', cost: 0 });
+            assert.deepEqual([(await choice()).dtMonth, await dt(kit), await left()], [14, before, 180_000]);
+            await assert.rejects(hq.installHome(a, crewId, 'low-1'), /open building/);
         });
 
         it('parking is set aside for members, in their spaces first', async () => {

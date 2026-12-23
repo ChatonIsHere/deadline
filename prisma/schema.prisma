@@ -2304,6 +2304,14 @@ model PropertyTemplate {
   @@map("property_templates")
 }
 
+/// What installing a bedroom of a class in an open building costs, where admins changed it (ROOM_CLASSES in src/shared/properties.ts)
+model LivingClassCost {
+  key     String @id
+  install Int
+
+  @@map("living_class_costs")
+}
+
 /// A place a runner or a crew rents or owns (src/shared/properties.ts), copied from a template when it was taken. The one
 /// that's their home or HQ sets the runner's living columns, or the crew's HQ ones (src/properties/homes.ts), which rent, DT and parking read
 model Property {

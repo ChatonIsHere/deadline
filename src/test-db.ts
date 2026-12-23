@@ -22,6 +22,7 @@ const TABLES = [
     'downtime_entries',
     'downtime_activities',
     'property_templates',
+    'living_class_costs',
     'properties',
     'money_requests',
     'loans',

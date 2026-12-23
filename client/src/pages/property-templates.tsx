@@ -18,6 +18,7 @@ import { AdminTabs } from '@/components/admin-tabs';
 import { ConfirmButton, Eb, FieldError, Loading, Say } from '@/components/common';
 import { PageFrame } from '@/components/page-nav';
 import { Cost, Note, optionsOf, Parking, patched, PURPOSES, TakeOut, Tick, Whole, without } from '@/components/property-fields';
+import { InstallCostsCard } from '@/components/install-costs';
 import { SalesCard } from '@/components/property-sales';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -71,6 +72,7 @@ export function PropertyTemplatesPage() {
             ) : (
                 <div className="space-y-5">
                 <SalesCard />
+                <InstallCostsCard />
                 <Card className="space-y-3">
                     <CardTitle
                         help="the kinds of place there are, with their rooms, parking and costs. runners take one on their Lifestyle page and crews on their HQ's Property tab. a change here is for places taken from now on: the ones people have keep what they came with, and are changed where they are."

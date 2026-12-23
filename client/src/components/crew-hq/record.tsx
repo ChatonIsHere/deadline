@@ -403,6 +403,8 @@ function RentShares({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
     const rent = hq.rent.due;
     // What a room gives: the HQ's place on the living table
     const place = LIVING.find((l) => l.key === roomPlace(hq.living));
+    const home = useProperties('crews', crew.id).data?.properties.find((p) => p.home);
+    const installs = !!home?.installs;
     const { dues, over, unassigned } = shareDues(
         rent,
         rows.map((r) => ({ mode: r.mode, value: r.mode === 'rest' || r.value === '' ? null : Number(r.value) })),
@@ -425,6 +427,9 @@ function RentShares({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
     const set = (n: number, change: Partial<ShareRowState>) => setRows(rows.map((r, i) => (i === n ? { ...r, ...change } : r)));
     const unused = members.filter((m) => !rows.some((r) => r.runnerId === m.id));
     const roomName = () => {
+        // A bedroom nobody has yet, by its name
+        const free = home?.rooms.find((r) => r.beds && !names.includes(r.name.toLowerCase()));
+        if (free) return free.name;
         for (let n = rows.filter((r) => r.room !== null).length + 1; ; n++) if (!names.includes(`room ${n}`)) return `Room ${n}`;
     };
     const save = useAction(
@@ -451,7 +456,7 @@ function RentShares({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
         <form className="mt-5 space-y-4" onSubmit={(e) => e.preventDefault()}>
             <p className="text-sm text-muted-foreground">
                 the rent is <Eb amount={rent} /> a month. fixed amounts come first, then percents of the rent, then what's left is split evenly between "split the rest" shares.
-                {place ? ` a room gives ${place.label}: ${place.dtMonth} DT a month, ${place.dtGig} a gig, humanity ${place.humanity >= 0 ? '+' : ''}${place.humanity}.` : ''}
+                {installs ? " a room gives what its bedroom's class does: a room called by a bedroom's name is that bedroom." : place ? ` a room gives ${place.label}: ${place.dtMonth} DT a month, ${place.dtGig} a gig, humanity ${place.humanity >= 0 ? '+' : ''}${place.humanity}.` : ''}
             </p>
             {rows.length ? (
                 <ul className="space-y-4">

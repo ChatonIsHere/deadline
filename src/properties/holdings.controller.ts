@@ -2,9 +2,13 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseEnumPipe, ParseUUI
 import { z } from 'zod';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import {
+    type BedroomClassInput,
+    bedroomClassInput,
     buyPropertyInput,
     handoverInput,
     improvementRoomInput,
+    type InstallBedroomInput,
+    installBedroomInput,
     movePropertyInput,
     type MovePropertyInput,
     type ParkingSpotsInput,
@@ -92,6 +96,16 @@ export class HoldingsController {
     @Put(':id/rooms')
     rooms(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(propertyRoomsInput)) body: PropertyRoomsInput) {
         return this.holdings.setRooms(user, id, body);
+    }
+
+    @Post(':id/bedrooms')
+    install(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(installBedroomInput)) body: InstallBedroomInput) {
+        return this.holdings.installBedroom(user, id, body);
+    }
+
+    @Put(':id/bedrooms/:room')
+    bedroom(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('room', ParseUUIDPipe) room: string, @Body(new ZodPipe(bedroomClassInput)) body: BedroomClassInput) {
+        return this.holdings.setBedroomClass(user, id, room, body);
     }
 
     @Put(':id/parking')

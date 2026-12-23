@@ -1,7 +1,7 @@
 import { signed } from '@shared/downtime';
 import { improvementRule } from '@shared/hq';
 import { park, SPACE_KINDS, type SpaceKind, type Spaces, spaceCount } from '@shared/parking';
-import { bedroomsIn, MAX_PROPERTIES, needsRoom, PARKING_ACCESS, type PropertiesView, type PropertyAdminInput, propertyAdminInput, type PropertyRoomsInput, propertyRoomsInput, type PropertyTemplateView, type PropertyView, ROOM_PURPOSES, type RoomPurpose, suitsImprovement, type TemplateParking } from '@shared/properties';
+import { bedroomsIn, betterClass, CLASS_KEYS, classCost, MAX_PROPERTIES, needsRoom, PARKING_ACCESS, type PropertiesView, type PropertyAdminInput, propertyAdminInput, type PropertyRoomsInput, propertyRoomsInput, type PropertyRoomView, type PropertyTemplateView, type PropertyView, ROOM_CLASSES, ROOM_PURPOSES, type RoomClass, type RoomPurpose, suitsImprovement, type TemplateParking } from '@shared/properties';
 import type { CrewHqView, RunnerCard } from '@shared/schemas';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -44,7 +44,7 @@ function spacesOf(parking: readonly TemplateParking[]): Spaces[] {
 }
 const sleepsIn = (rooms: { beds: number; count?: number }[]) => rooms.reduce((n, r) => n + (r.beds ? (r.count ?? 1) : 0), 0);
 
-type Window = { what: 'take' } | { what: 'move' | 'rooms' | 'spots' | 'buy' | 'sell' | 'handover' | 'numbers' | 'leave'; id: string };
+type Window = { what: 'take' } | { what: 'move' | 'rooms' | 'spots' | 'buy' | 'sell' | 'handover' | 'numbers' | 'leave' | 'install'; id: string } | { what: 'class'; id: string; room: string };
 
 /**
  * The places a runner or crew rents and owns: finding and moving to one, who has which room and
@@ -99,6 +99,8 @@ export function PropertyCard({ holder, id }: { holder: Holder; id?: string }) {
                     {open?.what === 'take' && <TakeForm holder={holder} view={data} onDone={close} />}
                     {picked && open?.what === 'move' && <MoveForm holder={holder} view={data} p={picked} onDone={close} />}
                     {picked && open?.what === 'rooms' && <RoomsForm holder={holder} view={data} p={picked} onDone={close} />}
+                    {picked && open?.what === 'install' && <InstallForm holder={holder} view={data} p={picked} onDone={close} />}
+                    {picked && open?.what === 'class' && <ClassForm holder={holder} view={data} p={picked} room={picked.rooms.find((r) => r.id === open.room)} onDone={close} />}
                     {picked && open?.what === 'spots' && <SpotsForm view={data} p={picked} onDone={close} />}
                     {picked && open?.what === 'buy' && <BuyForm holder={holder} p={picked} onDone={close} />}
                     {picked && open?.what === 'sell' && <SellForm holder={holder} view={data} p={picked} onDone={close} />}
@@ -140,7 +142,7 @@ function HandoverAsk({ ask, name }: { ask: NonNullable<PropertiesView['handover'
 function Place({ p, tag, holder, view, onOpen, admin }: { p: PropertyView; tag?: ReactNode; holder?: Holder; view?: PropertiesView; onOpen?: (w: Window) => void; admin?: boolean }) {
     const manage = !!holder && !!view?.canManage;
     const crew = holder?.kind === 'crews';
-    const go = (what: Exclude<Window['what'], 'take'>) => () => onOpen?.({ what, id: p.id });
+    const go = (what: Exclude<Window['what'], 'take' | 'class'>) => () => onOpen?.({ what, id: p.id });
     const unsell = useAction(() => api(`/api/properties/${p.id}/sale`, 'DELETE'), 'off the market.');
     const moved = !!view?.movedThisMonth && !admin;
     return (
@@ -156,7 +158,7 @@ function Place({ p, tag, holder, view, onOpen, admin }: { p: PropertyView; tag?:
                     </h3>
                     <p className="text-xs text-muted-foreground">
                         {p.owned ? 'no rent' : <><Eb amount={p.rent ?? 0} /> a month</>}
-                        {!p.owned && p.price !== null && <> · <Eb amount={p.price} /> to buy</>} · {p.dtMonth} DT a month, {p.dtGig} a gig · humanity {signed(p.humanity)}
+                        {!p.owned && p.price !== null && <> · <Eb amount={p.price} /> to buy</>} · {p.installs ? "DT and humanity go by each bedroom's class" : gives(p)}
                     </p>
                 </div>
                 {manage && (
@@ -179,6 +181,11 @@ function Place({ p, tag, holder, view, onOpen, admin }: { p: PropertyView; tag?:
                         <Button variant="outline" size="sm" onClick={go('rooms')}>
                             Edit rooms
                         </Button>
+                        {p.installs && (
+                            <Button variant="outline" size="sm" onClick={go('install')}>
+                                Install a bedroom
+                            </Button>
+                        )}
                         {!p.home && (crew || sleepsIn(p.rooms) > 0) && (
                             <Button variant="outline" size="sm" disabled={moved} title={moved ? 'moved this month already. again from the 1st.' : undefined} onClick={go('move')}>
                                 {crew ? 'Make it the HQ' : 'Move in'}
@@ -202,6 +209,18 @@ function Place({ p, tag, holder, view, onOpen, admin }: { p: PropertyView; tag?:
                                 <span className="text-xs text-muted-foreground">{usesOf(r)}</span>
                             </p>
                             {r.beds > 0 && <p className="text-xs">{r.sleeps.length ? names(r.sleeps) : <span className="text-muted-foreground">nobody's</span>}</p>}
+                            {p.installs && r.beds > 0 && (
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-xs text-muted-foreground">
+                                        {r.class ? ROOM_CLASSES[r.class].label : 'no class set'} · {gives(r.class ? ROOM_CLASSES[r.class] : p)}
+                                    </p>
+                                    {manage && (admin || r.class !== CLASS_KEYS.at(-1)) && (
+                                        <Button variant="outline" size="sm" aria-label={`${admin ? 'Change the class of' : 'Upgrade'} ${r.name}`} onClick={() => onOpen?.({ what: 'class', id: p.id, room: r.id })}>
+                                            {admin ? 'Change class' : 'Upgrade'}
+                                        </Button>
+                                    )}
+                                </div>
+                            )}
                             {r.for.length > 0 && <p className="text-xs">for {names(r.for)}</p>}
                             {r.improvements.length > 0 && <p className="text-xs text-accent">{r.improvements.join(', ')}</p>}
                             {r.furnishings.length > 0 && <p className="text-xs text-muted-foreground">furnished: {r.furnishings.map((f) => f.name).join(', ')}</p>}
@@ -224,6 +243,9 @@ function Place({ p, tag, holder, view, onOpen, admin }: { p: PropertyView; tag?:
         </section>
     );
 }
+
+/** What living somewhere gives, in a line */
+const gives = (x: { dtMonth: number; dtGig: number; humanity: number }) => `${x.dtMonth} DT a month, ${x.dtGig} a gig · humanity ${signed(x.humanity)}`;
 
 /** What a room is for, where its name doesn't say */
 const usesOf = (r: { name: string; purposes: RoomPurpose[] }) =>
@@ -386,7 +408,7 @@ function TemplateDetails({ t }: { t: PropertyTemplateView }) {
                 </p>
             )}
             <p>
-                {t.dtMonth} DT a month, {t.dtGig} a gig, humanity {signed(t.humanity)}
+                {t.open && !bedroomsIn(t.rooms) ? 'no bedrooms yet: each is installed at a class, which sets the DT and humanity living in it gives' : gives(t)}
             </p>
             <p className="text-xs">
                 <span className={overlineClass}>Rooms</span> {t.rooms.length ? t.rooms.map((r) => `${r.count > 1 ? `${r.count} × ` : ''}${r.name}`).join(', ') : 'none yet'}
@@ -516,6 +538,7 @@ const card = (r: RunnerCard) => ({ key: r.id, label: r.handle, handle: r.slug, k
 function RoomsForm({ holder, view, p, onDone }: { holder: Holder; view: PropertiesView; p: PropertyView; onDone: () => void }) {
     const me = useUser();
     const build = p.open || me.isAdmin;
+    const addsBeds = build && (!p.installs || me.isAdmin);
     const [start] = useState<PropertyRoomsInput>(() => ({ name: p.name, rooms: p.rooms.map((r) => ({ id: r.id, name: r.name, purposes: r.purposes, beds: r.beds, note: r.note, for: r.for.map((x) => x.id) })) }));
     const [form, setForm] = useState(start);
     const [error, setError] = useState('');
@@ -536,7 +559,7 @@ function RoomsForm({ holder, view, p, onDone }: { holder: Holder; view: Properti
             }}
         >
             <DialogTitle
-                help={`a room can be for two things at once, like a medbay that's also the workshop.${holder.kind === 'crews' ? ' an Improvement goes in a room that suits it.' : ''} ${build ? 'any room can be built or taken out here.' : 'its bedrooms are the ones it has.'} a bedroom is given to someone ${holder.kind === 'crews' ? "in the rent split, on the crew's Banking tab" : 'under Rooms'}; any other room can be set aside for people here.`}
+                help={`a room can be for two things at once, like a medbay that's also the workshop.${holder.kind === 'crews' ? ' an Improvement goes in a room that suits it.' : ''} ${p.installs ? "any room can be built or taken out here, but bedrooms are installed: that's its own button. nothing is refunded for one taken out." : build ? 'any room can be built or taken out here.' : 'its bedrooms are the ones it has.'} a bedroom is given to someone ${holder.kind === 'crews' ? "in the rent split, on the crew's Banking tab" : 'under Rooms'}; any other room can be set aside for people here.`}
             >
                 Rooms of {p.name}
             </DialogTitle>
@@ -547,7 +570,7 @@ function RoomsForm({ holder, view, p, onDone }: { holder: Holder; view: Properti
             <ul className="space-y-3">
                 {rooms.map((r, i) => {
                     const bed = r.beds > 0;
-                    const options = PURPOSES.filter((x) => (x.key === 'bedroom' ? build || bed : true));
+                    const options = PURPOSES.filter((x) => (x.key === 'bedroom' ? addsBeds || bed : true));
                     const setPurposes = (keys: string[]) => {
                         const purposes = keys as RoomPurpose[];
                         // A bedroom stays one where they aren't built
@@ -584,13 +607,83 @@ function RoomsForm({ holder, view, p, onDone }: { holder: Holder; view: Properti
                     <Button type="button" variant="outline" size="sm" onClick={() => set([...rooms, { name: '', purposes: [], beds: 0, note: '', for: [] }])}>
                         Add a room
                     </Button>
-                    <Button type="button" variant="outline" size="sm" onClick={() => set([...rooms, { name: freeName(rooms), purposes: ['bedroom'], beds: 1, note: '', for: [] }])}>
-                        Add a bedroom
-                    </Button>
+                    {!p.installs && (
+                        <Button type="button" variant="outline" size="sm" onClick={() => set([...rooms, { name: freeName(rooms), purposes: ['bedroom'], beds: 1, note: '', for: [] }])}>
+                            Add a bedroom
+                        </Button>
+                    )}
                 </div>
             )}
             <FieldError>{error}</FieldError>
             <Actions onDone={onDone} label="Save rooms" disabled={!changed || save.isPending} />
+        </form>
+    );
+}
+
+/** Which class, what it costs from the one it is, and what living in it gives */
+function ClassPick({ view, from, beds = 1, value, onChange }: { view: PropertiesView; from?: RoomClass; beds?: number; value: RoomClass | ''; onChange: (c: RoomClass) => void }) {
+    const me = useUser();
+    const options = CLASS_KEYS.filter((k) => k !== from && (betterClass(from, k) || me.isAdmin));
+    return (
+        <div>
+            <Label htmlFor="bedroom-class">Class</Label>
+            <Select id="bedroom-class" value={value} onChange={(c) => onChange(c as RoomClass)} placeholder="Pick a class..." options={options.map((k) => ({ value: k, label: ROOM_CLASSES[k].label, hint: eb(costOf(view, from, k, beds)) }))} />
+            {value && <p className="mt-1 text-xs text-muted-foreground">{gives(ROOM_CLASSES[value])}</p>}
+        </div>
+    );
+}
+/** Going down costs nothing: only admins can */
+const costOf = (view: PropertiesView, from: RoomClass | undefined, to: RoomClass, beds = 1) => (betterClass(from, to) ? classCost(view.installCosts, from, to) * beds : 0);
+
+/** A new bedroom in a crew's open building */
+function InstallForm({ holder, view, p, onDone }: { holder: Holder; view: PropertiesView; p: PropertyView; onDone: () => void }) {
+    const [name, setName] = useState(() => freeName(p.rooms));
+    const [cls, setClass] = useState<RoomClass | ''>('');
+    const [accountId, setAccount] = useState('');
+    const none = useNoAccount(holder);
+    const cost = cls ? costOf(view, undefined, cls) : 0;
+    const install = useAction(() => api(`/api/properties/${p.id}/bedrooms`, 'POST', { name, class: cls, cost, accountId: accountId || null }), 'bedroom installed.', onDone);
+    return (
+        <form
+            className="space-y-4"
+            onSubmit={(e) => {
+                e.preventDefault();
+                install.mutate();
+            }}
+        >
+            <DialogTitle help="one bedroom, for one runner. its class sets the DT and Humanity whoever lives in it gets, and it can be upgraded later for the difference. give it to someone in the rent split, on the crew's Banking tab.">Install a bedroom</DialogTitle>
+            <div>
+                <Label htmlFor="bedroom-name">Name</Label>
+                <Input id="bedroom-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <ClassPick view={view} value={cls} onChange={setClass} />
+            <AccountPick holder={holder} value={accountId} onChange={setAccount} label="Paid from" none={none} />
+            <Actions onDone={onDone} label={cls ? `Install for ${eb(cost)}` : 'Install it'} disabled={!name.trim() || !cls || (!!cost && !accountId && !none) || install.isPending} />
+        </form>
+    );
+}
+
+/** An installed bedroom taken up a class, or put at any by an admin */
+function ClassForm({ holder, view, p, room, onDone }: { holder: Holder; view: PropertiesView; p: PropertyView; room?: PropertyRoomView; onDone: () => void }) {
+    const [cls, setClass] = useState<RoomClass | ''>('');
+    const [accountId, setAccount] = useState('');
+    const none = useNoAccount(holder);
+    const cost = cls && room ? costOf(view, room.class, cls, room.beds) : 0;
+    const save = useAction(() => api(`/api/properties/${p.id}/bedrooms/${room!.id}`, 'PUT', { class: cls, cost, accountId: accountId || null }), 'class changed.', onDone);
+    if (!room) return <DialogTitle>That bedroom is gone</DialogTitle>;
+    return (
+        <form
+            className="space-y-4"
+            onSubmit={(e) => {
+                e.preventDefault();
+                save.mutate();
+            }}
+        >
+            <DialogTitle help="it costs the difference between the two classes. this month's DT and Humanity change to match straight away for whoever lives in it.">Class of {room.name}</DialogTitle>
+            <p className="text-sm">{room.class ? `${ROOM_CLASSES[room.class].label} now.` : 'No class set yet, so it costs the full price of one.'}</p>
+            <ClassPick view={view} from={room.class} beds={room.beds} value={cls} onChange={setClass} />
+            {cost > 0 && <AccountPick holder={holder} value={accountId} onChange={setAccount} label="Paid from" none={none} />}
+            <Actions onDone={onDone} label={cost ? `Upgrade for ${eb(cost)}` : 'Change class'} disabled={!cls || (!!cost && !accountId && !none) || save.isPending} />
         </form>
     );
 }

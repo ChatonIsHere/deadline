@@ -4,6 +4,7 @@ import { canManageCrew } from '@shared/permissions';
 import type { CrewHqView, CrewView } from '@shared/schemas';
 import { useState } from 'react';
 import { ConfirmButton, Eb, Say } from '@/components/common';
+import { useProperties } from '@/components/property';
 import { RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -26,6 +27,10 @@ export function Homes({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const install = useAction(() => api(`${base(crew)}/homes`, 'POST', { living }), 'accommodation installed.', () => setLiving(''));
     const remove = useAction((id: string) => api(`${base(crew)}/homes/${id}`, 'DELETE'), 'accommodation taken out.');
     const picked = HOME_PLACES.find((l) => l.key === living);
+    const { data } = useProperties('crews', crew.id);
+    // An open building has bedrooms installed on the Property tab instead
+    const installs = !!data?.properties.some((p) => p.home && p.installs);
+    if (installs && !hq.homes.length) return null;
 
     return (
         <Card className="space-y-3">
@@ -57,7 +62,7 @@ export function Homes({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                     );
                 })}
             </ul>
-            {founder && (
+            {founder && !installs && (
                 <div className="space-y-2 border-t border-border pt-3">
                     <div className="flex flex-wrap items-center gap-2">
                         <Select

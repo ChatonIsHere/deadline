@@ -338,6 +338,7 @@ const RULES: Record<string, Rule> = {
     CostDiscount: { topics: ['discounts', 'runners'] },
     AdminCut: { topics: ['activities', 'runners'] },
     PropertyTemplate: { topics: ['properties'] },
+    LivingClassCost: { topics: ['properties'] },
     // A home shows on its tenants' pages too, and an HQ on its residents'
     Property: { topics: ['properties', 'runners', 'crews'] },
     AdminCutPayout: { topics: ['activities', 'runners'] },

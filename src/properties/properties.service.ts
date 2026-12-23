@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { Prisma, type PropertyTemplate } from '@prisma/client';
 import { perksFor, perksOf } from '../crews/hq-perks';
 import { PrismaService } from '../prisma/prisma.service';
-import { DEFAULT_TEMPLATES, type PropertyTemplateInput, propertyTemplateInput, type PropertyTemplateView } from '../shared/properties';
+import { CLASS_KEYS, DEFAULT_TEMPLATES, INSTALL_COSTS, type InstallCosts, type PropertyTemplateInput, propertyTemplateInput, type PropertyTemplateView } from '../shared/properties';
 import type { Me } from '../shared/schemas';
 import { choiceOf } from '../runners/living';
 import { adoptCrew, adoptRunner, countedHome } from './homes';
@@ -75,6 +75,18 @@ export class PropertiesService implements OnApplicationBootstrap {
     async toTake(kind: 'runners' | 'crews', unlisted = false): Promise<(PropertyTemplateView & { key: string | null })[]> {
         const rows = await this.prisma.propertyTemplate.findMany({ where: { takers: { in: ['both', kind] }, ...(!unlisted && { listed: true }) }, orderBy: ORDER });
         return rows.map((t) => ({ ...view(t), key: t.key }));
+    }
+
+    /** What installing a bedroom of each class in an open building costs */
+    async installCosts(): Promise<InstallCosts> {
+        const rows = await this.prisma.livingClassCost.findMany();
+        return { ...INSTALL_COSTS, ...Object.fromEntries(rows.filter((r) => (CLASS_KEYS as readonly string[]).includes(r.key)).map((r) => [r.key, r.install])) };
+    }
+
+    async setInstallCosts(user: Pick<Me, 'isAdmin'>, costs: InstallCosts): Promise<InstallCosts> {
+        this.admin(user);
+        await this.prisma.$transaction(CLASS_KEYS.map((key) => this.prisma.livingClassCost.upsert({ where: { key }, create: { key, install: costs[key] }, update: { install: costs[key] } })));
+        return this.installCosts();
     }
 
     /** Adds the board's own that aren't there yet. One that is stays as admins left it. */

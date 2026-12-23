@@ -20,9 +20,16 @@ import { improvementRule } from '../shared/hq';
 import { spaceCount } from '../shared/parking';
 import { canManageCrew, canSeeInventory } from '../shared/permissions';
 import {
+    type BedroomClassInput,
+    bedroomClassInput,
     bedroomCount,
+    betterClass,
+    classCost,
+    type InstallBedroomInput,
+    installBedroomInput,
     KEEPER_PURPOSES,
     MAX_PROPERTIES,
+    MAX_PROPERTY_ROOMS,
     movePropertyInput,
     type MovePropertyInput,
     needsRoom,
@@ -34,6 +41,8 @@ import {
     type PropertyRoomsInput,
     type PropertySaleView,
     type PropertyView,
+    ROOM_CLASSES,
+    type RoomClass,
     roomsFrom,
     suitsImprovement,
     takePropertyInput,
@@ -95,7 +104,7 @@ export class HoldingsService {
     async view(user: Me, holder: Holder, now = Date.now()): Promise<PropertiesView> {
         const h = await this.holding(user, holder);
         await this.adopt(h);
-        const [rows, places, residents, vehicles] = await Promise.all([this.prisma.property.findMany({ where: whose(h), orderBy: ORDER }), h.canManage ? this.templates.toTake(h.kind) : [], this.residents(h), vehiclesOf(this.prisma, h)]);
+        const [rows, places, residents, vehicles, installCosts] = await Promise.all([this.prisma.property.findMany({ where: whose(h), orderBy: ORDER }), h.canManage ? this.templates.toTake(h.kind) : [], this.residents(h), vehiclesOf(this.prisma, h), this.templates.installCosts()]);
         const people = h.kind === 'crews' ? (await this.crews.get(h.id)).members.filter((m) => m.status === 'active') : [toCard(h.runner!), ...residents];
         // The place a tenant or an HQ's resident lives in, which isn't theirs to change
         let livingIn: PropertiesView['livingIn'] = null;
@@ -110,7 +119,7 @@ export class HoldingsService {
             const home = share && (await this.prisma.$transaction((tx) => adoptCrew(tx, share.account.crewId)));
             if (home) livingIn = { property: (await this.show(user, [home]))[0], whose: `${share.account.crew.name}'s HQ`, path: `/crews/${share.account.crew.slug}` };
         }
-        return { properties: await this.show(user, rows), canManage: h.canManage, movedThisMonth: h.movedFor === cityMonth(now), residents, people, vehicles, livingIn, handover, places };
+        return { properties: await this.show(user, rows), canManage: h.canManage, movedThisMonth: h.movedFor === cityMonth(now), residents, people, vehicles, livingIn, handover, places, installCosts };
     }
 
     /** Rents or buys a place, and moves in when asked. Money for it comes out now; rent starts on the next 1st. */
@@ -130,7 +139,7 @@ export class HoldingsService {
         await this.prisma.$transaction(async (tx) => {
             await this.lock(tx, h);
             if ((await tx.property.count({ where: whose(h) })) >= MAX_PROPERTIES) throw new BadRequestException(`${MAX_PROPERTIES} properties at most. Let one go first.`);
-            if (buying) await this.pay(tx, user, h, body.accountId, t.price!, t.name);
+            if (buying) await this.pay(tx, user, h, body.accountId, t.price!, `Bought: ${t.name}`);
             const { name, description, source, open, rent, price, dtMonth, dtGig, humanity, parking } = t;
             const made = await tx.property.create({
                 data: { ...whose(h), key: t.key, name, description, source, open, rent, price, dtMonth, dtGig, humanity, rooms: json(roomsFrom(t.rooms, randomUUID)), parking: json(parking), owned: buying },
@@ -162,7 +171,7 @@ export class HoldingsService {
             await this.lock(tx, h);
             const { count } = await tx.property.updateMany({ where: { id, owned: false }, data: { owned: true, handoverToId: null } });
             if (!count) throw new BadRequestException(`${p.name} is theirs already.`);
-            await this.pay(tx, user, h, accountId, p.price!, p.name);
+            await this.pay(tx, user, h, accountId, p.price!, `Bought: ${p.name}`);
             // No rent, so nothing to share
             if (tenants.length) await tx.runnerRoom.updateMany({ where: { hostId: h.id }, data: { mode: 'rest', value: null, askMode: null, askValue: null } });
             await this.write(tx, h, now);
@@ -351,10 +360,11 @@ export class HoldingsService {
             const was = before.find((b) => b.id === r.id);
             if (r.id && !was) throw new BadRequestException('Someone else changed the rooms. Reload and try again.');
             if (!was && !build) throw new BadRequestException(`${p.name} isn't an open building: its rooms are the ones it has.`);
+            if (p.open && p.crewId && !user.isAdmin && r.beds > (was?.beds ?? 0)) throw new BadRequestException(`Install ${r.name} instead: a bedroom here is paid for, and has a class.`);
             if (was && !build && was.beds !== r.beds) throw new BadRequestException(`${was.name} can't be made ${r.beds ? 'a bedroom' : 'anything but a bedroom'}: only an open building's bedrooms are built.`);
             const most = Math.max(KEEPER_PURPOSES, was?.purposes.length ?? 0);
             if (!user.isAdmin && r.purposes.length > most) throw new BadRequestException(`A room can be for ${most} things at once.`);
-            return { id: was?.id ?? randomUUID(), name: r.name, purposes: r.purposes, beds: r.beds, note: r.note, for: r.beds ? [] : r.for.filter((x) => people.has(x)) };
+            return { id: was?.id ?? randomUUID(), name: r.name, purposes: r.purposes, beds: r.beds, note: r.note, for: r.beds ? [] : r.for.filter((x) => people.has(x)), ...(r.beds && was?.class && { class: was.class }) };
         });
         if (new Set(rooms.map((r) => r.id)).size !== rooms.length) throw new BadRequestException('Each room goes in once.');
         const gone = before.filter((b) => !rooms.some((r) => r.id === b.id));
@@ -389,6 +399,70 @@ export class HoldingsService {
         });
         await afterMove(this.prisma, await this.everyone(h));
         return this.view(user, h, now);
+    }
+
+    /** Installs a bedroom in a crew's open building, at the class they pick, paid from one of its accounts. */
+    async installBedroom(user: Me, id: string, input: InstallBedroomInput, now = Date.now()): Promise<PropertiesView> {
+        const body = installBedroomInput.parse(input);
+        const { h } = await this.installing(user, id);
+        let name = '';
+        let cost = 0;
+        await this.prisma.$transaction(async (tx) => {
+            await this.lock(tx, h);
+            const p = await tx.property.findUniqueOrThrow({ where: { id } });
+            const rooms = roomsOf(p);
+            name = p.name;
+            if (rooms.length >= MAX_PROPERTY_ROOMS) throw new BadRequestException(`${MAX_PROPERTY_ROOMS} rooms at most.`);
+            if (rooms.some((r) => r.beds && r.name.toLowerCase() === body.name.toLowerCase())) throw new BadRequestException('Give each bedroom its own name.');
+            cost = await this.payClass(tx, user, h, body, null, `Installed: ${body.name}, ${ROOM_CLASSES[body.class].label}`);
+            await tx.property.update({ where: { id }, data: { rooms: json([...rooms, { id: randomUUID(), name: body.name, purposes: ['bedroom'], beds: 1, note: '', for: [], class: body.class } satisfies PropertyRoom]) } });
+            await this.write(tx, h, now);
+        });
+        await afterMove(this.prisma, await this.everyone(h));
+        this.hq.post(user, h.id, { icon: '🛏️', title: `Installed ${body.name}`, lines: [`A ${ROOM_CLASSES[body.class].label} bedroom in ${name}.`], fields: [{ name: 'Cost', value: eb(cost) }], tab: 'property' });
+        return this.view(user, h, now);
+    }
+
+    /** Takes an installed bedroom up to a better class for the difference. An admin can put it at any, down too. This month's DT and Humanity follow for whoever lives in it. */
+    async setBedroomClass(user: Me, id: string, roomId: string, input: BedroomClassInput, now = Date.now()): Promise<PropertiesView> {
+        const body = bedroomClassInput.parse(input);
+        const { h } = await this.installing(user, id);
+        let was: PropertyRoom | undefined;
+        let cost = 0;
+        await this.prisma.$transaction(async (tx) => {
+            await this.lock(tx, h);
+            const rooms = roomsOf(await tx.property.findUniqueOrThrow({ where: { id } }));
+            was = rooms.find((r) => r.id === roomId && r.beds);
+            if (!was) throw new BadRequestException('That bedroom is gone.');
+            if (was.class === body.class || (!user.isAdmin && !betterClass(was.class, body.class))) throw new BadRequestException('Pick a better class than it is now.');
+            cost = await this.payClass(tx, user, h, body, was, `Upgraded: ${was.name}, ${ROOM_CLASSES[body.class].label}`);
+            await tx.property.update({ where: { id }, data: { rooms: json(rooms.map((r) => (r.id === roomId ? { ...r, class: body.class } : r))) } });
+            await this.write(tx, h, now);
+        });
+        await afterMove(this.prisma, await this.everyone(h));
+        const better = betterClass(was!.class, body.class);
+        this.hq.post(user, h.id, {
+            icon: '🛏️',
+            title: `${was!.name} is ${ROOM_CLASSES[body.class].label} now`,
+            fields: [...(was!.class ? [{ name: 'Was', value: ROOM_CLASSES[was!.class].label }] : []), ...(better ? [{ name: 'Cost', value: eb(cost) }] : [])],
+            tab: 'property',
+        });
+        return this.view(user, h, now);
+    }
+
+    /** A place whose bedrooms are installed: a crew's open building */
+    private async installing(user: Me, id: string) {
+        const { p, h } = await this.mine(user, id);
+        if (!p.open || h.kind !== 'crews') throw new BadRequestException(`${p.name} isn't a crew's open building: its bedrooms are the ones it has.`);
+        return { p, h };
+    }
+
+    /** Pays for a bedroom's class at what they were shown it costs. What it came to. */
+    private async payClass(tx: Tx, user: Me, h: Holding, body: { class: RoomClass; cost: number; accountId?: string | null }, was: Pick<PropertyRoom, 'class' | 'beds'> | null, note: string): Promise<number> {
+        const cost = betterClass(was?.class, body.class) ? classCost(await this.templates.installCosts(), was?.class, body.class) * (was?.beds ?? 1) : 0;
+        if (cost !== body.cost) throw new BadRequestException(`That costs ${eb(cost)} now. Look again before paying.`);
+        await this.pay(tx, user, h, body.accountId ?? null, cost, note);
+        return cost;
     }
 
     /** Sets a crew's parking aside for its members. */
@@ -568,9 +642,8 @@ export class HoldingsService {
         if (h.kind === 'crews' && !user.isAdmin && (await owesRent(this.prisma, h.id, now))) throw new BadRequestException(`Pay this month's rent first: ${h.name} still owes it.`);
     }
 
-    private async pay(tx: Tx, user: Me, h: Holding, accountId: string | null, price: number, name: string) {
+    private async pay(tx: Tx, user: Me, h: Holding, accountId: string | null, price: number, note: string) {
         if (!price) return;
-        const note = `Bought: ${name}`;
         if (h.kind === 'crews') {
             if (accountId) await this.hq.spend(tx, h.id, accountId, price, { note, byUserId: user.id, byName: user.name });
             else if (!user.isAdmin) throw new BadRequestException('Pick which of the crew’s accounts pays for it.');
@@ -655,6 +728,7 @@ export class HoldingsService {
                 description: p.description,
                 source: p.source,
                 open: p.open,
+                installs: p.open && !!p.crewId,
                 rent: p.rent,
                 price: p.price,
                 dtMonth: p.dtMonth,

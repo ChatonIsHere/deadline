@@ -55,6 +55,7 @@ import { toVehicle, VEHICLE_INCLUDE, VEHICLE_ORDER } from '../garage/vehicles';
 import { adoptCrew, adoptRunner, afterMove, cityMonth, hqResidents, json, nameBedrooms, roomsOf, writeCrew } from '../properties/homes';
 import { bedroomCount, needsRoom, roomForImprovement, suitsImprovement } from '../shared/properties';
 import { CrewsService, hqRent } from './crews.service';
+import { HQ_ROOMS, hqHasRooms, hqRoomGives } from './hq-perks';
 import { rentCharged, rentSharesProblem, shareDues, type ShareCharged } from './rent-shares';
 
 /** The Garage's groundcar, with its book stats */
@@ -160,7 +161,8 @@ export class HqService {
             hqDescription: input.description,
             hqLiving: input.living,
             hqRent: custom ? (input.customRent ?? 0) : null,
-            hqBeds: bedsEntered(input.living) ? input.customBeds : null,
+            // An open building's bedrooms are installed on the Property tab
+            hqBeds: !bedsEntered(input.living) ? null : custom || user.isAdmin ? input.customBeds : moving ? 0 : before.hqBeds,
             hqParking: parkingEntered(input.living) ? input.customParking : null,
             hqImageId: input.imageId,
         };
@@ -648,6 +650,8 @@ export class HqService {
         await this.found(user, crewId);
         const place = HOME_PLACES.find((l) => l.key === living);
         if (!place) throw new BadRequestException('Pick a place on the living table.');
+        const home = await this.prisma.$transaction((tx) => adoptCrew(tx, crewId));
+        if (home?.open) throw new BadRequestException('An open building has bedrooms installed instead, on the Property tab.');
         const cost = installCost(place);
         await this.prisma.crewHome.create({ data: { crewId, living, paid: cost, byName: user.name } });
         this.post(user, crewId, { icon: '🛏️', title: `Crew accommodation: ${place.label}`, lines: ["Crew members can claim it under Living on their runner's downtime page."], fields: [{ name: 'Cost', value: eb(cost) }], tab: 'living' });
@@ -757,16 +761,18 @@ export class HqService {
         if (!runner) throw new NotFoundException('No such runner.');
         if (!user.isAdmin && runner.ownerId !== user.id) throw new ForbiddenException();
         const roles = rolesOf(runner);
-        const memberships = await this.prisma.crewMember.findMany({ where: { runnerId }, include: { crew: { include: { improvements: true, homes: { include: { _count: { select: { runners: true } } } }, rentPayments: { where: { period: rentMonth(now) } } } } } });
+        const memberships = await this.prisma.crewMember.findMany({ where: { runnerId }, include: { crew: { include: { improvements: true, properties: HQ_ROOMS.properties, homes: { include: { _count: { select: { runners: true } } } }, rentPayments: { where: { period: rentMonth(now) } } } } } });
         // Rooms offered to them, and the one they live in, in their crews' rent accounts as they stand
         const states = await this.bank.rentShares(memberships.map((m) => m.crewId));
         const rooms: RunnerHqPerks['rooms'] = memberships.flatMap(({ crew }) => {
-            const place = roomGives(crew.hqLiving, crew.hqGives);
             const state = states.get(crew.id);
-            if (!place || !state) return [];
+            if (!state) return [];
             return state.rows
                 .filter((r) => r.room && (r.offeredTo?.id === runnerId || (r.resident && r.runner?.id === runnerId)))
-                .map((r) => ({ id: r.id, crew: { id: crew.id, slug: crew.slug, name: crew.name }, room: r.room!, place, due: r.due, resident: r.resident && r.runner?.id === runnerId }));
+                .flatMap((r) => {
+                    const place = hqRoomGives(crew, r.room);
+                    return place ? [{ id: r.id, crew: { id: crew.id, slug: crew.slug, name: crew.name }, room: r.room!, place, due: r.due, resident: r.resident && r.runner?.id === runnerId }] : [];
+                });
         });
         return {
             rooms,
@@ -971,8 +977,8 @@ export class HqService {
         if (new Set(wanted).size !== wanted.length) throw new BadRequestException('Each runner can only have one share or room.');
         const account = await this.prisma.crewAccount.findFirst({ where: { crewId, closedAt: null, bills: true, primary: false } });
         if (!account) throw new BadRequestException('Make an account the rent one (not the primary) first.');
-        const row = await this.prisma.crew.findUniqueOrThrow({ where: { id: crewId }, include: { improvements: true } });
-        if (rows.some((s) => s.room) && !roomGives(row.hqLiving, row.hqGives)) throw new BadRequestException("The crew needs an HQ with bedrooms first.");
+        const row = await this.prisma.crew.findUniqueOrThrow({ where: { id: crewId }, include: { improvements: true, properties: HQ_ROOMS.properties } });
+        if (rows.some((s) => s.room) && !hqHasRooms(row)) throw new BadRequestException("The crew needs an HQ with bedrooms first.");
         const home = await this.prisma.$transaction((tx) => adoptCrew(tx, crewId));
         const beds = (home ? bedroomCount(roomsOf(home)) : 0) + (row.improvements.find((i) => i.key === 'rent-reduction')?.upgrades ?? 0);
         const wants = rows.filter((s) => s.room).length;
@@ -1072,9 +1078,9 @@ export class HqService {
         const runner = await this.prisma.runner.findUnique({ where: { id: runnerId } });
         if (!runner || (!user.isAdmin && runner.ownerId !== user.id)) throw new NotFoundException('No such runner.');
         if (runner.status !== 'active') throw new BadRequestException(`${runner.handle} is ${runner.status}.`);
-        const crew = await this.prisma.crew.findUnique({ where: { id: crewId }, select: { hqLiving: true, hqGives: true, members: { where: { runnerId }, select: { runnerId: true } } } });
+        const crew = await this.prisma.crew.findUnique({ where: { id: crewId }, select: { ...HQ_ROOMS, members: { where: { runnerId }, select: { runnerId: true } } } });
         if (!crew?.members.length) throw new BadRequestException(`${runner.handle} isn't in that crew.`);
-        if (!roomGives(crew.hqLiving, crew.hqGives)) throw new BadRequestException("The crew has no HQ with bedrooms now.");
+        if (!hqHasRooms(crew)) throw new BadRequestException("The crew has no HQ with bedrooms now.");
         const lets = await this.prisma.runnerRoom.findMany({ where: { OR: [{ hostId: runnerId }, { tenantId: runnerId }] }, include: { host: true } });
         if (lets.some((r) => r.hostId === runnerId)) throw new BadRequestException(`${runner.handle} lets rooms in their own place. Take back the offers and see the tenants out first, or hand the place over.`);
         await this.prisma.$transaction(async (tx) => {
