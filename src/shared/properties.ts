@@ -159,9 +159,9 @@ const listed = (key: string, extras: Extras): [string, PropertyTemplateInput] =>
     return [key, { name: h.label, takers: 'crews', open: false, listed: true, rent: h.rent, price: h.price, dtMonth: l.dtMonth, dtGig: l.dtGig, humanity: l.humanity, ...extras }];
 };
 
-const LOW_TEXT = 'A plain, lockable place of your own: somewhere to sit, a kitchenette, a basic bathroom and room for your things. No parking comes with it, so a car stays on the street.';
-const MIDDLE_TEXT = 'A proper apartment in a building that looks after itself: two bathrooms, a full kitchen, a dining room, your own laundry and a small balcony. Cars go in the building garage. Close to what a Corp gives its Execs, without the Corp listening in.';
-const HIGH_TEXT = "A conapt over two floors: a master suite, two living rooms, a dining room and a balcony with a view worth paying for. The building's garage has a pad on the roof for an AV.";
+const LOW_TEXT = 'A basic apartment in a building nobody looks after: somewhere to sit, a kitchenette, a basic bathroom and room for your things, behind a door that locks. No parking comes with it, so a car stays on the street.';
+const MIDDLE_TEXT = 'A comfortable apartment in a building that looks after itself: two bathrooms, a full kitchen, a dining room, your own laundry and a small balcony. Cars go in the building garage. Close to what a Corp gives its Execs, without the Corp listening in.';
+const HIGH_TEXT = "A luxury apartment over two floors: a master suite, two living rooms, a dining room and a balcony with a view worth paying for. The building's garage has a pad on the roof for an AV.";
 
 /**
  * The places the board comes with, by key: the living table's, then the HQ listings. The words are
@@ -174,13 +174,7 @@ export const DEFAULT_TEMPLATES: ReadonlyMap<string, PropertyTemplateInput> = new
         rooms: [room('Cube', 'bedroom')],
         parking: [],
     }),
-    home('low-1', {
-        name: 'Low class, 1 occupant (Cargo Container)',
-        description: 'A shipping container somebody turned into a home: a bed, a desk, power, a fridge and a microwave, behind a strong lock. There’s more storage than you’d expect. A car stays on the street, and in the Combat Zone it won’t stay untouched.',
-        source: 'CP:R p.379, Homes for Runners',
-        rooms: [room('Bedroom', 'bedroom'), ...LOW],
-        parking: [],
-    }),
+    home('low-1', { description: LOW_TEXT, source: 'Living table, after CP:R p.379', rooms: [room('Bedroom', 'bedroom'), ...LOW], parking: [] }),
     home('low-2', { description: LOW_TEXT, source: 'Living table, after CP:R p.379', rooms: [room('Bedroom', 'bedroom', { count: 2 }), ...LOW], parking: [] }),
     home('low-3', { description: LOW_TEXT, source: 'Living table, after CP:R p.379', rooms: [room('Bedroom', 'bedroom', { count: 3 }), ...LOW], parking: [] }),
     home('middle-2', { description: MIDDLE_TEXT, source: 'Living table, after CP:R p.379', rooms: [room('Bedroom', 'bedroom', { count: 2 }), ...MIDDLE], parking: [spaces(1, 'shared')] }),
@@ -204,14 +198,14 @@ export const DEFAULT_TEMPLATES: ReadonlyMap<string, PropertyTemplateInput> = new
         parking: [],
     }),
     listed('industrial-unit', {
-        description: 'Concrete floor, high roof and a loading door big enough to drive through. There’s an office, a bathroom and storage. Nobody’s meant to live here, so any bedroom is one you build, and no neighbours means no complaints.',
+        description: 'Concrete floor, high roof and a loading door big enough to drive through. There’s an office, a bathroom and storage. Nobody’s meant to live here, so bedrooms are yours to install, and no neighbours means no complaints.',
         source: 'Homes for Runners',
         open: true,
         rooms: [room('Open floor space', 'open'), room('Office', 'office'), room('Bathroom', 'bathroom'), room('Storage', 'storage'), room('Loading door', 'access')],
         parking: [],
     }),
     listed('abandoned-motel', {
-        description: 'Reception, a manager’s office, a laundry and rows of guest rooms nobody’s slept in for years. Do up as many as you like. The lot outside holds twenty.',
+        description: 'Reception, a manager’s office, a laundry and rows of guest rooms nobody’s slept in for years. Install as many bedrooms in them as you like. The lot outside holds twenty.',
         source: 'Homes for Runners',
         open: true,
         rooms: [room('Reception area', 'living'), room('Manager’s office', 'office'), room('Laundry', 'laundry'), room('Bathroom', 'bathroom'), room('Guest rooms', 'open', { note: 'To be refurbished' })],
@@ -225,7 +219,7 @@ export const DEFAULT_TEMPLATES: ReadonlyMap<string, PropertyTemplateInput> = new
         parking: [spaces(2, 'shared')],
     }),
     listed('abandoned-factory', {
-        description: 'A whole factory floor with offices, storage and a loading bay, and ways in from the roof and below. It’s empty, enormous and yours to build in.',
+        description: 'A whole factory floor with offices, storage and a loading bay, and ways in from the roof and below. It’s enormous, and yours to fit out: install as many bedrooms as you like.',
         source: 'Homes for Runners',
         open: true,
         rooms: [room('Factory floor', 'open'), room('Offices', 'office'), room('Storage', 'storage'), room('Bathroom', 'bathroom'), room('Loading bay', 'access'), room('Rooftop/underground access', 'access')],
