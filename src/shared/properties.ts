@@ -282,6 +282,11 @@ export const INSTALL_COSTS = Object.fromEntries(CLASS_KEYS.map((k) => [k, Math.m
 export const classCost = (costs: InstallCosts, from: RoomClass | null | undefined, to: RoomClass) => Math.max(0, costs[to] - (from ? costs[from] : 0));
 export const betterClass = (from: RoomClass | null | undefined, to: RoomClass) => !from || CLASS_KEYS.indexOf(to) > CLASS_KEYS.indexOf(from);
 
+/** What installed bedrooms add to what a place is worth: each what its class costs to install now, whoever lives (or lived) in it */
+export const installedValue = (costs: InstallCosts, rooms: readonly Pick<PropertyRoom, 'class' | 'beds'>[]) => rooms.reduce((n, r) => n + (r.class ? costs[r.class] * r.beds : 0), 0);
+/** A place's full price, its installed bedrooms counted. Null: none set */
+export const fullPrice = (p: { price: number | null; installed: number }) => (p.price === null && !p.installed ? null : (p.price ?? 0) + p.installed);
+
 /** What living in a bedroom of that class gives */
 export function classGives(key: RoomClass): PlaceGives {
     const { label, dtMonth, dtGig, humanity } = ROOM_CLASSES[key];
@@ -426,6 +431,8 @@ export interface PropertyView {
     open: boolean;
     /** A crew's open building: its bedrooms are installed, each at a class that says what living in it gives */
     installs: boolean;
+    /** What its installed bedrooms are worth, on top of its price */
+    installed: number;
     rent: number | null;
     price: number | null;
     dtMonth: number;
@@ -472,6 +479,8 @@ export interface PropertySaleView {
     path: string;
     /** What it costs to buy */
     price: number | null;
+    /** What its installed bedrooms are worth, on top */
+    installed: number;
     note: string;
     account: string | null;
     home: boolean;

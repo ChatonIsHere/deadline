@@ -1,5 +1,5 @@
 import type { PropertySaleView } from '@shared/properties';
-import { MAX_PROPERTY_PRICE } from '@shared/properties';
+import { fullPrice, MAX_PROPERTY_PRICE } from '@shared/properties';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -49,7 +49,8 @@ function Sale({ sale: s }: { sale: PropertySaleView }) {
                     {s.home && (s.path.startsWith('/crews') ? ', their HQ' : ', their home')}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                    full price {s.price === null ? 'not set' : <Eb amount={s.price} />} · into {s.account ?? 'their primary account'} · asked {formatDay(s.at, tz)}
+                    full price {fullPrice(s) === null ? 'not set' : <Eb amount={fullPrice(s)!} />}
+                    {s.installed > 0 && <> (bedrooms <Eb amount={s.installed} />)</>} · into {s.account ?? 'their primary account'} · asked {formatDay(s.at, tz)}
                 </p>
                 {s.note && <p className="text-xs text-muted-foreground">"{s.note}"</p>}
             </div>

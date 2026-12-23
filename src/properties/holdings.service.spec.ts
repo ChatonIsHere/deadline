@@ -425,6 +425,14 @@ describe('HoldingsService', () => {
             await holdings.setBedroomClass(admin, factory.id, loft.id, { class: 'low', cost: 0 });
             assert.deepEqual([(await choice()).dtMonth, await dt(kit), await left()], [14, before, 180_000]);
             await assert.rejects(hq.installHome(a, crewId, 'low-1'), /open building/);
+            // The bedrooms are the building's: they stay without their runner, and count in what it's worth
+            await crews.removeMember(admin, crewId, kit);
+            const empty = (await holdings.view(a, C(crewId))).properties[0];
+            assert.deepEqual(empty.rooms.filter((r) => r.beds).map((r) => [r.name, r.class, r.sleeps.length]), [['Attic', 'low', 0], ['Den', 'middle', 0]]);
+            assert.equal(empty.installed, 60_000);
+            await holdings.buy(admin, factory.id, null);
+            await holdings.sell(a, factory.id, pay);
+            assert.deepEqual((await holdings.sales(admin)).map((s) => [s.price, s.installed]), [[100_000, 60_000]]);
         });
 
         it('parking is set aside for members, in their spaces first', async () => {

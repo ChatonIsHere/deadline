@@ -447,6 +447,8 @@ export class RunnersService {
         const hadArt = await this.photoIds(id);
         const filed = await this.prisma.storedFile.findMany({ where: { runnerId: id, imageId: { not: null } }, select: { imageId: true } });
         await this.sharing.gone(user, r);
+        // An HQ room they had is the crew's still, and empty
+        await this.prisma.crewRentShare.updateMany({ where: { runnerId: id, room: { not: null } }, data: { runnerId: null } });
         await this.prisma.runner.delete({ where: { id } });
         await this.crews.keepFounders(crewIds);
         await this.library.refreshUsage([r.imageId, ...hadArt, ...filed.map((f) => f.imageId)]);

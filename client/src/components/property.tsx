@@ -1,7 +1,7 @@
 import { signed } from '@shared/downtime';
 import { improvementRule } from '@shared/hq';
 import { park, SPACE_KINDS, type SpaceKind, type Spaces, spaceCount } from '@shared/parking';
-import { bedroomsIn, betterClass, CLASS_KEYS, classCost, MAX_PROPERTIES, needsRoom, PARKING_ACCESS, type PropertiesView, type PropertyAdminInput, propertyAdminInput, type PropertyRoomsInput, propertyRoomsInput, type PropertyRoomView, type PropertyTemplateView, type PropertyView, ROOM_CLASSES, ROOM_PURPOSES, type RoomClass, type RoomPurpose, suitsImprovement, type TemplateParking } from '@shared/properties';
+import { bedroomsIn, betterClass, CLASS_KEYS, classCost, fullPrice, MAX_PROPERTIES, needsRoom, PARKING_ACCESS, type PropertiesView, type PropertyAdminInput, propertyAdminInput, type PropertyRoomsInput, propertyRoomsInput, type PropertyRoomView, type PropertyTemplateView, type PropertyView, ROOM_CLASSES, ROOM_PURPOSES, type RoomClass, type RoomPurpose, suitsImprovement, type TemplateParking } from '@shared/properties';
 import type { CrewHqView, RunnerCard } from '@shared/schemas';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -159,6 +159,7 @@ function Place({ p, tag, holder, view, onOpen, admin }: { p: PropertyView; tag?:
                     <p className="text-xs text-muted-foreground">
                         {p.owned ? 'no rent' : <><Eb amount={p.rent ?? 0} /> a month</>}
                         {!p.owned && p.price !== null && <> · <Eb amount={p.price} /> to buy</>} · {p.installs ? "DT and humanity go by each bedroom's class" : gives(p)}
+                        {p.installed > 0 && <> · its bedrooms are worth <Eb amount={p.installed} /></>}
                     </p>
                 </div>
                 {manage && (
@@ -450,7 +451,7 @@ function LeaveDialog({ holder, view, p, open, onDone }: { holder: Holder; view: 
             open={open}
             onOpenChange={(o) => !o && onDone()}
             title={p.owned ? `Take ${p.name} away?` : `Stop renting ${p.name}?`}
-            description={`${p.home ? `${holder.name} will have no ${homeWord(holder)} until they find another, and can't move into one until next month.` : 'It goes, with no more rent for it.'}${out}${hint}`}
+            description={`${p.home ? `${holder.name} will have no ${homeWord(holder)} until they find another, and can't move into one until next month.` : 'It goes, with no more rent for it.'}${out}${hint}${p.installed ? ` Its installed bedrooms, worth ${eb(p.installed)}, go with the building.` : ''}`}
             onConfirm={() => leave.mutate()}
         />
     );
@@ -491,7 +492,9 @@ function SellForm({ holder, view, p, onDone }: { holder: Holder; view: Propertie
             }}
         >
             <DialogTitle help="the admins see its full price and put in what it sells for. it stays theirs until then, and can be taken off sale.">Sell {p.name}</DialogTitle>
-            <p className="text-sm">{p.price === null ? 'no full price set.' : <>its full price is <Eb amount={p.price} />.</>}</p>
+            <p className="text-sm">
+                {fullPrice(p) === null ? 'no full price set.' : <>its full price is <Eb amount={fullPrice(p)!} />{p.installed > 0 && <>, with <Eb amount={p.installed} /> of it for the bedrooms installed</>}.</>}
+            </p>
             {p.home && (
                 <Alert>
                     It's {holder.name}'s {homeWord(holder)}. Once it sells they'll have none{view.residents.length ? `, and ${names(view.residents)} will be moved out` : ''}.
@@ -559,7 +562,7 @@ function RoomsForm({ holder, view, p, onDone }: { holder: Holder; view: Properti
             }}
         >
             <DialogTitle
-                help={`a room can be for two things at once, like a medbay that's also the workshop.${holder.kind === 'crews' ? ' an Improvement goes in a room that suits it.' : ''} ${p.installs ? "any room can be built or taken out here, but bedrooms are installed: that's its own button. nothing is refunded for one taken out." : build ? 'any room can be built or taken out here.' : 'its bedrooms are the ones it has.'} a bedroom is given to someone ${holder.kind === 'crews' ? "in the rent split, on the crew's Banking tab" : 'under Rooms'}; any other room can be set aside for people here.`}
+                help={`a room can be for two things at once, like a medbay that's also the workshop.${holder.kind === 'crews' ? ' an Improvement goes in a room that suits it.' : ''} ${p.installs ? "any room can be built or taken out here, but bedrooms are installed: that's its own button. they stay with the building whoever lives in them, and count towards what it sells for. nothing is refunded for one taken out." : build ? 'any room can be built or taken out here.' : 'its bedrooms are the ones it has.'} a bedroom is given to someone ${holder.kind === 'crews' ? "in the rent split, on the crew's Banking tab" : 'under Rooms'}; any other room can be set aside for people here.`}
             >
                 Rooms of {p.name}
             </DialogTitle>

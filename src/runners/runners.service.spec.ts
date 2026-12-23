@@ -385,4 +385,21 @@ describe('RunnersService', () => {
         assert.equal(npc.neuroport, null);
         await assert.rejects(runners.setNeuroport(admin, npc.id, { on: true }), /NPC/);
     });
+
+    it("leaves the HQ bedroom they had to the crew when they die, retire or are deleted", async () => {
+        const crew = await prisma.crew.create({ data: { name: 'Rust', slug: 'rust', ownerId: 'a', ranks: ['Boss'], hqLiving: 'abandoned-factory' } });
+        const account = await prisma.crewAccount.create({ data: { crewId: crew.id, name: 'Rent', bills: true } });
+        const bedroom = { id: 'den', name: 'Den', purposes: ['bedroom'], beds: 1, note: '', for: [], class: 'high' };
+        const hq = await prisma.property.create({ data: { crewId: crew.id, key: 'abandoned-factory', name: 'Factory', open: true, rent: 7500, dtMonth: 21, dtGig: 8, humanity: 3, home: true, rooms: [bedroom] } });
+        for (const end of ['dead', 'retired', 'deleted'] as const) {
+            const vex = await runners.create(players[1], input({ handle: `Vex ${end}`, slug: `vex-${end}` }));
+            const share = await prisma.crewRentShare.create({ data: { crewAccountId: account.id, runnerId: vex.id, room: 'Den', mode: 'rest' } });
+            await prisma.runner.update({ where: { id: vex.id }, data: { living: 'room', crewRoomId: share.id } });
+            if (end === 'deleted') await runners.delete(admin, vex.id);
+            else await runners.retire(admin, vex.id, { status: end, obituary: '' } as never);
+            assert.deepEqual([end, (await prisma.crewRentShare.findUnique({ where: { id: share.id } }))?.runnerId], [end, null]);
+            assert.deepEqual((await prisma.property.findUniqueOrThrow({ where: { id: hq.id } })).rooms, [bedroom]);
+            await prisma.crewRentShare.delete({ where: { id: share.id } });
+        }
+    });
 });

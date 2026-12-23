@@ -25,8 +25,10 @@ import {
     bedroomCount,
     betterClass,
     classCost,
+    fullPrice,
     type InstallBedroomInput,
     installBedroomInput,
+    installedValue,
     KEEPER_PURPOSES,
     MAX_PROPERTIES,
     MAX_PROPERTY_ROOMS,
@@ -276,8 +278,9 @@ export class HoldingsService {
         else await this.bank.payingFrom(user, h.id, accountId);
         const { count } = await this.prisma.property.updateMany({ where: { id, sellAskedAt: null }, data: { sellAskedAt: new Date(), sellAccountId: accountId, sellNote: input.note ?? '', sellById: user.id } });
         if (!count) throw new BadRequestException(`${p.name} is up for sale already.`);
+        const full = fullPrice({ price: p.price, installed: installedValue(await this.templates.installCosts(), roomsOf(p)) });
         void this.notify
-            .toAdmins('approvals', linked(voice.saleWaiting(h.name, p.name, p.price === null ? null : eb(p.price)), 'Open sales', `${config.PUBLIC_URL}/admin/properties`))
+            .toAdmins('approvals', linked(voice.saleWaiting(h.name, p.name, full === null ? null : eb(full)), 'Open sales', `${config.PUBLIC_URL}/admin/properties`))
             .catch((err) => this.logger.error(`Couldn't tell the admins about a sale: ${err}`));
         return this.view(user, h);
     }
@@ -293,7 +296,7 @@ export class HoldingsService {
         if (!user.isAdmin) throw new ForbiddenException();
         const rows = await this.prisma.property.findMany({ where: { sellAskedAt: { not: null } }, include: { runner: true, crew: true }, orderBy: { sellAskedAt: 'asc' } });
         const ids = rows.flatMap((p) => (p.sellAccountId ? [p.sellAccountId] : []));
-        const [accounts, crewAccounts] = await Promise.all([this.prisma.bankAccount.findMany({ where: { id: { in: ids } } }), this.prisma.crewAccount.findMany({ where: { id: { in: ids } } })]);
+        const [costs, accounts, crewAccounts] = await Promise.all([this.templates.installCosts(), this.prisma.bankAccount.findMany({ where: { id: { in: ids } } }), this.prisma.crewAccount.findMany({ where: { id: { in: ids } } })]);
         return Promise.all(
             rows.map(async (p) => ({
                 id: p.id,
@@ -301,6 +304,7 @@ export class HoldingsService {
                 whose: p.runner?.handle ?? p.crew!.name,
                 path: p.runner ? `/runners/${p.runner.slug}` : `/crews/${p.crew!.slug}`,
                 price: p.price,
+                installed: installedValue(costs, roomsOf(p)),
                 note: p.sellNote,
                 account: [...accounts, ...crewAccounts].find((a) => a.id === p.sellAccountId)?.name ?? null,
                 home: p.home,
@@ -703,6 +707,7 @@ export class HoldingsService {
     /** Properties as someone sees them, with who and what is in each room */
     private async show(user: Me, rows: Property[]): Promise<PropertyView[]> {
         const out: PropertyView[] = [];
+        const costs = await this.templates.installCosts();
         for (const p of rows) {
             const [sleepers, improvements, furnishings] = await Promise.all([
                 this.sleepers(p),
@@ -729,6 +734,7 @@ export class HoldingsService {
                 source: p.source,
                 open: p.open,
                 installs: p.open && !!p.crewId,
+                installed: installedValue(costs, rooms),
                 rent: p.rent,
                 price: p.price,
                 dtMonth: p.dtMonth,
