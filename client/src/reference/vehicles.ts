@@ -807,7 +807,7 @@ export const vehicles: RefContent = {
                             title: 'Sleeping in your car',
                             blocks: [
                                 {
-                                    p: 'Needs fully enclosed glass. Without a bed, DV15 Endurance or you\'re fatigued (−2 to everything) next day. Power but no water. Security moves you on in Corporate, Executive and Moderate Zones. See [Living](/reference/living).',
+                                    p: 'Needs fully enclosed glass. Without a bed, DV15 Endurance or you\'re fatigued (−2 to everything) next day. Power but no water. Security moves you on in Corporate, Executive and Moderate Zones. Housing Capacity makes it a home: a bed, toilet, shower and small kitchen. See [Living](/reference/living).',
                                 },
                             ],
                         },

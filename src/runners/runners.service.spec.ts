@@ -15,6 +15,7 @@ import { CORE_ROLES, type Me, type RunnerInput, runnerInput } from '../shared/sc
 import { toSlug } from '../shared/slug';
 import { DowntimeService } from './downtime.service';
 import { RunnersService } from './runners.service';
+import { runnerParking } from '../garage/vehicles';
 import { checkVehicleHome } from '../properties/homes';
 import { SharingService } from './sharing.service';
 
@@ -209,25 +210,50 @@ describe('RunnersService', () => {
             await prisma.propertyTemplate.deleteMany();
         });
 
-        it('lives in a vehicle of theirs with Housing Capacity, and on the streets without one', async () => {
+        it('lives in a vehicle of theirs with Housing Capacity, or sleeps in any enclosed one', async () => {
             const vex = await runners.create(players[1], input({ living: 'coffin', lifestyle: 'low' }));
-            const live = (living: 'homeless-vehicle' | 'homeless-streets') => runners.setLiving(players[1], vex.id, { living, lifestyle: 'low', customLiving: null, crewHomeId: null });
+            const live = (living: 'vehicle' | 'homeless-vehicle', vehicleId?: string) => runners.setLiving(players[1], vex.id, { living, lifestyle: 'low', customLiving: null, crewHomeId: null, ...(vehicleId && { vehicleId }) });
+            const now = async () => { const r = await prisma.runner.findUniqueOrThrow({ where: { id: vex.id } }); return [r.living, r.homeVehicleId]; };
+            const gives = (d: { totals: { dtMonth: number; dtGig: number; rent: number; humanity: number } }) => [d.totals.dtMonth, d.totals.dtGig, d.totals.rent, d.totals.humanity];
+
+            // Not on a bike, whatever's fitted
+            await prisma.vehicle.create({ data: { runnerId: vex.id, name: 'Roadbike', upgrades: ['Housing Capacity'] } });
+            await assert.rejects(live('homeless-vehicle'), /enclosed vehicle/);
+            await assert.rejects(live('vehicle'), /Housing Capacity/);
+
             const car = await prisma.vehicle.create({ data: { runnerId: vex.id, name: 'Compact Groundcar', upgrades: ['Heavy Chassis'] } });
-            await assert.rejects(live('homeless-vehicle'), /Housing Capacity/);
-            await prisma.vehicle.update({ where: { id: car.id }, data: { upgrades: ['Heavy Chassis', 'Housing Capacity'], family: true } });
-            // With the Family, not with them
-            await assert.rejects(live('homeless-vehicle'), /Housing Capacity/);
-            await prisma.vehicle.update({ where: { id: car.id }, data: { familyState: 'out' } });
-            const d = (await live('homeless-vehicle')).downtime!;
-            assert.deepEqual([d.living, d.totals.dtMonth, d.totals.dtGig, d.totals.rent], ['homeless-vehicle', 10, 6, 0]);
+            await assert.rejects(live('vehicle'), /Housing Capacity/);
+            assert.deepEqual(gives((await live('homeless-vehicle')).downtime!), [10, 6, 0, -1]);
+            assert.deepEqual(await now(), ['homeless-vehicle', car.id]);
             // Its lease ended with the move
             assert.equal(await prisma.property.count({ where: { runnerId: vex.id } }), 0);
 
-            assert.equal(await checkVehicleHome(prisma, vex.id), false);
+            const van = await prisma.vehicle.create({ data: { runnerId: vex.id, name: 'Compact Groundcar', upgrades: ['Heavy Chassis', 'Housing Capacity'], family: true } });
+            // With the Family, not with them
+            await assert.rejects(live('vehicle'), /Housing Capacity/);
+            await prisma.vehicle.update({ where: { id: van.id }, data: { familyState: 'out' } });
+            await assert.rejects(live('vehicle', car.id), /Housing Capacity/);
+            assert.deepEqual(gives((await live('vehicle', van.id)).downtime!), [17, 7, 0, 0]);
+            assert.deepEqual(await now(), ['vehicle', van.id]);
+            // It isn't parked anywhere: the bike and the car are, with nowhere to
+            const parked = await runnerParking(prisma, await prisma.runner.findUniqueOrThrow({ where: { id: vex.id } }));
+            assert.deepEqual([parked.used, parked.out.length, parked.mine], [2, 2, 3]);
+            // A change of lifestyle leaves them in it
+            await live('vehicle');
+            assert.deepEqual(await now(), ['vehicle', van.id]);
+            assert.equal(await checkVehicleHome(prisma, vex.id), null);
+
+            // Without Housing Capacity they're homeless in it; without it, in the car; without that, on the streets
+            await prisma.vehicle.update({ where: { id: van.id }, data: { upgrades: ['Heavy Chassis'] } });
+            assert.equal((await checkVehicleHome(prisma, vex.id))!.living, 'homeless-vehicle');
+            assert.deepEqual(await now(), ['homeless-vehicle', van.id]);
+            await prisma.vehicle.delete({ where: { id: van.id } });
+            await checkVehicleHome(prisma, vex.id);
+            assert.deepEqual(await now(), ['homeless-vehicle', car.id]);
             await prisma.vehicle.delete({ where: { id: car.id } });
-            assert.equal(await checkVehicleHome(prisma, vex.id), true);
-            assert.equal((await runners.get(players[1], vex.id)).downtime!.living, 'homeless-streets');
-            assert.equal(await checkVehicleHome(prisma, vex.id), false);
+            assert.deepEqual(await checkVehicleHome(prisma, vex.id), { living: 'homeless-streets', vehicle: null });
+            assert.deepEqual(await now(), ['homeless-streets', null]);
+            assert.equal(await checkVehicleHome(prisma, vex.id), null);
         });
 
         it("takes the first month's rent from the bank, or owes it when that's short", async () => {

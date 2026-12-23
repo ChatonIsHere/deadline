@@ -3,15 +3,17 @@ import { MAX_SPACES, SPACE_KINDS, spaceCount, type SpaceKind, type Spaces, space
 import { type GarageView, vehicleInput, type VehicleView } from '@shared/schemas';
 import { VEHICLE_CATEGORIES, vehicleStats } from '@shared/vehicle-models';
 import { FAMILY_HEAD_RANK, FAMILY_REPAIR_COST, FAMILY_REPAIR_DAYS, FAMILY_UPGRADE_COST, type FamilyView } from '@shared/motorpool';
-import { GARAGE_TYPE, MAX_VEHICLE_PHOTOS, narrativeSpeed, VEHICLE_TYPE_NAMES, VEHICLE_TYPES, type VehicleType } from '@shared/vehicles';
+import { VEHICLE_HOME } from '@shared/downtime';
+import { GARAGE_TYPE, MAX_VEHICLE_PHOTOS, narrativeSpeed, VEHICLE_TYPE_NAMES, VEHICLE_TYPES, vehicleHome, type VehicleType } from '@shared/vehicles';
 import { useQuery } from '@tanstack/react-query';
 import { Pencil, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { ArtField, ArtGallery } from '@/components/art';
-import { ConfirmDialog, FieldError, Loading, Say } from '@/components/common';
+import { Alert, ConfirmDialog, FieldError, Loading, Say } from '@/components/common';
 import { MentionBox, MentionText } from '@/components/mentions';
 import { RunnerChip } from '@/components/runner';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, headingClass } from '@/components/ui/card';
 import { Combobox } from '@/components/ui/combobox';
@@ -30,6 +32,27 @@ const MAX_UPGRADES = 20;
 const garageUrl = (o: FileOwner) => `/api/garage/${o.kind}/${o.id}`;
 /** Keyed under the crew or runner, so the server's word on changes to it refreshes this */
 const useGarage = (o: FileOwner) => useQuery({ queryKey: [o.kind, o.id, 'garage'], queryFn: () => api<GarageView>(garageUrl(o)), retry: false });
+
+/**
+ * What a change would do to a runner living in one of their vehicles, or null for nothing: `change`
+ * gives each vehicle as it would be, null for one that isn't with them any more.
+ */
+type Change = (v: VehicleView) => VehicleView | null;
+function homeWarning(garage: GarageView, change: Change): string | null {
+    const { home, vehicles } = garage;
+    if (!home) return null;
+    const left = vehicles
+        .map(change)
+        .filter((v): v is VehicleView => !!v && (!v.family || v.family.state === 'out' || v.family.state === 'coming'))
+        // Oldest first, as the server has them, but for the Garage's, which only a crew has
+        .map((v) => ({ id: v.id, name: v.nickname || v.name, category: v.category || vehicleStats(v.name)?.category || '', upgrades: v.upgrades }));
+    const { living, vehicle } = vehicleHome(left, home.living, home.vehicleId);
+    if (vehicle?.id === home.vehicleId && living === home.living) return null;
+    const how = home.living === VEHICLE_HOME ? 'They live in it' : 'They sleep in it';
+    if (!vehicle) return `${how}, and would be on the streets.`;
+    if (living === VEHICLE_HOME) return `${how}, and would live in ${vehicle.name} instead.`;
+    return vehicle.id === home.vehicleId ? `${how}, and would be homeless in it: it won't be fitted to live in.` : home.living === VEHICLE_HOME ? `${how}, and would be homeless, in ${vehicle.name}.` : `${how}, and would sleep in ${vehicle.name} instead.`;
+}
 
 /** Who a vehicle can be given to: a crew's runners, or the crews a runner is in */
 export interface GarageTaker extends FileOwner {
@@ -121,11 +144,11 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
                 {vehicles.map((v) =>
                     editing === v.id ? (
                         <li key={v.id} className="md:col-span-2 xl:col-span-3">
-                            <VehicleForm owner={owner} vehicle={v} nomad={nomad} onDone={() => setEditing(null)} />
+                            <VehicleForm owner={owner} vehicle={v} garage={garage} nomad={nomad} onDone={() => setEditing(null)} />
                         </li>
                     ) : (
-                        <Vehicle key={v.id} vehicle={v} crew={crew} out={left.has(v.id)}>
-                            {canKeep && <VehicleActions owner={owner} vehicle={v} takers={takers} onEdit={() => setEditing(v.id)} />}
+                        <Vehicle key={v.id} vehicle={v} crew={crew} out={left.has(v.id)} home={garage.home?.vehicleId === v.id ? garage.home.living : null}>
+                            {canKeep && <VehicleActions owner={owner} vehicle={v} garage={garage} takers={takers} onEdit={() => setEditing(v.id)} />}
                         </Vehicle>
                     ),
                 )}
@@ -147,14 +170,17 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
     );
 }
 
-/** One vehicle: its pictures, names, stats, upgrades and note. `out`: there's no space for it. `children`: what can be done with it, beside its name. */
-function Vehicle({ vehicle: v, crew, out, children }: { vehicle: VehicleView; crew: boolean; out: boolean; children?: ReactNode }) {
+/** One vehicle: its pictures, names, stats, upgrades and note. `out`: there's no space for it. `home`: how its runner lives in it, if they do. `children`: what can be done with it, beside its name. */
+function Vehicle({ vehicle: v, crew, out, home, children }: { vehicle: VehicleView; crew: boolean; out: boolean; home?: string | null; children?: ReactNode }) {
     return (
         <li className="live-in space-y-1.5">
             {v.photos.length > 0 && <ArtGallery artIds={v.photos} name={v.nickname || v.name} bare wide />}
             <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
-                    <p className="font-display break-words text-primary">{v.nickname || v.name}</p>
+                    <p className="flex flex-wrap items-center gap-2">
+                        <span className="min-w-0 font-display break-words text-primary">{v.nickname || v.name}</span>
+                        {home && <Badge>{home === VEHICLE_HOME ? 'Home' : 'Sleeping in it'}</Badge>}
+                    </p>
                     <p className="text-xs text-muted-foreground">{[v.nickname && v.name, v.category !== v.name && v.category, v.garage ? "the Garage's" : crew && `added by ${v.by ?? 'someone'}`].filter(Boolean).join(' · ')}</p>
                 </div>
                 {children}
@@ -227,8 +253,8 @@ function SpacesForm({ owner, own, onDone }: { owner: FileOwner; own: GarageView[
 }
 
 /** Edit, and what's done now and then: giving it away and removing it. The Garage's own only has Edit. */
-function VehicleActions({ owner, vehicle: v, takers, onEdit }: { owner: FileOwner; vehicle: VehicleView; takers: GarageTaker[]; onEdit: () => void }) {
-    const [doing, setDoing] = useState<'give' | 'remove' | 'repair' | null>(null);
+function VehicleActions({ owner, vehicle: v, garage, takers, onEdit }: { owner: FileOwner; vehicle: VehicleView; garage: GarageView; takers: GarageTaker[]; onEdit: () => void }) {
+    const [doing, setDoing] = useState<'give' | 'remove' | 'repair' | 'out' | 'home' | null>(null);
     const name = v.nickname || v.name;
     const remove = useAction(() => api(`${garageUrl(owner)}/${v.id}`, 'DELETE'), 'vehicle gone.');
     const crew = owner.kind === 'crews';
@@ -236,6 +262,9 @@ function VehicleActions({ owner, vehicle: v, takers, onEdit }: { owner: FileOwne
     const takeOut = useAction(() => api(`${pool}/out`, 'POST'), 'called the Family for it.');
     const sendBack = useAction(() => api(`${pool}/home`, 'POST'), 'sent back to the Family.');
     const state = v.family?.state;
+    // It's not with them any more; and taking a Family Vehicle out sends the others back
+    const gone = homeWarning(garage, (x) => (x.id === v.id ? null : x));
+    const swapped = homeWarning(garage, (x) => (x.id === v.id ? { ...x, family: { ...x.family!, state: 'out' } } : x.family ? null : x));
     return (
         <span className="flex shrink-0 items-center">
             <Button variant="ghost" size="icon" title="Edit" aria-label={`Edit ${name}`} onClick={onEdit}>
@@ -246,8 +275,8 @@ function VehicleActions({ owner, vehicle: v, takers, onEdit }: { owner: FileOwne
                     size="icon"
                     label={`More for ${name}`}
                     items={[
-                        state === 'home' && { key: 'out', label: 'Take it out', hint: 'below rank 10, the one out goes back', onSelect: () => takeOut.mutate() },
-                        (state === 'out' || state === 'coming') && { key: 'home', label: 'Send it back to the Family', onSelect: () => sendBack.mutate() },
+                        state === 'home' && { key: 'out', label: 'Take it out', hint: 'below rank 10, the one out goes back', onSelect: () => (swapped ? setDoing('out') : takeOut.mutate()) },
+                        (state === 'out' || state === 'coming') && { key: 'home', label: 'Send it back to the Family', onSelect: () => (gone ? setDoing('home') : sendBack.mutate()) },
                         state && state !== 'repair' && { key: 'repair', label: 'Destroyed: the Family repairs it', hint: `a week, ${FAMILY_REPAIR_COST}eb`, onSelect: () => setDoing('repair') },
                         !v.family && takers.length > 0 && { key: 'give', label: crew ? 'Give to a runner' : 'Give to a crew', hint: "with what's on its drives and in it", onSelect: () => setDoing('give') },
                         { key: 'remove', label: 'Remove', danger: true, onSelect: () => setDoing('remove') },
@@ -257,26 +286,34 @@ function VehicleActions({ owner, vehicle: v, takers, onEdit }: { owner: FileOwne
             <Dialog open={doing === 'give'} onOpenChange={(o) => !o && setDoing(null)}>
                 <DialogContent aria-describedby={undefined}>
                     <DialogTitle help={`it leaves this garage for theirs. files on its onboard Agent and NET Architecture go too, and the containers in it. ${crew ? "the architecture becomes the player's own. containers you can't take things from stay, in the main room." : 'everyone in the crew can use those until a founder says otherwise.'}`}>Give {name}</DialogTitle>
-                    <GiveForm owner={owner} vehicle={v} takers={takers} onDone={() => setDoing(null)} />
+                    <GiveForm owner={owner} vehicle={v} warning={gone} takers={takers} onDone={() => setDoing(null)} />
                 </DialogContent>
             </Dialog>
             <Dialog open={doing === 'repair'} onOpenChange={(o) => !o && setDoing(null)}>
                 <DialogContent aria-describedby={undefined}>
-                    <RepairForm runnerId={owner.id} vehicle={v} onDone={() => setDoing(null)} />
+                    <RepairForm runnerId={owner.id} vehicle={v} warning={gone} onDone={() => setDoing(null)} />
                 </DialogContent>
             </Dialog>
             <ConfirmDialog
                 open={doing === 'remove'}
                 onOpenChange={(o) => !o && setDoing(null)}
                 title={`Remove ${name}?`}
-                description="It goes for good, with its pictures and notes. Files on its drives wait under Unsorted, and its containers in the inventory's main room."
+                description={`${gone ? `${gone} ` : ''}It goes for good, with its pictures and notes. Files on its drives wait under Unsorted, and its containers in the inventory's main room.`}
                 onConfirm={() => remove.mutate()}
+            />
+            <ConfirmDialog open={doing === 'home'} onOpenChange={(o) => !o && setDoing(null)} title={`Send ${name} back to the Family?`} description={gone ?? ''} onConfirm={() => sendBack.mutate()} />
+            <ConfirmDialog
+                open={doing === 'out'}
+                onOpenChange={(o) => !o && setDoing(null)}
+                title={`Take ${name} out?`}
+                description={`Below rank ${FAMILY_HEAD_RANK}, the Family Vehicle that's out now goes back. ${swapped ?? ''}`}
+                onConfirm={() => takeOut.mutate()}
             />
         </span>
     );
 }
 
-function GiveForm({ owner, vehicle, takers, onDone }: { owner: FileOwner; vehicle: VehicleView; takers: GarageTaker[]; onDone: () => void }) {
+function GiveForm({ owner, vehicle, warning, takers, onDone }: { owner: FileOwner; vehicle: VehicleView; warning: string | null; takers: GarageTaker[]; onDone: () => void }) {
     const [to, setTo] = useState(takers.length === 1 ? takers[0].id : '');
     const give = useAction(() => api(`${garageUrl(owner)}/${vehicle.id}/give`, 'POST', { to: { kind: takers[0].kind, id: to } }), 'vehicle handed over.', onDone);
     return (
@@ -289,6 +326,11 @@ function GiveForm({ owner, vehicle, takers, onDone }: { owner: FileOwner; vehicl
         >
             <Label htmlFor="vehicle-to">To</Label>
             <Select id="vehicle-to" value={to} onChange={setTo} placeholder={owner.kind === 'crews' ? 'Pick a runner' : 'Pick a crew'} options={takers.map((t) => ({ value: t.id, label: t.name }))} />
+            {warning && (
+                <div className="mt-4">
+                    <Alert>{warning}</Alert>
+                </div>
+            )}
             <div className="mt-6 flex justify-end">
                 <Button disabled={!to || give.isPending}>Give</Button>
             </div>
@@ -321,7 +363,7 @@ function NumberField({ id, label, value, onChange, max, hint, help }: { id: stri
     );
 }
 
-function VehicleForm({ owner, vehicle, nomad, onDone }: { owner: FileOwner; vehicle?: VehicleView; nomad: boolean; onDone: () => void }) {
+function VehicleForm({ owner, vehicle, garage, nomad, onDone }: { owner: FileOwner; vehicle?: VehicleView; garage?: GarageView; nomad: boolean; onDone: () => void }) {
     const catalog = useItemCatalog();
     const [form, setForm] = useState({
         name: vehicle?.name ?? '',
@@ -339,6 +381,7 @@ function VehicleForm({ owner, vehicle, nomad, onDone }: { owner: FileOwner; vehi
         family: !!vehicle?.family,
     });
     const [error, setError] = useState('');
+    const [asking, setAsking] = useState<{ warning: string; save: () => void } | null>(null);
     const set = (patch: Partial<typeof form>) => setForm({ ...form, ...patch });
     // The Garage's car is a Compact Groundcar: its models first, then the rest; a typed name is fine too
     const models = useMemo(() => {
@@ -360,6 +403,11 @@ function VehicleForm({ owner, vehicle, nomad, onDone }: { owner: FileOwner; vehi
         e.preventDefault();
         const result = vehicleInput.safeParse(form);
         if (!result.success) return setError(firstIssue(result.error));
+        setError('');
+        const { name, category, upgrades, family } = result.data;
+        // A Family Vehicle that's theirs outright now is with them
+        const warning = garage && homeWarning(garage, (v) => (v.id === vehicle?.id ? { ...v, name, category, upgrades, family: family ? (v.family ?? { state: 'home', ready: null }) : null } : v));
+        if (warning) return setAsking({ warning, save: () => save.mutate(result.data) });
         save.mutate(result.data);
     };
     return (
@@ -479,6 +527,7 @@ function VehicleForm({ owner, vehicle, nomad, onDone }: { owner: FileOwner; vehi
                     Save
                 </Button>
             </div>
+            <ConfirmDialog open={!!asking} onOpenChange={(o) => !o && setAsking(null)} title={`Save ${vehicle?.nickname || vehicle?.name}?`} description={asking?.warning ?? ''} onConfirm={() => asking?.save()} />
         </form>
     );
 }
@@ -496,7 +545,7 @@ function FamilyLine({ family }: { family: FamilyView }) {
 }
 
 /** Destroyed: the Family fully repairs it in a week, for 500eb from an account or paid already */
-function RepairForm({ runnerId, vehicle, onDone }: { runnerId: string; vehicle: VehicleView; onDone: () => void }) {
+function RepairForm({ runnerId, vehicle, warning, onDone }: { runnerId: string; vehicle: VehicleView; warning: string | null; onDone: () => void }) {
     const [accountId, setAccountId] = useState('');
     const [error, setError] = useState('');
     const { data: choices } = useBankChoices();
@@ -518,6 +567,7 @@ function RepairForm({ runnerId, vehicle, onDone }: { runnerId: string; vehicle: 
                 <Label htmlFor="repair-from">{FAMILY_REPAIR_COST}eb from</Label>
                 <Select id="repair-from" value={accountId} onChange={setAccountId} options={[{ value: '', label: 'Paid already, or waived' }, ...accounts.map((a) => ({ value: a.id, label: a.name, hint: `${a.balance.toLocaleString('en-GB')}eb` }))]} />
             </div>
+            {warning && <Alert>{warning}</Alert>}
             <FieldError>{error}</FieldError>
             <div className="flex justify-end gap-2">
                 <Button type="button" variant="ghost" onClick={onDone}>

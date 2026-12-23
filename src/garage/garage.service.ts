@@ -1,5 +1,5 @@
 import { checkVehicleHome, pullParking } from '../properties/homes';
-import { SHARED_LIVING } from '../shared/downtime';
+import { inVehicle, SHARED_LIVING, VEHICLE_HOME } from '../shared/downtime';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ChatsService } from '../chats/chats.service';
@@ -57,9 +57,10 @@ export class GarageService {
     async show(user: Me, owner: FileOwner): Promise<GarageView> {
         const garage = await this.garage(user, owner);
         const crew = owner.kind === 'crews';
+        const runner = crew ? null : await this.prisma.runner.findUniqueOrThrow({ where: { id: owner.id } });
         const [rows, { hq, parking, used, spaces, out, set, number }, residents] = await Promise.all([
             this.prisma.vehicle.findMany({ where: whose(owner), include: VEHICLE_INCLUDE, orderBy: [...VEHICLE_ORDER] }),
-            crew ? crewParking(this.prisma, owner.id) : this.prisma.runner.findUniqueOrThrow({ where: { id: owner.id } }).then((r) => runnerParking(this.prisma, r)),
+            runner ? runnerParking(this.prisma, runner) : crewParking(this.prisma, owner.id),
             crew ? this.prisma.runner.findMany({ where: { ...livesInHq(owner.id), vehicles: { some: {} } }, include: { vehicles: { include: VEHICLE_INCLUDE, orderBy: [...VEHICLE_ORDER] } }, orderBy: { handle: 'asc' } }) : [],
         ]);
         return {
@@ -71,6 +72,7 @@ export class GarageService {
             hq: crew ? null : hq,
             canKeep: garage.canKeep,
             vehicles: rows.map(toVehicle),
+            home: runner?.homeVehicleId && inVehicle(runner.living) ? { vehicleId: runner.homeVehicleId, living: runner.living! } : null,
             // Their notes are between them and their player
             residents: residents.map((r) => ({ runner: toCard(r), vehicles: r.vehicles.map((v) => ({ ...toVehicle(v), note: '' })) })),
         };
@@ -177,16 +179,17 @@ export class GarageService {
         return this.show(user, owner);
     }
 
-    /** Someone living in a vehicle that's gone, or isn't fitted for it now, is on the streets, and told */
+    /** Someone living in a vehicle that's gone, or isn't fit for it now, is somewhere else (checkVehicleHome), and told */
     private async checkHome(user: Me, owner: FileOwner) {
-        if (owner.kind !== 'runners' || !(await checkVehicleHome(this.prisma, owner.id))) return;
+        const now = owner.kind === 'runners' ? await checkVehicleHome(this.prisma, owner.id) : null;
+        if (!now) return;
         const r = await this.prisma.runner.findUniqueOrThrow({ where: { id: owner.id } });
         this.say(user, { playerId: r.ownerId }, {
             icon: '📦',
-            title: `${r.handle} is on the streets`,
-            lines: [`${r.handle} was living in their vehicle, and has none now with Housing Capacity.`],
+            title: now.living === VEHICLE_HOME ? `${r.handle} lives in ${now.vehicle} now` : now.vehicle ? `${r.handle} is homeless, in ${now.vehicle}` : `${r.handle} is on the streets`,
+            lines: ["The vehicle they were living in is gone, or isn't fit for it now."],
             fields: [],
-            tone: 'red',
+            tone: now.living === VEHICLE_HOME ? 'cyan' : 'red',
             link: { label: 'Open lifestyle', path: `/runners/${r.slug}/downtime#property` },
         });
     }

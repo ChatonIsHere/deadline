@@ -20,7 +20,7 @@ export const FURNISHING_EFFECTS: Record<string, FurnishingEffect> = {
 };
 
 /** Somewhere with a bedroom to furnish: anywhere they've set to live but sleeping rough or in a vehicle */
-export const hasBedroom = (living: string | null) => !!living && !living.startsWith('homeless');
+export const hasBedroom = (living: string | null) => !!living && living !== 'vehicle' && !living.startsWith('homeless');
 
 /** The most furnishings in one bedroom */
 export const MAX_FURNISHINGS = 40;

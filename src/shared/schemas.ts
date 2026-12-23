@@ -206,6 +206,8 @@ const livingFields = {
     customLiving: customLiving.nullable().default(null),
     /** With living "crew": the crew accommodation they're claiming. */
     crewHomeId: id.nullable().default(null),
+    /** Living or sleeping in a vehicle: which. Left out, the one they're in, or the first that's fit. */
+    vehicleId: id.nullable().optional(),
 };
 type LivingFields = { living: string | null; customLiving: unknown; crewHomeId: string | null };
 const customFilled = (r: LivingFields) => r.living !== CUSTOM_LIVING || !!r.customLiving;
@@ -1272,6 +1274,8 @@ export interface GarageView {
     /** A runner's, when they live in a crew's HQ: the crew whose spaces they share */
     hq: { id: string; slug: string; name: string } | null;
     vehicles: VehicleView[];
+    /** A runner's, living or sleeping in one of them: which, and how (a LIVING key) */
+    home: { vehicleId: string; living: string } | null;
     /** A crew's: what the runners living in its HQ keep there */
     residents: { runner: RunnerCard; vehicles: VehicleView[] }[];
     /** Whether the one asking can change them */

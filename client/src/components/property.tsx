@@ -1,4 +1,4 @@
-import { FREE_START, isRough, signed } from '@shared/downtime';
+import { FREE_START, inVehicle, isRough, signed } from '@shared/downtime';
 import { improvementRule } from '@shared/hq';
 import { park, SPACE_KINDS, type SpaceKind, type Spaces, spaceCount } from '@shared/parking';
 import { bedroomsIn, betterClass, CLASS_KEYS, classCost, fullPrice, MAX_PROPERTIES, needsRoom, PARKING_ACCESS, type PropertiesView, type PropertyAdminInput, propertyAdminInput, type PropertyRoomsInput, propertyRoomsInput, type PropertyRoomView, type PropertyTemplateView, type PropertyView, ROOM_CLASSES, ROOM_PURPOSES, type RoomClass, type RoomPurpose, suitsImprovement, type TemplateParking } from '@shared/properties';
@@ -68,7 +68,7 @@ export function PropertyCard({ holder, id }: { holder: Holder; id?: string }) {
                 help={
                     crew
                         ? "the places the crew rents and owns. one is the HQ: where its rooms, Improvements and residents are. rent for all of them comes out on the 1st. the HQ can move once a month, and a new place's rent starts on the next 1st. Improvements and furnishings travel, and wait to be put in a room."
-                        : `the places ${holder.name} rents and owns. one is their home, and gives their DT and Humanity. they can move once a month: rent for the new place starts on the next 1st, and this month's DT and Humanity change to match it straight away. furnishings travel, and wait to be put in a room.`
+                        : `the places ${holder.name} rents and owns. one is their home, and gives their DT and Humanity. they can move once a month: rent for the new place starts on the next 1st, and this month's DT and Humanity change to match it straight away. furnishings travel, and wait to be put in a room. a groundcar, AV or boat of theirs with Housing Capacity can be lived in too, with no rent: it has one bed, a shower, a toilet and a small kitchen.`
                 }
                 actions={
                     data.canManage && (
@@ -100,7 +100,7 @@ export function PropertyCard({ holder, id }: { holder: Holder; id?: string }) {
             {data.properties.map((p) => (
                 <Place key={p.id} p={p} holder={holder} view={data} onOpen={setOpen} admin={me.isAdmin} />
             ))}
-            {!data.properties.length && !data.livingIn && !(holder.kind === 'runners' && (isRough(holder.runner.downtime?.living ?? null) || holder.runner.downtime?.crewHomeId)) && <Say>{crew ? 'no HQ yet. find a place for one.' : 'no place of their own.'}</Say>}
+            {!data.properties.length && !data.livingIn && !(holder.kind === 'runners' && (isRough(holder.runner.downtime?.living ?? null) || inVehicle(holder.runner.downtime?.living ?? null) || holder.runner.downtime?.crewHomeId)) && <Say>{crew ? 'no HQ yet. find a place for one.' : 'no place of their own.'}</Say>}
             <Dialog open={!!open && open.what !== 'leave' && (open.what === 'take' || !!picked)} onOpenChange={(o) => !o && close()}>
                 <DialogContent className="max-w-2xl" aria-describedby={undefined}>
                     {open?.what === 'take' && <TakeForm holder={holder} view={data} onDone={close} />}

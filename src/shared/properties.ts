@@ -463,8 +463,8 @@ export interface PropertiesView {
     vehicles: { id: string; name: string; type: VehicleType; category: string }[];
     /** A runner who has never lived anywhere: the first place's rent is due when they move in (none for a cube hotel) */
     starting: boolean;
-    /** The vehicle of theirs they could live in, or do. Null: none with Housing Capacity */
-    vehicle: string | null;
+    /** Vehicles of theirs they could sleep in, those fitted to live in (`livable`), and the one they do (`current`) */
+    vehicleHomes: { id: string; name: string; livable: boolean; current: boolean }[];
     /** Another runner's place this one lives in, or their crew's HQ */
     livingIn: { property: PropertyView; whose: string; path: string } | null;
     /** Asked to take over as main renter of the place they live in */

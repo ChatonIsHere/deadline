@@ -31,6 +31,7 @@ export const LIVING: Living[] = [
     place('homeless-wild', 'Homeless in the wild', null, 7, 3, 0, -1, 0, 0),
     place('homeless-streets', 'Homeless in the streets', null, 7, 3, 0, -1, 0, 0),
     place('homeless-vehicle', 'Homeless in a vehicle', 1, 7, 4, 0, -1, 0, 0),
+    place('vehicle', 'Living in a vehicle', 1, 14, 5, 0, 0, 0, 0),
     place('coffin', 'Cube hotel room', 1, 10, 4, 500, -1, 0, 10_000),
     place('low-1', 'Low class, 1 occupant', 1, 14, 5, 1_000, 0, 0, 15_000),
     place('low-2', 'Low class, 2 occupants', 2, 14, 5, 1_500, 0, 0, 22_500),
@@ -174,9 +175,12 @@ export function bedroomsOf(living: string | null, custom: CustomLiving | null): 
  */
 export const FREE_START = 'coffin';
 
-/** Living rough: no place, and no rent. In a vehicle takes one of theirs that's fitted for it (shared/vehicles.ts, `livable`). */
+/** Living rough: no place, and no rent. In a vehicle takes an enclosed one of theirs (shared/vehicles.ts, `sleepable`). */
 export const ROUGH = ['homeless-wild', 'homeless-streets', 'homeless-vehicle'] as const;
 export const VEHICLE_LIVING = 'homeless-vehicle';
+/** A vehicle of theirs that's fitted to live in (shared/vehicles.ts, `livable`): a home, with no rent */
+export const VEHICLE_HOME = 'vehicle';
+export const inVehicle = (living: string | null) => living === VEHICLE_HOME || living === VEHICLE_LIVING;
 export const isRough = (living: string | null) => (ROUGH as readonly string[]).includes(living ?? '');
 
 /** Percent off rent and off lifestyle, set by admins (see DiscountsService). */

@@ -68,9 +68,9 @@ describe('totals', () => {
     });
 
     it('has every row of the house tables', () => {
-        assert.equal(LIVING.length, 13);
+        assert.equal(LIVING.length, 14);
         assert.equal(LIFESTYLES.length, 5);
-        assert.equal(new Set(LIVING.map((l) => l.key)).size, 13);
+        assert.equal(new Set(LIVING.map((l) => l.key)).size, 14);
     });
 });
 

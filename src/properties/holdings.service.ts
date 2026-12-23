@@ -15,7 +15,7 @@ import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { DowntimeService } from '../runners/downtime.service';
 import { ROOM_ORDER, roomParts } from '../runners/sharing';
 import { SharingService } from '../runners/sharing.service';
-import { CUSTOM_LIMITS, ROOM_LIVING, SHARED_LIVING } from '../shared/downtime';
+import { CUSTOM_LIMITS, inVehicle, ROOM_LIVING, SHARED_LIVING } from '../shared/downtime';
 import { improvementRule } from '../shared/hq';
 import { spaceCount } from '../shared/parking';
 import { canManageCrew, canSeeInventory } from '../shared/permissions';
@@ -51,7 +51,8 @@ import {
 } from '../shared/properties';
 import type { ChatNoticeView, Me, RentShareMode, RunnerCard } from '../shared/schemas';
 import { atHandle } from '../shared/slug';
-import { adoptCrew, adoptRunner, afterMove, cityMonth, fromTemplate, hqResidents, json, letGo, livableVehicle, nameBedrooms, owesRent, ownSpaces, parkingOf, roomsOf, spotsOf, tenantsOf, writeCrew, writeRunner } from './homes';
+import { livable } from '../shared/vehicles';
+import { adoptCrew, adoptRunner, afterMove, cityMonth, fromTemplate, hqResidents, json, letGo, nameBedrooms, owesRent, ownSpaces, parkingOf, roomsOf, spotsOf, tenantsOf, vehiclesWith, writeCrew, writeRunner } from './homes';
 import { PropertiesService } from './properties.service';
 
 /** Whose properties: a runner's or a crew's */
@@ -120,8 +121,8 @@ export class HoldingsService {
             const home = share && (await this.prisma.$transaction((tx) => adoptCrew(tx, share.account.crewId)));
             if (home) livingIn = { property: (await this.show(user, [home]))[0], whose: `${share.account.crew.name}'s HQ`, path: `/crews/${share.account.crew.slug}` };
         }
-        const vehicle = h.runner ? await livableVehicle(this.prisma, h.id) : null;
-        return { properties: await this.show(user, rows), canManage: h.canManage, starting: !!h.runner && !h.runner.downtimeGrantedFor, vehicle, movedThisMonth: h.movedFor === cityMonth(now), residents, people, vehicles, livingIn, handover, places, installCosts };
+        const vehicleHomes = h.runner ? (await vehiclesWith(this.prisma, h.id)).map((v) => ({ id: v.id, name: v.name, livable: livable(v), current: inVehicle(h.runner!.living) && h.runner!.homeVehicleId === v.id })) : [];
+        return { properties: await this.show(user, rows), canManage: h.canManage, starting: !!h.runner && !h.runner.downtimeGrantedFor, vehicleHomes, movedThisMonth: h.movedFor === cityMonth(now), residents, people, vehicles, livingIn, handover, places, installCosts };
     }
 
     /** Rents or buys a place, and moves in when asked. Money for it comes out now; rent starts on the next 1st. */

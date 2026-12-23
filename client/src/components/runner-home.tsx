@@ -1,4 +1,4 @@
-import { isRough, LIVING, ROUGH, signed, VEHICLE_LIVING } from '@shared/downtime';
+import { isRough, LIVING, ROUGH, signed, VEHICLE_HOME, VEHICLE_LIVING } from '@shared/downtime';
 import type { PropertiesView } from '@shared/properties';
 import type { RoomOffer, RunnerView } from '@shared/schemas';
 import { type FormEvent, useState } from 'react';
@@ -7,6 +7,8 @@ import { SharingAsks } from '@/components/shared-rooms';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { api, useAction, useRunnerHq, useSharing } from '@/lib/api';
 
 // Where a runner lives when it isn't a place of their own, on their Property card
@@ -16,7 +18,7 @@ const ROUGH_NAMES: Record<(typeof ROUGH)[number], string> = { 'homeless-wild': '
 
 /** Saves where they live, how they live left as it is */
 function useLive(runner: RunnerView, said: string, onDone?: () => void) {
-    return useAction((to: { living: string | null; crewHomeId?: string }) => api(`/api/runners/${runner.id}/living`, 'PUT', { customLiving: null, crewHomeId: null, lifestyle: runner.downtime?.lifestyle ?? null, ...to }), said, onDone);
+    return useAction((to: { living: string | null; crewHomeId?: string; vehicleId?: string }) => api(`/api/runners/${runner.id}/living`, 'PUT', { customLiving: null, crewHomeId: null, lifestyle: runner.downtime?.lifestyle ?? null, ...to }), said, onDone);
 }
 
 /** Out of a room at someone's place, an HQ, or a bed in one */
@@ -30,12 +32,17 @@ export function LiveRough({ runner, view }: { runner: RunnerView; view: Properti
     const now = runner.downtime?.living ?? null;
     const [open, setOpen] = useState(false);
     const [how, setHow] = useState<string>(isRough(now) ? now! : 'homeless-streets');
+    const cars = view.vehicleHomes;
+    const parked = cars.find((v) => v.current)?.id ?? cars[0]?.id ?? '';
+    const [car, setCar] = useState(parked);
+    const vehicleId = cars.some((v) => v.id === car) ? car : parked;
+    const picked = cars.find((v) => v.id === vehicleId);
     const live = useLive(runner, 'living rough.', () => setOpen(false));
     const home = view.properties.find((p) => p.home);
     const tenants = view.residents.map((r) => r.handle).join(', ');
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        live.mutate({ living: how });
+        live.mutate({ living: how, ...(how === VEHICLE_LIVING && { vehicleId }) });
     };
     return (
         <>
@@ -45,13 +52,20 @@ export function LiveRough({ runner, view }: { runner: RunnerView; view: Properti
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent aria-describedby={undefined}>
                     <form className="space-y-4" onSubmit={submit}>
-                        <DialogTitle help="no place and no rent. living in a vehicle takes one of their own with Housing Capacity. if it goes, or loses that, they're on the streets.">Live rough</DialogTitle>
+                        <DialogTitle help="no place and no rent. sleeping in a vehicle takes an enclosed one of their own: no bikes or open boats. without a bed in it, it's a DV15 Endurance check each night or they're fatigued the next day, and security moves them on outside the Combat Zone and the Outskirts. if it goes, they're in another of theirs or on the streets.">Live rough</DialogTitle>
                         <div className="grid gap-2">
                             {ROUGH.map((key) => {
-                                const shut = key === VEHICLE_LIVING && !view.vehicle;
-                                return <Choice key={key} active={how === key} onClick={() => !shut && setHow(key)} title={ROUGH_NAMES[key]} hint={shut ? 'none of their vehicles has Housing Capacity.' : `${key === VEHICLE_LIVING ? `${view.vehicle}: ` : ''}${gives(LIVING.find((l) => l.key === key)!)}`} />;
+                                const shut = key === VEHICLE_LIVING && !cars.length;
+                                return <Choice key={key} active={how === key} onClick={() => !shut && setHow(key)} title={ROUGH_NAMES[key]} hint={shut ? 'they have no enclosed vehicle.' : `${key === VEHICLE_LIVING ? `${picked!.name}: ` : ''}${gives(LIVING.find((l) => l.key === key)!)}`} />;
                             })}
                         </div>
+                        {how === VEHICLE_LIVING && cars.length > 1 && (
+                            <div>
+                                <Label htmlFor="rough-vehicle">Vehicle</Label>
+                                <Select id="rough-vehicle" value={vehicleId} onChange={setCar} options={cars.map((v) => ({ value: v.id, label: v.name }))} />
+                            </div>
+                        )}
+                        {how === VEHICLE_LIVING && picked?.livable && <Alert>{picked.name} is fitted to live in, which gives more. Close this and press Live in it.</Alert>}
                         {tenants ? (
                             <Alert>
                                 {runner.handle} lets rooms to {tenants}. Have them move out first, or hand the place over.
@@ -65,7 +79,7 @@ export function LiveRough({ runner, view }: { runner: RunnerView; view: Properti
                             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
                                 Cancel
                             </Button>
-                            <Button type="submit" disabled={!!tenants || how === now || live.isPending}>
+                            <Button type="submit" disabled={!!tenants || (how === now && (how !== VEHICLE_LIVING || !!picked?.current)) || live.isPending}>
                                 Live rough
                             </Button>
                         </div>
@@ -88,12 +102,16 @@ export function HomeOffers({ runner }: { runner: RunnerView }) {
     );
 }
 
-/** Where they live when it's no property: rough, or a bed in their crew's HQ. And beds there they could claim. */
+/** Where they live when it's no property: a vehicle, rough, or a bed in their crew's HQ. And vehicles and beds they could move into. */
 export function OtherHome({ runner, view }: { runner: RunnerView; view: PropertiesView }) {
     const d = runner.downtime;
     const homes = useRunnerHq(runner.id).data?.homes ?? [];
     const claim = useLive(runner, 'moved in.');
     const rough = isRough(d?.living ?? null) ? LIVING.find((l) => l.key === d!.living)! : null;
+    const now = view.vehicleHomes.find((v) => v.current);
+    const vans = view.vehicleHomes.filter((v) => v.livable && (view.canManage || (v.current && d?.living === VEHICLE_HOME)));
+    const inside = LIVING.find((l) => l.key === VEHICLE_HOME)!;
+    const tenants = view.residents.map((r) => r.handle).join(', ');
     const beds = homes.filter((h) => h.id === d?.crewHomeId || h.taken < h.occupants);
     const home = view.properties.find((p) => p.home);
     const ends = home ? (home.owned ? `${home.name} stays theirs.` : `the lease on ${home.name} ends.`) : 'they leave where they live now.';
@@ -106,10 +124,42 @@ export function OtherHome({ runner, view }: { runner: RunnerView; view: Properti
                         <Badge>Living rough</Badge>
                     </h3>
                     <p className="text-xs text-muted-foreground">
-                        {rough.key === VEHICLE_LIVING && view.vehicle && `${view.vehicle} · `}no rent · {gives(rough)}
+                        {rough.key === VEHICLE_LIVING && now && `${now.name} · `}no rent · {gives(rough)}
                     </p>
                 </section>
             )}
+            {vans.map((v) => {
+                const theirs = v.current && d?.living === VEHICLE_HOME;
+                return (
+                    <section key={v.id} className="flex flex-wrap items-start gap-x-3 gap-y-2">
+                        <div className="min-w-48 flex-1 space-y-1">
+                            <h3 className="flex flex-wrap items-center gap-2 text-sm">
+                                <span className="font-display text-primary">{v.name}</span>
+                                <Badge>{theirs ? 'Home' : 'Vehicle'}</Badge>
+                            </h3>
+                            <p className="text-xs text-muted-foreground">no rent · {gives(inside)}</p>
+                            {!theirs && tenants && (
+                                <p className="text-xs text-muted-foreground">
+                                    to live in it, have {tenants} move out first, or hand the place over.
+                                </p>
+                            )}
+                        </div>
+                        {!theirs && (
+                            <div className="ml-auto">
+                                <ConfirmButton
+                                    size="sm"
+                                    variant="outline"
+                                    label="Live in it"
+                                    title={`Have ${runner.handle} live in ${v.name}?`}
+                                    description={home ? `${ends} they can't move into a place again until next month.` : !d?.living || isRough(d.living) || d.living === VEHICLE_HOME ? "it's their home from now." : ends}
+                                    disabled={!!tenants || claim.isPending}
+                                    onConfirm={() => claim.mutate({ living: VEHICLE_HOME, vehicleId: v.id })}
+                                />
+                            </div>
+                        )}
+                    </section>
+                );
+            })}
             {beds.map((h) => {
                 const place = LIVING.find((l) => l.key === h.living);
                 const theirs = h.id === d?.crewHomeId;

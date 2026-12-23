@@ -6,12 +6,12 @@ import type { Db, PrismaService, Tx } from '../prisma/prisma.service';
 import { choiceOf } from '../runners/living';
 import { stringList } from '../prisma/json';
 import { asCustom } from '../runners/sharing';
-import { bedroomsOf, CUSTOM_LIMITS, CUSTOM_LIVING, type CustomLiving, LIVING, livingFor, nextPeriod, periodAt, ROOM_LIVING, SHARED_LIVING, VEHICLE_LIVING } from '../shared/downtime';
+import { bedroomsOf, CUSTOM_LIMITS, CUSTOM_LIVING, type CustomLiving, LIVING, livingFor, nextPeriod, periodAt, inVehicle, ROOM_LIVING, SHARED_LIVING } from '../shared/downtime';
 import { baseParking, bedsEntered, hqOwnSpaces, placeOf, roomGives } from '../shared/hq';
 import { placeSpaces, savedSpaces, spaceCount, type Spaces, spacesFor } from '../shared/parking';
 import { bedroomCount, CLASS_KEYS, DEFAULT_TEMPLATES, needsRoom, type ParkingSpot, type PropertyRoom, type PropertyTemplateView, ROOM_CLASSES, roomForImprovement, roomsFrom, type TemplateParking } from '../shared/properties';
 import { NIGHT_CITY_TZ } from '../shared/time';
-import { livable } from '../shared/vehicles';
+import { sleepable, vehicleHome } from '../shared/vehicles';
 import { vehicleStats } from '../shared/vehicle-models';
 
 // A property someone lives in (or a crew's HQ) is where its numbers are kept. They're written through
@@ -86,20 +86,25 @@ export function fromTemplate(t: Omit<PropertyTemplateView, 'id'> & { key: string
     return { key, name, description, source, open, rent, price, dtMonth, dtGig, humanity, rooms: json(roomsFrom(t.rooms, randomUUID)), parking: json(t.parking) };
 }
 
-/** The vehicle a runner could live in: one of theirs that's fitted for it. A Family Vehicle only while it's out with them. */
-export async function livableVehicle(db: Db, runnerId: string): Promise<string | null> {
+/** A runner's vehicles they could sleep in, oldest first. A Family Vehicle only while it's out with them. */
+export async function vehiclesWith(db: Db, runnerId: string) {
     const rows = await db.vehicle.findMany({ where: { runnerId, NOT: { family: true, familyState: { not: 'out' } } }, orderBy: { createdAt: 'asc' } });
-    const v = rows.find((x) => livable({ category: x.category || vehicleStats(x.name)?.category || '', upgrades: stringList(x.upgrades) }));
-    return v ? v.nickname || v.name : null;
+    return rows.map((v) => ({ id: v.id, name: v.nickname || v.name, category: v.category || vehicleStats(v.name)?.category || '', upgrades: stringList(v.upgrades) })).filter(sleepable);
 }
 
-/** After a runner's vehicles changed: living in one, with none left to live in, they're on the streets. Whether they are. */
-export async function checkVehicleHome(prisma: PrismaService, runnerId: string): Promise<boolean> {
-    const r = await prisma.runner.findUnique({ where: { id: runnerId }, select: { living: true } });
-    if (r?.living !== VEHICLE_LIVING || (await livableVehicle(prisma, runnerId))) return false;
-    const { count } = await prisma.runner.updateMany({ where: { id: runnerId, living: VEHICLE_LIVING }, data: { living: 'homeless-streets' } });
-    if (count) await afterMove(prisma, [runnerId]);
-    return count > 0;
+/**
+ * After a runner's vehicles changed: one living in a vehicle that's gone, or isn't fit for it now, is in
+ * another of theirs or on the streets (vehicleHome). Where they are instead, or null when nothing changed.
+ */
+export async function checkVehicleHome(prisma: PrismaService, runnerId: string): Promise<{ living: string; vehicle: string | null } | null> {
+    const r = await prisma.runner.findUnique({ where: { id: runnerId }, select: { living: true, homeVehicleId: true } });
+    if (!r?.living || !inVehicle(r.living)) return null;
+    const { living, vehicle } = vehicleHome(await vehiclesWith(prisma, runnerId), r.living, r.homeVehicleId);
+    if (living === r.living && vehicle?.id === r.homeVehicleId) return null;
+    const { count } = await prisma.runner.updateMany({ where: { id: runnerId, living: r.living }, data: { living, homeVehicleId: vehicle?.id ?? null } });
+    if (!count) return null;
+    if (living !== r.living) await afterMove(prisma, [runnerId]);
+    return { living, vehicle: vehicle?.name ?? null };
 }
 
 /** Whether it's somewhere that's a property: a place with rent on the living table, or a custom one */

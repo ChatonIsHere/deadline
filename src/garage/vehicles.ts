@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { familyNow } from '../shared/motorpool';
 import type { Db } from '../prisma/prisma.service';
 import { stringList } from '../prisma/json';
-import { CREW_LIVING, CUSTOM_LIVING, type CustomLiving, LIVING, ROOM_LIVING, SHARED_LIVING } from '../shared/downtime';
+import { CREW_LIVING, CUSTOM_LIVING, type CustomLiving, inVehicle, LIVING, ROOM_LIVING, SHARED_LIVING } from '../shared/downtime';
 import { baseParking, hqOwnSpaces, hqSpaces } from '../shared/hq';
 import { addSpaces, park, type Parked, parkWith, type ParkingSpot, placeSpaces, savedSpaces, spaceCount, type Spaces } from '../shared/parking';
 import type { VehicleView } from '../shared/schemas';
@@ -99,19 +99,20 @@ export async function crewParking(db: Db, crewId: string): Promise<Parking> {
 
 /**
  * Where a runner parks: their own place's spaces, or the HQ's, shared with the crew, when they
- * live in one. `mine`: how many vehicles they have themselves.
+ * live in one. `mine`: how many vehicles they have themselves. One they live in isn't parked anywhere.
  */
 export async function runnerParking(
     db: Db,
-    runner: { id: string; living: string | null; customLiving: Prisma.JsonValue; parkingSpaces: Prisma.JsonValue; crewHomeId: string | null; crewRoomId: string | null },
+    runner: { id: string; living: string | null; customLiving: Prisma.JsonValue; parkingSpaces: Prisma.JsonValue; crewHomeId: string | null; crewRoomId: string | null; homeVehicleId: string | null },
 ): Promise<Parking & { mine: number }> {
-    const [vehicles, home, room] = await Promise.all([
+    const [all, home, room] = await Promise.all([
         db.vehicle.findMany({ where: { runnerId: runner.id, ...PARKS }, select: PARKED, orderBy: [...VEHICLE_ORDER] }),
         runner.living === CREW_LIVING && runner.crewHomeId ? db.crewHome.findUnique({ where: { id: runner.crewHomeId }, select: { crewId: true } }) : null,
         runner.living === ROOM_LIVING && runner.crewRoomId ? db.crewRentShare.findUnique({ where: { id: runner.crewRoomId }, select: { account: { select: { crewId: true } } } }) : null,
     ]);
     const crewId = home?.crewId ?? room?.account.crewId;
-    const mine = vehicles.length;
+    const mine = all.length;
+    const vehicles = inVehicle(runner.living) ? all.filter((v) => v.id !== runner.homeVehicleId) : all;
     if (crewId) {
         // The rest of what's there is the crew's business
         const there = await crewParking(db, crewId);

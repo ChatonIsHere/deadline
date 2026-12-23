@@ -403,7 +403,10 @@ model Runner {
   handovers       Property[]          @relation("PropertyHandovers")
   files           StoredFile[]
   fileStorages    FileStorage[]
-  vehicles        Vehicle[]
+  vehicles        Vehicle[]           @relation("RunnerVehicles")
+  /// The vehicle they live or sleep in (living is "vehicle" or "homeless-vehicle")
+  homeVehicleId   String?             @map("home_vehicle_id") @db.Uuid
+  homeVehicle     Vehicle?            @relation("VehicleHomes", fields: [homeVehicleId], references: [id], onDelete: SetNull)
   inventoryRooms      InventoryRoom[]
   inventoryContainers InventoryContainer[]
   inventoryItems      InventoryItem[]
@@ -821,7 +824,9 @@ model Vehicle {
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   crew   Crew?            @relation(fields: [crewId], references: [id], onDelete: Cascade)
-  runner Runner?          @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  runner Runner?          @relation("RunnerVehicles", fields: [runnerId], references: [id], onDelete: Cascade)
+  /// Who lives or sleeps in it
+  living Runner[]         @relation("VehicleHomes")
   photos VehiclePhoto[]
   net    NetArchitecture?
   /// What's kept in it
