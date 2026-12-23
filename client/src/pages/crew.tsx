@@ -25,6 +25,7 @@ import { CrewAccounts, CrewHistory, CrewManageCard, CrewMoneyCard, eb, HqRecord,
 import { CrewProjects } from '@/components/crew-projects';
 import { FileBrowser } from '@/components/files/file-browser';
 import { NetList } from '@/components/net/net-list';
+import { PropertyCard, WaitingImprovements } from '@/components/property';
 import { PageFrame, PageHeader, PageNav } from '@/components/page-nav';
 import { HqCard } from '@/components/crew-hq/hq-ip';
 import { GigList } from '@/pages/runner';
@@ -88,6 +89,7 @@ export function Crew() {
                 { to: at('bank'), label: 'Banking', extra: hq ? <Eb amount={hq.fund.balance} className="font-normal" /> : undefined, waiting: hq && !hq.rentPaid && canManage ? [`rent due: ${eb(hq.rent.due)}`] : undefined, active: tab === 'bank' },
                 ...(hq
                     ? [
+                          { to: at('property'), label: 'Property', active: tab === 'property' },
                           {
                               to: at('projects'),
                               label: 'Projects',
@@ -163,6 +165,11 @@ export function Crew() {
                 </div>
             ) : tab === 'projects' ? (
                 <CrewProjects crew={crew} hq={hq} />
+            ) : tab === 'property' ? (
+                <div className="space-y-5">
+                    <WaitingImprovements crewId={crew.id} hq={hq} founder={canManage} />
+                    <PropertyCard holder={{ kind: 'crews', id: crew.id, name: crew.name, hq }} />
+                </div>
             ) : tab === 'improvements' ? (
                 <Improvements crew={crew} hq={hq} />
             ) : tab === 'inventory' ? (
@@ -413,9 +420,9 @@ export function OldCrewTab() {
 }
 
 /** The HQ tabs that are always there for the crew, by their place in the address. */
-const HQ_TABS = ['projects', 'improvements', 'inventory', 'garage', 'net', 'files'];
+const HQ_TABS = ['property', 'projects', 'improvements', 'inventory', 'garage', 'net', 'files'];
 /** What each HQ page is, under the tabs */
-const HQ_LABELS: Record<string, string> = { overview: 'HEADQUARTERS', bank: 'BANKING', membership: 'MEMBERSHIP', achievements: 'ACHIEVEMENTS', projects: 'PROJECTS', improvements: 'IMPROVEMENTS', inventory: 'INVENTORY', garage: 'GARAGE', net: 'NET', files: 'FILES' };
+const HQ_LABELS: Record<string, string> = { overview: 'HEADQUARTERS', property: 'PROPERTY', bank: 'BANKING', membership: 'MEMBERSHIP', achievements: 'ACHIEVEMENTS', projects: 'PROJECTS', improvements: 'IMPROVEMENTS', inventory: 'INVENTORY', garage: 'GARAGE', net: 'NET', files: 'FILES' };
 
 /** Invites by DM. Says so when the player's DMs are closed: they'll find it on their Me page. */
 function useInvite(url: string) {

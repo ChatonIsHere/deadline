@@ -19,6 +19,8 @@ import { config } from '../config';
 import { checkCount } from '../limits';
 import { DEFAULT_FIXER_CUT, FIXER_ROLE, type FixerSummary, type GigLink, type HandleCheck, type HandleToSet, type LivingInput, type Me, type Rating, type RetireInput, type RunnerCard, type Review, type RunnerInput, type RunnerSummary, type RunnerView } from '../shared/schemas';
 import { gigRef, HANDLE, HANDLE_RULES, isFreeSlugWord, isUuid, RESERVED_SLUGS, toSlug } from '../shared/slug';
+import { adoptRunner, afterMove, cityMonth, housed, tenantsOf } from '../properties/homes';
+import { asCustom } from './sharing';
 import { DowntimeService } from './downtime.service';
 import { SharingService } from './sharing.service';
 
@@ -225,6 +227,7 @@ export class RunnersService {
             else if (ranks[input.role] < MAIN_ROLE_START) throw new BadRequestException(`A new runner's main role starts at Rank ${MAIN_ROLE_START} or higher.`);
         }
         const row = await this.prisma.runner.create({ data: { ...fields, roleOrder: orderedRoles(input), roleRanks: ranks, ...alias, ...living, ownerId, slug, aliasKey, handleSetAt: new Date(), photos: { create: photoRows(artIds) } } });
+        await adoptRunner(this.prisma, row.id);
         if (starts) await this.downtime.startFirstMonth(row);
         await this.library.refreshUsage([row.imageId, ...artIds]);
         await this.linkPastGigs(row);
@@ -250,11 +253,13 @@ export class RunnersService {
         // A new alias keeps the link: that's the handle
         const aliasKey = await this.aliasKey(input.handle, id);
         const alias = await this.alias(fields.fixerAlias, aliasKey, id);
+        this.checkMonth(user, r, input);
         await this.sharing.checkMove(r, { living: input.living, customLiving: input.living === CUSTOM_LIVING ? input.customLiving : null });
         const { starts, ...living } = await this.livingFields(input, ownerId, r);
         const hadArt = await this.photoIds(id);
         const updated = await this.prisma.runner.update({ where: { id }, data: { ...fields, roleOrder: orderedRoles(input), roleRanks: ranksOf(input), ...alias, ...living, ownerId, aliasKey, photos: { deleteMany: {}, create: photoRows(artIds) } } });
         await this.sharing.moved(user, r, updated);
+        await this.rehome(user, r, updated);
         if (starts) await this.downtime.startFirstMonth(updated);
         await this.linkPastGigs(updated);
         // A fixer character's gigs follow it to its new player
@@ -278,10 +283,12 @@ export class RunnersService {
         const r = await this.row(id);
         if (!this.canManage(user, r)) throw new ForbiddenException();
         if (!r.ownerId) throw new BadRequestException('NPC fixers have no downtime.');
+        this.checkMonth(user, r, input);
         await this.sharing.checkMove(r, { living: input.living, customLiving: input.living === CUSTOM_LIVING ? input.customLiving : null });
         const { starts, ...living } = await this.livingFields(input, r.ownerId, r);
         const updated = await this.prisma.runner.update({ where: { id }, data: { living: input.living, lifestyle: input.lifestyle, ...living } });
         await this.sharing.moved(user, r, updated);
+        await this.rehome(user, r, updated);
         // Living somewhere else now: their HQ room is empty again (what they put into its share stays the crew's)
         if (r.crewRoomId && !living.crewRoomId) await this.leaveRoom(r.crewRoomId, id);
         if (starts) await this.downtime.startFirstMonth(updated);
@@ -316,6 +323,21 @@ export class RunnersService {
     }
 
     /** Out of an HQ room: it's empty again, if it was theirs. */
+    /** Moving from one place of their own to another is once a (Night City) month, but for admins */
+    private checkMonth(user: Me, r: Runner, next: LivingInput) {
+        if (user.isAdmin || r.homeMovedFor !== cityMonth() || !housed(next.living, next.customLiving)) return;
+        if (r.living === next.living && (r.living !== CUSTOM_LIVING || housed(r.living, asCustom(r.customLiving)))) return;
+        throw new BadRequestException(`${r.handle} has moved home this month already. They can again from the 1st, or an admin can move them.`);
+    }
+
+    /** Where they live changed: their property is that place now, and the month they're in goes by it */
+    private async rehome(user: Me, before: Runner, after: Runner) {
+        const elsewhere = before.living !== after.living;
+        await this.prisma.$transaction((tx) => adoptRunner(tx, after.id));
+        if (elsewhere && !user.isAdmin && housed(before.living, asCustom(before.customLiving))) await this.prisma.runner.update({ where: { id: after.id }, data: { homeMovedFor: cityMonth() } });
+        await afterMove(this.prisma, [after.id, ...(await tenantsOf(this.prisma, after.id))]);
+    }
+
     private async leaveRoom(roomId: string, runnerId: string) {
         await this.prisma.crewRentShare.updateMany({ where: { id: roomId, runnerId, room: { not: null } }, data: { runnerId: null } });
     }

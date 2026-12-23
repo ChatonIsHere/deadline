@@ -39,7 +39,7 @@ function Bedroom({ runner, room }: { runner: RunnerView; room: BedroomView }) {
         <Card className="max-w-3xl space-y-4">
             <CardTitle
                 private
-                help="furnish their room, or anywhere else in the place: say where in the note. from the compendium's home gear, or anything else. mostly for the look of the place, but a Hidden Compartment or Fire Safe goes in their inventory, and soundproofing is noted. it's all theirs, and moves when they do."
+                help="furnish their own bedroom, and the rooms they share with whoever lives there. from the compendium's home gear, or anything else. mostly for the look of the place, but a Hidden Compartment or Fire Safe goes in their inventory, and soundproofing is noted. it's all theirs: moving house, it comes along and waits to be put in a room."
                 actions={
                     <Button size="sm" disabled={full} title={full ? `${MAX_FURNISHINGS} at most.` : undefined} onClick={() => setAdding(true)}>
                         Furnish
@@ -90,6 +90,7 @@ function Bedroom({ runner, room }: { runner: RunnerView; room: BedroomView }) {
                                     )}
                                 </p>
                                 {f.effect && <p className="text-xs text-accent">{f.effect}</p>}
+                                <RoomPick runner={runner} room={room} f={f} />
                                 {f.note && <p className="text-xs text-muted-foreground">{f.note}</p>}
                             </div>
                             <div className="ml-auto flex gap-2">
@@ -120,17 +121,35 @@ function Bedroom({ runner, room }: { runner: RunnerView; room: BedroomView }) {
             )}
             <Dialog open={adding} onOpenChange={setAdding}>
                 <DialogContent className="max-w-lg" aria-describedby={undefined}>
-                    {adding && <FurnishForm runner={runner} onDone={() => setAdding(false)} />}
+                    {adding && <FurnishForm runner={runner} room={room} onDone={() => setAdding(false)} />}
                 </DialogContent>
             </Dialog>
         </Card>
     );
 }
 
+const placeIn = (view: BedroomView, roomId: string) => {
+    const r = view.rooms.find((x) => x.roomId === roomId);
+    return { propertyId: r?.propertyId ?? null, roomId: r?.roomId ?? null };
+};
+/** The rooms they can furnish, saying whose place each is in when it's more than one */
+const roomOptions = (view: BedroomView) => {
+    const several = new Set(view.rooms.map((r) => r.propertyId)).size > 1;
+    return [{ value: '', label: 'Not in a room yet' }, ...view.rooms.map((r) => ({ value: r.roomId, label: r.name, hint: several ? r.place : r.bedroom ? 'bedroom' : undefined }))];
+};
+
+/** Which room a furnishing is in, changed as it's picked */
+function RoomPick({ runner, room, f }: { runner: RunnerView; room: BedroomView; f: FurnishingView }) {
+    const move = useAction((roomId: string) => api(`/api/runners/${runner.id}/bedroom/${f.id}/room`, 'PUT', placeIn(room, roomId)), 'moved.');
+    if (!room.rooms.length) return null;
+    return <Select aria-label={`Room for the ${f.name}`} className="max-w-64" value={f.room?.roomId ?? ''} onChange={(id) => move.mutate(id)} disabled={move.isPending} options={roomOptions(room)} />;
+}
+
 const isHome = (e: Entry) => e.kind === 'gear' && e.category === 'Home';
 
 /** Picking something for the bedroom: from the home gear by name (its price fills in), or anything typed. Paid from one of their accounts, or already. */
-function FurnishForm({ runner, onDone }: { runner: RunnerView; onDone: () => void }) {
+function FurnishForm({ runner, room, onDone }: { runner: RunnerView; room: BedroomView; onDone: () => void }) {
+    const [where, setWhere] = useState(room.rooms.find((r) => r.bedroom)?.roomId ?? '');
     const gear = useEntriesWhere(isHome);
     const [name, setName] = useState('');
     const [picked, setPicked] = useState<PickedEntry | null>(null);
@@ -149,7 +168,7 @@ function FurnishForm({ runner, onDone }: { runner: RunnerView; onDone: () => voi
         setPicked(g);
         if (g) setCost(String(g.price));
     };
-    const save = useAction(() => api(`/api/runners/${runner.id}/bedroom`, 'POST', { entry: picked ? pathOf(picked.entry) : null, name: name.trim(), cost: n, note: note.trim(), accountId: accountId || null }), account && n > 0 ? 'furnished, and paid for.' : 'furnished.', onDone);
+    const save = useAction(() => api(`/api/runners/${runner.id}/bedroom`, 'POST', { entry: picked ? pathOf(picked.entry) : null, name: name.trim(), cost: n, note: note.trim(), accountId: accountId || null, ...placeIn(room, where) }), account && n > 0 ? 'furnished, and paid for.' : 'furnished.', onDone);
     const submit = () => {
         if (!name.trim()) return setError('Name it, or pick something from the list.');
         if (!Number.isInteger(n) || n < 0 || n > MAX_FURNISHING_COST) return setError('Give what it cost in whole eb.');
@@ -202,9 +221,15 @@ function FurnishForm({ runner, onDone }: { runner: RunnerView; onDone: () => voi
                     <Select id="furnish-from" value={accountId} onChange={setAccountId} options={[{ value: '', label: 'Paid already' }, ...accounts.map((a) => ({ value: a.id, label: a.name, hint: `${a.balance.toLocaleString('en-GB')}eb` }))]} />
                 </div>
             </div>
+            {room.rooms.length > 0 && (
+                <div>
+                    <Label htmlFor="furnish-room">Room</Label>
+                    <Select id="furnish-room" value={where} onChange={setWhere} options={roomOptions(room)} />
+                </div>
+            )}
             <div>
                 <Label htmlFor="furnish-note">Note</Label>
-                <Textarea id="furnish-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_FURNISHING_NOTE} placeholder="e.g. Inside the sofa in the living room" />
+                <Textarea id="furnish-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_FURNISHING_NOTE} placeholder="e.g. Inside the sofa" />
             </div>
             <FieldError>{error}</FieldError>
             <div className="flex justify-end gap-2">

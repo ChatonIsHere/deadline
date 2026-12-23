@@ -24,6 +24,12 @@ function shareText(mode: RentShareMode, value: number | null) {
     return 'an even part of the rest';
 }
 
+/** "2 parking spaces", or whose they use */
+function parkingText(r: LetRoomView) {
+    if (r.parkingShared) return `${r.host.handle}'s parking, shared`;
+    return r.parking ? `${r.parking} parking space${r.parking === 1 ? '' : 's'} of their own` : 'no parking';
+}
+
 const placeText = (p: LetRoomView['place']) => `${p.label}: ${p.dtMonth} DT a month, ${p.dtGig} a gig, humanity ${signed(p.humanity)}`;
 
 /**
@@ -64,7 +70,7 @@ export function SharingAsks({ runner, sharing }: { runner: RunnerView; sharing: 
                                     {r.host.handle} moved, and {runner.handle}'s room comes with them: <Eb amount={r.part} /> a month.
                                 </p>
                             )}
-                            <p className="text-xs text-muted-foreground">{placeText(r.place)}</p>
+                            <p className="text-xs text-muted-foreground">{placeText(r.place)}. {parkingText(r)}</p>
                         </div>
                         <div className="ml-auto flex gap-2">
                             {offer ? (
@@ -101,7 +107,7 @@ export function RoomsCard({ runner, sharing }: { runner: RunnerView; sharing: Sh
         <Card className="space-y-3">
             <CardTitle
                 private
-                help={`let the spare bedrooms to other runners, each for a share of the rent: a fixed amount, a percent, or an even part of what the others leave. ${runner.handle} pays the rest. each pays their own part when their month starts, as rent. a new share waits for the tenant to take it or move out. moving somewhere with room for everyone takes them along; somewhere smaller, someone has to go first.`}
+                help={`let the spare bedrooms to other runners, each for a share of the rent: a fixed amount, a percent, or an even part of what the others leave. a room can come with parking: spaces of its own, or sharing everyone's. ${runner.handle} pays the rest. each pays their own part when their month starts, as rent. a new share waits for the tenant to take it or move out. moving house asks who comes along.`}
                 actions={
                     <Button size="sm" disabled={full} title={full ? 'every spare bedroom is let or offered.' : undefined} onClick={() => setEditing('new')}>
                         Offer a room
@@ -124,7 +130,7 @@ export function RoomsCard({ runner, sharing }: { runner: RunnerView; sharing: Sh
                                     {!r.tenant && ', offered'}
                                 </p>
                                 <p className="text-xs text-muted-foreground">
-                                    {shareText(r.mode, r.value)}, <Eb amount={r.part} /> a month
+                                    {shareText(r.mode, r.value)}, <Eb amount={r.part} /> a month · {parkingText(r)}
                                     {r.ask && `. asked to take ${shareText(r.ask.mode, r.ask.value)}`}
                                     {r.moved && '. moved with you, still to say they\'re staying'}
                                 </p>
@@ -142,7 +148,7 @@ export function RoomsCard({ runner, sharing }: { runner: RunnerView; sharing: Sh
                                     }}
                                 />
                                 <Button variant="outline" size="sm" onClick={() => setEditing(r)}>
-                                    Change share
+                                    Change
                                 </Button>
                             </div>
                         </li>
@@ -165,6 +171,7 @@ function RoomForm({ runner, home, room, onDone }: { runner: RunnerView; home: No
     const [name, setName] = useState(room?.name ?? '');
     const [mode, setMode] = useState<RentShareMode>(room?.ask?.mode ?? room?.mode ?? 'fixed');
     const [value, setValue] = useState(String(room?.ask?.value ?? room?.value ?? ''));
+    const [parking, setParking] = useState(room?.parkingShared ? 'shared' : String(room?.parking ?? 0));
     const [error, setError] = useState('');
     const { data: others } = useChatCharacters('to');
     const taken = new Set([runner.id, ...home.rooms.map((r) => (r.tenant ?? r.offeredTo)!.id)]);
@@ -174,11 +181,14 @@ function RoomForm({ runner, home, room, onDone }: { runner: RunnerView; home: No
     const lets = home.rooms.filter((r) => r.tenant && r.id !== room?.id).map((r) => ({ mode: r.mode, value: r.value }));
     const { dues, over } = shareDues(home.rent, [{ mode: 'rest', value: null }, ...lets, { mode, value: n }]);
     const part = dues[dues.length - 1];
+    const spaces = { parking: parking === 'shared' ? 0 : Number(parking), parkingShared: parking === 'shared' };
+    // What other rooms' own spaces leave
+    const free = Math.max(room?.parking ?? 0, home.spaces - home.rooms.filter((r) => r.id !== room?.id && !r.parkingShared).reduce((n, r) => n + r.parking, 0));
     const save = useAction(
         () =>
             room
-                ? api(`/api/runners/${runner.id}/rooms/${room.id}`, 'PUT', { name: name.trim(), mode, value: n })
-                : api(`/api/runners/${runner.id}/rooms`, 'POST', { runnerId: who, name: name.trim(), mode, value: n }),
+                ? api(`/api/runners/${runner.id}/rooms/${room.id}`, 'PUT', { name: name.trim(), mode, value: n, ...spaces })
+                : api(`/api/runners/${runner.id}/rooms`, 'POST', { runnerId: who, name: name.trim(), mode, value: n, ...spaces }),
         room?.tenant ? 'asked. they take it or move out.' : room ? 'room changed.' : 'offered. their player says yes or no.',
         onDone,
     );
@@ -223,6 +233,19 @@ function RoomForm({ runner, home, room, onDone }: { runner: RunnerView; home: No
                     </div>
                 )}
             </div>
+            {(home.spaces > 0 || !!room?.parking || !!room?.parkingShared) && (
+                <div>
+                    <Label htmlFor="room-parking" help={`spaces of their own are theirs alone, and ${runner.handle} can't use them. sharing lets them park in any space that's left.`}>
+                        Parking
+                    </Label>
+                    <Select
+                        id="room-parking"
+                        value={parking}
+                        onChange={setParking}
+                        options={[{ value: '0', label: 'None' }, { value: 'shared', label: 'Shares the spaces', hint: `${home.spaces} there` }, ...Array.from({ length: free }, (_, i) => ({ value: String(i + 1), label: `${i + 1} of their own` }))]}
+                    />
+                </div>
+            )}
             <p className="text-sm">
                 {over ? 'more than the rent.' : (
                     <>

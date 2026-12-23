@@ -24,6 +24,7 @@ import { bandPay, type EntryRoll, type EntryRolled, hustlePay, hustleTwice, type
 import { type DiceRoller, QuinnService } from '../dice/quinn.service';
 import { activitiesFor } from './activities.service';
 import { AdminCutService, checkCutSpend, cutActivity, cutFor } from './admin-cut.service';
+import { countedHome, type MovedHome } from '../properties/homes';
 import { choiceOf, discountsOf, monthlyDue } from './living';
 import { rankMap, stringList } from '../prisma/json';
 import { addMonths, daysUnpaid, GRACE_DAYS, renewedOf, subscriptionsDue } from '../shared/subscriptions';
@@ -244,6 +245,8 @@ export class DowntimeService {
                     subscriptions: subs.total || null,
                     renewed: subs.renewed.length ? subs.renewed.map((x) => ({ id: x.id, was: x.paidThrough })) : undefined,
                     humanity,
+                    // Moving before the month's out changes it from this
+                    home: { ...countedHome(choice) },
                     skippable,
                     moraleSaved: moraleSaved || null,
                     restoreDice: restore,
@@ -505,8 +508,14 @@ export class DowntimeService {
             if (await tx.downtimeEntry.count({ where: { runnerId, month, kind: 'spend' } })) throw new BadRequestException(voice.dtAlreadySpent);
             await tx.downtimeEntry.update({
                 where: { id: monthly.id },
-                data: { amount: 0, rent: 0, subscriptions: null, renewed: Prisma.DbNull, humanity: 0, restore: null, restoreDice: null, moraleSaved: null, found: null, skippable: false, paidAccountId: null, paidAt: null, note: 'Skipped: no game last month', createdBy: user.id },
+                data: { amount: 0, rent: 0, subscriptions: null, renewed: Prisma.DbNull, humanity: 0, restore: null, restoreDice: null, moraleSaved: null, found: null, skippable: false, home: Prisma.JsonNull, paidAccountId: null, paidAt: null, note: 'Skipped: no game last month', createdBy: user.id },
             });
+            // Moves since the 1st changed it too: what they changed for gigs stays
+            for (const e of await tx.downtimeEntry.findMany({ where: { runnerId, month, kind: 'admin', home: { not: Prisma.AnyNull } } })) {
+                const { gigs } = e.home as unknown as MovedHome;
+                if (gigs) await tx.downtimeEntry.update({ where: { id: e.id }, data: { amount: gigs, home: { month: 0, gigs } } });
+                else await tx.downtimeEntry.delete({ where: { id: e.id } });
+            }
             // Yearly subscriptions it renewed are back to what they were paid through
             for (const x of renewedOf(monthly.renewed)) await tx.subscription.updateMany({ where: { id: x.id, runnerId }, data: { paidThrough: x.was } });
             // Found resources it used come back for next month, unless they've found others since

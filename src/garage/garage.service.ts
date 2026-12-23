@@ -1,3 +1,5 @@
+import { pullParking } from '../properties/homes';
+import { SHARED_LIVING } from '../shared/downtime';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ChatsService } from '../chats/chats.service';
@@ -83,9 +85,11 @@ export class GarageService {
         } else {
             const runner = await this.prisma.runner.findUniqueOrThrow({ where: { id: owner.id } });
             const { hq, number } = await runnerParking(this.prisma, runner);
+            if (runner.living === SHARED_LIVING) throw new BadRequestException(`${runner.handle} parks at someone else's place. Its spaces are theirs to change.`);
             if (hq) throw new BadRequestException(`${runner.handle} parks at ${hq.name}'s HQ. Its spaces are the crew's to change.`);
             await this.prisma.runner.update({ where: { id: owner.id }, data: { parkingSpaces: spaces ? { for: spacesFor(runner.living, number), spaces } : Prisma.DbNull } });
         }
+        await this.prisma.$transaction((tx) => pullParking(tx, owner));
         return this.show(user, owner);
     }
 

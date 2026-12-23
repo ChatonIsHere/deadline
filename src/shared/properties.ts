@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { CUSTOM_LIMITS, LIVING } from './downtime';
-import { HQ_LISTINGS } from './hq';
-import { MAX_SPACES, SPACE_KINDS, type SpaceKind } from './parking';
+import { HQ_LISTINGS, type ImprovementKey } from './hq';
+import type { RunnerCard } from './schemas';
+import type { VehicleType } from './vehicles';
+import { MAX_SPACES, type ParkingSpot, SPACE_KINDS, type SpaceKind } from './parking';
+
+export type { ParkingSpot };
 
 // Properties: the places runners live in and crews make their HQ. Admins keep the templates
 // they're made from: the rooms, the parking, what it costs and what living there gives.
@@ -249,3 +253,185 @@ export const DEFAULT_TEMPLATES: ReadonlyMap<string, PropertyTemplateInput> = new
         parking: [spaces(5, 'private', 'any', 'Garage, good-sized spaces'), spaces(1, 'private', 'air', 'Helipad')],
     }),
 ]);
+
+// Places taken: a property is its template copied when someone took it, so changing the template never changes it.
+
+/** The most properties a runner or crew can have at once */
+export const MAX_PROPERTIES = 6;
+/** The most rooms one can have: an open building can be built up to it */
+export const MAX_PROPERTY_ROOMS = 100;
+
+/** One room of a property */
+export interface PropertyRoom {
+    id: string;
+    name: string;
+    purposes: RoomPurpose[];
+    beds: number;
+    note: string;
+    /** Runners it's set aside for. Nobody: everyone's (a bedroom's are its tenants, kept with the rent) */
+    for: string[];
+}
+
+/** A template's rooms, one by one: "Bedroom" four times over is Bedroom 1 to 4 */
+export function roomsFrom(rooms: readonly TemplateRoom[], newId: () => string): PropertyRoom[] {
+    return rooms.flatMap(({ name, count, purposes, beds, note }) => Array.from({ length: count }, (_, i) => ({ id: newId(), name: count > 1 ? `${name} ${i + 1}` : name, purposes: [...purposes], beds, note, for: [] })));
+}
+
+/** How many bedrooms it has, as sharing and rent count them: one to a person */
+export const bedroomCount = (rooms: readonly Pick<PropertyRoom, 'beds'>[]) => rooms.reduce((n, r) => n + r.beds, 0);
+
+/** Which room each Improvement can go in: one that's for it (or near enough), or any open floor. Morale Boost and Rent Reduction are about the whole place. */
+const IMPROVEMENT_ROOMS: Record<ImprovementKey, RoomPurpose[] | null> = {
+    'evidence-wall': ['office', 'workstation', 'living', 'storage', 'open'],
+    garage: ['garage', 'open'],
+    lockup: ['lockup', 'storage', 'open'],
+    lounge: ['lounge', 'living', 'open'],
+    medbay: ['medbay', 'open'],
+    'morale-boost': null,
+    'rent-reduction': null,
+    'server-room': ['server-room', 'open'],
+    studio: ['studio', 'open'],
+    'training-area': ['training-area', 'open'],
+    workshop: ['workshop', 'open'],
+    workstation: ['workstation', 'office', 'open'],
+};
+export const needsRoom = (key: string) => !!IMPROVEMENT_ROOMS[key as ImprovementKey];
+export const suitsImprovement = (room: Pick<PropertyRoom, 'purposes'>, key: string) => room.purposes.some((p) => IMPROVEMENT_ROOMS[key as ImprovementKey]?.includes(p));
+
+/** The best room for an Improvement: the one most plainly for it, and the emptiest of those */
+export function roomForImprovement<T extends Pick<PropertyRoom, 'id' | 'purposes'>>(rooms: readonly T[], key: string, taken: readonly (string | null)[] = []): T | null {
+    const want = IMPROVEMENT_ROOMS[key as ImprovementKey] ?? [];
+    const rank = (r: T) => Math.min(...r.purposes.map((p) => (want.includes(p) ? want.indexOf(p) : Infinity)));
+    const used = (r: T) => taken.filter((id) => id === r.id).length;
+    return [...rooms].filter((r) => rank(r) < Infinity).sort((a, b) => rank(a) - rank(b) || used(a) - used(b))[0] ?? null;
+}
+
+/** What its keepers can make a room that isn't a bedroom for: this many things at once (more only if it came that way) */
+export const KEEPER_PURPOSES = 2;
+
+const propertyRoom = z
+    .object({
+        /** None: a new room */
+        id: z.uuid().optional(),
+        name: z.string().trim().min(1, 'Name each room.').max(60),
+        purposes: z.array(z.enum(PURPOSES)).min(1, 'Say what each room is for.').max(MAX_ROOM_PURPOSES),
+        beds: z.number().int().min(0).max(10),
+        note: z.string().trim().max(200).default(''),
+        for: z.array(z.uuid()).max(30).default([]),
+    })
+    .refine((r) => new Set(r.purposes).size === r.purposes.length, 'A room has each purpose once.')
+    .refine((r) => r.purposes.includes('bedroom') === r.beds > 0, 'A bedroom sleeps at least one, and nothing else sleeps anyone.');
+export const propertyRoomsInput = z.object({ name: z.string().trim().min(1, 'Name it.').max(80), rooms: z.array(propertyRoom).max(MAX_PROPERTY_ROOMS) });
+export type PropertyRoomsInput = z.input<typeof propertyRoomsInput>;
+
+export const parkingSpotsInput = z.object({
+    spots: z.array(z.object({ runnerId: z.uuid(), kind: z.enum(Object.keys(SPACE_KINDS) as [SpaceKind, ...SpaceKind[]]), count: z.number().int().min(1, 'At least one space.').max(MAX_SPACES) })).max(60),
+});
+export type ParkingSpotsInput = z.infer<typeof parkingSpotsInput>;
+
+/** An admin changing a place someone has: any of its numbers */
+export const propertyAdminInput = z.object({
+    rent: eb.nullable(),
+    price: eb.nullable(),
+    owned: z.boolean(),
+    dtMonth: z.number().int().min(0).max(CUSTOM_LIMITS.dtMonth),
+    dtGig: z.number().int().min(0).max(CUSTOM_LIMITS.dtGig),
+    humanity: z.number().int().min(CUSTOM_LIMITS.minHumanity).max(CUSTOM_LIMITS.maxHumanity),
+    parking: z
+        .array(parkingInput)
+        .max(20)
+        .refine((rows) => rows.reduce((n, p) => n + p.count, 0) <= MAX_SPACES, `${MAX_SPACES} parking spaces at most.`),
+});
+export type PropertyAdminInput = z.infer<typeof propertyAdminInput>;
+
+/** Taking a place */
+export const takePropertyInput = z.object({
+    templateId: z.uuid(),
+    how: z.enum(['rent', 'buy']),
+    /** Buying: the bank (or crew) account it's paid from. None: paid already, for admins, or a runner who doesn't bank */
+    accountId: z.uuid().nullable().default(null),
+    /** Move in: it's their home, or the HQ, from now */
+    home: z.boolean(),
+    /** Moving out of a rented place: keep renting it too */
+    keepOld: z.boolean().default(false),
+    /** Moving with tenants or HQ residents: who comes along. The rest move out */
+    bring: z.array(z.uuid()).max(100).default([]),
+});
+export type TakePropertyInput = z.input<typeof takePropertyInput>;
+export const movePropertyInput = z.object({ keepOld: z.boolean().default(false), bring: z.array(z.uuid()).max(100).default([]) });
+export type MovePropertyInput = z.input<typeof movePropertyInput>;
+export const buyPropertyInput = z.object({ accountId: z.uuid().nullable().default(null) });
+export const sellPropertyInput = z.object({ accountId: z.uuid().nullable().default(null), note: z.string().trim().max(300).default('') });
+export type SellPropertyInput = z.input<typeof sellPropertyInput>;
+export const handoverInput = z.object({ runnerId: z.uuid().nullable() });
+/** An admin finishing a sale: what it sold for. None: turned down, and they keep it */
+export const saleInput = z.object({ amount: eb.nullable() });
+export const improvementRoomInput = z.object({ roomId: z.uuid().nullable() });
+export const furnishingRoomInput = z.object({ propertyId: z.uuid().nullable(), roomId: z.uuid().nullable() });
+
+export interface PropertyRoomView extends Omit<PropertyRoom, 'for'> {
+    for: RunnerCard[];
+    /** A bedroom: who sleeps there */
+    sleeps: RunnerCard[];
+    /** HQ Improvements in it */
+    improvements: string[];
+    furnishings: { id: string; name: string; by: RunnerCard; mine: boolean }[];
+}
+
+export interface PropertyView {
+    id: string;
+    name: string;
+    description: string;
+    source: string;
+    open: boolean;
+    rent: number | null;
+    price: number | null;
+    dtMonth: number;
+    dtGig: number;
+    humanity: number;
+    owned: boolean;
+    home: boolean;
+    rooms: PropertyRoomView[];
+    parking: TemplateParking[];
+    spots: { runner: RunnerCard; kind: SpaceKind; count: number }[];
+    /** Up for sale since */
+    selling: number | null;
+    /** A tenant asked to take it over */
+    handoverTo: RunnerCard | null;
+}
+
+/** The places a runner or crew has, and what the one looking can do with them */
+export interface PropertiesView {
+    properties: PropertyView[];
+    /** Can take, move, change and sell them: the runner's player, the crew's founders, admins */
+    canManage: boolean;
+    /** They've moved this month already: not again until the next (admins can) */
+    movedThisMonth: boolean;
+    /** Everyone who'd have to come along or move out if the home or HQ moved */
+    residents: RunnerCard[];
+    /** Who rooms and parking can be set aside for */
+    people: RunnerCard[];
+    /** What's parked there, to see what a new place has no space for */
+    vehicles: { id: string; name: string; type: VehicleType; category: string }[];
+    /** Another runner's place this one lives in, or their crew's HQ */
+    livingIn: { property: PropertyView; whose: string; path: string } | null;
+    /** Asked to take over as main renter of the place they live in */
+    handover: { id: string; name: string; from: RunnerCard } | null;
+    /** What can be taken now */
+    places: PropertyTemplateView[];
+}
+
+/** An order to sell, as admins see it */
+export interface PropertySaleView {
+    id: string;
+    name: string;
+    whose: string;
+    path: string;
+    /** What it costs to buy */
+    price: number | null;
+    note: string;
+    account: string | null;
+    home: boolean;
+    residents: number;
+    at: number;
+}

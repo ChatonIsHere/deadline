@@ -6,9 +6,11 @@ import { baseRent, reducedRent } from '../shared/hq';
  * services, so the bank can use it without an import loop (bank → crews → chats → bank), which
  * leaves an @Optional service undefined when Nest wires them up.
  */
-export const hqRent = (crew: { hqLiving: string | null; hqRent: number | null; hqBeds: number | null }, improvements: { key: string }[], discount = 0) => {
-    const base = baseRent({ living: crew.hqLiving, customRent: crew.hqRent, customBeds: crew.hqBeds });
-    const reduced = improvements.some((i) => i.key === 'rent-reduction') ? reducedRent(base, crew.hqLiving) : base;
+export const hqRent = (crew: { hqLiving: string | null; hqRent: number | null; hqBeds: number | null; hqOwned?: boolean; hqOtherRent?: number }, improvements: { key: string }[], discount = 0) => {
+    // Bought outright, the HQ has none of its own. The crew's other places are on the same bill, and Rent Reduction leaves them alone
+    const own = crew.hqOwned ? 0 : baseRent({ living: crew.hqLiving, customRent: crew.hqRent, customBeds: crew.hqBeds });
+    const reduced = improvements.some((i) => i.key === 'rent-reduction') ? reducedRent(own, crew.hqLiving) : own;
+    const other = crew.hqOtherRent ?? 0;
     // The admins' discount comes off after Rent Reduction
-    return { base, due: lessPercent(reduced, discount), discount };
+    return { base: own + other, due: lessPercent(reduced + other, discount), discount };
 };

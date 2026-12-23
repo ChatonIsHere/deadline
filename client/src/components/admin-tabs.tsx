@@ -1,4 +1,6 @@
 import { PageNav } from '@/components/page-nav';
+import { useSales } from '@/components/property-sales';
+import { useUser } from '@/lib/api';
 import { useHomebrew } from '@/lib/homebrew';
 import { useInventions } from '@/lib/inventions';
 import { nameOf } from '@shared/inventions';
@@ -27,8 +29,10 @@ const TABS = [
 export function AdminTabs() {
     const entries = useHomebrew().data?.waiting ?? [];
     const inventions = (useInventions().data?.inventions ?? []).filter((i) => i.status === 'sent');
+    const sales = useSales(useUser().isAdmin).data ?? [];
     const waiting: Record<string, string[]> = {
         '/admin/compendium': entries.map((e) => `${e.sent!.data.name} by ${e.by}`),
+        '/admin/properties': sales.map((s) => `${s.whose} is selling ${s.name}`),
         '/admin/inventions': inventions.map((i) => `${nameOf(i)} by ${i.runner.handle}`),
     };
     return <PageNav label="Admin" items={TABS.map((t) => (waiting[t.to] ? { ...t, waiting: waiting[t.to] } : t))} />;

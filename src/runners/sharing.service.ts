@@ -6,8 +6,10 @@ import { toCard } from '../gigs/gigs.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { CUSTOM_LIVING, SHARED_LIVING } from '../shared/downtime';
 import { type ChatNoticeView, type LetRoomView, type Me, type RentShareMode, roomOfferInput, type RoomOfferInput, roomShareInput, type RoomShareInput, type SharingView } from '../shared/schemas';
+import { adoptRunner, afterMove, json, nameBedrooms, ownSpaces, parkingOf, roomsOf } from '../properties/homes';
+import { spaceCount } from '../shared/parking';
 import { DowntimeService } from './downtime.service';
-import { asCustom, hostPlace, ROOM_ORDER, roomParts } from './sharing';
+import { asCustom, hostPlace, ROOM_ORDER, roomParts, spareParking } from './sharing';
 
 const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const ROOM_INCLUDE = { host: true, tenant: true, offeredTo: true } satisfies Prisma.RunnerRoomInclude;
@@ -41,12 +43,14 @@ export class SharingService {
             this.prisma.runnerRoom.findMany({ where: { offeredToId: runnerId }, include: ROOM_INCLUDE, orderBy: ROOM_ORDER }),
         ]);
         const place = hostPlace(runner);
+        const property = place && (await adoptRunner(this.prisma, runnerId));
         const views = await this.views([...let_, ...(tenancy ? [tenancy] : []), ...offers]);
         const home = place && {
             label: place.label,
             bedrooms: place.bedrooms,
             rent: place.rent,
             part: roomParts(place.rent, let_.filter((r) => r.tenantId)).host,
+            spaces: property ? spaceCount(ownSpaces(parkingOf(property))) : 0,
             rooms: let_.map((r) => views.get(r.id)!),
         };
         return { home, room: tenancy && runner.living === SHARED_LIVING ? views.get(tenancy.id)! : null, offers: offers.map((r) => views.get(r.id)!) };
@@ -71,7 +75,9 @@ export class SharingService {
             const name = body.name || nextName(rooms);
             if (rooms.some((r) => r.name.toLowerCase() === name.toLowerCase())) throw new BadRequestException('Give each room its own name.');
             this.checkShares(place, rooms.filter((r) => r.tenantId), { mode: body.mode, value: body.value ?? null });
-            return tx.runnerRoom.create({ data: { hostId, name, offeredToId: runner.id, mode: body.mode, value: body.mode === 'rest' ? null : body.value }, include: ROOM_INCLUDE });
+            await this.checkParking(tx, hostId, rooms, body.parking);
+            await this.nameRooms(tx, hostId, [...rooms.map((r) => r.name), name]);
+            return tx.runnerRoom.create({ data: { hostId, name, offeredToId: runner.id, mode: body.mode, value: body.mode === 'rest' ? null : body.value, parking: body.parking, parkingShared: body.parkingShared }, include: ROOM_INCLUDE });
         });
         const view = (await this.views([room])).get(room.id)!;
         this.tell(user, runner, {
@@ -103,8 +109,11 @@ export class SharingService {
             if (!room) throw new NotFoundException('That room is gone.');
             if (rooms.some((r) => r.id !== roomId && r.name.toLowerCase() === body.name.toLowerCase())) throw new BadRequestException('Give each room its own name.');
             this.checkShares(place, rooms.filter((r) => r.tenantId && r.id !== roomId), { mode: body.mode, value });
+            await this.checkParking(tx, hostId, rooms.filter((r) => r.id !== roomId), body.parking);
+            await this.nameRooms(tx, hostId, rooms.map((r) => (r.id === roomId ? body.name : r.name)), { from: room.name, to: body.name });
+            const parking = { parking: body.parking, parkingShared: body.parkingShared };
             const same = room.mode === body.mode && room.value === value;
-            const data = !room.tenantId || same ? { name: body.name, mode: body.mode, value, askMode: null, askValue: null } : { name: body.name, askMode: body.mode, askValue: value };
+            const data = !room.tenantId || same ? { name: body.name, ...parking, mode: body.mode, value, askMode: null, askValue: null } : { name: body.name, ...parking, askMode: body.mode, askValue: value };
             const updated = await tx.runnerRoom.update({ where: { id: roomId }, data, include: ROOM_INCLUDE });
             return { room: updated, asked: !!room.tenantId && !same && (room.askMode !== body.mode || room.askValue !== value) };
         });
@@ -132,6 +141,7 @@ export class SharingService {
             await tx.runnerRoom.deleteMany({ where: { id: roomId } });
             if (room.tenantId) await tx.runner.updateMany({ where: { id: room.tenantId, living: SHARED_LIVING }, data: { living: null } });
         });
+        await afterMove(this.prisma, [room.tenantId]);
         const who = room.tenant ?? room.offeredTo;
         if (who) {
             this.tell(
@@ -177,6 +187,8 @@ export class SharingService {
             if (runner.crewRoomId) await tx.crewRentShare.updateMany({ where: { id: runner.crewRoomId, runnerId, room: { not: null } }, data: { runnerId: null } });
             await tx.runnerRoom.update({ where: { id: roomId }, data: { tenantId: runnerId, offeredToId: null, askMode: null, askValue: null, moved: false } });
             await tx.runner.update({ where: { id: runnerId }, data: { living: SHARED_LIVING, customLiving: Prisma.DbNull, crewHomeId: null, crewRoomId: null } });
+            // Their own place is let go (one they own stays theirs)
+            await adoptRunner(tx, runnerId);
             movedIn = true;
         });
         // The first time they live anywhere, their months start
@@ -185,6 +197,7 @@ export class SharingService {
             const updated = await this.prisma.runner.update({ where: { id: runnerId }, data: { downtimeGrantedFor: month } });
             await this.downtime.startFirstMonth(updated);
         }
+        if (movedIn) await afterMove(this.prisma, [runnerId]);
         lines = movedIn ? [`${runner.handle} moved into ${room.name} at ${room.host.handle}'s place.`] : room.askMode ? [`${runner.handle} took the new share of the rent for ${room.name}.`] : [`${runner.handle} is staying on in ${room.name} at ${room.host.handle}'s new place.`];
         this.tell(user, room.host, { icon: '🛏️', title: movedIn ? `${runner.handle} moved in` : `${runner.handle} is staying`, lines, fields: [], tone: 'green', link: lifestyle(room.host) });
         return this.view(user, runnerId);
@@ -201,6 +214,7 @@ export class SharingService {
             if (room.tenantId === runnerId) await tx.runner.updateMany({ where: { id: runnerId, living: SHARED_LIVING }, data: { living: null } });
         });
         const living = room.tenantId === runnerId;
+        if (living) await afterMove(this.prisma, [runnerId]);
         this.tell(user, room.host, {
             icon: '📦',
             title: living ? `${runner.handle} moved out` : `${runner.handle} declined the room`,
@@ -242,7 +256,7 @@ export class SharingService {
      * out of it. A host who moved somewhere else takes their tenants along: each is asked to stay
      * or move out (their share stays as it was), and is told.
      */
-    async moved(user: Me, before: Runner, after: Runner) {
+    async moved(user: Me, before: Runner, after: Runner, elsewhere = false) {
         if (before.living === SHARED_LIVING && after.living !== SHARED_LIVING) {
             const room = await this.prisma.runnerRoom.findUnique({ where: { tenantId: after.id }, include: { host: true } });
             if (room) {
@@ -250,7 +264,7 @@ export class SharingService {
                 this.tell(user, room.host, { icon: '📦', title: `${after.handle} moved out`, lines: [`${after.handle} moved out of ${room.name}. It's free to offer again.`], fields: [], tone: 'cyan', link: lifestyle(room.host) });
             }
         }
-        if (samePlace(before, after)) return;
+        if (!elsewhere && samePlace(before, after)) return;
         const lets = await this.prisma.runnerRoom.findMany({ where: { hostId: after.id, tenantId: { not: null } }, include: ROOM_INCLUDE, orderBy: ROOM_ORDER });
         if (!lets.length) return;
         await this.prisma.runnerRoom.updateMany({ where: { id: { in: lets.map((r) => r.id) } }, data: { moved: true } });
@@ -280,11 +294,34 @@ export class SharingService {
             if (tenants.length) await tx.runner.updateMany({ where: { id: { in: tenants }, living: SHARED_LIVING }, data: { living: null } });
             if (runner.living === SHARED_LIVING) await tx.runner.update({ where: { id: runner.id }, data: { living: null } });
         });
-        for (const r of lets) {
-            if (!r.tenant) continue;
-            this.tell(user, r.tenant, { icon: '📦', title: `Moved out of ${runner.handle}'s place`, lines: [`${runner.handle} isn't around any more, and ${r.tenant.handle} has had to move out of ${r.name}. Pick where they live now under Living.`], fields: [], tone: 'red', link: lifestyle(r.tenant) });
-        }
+        await afterMove(this.prisma, [runner.id, ...lets.map((r) => r.tenantId)]);
+        this.tellOut(user, runner, lets, `${runner.handle} isn't around any more`);
         if (tenancy) this.tell(user, tenancy.host, { icon: '📦', title: `${runner.handle} moved out`, lines: [`${runner.handle} isn't around any more: ${tenancy.name} is free to offer again.`], fields: [], tone: 'cyan', link: lifestyle(tenancy.host) });
+    }
+
+    /** Tells tenants they've had to move out, and why ("Vex moved to a smaller place") */
+    tellOut(user: Me, host: Pick<Runner, 'handle'>, rooms: { name: string; tenant: Runner | null }[], why: string) {
+        for (const { name, tenant } of rooms) {
+            if (!tenant) continue;
+            this.tell(user, tenant, { icon: '📦', title: `Moved out of ${host.handle}'s place`, lines: [`${why}, and ${tenant.handle} has had to move out of ${name}. Pick where they live now under Living.`], fields: [], tone: 'red', link: lifestyle(tenant) });
+        }
+    }
+
+    /** Tenants' own parking can't come to more than the place has */
+    private async checkParking(tx: Tx, hostId: string, others: { parking: number; parkingShared: boolean }[], wanted: number) {
+        if (!wanted) return;
+        const property = await adoptRunner(tx, hostId);
+        const has = property ? spaceCount(ownSpaces(parkingOf(property))) : 0;
+        const left = Math.max(0, spareParking(has, others));
+        if (wanted > left) throw new BadRequestException(has ? `The place has ${has} parking space${has === 1 ? '' : 's'}, ${left} not set aside for someone already.` : 'The place has no parking.');
+    }
+
+    /** The property's bedrooms go by the names of the rooms let in it */
+    private async nameRooms(tx: Tx, hostId: string, names: string[], renamed?: { from: string; to: string }) {
+        const property = await adoptRunner(tx, hostId);
+        if (!property) return;
+        const rooms = roomsOf(property).map((r) => (renamed && r.beds && r.name.toLowerCase() === renamed.from.toLowerCase() ? { ...r, name: renamed.to } : r));
+        await tx.property.update({ where: { id: property.id }, data: { rooms: json(nameBedrooms(rooms, names)) } });
     }
 
     /** Rooms as their host, tenant or the one offered see them, with each one's part of the rent now (an offer's as if it were taken). */
@@ -307,6 +344,8 @@ export class SharingService {
                 offeredTo: r.offeredTo && toCard(r.offeredTo),
                 mode: r.mode as RentShareMode,
                 value: r.value,
+                parking: r.parking,
+                parkingShared: r.parkingShared,
                 part,
                 ask,
                 moved: r.moved,
@@ -337,7 +376,7 @@ export class SharingService {
     }
 
     /** A DEADLINE notice to a runner's player, unless they're the one who did it */
-    private tell(user: Me, runner: Pick<Runner, 'ownerId' | 'status'>, notice: ChatNoticeView) {
+    tell(user: Me, runner: Pick<Runner, 'ownerId' | 'status'>, notice: ChatNoticeView) {
         if (!this.chats || !runner.ownerId || runner.ownerId === user.id || runner.status !== 'active') return;
         this.chats.system(runner.ownerId, '', [], notice).catch((err) => this.logger.warn(`Couldn't tell ${runner.ownerId} about a shared room: ${err}`));
     }

@@ -39,6 +39,9 @@ export const furnishingInput = z.object({
     cost: z.number().int().min(0).max(MAX_FURNISHING_COST).default(0),
     note: z.string().trim().max(MAX_FURNISHING_NOTE).default(''),
     accountId: z.uuid().nullable().default(null),
+    /** Where it goes. None: it waits to be put somewhere */
+    propertyId: z.uuid().nullable().default(null),
+    roomId: z.uuid().nullable().default(null),
 });
 export type FurnishingInput = z.input<typeof furnishingInput>;
 
@@ -50,6 +53,8 @@ export interface FurnishingView {
     note: string;
     /** What it does, from FURNISHING_EFFECTS */
     effect: string | null;
+    /** The room it's in. Null: waiting to be put somewhere */
+    room: { propertyId: string; roomId: string; name: string; place: string } | null;
     /** The inventory container it is, while it's there */
     container: { id: string; name: string; items: number } | null;
     at: number;
@@ -62,6 +67,8 @@ export interface BedroomView {
     /** Others living in the same place: the host and other tenants, or the tenants of their own */
     housemates: RunnerCard[];
     furnishings: FurnishingView[];
+    /** The rooms they can furnish: their own places', and the shared ones and their bedroom where they live */
+    rooms: { propertyId: string; place: string; roomId: string; name: string; bedroom: boolean }[];
     /** What it all cost */
     spent: number;
 }

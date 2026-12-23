@@ -1,3 +1,4 @@
+import { afterMove } from '../properties/homes';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ChatsService } from '../chats/chats.service';
@@ -143,11 +144,13 @@ export class CrewsService {
         // Its chat stays, read-only, for those who were in it
         await this.chats?.archiveCrew(id);
         // Anyone living in its HQ has nowhere set
+        const residents = await this.prisma.runner.findMany({ where: { OR: [{ crewHome: { crewId: id } }, { crewRoom: { account: { crewId: id } } }] }, select: { id: true } });
         await this.prisma.runner.updateMany({ where: { crewHome: { crewId: id } }, data: { crewHomeId: null, living: null } });
         await this.prisma.runner.updateMany({ where: { crewRoom: { account: { crewId: id } } }, data: { crewRoomId: null, living: null } });
         const filed = await this.prisma.storedFile.findMany({ where: { crewId: id, imageId: { not: null } }, select: { imageId: true } });
         // Their gig slots become open to anyone (ON DELETE SET NULL)
         await this.prisma.crew.delete({ where: { id } });
+        await afterMove(this.prisma, residents.map((r) => r.id));
         await this.library.refreshUsage([crew.imageId, ...filed.map((f) => f.imageId)]);
         await this.gigs.refill(affected);
     }
@@ -197,6 +200,7 @@ export class CrewsService {
             // What was set for them alone goes, and isn't there again if they come back
             await rewriteAccess(tx, id, (rules) => withoutRunner(rules, runnerId));
         });
+        await afterMove(this.prisma, [runnerId]);
         await this.chats?.syncCrew(id);
         if (share) this.tellShareLeft(crew, member.handle, share);
         return this.get(id);

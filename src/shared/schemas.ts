@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { type Danger, dangerInput } from './gig-danger';
 import type { FamilyView } from './motorpool';
 import type { CutNow } from './admin-cut';
-import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, ROOM_LIVING, SHARED_LIVING, type Discount, LIFESTYLES, LIVING, type LivingChoice, type Totals } from './downtime';
+import { CREW_LIVING, CUSTOM_LIMITS, CUSTOM_LIVING, ROOM_LIVING, SHARED_LIVING, type Discount, LIFESTYLES, LIVING, type LivingChoice, type Totals, type PlaceGives } from './downtime';
 import { HQ_PLACES, type ImprovementKey, MAX_HQ_BEDS } from './hq';
 import type { ChatEmoji, ChatSticker } from './chat-text';
 import { MAX_CYBERWARE, MAX_HUMANITY, MAX_HUMANITY_LOSS } from './humanity';
@@ -1211,6 +1211,8 @@ export interface CrewImprovementView {
     upgrades: number;
     imageId: string | null;
     note: string;
+    /** The room of the HQ it's in. Null: about the whole place (needsRoom), or waiting for a room */
+    roomId: string | null;
     lost: boolean;
     at: number;
 }
@@ -1283,6 +1285,12 @@ export interface CrewHqView {
     customRent: number | null;
     customBeds: number | null;
     customParking: number | null;
+    /** Bought outright: no rent of its own */
+    owned: boolean;
+    /** Rent on the crew's other properties, in `rent` with it */
+    otherRent: number;
+    /** What living in one of its rooms gives. Null: nothing said */
+    gives: PlaceGives | null;
     imageId: string | null;
     /** Monthly rent before and after Rent Reduction and the admins' discount (a percent) */
     rent: { base: number; due: number; discount: number };
@@ -1330,7 +1338,7 @@ export const hqDetailsInput = z.object({
 export type HqDetailsInput = z.infer<typeof hqDetailsInput>;
 
 /** Buying an Improvement (level 0) or its next Upgrade (1, 2...). The level guards against buying twice. */
-export const buyInput = z.object({ level: z.number().int().min(0).max(50), note: z.string().trim().max(200).optional() });
+export const buyInput = z.object({ level: z.number().int().min(0).max(50), note: z.string().trim().max(200).optional(), /** The room it goes in. None: the board picks the best */ roomId: id.optional() });
 export type BuyInput = z.infer<typeof buyInput>;
 
 export const improvementInput = z.object({ imageId: id.nullable().optional(), note: z.string().trim().max(200).optional(), lost: z.boolean().optional() });
@@ -2013,8 +2021,8 @@ export interface RoomOffer {
     id: string;
     crew: { id: string; slug: string; name: string };
     room: string;
-    /** The HQ's place on the living table, which the room gives */
-    living: string;
+    /** What the HQ gives whoever lives there */
+    place: PlaceGives;
     /** Its part of the HQ rent a month, at the rent now */
     due: number;
     /** They live there */
@@ -2025,6 +2033,9 @@ export interface RoomOffer {
 const roomShare = {
     mode: z.enum(RENT_SHARE_MODES),
     value: z.number().int().min(0).max(1_000_000).nullable().default(null),
+    /** Parking spaces that come with it, theirs alone; or `parkingShared`: they use the host's, with everyone else */
+    parking: z.number().int().min(0).max(50).default(0),
+    parkingShared: z.boolean().default(false),
 };
 
 /** A host offering a bedroom in their place to another runner, for a share of the rent */
@@ -2052,6 +2063,9 @@ export interface LetRoomView {
     offeredTo: RunnerCard | null;
     mode: RentShareMode;
     value: number | null;
+    /** Parking that comes with it: so many spaces of their own, or the host's shared */
+    parking: number;
+    parkingShared: boolean;
     /** Its part of the rent a month, before anyone's discount */
     part: number;
     /** A new share the host asked for, waiting on the tenant: what it would be, and its part then */
@@ -2072,6 +2086,8 @@ export interface SharingView {
         rent: number;
         /** What the tenants' shares leave them to pay, before their discount */
         part: number;
+        /** Its parking spaces */
+        spaces: number;
         rooms: LetRoomView[];
     } | null;
     /** The bedroom they live in at someone else's place */

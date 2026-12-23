@@ -11,6 +11,7 @@ import { ImprovementService } from './ip.service';
 import { RunnersService } from './runners.service';
 import { SharingService } from './sharing.service';
 import { FurnishingsService } from './furnishings.service';
+import { furnishingRoomInput } from '../shared/properties';
 import { furnishingInput, type FurnishingInput } from '../shared/furnishings';
 import { roomAnswerInput, type RoomAnswerInput, roomOfferInput, type RoomOfferInput, roomShareInput, type RoomShareInput } from '../shared/schemas';
 
@@ -41,6 +42,12 @@ export class RunnersController {
     @Delete('runners/:id/bedroom/:furnishingId')
     unfurnish(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('furnishingId', ParseUUIDPipe) furnishingId: string) {
         return this.furnishings.remove(user, id, furnishingId);
+    }
+
+    /** Which room a furnishing is in */
+    @Put('runners/:id/bedroom/:furnishingId/room')
+    placeFurnishing(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('furnishingId', ParseUUIDPipe) furnishingId: string, @Body(new ZodPipe(furnishingRoomInput)) body: { propertyId: string | null; roomId: string | null }) {
+        return this.furnishings.place(user, id, furnishingId, body);
     }
 
     /** The bedrooms a runner lets in their place, and the one they live in or are offered at someone else's. */

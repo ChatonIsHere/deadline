@@ -184,6 +184,14 @@ model Crew {
   hqParking       Int?    @map("hq_parking")
   /// What its parking spaces are for, { for, spaces } (src/shared/parking.ts). Null: any vehicle
   hqSpaces        Json?   @map("hq_spaces")
+  /// Bought outright: no rent of its own
+  hqOwned         Boolean @default(false) @map("hq_owned")
+  /// Rent on the crew's other properties, on the same bill
+  hqOtherRent     Int     @default(0) @map("hq_other_rent")
+  /// What living there gives, { label, dtMonth, dtGig, humanity }, when its place isn't one of the listed ones as they came
+  hqGives         Json?   @map("hq_gives")
+  /// The Night City month the HQ last moved in: once a month
+  hqMovedFor      String? @map("hq_moved_for")
   hqImageId       String? @map("hq_image_id") @db.Uuid
   /// The Night City month founders were last told rent is due for ("2026-12")
   rentRemindedFor String? @map("rent_reminded_for")
@@ -210,6 +218,7 @@ model Crew {
   inventoryLog        InventoryLog[]
   improvements   CrewImprovement[]
   homes          CrewHome[]
+  properties     Property[]
   vehicles       Vehicle[]
   nets           NetArchitecture[]
   files          StoredFile[]
@@ -325,6 +334,10 @@ model Runner {
   customLiving       Json?        @map("custom_living")
   /// What their own place's parking spaces are for, as a crew's hqSpaces
   parkingSpaces      Json?        @map("parking_spaces")
+  /// Rent on places they have besides the one they live in, on the same bill (from their properties)
+  otherRent          Int          @default(0) @map("other_rent")
+  /// The DT month they last moved home in: once a month
+  homeMovedFor       String?      @map("home_moved_for")
   /// Their player wants a Neuroport tab, and what's in the Neuroport (see shared/neuroport.ts). Null: nothing added. Private to their player and admins.
   neuroportOn        Boolean      @default(false) @map("neuroport_on")
   neuroport          Json?
@@ -386,6 +399,8 @@ model Runner {
   crewRoomId      String?             @map("crew_room_id") @db.Uuid
   crewRoom        CrewRentShare?      @relation("RoomResidents", fields: [crewRoomId], references: [id], onDelete: SetNull)
   roomOffers      CrewRentShare[]     @relation("RoomOffers")
+  properties      Property[]          @relation("RunnerProperties")
+  handovers       Property[]          @relation("PropertyHandovers")
   files           StoredFile[]
   fileStorages    FileStorage[]
   vehicles        Vehicle[]
@@ -738,6 +753,8 @@ model CrewImprovement {
   note      String   @default("")
   /// An upgraded Workstation that was lost: nothing else can be bought until it's restored
   lost      Boolean  @default(false)
+  /// The room of the HQ's property it's in. None: bought, and waiting for a room
+  roomId    String?  @map("room_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   crew  Crew   @relation(fields: [crewId], references: [id], onDelete: Cascade)
@@ -1109,6 +1126,9 @@ model RunnerRoom {
   askValue    Int?     @map("ask_value")
   /// The host moved since the tenant last said they'd stay: they've come along, and can move out instead
   moved       Boolean  @default(false)
+  /// Parking spaces that come with it: theirs alone, or (parkingShared) use of all the host's
+  parking       Int     @default(0)
+  parkingShared Boolean @default(false) @map("parking_shared")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   host      Runner  @relation("RoomsLet", fields: [hostId], references: [id], onDelete: Cascade)
@@ -1134,12 +1154,17 @@ model Furnishing {
   /// The inventory container it makes, while it's there
   containerId String?  @unique @map("container_id") @db.Uuid
   byUserId    String?  @map("by_user_id")
+  /// Where it is: a property and the ID of one of its rooms. None: waiting to be put somewhere
+  propertyId  String?  @map("property_id") @db.Uuid
+  roomId      String?  @map("room_id") @db.Uuid
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   runner    Runner              @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  property  Property?           @relation(fields: [propertyId], references: [id], onDelete: SetNull)
   container InventoryContainer? @relation(fields: [containerId], references: [id], onDelete: SetNull)
 
   @@index([runnerId])
+  @@index([propertyId])
   @@map("furnishings")
 }
 
@@ -1493,6 +1518,8 @@ model DowntimeEntry {
   skippable     Boolean      @default(false)
   /// Month start only: a crew Morale Boost's Humanity roll and the dice it was, and Lifestyle it saved
   restore       Int?
+  /// Month start only: what the home it counts gives, { dtMonth, dtGig, humanity }. Moving changes the month's DT and Humanity from this
+  home          Json?
   restoreDice   String?      @map("restore_dice")
   moraleSaved   Int?         @map("morale_saved")
   /// Month start only: the runner banked then, so what's due (rent) is paid through the bank
@@ -2275,6 +2302,52 @@ model PropertyTemplate {
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("property_templates")
+}
+
+/// A place a runner or a crew rents or owns (src/shared/properties.ts), copied from a template when it was taken. The one
+/// that's their home or HQ sets the runner's living columns, or the crew's HQ ones (src/properties/homes.ts), which rent, DT and parking read
+model Property {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// One or the other: whose it is. A home shared between runners is its main renter's
+  runnerId      String?   @map("runner_id") @db.Uuid
+  crewId        String?   @map("crew_id") @db.Uuid
+  /// The board's own template it's from (DEFAULT_TEMPLATES)
+  key           String?
+  name          String
+  description   String    @default("")
+  source        String    @default("")
+  open          Boolean   @default(false)
+  rent          Int?
+  price         Int?
+  dtMonth       Int       @map("dt_month")
+  dtGig         Int       @map("dt_gig")
+  humanity      Int
+  /// PropertyRoom[], TemplateParking[] and ParkingSpot[]
+  rooms         Json      @default("[]")
+  parking       Json      @default("[]")
+  spots         Json      @default("[]")
+  /// Bought outright, not rented
+  owned         Boolean   @default(false)
+  /// The one they live in, or the crew's HQ
+  home          Boolean   @default(false)
+  /// A tenant asked to take it over as its main renter
+  handoverToId  String?   @map("handover_to_id") @db.Uuid
+  /// Up for sale: admins say what it sells for. The bank or crew account the money goes in
+  sellAskedAt   DateTime? @map("sell_asked_at") @db.Timestamptz(3)
+  sellAccountId String?   @map("sell_account_id") @db.Uuid
+  sellNote      String    @default("") @map("sell_note")
+  sellById      String?   @map("sell_by_id")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  runner      Runner?      @relation("RunnerProperties", fields: [runnerId], references: [id], onDelete: Cascade)
+  crew        Crew?        @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  handoverTo  Runner?      @relation("PropertyHandovers", fields: [handoverToId], references: [id], onDelete: SetNull)
+  furnishings Furnishing[]
+
+  @@index([runnerId])
+  @@index([crewId])
+  @@index([handoverToId])
+  @@map("properties")
 }
 
 /**

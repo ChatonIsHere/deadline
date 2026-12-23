@@ -1,4 +1,4 @@
-import { LIVING } from '@shared/downtime';
+import { signed } from '@shared/downtime';
 import { type LivingInput, livingInput, type RoomOffer, type RunnerView } from '@shared/schemas';
 import { useState } from 'react';
 import { LivingCard } from '@/components/living-card';
@@ -61,8 +61,9 @@ function LivingEditor({ runner, saved }: { runner: RunnerView; saved: LivingInpu
             discount={d.discount}
             morale={d.morale}
             starting={d.starting}
+            property={!d.starting}
         >
-            {!saved.living && !saved.lifestyle && <Say>pick where they live and how to start getting DT.</Say>}
+            {!saved.living && !saved.lifestyle && <Say>find a place on the Property card and pick a lifestyle to start getting DT.</Say>}
             <FieldError>{error}</FieldError>
             <div className="flex justify-end gap-2">
                 <Button
@@ -95,7 +96,6 @@ function RoomOffers({ runner, offers }: { runner: RunnerView; offers: RoomOffer[
     return (
         <ul className="space-y-2">
             {offers.map((r) => {
-                const place = LIVING.find((l) => l.key === r.living);
                 return (
                     <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 cut-frame p-3 [--cut:6px] [--frame:var(--color-accent)]">
                         <div className="min-w-60 flex-1 text-sm">
@@ -103,7 +103,7 @@ function RoomOffers({ runner, offers }: { runner: RunnerView; offers: RoomOffer[
                                 {r.crew.name} offers {runner.handle} a room in their HQ: {r.room}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                                {place ? `${place.label}: ${place.dtMonth} DT a month, ${place.dtGig} a gig, humanity ${place.humanity >= 0 ? '+' : ''}${place.humanity}. ` : ''}
+                                {`${r.place.label}: ${r.place.dtMonth} DT a month, ${r.place.dtGig} a gig, humanity ${signed(r.place.humanity)}. `}
                                 <Eb amount={r.due} /> a month from their rent share, no rent of their own.
                             </p>
                         </div>

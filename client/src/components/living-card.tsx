@@ -12,6 +12,9 @@ const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const details = (n: { dtMonth: number; dtGig: number; humanity: number }, cost: string, extra: (string | false)[] = []) =>
     [`${n.dtMonth} DT a month`, `${n.dtGig} a gig`, cost, `humanity ${signed(n.humanity)}`, ...extra].filter(Boolean).join(' · ');
 
+/** Living in a place of their own, not sleeping rough or in someone else's */
+const placed = (living: string) => living === CUSTOM_LIVING || LIVING.some((l) => l.key === living && !l.key.startsWith('homeless'));
+
 type Choice = Omit<LivingChoice, 'crewHome'> & { crewHomeId: string | null };
 
 /**
@@ -22,6 +25,8 @@ type Choice = Omit<LivingChoice, 'crewHome'> & { crewHomeId: string | null };
  * `rooms`: HQ rooms they're offered or live in; the one they live in is a choice here (moving in
  * is done by accepting the offer, in `offers` at the top).
  * `shared`: the bedroom they live in at another runner's place, a choice here the same way.
+ * `property`: a place of their own is rented or bought on the Property card, so only the one they
+ * have is a choice here, with what isn't a place of theirs.
  * `rentPart`: letting rooms in their place, their own part of the rent, while `saved` (where
  * they live now) is picked.
  */
@@ -37,6 +42,7 @@ export function LivingCard({
     discount = NO_DISCOUNT,
     morale = false,
     starting = false,
+    property = false,
     id,
     children,
 }: {
@@ -51,6 +57,7 @@ export function LivingCard({
     discount?: Discount;
     morale?: boolean;
     starting?: boolean;
+    property?: boolean;
     id?: string;
     children?: ReactNode;
 }) {
@@ -60,11 +67,13 @@ export function LivingCard({
     const setCustom = (patch: Partial<CustomLiving>) => custom && onChange({ customLiving: { ...custom, ...patch } });
     const home = value.living === CREW_LIVING ? homes.find((h) => h.id === value.crewHomeId) : undefined;
     const room = rooms.find((r) => r.resident);
-    const crewHome = home ? { living: home.living, crew: home.crew } : value.living === ROOM_LIVING && room ? { living: room.living, crew: room.crew.name, room: room.room } : null;
+    const crewHome = home ? { living: home.living, crew: home.crew } : value.living === ROOM_LIVING && room ? { living: '', gives: room.place, crew: room.crew.name, room: room.room } : null;
 
     // Custom starts from the place they'd picked, so a flatmate or owner only changes the rent
     const pickLiving = (living: string) => {
         if (living.startsWith(`${CREW_LIVING}:`)) return onChange({ living: CREW_LIVING, crewHomeId: living.slice(CREW_LIVING.length + 1), customLiving: null });
+        // Back to the place they have
+        if (property && living === CUSTOM_LIVING) return onChange({ living, crewHomeId: null, customLiving: saved?.customLiving ?? null });
         if (living !== CUSTOM_LIVING) return onChange({ living: living || null, customLiving: null, crewHomeId: null });
         const from = livingFor(value.living, value.customLiving, crewHome);
         onChange({ living, crewHomeId: null, customLiving: { name: from?.label ?? 'My place', dtMonth: from?.dtMonth ?? 0, dtGig: from?.dtGig ?? 0, rent: from?.rent ?? 0, humanity: from?.humanity ?? 0, parking: LIVING.find((l) => l.key === (crewHome?.living ?? value.living))?.parking ?? 0 } });
@@ -86,7 +95,7 @@ export function LivingCard({
     return (
         // Clear of the pinned tabs when a link jumps here
         <Card id={id} className="scroll-mt-16 space-y-4">
-            <CardTitle private help="it sets the downtime they get each month and per gig, and what's due on the 1st. use Custom for a shared or owned place. a room in a crew's HQ is moved into by accepting the crew's offer: it gives the HQ's place, with their part of the HQ rent paid from their rent share.">Living</CardTitle>
+            <CardTitle private help="it sets the downtime they get each month and per gig, and what's due on the 1st. a room in a crew's HQ is moved into by accepting the crew's offer: it gives what the HQ's place does, with their part of the HQ rent paid from their rent share.">Living</CardTitle>
             {offers}
             {starting && (
                 <div className="space-y-2">
@@ -124,23 +133,23 @@ export function LivingCard({
                             { value: '', label: 'Not set' },
                             ...(sharedChoice ? [{ value: SHARED_LIVING, label: `${sharedChoice.host}'s place, ${sharedChoice.room}`, hint: 'shared', detail: details(sharedChoice.place, `${eb(lessPercent(sharedChoice.part, discount.rent))} rent, their share`) }] : []),
                             ...(room
-                                ? (() => {
-                                      const place = LIVING.find((l) => l.key === room.living);
-                                      const part = `${eb(room.due)} a month from their rent share`;
-                                      return [{ value: ROOM_LIVING, label: `${room.crew.name} HQ, ${room.room}`, hint: 'room', detail: place ? details(place, part) : part }];
-                                  })()
+                                ? [{ value: ROOM_LIVING, label: `${room.crew.name} HQ, ${room.room}`, hint: 'room', detail: details(room.place, `${eb(room.due)} a month from their rent share`) }]
                                 : []),
                             ...claimable.map((h) => {
                                 const place = LIVING.find((l) => l.key === h.living);
                                 const beds = `${h.taken + (h.id === value.crewHomeId ? 1 : 0)} of ${h.occupants} beds taken`;
                                 return { value: `${CREW_LIVING}:${h.id}`, label: h.label, hint: 'crew', detail: place ? details(place, 'no rent', [beds]) : beds };
                             }),
-                            ...LIVING.map((l) => ({
+                            ...LIVING.filter((l) => !property || l.key.startsWith('homeless') || l.key === value.living || l.key === saved?.living).map((l) => ({
                                 value: l.key,
                                 label: l.label,
                                 detail: details(l, l.rent ? `${eb(lessPercent(l.rent, discount.rent))} rent` : 'no rent', [!!l.parking && `${l.parking} parking`]),
                             })),
-                            { value: CUSTOM_LIVING, label: 'Custom', detail: 'a shared or owned place: set its numbers' },
+                            ...(!property
+                                ? [{ value: CUSTOM_LIVING, label: 'Custom', detail: 'a shared or owned place: set its numbers' }]
+                                : saved?.customLiving
+                                  ? [{ value: CUSTOM_LIVING, label: saved.customLiving.name || 'Their own place', hint: 'property', detail: details(saved.customLiving, saved.customLiving.rent ? `${eb(lessPercent(saved.customLiving.rent, discount.rent))} rent` : 'no rent') }]
+                                  : []),
                         ]}
                     />
                 </div>
@@ -155,7 +164,7 @@ export function LivingCard({
                 </div>
             </div>
 
-            {custom && (
+            {custom && !property && (
                 <div className="@container">
                     <div className="grid grid-cols-2 gap-3 @[38rem]:grid-cols-5">
                         <div className="col-span-full">
@@ -172,6 +181,7 @@ export function LivingCard({
                 </div>
             )}
 
+            {property && !!saved?.living && !!placed(saved.living) && value.living !== saved.living && <p className="text-xs text-muted-foreground">saving this ends the lease on their place, and anyone they let rooms to is moved out and told. one they own stays theirs.</p>}
             {shared && value.living !== SHARED_LIVING && <p className="text-xs text-muted-foreground">saving this moves them out of {shared.host.handle}'s place, and {shared.host.handle} is told.</p>}
             {room && value.living !== ROOM_LIVING && <p className="text-xs text-muted-foreground">saving this moves them out of their room in the {room.crew.name} HQ, and takes them off its rent.</p>}
             {anything && (

@@ -31,6 +31,9 @@ export interface RoomRule {
     value: number | null;
 }
 
+/** Parking that comes with rooms: how many spaces are set aside for tenants, and what's left of the host's */
+export const spareParking = (spaces: number, rooms: { parking: number; parkingShared: boolean }[]) => spaces - rooms.reduce((n, r) => n + (r.parkingShared ? 0 : r.parking), 0);
+
 /**
  * The host's part of the rent and each let room's: the rooms' shares as a crew's rent shares are
  * worked out (fixed amounts, then percents, then what's left split evenly among the "rest" shares),

@@ -84,6 +84,9 @@ describe('HqService', () => {
     after(() => prisma.$disconnect());
 
     describe('Improvements', () => {
+        // An empty shell of a place: Improvements go in rooms
+        beforeEach(() => prisma.crew.update({ where: { id: crewId }, data: { hqLiving: 'custom', hqRent: 0 } }));
+
         it('takes HQ IP once, from founders only, and the Garage brings its groundcar', async () => {
             await giveIp(100);
             await assert.rejects(hq.buy(b, crewId, 'garage', { level: 0 }), /Only the Founder rank runs the HQ/);
@@ -433,7 +436,7 @@ describe('HqService', () => {
             );
             const [loft, back, bixShare] = view.shares.map((s) => s.id);
             // Ace sees the offer; Dee can't take it
-            assert.deepEqual((await hq.perks(a, ids.Ace)).rooms.map((r) => [r.room, r.living, r.due, r.resident]), [['Loft', 'middle-4', 3000, false]]);
+            assert.deepEqual((await hq.perks(a, ids.Ace)).rooms.map((r) => [r.room, r.place.label, r.due, r.resident]), [['Loft', 'Middle class, 4 occupants', 3000, false]]);
             await assert.rejects(hq.moveIn(d, crewId, loft, ids.Dee), /isn't offered to them/);
             await assert.rejects(hq.moveIn(d, crewId, loft, ids.Ace), /No such runner/);
             const perks = await hq.moveIn(a, crewId, loft, ids.Ace);
@@ -484,7 +487,7 @@ describe('HqService', () => {
             assert.deepEqual((await hq.view(a, crewId)).shares.map((s) => [s.room, s.runner]), [['Loft', null], ['Den', null]]);
             assert.deepEqual([(await runner(ids.Bix)).living, (await runner(ids.Bix)).crewRoomId], [null, null]);
             await hq.details(a, crewId, { name: '', location: '', description: '', living: 'custom', customRent: 5000, customBeds: 3, customParking: null, imageId: null }, OCT);
-            await assert.rejects(hq.setRentShares(a, crewId, { shares: [room('Loft', null)] }), /pick one for the HQ first/);
+            await assert.rejects(hq.setRentShares(a, crewId, { shares: [room('Loft', null)] }), /needs an HQ with bedrooms/);
         });
     });
 
@@ -517,6 +520,9 @@ describe('HqService', () => {
     });
 
     describe("members' downtime", () => {
+        // An empty shell of a place: Improvements go in rooms
+        beforeEach(() => prisma.crew.update({ where: { id: crewId }, data: { hqLiving: 'custom', hqRent: 0 } }));
+
         it('Practices one skill for a week of DT, and a Solo two once Upgraded', async () => {
             await giveIp(80);
             await prisma.downtimeEntry.create({ data: { runnerId: ids.Ace, month: '2026-11', amount: 20, kind: 'admin' } });

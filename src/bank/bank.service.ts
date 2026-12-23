@@ -989,7 +989,7 @@ export class BankService {
     private async crewGoals(rows: { id: string; crewId: string; goal: number | null; primary: boolean; bills: boolean }[], db: Db = this.prisma): Promise<Map<string, { goal: number | null; rent: boolean }>> {
         const payers = rows.filter((r) => r.bills && !r.primary);
         const crews = payers.length
-            ? await db.crew.findMany({ where: { id: { in: [...new Set(payers.map((r) => r.crewId))] } }, select: { id: true, hqLiving: true, hqRent: true, hqBeds: true, improvements: { select: { key: true } } } })
+            ? await db.crew.findMany({ where: { id: { in: [...new Set(payers.map((r) => r.crewId))] } }, select: { id: true, hqLiving: true, hqRent: true, hqBeds: true, hqOwned: true, hqOtherRent: true, improvements: { select: { key: true } } } })
             : [];
         const rent = new Map(crews.map((c) => [c.id, hqRent(c, c.improvements, this.discounts?.crewRent(c.id) ?? 0).due]));
         return new Map(rows.map((r) => {
@@ -1011,7 +1011,7 @@ export class BankService {
         });
         if (!accounts.length) return new Map();
         const [crews, sums] = await Promise.all([
-            db.crew.findMany({ where: { id: { in: accounts.map((a) => a.crewId) } }, select: { id: true, hqLiving: true, hqRent: true, hqBeds: true, improvements: { select: { key: true } } } }),
+            db.crew.findMany({ where: { id: { in: accounts.map((a) => a.crewId) } }, select: { id: true, hqLiving: true, hqRent: true, hqBeds: true, hqOwned: true, hqOtherRent: true, improvements: { select: { key: true } } } }),
             db.crewFundEntry.groupBy({ by: ['accountId', 'shareRunnerId'], where: { accountId: { in: accounts.map((a) => a.id) } }, _sum: { amount: true } }),
         ]);
         const states = new Map<string, RentShareState>();

@@ -1,5 +1,6 @@
 import { canKeepInventory, canManageCrew } from '@shared/permissions';
 import { canUseImprovement, canUseUpgrade, crewRoles, HQ_COST, IMPROVEMENTS, type ImprovementRule, isFor, maxUpgrades, MORALE_LEVELS, moraleBenefits, PRACTICE_SKILLS, rolesFor, SERVER_ROOM_BUDGET, WEEK_DT, whoFor } from '@shared/hq';
+import { needsRoom } from '@shared/properties';
 import type { CrewHqView, CrewImprovementView, CrewView } from '@shared/schemas';
 import { Check, Lock } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
@@ -11,6 +12,7 @@ import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { ImprovementRoom, useImprovementRooms } from '@/components/property';
 import { ServerRoomNet } from '@/components/net/net-list';
 import { api, artPreviewUrl, useAction, useUser } from '@/lib/api';
 import { useMediaQuery } from '@/lib/media';
@@ -100,6 +102,7 @@ function ImprovementCard({ crew, hq, rule, roles: memberRoles, have, blocked }: 
             </ul>
             {!benefits.length && <p className="text-sm text-muted-foreground">Nobody in the crew can use it at the moment: it's for {whoFor(rule, false)}.</p>}
             {rule.key === 'morale-boost' && <MoraleTable crew={crew} have={have} founder={founder} />}
+            {have && <ImprovementRoom crewId={crew.id} have={have} founder={founder} />}
             {have && <Extras crew={crew} hq={hq} have={have} />}
         </Card>
     );
@@ -117,13 +120,17 @@ function Status({ have, max, rule }: { have?: CrewImprovementView; max: number; 
 function BuyButton({ crew, rule, level, blocked }: { crew: CrewView; rule: ImprovementRule; level: number; blocked: boolean }) {
     const [open, setOpen] = useState(false);
     const [note, setNote] = useState('');
-    const buy = useAction(() => api(`${base(crew)}/improvements/${rule.key}`, 'POST', { level, ...(rule.key === 'workstation' && level === 0 && { note }) }), `${rule.name} ${level ? 'Upgraded' : 'bought'}.`, () => setOpen(false));
+    const [roomId, setRoom] = useState('');
+    // An Improvement needs a room for it before it's bought; an Upgrade goes where it is
+    const { loaded, home, rooms } = useImprovementRooms(crew.id, rule.key);
+    const noRoom = level === 0 && needsRoom(rule.key) && loaded && !rooms.length;
+    const buy = useAction(() => api(`${base(crew)}/improvements/${rule.key}`, 'POST', { level, ...(level === 0 && roomId && { roomId }), ...(rule.key === 'workstation' && level === 0 && { note }) }), `${rule.name} ${level ? 'Upgraded' : 'bought'}.`, () => setOpen(false));
     const what = level === 0 ? `Buy the ${rule.name}` : `Upgrade the ${rule.name}${rule.upgrades > 1 || rule.key === 'rent-reduction' ? ` (${level})` : ''}`;
     const short = crew.hqIp < HQ_COST;
     const label = `${level ? 'Upgrade' : 'Buy'} · ${HQ_COST} HQ IP`;
-    if (short || blocked) {
+    if (short || blocked || noRoom) {
         return (
-            <Button size="sm" disabled title={blocked ? 'Restore the Workstation first' : `${crew.name} has ${crew.hqIp} HQ IP`}>
+            <Button size="sm" disabled title={blocked ? 'Restore the Workstation first' : short ? `${crew.name} has ${crew.hqIp} HQ IP` : home ? "none of the HQ's rooms suit it. say what one is for on the Property tab." : 'it needs a room, and there is no HQ yet.'}>
                 {label}
             </Button>
         );
@@ -142,6 +149,12 @@ function BuyButton({ crew, rule, level, blocked }: { crew: CrewView; rule: Impro
                     <div className="mt-4">
                         <Label htmlFor="workstation-note">The Team Member it improves</Label>
                         <Input id="workstation-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="e.g. Hiro, Arasaka analyst" />
+                    </div>
+                )}
+                {level === 0 && rooms.length > 1 && (
+                    <div className="mt-4">
+                        <Label htmlFor="improvement-room">Room</Label>
+                        <Select id="improvement-room" value={roomId} onChange={setRoom} options={[{ value: '', label: 'The room most plainly for it' }, ...rooms.map((r) => ({ value: r.id, label: r.name, hint: r.improvements.join(', ') || undefined }))]} />
                     </div>
                 )}
                 <div className="mt-6 flex justify-end gap-2">

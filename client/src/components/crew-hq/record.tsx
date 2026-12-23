@@ -1,6 +1,6 @@
 import { canManageCrew } from '@shared/permissions';
-import { CUSTOM_LIMITS, CUSTOM_LIVING, nextPeriod, periodName } from '@shared/downtime';
-import { bedsEntered, HQ_LISTINGS, HQ_PLACES, type HqLocation, MAX_HQ_BEDS, parkingEntered, placeOf, roomPlace } from '@shared/hq';
+import { CUSTOM_LIVING, nextPeriod, periodName } from '@shared/downtime';
+import { type HqLocation, placeOf, roomPlace } from '@shared/hq';
 import { type CrewAccountView, type CrewHqView, type CrewRentShareView, type CrewView, MAX_BANK_AMOUNT, MAX_FUND_DONATION, MAX_GOAL, MAX_RENT_SHARES, MAX_ROOM_NAME, MAX_SPLITS, type RentShareMode, type RunnerCard } from '@shared/schemas';
 import { LIVING } from '@shared/downtime';
 import { splitGigPay } from '@shared/pay';
@@ -10,6 +10,7 @@ import { Alert, ConfirmButton, ConfirmDialog, Eb, FieldError, Help, Money, Say, 
 import { Goal, ShareStanding } from '@/components/goal';
 import { ACCOUNT_COLOURS, colourFill, Swatch } from '@/components/pay-split';
 import { Toggle } from '@/components/notifications';
+import { useProperties } from '@/components/property';
 import { UploadButton } from '@/components/upload-button';
 import { MentionBox, MentionText } from '@/components/mentions';
 import { Button } from '@/components/ui/button';
@@ -96,6 +97,7 @@ export function HqRecord({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const me = useUser();
     const [editing, setEditing] = useState(false);
     const place = placeOf(hq);
+    const home = useProperties('crews', crew.id).data?.properties.find((p) => p.home);
     const canEdit = canManageCrew(me, crew);
 
     return (
@@ -108,7 +110,7 @@ export function HqRecord({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                 </DialogContent>
             </Dialog>
             <CardTitle
-                help="the crew's headquarters, from No Place Like Home. founders set it up and buy Improvements with HQ IP."
+                help="the crew's headquarters, from No Place Like Home. founders find it a place on the Property tab, and buy Improvements with HQ IP."
                 actions={
                     canEdit && (
                         <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
@@ -129,7 +131,7 @@ export function HqRecord({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
             {hq.location && <p className="text-sm text-muted-foreground">{hq.location}</p>}
             {hq.description && <MentionText text={hq.description} />}
             <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                <Fact label="Place">{hq.living === CUSTOM_LIVING ? 'Its own' : (place?.label ?? 'Not set')}</Fact>
+                <Fact label="Place">{home?.name ?? (hq.living === CUSTOM_LIVING ? 'Its own' : (place?.label ?? 'Not set'))}</Fact>
                 <Fact label="Rent">
                     {hq.rent.due !== hq.rent.base ? (
                         <>
@@ -146,7 +148,7 @@ export function HqRecord({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
             </dl>
             <NextRent crew={crew} hq={hq} />
             <Listing place={place} />
-            {!hq.living && <Say>no place picked yet.</Say>}
+            {!hq.living && <Say>no place yet. find one on the Property tab.</Say>}
         </Card>
     );
 }
@@ -211,27 +213,18 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
         name: hq.name,
         location: hq.location,
         description: hq.description,
-        living: hq.living ?? '',
-        customRent: String(hq.customRent ?? ''),
-        // A listed property shows its own parking, and an open building no beds, until the founders change them
-        customBeds: String(hq.customBeds ?? (bedsEntered(hq.living) ? (placeOf(hq)?.beds ?? '') : '')),
-        customParking: String(hq.customParking ?? (parkingEntered(hq.living) ? (placeOf(hq)?.parking ?? '') : '')),
         imageId: hq.imageId,
     });
-    // Picking a listed property fills in its parking (and an open building its beds, none), to change if they're different
-    const pickPlace = (living: string) => {
-        const place = placeOf({ living });
-        set(place?.entered ? { living, customBeds: String(place.beds ?? ''), customParking: String(place.parking ?? '') } : { living });
-    };
     const set = (patch: Partial<typeof form>) => setForm({ ...form, ...patch });
     const save = useAction(
         () =>
             api(`/api/crews/${crew.id}/hq`, 'PATCH', {
                 ...form,
-                living: form.living || null,
-                customRent: form.living === CUSTOM_LIVING ? Number(form.customRent) || 0 : null,
-                customBeds: bedsEntered(form.living) && form.customBeds ? Number(form.customBeds) : null,
-                customParking: parkingEntered(form.living) && form.customParking ? Number(form.customParking) : null,
+                // The place itself is the Property tab's: what it is now goes back as it was
+                living: hq.living,
+                customRent: hq.customRent,
+                customBeds: hq.customBeds,
+                customParking: hq.customParking,
             }),
         'HQ saved.',
         onDone,
@@ -267,48 +260,6 @@ function EditRecord({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
                 <Label htmlFor="hq-description">Description</Label>
                 <MentionBox id="hq-description" rows={4} value={form.description} onChange={(description) => set({ description })} maxLength={2000} />
             </div>
-            <div>
-                <Label help="sets the HQ's rent, beds and parking: a place on the living table, or a listed property. an open building (the Industrial Unit, Abandoned Motel or Abandoned Factory) starts with no bedrooms, and the crew builds as many as it wants. Rent Reduction makes the rent one category cheaper; the place itself stays the same.">Place</Label>
-                <Select
-                    aria-label="Place"
-                    value={form.living}
-                    onChange={pickPlace}
-                    placeholder="Pick a place..."
-                    options={[
-                        ...HQ_PLACES.map((l) => ({
-                            value: l.key,
-                            label: l.label,
-                            hint: `${HQ_LISTINGS.includes(l) ? 'listing · ' : ''}${l.open ? 'beds built' : `${l.beds ?? 0} beds`} · ${l.parking ?? 0} parking · ${eb(l.rent)}/mo${l.stars ? ` · ${'★'.repeat(l.stars)}` : ''}`,
-                        })),
-                        { value: CUSTOM_LIVING, label: 'Its own rent, beds and parking' },
-                    ]}
-                />
-            </div>
-            <Listing place={placeOf(form)} />
-            {parkingEntered(form.living) && (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {form.living === CUSTOM_LIVING && (
-                        <div>
-                            <Label htmlFor="hq-rent">Rent a month (eb)</Label>
-                            <Input id="hq-rent" type="number" min={0} max={CUSTOM_LIMITS.rent} value={form.customRent} onChange={(e) => set({ customRent: e.target.value })} />
-                        </div>
-                    )}
-                    {bedsEntered(form.living) && (
-                        <div>
-                            <Label htmlFor="hq-beds" help={form.living === CUSTOM_LIVING ? 'it sets how many Rent Reduction Upgrades it takes.' : "an open building has no bedrooms until they're built or refurbished, and any number can be. put in how many there are now. it sets how many Rent Reduction Upgrades it takes."}>
-                                Beds
-                            </Label>
-                            <Input id="hq-beds" type="number" min={0} max={MAX_HQ_BEDS} value={form.customBeds} onChange={(e) => set({ customBeds: e.target.value })} />
-                        </div>
-                    )}
-                    <div>
-                        <Label htmlFor="hq-parking" help={form.living === CUSTOM_LIVING ? 'how many vehicles the crew can keep there. what each space is for is set on the Garage tab, under Spaces; a new number here starts that again.' : "the listing doesn't say, so this starts at a place on the living table with about the same rent (none for industrial ones). change it if yours has more or fewer: it's how many vehicles the crew can keep there. what each space is for is set on the Garage tab, under Spaces; a new number here starts that again."}>
-                            Parking
-                        </Label>
-                        <Input id="hq-parking" type="number" min={0} max={50} value={form.customParking} onChange={(e) => set({ customParking: e.target.value })} />
-                    </div>
-                </div>
-            )}
             <div className="flex justify-end gap-2">
                 <Button type="button" variant="ghost" onClick={onDone}>
                     Cancel
@@ -352,7 +303,7 @@ export function RentCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                         Shares
                         <Help end>
                             {bills && !bills.primary
-                                ? `split the rent between members: a percent, a fixed amount, or an even part of what the others leave. what each puts in the rent account counts as theirs, and each month's rent takes their part out of it, so extra carries over and a shortfall shows as owing. each sees their share on their bank page and can point gig pay at it. a share can be a room in the HQ: whoever it's for is offered it, and moving in makes the room where they live (the HQ's place on the living table, no rent of their own). members living elsewhere keep a plain share.`
+                                ? `split the rent between members: a percent, a fixed amount, or an even part of what the others leave. what each puts in the rent account counts as theirs, and each month's rent takes their part out of it, so extra carries over and a shortfall shows as owing. each sees their share on their bank page and can point gig pay at it. a share can be a room in the HQ: whoever it's for is offered it, and moving in makes the room where they live (what the HQ's place gives, no rent of their own). members living elsewhere keep a plain share.`
                                 : `to split the rent between members, the rent has to come out of an account of its own: open one in Manage accounts and make it the rent account, not the primary.`}
                         </Help>
                     </p>
@@ -567,7 +518,7 @@ function RentShares({ crew, hq, onDone }: { crew: CrewView; hq: CrewHqView; onDo
                 <Say>no shares: the rent comes out of the rent account as one.</Say>
             )}
             {over && <FieldError>The fixed and percent parts come to more than the {eb(rent)} rent.</FieldError>}
-            {!place && <p className="text-xs text-muted-foreground">rooms give the HQ's place on the living table: give the HQ one (or a listed property) under its details to make rooms.</p>}
+            {!place && <p className="text-xs text-muted-foreground">the HQ needs a place before it has rooms: find one on the Property tab.</p>}
             {!over && rows.length > 0 && unassigned > 0 && (
                 <p className="text-xs text-muted-foreground">
                     <Eb amount={unassigned} /> of the rent is no one's part: it comes out of the unassigned money. add a "split the rest" share to cover it.

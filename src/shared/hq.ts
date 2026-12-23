@@ -1,4 +1,4 @@
-import { LIVING, type Living } from './downtime';
+import { LIVING, type Living, type PlaceGives } from './downtime';
 import { addSpaces, placeSpaces, savedSpaces, type Spaces } from './parking';
 
 // Crew headquarters, from No Place Like Home (R. Talsorian's base building DLC), with the
@@ -315,6 +315,13 @@ export const hqSpaces = (hq: HqPlace, homes: { living: string }[], set: unknown)
  * it has no place to give a room.
  */
 export const roomPlace = (hqLiving: string | null): string | null => LIVING.find((l) => l.key === hqLiving)?.key ?? HQ_LISTINGS.find((l) => l.key === hqLiving)?.like ?? null;
+
+/** What living in one of the HQ's rooms gives: its own numbers (`gives`, from its property), or its place on the living table's. Null: nowhere set. */
+export function roomGives(hqLiving: string | null, gives: unknown): PlaceGives | null {
+    if (gives) return gives as PlaceGives;
+    const place = LIVING.find((l) => l.key === roomPlace(hqLiving));
+    return place ? { label: place.label, dtMonth: place.dtMonth, dtGig: place.dtGig, humanity: place.humanity } : null;
+}
 
 /** The HQ's rent before any reduction. */
 export const baseRent = (hq: HqPlace): number => (hq.living === 'custom' ? (hq.customRent ?? 0) : (placeOf(hq)?.rent ?? 0));

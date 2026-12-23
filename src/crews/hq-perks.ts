@@ -1,7 +1,7 @@
 import type { Db } from '../prisma/prisma.service';
 import { sharingOf } from '../runners/sharing';
 import type { CrewHomeChoice, SharedChoice } from '../shared/downtime';
-import { roomPlace } from '../shared/hq';
+import { roomGives, roomPlace } from '../shared/hq';
 
 /** What a runner's crews' HQs do for their downtime. */
 export interface RunnerPerks {
@@ -27,14 +27,15 @@ export async function perksOf(db: Db, runners: { id: string; crewHomeId: string 
             ? db.crewMember.findMany({ where: { runnerId: { in: ids } }, select: { runnerId: true, crew: { select: { improvements: { where: { key: 'morale-boost' }, select: { upgrades: true } } } } } })
             : [],
         homeIds.length ? db.crewHome.findMany({ where: { id: { in: homeIds } }, select: { id: true, living: true, crew: { select: { name: true } } } }) : [],
-        roomIds.length ? db.crewRentShare.findMany({ where: { id: { in: roomIds } }, select: { id: true, room: true, account: { select: { crew: { select: { name: true, hqLiving: true } } } } } }) : [],
+        roomIds.length ? db.crewRentShare.findMany({ where: { id: { in: roomIds } }, select: { id: true, room: true, account: { select: { crew: { select: { name: true, hqLiving: true, hqGives: true } } } } } }) : [],
         sharingOf(db, ids),
     ]);
     const home = new Map<string, CrewHomeChoice>(homes.map((h) => [h.id, { living: h.living, crew: h.crew.name }]));
     // An HQ room gives the HQ's place as it is now
     for (const r of rooms) {
-        const living = roomPlace(r.account.crew.hqLiving);
-        if (living && r.room) home.set(r.id, { living, crew: r.account.crew.name, room: r.room });
+        const { name, hqLiving, hqGives } = r.account.crew;
+        const living = roomPlace(hqLiving) ?? hqLiving ?? '';
+        if (roomGives(hqLiving, hqGives) && r.room) home.set(r.id, { living, crew: name, room: r.room, ...(hqGives && { gives: roomGives(hqLiving, hqGives) }) });
     }
     const out = new Map<string, RunnerPerks>();
     for (const r of runners) {

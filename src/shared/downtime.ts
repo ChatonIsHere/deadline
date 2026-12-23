@@ -99,6 +99,16 @@ export interface CrewHomeChoice {
     crew: string;
     /** An HQ room: its name */
     room?: string;
+    /** What the HQ gives, when it isn't a place on the table */
+    gives?: PlaceGives | null;
+}
+
+/** What living somewhere gives */
+export interface PlaceGives {
+    label: string;
+    dtMonth: number;
+    dtGig: number;
+    humanity: number;
 }
 
 /** Custom living can't do better than the best place on the table, or worse on humanity than the worst. */
@@ -128,6 +138,8 @@ export interface LivingChoice {
     shared?: SharedChoice | null;
     /** A host letting rooms in their place: their own part of its rent, what the tenants' shares leave */
     rentPart?: number | null;
+    /** Rent on places they have besides the one they live in */
+    otherRent?: number;
 }
 
 /** What a living choice gives, or null if none is set. */
@@ -135,7 +147,7 @@ export function livingFor(living: string | null, custom: CustomLiving | null, cr
     if (living === SHARED_LIVING) return shared ? { ...shared.place, label: sharedLabel(shared), rent: shared.part } : null;
     if (living === CUSTOM_LIVING) return custom && { label: custom.name, dtMonth: custom.dtMonth, dtGig: custom.dtGig, rent: custom.rent, humanity: custom.humanity };
     if (living === CREW_LIVING || living === ROOM_LIVING) {
-        const place = crewHome && LIVING.find((l) => l.key === crewHome.living);
+        const place = crewHome && (crewHome.gives ?? LIVING.find((l) => l.key === crewHome.living));
         const label = crewHome?.room && living === ROOM_LIVING ? `${crewHome.crew} HQ, ${crewHome.room}: ${place?.label}` : `${crewHome?.crew} HQ: ${place?.label}`;
         return place ? { label, dtMonth: place.dtMonth, dtGig: place.dtGig, rent: 0, humanity: place.humanity } : null;
     }
@@ -183,12 +195,12 @@ export const lessPercent = (cost: number, percent: number) => cost - Math.floor(
  * What a character's living situation and lifestyle add up to, with any discount taken off.
  * Either one unset counts as nothing. `rent` and `lifestyle` are the two parts of `due`.
  */
-export function totals({ living, lifestyle, customLiving, crewHome, lifestyleFree, shared, rentPart }: LivingChoice, discount: Discount = NO_DISCOUNT) {
+export function totals({ living, lifestyle, customLiving, crewHome, lifestyleFree, shared, rentPart, otherRent = 0 }: LivingChoice, discount: Discount = NO_DISCOUNT) {
     const home = livingFor(living, customLiving, crewHome, shared);
     const style = LIFESTYLES.find((l) => l.key === lifestyle);
     // A host letting rooms pays their own part of the rent; the tenants pay theirs
     const own = home && rentPart != null && living !== SHARED_LIVING ? Math.min(rentPart, home.rent) : (home?.rent ?? 0);
-    const rent = lessPercent(own, discount.rent);
+    const rent = lessPercent(own + otherRent, discount.rent);
     const lifestyleCost = lifestyleFree ? 0 : lessPercent(style?.cost ?? 0, discount.lifestyle);
     return {
         dtMonth: (home?.dtMonth ?? 0) + (style?.dtMonth ?? 0),
@@ -202,7 +214,7 @@ export function totals({ living, lifestyle, customLiving, crewHome, lifestyleFre
 export type Totals = ReturnType<typeof totals>;
 
 /** Whether a character has a living situation or lifestyle at all. */
-export const hasLiving = (c: LivingChoice) => !!livingFor(c.living, c.customLiving, c.crewHome, c.shared) || LIFESTYLES.some((l) => l.key === c.lifestyle);
+export const hasLiving = (c: LivingChoice) => !!livingFor(c.living, c.customLiving, c.crewHome, c.shared) || !!c.otherRent || LIFESTYLES.some((l) => l.key === c.lifestyle);
 
 /** What a character's lifestyle costs a month, before any crew Morale Boost. */
 export const lifestyleCost = (lifestyle: string | null) => LIFESTYLES.find((l) => l.key === lifestyle)?.cost ?? 0;

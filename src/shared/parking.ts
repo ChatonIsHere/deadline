@@ -105,3 +105,33 @@ export function park(rows: readonly Spaces[], vehicles: readonly Parked[]): { ta
     inSlot.forEach((v, i) => v && taken[slots[i].row]++);
     return { taken, out };
 }
+
+/** Parking set aside for a runner */
+export interface ParkingSpot {
+    runnerId: string;
+    kind: SpaceKind;
+    count: number;
+}
+
+/** The same with some spaces set aside: a runner's vehicles go in theirs first, and nobody else's do. What doesn't fit there takes its chances with the rest. */
+export function parkWith(rows: readonly Spaces[], vehicles: readonly (Parked & { by?: string | null })[], spots: readonly ParkingSpot[]): { taken: number[]; out: string[] } {
+    const pool = rows.map((r) => ({ ...r }));
+    const taken = rows.map(() => 0);
+    const parked = new Set<string>();
+    for (const runnerId of new Set(spots.map((s) => s.runnerId))) {
+        const own: { row: number; kind: SpaceKind; count: number }[] = [];
+        for (const s of spots.filter((x) => x.runnerId === runnerId)) {
+            const row = pool.findIndex((p) => p.kind === s.kind);
+            const count = Math.min(s.count, pool[row]?.count ?? 0);
+            if (!count) continue;
+            pool[row].count -= count;
+            own.push({ row, kind: s.kind, count });
+        }
+        const theirs = vehicles.filter((v) => v.by === runnerId);
+        const there = park(own, theirs);
+        own.forEach((s, i) => (taken[s.row] += there.taken[i]));
+        for (const v of theirs) if (!there.out.includes(v.id)) parked.add(v.id);
+    }
+    const rest = park(pool, vehicles.filter((v) => !parked.has(v.id)));
+    return { taken: taken.map((n, i) => n + rest.taken[i]), out: rest.out };
+}

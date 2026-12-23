@@ -95,7 +95,17 @@ export const crew: RefContent = {
             title: 'Where an HQ can be',
             source: "The living table and the campaign's property listings",
             blocks: [
-                { p: 'A place on the living table or one of the listed properties. It sets the rent, the beds (how many Rent Reduction Upgrades it can take, and crew accommodation) and parking. The listings give no beds or parking, so each has the beds of the place on the living table nearest its rent and starts with its parking, which its founders can change (the industrial ones have none, the Abandoned Motel\'s lot holds 20). The open buildings, the Industrial Unit, Abandoned Motel and Abandoned Factory, start with no bedrooms: any number can be built or refurbished, and their founders say how many there are. A crew can also set its own rent, beds and parking.' },
+                { p: 'A place on the living table or one of the listed properties. It sets the rent, the beds (how many Rent Reduction Upgrades it can take, and crew accommodation) and parking. The listings give no beds or parking, so each has the beds of the place on the living table nearest its rent and its parking (the industrial ones have none, the Abandoned Motel\'s lot holds 20). The open buildings, the Industrial Unit, Abandoned Motel and Abandoned Factory, start with no bedrooms: any number can be built or refurbished.' },
+                { h3: 'Renting, buying and moving' },
+                { list: [
+                    'Founders find a place on the HQ\'s **Property** tab; runners on their **Lifestyle** page. Admins decide what\'s listed.',
+                    '**Renting** costs nothing on the day: rent starts on the next 1st. **Buying** is paid at once, and has no rent.',
+                    'A home or HQ moves **once a month**. DT and Humanity for the month change to match the new place straight away.',
+                    'More than one place can be kept. Only the one lived in gives anything.',
+                    'Moving somewhere bigger, tenants can come along; somewhere smaller, whoever isn\'t brought moves out.',
+                    '**Selling** a place they own goes to the admins, who say what it goes for.',
+                    'An Improvement needs a room that suits it before it\'s bought. One without a room (the HQ moved, say) still works, and waits to be put in one.',
+                ] },
                 {
                     table: {
                         head: ['Place', 'Rent / month', 'To buy', 'Beds', 'Parking', 'HQ potential', 'What\'s there'],

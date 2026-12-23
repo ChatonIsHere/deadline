@@ -10,13 +10,13 @@ import { addMonths, monthlySubscriptions } from '../shared/subscriptions';
 import { periodAt } from '../shared/downtime';
 
 /** A runner row as the living tables read it. */
-export type LivingRow = Pick<Runner, 'id' | 'ownerId' | 'living' | 'lifestyle' | 'customLiving' | 'crewHomeId' | 'crewRoomId' | 'foundLifestyle'> & Partial<Pick<Runner, 'roleRanks'>>;
+export type LivingRow = Pick<Runner, 'id' | 'ownerId' | 'living' | 'lifestyle' | 'customLiving' | 'crewHomeId' | 'crewRoomId' | 'foundLifestyle' | 'otherRent'> & Partial<Pick<Runner, 'roleRanks'>>;
 
 /**
  * Where and how a runner lives, with the crew accommodation they claimed and any place they
  * share (`perks`). With `found` (found resources), that lifestyle instead of theirs, costing nothing.
  */
-export const choiceOf = (r: Pick<Runner, 'living' | 'lifestyle' | 'customLiving'>, perks: Partial<Pick<RunnerPerks, 'crewHome' | 'shared' | 'rentPart'>> | null = null, found: string | null = null): LivingChoice => ({
+export const choiceOf = (r: Pick<Runner, 'living' | 'lifestyle' | 'customLiving'> & Partial<Pick<Runner, 'otherRent'>>, perks: Partial<Pick<RunnerPerks, 'crewHome' | 'shared' | 'rentPart'>> | null = null, found: string | null = null): LivingChoice => ({
     living: r.living,
     lifestyle: found ?? r.lifestyle,
     customLiving: asCustom(r.customLiving),
@@ -24,6 +24,7 @@ export const choiceOf = (r: Pick<Runner, 'living' | 'lifestyle' | 'customLiving'
     shared: perks?.shared ?? null,
     rentPart: perks?.rentPart ?? null,
     lifestyleFree: !!found,
+    otherRent: r.otherRent ?? 0,
 });
 
 /**
