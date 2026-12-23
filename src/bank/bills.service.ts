@@ -12,12 +12,12 @@ import { NIGHT_CITY_TZ } from '../shared/time';
 import { BankService, eb } from './bank.service';
 import { LoansService } from './loans.service';
 
-type Row = Omit<BillRow, 'id'>;
+type Row = Omit<BillRow, 'id' | 'from'> & { from?: string };
 
 /**
  * Every runner's and crew's bills for a month, for admins: living costs, HQ rent, and loans and
- * payment plans being paid off. Next month's are what they'd be now, with what's there to pay
- * them. It only reads: bills are paid on the bank pages.
+ * payment plans being paid off. Next month's (the one it opens on) are what they'd be now, with
+ * what's there to pay them, and whatever's still unpaid from before. It only reads: bills are paid on the bank pages.
  */
 @Injectable()
 export class BillsService {
@@ -33,15 +33,18 @@ export class BillsService {
         if (!user.isAdmin) throw new ForbiddenException();
         if (wanted && !/^\d{4}-(0[1-9]|1[0-2])$/.test(wanted)) throw new BadRequestException("That isn't a month.");
         const current = periodAt(now, NIGHT_CITY_TZ);
-        const month = wanted ?? current;
+        const next = addMonths(current, 1);
+        const month = wanted ?? next;
         const [entries, payments] = await Promise.all([
             this.prisma.downtimeEntry.findMany({ where: { kind: 'monthly', rent: { gt: 0 } }, distinct: ['month'], select: { month: true } }),
             this.prisma.crewRentPayment.findMany({ distinct: ['period'], select: { period: true } }),
         ]);
-        const months = [...new Set([addMonths(current, 1), current, ...entries.map((e) => e.month), ...payments.map((p) => p.period)])].sort().reverse();
-        const rows = [...(await this.living(month, current, now)), ...(await this.crewRent(month, current)), ...(month === current ? await this.lending(now) : [])];
+        const months = [...new Set([next, current, ...entries.map((e) => e.month), ...payments.map((p) => p.period)])].sort().reverse();
+        const rows = [...(await this.living(month, current, now)), ...(await this.crewRent(month, current)), ...(month >= current ? await this.lending(now) : [])];
+        // This month's HQ rent can still be paid, so it's there beside next month's until it is
+        if (month > current) rows.push(...(await this.crewRent(current, current)).filter((r) => r.status === 'unpaid').map((r) => ({ ...r, from: current })));
         rows.sort((a, b) => BILL_STATUSES.indexOf(a.status) - BILL_STATUSES.indexOf(b.status) || a.who.name.localeCompare(b.who.name));
-        return { month, current, months, rows: rows.map((r, i) => ({ ...r, id: `${r.kind}:${r.who.slug}:${i}` })) };
+        return { month, current, months, rows: rows.map((r, i) => ({ ...r, from: r.from ?? null, id: `${r.kind}:${r.who.slug}:${i}` })) };
     }
 
     private player(ownerId: string | null) {
@@ -50,7 +53,11 @@ export class BillsService {
 
     /** Runners' living costs: what their month start billed, and what it will for those whose month hasn't come yet. */
     private async living(month: string, current: string, now: number): Promise<Row[]> {
-        const billed = await this.prisma.downtimeEntry.findMany({ where: { month, kind: 'monthly' }, include: { runner: true } });
+        const billed = await this.prisma.downtimeEntry.findMany({
+            // Next month's, with what's owed from before it
+            where: { kind: 'monthly', OR: [{ month }, ...(month > current ? [{ month: { lt: month }, billed: true, paidAt: null }] : [])] },
+            include: { runner: true },
+        });
         const rows: Row[] = billed
             .filter((e) => (e.rent ?? 0) > 0)
             .map((e) => {
@@ -61,14 +68,15 @@ export class BillsService {
                     kind: 'living',
                     detail: e.subscriptions ? `${eb(e.subscriptions)} of it subscriptions` : null,
                     due: e.rent!,
-                    paid: !e.billed ? null : e.paidAt ? e.rent! : 0,
-                    status: !e.billed ? 'byHand' : e.paidAt ? 'paid' : late ? 'late' : 'unpaid',
-                    note: null,
+                    paid: !e.billed || e.paidAt ? e.rent! : 0,
+                    status: !e.billed ? 'settled' : e.paidAt ? 'paid' : late ? 'late' : 'unpaid',
+                    note: e.billed ? null : 'By hand',
+                    ...(e.month !== month && { from: e.month }),
                 };
             });
         if (month < current) return rows;
 
-        const have = new Set(billed.map((e) => e.runnerId));
+        const have = new Set(billed.filter((e) => e.month === month).map((e) => e.runnerId));
         const coming = (await this.prisma.runner.findMany({ where: { ownerId: { not: null }, status: 'active', downtimeGrantedFor: { lt: month } }, orderBy: { handle: 'asc' } })).filter((r) => !have.has(r.id));
         const [dues, holders] = await Promise.all([
             monthlyDues(this.prisma, this.discounts, coming),

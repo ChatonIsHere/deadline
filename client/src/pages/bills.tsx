@@ -17,6 +17,7 @@ const STATUS: Record<BillStatus, { label: string; variant: ComponentProps<typeof
     short: { label: 'Short', variant: 'default' },
     paying: { label: 'Paying', variant: 'accent' },
     byHand: { label: 'By hand', variant: 'muted' },
+    settled: { label: 'Settled', variant: 'muted' },
     covered: { label: 'Covered', variant: 'success' },
     paid: { label: 'Paid', variant: 'success' },
 };
@@ -45,13 +46,13 @@ export function BillsPage() {
     const coming = data.month > data.current;
     const rows = data.rows.filter((r) => (!who || r.who.kind === who) && (!status || r.status === status));
     const statuses = BILL_STATUSES.filter((s) => s === status || data.rows.some((r) => r.status === s));
-    // A share is part of its crew's rent, and what's by hand isn't known: neither adds up
-    const counted = rows.filter((r) => r.paid !== null && (r.kind !== 'share' || who === 'runners'));
+    // A share is part of its crew's rent, what's by hand isn't known, and a loan isn't next month's bill: none adds up
+    const counted = rows.filter((r) => r.paid !== null && (r.kind !== 'share' || who === 'runners') && !(coming && (r.kind === 'loan' || r.kind === 'plan')));
     const sum = (of: (r: BillRow) => number) => counted.reduce((total, r) => total + of(r), 0);
     return (
         <PageFrame nav={<AdminTabs />}>
             <Card className="space-y-4">
-                <CardTitle help="everyone's living costs, HQ rent, loans and payment plans. next month's bills are what they'd be now, against the money there to pay them: covered if there's enough, short if not. late is more than a week unpaid, or a loan payment more than a day behind. by hand means the runner had no bank account when the month started, so the board can't tell if it was paid. a crew's rent that was never paid drops off once its month is over.">
+                <CardTitle help="everyone's living costs, HQ rent, loans and payment plans. it opens on the next 1st: what each bill would be now, against the money there to pay it. covered if there's enough, short if not, and by hand for a runner with no bank account. anything unpaid from before is there too: late is more than a week, or a loan payment more than a day behind. settled is a month that started while the runner had no account, so they paid it by hand. a crew's rent that was never paid drops off once its month is over.">
                     Bills
                 </CardTitle>
                 <div className="flex flex-wrap items-center gap-2">
@@ -83,6 +84,7 @@ export function BillsPage() {
                                         </td>
                                         <td className="py-2 pr-3">
                                             {KIND[r.kind]}
+                                            {r.from && <span className="block text-xs text-destructive">From {periodName(r.from)}</span>}
                                             {r.detail && <span className="block text-xs text-muted-foreground">{r.detail}</span>}
                                             {/* No room for its own column on a phone */}
                                             <span className="mt-1 block sm:hidden">

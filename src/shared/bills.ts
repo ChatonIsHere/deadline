@@ -1,10 +1,10 @@
 /**
  * paid: all of it. unpaid: due, and not paid. late: unpaid past the week's grace, or a loan
- * payment more than a day late. byHand: their month started before they had a bank account, so
- * the board can't tell. paying: a loan or payment plan, up to date. covered and short: next
- * month's, and whether the money for it is there now.
+ * payment more than a day late. byHand: next month's, for a runner with no bank account. settled:
+ * a month that started while they had none, so it was theirs to pay by hand. paying: a loan or
+ * payment plan, up to date. covered and short: next month's, and whether the money for it is there now.
  */
-export const BILL_STATUSES = ['late', 'unpaid', 'short', 'paying', 'byHand', 'covered', 'paid'] as const;
+export const BILL_STATUSES = ['late', 'unpaid', 'short', 'paying', 'byHand', 'covered', 'settled', 'paid'] as const;
 export type BillStatus = (typeof BILL_STATUSES)[number];
 
 export interface BillRow {
@@ -20,7 +20,9 @@ export interface BillRow {
     /** Paid so far, or put by for next month's. Null when the board can't tell */
     paid: number | null;
     status: BillStatus;
-    /** "Main has 200eb", "Next payment 30 Dec" */
+    /** Unpaid from an earlier month than the one shown: which, "2026-12" */
+    from: string | null;
+    /** "Main has 200eb", "250eb due 30 Dec" */
     note: string | null;
 }
 

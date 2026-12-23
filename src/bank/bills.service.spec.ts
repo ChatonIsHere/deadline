@@ -24,7 +24,7 @@ describe('BillsService', () => {
         return acc.id;
     };
     const month = (runnerId: string, data: object) => prisma.downtimeEntry.create({ data: { runnerId, month: '2026-12', amount: 0, kind: 'monthly', rent: 1000, createdAt: new Date(NOW - 2 * DAY), ...data } });
-    const show = async (at?: string) => (await bills.view(admin, at, NOW)).rows.map((r) => [r.who.name, r.kind, r.paid, r.due, r.status, r.note]);
+    const show = async (at = '2026-12') => (await bills.view(admin, at, NOW)).rows.map((r) => [r.who.name, r.kind, r.paid, r.due, r.status, r.note]);
 
     beforeEach(async () => {
         await emptyDb();
@@ -38,11 +38,13 @@ describe('BillsService', () => {
         await assert.rejects(bills.view(admin, '2026-13', NOW), /isn't a month/);
         const r = await runner('Ash');
         await month(r.id, { month: '2026-11' });
+        // It opens on the next 1st
         const view = await bills.view(admin, undefined, NOW);
-        assert.deepEqual([view.month, view.current, view.months, view.rows], ['2026-12', '2026-12', ['2027-01', '2026-12', '2026-11'], []]);
+        assert.deepEqual([view.month, view.current, view.months], ['2027-01', '2026-12', ['2027-01', '2026-12', '2026-11']]);
+        assert.deepEqual(await show(), []);
     });
 
-    it("says who's paid, unpaid, late or paying by hand", async () => {
+    it("says who's paid, unpaid or late, and that by hand is settled", async () => {
         const [a, b, c, d, e] = [await runner('Ash'), await runner('Bex'), await runner('Cal'), await runner('Dex'), await runner('Eli')];
         await month(a.id, { billed: true, paidAt: new Date(NOW) });
         await month(b.id, { billed: true });
@@ -53,9 +55,13 @@ describe('BillsService', () => {
         assert.deepEqual(await show(), [
             ['Cal', 'living', 0, 1000, 'late', null],
             ['Bex', 'living', 0, 1000, 'unpaid', null],
-            ['Dex', 'living', null, 1000, 'byHand', null],
+            ['Dex', 'living', 1000, 1000, 'settled', 'By hand'],
             ['Ash', 'living', 1000, 1000, 'paid', null],
         ]);
+        // What's still owed is there with next month's, which each of them has as well
+        const next = (await bills.view(admin, '2027-01', NOW)).rows;
+        assert.deepEqual(next.filter((r) => r.from).map((r) => [r.who.name, r.status, r.from]), [['Cal', 'late', '2026-12'], ['Bex', 'unpaid', '2026-12']]);
+        assert.equal(next.filter((r) => !r.from).length, 5);
     });
 
     it("next month's against what's in the account, never the same money twice", async () => {
@@ -88,6 +94,7 @@ describe('BillsService', () => {
         await prisma.crewFundEntry.create({ data: { crewId: crew.id, accountId: rent.id, amount: 150, shareRunnerId: b.id } });
         assert.deepEqual(await show(), [['Rust', 'rent', 0, 1000, 'unpaid', 'Rent has 750eb']]);
         assert.deepEqual(await show('2027-01'), [
+            ['Rust', 'rent', 0, 1000, 'unpaid', 'Rent has 750eb'],
             ['Bex', 'share', 150, 400, 'short', null],
             ['Rust', 'rent', 750, 1000, 'short', 'Rent has 750eb'],
             ['Ash', 'share', 600, 600, 'covered', null],
@@ -116,5 +123,6 @@ describe('BillsService', () => {
         ]);
         await prisma.loan.delete({ where: { id: late.id } });
         assert.equal((await show())[0][5], '100eb due 21 Dec');
+        assert.equal((await show('2027-01')).filter((r) => r[1] === 'loan').length, 1);
     });
 });
