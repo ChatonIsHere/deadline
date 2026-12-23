@@ -76,15 +76,21 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
     const { parking, used, spaces, out, own, hq, canKeep, vehicles, residents } = garage;
     const crew = owner.kind === 'crews';
     const left = new Set(out);
+    const shown = shownSpaces(spaces);
+    const total = spaceCount(shown);
     // Not with the Family, and not the one they live in: that's wherever they are
     const parked = vehicles.filter((v) => garage.home?.vehicleId !== v.id && (!v.family || v.family.state === 'out'));
     const onStreet = new Set(crew ? [] : parked.filter((v) => !v.rented && (v.street || left.has(v.id))).map((v) => v.id));
     const rented = parked.filter((v) => v.rented).length;
+    // How a runner's own parking is used. An HQ's is the crew's, on its own page, and each vehicle says where it is
+    const kept = hq ? [] : [
+        parking === 0 ? 'no parking at home' : parking !== null && `${total} space${total === 1 ? '' : 's'} at home`,
+        onStreet.size > 0 && `${onStreet.size} on the street`,
+        rented > 0 && `${rented} in rented parking`,
+    ].filter(Boolean);
     const full = parking !== null && out.length > 0;
     // Only worth a list when they aren't all for anything, or bikes are sharing
-    const shown = shownSpaces(spaces);
     const sorted = shown.some((s) => s.kind !== 'any');
-    const total = spaceCount(shown);
 
     return (
         <Card className="space-y-4">
@@ -111,12 +117,12 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
             >
                 Vehicles
             </CardTitle>
-            <p className={cn('text-sm', full && crew ? 'text-destructive' : 'text-muted-foreground')}>
-                {!crew ? (
-                    <>{[parking === 0 ? 'no parking at home' : parking !== null && `${total} space${total === 1 ? '' : 's'} ${hq ? `at ${hq.name}'s HQ` : 'at home'}`, onStreet.size > 0 && `${onStreet.size} on the street`, rented > 0 && `${rented} in rented parking`].filter(Boolean).join(', ') || `${vehicles.length} vehicle${vehicles.length === 1 ? '' : 's'}`}.</>
-                ) : parking === null ? `${used} parked.` : `${used} vehicle${used === 1 ? '' : 's'}, ${total} space${total === 1 ? '' : 's'}${full ? (used > total ? ': too many.' : '. not all of them fit.') : '.'}`}
-            </p>
-            {sorted && (
+            {(crew || kept.length > 0) && (
+                <p className={cn('text-sm', full && crew ? 'text-destructive' : 'text-muted-foreground')}>
+                    {!crew ? `${kept.join(', ')}.` : parking === null ? `${used} parked.` : `${used} vehicle${used === 1 ? '' : 's'}, ${total} space${total === 1 ? '' : 's'}${full ? (used > total ? ': too many.' : '. not all of them fit.') : '.'}`}
+                </p>
+            )}
+            {sorted && !hq && (
                 <ul className="flex flex-wrap gap-2" aria-label="Parking spaces">
                     {shown.map((s) => (
                         <li key={s.kind} className="cut flex items-baseline gap-2 bg-muted px-2 py-1 text-sm [--cut:4px]">
