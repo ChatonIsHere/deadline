@@ -94,8 +94,8 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
         ...(hasBedroom(runner.downtime!.living) ? [{ tab: 'bedroom' as const, label: 'Home' }] : []),
         { tab: 'bank', label: 'Banking', extra: open.length ? <Eb amount={total} className="font-normal" /> : undefined },
         { tab: 'inventory', label: 'Inventory' },
-        // Somewhere to park, or something parked there anyway
-        ...(runner.garage && (runner.garage.parking !== 0 || runner.garage.vehicles) ? [{ tab: 'garage' as const, label: 'Garage', extra: runner.garage.vehicles || undefined }] : []),
+        // Its address is still /garage, which links and pins go to
+        ...(runner.garage ? [{ tab: 'garage' as const, label: 'Vehicles', extra: runner.garage.vehicles || undefined }] : []),
         ...(runner.neuroport?.on ? [{ tab: 'neuroport' as const, label: 'Neuroport' }] : []),
         { tab: 'files', label: 'Files' },
         { tab: 'inventions', label: 'Inventions' },

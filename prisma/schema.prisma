@@ -821,12 +821,20 @@ model Vehicle {
   familyState String   @default("home") @map("family_state")
   /// When a swapped one arrives, or a repair's done
   familyReady DateTime? @map("family_ready") @db.Timestamptz(3)
+  /// A runner's, kept on the street though there may be room at home
+  street      Boolean  @default(false)
+  /// A space a runner rents for it (src/shared/rented-parking.ts): which kind, and until when it's paid
+  rentedKind  String?  @map("rented_kind")
+  rentedUntil DateTime? @map("rented_until") @db.Timestamptz(3)
+  /// One rented by the month: what bills it. It lasts as long as this does
+  parkingSubId String? @unique @map("parking_sub_id") @db.Uuid
   byName      String?  @map("by_name")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   crew   Crew?            @relation(fields: [crewId], references: [id], onDelete: Cascade)
   runner Runner?          @relation("RunnerVehicles", fields: [runnerId], references: [id], onDelete: Cascade)
+  parkingSub Subscription? @relation(fields: [parkingSubId], references: [id], onDelete: SetNull)
   /// Who lives or sleeps in it
   living Runner[]         @relation("VehicleHomes")
   photos VehiclePhoto[]
@@ -2747,7 +2755,9 @@ model Subscription {
   paidThrough String?  @map("paid_through")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  runner Runner @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  runner  Runner   @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  /// The vehicle whose parking it is, if it's that
+  vehicle Vehicle?
 
   @@index([runnerId])
   @@map("subscriptions")

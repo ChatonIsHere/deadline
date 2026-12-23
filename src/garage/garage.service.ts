@@ -19,7 +19,7 @@ import { spacesFor, type SpacesInput } from '../shared/parking';
 import { canKeepInventory, canSeeInventory } from '../shared/permissions';
 import type { ChatNoticeView, GarageView, Me, VehicleInput } from '../shared/schemas';
 import { GARAGE_TYPE } from '../shared/vehicles';
-import { crewParking, livesInHq, runnerParking, toVehicle, VEHICLE_INCLUDE, VEHICLE_ORDER } from './vehicles';
+import { crewParking, endRent, livesInHq, rentedNow, runnerParking, toVehicle, VEHICLE_INCLUDE, VEHICLE_ORDER } from './vehicles';
 
 const whose = (o: FileOwner) => (o.kind === 'crews' ? { crewId: o.id, runnerId: null } : { crewId: null, runnerId: o.id });
 const photoRows = (imageIds: string[]) => imageIds.map((imageId, position) => ({ imageId, position }));
@@ -77,8 +77,8 @@ export class GarageService {
             canKeep: garage.canKeep,
             vehicles: rows.map(toVehicle),
             home: runner?.homeVehicleId && inVehicle(runner.living) ? { vehicleId: runner.homeVehicleId, living: runner.living! } : null,
-            // Their notes are between them and their player
-            residents: residents.map((r) => ({ runner: toCard(r), vehicles: r.vehicles.map((v) => ({ ...toVehicle(v), note: '' })) })),
+            // Their notes are between them and their player. What they keep somewhere else isn't there
+            residents: residents.map((r) => ({ runner: toCard(r), vehicles: r.vehicles.filter((v) => !v.street && !rentedNow(v)).map((v) => ({ ...toVehicle(v), note: '' })) })).filter((r) => r.vehicles.length > 0),
         };
     }
 
@@ -131,7 +131,10 @@ export class GarageService {
         const vehicle = await this.prisma.vehicle.findFirst({ where: { id: vehicleId, ...whose(owner) }, include: VEHICLE_INCLUDE });
         if (vehicle?.garage) throw this.stays("If it's destroyed beyond repair, say so on the Garage.");
         if (vehicle) {
-            await this.prisma.vehicle.delete({ where: { id: vehicleId } });
+            await this.prisma.$transaction(async (tx) => {
+                await endRent(tx, vehicle);
+                await tx.vehicle.delete({ where: { id: vehicleId } });
+            });
             await this.library.refreshUsage(vehicle.photos.map((p) => p.imageId));
             await this.checkHome(user, owner);
         }
@@ -151,7 +154,7 @@ export class GarageService {
         if (!member) throw new BadRequestException(to.kind === 'crews' ? `${from.name} isn't in that crew.` : `They aren't in ${from.name}.`);
         const { runner, crew } = member;
         // An NPC has no player to keep it
-        if (!runner.ownerId) throw new BadRequestException(`${runner.handle} has no garage.`);
+        if (!runner.ownerId) throw new BadRequestException(`${runner.handle} has no player to keep it.`);
         if (to.kind === 'runners' && runner.status !== 'active') throw new BadRequestException(`${runner.handle} is ${runner.status}.`);
         if (!user.isAdmin) await this.roomFor(to);
         const vehicle = await this.prisma.vehicle.findFirst({ where: { id: vehicleId, ...whose(owner) }, include: { net: { select: { id: true, name: true } } } });
@@ -168,8 +171,9 @@ export class GarageService {
                     data: { crewId: null, vehicleId: null, kind: 'personal', ownerId: runner.ownerId, ownerName: runner.ownerId && this.members.member(runner.ownerId).name, name: vehicle.net.name || called },
                 });
             }
+            await endRent(tx, vehicle);
             // updateMany: it doesn't say whose the row was or is, so the pages of both refresh (live/changes.ts)
-            await tx.vehicle.updateMany({ where: { id: vehicleId }, data: { ...whose(to), byName: user.name } });
+            await tx.vehicle.updateMany({ where: { id: vehicleId }, data: { ...whose(to), street: false, byName: user.name } });
         });
         this.say(user, to.kind === 'crews' ? { crewId } : { playerId: runner.ownerId }, {
             icon: '🚗',
@@ -177,7 +181,7 @@ export class GarageService {
             lines: [`**${called}**`],
             fields: [],
             tone: 'cyan',
-            link: { label: 'Open the garage', path: `/${to.kind}/${to.kind === 'crews' ? crew.slug : runner.slug}/garage` },
+            link: { label: to.kind === 'crews' ? 'Open the garage' : 'Open vehicles', path: `/${to.kind}/${to.kind === 'crews' ? crew.slug : runner.slug}/garage` },
         });
         await this.checkHome(user, owner);
         return this.show(user, owner);
@@ -230,7 +234,7 @@ export class GarageService {
         }
         const runner = await this.prisma.runner.findUnique({ where: { id: owner.id }, select: { handle: true, slug: true, ownerId: true } });
         if (!runner) throw new NotFoundException('No such runner.');
-        if (!user.isAdmin && runner.ownerId !== user.id) throw new ForbiddenException(`Only ${runner.handle}'s player can see their garage.`);
+        if (!user.isAdmin && runner.ownerId !== user.id) throw new ForbiddenException(`Only ${runner.handle}'s player can see their vehicles.`);
         return { owner, name: runner.handle, slug: runner.slug, playerId: runner.ownerId, canKeep: true };
     }
 }

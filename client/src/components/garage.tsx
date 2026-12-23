@@ -3,7 +3,8 @@ import { MAX_SPACES, SPACE_KINDS, shownSpaces, spaceCount, type SpaceKind, type 
 import { type GarageView, vehicleInput, type VehicleView } from '@shared/schemas';
 import { VEHICLE_CATEGORIES, vehicleStats } from '@shared/vehicle-models';
 import { FAMILY_HEAD_RANK, FAMILY_REPAIR_COST, FAMILY_REPAIR_DAYS, FAMILY_UPGRADE_COST, type FamilyView } from '@shared/motorpool';
-import { VEHICLE_HOME } from '@shared/downtime';
+import { nextPeriod, periodAt, periodStart, VEHICLE_HOME } from '@shared/downtime';
+import { MAX_RENTED_DAYS, type RentedKind, rentedSpace, rentNow, rentSpaceInput, spacesToRent } from '@shared/rented-parking';
 import { GARAGE_TYPE, MAX_VEHICLE_PHOTOS, narrativeSpeed, VEHICLE_TYPE_NAMES, VEHICLE_TYPES, vehicleHome, type VehicleType } from '@shared/vehicles';
 import { useQuery } from '@tanstack/react-query';
 import { Pencil, Plus, X } from 'lucide-react';
@@ -75,6 +76,10 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
     const { parking, used, spaces, out, own, hq, canKeep, vehicles, residents } = garage;
     const crew = owner.kind === 'crews';
     const left = new Set(out);
+    // Not with the Family, and not the one they live in: that's wherever they are
+    const parked = vehicles.filter((v) => garage.home?.vehicleId !== v.id && (!v.family || v.family.state === 'out'));
+    const onStreet = new Set(crew ? [] : parked.filter((v) => !v.rented && (v.street || left.has(v.id))).map((v) => v.id));
+    const rented = parked.filter((v) => v.rented).length;
     const full = parking !== null && out.length > 0;
     // Only worth a list when they aren't all for anything, or bikes are sharing
     const shown = shownSpaces(spaces);
@@ -87,7 +92,7 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
                 help={
                     crew
                         ? "vehicles the crew keeps, and those of runners living in the HQ, who share its parking. the Garage comes with a Compact Groundcar, which goes with the Garage: say which model it is under Edit. give one to a runner and it's theirs, with what's on its drives and in it."
-                        : `vehicles of their own. ${hq ? "they live in the crew's HQ, so they park in its spaces and the crew sees what's there (not the notes)." : 'where they live says how many fit.'} give one to a crew they're in and it's the crew's, with what's on its drives and in it.`
+                        : `vehicles of their own. ${hq ? "they live in the crew's HQ, so they park in its spaces and the crew sees what's there (not the notes)." : 'where they live says how many fit.'} one there's no room for, or that they'd sooner leave out, is on the street: free where security is low, at their own risk, about 5eb an hour kerbside where it's Security Code 6 or more, and 500eb to get back if it's towed. they can rent a space for one too (Night City 2045 p.18). give one to a crew they're in and it's the crew's, with what's on its drives and in it.`
                 }
                 actions={
                     <span className="flex flex-wrap items-center justify-end gap-2">
@@ -115,8 +120,10 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
                     'Vehicles'
                 )}
             </CardTitle>
-            <p className={cn('text-sm', full ? 'text-destructive' : 'text-muted-foreground')}>
-                {parking === null ? `${used} parked.` : `${used} vehicle${used === 1 ? '' : 's'}, ${total} space${total === 1 ? '' : 's'}${full ? (used > total ? ': too many.' : '. not all of them fit.') : '.'}`}
+            <p className={cn('text-sm', full && crew ? 'text-destructive' : 'text-muted-foreground')}>
+                {!crew ? (
+                    <>{[parking === 0 ? 'no parking at home' : parking !== null && `${total} space${total === 1 ? '' : 's'} ${hq ? 'at the HQ' : 'at home'}`, onStreet.size > 0 && `${onStreet.size} on the street`, rented > 0 && `${rented} in rented parking`].filter(Boolean).join(', ') || `${vehicles.length} vehicle${vehicles.length === 1 ? '' : 's'}`}.</>
+                ) : parking === null ? `${used} parked.` : `${used} vehicle${used === 1 ? '' : 's'}, ${total} space${total === 1 ? '' : 's'}${full ? (used > total ? ': too many.' : '. not all of them fit.') : '.'}`}
             </p>
             {sorted && (
                 <ul className="flex flex-wrap gap-2" aria-label="Parking spaces">
@@ -141,7 +148,7 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
                 </DialogContent>
             </Dialog>
             {canKeep && editing === 'new' && <VehicleForm owner={owner} nomad={nomad} onDone={() => setEditing(null)} />}
-            {!vehicles.length && editing !== 'new' && <Say>{parking === 0 && !used ? "nothing parked, and there's nowhere to park it." : 'no vehicles.'}</Say>}
+            {!vehicles.length && editing !== 'new' && <Say>no vehicles.</Say>}
             <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {vehicles.map((v) =>
                     editing === v.id ? (
@@ -149,8 +156,8 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
                             <VehicleForm owner={owner} vehicle={v} garage={garage} nomad={nomad} onDone={() => setEditing(null)} />
                         </li>
                     ) : (
-                        <Vehicle key={v.id} vehicle={v} crew={crew} out={left.has(v.id)} home={garage.home?.vehicleId === v.id ? garage.home.living : null}>
-                            {canKeep && <VehicleActions owner={owner} vehicle={v} garage={garage} takers={takers} onEdit={() => setEditing(v.id)} />}
+                        <Vehicle key={v.id} vehicle={v} crew={crew} out={crew && left.has(v.id)} street={onStreet.has(v.id)} home={garage.home?.vehicleId === v.id ? garage.home.living : null}>
+                            {canKeep && <VehicleActions owner={owner} vehicle={v} garage={garage} street={onStreet.has(v.id)} takers={takers} onEdit={() => setEditing(v.id)} />}
                         </Vehicle>
                     ),
                 )}
@@ -163,7 +170,7 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
                     </h3>
                     <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                         {vehicles.map((v) => (
-                            <Vehicle key={v.id} vehicle={v} crew={false} out={left.has(v.id)} />
+                            <Vehicle key={v.id} vehicle={v} crew={false} street={left.has(v.id)} />
                         ))}
                     </ul>
                 </section>
@@ -172,8 +179,8 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
     );
 }
 
-/** One vehicle: its pictures, names, stats, upgrades and note. `out`: there's no space for it. `home`: how its runner lives in it, if they do. `children`: what can be done with it, beside its name. */
-function Vehicle({ vehicle: v, crew, out, home, children }: { vehicle: VehicleView; crew: boolean; out: boolean; home?: string | null; children?: ReactNode }) {
+/** One vehicle: its pictures, names, stats, upgrades and note. `out`: there's no space for it. `street`: a runner's, on the street. `home`: how its runner lives in it, if they do. `children`: what can be done with it, beside its name. */
+function Vehicle({ vehicle: v, crew, out, street, home, children }: { vehicle: VehicleView; crew: boolean; out?: boolean; street?: boolean; home?: string | null; children?: ReactNode }) {
     return (
         <li className="live-in space-y-1.5">
             {v.photos.length > 0 && <ArtGallery artIds={v.photos} name={v.nickname || v.name} bare wide />}
@@ -182,17 +189,30 @@ function Vehicle({ vehicle: v, crew, out, home, children }: { vehicle: VehicleVi
                     <p className="flex flex-wrap items-center gap-2">
                         <span className="min-w-0 font-display break-words text-primary">{v.nickname || v.name}</span>
                         {home && <Badge>{home === VEHICLE_HOME ? 'Home' : 'Sleeping in it'}</Badge>}
+                        {street && <Badge variant="muted">On the street</Badge>}
                     </p>
                     <p className="text-xs text-muted-foreground">{[v.nickname && v.name, v.category !== v.name && v.category, v.garage ? "the Garage's" : crew && `added by ${v.by ?? 'someone'}`].filter(Boolean).join(' · ')}</p>
                 </div>
                 {children}
             </div>
             {v.family && <FamilyLine family={v.family} />}
+            {v.rented && <RentedLine rented={v.rented} />}
             {out && <p className="text-sm text-destructive">no space left that fits it.</p>}
             <VehicleStatsLine vehicle={v} />
             {v.upgrades.length > 0 && <p className="text-sm">{v.upgrades.map((u) => (v.motoUpgrades.includes(u) ? `${u} (Moto)` : u)).join(' · ')}</p>}
             {v.note && <MentionText text={v.note} className="text-muted-foreground" />}
         </li>
+    );
+}
+
+/** "in a rented lot or garage until 3/1/2027, 14:05", or what it costs a month */
+function RentedLine({ rented: { kind, until, monthly } }: { rented: NonNullable<VehicleView['rented']> }) {
+    const tz = useTimeZone();
+    return (
+        <p className="text-sm text-muted-foreground">
+            {rentedSpace(kind).where}
+            {until !== null ? ` until ${formatDay(until, tz)}, ${clock(until, tz)}.` : `, ${(monthly ?? 0).toLocaleString('en-GB')}eb a month.`}
+        </p>
     );
 }
 
@@ -255,8 +275,8 @@ function SpacesForm({ owner, own, onDone }: { owner: FileOwner; own: GarageView[
 }
 
 /** Edit, and what's done now and then: giving it away and removing it. The Garage's own only has Edit. */
-function VehicleActions({ owner, vehicle: v, garage, takers, onEdit }: { owner: FileOwner; vehicle: VehicleView; garage: GarageView; takers: GarageTaker[]; onEdit: () => void }) {
-    const [doing, setDoing] = useState<'give' | 'remove' | 'repair' | 'out' | 'home' | null>(null);
+function VehicleActions({ owner, vehicle: v, garage, street, takers, onEdit }: { owner: FileOwner; vehicle: VehicleView; garage: GarageView; street: boolean; takers: GarageTaker[]; onEdit: () => void }) {
+    const [doing, setDoing] = useState<'give' | 'remove' | 'repair' | 'out' | 'home' | 'rent' | 'stop' | null>(null);
     const name = v.nickname || v.name;
     const remove = useAction(() => api(`${garageUrl(owner)}/${v.id}`, 'DELETE'), 'vehicle gone.');
     const crew = owner.kind === 'crews';
@@ -264,6 +284,12 @@ function VehicleActions({ owner, vehicle: v, garage, takers, onEdit }: { owner: 
     const takeOut = useAction(() => api(`${pool}/out`, 'POST'), 'called the Family for it.');
     const sendBack = useAction(() => api(`${pool}/home`, 'POST'), 'sent back to the Family.');
     const state = v.family?.state;
+    const parking = `/api/runners/${owner.id}/vehicles/${v.id}/parking`;
+    const keep = useAction((street: boolean) => api(parking, 'PUT', { street }), 'parking changed.');
+    const stop = useAction(() => api(parking, 'DELETE'), 'stopped renting it.');
+    // Where it's kept is theirs to say while it's with them, and they aren't living in it
+    const parks = !crew && (!state || state === 'out') && garage.home?.vehicleId !== v.id;
+    const byDay = !!v.rented && v.rented.monthly === null;
     // It's not with them any more; and taking a Family Vehicle out sends the others back
     const gone = homeWarning(garage, (x) => (x.id === v.id ? null : x));
     const swapped = homeWarning(garage, (x) => (x.id === v.id ? { ...x, family: { ...x.family!, state: 'out' } } : x.family ? null : x));
@@ -277,6 +303,11 @@ function VehicleActions({ owner, vehicle: v, garage, takers, onEdit }: { owner: 
                     size="icon"
                     label={`More for ${name}`}
                     items={[
+                        parks && !v.rented && { key: 'rent', label: 'Rent parking', hint: street ? 'off the street' : 'a space of its own', onSelect: () => setDoing('rent') },
+                        parks && byDay && rentedSpace(v.rented!.kind).day !== null && { key: 'rent', label: 'Rent it for longer', onSelect: () => setDoing('rent') },
+                        !crew && v.rented && { key: 'stop', label: 'Stop renting parking', onSelect: () => setDoing('stop') },
+                        parks && !v.rented && !street && { key: 'street', label: 'Park it on the street', hint: 'leaves its space free', onSelect: () => keep.mutate(true) },
+                        parks && !v.rented && v.street && garage.parking !== 0 && { key: 'in', label: garage.hq ? 'Park it at the HQ' : 'Park it at home', hint: 'if there is room', onSelect: () => keep.mutate(false) },
                         state === 'home' && { key: 'out', label: 'Take it out', hint: 'below rank 10, the one out goes back', onSelect: () => (swapped ? setDoing('out') : takeOut.mutate()) },
                         (state === 'out' || state === 'coming') && { key: 'home', label: 'Send it back to the Family', onSelect: () => (gone ? setDoing('home') : sendBack.mutate()) },
                         state && state !== 'repair' && { key: 'repair', label: 'Destroyed: the Family repairs it', hint: `a week, ${FAMILY_REPAIR_COST}eb`, onSelect: () => setDoing('repair') },
@@ -296,6 +327,18 @@ function VehicleActions({ owner, vehicle: v, garage, takers, onEdit }: { owner: 
                     <RepairForm runnerId={owner.id} vehicle={v} warning={gone} onDone={() => setDoing(null)} />
                 </DialogContent>
             </Dialog>
+            <Dialog open={doing === 'rent'} onOpenChange={(o) => !o && setDoing(null)}>
+                <DialogContent aria-describedby={undefined}>
+                    <RentForm runnerId={owner.id} vehicle={v} onDone={() => setDoing(null)} />
+                </DialogContent>
+            </Dialog>
+            <ConfirmDialog
+                open={doing === 'stop'}
+                onOpenChange={(o) => !o && setDoing(null)}
+                title={`Stop renting parking for ${name}?`}
+                description={byDay ? 'It leaves the space now. Nothing comes back for the days left.' : "It isn't billed again, and keeps the space until the month that's paid for is out."}
+                onConfirm={() => stop.mutate()}
+            />
             <ConfirmDialog
                 open={doing === 'remove'}
                 onOpenChange={(o) => !o && setDoing(null)}
@@ -566,6 +609,86 @@ function FamilyLine({ family }: { family: FamilyView }) {
 }
 
 /** Destroyed: the Family fully repairs it in a week, for 500eb from an account or paid already */
+/** A space of its own for a vehicle, at the book's prices: by the day, paid now, or every month on their bill. Days more, when it has one by the day. */
+function RentForm({ runnerId, vehicle, onDone }: { runnerId: string; vehicle: VehicleView; onDone: () => void }) {
+    const longer = vehicle.rented;
+    const kinds = longer ? [longer.kind] : spacesToRent(vehicle.type);
+    const [kind, setKind] = useState<RentedKind>(kinds[0]);
+    const space = rentedSpace(kind);
+    const [by, setBy] = useState<'day' | 'month'>(space.day === null ? 'month' : 'day');
+    const [days, setDays] = useState('1');
+    const [accountId, setAccountId] = useState('');
+    const [error, setError] = useState('');
+    const { data: choices } = useBankChoices();
+    const accounts = (choices ?? []).filter((a) => a.runnerId === runnerId);
+    const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
+    const monthly = by === 'month' || space.day === null;
+    const tz = useTimeZone();
+    const [now] = useState(Date.now);
+    const cost = rentNow(kind, monthly ? null : Number(days) || 0, now, periodStart(nextPeriod(periodAt(now, tz)), tz));
+    const rent = useAction((body: unknown) => api(`/api/runners/${runnerId}/vehicles/${vehicle.id}/parking`, 'POST', body), 'parking rented.', onDone);
+    return (
+        <form
+            className="space-y-4"
+            onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+                const result = rentSpaceInput.safeParse({ kind, days: monthly ? null : Number(days), accountId: accountId || null });
+                if (!result.success) return setError(firstIssue(result.error));
+                setError('');
+                rent.mutate(result.data);
+            }}
+        >
+            <DialogTitle
+                help={`${space.source}. days are paid for now, and nothing comes back for ones not used. by the month, they pay for the days left of this one now, and each month after goes on their bill with their subscriptions until they stop. the book gives lots, garages and pads by the hour and the day: a month is 30 days.`}
+            >
+                {longer ? 'More days for' : 'Rent parking for'} {vehicle.nickname || vehicle.name}
+            </DialogTitle>
+            {!longer && (
+                <div>
+                    <Label htmlFor="rent-kind">Where</Label>
+                    <Select id="rent-kind" value={kind} onChange={(k) => setKind(k as RentedKind)} options={kinds.map((k) => ({ value: k, label: rentedSpace(k).label, hint: rentedSpace(k).day === null ? `${eb(rentedSpace(k).month)} a month` : `${eb(rentedSpace(k).day!)} a day` }))} />
+                </div>
+            )}
+            <div className="grid gap-2 sm:grid-cols-2">
+                {!longer && space.day !== null && (
+                    <div>
+                        <Label htmlFor="rent-by">How long</Label>
+                        <Select
+                            id="rent-by"
+                            value={by}
+                            onChange={(b) => setBy(b as 'day' | 'month')}
+                            options={[
+                                { value: 'day', label: 'Some days' },
+                                { value: 'month', label: 'Every month', hint: eb(space.month) },
+                            ]}
+                        />
+                    </div>
+                )}
+                {!monthly && (
+                    <div>
+                        <Label htmlFor="rent-days">Days</Label>
+                        <Input id="rent-days" type="number" inputMode="numeric" min={1} max={MAX_RENTED_DAYS} value={days} onChange={(e) => setDays(e.target.value)} />
+                    </div>
+                )}
+            </div>
+            <div>
+                <Label htmlFor="rent-from">Paid from</Label>
+                <Select id="rent-from" value={accountId} onChange={setAccountId} options={[{ value: '', label: 'Paid off the board' }, ...accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))]} />
+            </div>
+            <p className="text-sm">{`${eb(cost)} now${monthly ? `, then ${eb(space.month)} a month` : ''}.`}</p>
+            <FieldError>{error}</FieldError>
+            <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={onDone}>
+                    Cancel
+                </Button>
+                <Button type="submit" disabled={rent.isPending}>
+                    Rent it
+                </Button>
+            </div>
+        </form>
+    );
+}
+
 function RepairForm({ runnerId, vehicle, warning, onDone }: { runnerId: string; vehicle: VehicleView; warning: string | null; onDone: () => void }) {
     const [accountId, setAccountId] = useState('');
     const [error, setError] = useState('');

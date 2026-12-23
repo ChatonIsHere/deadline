@@ -15,6 +15,7 @@ import { MAX_ART } from './images';
 import { type ChatFile, chatFileInput, MAX_CHAT_FILES } from './files';
 import type { NeuroportView } from './neuroport';
 import type { Filled, Spaces } from './parking';
+import type { RentedView } from './rented-parking';
 import { MAX_VEHICLE_PHOTOS, VEHICLE_TYPES, type VehicleType } from './vehicles';
 import { isTimeZone, WEEK_HOURS } from './time';
 import { HANDLE, HANDLE_RULES, RESERVED_SLUGS } from './slug';
@@ -778,7 +779,7 @@ export interface RunnerView extends RunnerSummary {
     downtime: DowntimeView | null;
     /** Their Humanity. Only for their player and admins, like downtime. */
     humanity: HumanityView | null;
-    /** Where they park, for their Garage tab: spaces (null when nobody's said) and how many vehicles they have. Only for their player and admins, like downtime. */
+    /** Where they park, for their Vehicles tab: spaces (null when nobody's said) and how many vehicles they have. Only for their player and admins, like downtime. */
     garage: { parking: number | null; vehicles: number } | null;
     /** Their Neuroport's NET Architecture. Only for their player and admins, like downtime. */
     neuroport: NeuroportView | null;
@@ -1257,6 +1258,10 @@ export interface VehicleView {
     garage: boolean;
     /** A Nomad's Family Vehicle, and where it is */
     family: FamilyView | null;
+    /** A runner's, kept on the street */
+    street: boolean;
+    /** A runner's, in a space they rent for it */
+    rented: RentedView | null;
     by: string | null;
     at: number;
 }

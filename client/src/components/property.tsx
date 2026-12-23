@@ -327,7 +327,7 @@ function Moving({ holder, view, to, bring, setBring, keepOld, setKeepOld }: { ho
             )}
             {homeless.length > 0 && (
                 <Alert>
-                    No parking space there for {homeless.map((v) => v.name).join(', ')}. They're kept, without a space.
+                    No parking space there for {homeless.map((v) => v.name).join(', ')}. {holder.kind === 'crews' ? "They're kept, without a space." : "They'll be on the street."}
                 </Alert>
             )}
             {old && !(old.owned) && (

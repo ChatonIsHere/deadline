@@ -29,7 +29,7 @@ const RUNNER_TABS = [
     { tab: 'bedroom', label: 'Home', words: 'bedroom furnish furniture furnishings room home decor' },
     { tab: 'bank', label: 'Banking', words: 'bank accounts money eb eddies loans' },
     { tab: 'inventory', label: 'Inventory', words: 'stash gear items rooms containers' },
-    { tab: 'garage', label: 'Garage', words: 'vehicles cars bikes parking' },
+    { tab: 'garage', label: 'Vehicles', words: 'garage cars bikes parking' },
     { tab: 'files', label: 'Files', words: 'holophone agent shards storage inbox folders memos credentials' },
     { tab: 'inventions', label: 'Inventions', words: 'invent invention upgrade proposal schematic blueprint drugs' },
     { tab: 'neuroport', label: 'Neuroport', words: 'net architecture self-ice passwall firewall port' },

@@ -10,6 +10,9 @@ import type { FileOwner } from '../shared/files';
 import { blankDesign } from '../shared/net';
 import type { CrewView, Me, VehicleInput, VehicleView } from '../shared/schemas';
 import { GarageService } from './garage.service';
+import { BankService } from '../bank/bank.service';
+import { rentNow } from '../shared/rented-parking';
+import { ParkingService } from './parking.service';
 import { runnerParking } from './vehicles';
 
 const person = (id: string): Me => ({ id, name: id, avatar: null, isOwner: false, isAdmin: false, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false });
@@ -47,6 +50,100 @@ describe('GarageService', () => {
         garage = new GarageService(prisma, crews, library, files, { member: (id: string) => ({ id, name: `${id}'s name`, avatar: null }) } as unknown as MembersService, chats);
     });
     after(() => prisma.$disconnect());
+
+    describe('parking', () => {
+        const DAY = 86_400_000;
+        let parking: ParkingService;
+        let bank: BankService;
+        beforeEach(() => {
+            bank = new BankService(prisma, { toUsers: () => {} } as never, {} as never);
+            parking = new ParkingService(prisma, bank, { system: async (id: string, _: string, __: unknown, n: { title: string }) => void told.push(`${id}: ${n.title}`) } as unknown as ChatsService);
+        });
+        const see = async () => {
+            const g = await garage.show(member, vex);
+            return { out: g.out.length, taken: g.spaces.map((s) => s.taken), vehicles: g.vehicles.map((v) => [v.street, v.rented?.kind ?? null, v.rented?.monthly ?? null]) };
+        };
+        const add = async (name = 'Compact Groundcar', type: VehicleInput['type'] = 'land') => (await garage.add(member, vex, { ...blank, name, type })).vehicles.at(-1)!.id;
+
+        it('keeps a vehicle on the street, which leaves its space to another', async () => {
+            const a = await add();
+            await add();
+            assert.deepEqual(await see(), { out: 1, taken: [1], vehicles: [[false, null, null], [false, null, null]] });
+            await assert.rejects(parking.street(outsider, vex.id, a, true));
+            await parking.street(member, vex.id, a, true);
+            assert.deepEqual(await see(), { out: 0, taken: [1], vehicles: [[true, null, null], [false, null, null]] });
+            // A runner with nowhere to park can have one all the same
+            await prisma.runner.update({ where: { id: vex.id }, data: { living: 'coffin' } });
+            assert.equal((await see()).out, 1);
+            const { mine } = await runnerParking(prisma, await prisma.runner.findUniqueOrThrow({ where: { id: vex.id } }));
+            assert.equal(mine, 2);
+        });
+
+        it('rents a space by the day, from their bank or off the board', async () => {
+            const a = await add();
+            const now = Date.now();
+            const account = await prisma.bankAccount.create({ data: { name: 'Main', holders: { create: { runnerId: vex.id, primary: true } } } });
+            await prisma.bankEntry.create({ data: { accountId: account.id, amount: 250, kind: 'income' } });
+            await assert.rejects(parking.rent(member, vex.id, a, { kind: 'pad', days: 1 }), /can't go there/);
+            await assert.rejects(parking.rent(outsider, vex.id, a, { kind: 'lot', days: 1 }));
+            await parking.rent(member, vex.id, a, { kind: 'lot', days: 3, accountId: account.id }, now);
+            const until = async () => (await prisma.vehicle.findUniqueOrThrow({ where: { id: a } })).rentedUntil?.getTime();
+            assert.equal(await until(), now + 3 * DAY);
+            assert.equal(await bank.balance(account.id), 100);
+            assert.deepEqual(await see(), { out: 0, taken: [0], vehicles: [[false, 'lot', null]] });
+            // Not with what isn't there
+            await assert.rejects(parking.rent(member, vex.id, a, { kind: 'lot', days: 3, accountId: account.id }, now));
+            assert.equal(await until(), now + 3 * DAY);
+            await parking.rent(member, vex.id, a, { kind: 'lot', days: 2 }, now);
+            assert.equal(await until(), now + 5 * DAY);
+            await assert.rejects(parking.rent(member, vex.id, a, { kind: 'secure', days: 1 }, now), /already/);
+            await assert.rejects(parking.rent(member, vex.id, a, { kind: 'lot', days: null }, now), /already/);
+            assert.equal(await parking.runOut(now), 0);
+            assert.equal(await parking.runOut(now + 6 * DAY), 1);
+            assert.equal(await parking.runOut(now + 6 * DAY), 0);
+            assert.deepEqual(told, ["b: Compact Groundcar's rented parking has run out"]);
+            assert.deepEqual((await see()).taken, [1]);
+        });
+
+        it('rents one by the month on their bill, until it stops', async () => {
+            const a = await add();
+            const subs = () => prisma.subscription.findMany({ where: { runnerId: vex.id }, select: { name: true, cost: true, period: true } });
+            await parking.rent(member, vex.id, a, { kind: 'lot', days: null });
+            assert.deepEqual(await subs(), [{ name: 'Parking: Compact Groundcar', cost: 1500, period: 'month' }]);
+            assert.deepEqual((await see()).vehicles, [[false, 'lot', 1500]]);
+            // It doesn't run out while it's billed
+            assert.equal(await parking.runOut(Date.now() + 90 * DAY), 0);
+            await parking.stop(member, vex.id, a);
+            assert.deepEqual(await subs(), []);
+            assert.deepEqual((await see()).vehicles, [[false, 'lot', null]]);
+            await parking.stop(member, vex.id, a);
+            assert.deepEqual((await see()).vehicles, [[false, null, null]]);
+            // The bill goes with the vehicle, given away or gone
+            await parking.rent(member, vex.id, a, { kind: 'secure', days: null });
+            await garage.give(member, vex, a, crew);
+            assert.deepEqual(await subs(), []);
+            const boat = await add('Yacht', 'sea');
+            await assert.rejects(parking.rent(member, vex.id, boat, { kind: 'berth', days: 2 }), /by the month/);
+            await parking.rent(member, vex.id, boat, { kind: 'berth', days: null });
+            assert.equal((await subs())[0].cost, 1000);
+            await garage.remove(member, vex, boat);
+            assert.deepEqual(await subs(), []);
+        });
+
+        it('prices what is paid now', () => {
+            const at = Date.UTC(2077, 11, 23);
+            assert.deepEqual([rentNow('lot', 4, at, 0), rentNow('secure', 4, at, 0), rentNow('lot', null, at, at + 8.5 * DAY), rentNow('berth', null, at, at + 3 * DAY), rentNow('lot', null, at, at + 31 * DAY)], [200, 400, 450, 100, 1500]);
+        });
+
+        it("a crew doesn't see what a resident keeps somewhere else", async () => {
+            await prisma.crewHome.create({ data: { crewId: crew.id, living: 'low-1', paid: 0 } }).then((h) => prisma.runner.update({ where: { id: vex.id }, data: { living: 'crew', crewHomeId: h.id } }));
+            const a = await add();
+            assert.equal((await garage.show(founder, crew)).residents.length, 1);
+            await parking.street(member, vex.id, a, true);
+            const g = await garage.show(founder, crew);
+            assert.deepEqual([g.residents.length, g.used], [0, 0]);
+        });
+    });
 
     it("keeps which of a Family Vehicle's upgrades came through Moto", async () => {
         const upgrades = ['Heavy Chassis', 'Housing Capacity'];

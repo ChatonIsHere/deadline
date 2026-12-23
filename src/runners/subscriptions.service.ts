@@ -6,7 +6,7 @@ import { BankService } from '../bank/bank.service';
 import { ChatsService } from '../chats/chats.service';
 import { rankMap } from '../prisma/json';
 import { PrismaService } from '../prisma/prisma.service';
-import { periodAt, periodName } from '../shared/downtime';
+import { periodAt, periodName, periodStart } from '../shared/downtime';
 import type { Me } from '../shared/schemas';
 import { addMonths, daysUnpaid, freeBecause, GRACE_DAYS, MAX_SUBSCRIPTIONS, monthlySubscriptions, type SubscriptionInput, type SubscriptionPeriod, type SubscriptionsView, type SubscriptionView } from '../shared/subscriptions';
 
@@ -74,7 +74,13 @@ export class SubscriptionsService {
 
     async remove(user: Me, runnerId: string, id: string): Promise<SubscriptionsView> {
         const runner = await this.managed(user, runnerId);
-        await this.prisma.subscription.delete({ where: { id: (await this.own(runnerId, id)).id } });
+        const row = await this.own(runnerId, id);
+        const zone = (await zonesOf(this.prisma, [runner.ownerId!])).get(runner.ownerId!)!;
+        await this.prisma.$transaction(async (tx) => {
+            // A vehicle's parking lasts out the month it's paid for
+            await tx.vehicle.updateMany({ where: { parkingSubId: row.id }, data: { rentedUntil: new Date(periodStart(addMonths(periodAt(Date.now(), zone), 1), zone)) } });
+            await tx.subscription.delete({ where: { id: row.id } });
+        });
         this.bank.tell([runner.ownerId]);
         return this.view(user, runnerId);
     }

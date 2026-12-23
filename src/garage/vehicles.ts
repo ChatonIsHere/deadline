@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { familyNow } from '../shared/motorpool';
 import type { Db } from '../prisma/prisma.service';
+import { isRentedKind, type RentedView } from '../shared/rented-parking';
 import { stringList } from '../prisma/json';
 import { CREW_LIVING, CUSTOM_LIVING, type CustomLiving, inVehicle, LIVING, ROOM_LIVING, SHARED_LIVING } from '../shared/downtime';
 import { baseParking, hqOwnSpaces, hqSpaces } from '../shared/hq';
@@ -12,14 +13,28 @@ import { VEHICLE_TYPES, type VehicleType } from '../shared/vehicles';
 // Reading vehicles and parking, on their own so the HQ's and the runners' services can use them
 // without depending on the garage's.
 
-export const VEHICLE_INCLUDE = { photos: { orderBy: { position: 'asc' } } } as const satisfies Prisma.VehicleInclude;
+export const VEHICLE_INCLUDE = { photos: { orderBy: { position: 'asc' } }, parkingSub: { select: { cost: true } } } as const satisfies Prisma.VehicleInclude;
 /** The Garage's own first, then as they came */
 export const VEHICLE_ORDER = [{ garage: 'desc' }, { createdAt: 'asc' }] as const satisfies Prisma.VehicleOrderByWithRelationInput[];
 type VehicleRow = Prisma.VehicleGetPayload<{ include: typeof VEHICLE_INCLUDE }>;
 
-const typeOf = (type: string): VehicleType => ((VEHICLE_TYPES as readonly string[]).includes(type) ? (type as VehicleType) : 'land');
+export const typeOf = (type: string): VehicleType => ((VEHICLE_TYPES as readonly string[]).includes(type) ? (type as VehicleType) : 'land');
 /** Its type, or the book model's when nobody's said */
 const categoryOf = (v: { name: string; category: string }) => v.category || vehicleStats(v.name)?.category || '';
+
+type RentedRow = { rentedKind: string | null; rentedUntil: Date | null; parkingSubId: string | null };
+/** Whether it's in a rented space: one by the month, or one that hasn't run out */
+export const rentedNow = (v: RentedRow, now = Date.now()) => isRentedKind(v.rentedKind) && (!!v.parkingSubId || (v.rentedUntil?.getTime() ?? 0) > now);
+/** Ends what's rented for it, and the bill for it. `until`: it's still paid for until then */
+export async function endRent(db: Db, v: { id: string; parkingSubId: string | null }, until: Date | null = null) {
+    await db.vehicle.update({ where: { id: v.id }, data: { parkingSubId: null, rentedUntil: until, ...(!until && { rentedKind: null }) } });
+    if (v.parkingSubId) await db.subscription.deleteMany({ where: { id: v.parkingSubId } });
+}
+
+function toRented(v: RentedRow & { parkingSub: { cost: number } | null }): RentedView | null {
+    if (!rentedNow(v) || !isRentedKind(v.rentedKind)) return null;
+    return { kind: v.rentedKind, until: v.parkingSubId ? null : v.rentedUntil!.getTime(), monthly: v.parkingSub?.cost ?? null };
+}
 
 export const toVehicle = (v: VehicleRow): VehicleView => ({
     id: v.id,
@@ -38,6 +53,8 @@ export const toVehicle = (v: VehicleRow): VehicleView => ({
     photos: v.photos.map((p) => p.imageId),
     garage: v.garage,
     family: v.family ? familyNow(v.familyState, v.familyReady) : null,
+    street: v.street,
+    rented: toRented(v),
     by: v.byName,
     at: v.updatedAt.getTime(),
 });
@@ -52,9 +69,16 @@ export const livesInHq = (crewId: string) =>
         ],
     }) satisfies Prisma.RunnerWhereInput;
 
+/** Family Vehicles are with their Nomad only while they're out */
+const WITH_THEM = { NOT: { family: true, familyState: { not: 'out' } } } as const satisfies Prisma.VehicleWhereInput;
+/** Vehicles that take a space where their owner parks: not those kept on the street, or in a space rented for them */
+const parks = () =>
+    ({
+        ...WITH_THEM,
+        street: false,
+        AND: [{ OR: [{ rentedKind: null }, { parkingSubId: null, OR: [{ rentedUntil: null }, { rentedUntil: { lte: new Date() } }] }] }],
+    }) satisfies Prisma.VehicleWhereInput;
 /** What parking goes by */
-/** Family Vehicles take a space only while they're out with their Nomad */
-const PARKS = { NOT: { family: true, familyState: { not: 'out' } } } as const satisfies Prisma.VehicleWhereInput;
 const PARKED = { id: true, name: true, category: true, type: true, crewId: true, runnerId: true } as const satisfies Prisma.VehicleSelect;
 const toParked = (v: { id: string; name: string; category: string; type: string }): Parked => ({ id: v.id, type: typeOf(v.type), category: categoryOf(v) });
 
@@ -86,7 +110,7 @@ const HQ = { id: true, slug: true, name: true, hqLiving: true, hqRent: true, hqB
 export async function crewParking(db: Db, crewId: string): Promise<Parking> {
     const [crew, vehicles, home, members] = await Promise.all([
         db.crew.findUniqueOrThrow({ where: { id: crewId }, select: HQ }),
-        db.vehicle.findMany({ where: { OR: [{ crewId }, { runner: livesInHq(crewId) }], ...PARKS }, select: PARKED, orderBy: [...VEHICLE_ORDER] }),
+        db.vehicle.findMany({ where: { OR: [{ crewId }, { runner: livesInHq(crewId) }], ...parks() }, select: PARKED, orderBy: [...VEHICLE_ORDER] }),
         db.property.findFirst({ where: { crewId, home: true }, select: { spots: true } }),
         db.crewMember.findMany({ where: { crewId }, select: { runnerId: true } }),
     ]);
@@ -106,13 +130,13 @@ export async function runnerParking(
     db: Db,
     runner: { id: string; living: string | null; customLiving: Prisma.JsonValue; parkingSpaces: Prisma.JsonValue; crewHomeId: string | null; crewRoomId: string | null; homeVehicleId: string | null },
 ): Promise<Parking & { mine: number }> {
-    const [all, home, room] = await Promise.all([
-        db.vehicle.findMany({ where: { runnerId: runner.id, ...PARKS }, select: PARKED, orderBy: [...VEHICLE_ORDER] }),
+    const [all, mine, home, room] = await Promise.all([
+        db.vehicle.findMany({ where: { runnerId: runner.id, ...parks() }, select: PARKED, orderBy: [...VEHICLE_ORDER] }),
+        db.vehicle.count({ where: { runnerId: runner.id, ...WITH_THEM } }),
         runner.living === CREW_LIVING && runner.crewHomeId ? db.crewHome.findUnique({ where: { id: runner.crewHomeId }, select: { crewId: true } }) : null,
         runner.living === ROOM_LIVING && runner.crewRoomId ? db.crewRentShare.findUnique({ where: { id: runner.crewRoomId }, select: { account: { select: { crewId: true } } } }) : null,
     ]);
     const crewId = home?.crewId ?? room?.account.crewId;
-    const mine = all.length;
     const vehicles = inVehicle(runner.living) ? all.filter((v) => v.id !== runner.homeVehicleId) : all;
     if (crewId) {
         // The rest of what's there is the crew's business
@@ -162,14 +186,14 @@ async function hostSpaces(db: Db, hostId: string, spaces: Spaces[]): Promise<{ l
         left = cut.left;
     }
     const sharing = rooms.flatMap((r) => (r.parkingShared ? [r.tenantId!] : []));
-    const guests = sharing.length ? await db.vehicle.findMany({ where: { runnerId: { in: sharing }, ...PARKS }, select: PARKED, orderBy: [...VEHICLE_ORDER] }) : [];
+    const guests = sharing.length ? await db.vehicle.findMany({ where: { runnerId: { in: sharing }, ...parks() }, select: PARKED, orderBy: [...VEHICLE_ORDER] }) : [];
     return { left, theirs, guests: guests.map(toParked) };
 }
 
 /** The vehicles parked at a runner's home or a crew's HQ, for what would fit somewhere else: theirs first */
 export async function vehiclesOf(db: Db, owner: { kind: 'runners' | 'crews'; id: string }): Promise<(Parked & { name: string })[]> {
     const where = owner.kind === 'crews' ? { OR: [{ crewId: owner.id }, { runner: livesInHq(owner.id) }] } : { OR: [{ runnerId: owner.id }, { runner: { tenancy: { hostId: owner.id, parkingShared: true } } }] };
-    const rows = await db.vehicle.findMany({ where: { ...where, ...PARKS }, select: PARKED, orderBy: [...VEHICLE_ORDER] });
+    const rows = await db.vehicle.findMany({ where: { ...where, ...parks() }, select: PARKED, orderBy: [...VEHICLE_ORDER] });
     return rows.map((v) => ({ ...toParked(v), name: v.name }));
 }
 
@@ -179,7 +203,7 @@ async function tenantParking(db: Db, tenantId: string, vehicles: Parked[]): Prom
     if (!room) return parkingIn(null, [], null, 0, vehicles);
     const { left, theirs, guests } = await hostSpaces(db, room.hostId, ownPlace(room.host));
     if (!room.parkingShared) return parkingIn(null, theirs.get(tenantId) ?? [], null, room.parking, vehicles);
-    const hosts = await db.vehicle.findMany({ where: { runnerId: room.hostId, ...PARKS }, select: PARKED, orderBy: [...VEHICLE_ORDER] });
+    const hosts = await db.vehicle.findMany({ where: { runnerId: room.hostId, ...parks() }, select: PARKED, orderBy: [...VEHICLE_ORDER] });
     const there = parkingIn(null, left, null, spaceCount(left), [...hosts.map(toParked), ...guests]);
     return { ...there, out: there.out.filter((id) => vehicles.some((v) => v.id === id)) };
 }
