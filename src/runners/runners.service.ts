@@ -12,7 +12,7 @@ import { SettingsService } from '../settings/settings.service';
 import { MAIN_ROLE_START, orderedRoles } from '../shared/roles';
 import { canLogIn, canSeeGig } from '../shared/permissions';
 import { runnerParking } from '../garage/vehicles';
-import { CREW_LIVING, type CrewHomeChoice, CUSTOM_LIVING, hasLiving, LIVING, ROOM_LIVING } from '../shared/downtime';
+import { CREW_LIVING, type CrewHomeChoice, CUSTOM_LIVING, hasLiving, LIVING, ROOM_LIVING, VEHICLE_LIVING } from '../shared/downtime';
 import { roomPlace } from '../shared/hq';
 import { HQ_ROOMS, hqRoomGives } from '../crews/hq-perks';
 import { type NeuroportInput, savedNeuroport } from '../shared/neuroport';
@@ -20,7 +20,8 @@ import { config } from '../config';
 import { checkCount } from '../limits';
 import { DEFAULT_FIXER_CUT, FIXER_ROLE, type FixerSummary, type GigLink, type HandleCheck, type HandleToSet, type LivingInput, type Me, type Rating, type RetireInput, type RunnerCard, type Review, type RunnerInput, type RunnerSummary, type RunnerView } from '../shared/schemas';
 import { gigRef, HANDLE, HANDLE_RULES, isFreeSlugWord, isUuid, RESERVED_SLUGS, toSlug } from '../shared/slug';
-import { adoptRunner, afterMove, cityMonth, housed, tenantsOf } from '../properties/homes';
+import { adoptRunner, afterMove, cityMonth, fromTemplate, housed, livableVehicle, tenantsOf, writeRunner } from '../properties/homes';
+import { bedroomsIn } from '../shared/properties';
 import { asCustom } from './sharing';
 import { DowntimeService } from './downtime.service';
 import { SharingService } from './sharing.service';
@@ -209,7 +210,7 @@ export class RunnersService {
      * them for any player, or NPC fixers with no player.
      */
     async create(user: Me, input: RunnerInput): Promise<RunnerView> {
-        const { ownerId: requested, artIds, slug, ...fields } = input;
+        const { ownerId: requested, artIds, slug, templateId, ...fields } = input;
         const ownerId = requested === undefined ? user.id : requested;
         await this.checkOwner(user, ownerId, input);
         await this.check(input);
@@ -220,7 +221,8 @@ export class RunnersService {
         if (problem) throw (problem.includes('taken') ? new ConflictException(problem) : new BadRequestException(problem));
         const aliasKey = await this.aliasKey(input.handle);
         const alias = await this.alias(fields.fixerAlias, aliasKey);
-        const { starts, ...living } = await this.livingFields(input, ownerId);
+        const place = ownerId && templateId ? await this.firstPlace(templateId) : null;
+        const { starts, ...living } = await this.livingFields(place ? { ...input, living: null } : input, ownerId);
         // A player's runner starts at Rank 4 or more in their main role (the table's rule); NPCs don't need to
         const ranks = ranksOf(input);
         if (ownerId) {
@@ -228,7 +230,15 @@ export class RunnersService {
             else if (ranks[input.role] < MAIN_ROLE_START) throw new BadRequestException(`A new runner's main role starts at Rank ${MAIN_ROLE_START} or higher.`);
         }
         const row = await this.prisma.runner.create({ data: { ...fields, roleOrder: orderedRoles(input), roleRanks: ranks, ...alias, ...living, ownerId, slug, aliasKey, handleSetAt: new Date(), photos: { create: photoRows(artIds) } } });
-        await adoptRunner(this.prisma, row.id);
+        if (place) {
+            const month = await this.downtime.startMonth(ownerId!);
+            const housed = await this.prisma.$transaction(async (tx) => {
+                await tx.property.create({ data: { runnerId: row.id, ...place, home: true } });
+                await tx.runner.update({ where: { id: row.id }, data: { downtimeGrantedFor: month } });
+                return writeRunner(tx, row.id);
+            });
+            await this.downtime.startFirstMonth(housed);
+        } else await adoptRunner(this.prisma, row.id);
         if (starts) await this.downtime.startFirstMonth(row);
         await this.library.refreshUsage([row.imageId, ...artIds]);
         await this.linkPastGigs(row);
@@ -241,7 +251,7 @@ export class RunnersService {
         const r = await this.row(id);
         if (!this.canManage(user, r)) throw new ForbiddenException();
         // The handle (slug) never changes here
-        const { ownerId: requested, artIds, slug: _handle, ...fields } = input;
+        const { ownerId: requested, artIds, slug: _handle, templateId: _first, ...fields } = input;
         const ownerId = requested === undefined ? r.ownerId : requested;
         if (ownerId !== r.ownerId) {
             await this.checkOwner(user, ownerId, input);
@@ -296,16 +306,26 @@ export class RunnersService {
         return this.get(user, id);
     }
 
+    /** Where a new runner starts out, rented: any listed place runners can live in */
+    private async firstPlace(templateId: string) {
+        const t = await this.prisma.propertyTemplate.findFirst({ where: { id: templateId, listed: true, takers: { in: ['both', 'runners'] }, rent: { not: null } } });
+        const place = t && (t as unknown as Parameters<typeof fromTemplate>[0]);
+        if (!place || !bedroomsIn(place.rooms)) throw new BadRequestException("That place isn't there to rent now. Pick another.");
+        return fromTemplate(place);
+    }
+
     /**
      * Custom numbers only stay while living is custom. Crew accommodation has to be in an HQ of a
-     * crew they're in, with room for them. The first time a character has a living situation or
-     * lifestyle, their monthly DT starts from next month, and their first month is free in a cube
+     * crew they're in, with room for them, and a vehicle theirs and fitted for it. The first time a
+     * character has somewhere to live, their monthly DT starts from next month, and their first month is free in a cube
      * hotel or that place's rent anywhere else (startFirstMonth).
      */
     private async livingFields(input: LivingInput, ownerId: string | null, existing?: Runner) {
         const customLiving = input.living === CUSTOM_LIVING ? input.customLiving : null;
         const crewHome = input.living === CREW_LIVING ? await this.crewHome(input.crewHomeId!, existing) : input.living === ROOM_LIVING ? await this.crewRoom(existing) : null;
-        const starts = !!ownerId && !existing?.downtimeGrantedFor && hasLiving({ ...input, customLiving, crewHome });
+        if (input.living === VEHICLE_LIVING && existing?.living !== VEHICLE_LIVING && !(existing && (await livableVehicle(this.prisma, existing.id)))) throw new BadRequestException('They need a vehicle of their own with Housing Capacity to live in one.');
+        // A lifestyle alone doesn't start their months: the first place's rent is still to come
+        const starts = !!ownerId && !!input.living && !existing?.downtimeGrantedFor && hasLiving({ ...input, customLiving, crewHome });
         return {
             customLiving: customLiving ?? Prisma.DbNull,
             crewHomeId: input.living === CREW_LIVING && crewHome ? input.crewHomeId : null,

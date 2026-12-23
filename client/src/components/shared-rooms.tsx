@@ -33,7 +33,7 @@ function parkingText(r: LetRoomView) {
 const placeText = (p: LetRoomView['place']) => `${p.label}: ${p.dtMonth} DT a month, ${p.dtGig} a gig, humanity ${signed(p.humanity)}`;
 
 /**
- * At the top of a runner's Living card: bedrooms other runners offer them, and questions about
+ * At the top of a runner's Property card: bedrooms other runners offer them, and questions about
  * the one they live in (a new share of the rent, or the host having moved). Each is answered here.
  */
 export function SharingAsks({ runner, sharing }: { runner: RunnerView; sharing: SharingView }) {
@@ -78,7 +78,7 @@ export function SharingAsks({ runner, sharing }: { runner: RunnerView; sharing: 
                                     Decline
                                 </Button>
                             ) : (
-                                <ConfirmButton size="sm" label="Move out" title={`Move ${runner.handle} out of ${r.name}?`} description={`they'll have nowhere set to live until you pick somewhere. ${r.host.handle} is told.`} disabled={busy} onConfirm={() => answer(r, false)} />
+                                <ConfirmButton size="sm" label="Move out" title={`Move ${runner.handle} out of ${r.name}?`} description={`they'll have nowhere set to live until you find a place or have them live rough. ${r.host.handle} is told.`} disabled={busy} onConfirm={() => answer(r, false)} />
                             )}
                             <Button variant="accent" size="sm" disabled={busy} onClick={() => answer(r, true)}>
                                 {offer ? 'Move in' : r.ask ? 'Take it' : 'Stay'}
@@ -92,7 +92,7 @@ export function SharingAsks({ runner, sharing }: { runner: RunnerView; sharing: 
 }
 
 /**
- * The bedrooms a runner lets in their own place, under Living on their Lifestyle page: theirs is
+ * The bedrooms a runner lets in their own place, under Property on their Lifestyle page: theirs is
  * the first, the rest offered or let to other runners for a share of the rent. Only for a place
  * with more than one bedroom.
  */
@@ -208,7 +208,7 @@ function RoomForm({ runner, home, room, onDone }: { runner: RunnerView; home: No
                 submit();
             }}
         >
-            <DialogTitle help={room?.tenant ? `${room.tenant.handle} is asked to take the new share or move out. until they answer, the old one stands. a new name changes straight away.` : 'their player moves in or declines it under Living. they pay nothing until they move in.'}>
+            <DialogTitle help={room?.tenant ? `${room.tenant.handle} is asked to take the new share or move out. until they answer, the old one stands. a new name changes straight away.` : 'their player moves in or declines it on their Property card. they pay nothing until they move in.'}>
                 {room ? `Change ${room.name}` : 'Offer a room'}
             </DialogTitle>
             {!room && (

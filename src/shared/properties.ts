@@ -123,6 +123,11 @@ export interface PropertyTemplateView extends PropertyTemplateInput {
     changed: boolean;
 }
 
+/** One that can be taken, and the living table's (or a listing's) key it's kept by */
+export interface PlaceToTake extends PropertyTemplateView {
+    key: string | null;
+}
+
 export const propertyOrderInput = z.object({ ids: z.array(z.uuid()).max(500) });
 
 /** How many people can have a bedroom there */
@@ -456,12 +461,16 @@ export interface PropertiesView {
     people: RunnerCard[];
     /** What's parked there, to see what a new place has no space for */
     vehicles: { id: string; name: string; type: VehicleType; category: string }[];
+    /** A runner who has never lived anywhere: the first place's rent is due when they move in (none for a cube hotel) */
+    starting: boolean;
+    /** The vehicle of theirs they could live in, or do. Null: none with Housing Capacity */
+    vehicle: string | null;
     /** Another runner's place this one lives in, or their crew's HQ */
     livingIn: { property: PropertyView; whose: string; path: string } | null;
     /** Asked to take over as main renter of the place they live in */
     handover: { id: string; name: string; from: RunnerCard } | null;
     /** What can be taken now */
-    places: PropertyTemplateView[];
+    places: PlaceToTake[];
     installCosts: InstallCosts;
 }
 

@@ -1,4 +1,4 @@
-import { pullParking } from '../properties/homes';
+import { checkVehicleHome, pullParking } from '../properties/homes';
 import { SHARED_LIVING } from '../shared/downtime';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -116,6 +116,7 @@ export class GarageService {
             data: { ...fields, ...(!fields.family && { familyState: 'home', familyReady: null }), category: vehicle.garage ? GARAGE_TYPE : input.category, byName: user.name, photos: { deleteMany: {}, create: photoRows(photoIds) } },
         });
         await this.library.refreshUsage([...photoIds, ...had]);
+        await this.checkHome(user, owner);
         return this.show(user, owner);
     }
 
@@ -126,6 +127,7 @@ export class GarageService {
         if (vehicle) {
             await this.prisma.vehicle.delete({ where: { id: vehicleId } });
             await this.library.refreshUsage(vehicle.photos.map((p) => p.imageId));
+            await this.checkHome(user, owner);
         }
         return this.show(user, owner);
     }
@@ -171,7 +173,22 @@ export class GarageService {
             tone: 'cyan',
             link: { label: 'Open the garage', path: `/${to.kind}/${to.kind === 'crews' ? crew.slug : runner.slug}/garage` },
         });
+        await this.checkHome(user, owner);
         return this.show(user, owner);
+    }
+
+    /** Someone living in a vehicle that's gone, or isn't fitted for it now, is on the streets, and told */
+    private async checkHome(user: Me, owner: FileOwner) {
+        if (owner.kind !== 'runners' || !(await checkVehicleHome(this.prisma, owner.id))) return;
+        const r = await this.prisma.runner.findUniqueOrThrow({ where: { id: owner.id } });
+        this.say(user, { playerId: r.ownerId }, {
+            icon: '📦',
+            title: `${r.handle} is on the streets`,
+            lines: [`${r.handle} was living in their vehicle, and has none now with Housing Capacity.`],
+            fields: [],
+            tone: 'red',
+            link: { label: 'Open lifestyle', path: `/runners/${r.slug}/downtime#property` },
+        });
     }
 
     private say(user: Me, to: { crewId?: string; playerId?: string | null }, notice: ChatNoticeView) {

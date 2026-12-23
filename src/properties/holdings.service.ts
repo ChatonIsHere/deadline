@@ -45,14 +45,13 @@ import {
     type PropertyView,
     ROOM_CLASSES,
     type RoomClass,
-    roomsFrom,
     suitsImprovement,
     takePropertyInput,
     type TakePropertyInput,
 } from '../shared/properties';
 import type { ChatNoticeView, Me, RentShareMode, RunnerCard } from '../shared/schemas';
 import { atHandle } from '../shared/slug';
-import { adoptCrew, adoptRunner, afterMove, cityMonth, hqResidents, json, letGo, nameBedrooms, owesRent, ownSpaces, parkingOf, roomsOf, spotsOf, tenantsOf, writeCrew, writeRunner } from './homes';
+import { adoptCrew, adoptRunner, afterMove, cityMonth, fromTemplate, hqResidents, json, letGo, livableVehicle, nameBedrooms, owesRent, ownSpaces, parkingOf, roomsOf, spotsOf, tenantsOf, writeCrew, writeRunner } from './homes';
 import { PropertiesService } from './properties.service';
 
 /** Whose properties: a runner's or a crew's */
@@ -121,7 +120,8 @@ export class HoldingsService {
             const home = share && (await this.prisma.$transaction((tx) => adoptCrew(tx, share.account.crewId)));
             if (home) livingIn = { property: (await this.show(user, [home]))[0], whose: `${share.account.crew.name}'s HQ`, path: `/crews/${share.account.crew.slug}` };
         }
-        return { properties: await this.show(user, rows), canManage: h.canManage, movedThisMonth: h.movedFor === cityMonth(now), residents, people, vehicles, livingIn, handover, places, installCosts };
+        const vehicle = h.runner ? await livableVehicle(this.prisma, h.id) : null;
+        return { properties: await this.show(user, rows), canManage: h.canManage, starting: !!h.runner && !h.runner.downtimeGrantedFor, vehicle, movedThisMonth: h.movedFor === cityMonth(now), residents, people, vehicles, livingIn, handover, places, installCosts };
     }
 
     /** Rents or buys a place, and moves in when asked. Money for it comes out now; rent starts on the next 1st. */
@@ -142,10 +142,7 @@ export class HoldingsService {
             await this.lock(tx, h);
             if ((await tx.property.count({ where: whose(h) })) >= MAX_PROPERTIES) throw new BadRequestException(`${MAX_PROPERTIES} properties at most. Let one go first.`);
             if (buying) await this.pay(tx, user, h, body.accountId, t.price!, `Bought: ${t.name}`);
-            const { name, description, source, open, rent, price, dtMonth, dtGig, humanity, parking } = t;
-            const made = await tx.property.create({
-                data: { ...whose(h), key: t.key, name, description, source, open, rent, price, dtMonth, dtGig, humanity, rooms: json(roomsFrom(t.rooms, randomUUID)), parking: json(parking), owned: buying },
-            });
+            const made = await tx.property.create({ data: { ...whose(h), ...fromTemplate(t), owned: buying } });
             if (body.home) await this.settleIn(tx, user, h, made, body, out, now);
             else await this.write(tx, h, now);
         });
@@ -228,7 +225,7 @@ export class HoldingsService {
                 lines: [`${room.tenant!.handle} would be the main renter of ${p.name}: its rent is theirs to share out, and ${h.name} stays on in a room until they move out. ${room.tenant!.handle} pays ${eb(parts.get(room.id) ?? 0)} of its ${eb(p.rent ?? 0)} now.`, 'Say yes or no on their Lifestyle page.'],
                 fields: [],
                 tone: 'cyan',
-                link: { label: 'Open lifestyle', path: `/runners/${room.tenant!.slug}/downtime#living` },
+                link: { label: 'Open lifestyle', path: `/runners/${room.tenant!.slug}/downtime#property` },
             });
         }
         return this.view(user, h);
@@ -264,7 +261,7 @@ export class HoldingsService {
             await writeRunner(tx, to.id);
         });
         await afterMove(this.prisma, [host.id, to.id, ...(await tenantsOf(this.prisma, to.id))]);
-        this.sharing.tell(user, host, { icon: '🔑', title: `${to.handle} took the place over`, lines: [`${to.handle} is the main renter of ${p.name} now. ${host.handle} has a room there, and can move out of it whenever they like.`], fields: [], tone: 'green', link: { label: 'Open lifestyle', path: `/runners/${host.slug}/downtime#living` } });
+        this.sharing.tell(user, host, { icon: '🔑', title: `${to.handle} took the place over`, lines: [`${to.handle} is the main renter of ${p.name} now. ${host.handle} has a room there, and can move out of it whenever they like.`], fields: [], tone: 'green', link: { label: 'Open lifestyle', path: `/runners/${host.slug}/downtime#property` } });
         return this.view(user, { kind: 'runners', id: to.id });
     }
 
@@ -615,7 +612,7 @@ export class HoldingsService {
             if (why) this.sharing.tellOut(user, runner, out.rooms, why);
         } else {
             await this.bank.tellCrews([h.id]);
-            for (const r of out.residents) this.sharing.tell(user, r, { icon: '📦', title: `Moved out of ${h.name}'s HQ`, lines: [`${h.name}'s HQ moved or went, and there's no room in it for ${r.handle} now. Pick where they live under Living.`], fields: [], tone: 'red', link: { label: 'Open lifestyle', path: `/runners/${r.slug}/downtime#living` } });
+            for (const r of out.residents) this.sharing.tell(user, r, { icon: '📦', title: `Moved out of ${h.name}'s HQ`, lines: [`${h.name}'s HQ moved or went, and there's no room in it for ${r.handle} now. Find them somewhere to live on their Property card.`], fields: [], tone: 'red', link: { label: 'Open lifestyle', path: `/runners/${r.slug}/downtime#property` } });
         }
         await afterMove(this.prisma, [...(await this.everyone(h)), ...out.rooms.map((r) => r.tenant?.id), ...out.residents.map((r) => r.id)]);
     }

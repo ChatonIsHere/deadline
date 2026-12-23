@@ -1,13 +1,14 @@
-import { signed } from '@shared/downtime';
+import { FREE_START, isRough, signed } from '@shared/downtime';
 import { improvementRule } from '@shared/hq';
 import { park, SPACE_KINDS, type SpaceKind, type Spaces, spaceCount } from '@shared/parking';
 import { bedroomsIn, betterClass, CLASS_KEYS, classCost, fullPrice, MAX_PROPERTIES, needsRoom, PARKING_ACCESS, type PropertiesView, type PropertyAdminInput, propertyAdminInput, type PropertyRoomsInput, propertyRoomsInput, type PropertyRoomView, type PropertyTemplateView, type PropertyView, ROOM_CLASSES, ROOM_PURPOSES, type RoomClass, type RoomPurpose, suitsImprovement, type TemplateParking } from '@shared/properties';
-import type { CrewHqView, RunnerCard } from '@shared/schemas';
+import type { CrewHqView, RunnerCard, RunnerView } from '@shared/schemas';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import { Alert, Choice, ConfirmDialog, Eb, FieldError, Help, Loading, Say } from '@/components/common';
 import { Cost, Note, Parking, patched, PURPOSES, TakeOut, Tick, Whole, without } from '@/components/property-fields';
+import { HomeOffers, LiveRough, MoveOut, OtherHome } from '@/components/runner-home';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, headingClass, overlineClass } from '@/components/ui/card';
@@ -21,7 +22,7 @@ import { useUnsavedChanges } from '@/lib/unsaved';
 import { firstIssue } from '@/lib/utils';
 
 /** Whose places: a runner, or a crew (with its HQ, for its accounts and parking) */
-export type Holder = { kind: 'runners'; id: string; name: string } | { kind: 'crews'; id: string; name: string; hq: CrewHqView };
+export type Holder = { kind: 'runners'; id: string; name: string; runner: RunnerView } | { kind: 'crews'; id: string; name: string; hq: CrewHqView };
 
 export const useProperties = (kind: Holder['kind'], id: string | undefined, enabled = true) =>
     useQuery({ queryKey: ['properties', kind, id], queryFn: () => api<PropertiesView>(`/api/properties/of/${kind}/${id}`), retry: false, enabled: enabled && !!id });
@@ -71,14 +72,18 @@ export function PropertyCard({ holder, id }: { holder: Holder; id?: string }) {
                 }
                 actions={
                     data.canManage && (
-                        <Button size="sm" disabled={full} title={full ? `${MAX_PROPERTIES} at most.` : undefined} onClick={() => setOpen({ what: 'take' })}>
-                            Find a place
-                        </Button>
+                        <>
+                            {holder.kind === 'runners' && <LiveRough runner={holder.runner} view={data} />}
+                            <Button size="sm" disabled={full} title={full ? `${MAX_PROPERTIES} at most.` : undefined} onClick={() => setOpen({ what: 'take' })}>
+                                Find a place
+                            </Button>
+                        </>
                     )
                 }
             >
                 Property
             </CardTitle>
+            {holder.kind === 'runners' && <HomeOffers runner={holder.runner} />}
             {data.handover && <HandoverAsk ask={data.handover} name={holder.name} />}
             {data.livingIn && (
                 <Place
@@ -88,12 +93,14 @@ export function PropertyCard({ holder, id }: { holder: Holder; id?: string }) {
                             {data.livingIn.whose}
                         </Link>
                     }
+                    action={data.canManage && holder.kind === 'runners' && <MoveOut runner={holder.runner} from={data.livingIn.whose} />}
                 />
             )}
+            {holder.kind === 'runners' && <OtherHome runner={holder.runner} view={data} />}
             {data.properties.map((p) => (
                 <Place key={p.id} p={p} holder={holder} view={data} onOpen={setOpen} admin={me.isAdmin} />
             ))}
-            {!data.properties.length && !data.livingIn && <Say>{crew ? 'no HQ yet. find a place for one.' : 'no place of their own.'}</Say>}
+            {!data.properties.length && !data.livingIn && !(holder.kind === 'runners' && (isRough(holder.runner.downtime?.living ?? null) || holder.runner.downtime?.crewHomeId)) && <Say>{crew ? 'no HQ yet. find a place for one.' : 'no place of their own.'}</Say>}
             <Dialog open={!!open && open.what !== 'leave' && (open.what === 'take' || !!picked)} onOpenChange={(o) => !o && close()}>
                 <DialogContent className="max-w-2xl" aria-describedby={undefined}>
                     {open?.what === 'take' && <TakeForm holder={holder} view={data} onDone={close} />}
@@ -139,7 +146,7 @@ function HandoverAsk({ ask, name }: { ask: NonNullable<PropertiesView['handover'
 }
 
 /** One place: what it costs and gives, its rooms and who has them, and its parking */
-function Place({ p, tag, holder, view, onOpen, admin }: { p: PropertyView; tag?: ReactNode; holder?: Holder; view?: PropertiesView; onOpen?: (w: Window) => void; admin?: boolean }) {
+function Place({ p, tag, action, holder, view, onOpen, admin }: { p: PropertyView; tag?: ReactNode; action?: ReactNode; holder?: Holder; view?: PropertiesView; onOpen?: (w: Window) => void; admin?: boolean }) {
     const manage = !!holder && !!view?.canManage;
     const crew = holder?.kind === 'crews';
     const go = (what: Exclude<Window['what'], 'take' | 'class'>) => () => onOpen?.({ what, id: p.id });
@@ -162,6 +169,7 @@ function Place({ p, tag, holder, view, onOpen, admin }: { p: PropertyView; tag?:
                         {p.installed > 0 && <> · its bedrooms are worth <Eb amount={p.installed} /></>}
                     </p>
                 </div>
+                {action && <div className="ml-auto">{action}</div>}
                 {manage && (
                     <div className="ml-auto flex flex-wrap justify-end gap-2">
                         <MoreMenu
@@ -370,7 +378,7 @@ function TakeForm({ holder, view, onDone }: { holder: Holder; view: PropertiesVi
                 take.mutate();
             }}
         >
-            <DialogTitle help={`what the admins have listed. renting costs nothing now: rent starts on the next 1st. buying comes out of an account now, and has no rent. moving in is once a month.`}>Find a place</DialogTitle>
+            <DialogTitle help={`what the admins have listed. ${view.starting ? "their first place's first month of rent is due when they move in, but a cube hotel's is free." : 'renting costs nothing now: rent starts on the next 1st.'} buying comes out of an account now, and has no rent. moving in is once a month.`}>Find a place</DialogTitle>
             <div>
                 <Label htmlFor="find-place">Place</Label>
                 <Select id="find-place" value={templateId} onChange={pick} placeholder="Pick a place..." options={view.places.map((x) => ({ value: x.id, label: x.name, detail: placeLine(x) }))} />
@@ -379,7 +387,7 @@ function TakeForm({ holder, view, onDone }: { holder: Holder; view: PropertiesVi
                 <>
                     <TemplateDetails t={t} />
                     <div className="grid gap-2 sm:grid-cols-2">
-                        {t.rent !== null && <Choice active={!buying} onClick={() => setBuying(false)} title="Rent it" hint={`${eb(t.rent)} a month, from the next 1st.`} />}
+                        {t.rent !== null && <Choice active={!buying} onClick={() => setBuying(false)} title="Rent it" hint={!view.starting ? `${eb(t.rent)} a month, from the next 1st.` : t.key === FREE_START ? `first month free, then ${eb(t.rent)} a month.` : `${eb(t.rent)} a month. the first is due now.`} />}
                         {t.price !== null && <Choice active={buying} onClick={() => setBuying(true)} title="Buy it" hint={`${eb(t.price)} now, and no rent.`} />}
                     </div>
                     {buying && <AccountPick holder={holder} value={accountId} onChange={setAccount} label="Paid from" none={none} />}
@@ -398,9 +406,9 @@ function TakeForm({ holder, view, onDone }: { holder: Holder; view: PropertiesVi
     );
 }
 
-const placeLine = (t: PropertyTemplateView) => [t.rent !== null && `${eb(t.rent)} a month`, t.price !== null && `${eb(t.price)} to buy`, t.open && !bedroomsIn(t.rooms) ? 'bedrooms to be built' : plural(sleepsIn(t.rooms), 'bedroom'), `parks ${spaceCount(spacesOf(t.parking))}`].filter(Boolean).join(' · ');
+export const placeLine = (t: PropertyTemplateView) => [t.rent !== null && `${eb(t.rent)} a month`, t.price !== null && `${eb(t.price)} to buy`, t.open && !bedroomsIn(t.rooms) ? 'bedrooms to be built' : plural(sleepsIn(t.rooms), 'bedroom'), `parks ${spaceCount(spacesOf(t.parking))}`].filter(Boolean).join(' · ');
 
-function TemplateDetails({ t }: { t: PropertyTemplateView }) {
+export function TemplateDetails({ t }: { t: PropertyTemplateView }) {
     return (
         <div className="cut space-y-2 bg-muted px-4 py-3 text-sm [--cut:8px]">
             {t.description && (

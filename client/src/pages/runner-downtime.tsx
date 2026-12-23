@@ -7,7 +7,7 @@ import { HumanityCard } from '@/components/humanity';
 import { AddictionsCard } from '@/components/addictions';
 import { InjuriesCard } from '@/components/injuries';
 import { ImprovementCard } from '@/components/improvement';
-import { LivingSettings } from '@/components/living-settings';
+import { LifestyleCard } from '@/components/lifestyle-card';
 import { PropertyCard } from '@/components/property';
 import { RunnerHqCard } from '@/components/runner-hq';
 import { RunnerPage } from '@/components/runner-tabs';
@@ -48,8 +48,8 @@ export function RunnerDowntimePage() {
                 {isFixerRunner(runner) && <NightMarketCard key="night-market" runner={runner} />}
                 <AfterGigCard key="after-gig" runner={runner} />
                 {runner.crews.length > 0 && <RunnerHqCard key="hq" runnerId={runner.id} />}
-                <LivingSettings key="living" runner={runner} />
-                <PropertyCard key="property" id="property" holder={{ kind: 'runners', id: runner.id, name: runner.handle }} />
+                <LifestyleCard key="living" runner={runner} />
+                <PropertyCard key="property" id="property" holder={{ kind: 'runners', id: runner.id, name: runner.handle, runner }} />
                 {sharing?.home && <RoomsCard key="rooms" runner={runner} sharing={sharing} />}
                 <SubscriptionsCard key="subscriptions" runner={runner} />
             </BalancedColumns>

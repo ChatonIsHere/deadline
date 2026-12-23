@@ -127,6 +127,8 @@ export class DowntimeService {
      */
     async startFirstMonth(r: Runner) {
         if (!r.ownerId || !r.downtimeGrantedFor || r.living === FREE_START) return;
+        // A cube whose numbers an admin changed is still one
+        if (await this.prisma.property.count({ where: { runnerId: r.id, home: true, key: FREE_START } })) return;
         const month = r.downtimeGrantedFor;
         const choice = choiceOf(r, perksFor(await perksOf(this.prisma, [r]), r.id));
         const { rent } = totals(choice, (await this.discountsOf(this.prisma, [r])).get(r.id) ?? NO_DISCOUNT);

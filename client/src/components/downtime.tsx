@@ -82,7 +82,7 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
 
                     <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
                         <Stat value={d.balance} label={`DT left for ${periodName(d.month)}`} />
-                        {/* Only what Living doesn't already say: this month going differently */}
+                        {/* Only what Lifestyle doesn't already say: this month going differently */}
                         {d.thisMonth?.skipped && <span className="text-sm text-muted-foreground">month skipped</span>}
                         {d.thisMonth?.first && <span className="text-sm text-muted-foreground">first month: DT starts next month</span>}
                         {d.thisMonth?.found && <span className="text-sm text-muted-foreground">found resources: {lifestyleName(d.thisMonth.found)}</span>}
@@ -102,7 +102,7 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                     )}
 
                     {!d.living && !d.lifestyle ? (
-                        <Say>no living situation or lifestyle set, so no DT. set them under Living.</Say>
+                        <Say>no living situation or lifestyle set, so no DT. set them on the Property and Lifestyle cards.</Say>
                     ) : null}
 
                     {d.cut && (

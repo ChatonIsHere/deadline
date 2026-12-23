@@ -280,7 +280,7 @@ const RULES: Record<string, Rule> = {
     CrewAccount: { topics: ['crews'], pin: crewOnly },
     CrewFundEntry: { topics: ['crews'], pin: crewOnly },
     // Keyed by its account, not the crew: refreshes crews as a whole (founders set them rarely)
-    // Rooms offered and lived in show on the runner's Living card too
+    // Rooms offered and lived in show on the runner's Property card too
     CrewRentShare: { topics: ['crews', 'runners'] },
     // Host, tenant and whoever it's offered to: only runner pages show it
     RunnerRoom: { topics: ['runners'] },

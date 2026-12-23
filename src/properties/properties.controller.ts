@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
-import { type InstallCosts, installCostsInput, propertyOrderInput, type PropertyTemplateInput, propertyTemplateInput } from '../shared/properties';
+import { bedroomsIn, type InstallCosts, installCostsInput, propertyOrderInput, type PropertyTemplateInput, propertyTemplateInput } from '../shared/properties';
 import type { Me } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { PropertiesService } from './properties.service';
@@ -14,6 +14,12 @@ export class PropertiesController {
     @Get()
     list(@CurrentUser() user: Me) {
         return this.properties.list(user);
+    }
+
+    /** Where a new runner can start out: what's listed for runners, with rent and a bedroom */
+    @Get('first')
+    async first() {
+        return (await this.properties.toTake('runners')).filter((t) => t.rent !== null && bedroomsIn(t.rooms));
     }
 
     @Post()

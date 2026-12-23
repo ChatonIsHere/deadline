@@ -174,6 +174,11 @@ export function bedroomsOf(living: string | null, custom: CustomLiving | null): 
  */
 export const FREE_START = 'coffin';
 
+/** Living rough: no place, and no rent. In a vehicle takes one of theirs that's fitted for it (shared/vehicles.ts, `livable`). */
+export const ROUGH = ['homeless-wild', 'homeless-streets', 'homeless-vehicle'] as const;
+export const VEHICLE_LIVING = 'homeless-vehicle';
+export const isRough = (living: string | null) => (ROUGH as readonly string[]).includes(living ?? '');
+
 /** Percent off rent and off lifestyle, set by admins (see DiscountsService). */
 export interface Discount {
     rent: number;

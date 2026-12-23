@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { BankService } from '../bank/bank.service';
+import { checkVehicleHome } from '../properties/homes';
 import { rankMap, stringList } from '../prisma/json';
 import { PrismaService } from '../prisma/prisma.service';
 import { FAMILY_HEAD_RANK, FAMILY_REPAIR_COST, FAMILY_REPAIR_DAYS, familyNow, nextMorning, NOMAD_ROLE, type RepairInput } from '../shared/motorpool';
@@ -40,6 +41,8 @@ export class MotorpoolService {
             const swapped = moto >= FAMILY_HEAD_RANK ? { count: 0 } : await tx.vehicle.updateMany({ where: { runnerId, family: true, familyState: 'out', id: { not: vehicleId } }, data: { familyState: 'home', familyReady: null } });
             await tx.vehicle.update({ where: { id: vehicleId }, data: { familyState: 'out', familyReady: swapped.count ? new Date(nextMorning(now, user.timezone ?? NIGHT_CITY_TZ)) : null } });
         });
+        // Living in the one that went back
+        await checkVehicleHome(this.prisma, runnerId);
     }
 
     /** Back to the Family */
@@ -47,6 +50,7 @@ export class MotorpoolService {
         const { vehicle } = await this.vehicle(user, runnerId, vehicleId);
         if (vehicle.familyState !== 'out') return;
         await this.prisma.vehicle.update({ where: { id: vehicleId }, data: { familyState: 'home', familyReady: null } });
+        await checkVehicleHome(this.prisma, runnerId);
     }
 
     /** Destroyed: the Family fully repairs it in a week for 500eb, from an account or paid already (or waived) */
@@ -60,5 +64,6 @@ export class MotorpoolService {
             }
             await tx.vehicle.update({ where: { id: vehicleId }, data: { familyState: 'repair', familyReady: new Date(now + FAMILY_REPAIR_DAYS * 86_400_000) } });
         });
+        await checkVehicleHome(this.prisma, runnerId);
     }
 }

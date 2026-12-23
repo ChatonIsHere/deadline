@@ -1,14 +1,16 @@
 import { FREE_START } from '@shared/downtime';
+import type { PlaceToTake } from '@shared/properties';
 import { MAIN_ROLE_START } from '@shared/roles';
 import { FIXER_ROLE, runnerInput, type RunnerInput, type RunnerView } from '@shared/schemas';
 import { MAX_ART } from '@shared/images';
 import { toSlug } from '@shared/slug';
+import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArtField } from '@/components/art';
 import { ConfirmButton, FieldError, Help, Loading, Say } from '@/components/common';
 import { HandleDisplay, HandleField, useHandleCheck } from '@/components/handle-field';
-import { LivingCard } from '@/components/living-card';
+import { StartCard } from '@/components/lifestyle-card';
 import { MarkdownEditor } from '@/components/markdown';
 import { RetireControls } from '@/components/retire';
 import { RoleList } from '@/components/role-list';
@@ -82,6 +84,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
     // The alias fills in the handle until the handle's been typed over
     const setAlias = (handle: string) => setForm((f) => ({ ...f, handle, ...(!runner && (f.slug ?? '') === autoHandle(f.handle) && { slug: autoHandle(handle) }) }));
     const slugProblem = useHandleCheck(form.slug ?? '');
+    const places = useQuery({ queryKey: ['properties', 'first'], queryFn: () => api<PlaceToTake[]>('/api/properties/templates/first'), enabled: !runner }).data;
 
     const save = useAction(
         (input: RunnerInput) => (runner ? api<RunnerView>(`/api/runners/${runner.id}`, 'PATCH', input) : api<RunnerView>('/api/runners', 'POST', input)),
@@ -100,9 +103,13 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
             setError(`Handle: ${slugProblem}`);
             return;
         }
-        // Living is changed on their downtime page now: send what's saved, never what this form started with
+        if (!runner && !form.living && !form.templateId) {
+            setError('Pick the place they start out in.');
+            return;
+        }
+        // Living is changed on their Lifestyle page now: send what's saved, never what this form started with
         const d = runner?.downtime;
-        const result = runnerInput.safeParse(d ? { ...form, living: d.living, lifestyle: d.lifestyle, customLiving: d.customLiving, crewHomeId: d.crewHomeId } : form);
+        const result = runnerInput.safeParse(d ? { ...form, living: d.living, lifestyle: d.lifestyle, customLiving: d.customLiving, crewHomeId: d.crewHomeId } : { ...form, templateId: form.templateId ?? places?.find((p) => p.key === form.living)?.id ?? null });
         if (!result.success) {
             setError(firstIssue(result.error));
             return;
@@ -213,7 +220,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
                 {/* A new runner picks it here. After that it's on their Lifestyle page, next to what it gives them. */}
                 {!runner && (
                     <div className='lg:col-span-3' data-tour='runner-living'>
-                        <LivingCard value={form} onChange={set} starting />
+                        <StartCard value={form} places={places} onChange={set} />
                     </div>
                 )}
             </form>

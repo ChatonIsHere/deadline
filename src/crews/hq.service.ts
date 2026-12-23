@@ -654,7 +654,7 @@ export class HqService {
         if (home?.open) throw new BadRequestException('An open building has bedrooms installed instead, on the Property tab.');
         const cost = installCost(place);
         await this.prisma.crewHome.create({ data: { crewId, living, paid: cost, byName: user.name } });
-        this.post(user, crewId, { icon: '🛏️', title: `Crew accommodation: ${place.label}`, lines: ["Crew members can claim it under Living on their runner's downtime page."], fields: [{ name: 'Cost', value: eb(cost) }], tab: 'living' });
+        this.post(user, crewId, { icon: '🛏️', title: `Crew accommodation: ${place.label}`, lines: ["Crew members can claim it on their runner's Property card."], fields: [{ name: 'Cost', value: eb(cost) }], tab: 'living' });
         return this.show(user, crewId, now);
     }
 
@@ -1052,18 +1052,18 @@ export class HqService {
                 ? {
                       icon: '🛏️',
                       title: `A room at ${crew.name}'s HQ`,
-                      lines: [`${crew.name}'s founders offered ${r.handle} ${room ? `"${room}"` : 'a room'} in the HQ. Moving in sets where they live, and its rent is paid through the crew's rent account.`, 'Move in or decline it under Living on their Lifestyle page.'],
+                      lines: [`${crew.name}'s founders offered ${r.handle} ${room ? `"${room}"` : 'a room'} in the HQ. Moving in sets where they live, and its rent is paid through the crew's rent account.`, 'Move in or decline it on their Property card.'],
                       fields: room ? [{ name: 'Room', value: room }] : [],
                       tone: 'cyan',
-                      link: { label: 'Open lifestyle', path: `/runners/${r.slug}/downtime#living` },
+                      link: { label: 'Open lifestyle', path: `/runners/${r.slug}/downtime#property` },
                   }
                 : {
                       icon: '📦',
                       title: `Moved out of ${crew.name}'s HQ`,
-                      lines: [`${crew.name}'s founders gave ${r.handle}'s room to someone else, or took it away. Pick where they live now under Living.`],
+                      lines: [`${crew.name}'s founders gave ${r.handle}'s room to someone else, or took it away. Find them somewhere to live on their Property card.`],
                       fields: [],
                       tone: 'red',
-                      link: { label: 'Open lifestyle', path: `/runners/${r.slug}/downtime#living` },
+                      link: { label: 'Open lifestyle', path: `/runners/${r.slug}/downtime#property` },
                   };
             chats.system(r.ownerId!, '', [], notice).catch((err) => this.logger.warn(`Couldn't tell ${r.ownerId} about a room at ${crew.name}: ${err}`));
         }

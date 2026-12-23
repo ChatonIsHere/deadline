@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { Prisma, type PropertyTemplate } from '@prisma/client';
 import { perksFor, perksOf } from '../crews/hq-perks';
 import { PrismaService } from '../prisma/prisma.service';
-import { CLASS_KEYS, DEFAULT_TEMPLATES, INSTALL_COSTS, type InstallCosts, type PropertyTemplateInput, propertyTemplateInput, type PropertyTemplateView } from '../shared/properties';
+import { CLASS_KEYS, DEFAULT_TEMPLATES, INSTALL_COSTS, type InstallCosts, type PropertyTemplateInput, propertyTemplateInput, type PlaceToTake, type PropertyTemplateView } from '../shared/properties';
 import type { Me } from '../shared/schemas';
 import { choiceOf } from '../runners/living';
 import { adoptCrew, adoptRunner, countedHome } from './homes';
@@ -72,7 +72,7 @@ export class PropertiesService implements OnApplicationBootstrap {
     }
 
     /** What a runner or crew can take now. Admins can give one that's unlisted. */
-    async toTake(kind: 'runners' | 'crews', unlisted = false): Promise<(PropertyTemplateView & { key: string | null })[]> {
+    async toTake(kind: 'runners' | 'crews', unlisted = false): Promise<PlaceToTake[]> {
         const rows = await this.prisma.propertyTemplate.findMany({ where: { takers: { in: ['both', kind] }, ...(!unlisted && { listed: true }) }, orderBy: ORDER });
         return rows.map((t) => ({ ...view(t), key: t.key }));
     }

@@ -4,12 +4,15 @@ import { perksFor, perksOf } from '../crews/hq-perks';
 import { hqRent } from '../crews/rent';
 import type { Db, PrismaService, Tx } from '../prisma/prisma.service';
 import { choiceOf } from '../runners/living';
+import { stringList } from '../prisma/json';
 import { asCustom } from '../runners/sharing';
-import { bedroomsOf, CUSTOM_LIMITS, CUSTOM_LIVING, type CustomLiving, LIVING, livingFor, nextPeriod, periodAt, ROOM_LIVING, SHARED_LIVING } from '../shared/downtime';
+import { bedroomsOf, CUSTOM_LIMITS, CUSTOM_LIVING, type CustomLiving, LIVING, livingFor, nextPeriod, periodAt, ROOM_LIVING, SHARED_LIVING, VEHICLE_LIVING } from '../shared/downtime';
 import { baseParking, bedsEntered, hqOwnSpaces, placeOf, roomGives } from '../shared/hq';
 import { placeSpaces, savedSpaces, spaceCount, type Spaces, spacesFor } from '../shared/parking';
-import { bedroomCount, CLASS_KEYS, DEFAULT_TEMPLATES, needsRoom, type ParkingSpot, type PropertyRoom, ROOM_CLASSES, roomForImprovement, roomsFrom, type TemplateParking } from '../shared/properties';
+import { bedroomCount, CLASS_KEYS, DEFAULT_TEMPLATES, needsRoom, type ParkingSpot, type PropertyRoom, type PropertyTemplateView, ROOM_CLASSES, roomForImprovement, roomsFrom, type TemplateParking } from '../shared/properties';
 import { NIGHT_CITY_TZ } from '../shared/time';
+import { livable } from '../shared/vehicles';
+import { vehicleStats } from '../shared/vehicle-models';
 
 // A property someone lives in (or a crew's HQ) is where its numbers are kept. They're written through
 // to the runner's living columns or the crew's HQ ones, which rent, DT, sharing and parking all read.
@@ -75,6 +78,28 @@ export function crewColumns(p: Property) {
     const same = as && as.dtMonth === p.dtMonth && as.dtGig === p.dtGig && as.humanity === p.humanity;
     const gives = same || (!p.dtMonth && !p.dtGig && !p.humanity) ? null : { label: p.name, dtMonth: p.dtMonth, dtGig: p.dtGig, humanity: p.humanity };
     return { ...columns, hqGives: gives, hqSpaces: number === null && !own.length ? null : setSpaces(own, hqLiving, number ?? 0) };
+}
+
+/** A property made from a template: a copy of it, so changing the template never changes it */
+export function fromTemplate(t: Omit<PropertyTemplateView, 'id'> & { key: string | null }) {
+    const { key, name, description, source, open, rent, price, dtMonth, dtGig, humanity } = t;
+    return { key, name, description, source, open, rent, price, dtMonth, dtGig, humanity, rooms: json(roomsFrom(t.rooms, randomUUID)), parking: json(t.parking) };
+}
+
+/** The vehicle a runner could live in: one of theirs that's fitted for it. A Family Vehicle only while it's out with them. */
+export async function livableVehicle(db: Db, runnerId: string): Promise<string | null> {
+    const rows = await db.vehicle.findMany({ where: { runnerId, NOT: { family: true, familyState: { not: 'out' } } }, orderBy: { createdAt: 'asc' } });
+    const v = rows.find((x) => livable({ category: x.category || vehicleStats(x.name)?.category || '', upgrades: stringList(x.upgrades) }));
+    return v ? v.nickname || v.name : null;
+}
+
+/** After a runner's vehicles changed: living in one, with none left to live in, they're on the streets. Whether they are. */
+export async function checkVehicleHome(prisma: PrismaService, runnerId: string): Promise<boolean> {
+    const r = await prisma.runner.findUnique({ where: { id: runnerId }, select: { living: true } });
+    if (r?.living !== VEHICLE_LIVING || (await livableVehicle(prisma, runnerId))) return false;
+    const { count } = await prisma.runner.updateMany({ where: { id: runnerId, living: VEHICLE_LIVING }, data: { living: 'homeless-streets' } });
+    if (count) await afterMove(prisma, [runnerId]);
+    return count > 0;
 }
 
 /** Whether it's somewhere that's a property: a place with rent on the living table, or a custom one */

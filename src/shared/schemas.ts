@@ -250,6 +250,8 @@ export const runnerInput = z.object({
     specialties: optionalText(150),
     contact: optionalText(150),
     ...livingFields,
+    /** A new runner's first home: the property template they rent, in place of `living`. Ignored after. */
+    templateId: id.nullable().optional(),
     /** Admins only: who plays this runner. null makes an NPC fixer. Left out means the person saving it (new) or no change (edit). */
     ownerId: z
         .string()
@@ -2010,7 +2012,7 @@ export interface RunnerHqPerks {
     }[];
     practice: { crew: string; skills: string[]; at: number } | null;
     projects: { crew: string; name: string; weeks: number }[];
-    /** Crew accommodation they could claim under Living on their downtime page, with the one they have */
+    /** Crew accommodation they could claim on their Property card, with the one they have */
     homes: { id: string; crew: string; living: string; label: string; taken: number; occupants: number }[];
     /** HQ rooms offered to them, and the one they live in */
     rooms: RoomOffer[];

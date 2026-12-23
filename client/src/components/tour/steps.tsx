@@ -217,7 +217,7 @@ export const STEPS: TourStep[] = [
                         ) : (
                             <>where {name(ctx)} lives sets their DT each month and after every gig, by itself.</>
                         )}{' '}
-                        it’s always on: where they live is under Living, further down.
+                        it’s always on: where they live is under Property, further down.
                     </p>
                 </>
             );

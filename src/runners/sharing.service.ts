@@ -83,7 +83,7 @@ export class SharingService {
         this.tell(user, runner, {
             icon: '🛏️',
             title: `A room at ${host.handle}'s place`,
-            lines: [`${host.handle} offered ${runner.handle} ${room.name} in their ${place.label}, for ${eb(view.part)} a month of its rent.`, 'Move in or decline it under Living on their Lifestyle page.'],
+            lines: [`${host.handle} offered ${runner.handle} ${room.name} in their ${place.label}, for ${eb(view.part)} a month of its rent.`, 'Move in or decline it on their Property card.'],
             fields: [{ name: 'Their share', value: shareText(room.mode, room.value) }],
             tone: 'cyan',
             link: lifestyle(runner),
@@ -122,7 +122,7 @@ export class SharingService {
             this.tell(user, room.tenant, {
                 icon: '🛏️',
                 title: `A new share of the rent at ${host.handle}'s place`,
-                lines: [`${host.handle} wants ${room.tenant.handle}'s share of the rent to be ${eb(view.ask!.part)} a month, from ${eb(view.part)}. Until they answer, it stays as it is.`, 'Take it or move out under Living on their Lifestyle page.'],
+                lines: [`${host.handle} wants ${room.tenant.handle}'s share of the rent to be ${eb(view.ask!.part)} a month, from ${eb(view.part)}. Until they answer, it stays as it is.`, 'Take it or move out on their Property card.'],
                 fields: [{ name: 'New share', value: shareText(room.askMode!, room.askValue) }],
                 tone: 'cyan',
                 link: lifestyle(room.tenant),
@@ -148,7 +148,7 @@ export class SharingService {
                 user,
                 who,
                 room.tenant
-                    ? { icon: '📦', title: `Moved out of ${host.handle}'s place`, lines: [`${host.handle} gave ${who.handle}'s room, ${room.name}, back to the place. Pick where they live now under Living.`], fields: [], tone: 'red', link: lifestyle(who) }
+                    ? { icon: '📦', title: `Moved out of ${host.handle}'s place`, lines: [`${host.handle} gave ${who.handle}'s room, ${room.name}, back to the place. Find them somewhere to live on their Property card.`], fields: [], tone: 'red', link: lifestyle(who) }
                     : { icon: '🛏️', title: `No room at ${host.handle}'s place`, lines: [`${host.handle} took back the offer of ${room.name} to ${who.handle}.`], fields: [], tone: 'cyan', link: null },
             );
         }
@@ -274,7 +274,7 @@ export class SharingService {
             this.tell(user, r.tenant!, {
                 icon: '🚚',
                 title: `${after.handle} moved`,
-                lines: [`${after.handle} moved to a ${place.label}, and ${r.tenant!.handle}'s room, ${r.name}, comes with them: ${eb(views.get(r.id)!.part)} a month of its rent.`, 'Stay or move out under Living on their Lifestyle page.'],
+                lines: [`${after.handle} moved to a ${place.label}, and ${r.tenant!.handle}'s room, ${r.name}, comes with them: ${eb(views.get(r.id)!.part)} a month of its rent.`, 'Stay or move out on their Property card.'],
                 fields: [],
                 tone: 'cyan',
                 link: lifestyle(r.tenant!),
@@ -303,7 +303,7 @@ export class SharingService {
     tellOut(user: Me, host: Pick<Runner, 'handle'>, rooms: { name: string; tenant: Runner | null }[], why: string) {
         for (const { name, tenant } of rooms) {
             if (!tenant) continue;
-            this.tell(user, tenant, { icon: '📦', title: `Moved out of ${host.handle}'s place`, lines: [`${why}, and ${tenant.handle} has had to move out of ${name}. Pick where they live now under Living.`], fields: [], tone: 'red', link: lifestyle(tenant) });
+            this.tell(user, tenant, { icon: '📦', title: `Moved out of ${host.handle}'s place`, lines: [`${why}, and ${tenant.handle} has had to move out of ${name}. Find them somewhere to live on their Property card.`], fields: [], tone: 'red', link: lifestyle(tenant) });
         }
     }
 
@@ -401,4 +401,4 @@ function samePlace(a: Where, b: Where): boolean {
     return a.living !== CUSTOM_LIVING || JSON.stringify(asCustom(a.customLiving)) === JSON.stringify(asCustom(b.customLiving));
 }
 
-const lifestyle = (r: Pick<Runner, 'slug'>) => ({ label: 'Open lifestyle', path: `/runners/${r.slug}/downtime#living` });
+const lifestyle = (r: Pick<Runner, 'slug'>) => ({ label: 'Open lifestyle', path: `/runners/${r.slug}/downtime#property` });

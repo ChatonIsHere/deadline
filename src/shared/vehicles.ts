@@ -8,6 +8,13 @@ export const VEHICLE_TYPE_NAMES: Record<VehicleType, string> = { land: 'Land', s
 /** What the Garage's groundcar always is, whatever model the crew says it is. */
 export const GARAGE_TYPE = 'Compact Groundcar';
 
+/**
+ * Whether someone can live in it: Housing Capacity's bed, toilet, shower and kitchen, or what's built on
+ * it. The big boats and Aerozeps have rooms as they come.
+ */
+export const livable = (v: { category: string; upgrades: readonly string[] }) =>
+    ['Cabin Cruiser', 'Yacht', 'Aerozep'].includes(v.category) || v.upgrades.some((u) => /housing capacity|campervan conversion|camper trailer|(luxury|complex) vehicle room/i.test(u));
+
 /** Pictures a vehicle can have. */
 export const MAX_VEHICLE_PHOTOS = 6;
 

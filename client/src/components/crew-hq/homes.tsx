@@ -18,7 +18,7 @@ const placeOf = (key: string) => LIVING.find((l) => l.key === key)!;
 
 /**
  * Accommodation founders install in the HQ: a place from the living table for its price less
- * 5,000eb, upgraded later for the difference. Crew members claim a bed under Living on their runner's downtime page.
+ * 5,000eb, upgraded later for the difference. Crew members claim a bed on their runner's Property card.
  */
 export function Homes({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
     const me = useUser();
@@ -34,7 +34,7 @@ export function Homes({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
 
     return (
         <Card className="space-y-3">
-            <CardTitle help="living space installed in the HQ. it costs its price on the living table less 5,000eb, and counts as owned: whoever claims it gets the place's DT and humanity with no rent. claim it under Living on your runner's Lifestyle page.">
+            <CardTitle help="living space installed in the HQ. it costs its price on the living table less 5,000eb, and counts as owned: whoever claims it gets the place's DT and humanity with no rent. claim it on the Property card on your runner's Lifestyle page.">
                 Crew accommodation
             </CardTitle>
             {!hq.homes.length && <Say>none installed.</Say>}
