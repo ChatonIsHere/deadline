@@ -152,6 +152,7 @@ describe('HoldingsService', () => {
         assert.deepEqual((await prisma.runner.findMany({ orderBy: { id: 'asc' } })).map(strip), before.runners.map(strip));
         assert.deepEqual(strip(await prisma.crew.findUniqueOrThrow({ where: { id: crew.id } })), strip(before.crew));
         const home = (await prisma.property.findFirst({ where: { crewId: crew.id } }))!;
+        assert.deepEqual((home.parking as { access: string }[]).map((p) => p.access), ['private', 'private']);
         const placed = Object.fromEntries((await prisma.crewImprovement.findMany()).map((i) => [i.key, roomsOf(home).find((r) => r.id === i.roomId)?.name ?? null]));
         // One room is both; there's nowhere for a server room, so it's bought and waiting
         assert.deepEqual(placed, { medbay: 'Medbay/workshop', workshop: 'Medbay/workshop', garage: 'Private garage', 'server-room': null, 'rent-reduction': null });

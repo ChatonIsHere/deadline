@@ -123,9 +123,11 @@ export function withBeds(rooms: PropertyRoom[], beds: number, kept: readonly str
     return out;
 }
 
-const plainParking = (spaces: Spaces[] | null): TemplateParking[] => (spaces ?? []).filter((s) => s.count > 0).map((s) => ({ kind: s.kind, access: 'shared', count: s.count, note: '' }));
-/** The place's own spaces changed, the street's kept */
-const withSpaces = (was: TemplateParking[], spaces: Spaces[] | null) => (JSON.stringify(ownSpaces(was)) === JSON.stringify(spaces ?? []) ? was : [...plainParking(spaces), ...was.filter((p) => p.access === 'street')]);
+const plainParking = (spaces: Spaces[] | null, access: TemplateParking['access'] = 'shared'): TemplateParking[] => (spaces ?? []).filter((s) => s.count > 0).map((s) => ({ kind: s.kind, access, count: s.count, note: '' }));
+/** A template's parking, for a place taken as it */
+const parkingIn = (t: { parking: unknown } | null | undefined): TemplateParking[] => (t ? parkingOf(t as never) : []);
+/** The place's own spaces changed, still whose they were, and the street's kept */
+const withSpaces = (was: TemplateParking[], spaces: Spaces[] | null) => (JSON.stringify(ownSpaces(was)) === JSON.stringify(spaces ?? []) ? was : [...plainParking(spaces, was.find((p) => p.access !== 'street')?.access), ...was.filter((p) => p.access === 'street')]);
 
 /** Furnishings in a property with nowhere to be: they wait to be put somewhere */
 const loosen = (tx: Db, where: Prisma.FurnishingWhereInput) => tx.furnishing.updateMany({ where, data: { propertyId: null, roomId: null } });
@@ -181,7 +183,7 @@ export async function adoptRunner(tx: Db, runnerId: string): Promise<Property | 
     const beds = bedroomsOf(r.living, custom);
     const numbers = table ? { name: table.label, dtMonth: table.dtMonth, dtGig: table.dtGig, humanity: table.humanity, rent: table.rent, price: table.price } : { name: custom!.name, dtMonth: custom!.dtMonth, dtGig: custom!.dtGig, humanity: custom!.humanity, rent: custom!.rent, price: null };
     const rooms = nameBedrooms(withBeds(t ? roomsFrom(t.rooms, randomUUID) : [bedroom('Bedroom 1')], beds, names), names);
-    return tx.property.create({ data: { runnerId, key: table?.key ?? null, ...numbers, description: t?.description ?? '', source: t?.source ?? '', rooms: json(rooms), parking: json(plainParking(own)), home: true } });
+    return tx.property.create({ data: { runnerId, key: table?.key ?? null, ...numbers, description: t?.description ?? '', source: t?.source ?? '', rooms: json(rooms), parking: json(withSpaces(parkingIn(t), own)), home: true } });
 }
 
 /** The same for a crew's HQ. One already there gets its Improvements put in the rooms they'd go in; what doesn't fit waits for one. */
@@ -230,7 +232,7 @@ export async function adoptCrew(tx: Db, crewId: string): Promise<Property | null
             dtGig: gives.dtGig,
             humanity: gives.humanity,
             rooms: json(rooms),
-            parking: json(plainParking(own)),
+            parking: json(withSpaces(parkingIn(t), own)),
             home: true,
         },
     });
