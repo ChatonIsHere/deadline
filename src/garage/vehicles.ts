@@ -4,7 +4,7 @@ import type { Db } from '../prisma/prisma.service';
 import { stringList } from '../prisma/json';
 import { CREW_LIVING, CUSTOM_LIVING, type CustomLiving, inVehicle, LIVING, ROOM_LIVING, SHARED_LIVING } from '../shared/downtime';
 import { baseParking, hqOwnSpaces, hqSpaces } from '../shared/hq';
-import { addSpaces, park, type Parked, parkWith, type ParkingSpot, placeSpaces, savedSpaces, spaceCount, type Spaces } from '../shared/parking';
+import { addSpaces, type Filled, type Parked, parkWith, type ParkingSpot, placeSpaces, savedSpaces, spaceCount, type Spaces } from '../shared/parking';
 import type { VehicleView } from '../shared/schemas';
 import { vehicleStats } from '../shared/vehicle-models';
 import { VEHICLE_TYPES, type VehicleType } from '../shared/vehicles';
@@ -66,7 +66,7 @@ export interface Parking {
     parking: number | null;
     used: number;
     /** The spaces by what they're for, and how many of each are taken */
-    spaces: (Spaces & { taken: number })[];
+    spaces: (Spaces & Filled)[];
     /** Vehicles without a space they fit in */
     out: string[];
     /** The place's own spaces as they were set, or null when they're its number of them for any vehicle */
@@ -76,8 +76,8 @@ export interface Parking {
 }
 
 function parkingIn(hq: Parking['hq'], spaces: Spaces[] | null, set: Spaces[] | null, number: number | null, vehicles: (Parked & { by?: string | null })[], spots: ParkingSpot[] = []): Parking {
-    const { taken, out } = parkWith(spaces ?? [], vehicles, spots);
-    return { hq, parking: spaces && spaceCount(spaces), used: vehicles.length, spaces: (spaces ?? []).map((s, i) => ({ ...s, taken: taken[i] })), out: spaces ? out : [], set, number };
+    const { filled, out } = parkWith(spaces ?? [], vehicles, spots);
+    return { hq, parking: spaces && spaceCount(spaces), used: vehicles.length, spaces: (spaces ?? []).map((s, i) => ({ ...s, ...filled[i] })), out: spaces ? out : [], set, number };
 }
 
 const HQ = { id: true, slug: true, name: true, hqLiving: true, hqRent: true, hqBeds: true, hqParking: true, hqSpaces: true, homes: { select: { living: true } } } as const satisfies Prisma.CrewSelect;

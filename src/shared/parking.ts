@@ -5,11 +5,11 @@ import type { VehicleType } from './vehicles';
 
 /** What a space can be for, in the order the picker lists them. The key is what's saved, so it never changes. */
 export const SPACE_KINDS = {
-    any: { label: 'Any vehicle', takes: 'land, sea or air' },
-    bike: { label: 'Roadbike', takes: 'bikes, scooters and boards' },
-    compact: { label: 'Compact Groundcar', takes: 'compacts, or a bike' },
-    car: { label: 'Groundcar', takes: 'any car, or a bike' },
-    truck: { label: 'Truck or van', takes: 'anything that drives' },
+    any: { label: 'Any vehicle', takes: 'land, sea or air, or two bikes' },
+    bike: { label: 'Roadbike', takes: 'bikes, scooters and boards, one to a space' },
+    compact: { label: 'Compact Groundcar', takes: 'compacts, or two bikes' },
+    car: { label: 'Groundcar', takes: 'any car, or two bikes' },
+    truck: { label: 'Truck or van', takes: 'anything that drives, or two bikes' },
     air: { label: 'Air vehicle', takes: 'AVs, gyros and helicopters' },
     sea: { label: 'Sea vehicle', takes: 'boats, jetskis and submarines' },
 } as const;
@@ -83,28 +83,74 @@ export function fits(kind: SpaceKind, v: Pick<Parked, 'type' | 'category'>): boo
 
 /** Spaces that take the least first, so a bike goes in a bike's before a car's */
 const TIGHTEST: SpaceKind[] = ['bike', 'compact', 'car', 'truck', 'air', 'sea', 'any'];
+/** The order anything but a bike is given spaces in: first those that leave bikes the most room */
+const FOR_THE_REST: SpaceKind[] = ['air', 'sea', 'bike', 'compact', 'car', 'truck', 'any'];
+/** How many roadbikes fit in a space: two in one for anything bigger */
+export const bikesIn = (kind: SpaceKind): number => (kind === 'air' || kind === 'sea' ? 0 : kind === 'bike' ? 1 : 2);
+const isBike = (v: Pick<Parked, 'type' | 'category'>) => v.type === 'land' && sizeOf(v.category) === SIZES.bike;
 
-/** Parks as many as can be, the first ones first: how many of each kind of space is taken, and who's left without one. */
-export function park(rows: readonly Spaces[], vehicles: readonly Parked[]): { taken: number[]; out: string[] } {
-    const slots = rows.flatMap((r, row) => Array.from({ length: r.count }, () => ({ kind: r.kind, row }))).sort((a, b) => TIGHTEST.indexOf(a.kind) - TIGHTEST.indexOf(b.kind));
-    const inSlot: (Parked | null)[] = slots.map(() => null);
-    // Finds it a space, moving whoever's in one to another they fit if that makes room
-    const place = (v: Parked, tried: Set<number>): boolean => {
-        for (const [i, s] of slots.entries()) {
-            if (tried.has(i) || !fits(s.kind, v)) continue;
-            tried.add(i);
-            const there = inSlot[i];
-            if (there && !place(there, tried)) continue;
-            inSlot[i] = v;
-            return true;
-        }
-        return false;
-    };
-    const out = vehicles.filter((v) => !place(v, new Set())).map((v) => v.id);
-    const taken = rows.map(() => 0);
-    inSlot.forEach((v, i) => v && taken[slots[i].row]++);
-    return { taken, out };
+/** What's parked in each row of spaces. `bikes`: the roadbikes in its spaces for something bigger, and how many fit in those */
+export interface Filled {
+    taken: number;
+    bikes: { parked: number; fit: number } | null;
 }
+
+/** Parks as many as can be, the first ones first, two bikes to a bigger space: how much of each kind of space is taken, and who's left without one. */
+export function park(rows: readonly Spaces[], vehicles: readonly Parked[]): { filled: Filled[]; out: string[] } {
+    const slots = rows.flatMap((r, row) => Array.from({ length: r.count }, () => ({ kind: r.kind, row })));
+    const by = (order: SpaceKind[]) => slots.map((_, i) => i).sort((a, b) => order.indexOf(slots[a].kind) - order.indexOf(slots[b].kind));
+    const [tightest, forTheRest] = [by(TIGHTEST), by(FOR_THE_REST)];
+    // Which space each vehicle that isn't a bike goes in, or null when they don't all fit. Going
+    // through the spaces in order takes the ones bikes can't use, or lose the least by, first.
+    const arrange = (rest: readonly Parked[]): Map<number, number> | null => {
+        const spaceOf = new Map<number, number>();
+        const fill = (slot: number, tried: Set<number>): boolean => {
+            for (const [i, v] of rest.entries()) {
+                if (tried.has(i) || !fits(slots[slot].kind, v)) continue;
+                tried.add(i);
+                const there = spaceOf.get(i);
+                if (there !== undefined && !fill(there, tried)) continue;
+                spaceOf.set(i, slot);
+                return true;
+            }
+            return false;
+        };
+        for (const slot of forTheRest) if (spaceOf.size < rest.length) fill(slot, new Set());
+        return spaceOf.size === rest.length ? spaceOf : null;
+    };
+    const rest: Parked[] = [];
+    const out: string[] = [];
+    let bikes = 0;
+    let used = new Set<number>();
+    for (const v of vehicles) {
+        const bike = isBike(v);
+        const there = bike ? used : new Set(arrange([...rest, v])?.values());
+        const room = slots.reduce((n, s, i) => n + (there.has(i) ? 0 : bikesIn(s.kind)), 0);
+        if ((!bike && !there.size) || room < bikes + (bike ? 1 : 0)) {
+            out.push(v.id);
+            continue;
+        }
+        if (bike) bikes++;
+        else rest.push(v);
+        used = there;
+    }
+    const filled = rows.map((): Filled => ({ taken: 0, bikes: null }));
+    for (const i of used) filled[slots[i].row].taken++;
+    for (const i of tightest) {
+        const { kind, row } = slots[i];
+        const n = used.has(i) ? 0 : Math.min(bikes, bikesIn(kind));
+        if (!n) continue;
+        bikes -= n;
+        filled[row].taken++;
+        if (kind !== 'bike') filled[row].bikes = { parked: (filled[row].bikes?.parked ?? 0) + n, fit: (filled[row].bikes?.fit ?? 0) + bikesIn(kind) };
+    }
+    return { filled, out };
+}
+
+const both = (a: Filled, b: Filled): Filled => ({
+    taken: a.taken + b.taken,
+    bikes: a.bikes && b.bikes ? { parked: a.bikes.parked + b.bikes.parked, fit: a.bikes.fit + b.bikes.fit } : (a.bikes ?? b.bikes),
+});
 
 /** Parking set aside for a runner */
 export interface ParkingSpot {
@@ -114,9 +160,9 @@ export interface ParkingSpot {
 }
 
 /** The same with some spaces set aside: a runner's vehicles go in theirs first, and nobody else's do. What doesn't fit there takes its chances with the rest. */
-export function parkWith(rows: readonly Spaces[], vehicles: readonly (Parked & { by?: string | null })[], spots: readonly ParkingSpot[]): { taken: number[]; out: string[] } {
+export function parkWith(rows: readonly Spaces[], vehicles: readonly (Parked & { by?: string | null })[], spots: readonly ParkingSpot[]): { filled: Filled[]; out: string[] } {
     const pool = rows.map((r) => ({ ...r }));
-    const taken = rows.map(() => 0);
+    const filled = rows.map((): Filled => ({ taken: 0, bikes: null }));
     const parked = new Set<string>();
     for (const runnerId of new Set(spots.map((s) => s.runnerId))) {
         const own: { row: number; kind: SpaceKind; count: number }[] = [];
@@ -129,9 +175,9 @@ export function parkWith(rows: readonly Spaces[], vehicles: readonly (Parked & {
         }
         const theirs = vehicles.filter((v) => v.by === runnerId);
         const there = park(own, theirs);
-        own.forEach((s, i) => (taken[s.row] += there.taken[i]));
+        own.forEach((s, i) => (filled[s.row] = both(filled[s.row], there.filled[i])));
         for (const v of theirs) if (!there.out.includes(v.id)) parked.add(v.id);
     }
     const rest = park(pool, vehicles.filter((v) => !parked.has(v.id)));
-    return { taken: taken.map((n, i) => n + rest.taken[i]), out: rest.out };
+    return { filled: filled.map((f, i) => both(f, rest.filled[i])), out: rest.out };
 }

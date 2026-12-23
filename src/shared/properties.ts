@@ -246,7 +246,6 @@ export const DEFAULT_TEMPLATES: ReadonlyMap<string, PropertyTemplateInput> = new
             room('Medbay/workshop', ['medbay', 'workshop']),
             room('Private garage', 'garage', { note: 'Room for a vehicle workshop' }),
             room('Private roof', 'outdoor', { note: 'Infinity pool and BBQ' }),
-            room('Private elevator', 'access'),
             room('Laundry room', 'laundry'),
         ],
         parking: [spaces(5, 'private', 'any', 'Garage, good-sized spaces'), spaces(1, 'private', 'air', 'Helipad')],

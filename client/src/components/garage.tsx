@@ -75,9 +75,9 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
     const { parking, used, spaces, out, own, hq, canKeep, vehicles, residents } = garage;
     const crew = owner.kind === 'crews';
     const left = new Set(out);
-    const full = parking !== null && (used > parking || out.length > 0);
-    // Only worth a list when they aren't all for anything
-    const sorted = spaces.some((s) => s.kind !== 'any');
+    const full = parking !== null && out.length > 0;
+    // Only worth a list when they aren't all for anything, or bikes are sharing
+    const sorted = spaces.some((s) => s.kind !== 'any' || s.bikes);
 
     return (
         <Card className="space-y-4">
@@ -124,6 +124,14 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
                             <span className={cn('font-display tabular-nums', s.taken < s.count ? 'text-primary' : 'text-muted-foreground')} aria-label={`${s.taken} of ${s.count} taken`}>
                                 {s.taken}/{s.count}
                             </span>
+                            {s.bikes && (
+                                <>
+                                    Roadbikes
+                                    <span className={cn('font-display tabular-nums', s.bikes.parked < s.bikes.fit ? 'text-primary' : 'text-muted-foreground')} aria-label={`${s.bikes.parked} of ${s.bikes.fit} parked`}>
+                                        {s.bikes.parked}/{s.bikes.fit}
+                                    </span>
+                                </>
+                            )}
                         </li>
                     ))}
                 </ul>
@@ -131,7 +139,7 @@ export function Garage({ owner, takers, nomad = false }: { owner: FileOwner; tak
             <Dialog open={spacing} onOpenChange={setSpacing}>
                 <DialogContent aria-describedby={undefined}>
                     <DialogTitle
-                        help={`what each parking space is for. a smaller vehicle fits in a bigger one's space: a bike in a car's, a car in a truck's.${crew ? ' accommodation installed in the HQ brings its own on top, for any vehicle.' : ''} somewhere new to live, or a new number of spaces for it, starts this again.`}
+                        help={`what each parking space is for. a smaller vehicle fits in a bigger one's space: a car in a truck's, or two roadbikes in either's.${crew ? ' accommodation installed in the HQ brings its own on top, for any vehicle.' : ''} somewhere new to live, or a new number of spaces for it, starts this again.`}
                     >
                         Parking spaces
                     </DialogTitle>
