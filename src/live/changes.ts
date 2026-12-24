@@ -294,6 +294,7 @@ const RULES: Record<string, Rule> = {
     TeamMember: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
     NightMarket: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
     Addiction: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
+    CriticalInjury: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
     // Keyed by its Team Member: only Execs' Lifestyle pages show it
     LoyaltyEntry: { topics: ['runners'] },
     CrewIncomeSplit: { topics: ['crews'], pin: crewOnly },
@@ -346,6 +347,16 @@ const RULES: Record<string, Rule> = {
     DowntimeActivityCrew: { topics: ['activities', 'runners'] },
     DowntimeActivityPlayer: { topics: ['activities', 'runners'] },
 };
+
+/**
+ * Tables no shared page shows, so a write to one refreshes nothing by itself: chats and the bank
+ * tell their own people, and the rest is bookkeeping. A new table goes here or in RULES.
+ */
+export const NOT_LIVE = new Set([
+    ...['BankAccount', 'BankEntry', 'BankHolder', 'BankInvite', 'BankTransfer', 'Loan', 'LoanEntry', 'LoanPool', 'MoneyRequest', 'PaySplit'],
+    ...['Chat', 'ChatHidden', 'ChatMember', 'ChatMessage', 'ChatMessageFile', 'ChatMessageImage', 'ChatNotify', 'ChatRead', 'ChatStaff', 'ChatVoice', 'IcPost', 'IcVoice'],
+    ...['PushSubscription', 'RunnerOldSlug', 'StaleObject'],
+]);
 
 function crewOnly(w: Write) {
     return owners(w, [['crews', 'crewId']]);

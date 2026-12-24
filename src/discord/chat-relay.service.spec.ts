@@ -219,6 +219,51 @@ describe('ChatRelayService', () => {
     });
 });
 
+describe('messages waiting for Discord', () => {
+    /** A relay whose queue is held until `go`, with the one message as the database has it. */
+    const held = () => {
+        const row = { id: 'm1', discordMessageId: null as string | null, deletedAt: null as Date | null, images: [], files: [], stickers: [], cards: [], body: 'hello', runner: null, ooc: false, sentBy: 'a' };
+        const done: string[] = [];
+        const chats = {
+            attachRelay: () => {},
+            find: async () => ({ threadId: 'thread' }),
+            messageById: async () => ({ ...row }),
+            setDiscordMessage: async (_id: string, discordId: string) => void (row.discordMessageId = discordId),
+        } as unknown as ChatsService;
+        const relay = new ChatRelayService({} as Client, chats, { get: () => ({ dmChannelId: null }), onSave: () => {} } as unknown as SettingsService, {} as MembersService, {} as LibraryService, {} as StorageService, new CacheService(), {} as LiveService);
+        const inside = relay as unknown as Record<string, unknown> & { queue: (id: string, work: () => Promise<void>) => Promise<void> };
+        const hook = {
+            send: async () => (done.push('sent'), { id: 'd1' }),
+            deleteMessage: async (id: string) => void done.push(`deleted ${id}`),
+        };
+        Object.assign(inside, { webhook: async () => hook, ensureThread: async () => ({ id: 'thread' }), reopen: async () => {}, toDiscord: async () => ({ content: 'hello', users: [], embeds: [] }), stickerFiles: async () => ({ names: [], files: [] }), members: { member: () => ({ name: 'Ana', avatar: null }) } });
+        let go = () => {};
+        void inside.queue('chat', () => new Promise<void>((r) => (go = r)));
+        return { relay, row, done, go: () => go(), queued: { ...row } as never };
+    };
+    const chat = () => ({ id: 'chat', threadId: null }) as unknown as ChatRow;
+
+    it('never posts one deleted while it waited', async () => {
+        const { relay, row, done, go, queued } = held();
+        const posting = relay.posted(chat(), queued);
+        row.deletedAt = new Date();
+        const removing = relay.removed(chat(), queued);
+        await new Promise((r) => setImmediate(r));
+        go();
+        await Promise.all([posting, removing]);
+        assert.deepEqual(done, []);
+    });
+
+    it("takes down one that was posted after it was asked to go, and doesn't post one twice", async () => {
+        const { relay, done, go, queued } = held();
+        const work = [relay.posted(chat(), queued), relay.posted(chat(), queued), relay.removed(chat(), queued)];
+        await new Promise((r) => setImmediate(r));
+        go();
+        await Promise.all(work);
+        assert.deepEqual(done, ['sent', 'deleted d1']);
+    });
+});
+
 describe('fileEmbed', () => {
     const row = (patch: object) => ({ id: 'f1', messageId: 'm1', position: 0, type: 'credentials', name: 'lab', fields: { login: 'okafor', text: 'x'.repeat(5000), cipher: 'q'.repeat(2000) }, imageId: null, link: false, fileId: null, file: null, ...patch }) as Parameters<typeof fileEmbed>[0];
 

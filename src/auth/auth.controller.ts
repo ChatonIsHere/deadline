@@ -3,6 +3,7 @@ import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCod
 import type { CookieOptions, Request, Response } from 'express';
 import { isProd } from '../config';
 import { MembersService } from '../discord/members.service';
+import { LiveService } from '../live/live.service';
 import { SettingsService } from '../settings/settings.service';
 import { type Me, type PanelSessionInput, panelSessionInput, type PrefsInput, prefsInput, type SetupInput, setupInput, type TourInput, tourInput } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
@@ -33,6 +34,7 @@ export class AuthController {
         private readonly settings: SettingsService,
         private readonly prefs: PrefsService,
         private readonly members: MembersService,
+        private readonly live: LiveService,
     ) {}
 
     @Get('api/prefs')
@@ -103,6 +105,7 @@ export class AuthController {
     @Post('auth/logout')
     async logout(@Req() req: Request, @Res() res: Response) {
         await this.auth.end(req.cookies?.[SESSION_COOKIE]);
+        this.live.signedOut(req.cookies?.[SESSION_COOKIE]);
         res.clearCookie(SESSION_COOKIE, cookie);
         res.status(204).end();
     }

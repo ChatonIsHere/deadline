@@ -26,6 +26,21 @@ export class MembersService {
         await this.forget(member.id);
     }
 
+    /** Someone left the server or was removed: signed out from their next click. */
+    @On('guildMemberRemove')
+    async onMemberRemove(@Context() [member]: ContextOf<'guildMemberRemove'>) {
+        await this.forget(member.id);
+    }
+
+    /**
+     * Anything that fails while answering Discord (a reply that came too late, the database away
+     * for a moment) lands here. Without a listener it would stop the whole server.
+     */
+    @On('error')
+    onError(@Context() [err]: ContextOf<'error'>) {
+        this.logger.error(`Discord: ${err?.stack ?? err}`);
+    }
+
     /** Drops someone's cached sign-in (roles, player view, timezone, setup). */
     async forget(id: string) {
         await this.cache.del(meKey(id));

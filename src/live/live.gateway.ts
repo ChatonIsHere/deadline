@@ -6,16 +6,24 @@ import { AuthService } from '../auth/auth.service';
 import { canSee, ChatsService, speakable } from '../chats/chats.service';
 import type { Me, TypingEvent } from '../shared/schemas';
 import { isUuid } from '../shared/slug';
-import { LiveService, SIGNED_IN, userRoom } from './live.service';
+import { LiveService, SIGNED_IN, sessionRoom, userRoom } from './live.service';
 
 /** Typing pings per socket: one every few seconds is plenty. */
 const TYPING_GAP_MS = 2500;
+/** How often open connections are checked, so whoever left the server or lost their role stops hearing. */
+const CHECK_MS = 60_000;
 
 /** One cookie from a Cookie header. */
-function cookie(header: string | undefined, name: string): string | undefined {
+export function cookie(header: string | undefined, name: string): string | undefined {
     for (const part of header?.split(';') ?? []) {
         const [key, ...value] = part.trim().split('=');
-        if (key === name) return decodeURIComponent(value.join('='));
+        if (key !== name) continue;
+        // Anyone can send any cookie: one that isn't ours to read is no cookie
+        try {
+            return decodeURIComponent(value.join('='));
+        } catch {
+            return undefined;
+        }
     }
     return undefined;
 }
@@ -50,6 +58,16 @@ export class LiveGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
 
     afterInit(namespace: Namespace) {
         this.live.attach(namespace);
+        setInterval(() => void this.check(namespace.sockets.values()), CHECK_MS).unref();
+    }
+
+    /** Disconnects whoever can't sign in any more: they left the server, lost their role or signed out. */
+    async check(sockets: Iterable<Socket>) {
+        for (const client of [...sockets]) {
+            // Still being let in
+            if (!(client.data as SocketData | undefined)?.user) continue;
+            if (!(await this.current(client))) client.disconnect(true);
+        }
     }
 
     async handleConnection(client: Socket) {
@@ -64,7 +82,7 @@ export class LiveGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
         }
         const { user, session, panel } = found;
         (client.data as SocketData) = { user, session, panel };
-        await client.join([SIGNED_IN, userRoom(user.id)]);
+        await client.join([SIGNED_IN, userRoom(user.id), sessionRoom(session)]);
     }
 
     handleDisconnect(client: Socket) {

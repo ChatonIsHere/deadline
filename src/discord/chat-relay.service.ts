@@ -342,9 +342,20 @@ export class ChatRelayService implements ChatRelay {
         });
     }
 
-    posted(chat: ChatRow, message: MessageRow, quiet = false) {
+    /**
+     * The message as it is when its turn comes. It may have been posted, changed or deleted while
+     * it waited, and the thread made: going by the row it was queued with would post it twice, or
+     * leave a deleted one up.
+     */
+    private async latest(chat: ChatRow, message: MessageRow): Promise<MessageRow | null> {
+        chat.threadId ??= (await this.chats.find(chat.id))?.threadId ?? null;
+        return this.chats.messageById(message.id);
+    }
+
+    posted(chat: ChatRow, queued: MessageRow, quiet = false) {
         return this.queue(chat.id, async () => {
-            if (message.discordMessageId) return;
+            const message = await this.latest(chat, queued);
+            if (!message || message.discordMessageId || message.deletedAt) return;
             const thread = await this.ensureThread(chat);
             if (!thread) return;
             const webhook = await this.webhook();
@@ -382,10 +393,11 @@ export class ChatRelayService implements ChatRelay {
         });
     }
 
-    edited(chat: ChatRow, message: MessageRow) {
+    edited(chat: ChatRow, queued: MessageRow) {
         return this.queue(chat.id, async () => {
+            const message = await this.latest(chat, queued);
             const webhook = await this.webhook();
-            if (!webhook || !chat.threadId || !message.discordMessageId) return;
+            if (!webhook || !chat.threadId || !message?.discordMessageId || message.deletedAt) return;
             const { content, embeds } = await this.toDiscord(chat, message);
             await webhook.editMessage(message.discordMessageId, { threadId: chat.threadId, content, embeds, allowedMentions: { parse: [] } }).catch((err) => {
                 if (!isGone(err)) throw err;
@@ -393,9 +405,10 @@ export class ChatRelayService implements ChatRelay {
         });
     }
 
-    removed(chat: ChatRow, message: MessageRow) {
+    removed(chat: ChatRow, queued: MessageRow) {
         return this.queue(chat.id, async () => {
-            if (!chat.threadId || !message.discordMessageId) return;
+            const message = await this.latest(chat, queued);
+            if (!chat.threadId || !message?.discordMessageId) return;
             // The webhook's own copy, or a player's message kept as it was (it had files), which is the bot's to delete
             const webhook = await this.webhook();
             const byHook = await webhook?.deleteMessage(message.discordMessageId, chat.threadId).then(

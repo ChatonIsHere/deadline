@@ -16,10 +16,13 @@ interface Held {
 
 export const SIGNED_IN = 'signed-in';
 export const userRoom = (userId: string) => `user:${userId}`;
+/** One sign-in's open pages, to disconnect when it ends */
+export const sessionRoom = (sessionId: string) => `session:${sessionId}`;
 
 /** Where changes go: the live gateway's namespace, with a room for everyone signed in and one per person. */
 export interface Rooms {
     to(room: string | string[]): { emit(event: string, payload: unknown): void };
+    in?(room: string): { disconnectSockets(close?: boolean): void };
 }
 
 /**
@@ -81,6 +84,11 @@ export class LiveService {
     toUsers(userIds: Iterable<string>, event: string, payload: unknown) {
         const rooms = [...new Set(userIds)].map(userRoom);
         if (rooms.length) this.rooms?.to(rooms).emit(event, payload);
+    }
+
+    /** Signed out: that sign-in's other open pages stop hearing too. */
+    signedOut(sessionId: string | undefined) {
+        if (sessionId) this.rooms?.in?.(sessionRoom(sessionId)).disconnectSockets(true);
     }
 
     /** The chats a socket is showing now: the Messages page's and any mini windows (none, empty). */
