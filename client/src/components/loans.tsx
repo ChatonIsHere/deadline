@@ -225,7 +225,7 @@ function LoanItem({ loan: l, bank }: { loan: LoanView; bank: RunnerBankView }) {
     const as = { runnerId: bank.runner.id };
     const url = `/api/loans/${l.id}`;
     const approve = useAction(() => api(`${url}/approve`, 'POST', as), 'loan approved: the money has moved.');
-    const accept = useAction(() => api(`${url}/accept`, 'POST', as), 'terms taken: the money is in.');
+    const accept = useAction(() => api(`${url}/accept`, 'POST', { ...as, terms: { amount: l.amount, fee: l.fee, interest: l.interest, interestStyle: l.interestStyle, termWeeks: l.termWeeks, repayment: l.repayment } }), 'terms taken: the money is in.');
     const decline = useAction(() => api(`${url}/decline`, 'POST', as), l.side === 'borrower' && l.status === 'requested' ? 'request taken back.' : 'declined.');
     const forgive = useAction(() => api(`${url}/forgive`, 'POST', as), l.kind === 'plan' ? 'the rest forgiven.' : 'loan forgiven.');
     const take = useAction(() => api(`${url}/take`, 'POST', { ...as, accountId: null }), l.onDelivery ? 'plan taken: it starts when it is delivered.' : 'plan taken: payments start now.');

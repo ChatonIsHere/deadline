@@ -38,6 +38,8 @@ export class MotorpoolService {
         if (at.state === 'repair') throw new BadRequestException('The Family is still repairing it.');
         if (at.state !== 'home') return;
         await this.prisma.$transaction(async (tx) => {
+            // One at a time, so two called out at once don't both stay out
+            await tx.$queryRaw`SELECT id FROM runners WHERE id = ${runnerId}::uuid FOR UPDATE`;
             const swapped = moto >= FAMILY_HEAD_RANK ? { count: 0 } : await tx.vehicle.updateMany({ where: { runnerId, family: true, familyState: 'out', id: { not: vehicleId } }, data: { familyState: 'home', familyReady: null } });
             await tx.vehicle.update({ where: { id: vehicleId }, data: { familyState: 'out', familyReady: swapped.count ? new Date(nextMorning(now, user.timezone ?? NIGHT_CITY_TZ)) : null } });
         });
@@ -58,11 +60,12 @@ export class MotorpoolService {
         const { runner, vehicle } = await this.vehicle(user, runnerId, vehicleId);
         if (familyNow(vehicle.familyState, vehicle.familyReady, now).state === 'repair') throw new BadRequestException('The Family is repairing it already.');
         await this.prisma.$transaction(async (tx) => {
+            const { count } = await tx.vehicle.updateMany({ where: { id: vehicleId, runnerId, familyState: vehicle.familyState, familyReady: vehicle.familyReady }, data: { familyState: 'repair', familyReady: new Date(now + FAMILY_REPAIR_DAYS * 86_400_000) } });
+            if (!count) throw new BadRequestException('Someone else just changed it. Look again.');
             if (input.accountId) {
                 const account = await this.bank.payingFrom(user, runnerId, input.accountId, tx);
                 if (account) await this.bank.debit(tx, account.id, FAMILY_REPAIR_COST, { kind: 'spend', note: `The Family's repairs: ${vehicle.nickname || vehicle.name}`, runnerId, byName: atHandle(runner), byUserId: user.id });
             }
-            await tx.vehicle.update({ where: { id: vehicleId }, data: { familyState: 'repair', familyReady: new Date(now + FAMILY_REPAIR_DAYS * 86_400_000) } });
         });
         await checkVehicleHome(this.prisma, runnerId);
     }

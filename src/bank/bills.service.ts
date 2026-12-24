@@ -109,7 +109,7 @@ export class BillsService {
         return new Map(accountIds.map((id) => [id, sums.find((s) => s.accountId === id)?._sum.amount ?? 0]));
     }
 
-    /** Crews' HQ rent. What a past month's unpaid rent was isn't kept, so those only show when they were paid. */
+    /** Crews' rent: their HQ and any other places. What a past month's unpaid rent was isn't kept, so those only show when they were paid. */
     private async crewRent(month: string, current: string): Promise<Row[]> {
         const crews = await this.prisma.crew.findMany({ include: { improvements: true, rentPayments: { where: { period: month } } }, orderBy: { name: 'asc' } });
         const shares = month > current ? await this.bank.rentShares(crews.map((c) => c.id)) : new Map<string, never>();
@@ -122,7 +122,7 @@ export class BillsService {
                 continue;
             }
             const { due } = hqRent(c, c.improvements, this.discounts?.crewRent(c.id) ?? 0);
-            if (month < current || due <= 0 || !c.hqLiving || !rentStarted(c.rentFrom, month)) continue;
+            if (month < current || due <= 0 || !rentStarted(c.rentFrom, month)) continue;
             const account = await this.bank.crewAccount(this.prisma, c.id, null, 'bills');
             const has = Math.max(0, await this.bank.crewBalance(account.id));
             const note = has >= due ? `From ${account.name}` : `${account.name} has ${eb(has)}`;

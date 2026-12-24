@@ -111,14 +111,18 @@ export class InjuriesService {
         const priciest = [...rows].sort((a, b) => b.dv - a.dv)[0];
         const who = input.who?.trim() ?? '';
         await this.prisma.$transaction(async (tx) => {
+            // Theirs to treat first, then the bill: sent twice, it's paid once
+            const at = new Date();
+            for (const r of rows) {
+                const { count } = await tx.criticalInjury.updateMany({ where: { id: r.id, treatedAt: null }, data: { treatedAt: at, treatedBy: input.how, treatedWho: who, treatedCost: r.id === priciest.id ? cost : 0 } });
+                if (!count) throw new BadRequestException(`${r.name} is treated already.`);
+            }
             if (cost && input.accountId) {
                 const account = await this.bank.payingFrom(user, runnerId, input.accountId, tx);
                 const what = rows.map((r) => r.name).join(', ');
                 const beds = nights ? `, ${nights} night${nights === 1 ? '' : 's'}` : '';
                 if (account) await this.bank.debit(tx, account.id, cost, { kind: 'spend', note: `${TREATMENTS[input.how]}${who ? ` (${who})` : ''}: ${what}${beds}`.slice(0, 200), runnerId, byName: atHandle(runner), byUserId: user.id });
             }
-            const at = new Date();
-            for (const r of rows) await tx.criticalInjury.update({ where: { id: r.id }, data: { treatedAt: at, treatedBy: input.how, treatedWho: who, treatedCost: r.id === priciest.id ? cost : 0 } });
         });
         return this.view(user, runnerId);
     }

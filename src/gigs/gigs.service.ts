@@ -355,7 +355,8 @@ export class GigsService {
         if (!user.isAdmin) throw new ForbiddenException();
         if (gig.status !== 'pending') throw new BadRequestException('Only pending gigs can be approved or rejected.');
 
-        await this.prisma.gig.update({ where: { id }, data: { status: approved ? 'open' : 'rejected' } });
+        const { count } = await this.prisma.gig.updateMany({ where: { id, status: 'pending' }, data: { status: approved ? 'open' : 'rejected' } });
+        if (!count) throw new BadRequestException('Another admin answered this one first.');
         if (approved) this.post(id, { after: (view) => this.announce(view, user.id) });
         else this.post(id);
         if (gig.createdBy !== user.id) {
@@ -371,7 +372,8 @@ export class GigsService {
         if (status === 'completed') throw new BadRequestException('Complete a gig with its debrief form.');
         if (!NEXT_STATUSES[gig.status].includes(status)) throw new BadRequestException(`Can't go from ${gig.status} to ${status}.`);
 
-        await this.prisma.gig.update({ where: { id }, data: { status } });
+        const { count } = await this.prisma.gig.updateMany({ where: { id, status: gig.status }, data: { status } });
+        if (!count) throw new BadRequestException('Someone else just changed this gig. Look again.');
         if (status === 'cancelled') {
             const players = (await this.playersOn(id)).filter((p) => p !== user.id);
             await this.clearReserves(id);
@@ -458,7 +460,8 @@ export class GigsService {
         if (!slot) throw new BadRequestException((await this.isReserve(id, userId)) ? voice.alreadyReserve : voice.notIn);
         if (slot.state === 'confirmed') throw new BadRequestException(voice.alreadyConfirmed);
 
-        await this.prisma.gigSlot.update({ where: { id: slot.id }, data: confirmedNow() });
+        const { count } = await this.prisma.gigSlot.updateMany({ where: { id: slot.id, userId }, data: confirmedNow() });
+        if (!count) throw new BadRequestException(voice.notIn);
         this.post(id);
         return voice.confirmed();
     }
@@ -493,7 +496,9 @@ export class GigsService {
         const slot = await this.prisma.gigSlot.findFirst({ where: { id: slotId, gigId: id } });
         if (!slot?.userId) throw new NotFoundException();
 
-        await this.prisma.gigSlot.update({ where: { id: slotId }, data: emptied });
+        // Whoever was there when the button was pressed, not someone who took the slot since
+        const { count } = await this.prisma.gigSlot.updateMany({ where: { id: slotId, userId: slot.userId, runnerId: slot.runnerId }, data: emptied });
+        if (!count) throw new NotFoundException();
         if (slot.userId !== user.id) {
             const gig = await this.row(id);
             this.notify.fire('gigUpdates', [slot.userId], async () => linked(voice.kicked(gig.name, await this.handle(slot.runnerId)), 'Open on board', boardLink(gig)));
@@ -856,8 +861,13 @@ export class GigsService {
             }
 
             if (work.drop.length) {
-                await this.prisma.gigSlot.updateMany({ where: { gigId: gig.id, userId: { in: work.drop } }, data: emptied });
-                const dropped = work.drop;
+                // Not anyone who confirmed since this was read
+                const dropped: string[] = [];
+                for (const userId of work.drop) {
+                    const { count } = await this.prisma.gigSlot.updateMany({ where: { gigId: gig.id, userId, state: 'awaiting' }, data: emptied });
+                    if (count) dropped.push(userId);
+                }
+                if (!dropped.length) continue;
                 await this.afterRemoval(gig.id);
                 this.post(gig.id, { after: (view) => this.posts.notifyDropped(view, dropped) });
             }

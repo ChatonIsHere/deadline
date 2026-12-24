@@ -64,6 +64,11 @@ export async function teamSessionEnd(tx: Tx, runners: Pick<Runner, 'id' | 'owner
  * An Exec's Team Members (shared/exec-team.ts): the roster, their Loyalty and its history, Loyalty
  * Saves with Quinn, and replacements from HR. Their player and admins.
  */
+const noRoom = (runner: Runner) => {
+    const slots = teamSlots(rankOf(runner));
+    return slots ? `Rank ${rankOf(runner)} has room for ${slots} Team Member${slots === 1 ? '' : 's'}.` : 'An Exec gets their first Team Member at Rank 3.';
+};
+
 @Injectable()
 export class ExecTeamService {
     constructor(
@@ -121,7 +126,7 @@ export class ExecTeamService {
         const runner = await this.exec(user, runnerId);
         const slots = teamSlots(rankOf(runner));
         const have = await this.prisma.teamMember.count({ where: { runnerId, goneAt: null } });
-        if (have >= slots) throw new BadRequestException(slots ? `Rank ${rankOf(runner)} has room for ${slots} Team Member${slots === 1 ? '' : 's'}.` : 'An Exec gets their first Team Member at Rank 3.');
+        if (have >= slots) throw new BadRequestException(noRoom(runner));
         const r = await this.rolls(user, runner, input);
         await this.prisma.teamMember.create({
             data: { runnerId, name: input.name, job: input.job, cover: input.cover ?? '', row: r.row, loyalty: r.loyalty, note: input.note ?? '', log: { create: { amount: r.loyalty, note: `Hired: STAT row ${r.row}, Loyalty ${r.loyalty - 1} + 1${r.quinn ? ', rolled by Quinn' : ''}` } } },
@@ -186,11 +191,17 @@ export class ExecTeamService {
         const old = await this.member(runnerId, id);
         const r = await this.rolls(user, runner, { ...input, loyaltyRoll: 1 });
         await this.prisma.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT id FROM runners WHERE id = ${runnerId}::uuid FOR UPDATE`;
+            // Sent twice, or by two people: one replacement each
+            const now = await tx.teamMember.findUnique({ where: { id } });
+            if (!now || now.goneAt?.getTime() !== old.goneAt?.getTime()) throw new BadRequestException(`${old.name} has been replaced or let go already.`);
+            const room = await tx.teamMember.count({ where: { runnerId, goneAt: null, id: { not: id } } });
+            if (room >= teamSlots(rankOf(runner))) throw new BadRequestException(noRoom(runner));
+            if (!old.goneAt) await tx.teamMember.update({ where: { id }, data: { goneAt: new Date() } });
             if (input.accountId) {
                 const account = await this.bank.payingFrom(user, runnerId, input.accountId, tx);
                 if (account) await this.bank.debit(tx, account.id, HR_FEE, { kind: 'spend', note: `HR fees: a replacement for ${old.name}`, runnerId, byName: atHandle(runner), byUserId: user.id });
             }
-            if (!old.goneAt) await tx.teamMember.update({ where: { id }, data: { goneAt: new Date() } });
             await tx.teamMember.create({ data: { runnerId, name: input.name, job: input.job, cover: input.cover ?? '', row: r.row, loyalty: 1, note: input.note ?? '', log: { create: { amount: 1, note: `Replaced ${old.name}: STAT row ${r.row}, Loyalty 1` } } } });
         });
         return this.view(user, runnerId);

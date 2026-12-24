@@ -325,7 +325,7 @@ export class InventoryService {
     private async putIn(tx: Tx, user: Me, owner: FileOwner, containerId: string, input: CrewItemInput) {
         // One at a time in a container, so the same thing twice at once ends up as one line
         const held = await tx.$queryRaw<unknown[]>`SELECT id FROM inventory_containers WHERE id = ${containerId}::uuid FOR UPDATE`;
-        if (!held.length) throw new NotFoundException("That container isn't there any more.");
+        if (!held.length || !(await tx.inventoryContainer.count({ where: { id: containerId, ...ownedBy(owner) } }))) throw new NotFoundException("That container isn't there any more.");
         const by = { byUserId: user.id, byName: user.name };
         const same = await tx.inventoryItem.findFirst({ where: { containerId, name: { equals: input.name, mode: 'insensitive' }, description: input.description } });
         if (same) {

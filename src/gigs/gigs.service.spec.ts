@@ -623,6 +623,17 @@ describe('GigsService', () => {
             assert.deepEqual(await states(gig.id), [[null, 'interested']]);
         });
 
+        it('is completed and paid once, however many debriefs are sent', async () => {
+            const gig = await gigs.create(admin, input(one));
+            await gigs.join('a', gig.id);
+            const crew = await prisma.crew.create({ data: { name: 'Moxes', slug: 'moxes', ownerId: 'a', ranks: ['Boss'] } });
+            const { runnerId } = await prisma.gigSlot.findFirstOrThrow({ where: { gigId: gig.id } });
+            await prisma.crewMember.create({ data: { crewId: crew.id, runnerId: runnerId!, rank: 'Boss' } });
+            const both = await Promise.allSettled([1, 2].map(() => debrief.complete(admin, gig.id, { ...noRewards, crews: [{ crewId: crew.id, hqIp: 10 }] } as never)));
+            assert.deepEqual(both.map((r) => r.status).sort(), ['fulfilled', 'rejected']);
+            assert.equal((await prisma.crewHqEntry.findMany({ where: { gigId: gig.id } })).length, 1);
+        });
+
         it('clears the reserves when the gig is completed', async () => {
             const gig = await gigs.create(admin, input(one));
             await gigs.join('a', gig.id);

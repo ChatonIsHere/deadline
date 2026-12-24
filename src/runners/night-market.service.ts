@@ -4,6 +4,7 @@ import type { NightMarket, Runner } from '@prisma/client';
 import { ChatsService } from '../chats/chats.service';
 import { rankMap, stringList } from '../prisma/json';
 import { PrismaService } from '../prisma/prisma.service';
+import { cityMonth } from '../properties/homes';
 import {
     FIXER_ROLE,
     GOODS,
@@ -20,7 +21,6 @@ import type { Me } from '../shared/schemas';
 
 const isFixer = (r: Pick<Runner, 'role' | 'extraRoles'>) => r.role === FIXER_ROLE || stringList(r.extraRoles).includes(FIXER_ROLE);
 const rankOf = (r: Pick<Runner, 'roleRanks'>) => rankMap(r.roleRanks)[FIXER_ROLE] ?? 0;
-const monthOf = (now: number) => new Date(now).toISOString().slice(0, 7);
 const toView = (m: NightMarket): NightMarketView => ({
     id: m.id,
     month: m.month,
@@ -56,7 +56,7 @@ export class NightMarketService {
 
     async view(user: Me, runnerId: string, now = Date.now()): Promise<NightMarketsView> {
         const runner = await this.fixer(user, runnerId);
-        const month = monthOf(now);
+        const month = cityMonth(now);
         const rows = await this.prisma.nightMarket.findMany({ where: { runnerId }, orderBy: { month: 'desc' }, take: 6 });
         const current = rows.find((m) => m.month === month);
         const rank = rankOf(runner);
@@ -70,7 +70,7 @@ export class NightMarketService {
         if (rank < NIGHT_MARKET_RANK) throw new BadRequestException(`A Fixer sets up Night Markets from Operator Rank ${NIGHT_MARKET_RANK}.`);
         const rolls = rollMarket(die, rank >= MIDNIGHT_MARKET_RANK);
         try {
-            await this.prisma.nightMarket.create({ data: { runnerId, month: monthOf(now), name: input.name ?? '', where: input.where ?? '', rolls: rolls as object } });
+            await this.prisma.nightMarket.create({ data: { runnerId, month: cityMonth(now), name: input.name ?? '', where: input.where ?? '', rolls: rolls as object } });
         } catch {
             throw new ConflictException(`${runner.handle} has set up this month's already.`);
         }

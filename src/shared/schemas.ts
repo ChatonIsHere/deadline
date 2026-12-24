@@ -1670,6 +1670,11 @@ export type LoanCounterInput = z.infer<typeof loanCounterInput>;
 /** Which of the player's runners is acting: the borrower, or a holder of the lending account */
 export const loanActInput = z.object({ runnerId: id });
 export type LoanActInput = z.infer<typeof loanActInput>;
+const agreedTerms = z.object({ amount: z.number().int(), fee: z.number().int(), interest: z.number().int(), interestStyle: z.enum(LOAN_INTEREST_STYLES), termWeeks: z.number().int(), repayment: z.enum(LOAN_REPAYMENTS) });
+export type LoanTerms = Pick<z.infer<typeof agreedTerms>, 'amount' | 'fee' | 'interest' | 'termWeeks'> & { interestStyle: string; repayment: string };
+/** Saying yes to a lender's terms: the ones on the screen, so terms changed meanwhile aren't agreed to unread */
+export const loanAcceptInput = loanActInput.extend({ terms: agreedTerms.optional() });
+export type LoanAcceptInput = z.infer<typeof loanAcceptInput>;
 /** A lender counting money the borrower sent them in a chat as a payment on the loan */
 export const loanTowardsInput = z.object({ runnerId: id, transferId: id });
 export type LoanTowardsInput = z.infer<typeof loanTowardsInput>;

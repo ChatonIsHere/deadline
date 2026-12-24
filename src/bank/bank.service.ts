@@ -1097,6 +1097,7 @@ export class BankService {
 
     /** Money into a crew account. */
     async creditCrew(tx: Tx, account: CrewAccountRef, amount: number, entry: CrewEntryFor) {
+        if (await tx.crewAccount.count({ where: { id: account.id, closedAt: { not: null } } })) throw new BadRequestException(`${account.name} is closed.`);
         await tx.crewFundEntry.create({ data: { crewId: account.crewId, accountId: account.id, amount, ...entry } });
     }
 

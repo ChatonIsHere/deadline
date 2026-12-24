@@ -458,6 +458,24 @@ describe('HoldingsService', () => {
             assert.deepEqual([await bank.crewBalance(primary.id), (await prisma.crew.findUniqueOrThrow({ where: { id: crewId } })).hqLiving], [80_000, null]);
         });
 
+        it("doesn't put back a room someone took out, or lose one they built, while the form was open", async () => {
+            const [p] = (await take(a, C(crewId), 'industrial-unit')).properties;
+            const rooms = p.rooms.map((r) => ({ id: r.id, name: r.name, purposes: r.purposes, beds: r.beds, note: r.note, for: [] }));
+            const had = rooms.map((r) => r.id);
+            const built = (await holdings.setRooms(a, p.id, { name: p.name, had, rooms: [...rooms, { name: 'Lab', purposes: ['workshop'], beds: 0, note: '', for: [] }] })).properties[0];
+            await assert.rejects(holdings.setRooms(a, p.id, { name: 'The Den', had, rooms }), /Someone else changed the rooms/);
+            assert.deepEqual(((await prisma.property.findUniqueOrThrow({ where: { id: p.id } })).rooms as { name: string }[]).map((r) => r.name), built.rooms.map((r) => r.name));
+        });
+
+        it("lets an admin settle a sale by a runner who has died since", async () => {
+            const main = await account(vex, 200_000);
+            const [own] = (await take(a, R(vex), 'low-1', { how: 'buy', accountId: main, home: false })).properties.filter((x) => x.owned);
+            await holdings.sell(a, own.id, { accountId: main });
+            await prisma.runner.update({ where: { id: vex }, data: { status: 'dead' } });
+            assert.deepEqual(await holdings.finishSale(admin, own.id, 1000), []);
+            assert.equal(await prisma.property.count({ where: { id: own.id } }), 0);
+        });
+
         it("an admin's own numbers for a place count for those living there", async () => {
             const [p] = (await take(a, C(crewId), 'middle-4')).properties;
             await roomsAccount();

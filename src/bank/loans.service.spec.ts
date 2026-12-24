@@ -6,7 +6,7 @@ import type { NotifyService } from '../discord/notify.service';
 import type { LoanPoolInput, Me, PlanOfferInput } from '../shared/schemas';
 import { toSlug } from '../shared/slug';
 import { BankService } from './bank.service';
-import { LoansService } from './loans.service';
+import { LoansService, MAX_OWED } from './loans.service';
 
 const person = (id: string, roles: Partial<Me> = {}): Me => ({ id, name: id, avatar: null, isOwner: false, isAdmin: false, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false, ...roles });
 const admin = person('admin', { isAdmin: true, isEdgerunner: false });
@@ -103,13 +103,16 @@ describe('LoansService', () => {
         await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 800, note: '' });
         const { id } = await only('b');
         await assert.rejects(loans.approve(b, id, ids.b), /Only Lend's holders/);
-        await assert.rejects(loans.accept(b, id, ids.b), /requested now/);
+        await assert.rejects(loans.accept(b, id, { runnerId: ids.b }), /requested now/);
         await loans.counter(a, id, { runnerId: ids.a, amount: 500, fee: 5, interest: 20, interestStyle: 'simple', termWeeks: 3, repayment: 'end', note: 'Half' });
         let loan = await only('b');
         assert.deepEqual([loan.status, loan.turn, loan.amount, loan.interest, loan.termWeeks, loan.repayment, loan.counterNote], ['countered', 'borrower', 500, 20, 3, 'end', 'Half']);
         await assert.rejects(loans.approve(a, id, ids.a), /countered now/);
-        await assert.rejects(loans.accept(a, id, ids.a), /Only b's player/);
-        await loans.accept(b, id, ids.b);
+        await assert.rejects(loans.accept(a, id, { runnerId: ids.a }), /Only b's player/);
+        // The terms on their screen, not ones changed since
+        const terms_ = { amount: 500, fee: 5, interest: 20, interestStyle: 'simple' as const, termWeeks: 3, repayment: 'end' as const };
+        await assert.rejects(loans.accept(b, id, { runnerId: ids.b, terms: { ...terms_, interest: 10 } }), /just changed the terms/);
+        await loans.accept(b, id, { runnerId: ids.b, terms: terms_ });
         loan = await only('b');
         // Its new fee is owed on top from the start
         assert.deepEqual([loan.status, loan.fee, loan.interestStyle, loan.owed, loan.dueDates.length], ['active', 5, 'simple', 525, 3]);
@@ -130,7 +133,7 @@ describe('LoansService', () => {
         // The account runs short before the borrower takes the terms: they don't see its balance, the lender hears
         await bank.adjust(admin, acct.lend, { amount: -500, note: 'Gone' }, ids.a);
         told = [];
-        await assert.rejects(loans.accept(b, id, ids.b), (err: Error) => /doesn't have that much/.test(err.message) && !/500eb/.test(err.message));
+        await assert.rejects(loans.accept(b, id, { runnerId: ids.b }), (err: Error) => /doesn't have that much/.test(err.message) && !/500eb/.test(err.message));
         assert.deepEqual(told.map((t) => [t.kind, t.users]), [['loans', ['a']]]);
         assert.equal((await only('b')).status, 'countered');
     });
@@ -185,6 +188,38 @@ describe('LoansService', () => {
         await bank.close(admin, acct.lend, ids.a);
         assert.equal((await only('b')).status, 'declined');
         assert.deepEqual((await loans.forRunner(b, ids.b)).pools, []);
+    });
+
+    it("won't move money on from an account the lender doesn't hold any more", async () => {
+        await loans.setPool(a, acct.lend, ids.a, terms());
+        await loans.request(b, { runnerId: ids.b, accountId: acct.lend, amount: 600, note: '' });
+        const { id } = await only('b');
+        await loans.approve(a, id, ids.a);
+        const chat = await prisma.chat.create({ data: { kind: 'group' } });
+        const m = await prisma.chatMessage.create({ data: { chatId: chat.id, runnerId: ids.b, sentBy: 'b', body: '' } });
+        // It landed in an account that's c's now
+        const { id: transferId } = await prisma.bankTransfer.create({ data: { fromRunnerId: ids.b, toRunnerId: ids.a, amount: 50, note: '', fromAccountId: acct.b, toAccountId: acct.c, chatMessageId: m.id, byUserId: 'b' } });
+        await assert.rejects(loans.towards(a, id, { runnerId: ids.a, transferId }), /doesn't hold the account/);
+        assert.deepEqual([await balance(acct.c), (await only('b')).owed, (await prisma.bankTransfer.findUniqueOrThrow({ where: { id: transferId } })).loanId], [100, 600, null]);
+    });
+
+    it('stops interest at the most the board can hold, and one loan failing leaves the rest running', async () => {
+        await loans.setPool(a, acct.lend, ids.a, terms());
+        for (const who of ['b', 'c'] as const) {
+            await loans.request(who === 'b' ? b : c, { runnerId: ids[who], accountId: acct.lend, amount: 100, note: '' });
+            await loans.approve(a, (await only(who)).id, ids.a);
+        }
+        const [first, second] = [(await only('b')).id, (await only('c')).id];
+        await prisma.loan.updateMany({ data: { interest: 100, interestStyle: 'compound' } });
+        await prisma.loanEntry.create({ data: { loanId: first, kind: 'interest', amount: 1_999_999_000 } });
+        await loans.run(Date.now() + 15 * 86_400_000);
+        assert.equal((await only('b')).owed, MAX_OWED);
+        assert.equal((await only('c')).owed, 400);
+        // One whose week is in already can't be worked out: the other still is
+        await prisma.loanEntry.create({ data: { loanId: second, kind: 'interest', amount: 1, period: 'w003' } });
+        await prisma.loan.update({ where: { id: first }, data: { interestWeeks: 0 } });
+        await loans.run(Date.now() + 22 * 86_400_000);
+        assert.equal((await prisma.loan.findUniqueOrThrow({ where: { id: first } })).interestWeeks, 3);
     });
 
     it("lets the lender count money the borrower sent in a chat as a payment, once, moving it into the lending account", async () => {

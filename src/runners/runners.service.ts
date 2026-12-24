@@ -242,7 +242,7 @@ export class RunnersService {
         } else await adoptRunner(this.prisma, row.id);
         if (starts) await this.downtime.startFirstMonth(row);
         await this.library.refreshUsage([row.imageId, ...artIds]);
-        await this.linkPastGigs(row);
+        await this.linkPastGigs(user, row);
         this.gigs.refresh(await this.liveGigs(row.id));
         return this.get(user, row.id);
     }
@@ -273,7 +273,7 @@ export class RunnersService {
         await this.sharing.moved(user, r, updated);
         await this.rehome(user, r, updated);
         if (starts) await this.downtime.startFirstMonth(updated);
-        await this.linkPastGigs(updated);
+        await this.linkPastGigs(user, updated);
         // A fixer character's gigs follow it to its new player
         if (ownerId !== r.ownerId) await this.prisma.gig.updateMany({ where: { fixerRunnerId: id }, data: { fixerId: ownerId } });
         await this.library.refreshUsage([input.imageId, r.imageId, ...artIds, ...hadArt]);
@@ -410,12 +410,13 @@ export class RunnersService {
      * Gigs posted with this fixer's name typed in rather than picked (before they were on file)
      * become theirs: the fixer's profile lists them and their runners can review them. Matches
      * the name they go by as a fixer, ignoring case. Gigs already tied to a fixer stay as they are.
+     * A gig that isn't over is only an admin's to give: whoever has it runs it and is paid for it.
      */
-    private async linkPastGigs(r: Runner) {
+    private async linkPastGigs(user: Me, r: Runner) {
         if (!this.isFixer(r)) return;
         const name = r.fixerAlias ?? r.handle;
         await this.prisma.gig.updateMany({
-            where: { fixerRunnerId: null, fixerName: { equals: name, mode: 'insensitive' } },
+            where: { fixerRunnerId: null, fixerName: { equals: name, mode: 'insensitive' }, ...(!user.isAdmin && { status: 'completed' }) },
             data: { fixerRunnerId: r.id, fixerId: r.ownerId, fixerName: name },
         });
     }

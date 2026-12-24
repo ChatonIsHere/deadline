@@ -566,7 +566,7 @@ function RoomsForm({ holder, view, p, onDone }: { holder: Holder; view: Properti
                 const result = propertyRoomsInput.safeParse(form);
                 if (!result.success) return setError(firstIssue(result.error));
                 setError('');
-                save.mutate(form);
+                save.mutate({ ...form, had: start.rooms.flatMap((r) => r.id ?? []) });
             }}
         >
             <DialogTitle

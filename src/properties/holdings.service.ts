@@ -284,7 +284,7 @@ export class HoldingsService {
     }
 
     async unsell(user: Me, id: string): Promise<PropertiesView> {
-        const { h } = await this.mine(user, id);
+        const { h } = await this.mine(user, id, true);
         await this.prisma.property.update({ where: { id }, data: { sellAskedAt: null, sellAccountId: null, sellNote: '', sellById: null } });
         return this.view(user, h);
     }
@@ -315,7 +315,7 @@ export class HoldingsService {
     /** An admin finishes a sale: the money goes in and the place goes, or (no amount) it's turned down. */
     async finishSale(user: Me, id: string, amount: number | null, now = Date.now()): Promise<PropertySaleView[]> {
         if (!user.isAdmin) throw new ForbiddenException();
-        const { p, h } = await this.mine(user, id);
+        const { p, h } = await this.mine(user, id, true);
         if (!p.sellAskedAt) throw new BadRequestException("That isn't up for sale now.");
         if (amount === null) {
             await this.unsell(user, id);
@@ -356,11 +356,14 @@ export class HoldingsService {
         const { p, h } = await this.mine(user, id);
         const body = propertyRoomsInput.parse(input);
         const before = roomsOf(p);
+        const changed = () => new BadRequestException('Someone else changed the rooms. Reload and try again.');
+        // One built or taken out since the form was opened isn't in it, and would go the other way
+        if (body.had && (body.had.length !== before.length || before.some((b) => !body.had!.includes(b.id)))) throw changed();
         const build = p.open || user.isAdmin;
         const people = new Set(h.kind === 'crews' ? (await this.crews.get(h.id)).members.map((m) => m.id) : [h.id, ...(p.home ? await tenantsOf(this.prisma, h.id) : [])]);
         const rooms: PropertyRoom[] = body.rooms.map((r) => {
             const was = before.find((b) => b.id === r.id);
-            if (r.id && !was) throw new BadRequestException('Someone else changed the rooms. Reload and try again.');
+            if (r.id && !was) throw changed();
             if (!was && !build) throw new BadRequestException(`${p.name} isn't an open building: its rooms are the ones it has.`);
             if (p.open && p.crewId && !user.isAdmin && r.beds > (was?.beds ?? 0)) throw new BadRequestException(`Install ${r.name} instead: a bedroom here is paid for, and has a class.`);
             if (was && !build && was.beds !== r.beds) throw new BadRequestException(`${was.name} can't be made ${r.beds ? 'a bedroom' : 'anything but a bedroom'}: only an open building's bedrooms are built.`);
@@ -377,6 +380,8 @@ export class HoldingsService {
         if (h.kind === 'runners' && bedroomCount(rooms) > CUSTOM_LIMITS.bedrooms) throw new BadRequestException(`${CUSTOM_LIMITS.bedrooms} bedrooms at most.`);
         await this.prisma.$transaction(async (tx) => {
             await this.lock(tx, h);
+            const now_ = await tx.property.findUnique({ where: { id } });
+            if (!now_ || JSON.stringify(roomsOf(now_)) !== JSON.stringify(before)) throw changed();
             if (p.home) {
                 const let_ = h.kind === 'crews' ? await tx.crewRentShare.findMany({ where: { room: { not: null }, account: { crewId: h.id, closedAt: null } } }) : (await tx.runnerRoom.findMany({ where: { hostId: h.id } })).map((r) => ({ ...r, room: r.name }));
                 const extra = h.kind === 'crews' ? ((await tx.crewImprovement.findUnique({ where: { crewId_key: { crewId: h.id, key: 'rent-reduction' } } }))?.upgrades ?? 0) : -1;
@@ -641,7 +646,7 @@ export class HoldingsService {
 
     /** A crew's rent this month is what it was on the 1st: paid before anything changes it. */
     private async checkRent(user: Me, h: Holding, now: number) {
-        if (h.kind === 'crews' && !user.isAdmin && (await owesRent(this.prisma, h.id, now))) throw new BadRequestException(`Pay this month's rent first: ${h.name} still owes it.`);
+        if (h.kind === 'crews' && !user.isAdmin && (await owesRent(this.prisma, h.id, this.hq.rentDiscount(h.id), now))) throw new BadRequestException(`Pay this month's rent first: ${h.name} still owes it.`);
     }
 
     private async pay(tx: Tx, user: Me, h: Holding, accountId: string | null, price: number, note: string) {
@@ -692,10 +697,11 @@ export class HoldingsService {
         throw h.runner ? new BadRequestException(`${h.name} is ${h.runner.status}.`) : new ForbiddenException(`Only ${h.name}'s founders run its property.`);
     }
 
-    private async mine(user: Me, id: string): Promise<{ p: Property; h: Holding }> {
+    /** `selling`: an admin settles a sale whoever has it, even a runner who's retired or dead since they asked. */
+    private async mine(user: Me, id: string, selling = false): Promise<{ p: Property; h: Holding }> {
         const p = await this.prisma.property.findUnique({ where: { id } });
         if (!p) throw new NotFoundException('That property is gone.');
-        const h = await this.managed(user, holderOf(p));
+        const h = selling && user.isAdmin ? await this.holding(user, holderOf(p)) : await this.managed(user, holderOf(p));
         await this.adopt(h);
         const now = await this.prisma.property.findUnique({ where: { id } });
         if (!now) throw new NotFoundException('That property is gone.');

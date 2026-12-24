@@ -330,9 +330,9 @@ export async function writeCrew(tx: Db, crewId: string, now = Date.now()): Promi
 }
 
 /** Rent the crew still owes for this Night City month, asked for by anything that would change how much it is */
-export async function owesRent(db: Db, crewId: string, now = Date.now()): Promise<boolean> {
+export async function owesRent(db: Db, crewId: string, discount: number, now = Date.now()): Promise<boolean> {
     const crew = await db.crew.findUniqueOrThrow({ where: { id: crewId }, include: { improvements: { select: { key: true } }, rentPayments: { where: { period: cityMonth(now) } } } });
-    return hqRent(crew, crew.improvements).due > 0 && !crew.rentPayments.length && (!crew.rentFrom || crew.rentFrom <= cityMonth(now));
+    return hqRent(crew, crew.improvements, discount).due > 0 && !crew.rentPayments.length && (!crew.rentFrom || crew.rentFrom <= cityMonth(now));
 }
 
 // The month they're in: living somewhere else changes its DT and Humanity as if they'd been there since the 1st

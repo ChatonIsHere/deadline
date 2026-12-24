@@ -353,7 +353,7 @@ const propertyRoom = z
     })
     .refine((r) => new Set(r.purposes).size === r.purposes.length, 'A room has each purpose once.')
     .refine((r) => r.purposes.includes('bedroom') === r.beds > 0, 'A bedroom sleeps at least one, and nothing else sleeps anyone.');
-export const propertyRoomsInput = z.object({ name: z.string().trim().min(1, 'Name it.').max(80), rooms: z.array(propertyRoom).max(MAX_PROPERTY_ROOMS) });
+export const propertyRoomsInput = z.object({ name: z.string().trim().min(1, 'Name it.').max(80), rooms: z.array(propertyRoom).max(MAX_PROPERTY_ROOMS), /** The rooms it had when the form was opened */ had: z.array(z.string()).max(MAX_PROPERTY_ROOMS).optional() });
 export type PropertyRoomsInput = z.input<typeof propertyRoomsInput>;
 
 export const installCostsInput = z

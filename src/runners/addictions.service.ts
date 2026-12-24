@@ -63,11 +63,12 @@ export class AddictionsService {
         if (a.curedAt) throw new BadRequestException(`${a.name} is cured already.`);
         const cost = THERAPY[input.how ?? 'paid'].cost;
         await this.prisma.$transaction(async (tx) => {
+            const { count } = await tx.addiction.updateMany({ where: { id, curedAt: null }, data: { curedAt: new Date() } });
+            if (!count) throw new BadRequestException(`${a.name} is cured already.`);
             if (cost && input.accountId) {
                 const account = await this.bank.payingFrom(user, runnerId, input.accountId, tx);
                 if (account) await this.bank.debit(tx, account.id, cost, { kind: 'spend', note: `Addiction therapy: ${a.name}`, runnerId, byName: atHandle(runner), byUserId: user.id });
             }
-            await tx.addiction.update({ where: { id }, data: { curedAt: new Date() } });
         });
         return this.list(user, runnerId);
     }

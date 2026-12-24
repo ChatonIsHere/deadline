@@ -108,8 +108,9 @@ export class DebriefService {
         const leaving: Leaving[] = [];
         const touched = { accounts: [] as string[], crews: [] as string[] };
         const dt = await this.prisma.$transaction(async (tx) => {
-            await tx.gig.update({
-                where: { id },
+            // Two debriefs sent at once, or one as the gig's cancelled: only the first counts
+            const { count } = await tx.gig.updateMany({
+                where: { id, status: { in: ACTIVE } },
                 data: {
                     status: 'completed',
                     completedAt: new Date(),
@@ -124,6 +125,10 @@ export class DebriefService {
                     noCombat: input.noCombat ?? false,
                 },
             });
+            if (!count) throw new BadRequestException('Only live gigs can be completed.');
+            // Someone joined or left while it was being filled in: what was split isn't who was there
+            const there = await tx.gigSlot.findMany({ where: { gigId: id, runnerId: { not: null } }, select: { runnerId: true } });
+            if (there.length !== slots.length || there.some((s) => !slots.some((x) => x.runnerId === s.runnerId))) throw new BadRequestException('The crew on this gig just changed. Check who was there and send it again.');
             await tx.gigReward.deleteMany({ where: { gigId: id } });
             // Nobody is waiting for a slot on a finished gig
             await this.gigs.clearReserves(id, tx);

@@ -73,6 +73,15 @@ describe('InjuriesService', () => {
         // Executive cover takes the Surgery; a Medtech costs nothing
         await prisma.subscription.create({ data: { runnerId: r.id, entry: 'gear/trauma-team-executive', name: 'Trauma Team Executive', cost: 1000, period: 'month' } });
         const burnt = view.open[0].id;
+        // Sent twice at once: treated and billed once
+        const twice = (await injuries.add(a, r.id, { name: 'Bruised', dv: 13 })).open.find((i) => i.name === 'Bruised')!.id;
+        const was = await balance(account);
+        const both = await Promise.allSettled([1, 2].map(() => injuries.treat(a, r.id, { ids: [twice], how: 'hospital', accountId: account })));
+        assert.deepEqual(both.map((x) => x.status).sort(), ['fulfilled', 'rejected']);
+        const { treatedCost } = await prisma.criticalInjury.findUniqueOrThrow({ where: { id: twice } });
+        assert.equal(was - (await balance(account)), treatedCost);
+        await prisma.criticalInjury.delete({ where: { id: twice } });
+        await prisma.bankEntry.deleteMany({ where: { accountId: account, amount: -treatedCost! } });
         view = await injuries.treat(a, r.id, { ids: [burnt], how: 'trauma-team' });
         assert.equal(view.treated.find((i) => i.id === burnt)!.treated!.cost, 0);
         assert.equal(await balance(account), 700);

@@ -134,6 +134,7 @@ export class DowntimeService {
         const { rent } = totals(choice, (await this.discountsOf(this.prisma, [r])).get(r.id) ?? NO_DISCOUNT);
         if (!rent) return;
         const bill = await this.prisma.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT id FROM runners WHERE id = ${r.id}::uuid FOR UPDATE`;
             if (await tx.downtimeEntry.count({ where: { runnerId: r.id, month, kind: 'monthly' } })) return null;
             const bill = await this.billFor(tx, r, month, rent, billNote(month, true));
             await tx.downtimeEntry.create({
@@ -216,12 +217,13 @@ export class DowntimeService {
      * nothing extra. Admins' discounts come off first; then a crew's Morale Boost takes 50eb off
      * their Lifestyle and, once Upgraded, rolls the Humanity they restore.
      */
-    private grant(r: Runner, period: string, perks: RunnerPerks, discount: Discount): Promise<MonthlyLine | null> {
+    private grant(before: Runner, period: string, perks: RunnerPerks, discount: Discount): Promise<MonthlyLine | null> {
         return this.prisma.$transaction(async (tx) => {
-            const { count } = await tx.runner.updateMany({ where: { id: r.id, downtimeGrantedFor: r.downtimeGrantedFor }, data: { downtimeGrantedFor: period } });
+            const { count } = await tx.runner.updateMany({ where: { id: before.id, downtimeGrantedFor: before.downtimeGrantedFor }, data: { downtimeGrantedFor: period } });
             if (!count) return null;
-            // Found resources as they are now, not when the run started: set or cleared since, it counts
-            const [{ found_lifestyle: found } = { found_lifestyle: null }] = await tx.$queryRaw<{ found_lifestyle: string | null }[]>`SELECT found_lifestyle FROM runners WHERE id = ${r.id}::uuid FOR UPDATE`;
+            // The runner as they are now, not when the run started: moved, or on found resources since, it counts
+            const r = await tx.runner.findUniqueOrThrow({ where: { id: before.id } });
+            const found = r.foundLifestyle;
             const choice = choiceOf(r, perks, found);
             if (r.status !== 'active' || !hasLiving(choice)) return null;
             const t = totals(choice, discount);

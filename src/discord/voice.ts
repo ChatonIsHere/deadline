@@ -77,8 +77,8 @@ export const voice = {
     dtSkipped: (handle: string) => say('quiet', `${n(handle)} sat this month out. no DT, nothing due.`),
     monthStart: () => say('act', "new month. DT has reset and this month's is in."),
     monthEnd: () => say('act', "DT resets at noon tomorrow. use it or lose it, choom."),
-    rentDue: (crew: string) => say('bad', `rent's due on ${crew}'s HQ. landlords in this city don't send second notices.`),
-    rentFromFund: (crew: string) => say('good', `${crew}'s HQ rent is paid, straight out of the crew fund. landlord's happy. for now.`),
+    rentDue: (crew: string) => say('bad', `rent's due for ${crew}. landlords in this city don't send second notices.`),
+    rentFromFund: (crew: string) => say('good', `${crew}'s rent is paid, straight out of the crew fund. landlord's happy. for now.`),
     bankInvite: (by: string, account: string, handle: string) => say('act', `${n(by)} wants ${n(handle)} on the ${n(account)} account. say yes or no on the board.`),
     bankIn: (handle: string, amount: string, account: string, from: string, note: string) => say('good', `${amount} just landed in ${n(handle)}'s ${n(account)} account, from ${n(from)}: ${note}`),
     /** Loan news, already worded by the loans service */

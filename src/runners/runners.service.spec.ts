@@ -27,10 +27,12 @@ const members = {
     me: async (id: string) => players.find((p) => p.id === id) ?? null,
     member: (id: string) => ({ id, name: id, avatar: null }),
     isEdgerunner: (id: string) => !!players.find((p) => p.id === id)?.isEdgerunner,
-    isFixerRunner: (r: { role: string; ownerId: string | null }) => r.role === 'Fixer' && !r.ownerId,
+    isFixerRunner: (r: { role: string; ownerId: string | null }) => r.role === 'Fixer' && (!r.ownerId || playerFixers.has(r.ownerId)),
     admins: () => [],
     dm: async () => [],
 } as unknown as MembersService;
+/** Players with the Fixer role on the server */
+const playerFixers = new Set<string>();
 const settings = { get: () => ({ guildId: '1', runnerRoles: CORE_ROLES, reminderHours: 8, confirmHours: 48 }) } as unknown as SettingsService;
 const library = { exists: async () => true, pick: async () => null, refreshUsage: async () => {} } as unknown as LibraryService;
 const posts = { sync: async () => ({ threadId: 'thread', overflowIds: [] }), askToConfirm: async () => {} } as unknown as GigPostService;
@@ -314,6 +316,12 @@ describe('RunnersService', () => {
         const linked = await prisma.gig.findUniqueOrThrow({ where: { id: typed.id } });
         assert.deepEqual([linked.fixerRunnerId, linked.fixerName], [jay.id, 'Jay']);
         assert.equal((await prisma.gig.findUniqueOrThrow({ where: { id: other.id } })).fixerRunnerId, null);
+        // A player making a fixer by that name gets the finished ones, never one that's still running
+        const live = await prisma.gig.create({ data: { name: 'Live', fixerName: 'Padre', location: 'Watson', brief: '', pay: 1000, status: 'open', createdBy: 'admin' } });
+        const done = await prisma.gig.create({ data: { name: 'Done', fixerName: 'Padre', location: 'Watson', brief: '', pay: 1000, status: 'completed', createdBy: 'admin' } });
+        playerFixers.add(players[1].id);
+        const padre = await runners.create(players[1], input({ role: 'Fixer', handle: 'Padre', slug: 'padre' })).finally(() => playerFixers.clear());
+        assert.deepEqual(await Promise.all([live, done].map(async (g) => (await prisma.gig.findUniqueOrThrow({ where: { id: g.id } })).fixerRunnerId)), [null, padre.id]);
         // An alias set later links gigs under that name too
         await prisma.gig.update({ where: { id: other.id }, data: { fixerName: 'The Jaybird' } });
         await runners.update(admin, jay.id, input({ ownerId: null, role: 'Fixer', handle: 'Jay', fixerAlias: 'The Jaybird' }));

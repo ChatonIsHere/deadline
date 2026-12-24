@@ -46,5 +46,10 @@ describe('ExecTeamService', () => {
         // Wheels goes; HR sends a replacement at Loyalty 1
         v = await team.replace(a, exec.id, wheels.id, { name: 'Wheels II', job: 'driver', row: 3 });
         assert.deepEqual(v.members.map((m) => [m.name, m.loyalty, m.gone]), [['Brick', 10, false], ['Wheels II', 1, false], ['Wheels', 1, true]]);
+        // Pressed again, there's no room for a second one
+        await assert.rejects(team.replace(a, exec.id, wheels.id, { name: 'Wheels III', job: 'driver', row: 3 }), /room for 2/);
+        const both = await Promise.allSettled([1, 2].map((n) => team.replace(a, exec.id, brick.id, { name: `Brick ${n}`, job: 'bodyguard', row: 3 })));
+        assert.deepEqual(both.map((r) => r.status).sort(), ['fulfilled', 'rejected']);
+        assert.equal((await team.view(a, exec.id)).members.filter((m) => !m.gone).length, 2);
     });
 });

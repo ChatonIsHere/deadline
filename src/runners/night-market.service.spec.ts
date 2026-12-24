@@ -34,6 +34,8 @@ describe('Night Markets', () => {
         assert.equal(v.current?.rolls.midnight, null);
         assert.equal(v.canSetUp, false);
         await assert.rejects(markets.setUp(a, f.id, {}, now), /already/);
-        assert.equal((await markets.view(a, f.id, new Date('2027-03-01T00:00:00Z').getTime())).canSetUp, true);
+        // The month turns at noon on the 1st in Night City, as downtime does
+        assert.equal((await markets.view(a, f.id, new Date('2027-03-01T19:59:00Z').getTime())).canSetUp, false);
+        assert.equal((await markets.view(a, f.id, new Date('2027-03-01T20:00:00Z').getTime())).canSetUp, true);
     });
 });

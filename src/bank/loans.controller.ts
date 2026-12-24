@@ -11,6 +11,8 @@ import {
     type PlanOfferInput,
     loanActInput,
     type LoanActInput,
+    loanAcceptInput,
+    type LoanAcceptInput,
     loanCounterInput,
     type LoanCounterInput,
     loanPoolSave,
@@ -65,8 +67,8 @@ export class LoansController {
 
     @Post('loans/:id/accept')
     @HttpCode(204)
-    accept(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(loanActInput)) body: LoanActInput) {
-        return this.loans.accept(user, id, body.runnerId);
+    accept(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(loanAcceptInput)) body: LoanAcceptInput) {
+        return this.loans.accept(user, id, body);
     }
 
     @Post('loans/:id/decline')

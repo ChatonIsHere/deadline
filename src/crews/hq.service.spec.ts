@@ -231,6 +231,32 @@ describe('HqService', () => {
             assert.deepEqual([view.fund.balance, view.fund.entries[0].amount, view.fund.entries[0].note], [40, -60, 'Ammo']);
         });
 
+        it('asks for rent on places a crew has without an HQ', async () => {
+            await prisma.crew.update({ where: { id: crewId }, data: { hqLiving: null, hqOtherRent: 500 } });
+            await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 700 }, NOV);
+            await hq.remind(DEC);
+            assert.equal((await hq.view(a, crewId, DEC)).fund.balance, 200);
+            assert.deepEqual(dms.map((d) => d.kind), ['crewRent']);
+        });
+
+        it('keeps the rent account open while anyone is ahead or behind on their share', async () => {
+            const rent = (await hq.openAccount(a, crewId, { name: 'Rent', goal: null })).accounts[1];
+            await prisma.crewAccount.updateMany({ where: { crewId }, data: { bills: false } });
+            await prisma.crewAccount.update({ where: { id: rent.id }, data: { bills: true } });
+            const share = await prisma.crewRentShare.create({ data: { crewAccountId: rent.id, runnerId: ids.Bix, mode: 'rest' } });
+            await prisma.crewFundEntry.create({ data: { crewId, accountId: rent.id, amount: 150, shareRunnerId: ids.Bix } });
+            await assert.rejects(hq.closeAccount(admin, crewId, rent.id), /Bix is 150eb ahead/);
+            await prisma.crewFundEntry.create({ data: { crewId, accountId: rent.id, amount: -200, shareRunnerId: ids.Bix } });
+            await assert.rejects(hq.closeAccount(admin, crewId, rent.id), /Bix is 50eb behind/);
+            await prisma.crewFundEntry.create({ data: { crewId, accountId: rent.id, amount: 50, shareRunnerId: ids.Bix } });
+            await prisma.crewRentShare.update({ where: { id: share.id }, data: { room: 'Den' } });
+            await prisma.runner.update({ where: { id: ids.Bix }, data: { crewRoomId: share.id } });
+            await assert.rejects(hq.closeAccount(admin, crewId, rent.id), /Bix lives in a room/);
+            await prisma.runner.update({ where: { id: ids.Bix }, data: { crewRoomId: null } });
+            await hq.closeAccount(admin, crewId, rent.id);
+            assert.ok((await prisma.crewAccount.findUniqueOrThrow({ where: { id: rent.id } })).closedAt);
+        });
+
         it('pays the rent on the 1st when the fund covers it, and says so; otherwise says it is due', async () => {
             await hq.details(a, crewId, rent600, NOV);
             await hq.donate(b, crewId, { runnerId: ids.Bix, amount: 700 }, NOV);

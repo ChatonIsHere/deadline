@@ -375,7 +375,6 @@ export class CrewsService {
         return { imageId: copy };
     }
 
-    /** MAX_CREWS_PER_RUNNER, checked before they join or are asked to. */
     /**
      * Founders spend the crew's HQ IP (a negative amount), saying what on. Admins can also add
      * some (positive) or take it away. Nobody can spend more than the crew has.
@@ -385,6 +384,8 @@ export class CrewsService {
         if (input.amount > 0 && !user.isAdmin) throw new ForbiddenException('Crews earn HQ IP on gigs. Only admins can add it.');
         checkIp(Math.abs(input.amount), 'HQ IP');
         await this.prisma.$transaction(async (tx) => {
+            // One at a time, so it's never spent twice
+            await tx.$queryRaw`SELECT id FROM crews WHERE id = ${id}::uuid FOR UPDATE`;
             const { _sum } = await tx.crewHqEntry.aggregate({ where: { crewId: id }, _sum: { amount: true } });
             const balance = _sum.amount ?? 0;
             if (balance + input.amount < 0) throw new BadRequestException(`${crew.name} has ${balance} HQ IP to spend.`);
@@ -393,6 +394,7 @@ export class CrewsService {
         return this.get(id);
     }
 
+    /** MAX_CREWS_PER_RUNNER, checked before they join or are asked to. */
     private async checkRunnerCrews(runnerId: string, handle: string) {
         const crews = await this.prisma.crewMember.count({ where: { runnerId } });
         checkCount(crews, config.MAX_CREWS_PER_RUNNER, `${handle} is in ${config.MAX_CREWS_PER_RUNNER} crews already, the most a runner can be.`);

@@ -590,6 +590,8 @@ export class HqService {
      * Closes one of the crew's accounts. A crew always keeps one open. Founders close only an
      * empty one; admins close any, and what's left in it is written off. Its primary or bills
      * role moves to the oldest account left, and gig pay shares for it go to runners' primaries.
+     * The rent account stays open while anyone's ahead or behind on their share, or lives in a
+     * room on it: closing would lose what they're owed, or owe.
      */
     async closeAccount(user: Me, crewId: string, accountId: string, now = Date.now()): Promise<CrewHqView> {
         await this.found(user, crewId);
@@ -599,6 +601,15 @@ export class HqService {
             await this.bank.lockCrewAccount(tx, account.id);
             const others = await tx.crewAccount.findMany({ where: { crewId, closedAt: null, id: { not: account.id } }, orderBy: { createdAt: 'asc' } });
             if (!others.length) throw new BadRequestException(`${account.name} is the crew's only account. A crew keeps one open.`);
+            const shares = await tx.crewRentShare.findMany({ where: { crewAccountId: account.id, runnerId: { not: null } }, include: { runner: { select: { handle: true } }, residents: { select: { handle: true } } } });
+            const living = shares.flatMap((s) => s.residents.map((r) => r.handle));
+            if (living.length) throw new BadRequestException(`${living.join(', ')} ${living.length === 1 ? 'lives' : 'live'} in a room that's paid for from ${account.name}. Move them out first.`);
+            const standing: string[] = [];
+            for (const s of shares) {
+                const has = await this.bank.shareBalance(tx, account.id, s.runnerId);
+                if (has) standing.push(`${s.runner!.handle} is ${eb(Math.abs(has))} ${has > 0 ? 'ahead' : 'behind'}`);
+            }
+            if (standing.length) throw new BadRequestException(`${account.name} can't close until everyone's rent share is at 0eb: ${standing.join(', ')}.`);
             const balance = await this.bank.crewBalance(account.id, tx);
             if (balance && !user.isAdmin) throw new BadRequestException(`${account.name} has ${eb(balance)}. Move it out first: only an empty account can close.`);
             if (balance) await this.bank.creditCrew(tx, account, -balance, { note: 'Written off when the account closed', byUserId: user.id, byName: user.name });
@@ -623,7 +634,7 @@ export class HqService {
     }
 
     /** The admins' percent off the crew's HQ rent. */
-    private rentDiscount(crewId: string): number {
+    rentDiscount(crewId: string): number {
         return this.discounts?.crewRent(crewId) ?? 0;
     }
 
@@ -849,7 +860,7 @@ export class HqService {
     async remind(now = Date.now()) {
         const period = rentMonth(now);
         const crews = await this.prisma.crew.findMany({
-            where: { hqLiving: { not: null }, OR: [{ rentRemindedFor: null }, { rentRemindedFor: { lt: period } }] },
+            where: { AND: [{ OR: [{ hqLiving: { not: null } }, { hqOtherRent: { gt: 0 } }] }, { OR: [{ rentRemindedFor: null }, { rentRemindedFor: { lt: period } }] }] },
             include: { improvements: true, rentPayments: { where: { period } }, members: { include: { runner: true } } },
         });
         const unpaid: UnpaidRent[] = [];
@@ -859,6 +870,7 @@ export class HqService {
             if (!count || due <= 0 || crew.rentPayments.length || !rentStarted(crew.rentFrom, period)) continue;
             const ranks = stringList(crew.ranks);
             const founders = [...new Set(crew.members.filter((m) => isFounderRank({ ranks }, m.rank) && m.runner.ownerId && m.runner.status === 'active').map((m) => m.runner.ownerId!))];
+            const what = crew.hqName || (crew.hqLiving ? `${crew.name} HQ` : `${crew.name}'s places`);
             const paid = await this.rentFromAccount(crew.id, null, due, period, { userId: null, name: null }).catch((err) => {
                 // Paid some other way since the list was read
                 if ((err as { code?: string }).code === 'P2002') return undefined;
@@ -884,7 +896,7 @@ export class HqService {
             const short = paid.charged?.shares.filter((s) => s.after < 0) ?? [];
             const owing = short.length ? `Short: ${short.map((s) => `${s.handle} owes ${eb(-s.after)}`).join(', ')}. Credit in ${paid.account.name} covered it until they pay in.` : undefined;
             const message =
-                paid.left === null ? rentDueMessage(crew, crew.hqName, due, period, config.PUBLIC_URL, paid.balance, paid.account.name) : rentFromFundMessage(crew, crew.hqName, due, period, paid.left, config.PUBLIC_URL, paid.account.name, owing);
+                paid.left === null ? rentDueMessage(crew, what, due, period, config.PUBLIC_URL, paid.balance, paid.account.name) : rentFromFundMessage(crew, what, due, period, paid.left, config.PUBLIC_URL, paid.account.name, owing);
             await this.notify.send('crewRent', founders, message).catch((err) => this.logger.error(`Couldn't tell ${crew.name}'s founders about the rent: ${err}`));
         }
         // Admins hear about HQ rent that didn't come out (a warning for now, nothing locked out)
