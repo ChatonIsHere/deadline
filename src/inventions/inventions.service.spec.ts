@@ -215,8 +215,7 @@ describe('InventionsService', () => {
         await assert.rejects(
             inventions.roll(a, i.id, {
                 version: i.version,
-                success: true,
-                total: null,
+                bonus: 14, rolls: [9]
             }),
             /4 DT more/,
         );
@@ -228,8 +227,7 @@ describe('InventionsService', () => {
         await assert.rejects(inventions.progress(a, i.id, { version: i.version, amount: 1 }), /Record the roll first/);
         i = await inventions.roll(a, i.id, {
             version: i.version,
-            success: false,
-            total: 14,
+            bonus: 14, rolls: [0]
         });
         assert.deepEqual([i.dtPut, i.failures, i.rolled], [0, 1, false]);
         assert.match(i.history!.at(-1)!.note!, /rolled 14.*4 DT lost/);
@@ -240,8 +238,7 @@ describe('InventionsService', () => {
         });
         i = await inventions.roll(a, i.id, {
             version: i.version,
-            success: true,
-            total: 23,
+            bonus: 14, rolls: [9]
         });
         assert.equal(i.status, 'accepted');
         await assert.rejects(inventions.progress(a, i.id, { version: i.version, amount: 4 }), /3 DT more at most/);
@@ -484,8 +481,7 @@ describe('InventionsService', () => {
         });
         i = await inventions.roll(a, i.id, {
             version: i.version,
-            success: true,
-            total: null,
+            bonus: 14, rolls: [9]
         });
         await assert.rejects(inventions.publish(a, i.id, { version: i.version, note: '' }), /changed/);
         i = await inventions.progress(a, i.id, {
@@ -558,13 +554,13 @@ describe('InventionsService', () => {
         await dt(runnerId, 30);
         const half = shape.upgrade ? 1 : 4;
         i = await inventions.progress(user, i.id, { version: i.version, amount: half });
-        i = await inventions.roll(user, i.id, { version: i.version, success: true, total: null });
+        i = await inventions.roll(user, i.id, { version: i.version, bonus: 14, rolls: [9] });
         if (i.status !== 'known') i = await inventions.progress(user, i.id, { version: i.version, amount: 3 });
         assert.equal(i.status, 'known');
         return i;
     };
 
-    it('makes batches of a drug into a container: one roll, the doses its admin set', async () => {
+    it('makes batches of a drug into a container: a roll for each batch, the doses its admin set', async () => {
         const r = await runner('a', 'Medtech');
         const crew = await prisma.crew.create({ data: { name: 'Wolves', slug: 'wolves', ownerId: 'a', ranks: ['Boss'], improvements: { create: { key: 'medbay', upgrades: 1 } } } });
         await prisma.crewMember.create({ data: { crewId: crew.id, runnerId: r.id, rank: 'Boss' } });
@@ -576,12 +572,13 @@ describe('InventionsService', () => {
         await assert.rejects(inventions.startJob(a, i.id, { version: i.version, quantity: 2, item: null, itemPrice: null, container: null }), /where/);
         await assert.rejects(inventions.startJob(b, i.id, { version: i.version, quantity: 2, item: null, itemPrice: null, container }), /gone/);
         i = await inventions.startJob(a, i.id, { version: i.version, quantity: 2, item: null, itemPrice: null, container });
-        // A dose is Costly: DV13, 6 hours and 20eb a batch. Two batches: 12 hours, a whole DT
+        // A dose is Costly: DV13, 6 hours and 20eb a batch. Two batches: 12 hours, 1 DT
         assert.deepEqual([i.job!.dv, i.job!.dt, i.job!.materials, i.job!.yields, i.job!.container!.name], [13, 1, 40, 6, `Fridge (${r.handle})`]);
         await assert.rejects(inventions.startJob(a, i.id, { version: i.version, quantity: 1, item: null, itemPrice: null, container }), /under way/);
-        await assert.rejects(inventions.jobRoll(a, i.id, { version: i.version, success: true, total: null }), /1 DT more/);
+        await assert.rejects(inventions.jobRoll(a, i.id, { version: i.version, bonus: 14, rolls: [9, 9] }), /1 DT more/);
         i = await inventions.jobProgress(a, i.id, { version: i.version, amount: 1 });
-        i = await inventions.jobRoll(a, i.id, { version: i.version, success: true, total: 16 });
+        await assert.rejects(inventions.jobRoll(a, i.id, { version: i.version, bonus: 12, rolls: [4] }), /1 roll. It needs 2/);
+        i = await inventions.jobRoll(a, i.id, { version: i.version, bonus: 12, rolls: [4, 8] });
         assert.deepEqual([i.job, i.made], [null, 1]);
         const items = await prisma.inventoryItem.findMany({ where: { containerId: fridge.id } });
         assert.deepEqual(
@@ -597,6 +594,39 @@ describe('InventionsService', () => {
         assert.equal(spent.length, 1);
     });
 
+    it('rolls again only for the ones that failed, which lose their part of the half', async () => {
+        const rolled: [string, string][] = [];
+        const dice = { roll: async (_: string, d: string, about: string) => (rolled.push([d, about]), d.startsWith('4') ? { dice: d, total: 0, result: '', faces: [10, 4, 1, -7, 5, 9], posted: true } : { dice: d, total: 17, result: '', faces: [5], posted: true }) };
+        (inventions as unknown as { dice: unknown }).dice = dice;
+        const r = await runner('a', 'Tech');
+        const box = await prisma.inventoryContainer.create({ data: { runnerId: r.id, name: 'Box' } });
+        const drug: InventionShape = { route: 'invent', as: 'Tech', upgrade: false, table: 'drugs' };
+        let i = await known(a, r.id, drug, { name: 'Glow', category: 'Street drug', primary: 'REF +1 for an hour.', text: 'A blue inhaler.' }, { how: 'x', skill: 'Basic Tech' }, { dose: 100, batch: 1 });
+        i = await inventions.startJob(a, i.id, { version: i.version, quantity: 4, item: null, itemPrice: null, container: { owner: { kind: 'runners', id: r.id }, id: box.id } });
+        assert.deepEqual([i.job!.dv, i.job!.dt], [17, 4]);
+        i = await inventions.jobProgress(a, i.id, { version: i.version, amount: 2 });
+        // All four in one post, each with its extra die: 14, -6, 5 and 9
+        assert.deepEqual((await inventions.quinn(a, i.id, { bonus: 12 })).checks, [14, -6, 5, 9]);
+        assert.equal(rolled[0][0], '4d10!b');
+        assert.match(rolled[0][1], /4 rolls \(DV17, \+12 to each\)/);
+        // 5 + 12 only meets DV17: it has to beat it
+        i = await inventions.jobRoll(a, i.id, { version: i.version, bonus: 12, rolls: [14, -6, 5, 9] });
+        assert.deepEqual([i.job!.worked, i.job!.rolled, i.job!.dtPut, i.job!.failures, i.job!.bonus], [2, false, 1, 2, 12]);
+        assert.match(i.history!.at(-1)!.note!, /2 of 4 work \(rolled 26, 6, 17, 21\)\. 1 DT lost/);
+        await assert.rejects(inventions.jobRoll(a, i.id, { version: i.version, bonus: 12, rolls: [9, 9] }), /1 DT more/);
+        i = await inventions.jobProgress(a, i.id, { version: i.version, amount: 1 });
+        i = await inventions.jobRoll(a, i.id, { version: i.version, bonus: 12, rolls: [1, 9] });
+        assert.deepEqual([i.job!.worked, i.job!.dtPut], [3, 1]);
+        i = await inventions.jobProgress(a, i.id, { version: i.version, amount: 1 });
+        assert.deepEqual((await inventions.quinn(a, i.id, { bonus: 12 })).checks, [5]);
+        assert.equal(rolled[1][0], '1d10!b+12');
+        i = await inventions.jobRoll(a, i.id, { version: i.version, bonus: 12, rolls: [9] });
+        assert.equal(i.job!.rolled, true);
+        i = await inventions.jobProgress(a, i.id, { version: i.version, amount: 2 });
+        assert.equal(i.job, null);
+        assert.equal((await prisma.inventoryItem.findFirstOrThrow({ where: { containerId: box.id } })).quantity, 4);
+    });
+
     it("fits an upgrade at the item's DV and time; a failure loses the half and it can be dropped", async () => {
         const r = await runner('a');
         let i = await known(a, r.id);
@@ -606,7 +636,7 @@ describe('InventionsService', () => {
         // A 500eb pistol: Expensive, DV21 and a week. Cost #1 500eb and Cost #2 100eb
         assert.deepEqual([i.job!.kind, i.job!.dv, i.job!.dt, i.job!.materials, i.job!.yields], ['fit', 21, 7, 600, 0]);
         i = await inventions.jobProgress(a, i.id, { version: i.version, amount: 4 });
-        i = await inventions.jobRoll(a, i.id, { version: i.version, success: false, total: 12 });
+        i = await inventions.jobRoll(a, i.id, { version: i.version, bonus: 14, rolls: [-2] });
         assert.deepEqual([i.job!.dtPut, i.job!.failures], [0, 1]);
         assert.match(i.history!.at(-1)!.note!, /4 DT lost; the materials are kept/);
         i = await inventions.dropJob(a, i.id, { version: i.version, note: '' });

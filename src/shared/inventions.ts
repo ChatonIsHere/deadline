@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type EntryData, type EntryField, entryFields, type EntryValue, HOMEBREW_KINDS, type HomebrewKind, readField } from './compendium/homebrew';
+import { CHECK_DIE, type QuinnRoll } from './dice';
 import { craftOf } from './net';
 
 // Inventions: a player proposes one for a runner, an admin edits it and sends it back or prices
@@ -148,12 +149,16 @@ export function inventProblem(as: InventorRole, table: HomebrewKind, can: Return
     return tables.includes(table) ? null : as === 'Medtech' ? 'A Medtech invents street drugs.' : 'A Netrunner invents cyberdecks, hardware and programs.';
 }
 
-/** The roll to invent it, for them to make (the board doesn't roll) */
-export function inventionRoll(as: InventorRole, skill: string | undefined, interfaceRank: number | null): string {
-    if (as === 'Medtech') return 'TECH + Science (Chemistry) + Medical Tech + 1d10';
-    if (as === 'Netrunner') return `TECH + Electronics/Security Tech + Interface${interfaceRank ? ` (${interfaceRank})` : ''} + 1d10`;
-    return `TECH + ${skill || 'repair Skill'} + Invention + 1d10`;
+/** What's added to the d10 to invent it */
+export function inventionBonus(as: InventorRole, skill: string | undefined, interfaceRank: number | null): string {
+    if (as === 'Medtech') return 'TECH + Science (Chemistry) + Medical Tech';
+    if (as === 'Netrunner') return `TECH + Electronics/Security Tech + Interface${interfaceRank ? ` (${interfaceRank})` : ''}`;
+    return `TECH + ${skill || 'repair Skill'} + Invention`;
 }
+/** The whole roll, from what's added to it */
+export const checkRoll = (bonus: string) => `${bonus} + ${CHECK_DIE}`;
+/** A Check works when it beats the DV */
+export const beats = (total: number, dv: number) => total > dv;
 
 // ---- What they write
 
@@ -384,9 +389,10 @@ export const fabricationMaterials = (p: Pick<InventionPricing, 'category' | 'pri
 
 /**
  * Once it's known, the runner makes it (Fabrication: a new item, or batches of a street drug) or
- * fits it to an item (Upgrade Expertise). The table's rulings: a batch is one roll, made halfway
- * through as when inventing; a failure loses that half and keeps the materials; time is whole DT
- * for the lot, rounded up; and what's made goes in a container they pick.
+ * fits it to an item (Upgrade Expertise). The table's rulings: each item, or batch of doses, is its
+ * own roll with the same bonus, all made halfway through as when inventing; each that fails loses
+ * its part of that half, keeps its materials and is tried again; time is whole DT for the lot,
+ * rounded up; and what's made goes in a container they pick.
  */
 export const JOB_KINDS = ['make', 'fit'] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
@@ -403,10 +409,10 @@ export const hasBlueprint = (i: { route: InventionRoute; pricing: Pick<Invention
 /** Fitting needs Upgrade Expertise; making, Fabrication. Medtechs and Netrunners use the same stand-ins as for inventing. */
 export const jobKindOf = (i: { upgrade: boolean }): JobKind => (i.upgrade ? 'fit' : 'make');
 
-/** The roll to make or fit it */
-export function jobRoll(as: InventorRole, kind: JobKind, skill: string | undefined, interfaceRank: number | null): string {
-    if (as !== 'Tech') return inventionRoll(as, skill, interfaceRank);
-    return `TECH + ${skill || 'repair Skill'} + ${kind === 'fit' ? 'Upgrade' : 'Fabrication'} + 1d10`;
+/** What's added to the d10 to make or fit it */
+export function jobBonus(as: InventorRole, kind: JobKind, skill: string | undefined, interfaceRank: number | null): string {
+    if (as !== 'Tech') return inventionBonus(as, skill, interfaceRank);
+    return `TECH + ${skill || 'repair Skill'} + ${kind === 'fit' ? 'Upgrade' : 'Fabrication'}`;
 }
 
 /** Who makes or fits it: its inventor's role, or a Tech for a commissioned one (fitting a kit) */
@@ -468,7 +474,7 @@ export function planJob(i: InventionShape & { pricing: InventionPricing }, input
     }
     const n = input.quantity;
     if (i.table === 'drugs') {
-        // A batch of doses is one Check at the dose's price category
+        // Each batch of doses is a Check at the dose's price category
         const c = craftOf(p.dose ?? p.price);
         return { dv: c.dv, dt: days(c.days * n), materials: c.materials * n, yields: n * (p.batch ?? 1), category: c.category };
     }
@@ -491,6 +497,10 @@ export function commissionCost(i: InventionShape & { pricing: InventionPricing }
     return (i.table === 'drugs' && !i.upgrade && p.dose ? p.dose * (p.batch ?? 1) : p.price) + cost1 + (p.blueprint ? (p.blueprintCost ?? 0) : 0);
 }
 export const jobHalfway = (plan: { dt: number }) => Math.ceil(plan.dt / 2);
+/** Rolls still to make: one for each being made that hasn't worked yet */
+export const rollsLeft = (job: Pick<InventionJob, 'quantity' | 'worked' | 'rolled'>) => (job.rolled ? 0 : job.quantity - (job.worked ?? 0));
+/** DT lost when some of the rolls fail: their part of the half, in whole DT */
+export const lostDt = (half: number, quantity: number, failed: number) => Math.ceil((half * failed) / quantity);
 
 /** One under way: what's being done, what it takes, how far it's got, and where what's made goes */
 export interface InventionJob extends JobPlan {
@@ -499,7 +509,12 @@ export interface InventionJob extends JobPlan {
     item: string | null;
     itemPrice: number | null;
     dtPut: number;
+    /** Every roll's made, and worked */
     rolled: boolean;
+    /** How many of them have worked so far, while others are tried again */
+    worked?: number;
+    /** What they added to the last rolls, to start from when some are tried again */
+    bonus?: number;
     failures: number;
     container: { owner: { kind: 'runners' | 'crews'; id: string }; id: string; name: string } | null;
     by: string;
@@ -567,13 +582,21 @@ export const inventionProgress = z.object({
     amount: z.number().int().min(1, 'Put in 1 DT or more.').max(10_000),
 });
 export type InventionProgress = z.infer<typeof inventionProgress>;
-/** The roll they made, halfway through: whether it worked, and what came up */
+const bonus = z.number().int().min(-50, "That bonus is too low.").max(100, "That bonus is too high.");
+/** The rolls they made, halfway through: what they add to every one, and what each d10 came to (with its extra die, and anything just for it) */
 export const inventionRolled = z.object({
     version: z.number().int(),
-    success: z.boolean(),
-    total: z.number().int().min(0).max(100).nullable().default(null),
+    bonus,
+    rolls: z.array(z.number().int().min(-50).max(100)).min(1, 'Enter what you rolled.').max(MAX_BATCH),
 });
 export type InventionRolled = z.infer<typeof inventionRolled>;
+/** Asking Quinn to roll them */
+export const inventionQuinn = z.object({ bonus });
+export type InventionQuinn = z.infer<typeof inventionQuinn>;
+/** What Quinn rolled, and what each Check's d10 came to, without the bonus */
+export interface InventionDice extends QuinnRoll {
+    checks: number[];
+}
 
 // ---- What the board shows
 

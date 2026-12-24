@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { CRAFT, craftOf, materialsText } from './net';
-import { categoryText, fabricationMaterials, halfwayDt, inventionDt, inventionEdit, inventionInput, inventionPricing, inventionRoll, inventProblem, inventsAs, jobHalfway, jobRoll, makeProblem, planJob, pricingProblem, readEdit, type InventionShape } from './inventions';
+import { categoryText, fabricationMaterials, halfwayDt, inventionDt, inventionEdit, inventionInput, inventionPricing, checkRoll, inventionBonus, inventProblem, inventsAs, jobHalfway, jobBonus, lostDt, makeProblem, planJob, pricingProblem, readEdit, type InventionShape } from './inventions';
 
 const tech: InventionShape = {
     route: 'invent',
@@ -46,9 +46,9 @@ describe('inventions', () => {
     });
 
     it('says what to roll, by who invents it', () => {
-        assert.equal(inventionRoll('Tech', 'Weaponstech', null), 'TECH + Weaponstech + Invention + 1d10');
-        assert.equal(inventionRoll('Medtech', undefined, null), 'TECH + Science (Chemistry) + Medical Tech + 1d10');
-        assert.equal(inventionRoll('Netrunner', undefined, 6), 'TECH + Electronics/Security Tech + Interface (6) + 1d10');
+        assert.equal(checkRoll(inventionBonus('Tech', 'Weaponstech', null)), 'TECH + Weaponstech + Invention + 1d10!b');
+        assert.equal(checkRoll(inventionBonus('Medtech', undefined, null)), 'TECH + Science (Chemistry) + Medical Tech + 1d10!b');
+        assert.equal(checkRoll(inventionBonus('Netrunner', undefined, 6)), 'TECH + Electronics/Security Tech + Interface (6) + 1d10!b');
     });
 
     it('prices an upgrade from Premium and anything else from Expensive', () => {
@@ -193,6 +193,9 @@ describe('inventions', () => {
         assert.deepEqual(planJob({ ...upgrade, pricing: price({ category: 'premium', price: 100, installDv: 17 }) }, { quantity: 1, itemPrice: 20_000 }), { dv: 17, dt: 56, materials: 20_100, yields: 0, category: 'Super Luxury' });
         assert.equal(jobHalfway({ dt: 7 }), 4);
         assert.equal(jobHalfway({ dt: 1 }), 1);
+        // 1 DT is 12 hours: 6 hours a dose is two to a DT
+        assert.equal(planJob({ ...drug, pricing: price({ dose: 30, batch: 1 }) }, { quantity: 5, itemPrice: null })!.dt, 3);
+        assert.deepEqual([lostDt(1, 4, 1), lostDt(4, 4, 1), lostDt(4, 1, 1), lostDt(4, 4, 0)], [1, 1, 4, 0]);
     });
 
     it('lets those who could invent it make or fit it, with Fabrication or Upgrade Expertise', () => {
@@ -200,8 +203,8 @@ describe('inventions', () => {
         assert.equal(makeProblem('Medtech', 'drugs', 'make', medbay), null);
         assert.match(makeProblem('Medtech', 'drugs', 'make', inventsAs(['Medtech'], []))!, /Upgraded Medbay to make/);
         assert.match(makeProblem('Tech', 'gear', 'fit', inventsAs(['Solo'], []))!, /Only a Tech can fit/);
-        assert.equal(jobRoll('Tech', 'fit', 'Weaponstech', null), 'TECH + Weaponstech + Upgrade + 1d10');
-        assert.equal(jobRoll('Tech', 'make', 'Basic Tech', null), 'TECH + Basic Tech + Fabrication + 1d10');
-        assert.equal(jobRoll('Netrunner', 'make', undefined, 3), 'TECH + Electronics/Security Tech + Interface (3) + 1d10');
+        assert.equal(checkRoll(jobBonus('Tech', 'fit', 'Weaponstech', null)), 'TECH + Weaponstech + Upgrade + 1d10!b');
+        assert.equal(checkRoll(jobBonus('Tech', 'make', 'Basic Tech', null)), 'TECH + Basic Tech + Fabrication + 1d10!b');
+        assert.equal(checkRoll(jobBonus('Netrunner', 'make', undefined, 3)), 'TECH + Electronics/Security Tech + Interface (3) + 1d10!b');
     });
 });

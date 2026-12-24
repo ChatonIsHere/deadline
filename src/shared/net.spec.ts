@@ -36,14 +36,14 @@ const van: NetDesign = {
 };
 
 describe('NET architecture', () => {
-    it('prices the crew van at 6,380eb and 35.5 days (the stacked Wisp and Raven at double materials), passing with ICE sharing on', () => {
+    it('prices the crew van at 6,380eb and 36 days (the stacked Wisp and Raven at double materials), passing with ICE sharing on', () => {
         const r = analyse(van, { ...NET_HOUSE, iceSharing: true }, { vehicle: true });
         assert.deepEqual(r.issues, []);
         assert.equal(r.total, 6_380);
         assert.equal(r.purchase, 5_500);
         assert.equal(r.materials, 880);
-        assert.equal(r.days, 35.5);
-        assert.equal(formatDays(r.days), '35.5 days');
+        assert.equal(r.days, 36);
+        assert.equal(formatDays(r.days), '36 days');
         assert.equal(r.lines.find((l) => l.key === 'item:pw')?.floor, '2–3');
     });
 

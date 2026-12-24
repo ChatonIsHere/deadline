@@ -137,18 +137,18 @@ describe('NetService', () => {
         design.branches[0].floors[0].items = [{ id: 'w', kind: 'ice', ice: 'wisp', how: 'craft' }, { id: 'n', kind: 'node', name: '', dv: 10, how: 'craft' }];
         view = await saveAs(a, view, { design });
         const left = (v: NetView) => analyse(v.design, NET_HOUSE, { vehicle: true, bought: v.boughtDesign, crafted: v.crafted });
-        assert.deepEqual([left(view).days, left(view).toSpend], [28.25, 1_020]);
+        assert.deepEqual([left(view).days, left(view).toSpend], [28.5, 1_020]);
 
         await assert.rejects(net.markCrafted(a, crewId, view.id, { keys: ['item:n'], crafted: true }), /Only an admin/);
         await assert.rejects(net.markCrafted(admin, crewId, view.id, { keys: ['floor:nope'], crafted: true }), /not something to craft/);
         const marked = await net.markCrafted(admin, crewId, view.id, { keys: ['item:n'], crafted: true });
-        assert.deepEqual([left(marked).days, left(marked).toSpend, marked.total], [0.25, 20, view.total]);
+        assert.deepEqual([left(marked).days, left(marked).toSpend, marked.total], [0.5, 20, view.total]);
         // Whoever had it open can still save
         assert.equal(marked.updatedAt, view.updatedAt);
         const renamed = structuredClone(design);
         renamed.branches[0].floors[0].items[1] = { id: 'n', kind: 'node', name: 'Brakes', dv: 10, how: 'craft' };
         view = await saveAs(a, view, { design: renamed });
-        assert.equal(left(view).days, 0.25);
+        assert.equal(left(view).days, 0.5);
         // Something else in its place is work to do
         const better = structuredClone(renamed);
         better.branches[0].floors[0].items[1] = { id: 'n', kind: 'node', name: 'Brakes', dv: 12, how: 'craft' };

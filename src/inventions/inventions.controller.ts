@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
-import { type InventionAccept, inventionAccept, type InventionAnswer, inventionAnswer, type InventionDecline, inventionDecline, inventionEdit, type InventionEditRaw, inventionInput, type InventionInput, inventionProgress, type InventionProgress, inventionRolled, type InventionRolled, jobInput, type JobInput } from '../shared/inventions';
+import { type InventionAccept, inventionAccept, type InventionAnswer, inventionAnswer, type InventionDecline, inventionDecline, inventionEdit, type InventionEditRaw, inventionInput, type InventionInput, inventionProgress, type InventionProgress, inventionQuinn, type InventionQuinn, inventionRolled, type InventionRolled, jobInput, type JobInput } from '../shared/inventions';
 import type { Me } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { InventionsService } from './inventions.service';
@@ -61,10 +61,10 @@ export class InventionsController {
         return this.inventions.roll(user, id, body);
     }
 
-    /** Quinn rolls the d10 */
+    /** Quinn rolls the d10s */
     @Post(':id/quinn')
-    quinn(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
-        return this.inventions.quinn(user, id);
+    quinn(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(inventionQuinn)) body: InventionQuinn) {
+        return this.inventions.quinn(user, id, body);
     }
 
     @Post(':id/publish')

@@ -15,9 +15,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { DowntimeService } from '../runners/downtime.service';
 import { KIND_BY_ID } from '../shared/compendium';
 import { type EntryData, type HomebrewKind, readEntry } from '../shared/compendium/homebrew';
-import type { QuinnRoll } from '../shared/dice';
+import { CHECK_DIE, checkDice, signed } from '../shared/dice';
 import { MAIN_NODE, MAX_FILE_NAME } from '../shared/files';
-import { categoryOf, categoryText, fabricationMaterials, halfwayDt, hasBlueprint, type InventionAccept, type InventionAnswer, commissionCost, jobCost, type Paying, refundable, type InventionContents, type InventionDecline, type InventionEditRaw, type InventionEvent, type InventionInput, type InventionPricing, type InventionProgress, type InventionRef, type InventionRolled, type InventionShape, type InventionsList, type InventsAs, type InventionStatus, type InventionView, inventionDt, inventProblem, inventsAs, isOpen, type InventionJob, jobHalfway, type JobInput, jobKindOf, makeProblem, makerRole, makesText, planJob, yieldsText, MAX_OPEN, nameOf, OPEN_STATUSES, OFFER_TEXT, readEdit } from '../shared/inventions';
+import { beats, categoryOf, categoryText, type InventionDice, type InventionQuinn, lostDt, rollsLeft, fabricationMaterials, halfwayDt, hasBlueprint, type InventionAccept, type InventionAnswer, commissionCost, jobCost, type Paying, refundable, type InventionContents, type InventionDecline, type InventionEditRaw, type InventionEvent, type InventionInput, type InventionPricing, type InventionProgress, type InventionRef, type InventionRolled, type InventionShape, type InventionsList, type InventsAs, type InventionStatus, type InventionView, inventionDt, inventProblem, inventsAs, isOpen, type InventionJob, jobHalfway, type JobInput, jobKindOf, makeProblem, makerRole, makesText, planJob, yieldsText, MAX_OPEN, nameOf, OPEN_STATUSES, OFFER_TEXT, readEdit } from '../shared/inventions';
 import { orderedRoles } from '../shared/roles';
 import { atHandle } from '../shared/slug';
 import type { Me } from '../shared/schemas';
@@ -355,12 +355,15 @@ export class InventionsService {
     }
 
     /** The roll, made halfway. It worked: the rest of the time to go. It didn't: the half's lost, and they start again. */
-    async roll(user: Me, id: string, { version, success, total }: InventionRolled): Promise<InventionView> {
+    async roll(user: Me, id: string, { version, bonus, rolls }: InventionRolled): Promise<InventionView> {
         const row = await this.answering(user, id, version, 'accepted');
         const p = pricingOf(row)!;
         if (row.rolled) throw new BadRequestException("It's rolled already.");
         if (row.dtPut < halfwayDt(p)) throw new BadRequestException(`Put in ${halfwayDt(p) - row.dtPut} DT more first: they find out halfway.`);
-        const rolled = total === null ? '' : ` (rolled ${total})`;
+        if (rolls.length !== 1) throw new BadRequestException('Inventing it is one roll.');
+        const total = rolls[0] + bonus;
+        const success = beats(total, categoryOf(p.category).dv);
+        const rolled = ` (rolled ${total})`;
         const done = success && row.dtPut >= inventionDt(p);
         const updated = await this.update(row, {
             ...(success ? { rolled: true } : { dtPut: 0, failures: { increment: 1 } }),
@@ -373,15 +376,23 @@ export class InventionsService {
         return this.get(user, id);
     }
 
-    /** Quinn rolls the d10 for them, to add their TECH, Skill and Expertise to. */
-    async quinn(user: Me, id: string): Promise<QuinnRoll> {
+    /** Quinn rolls the d10s for them, one for each still to work, with what they add to every one. */
+    async quinn(user: Me, id: string, { bonus }: InventionQuinn): Promise<InventionDice> {
         const row = await this.find(user, id);
         const job = row.job as InventionJob | null;
         const inventing = row.status === 'accepted' && !row.rolled;
         if (!inventing && !(row.status === 'known' && job && !job.rolled)) throw new BadRequestException('Nothing to roll for.');
         if (!this.dice) throw new BadRequestException("Roll with Quinn isn't set up on this board.");
         const [doing, dv] = inventing ? ['inventing', categoryOf(pricingOf(row)!.category).dv] : [job!.kind === 'fit' ? 'fitting' : 'making', job!.dv];
-        return this.dice.roll(user.id, '1d10', `${row.runner.handle}: ${doing} ${nameOf(row)} (DV${dv})`);
+        const about = `${row.runner.handle}: ${doing} ${nameOf(row)}`;
+        const count = inventing ? 1 : rollsLeft(job!);
+        if (count === 1) {
+            const one = await this.dice.roll(user.id, `${CHECK_DIE}${signed(bonus)}`, `${about} (DV${dv})`);
+            return { ...one, checks: [one.total - bonus] };
+        }
+        // Together, so it's one post: the bonus goes on each, not on their sum
+        const all = await this.dice.roll(user.id, `${count}${CHECK_DIE.slice(1)}`, `${about}, ${count} rolls (DV${dv}${bonus ? `, ${signed(bonus)} to each` : ''})`);
+        return { ...all, checks: checkDice(all.faces) };
     }
 
     // ---- Making it, or fitting it
@@ -462,18 +473,28 @@ export class InventionsService {
         return this.get(user, id);
     }
 
-    /** The job's roll, halfway. A failure loses that half and keeps the materials (the table's ruling). */
-    async jobRoll(user: Me, id: string, { version, success, total }: InventionRolled): Promise<InventionView> {
+    /**
+     * The job's rolls, halfway: one for each being made (the table's ruling). The ones that work
+     * wait for the rest. Each that doesn't loses its part of the half, keeps its materials, and is
+     * rolled for again once the DT's back in.
+     */
+    async jobRoll(user: Me, id: string, { version, bonus, rolls }: InventionRolled): Promise<InventionView> {
         const row = await this.answering(user, id, version, 'known');
         const job = this.jobOf(row);
         if (job.rolled) throw new BadRequestException("It's rolled already.");
         const half = jobHalfway(job);
         if (job.dtPut < half) throw new BadRequestException(`Put in ${half - job.dtPut} DT more first: they find out halfway.`);
-        const rolled = total === null ? '' : ` (rolled ${total})`;
-        const next: InventionJob = success ? { ...job, rolled: true } : { ...job, dtPut: 0, failures: job.failures + 1 };
+        const left = rollsLeft(job);
+        if (rolls.length !== left) throw new BadRequestException(`That's ${rolls.length} roll${rolls.length === 1 ? '' : 's'}. It needs ${left}, one for each.`);
+        const totals = rolls.map((r) => r + bonus);
+        const failed = totals.filter((t) => !beats(t, job.dv)).length;
+        const lost = lostDt(half, job.quantity, failed);
+        const next: InventionJob = { ...job, bonus, worked: job.quantity - failed, rolled: !failed, dtPut: job.dtPut - lost, failures: job.failures + failed };
+        const rolled = ` (rolled ${totals.join(', ')})`;
+        const worked = left === 1 ? (failed ? "It doesn't work" : 'It works') : failed === left ? 'None work' : failed ? `${left - failed} of ${left} work` : `All ${left} work`;
         const updated = await this.update(row, {
             job: next as unknown as Prisma.InputJsonValue,
-            events: { create: this.event(user, 'check', success ? `It works${rolled}.` : `It doesn't work${rolled}. ${job.dtPut} DT lost; the materials are kept.`) },
+            events: { create: this.event(user, 'check', failed ? `${worked}${rolled}. ${lost} DT lost; the materials are kept.` : `${worked}${rolled}.`) },
         });
         if (next.rolled && next.dtPut >= next.dt) await this.finish(user, updated, next);
         return this.get(user, id);

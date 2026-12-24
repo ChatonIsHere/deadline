@@ -106,18 +106,21 @@ export interface CraftCategory {
     /** The dearest price in it */
     upTo: number;
     dv: number;
-    /** Time in days (a month is 28) */
+    /** Time in working days, which is DT (a month is 28) */
     days: number;
     time: string;
     /** One category lower (Core p. 148; Cheap is 5eb, errata v1.25). Super Luxury: half the price. */
     materials: number | 'half';
 }
 
+/** Hours in a day of downtime (the table's ruling): 1 DT is a working day */
+export const WORKDAY_HOURS = 12;
+
 /** Crafting by price category. Super Luxury takes a month per 10,000eb. */
 export const CRAFT: CraftCategory[] = [
-    { name: 'Cheap', upTo: 10, dv: 9, days: 1 / 24, time: '1 hour', materials: 5 },
-    { name: 'Everyday', upTo: 20, dv: 9, days: 1 / 24, time: '1 hour', materials: 10 },
-    { name: 'Costly', upTo: 50, dv: 13, days: 6 / 24, time: '6 hours', materials: 20 },
+    { name: 'Cheap', upTo: 10, dv: 9, days: 1 / WORKDAY_HOURS, time: '1 hour', materials: 5 },
+    { name: 'Everyday', upTo: 20, dv: 9, days: 1 / WORKDAY_HOURS, time: '1 hour', materials: 10 },
+    { name: 'Costly', upTo: 50, dv: 13, days: 6 / WORKDAY_HOURS, time: '6 hours', materials: 20 },
     { name: 'Premium', upTo: 100, dv: 17, days: 1, time: '1 day', materials: 50 },
     { name: 'Expensive', upTo: 500, dv: 21, days: 7, time: '1 week', materials: 100 },
     { name: 'Very Expensive', upTo: 1_000, dv: 24, days: 14, time: '2 weeks', materials: 500 },
@@ -145,11 +148,11 @@ export function craftOf(price: number): Craft {
     return { category: c.name, dv: c.dv, days, materials: c.materials === 'half' ? Math.ceil(price / 2) : c.materials };
 }
 
-/** "12 hours", "1 day", "35.5 days". */
+/** "6 hours", "1 day", "35.5 days". */
 export function formatDays(days: number): string {
     if (days <= 0) return '0 days';
     if (days < 1) {
-        const hours = Math.round(days * 24);
+        const hours = Math.round(days * WORKDAY_HOURS);
         return `${hours} hour${hours === 1 ? '' : 's'}`;
     }
     const d = Math.round(days * 100) / 100;

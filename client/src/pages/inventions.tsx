@@ -7,8 +7,8 @@ import { filePath, type FileOwner } from '@shared/files';
 import type { InventoryPlace } from '@shared/inventory';
 import { CRAFT, craftOf } from '@shared/net';
 import { useQuery } from '@tanstack/react-query';
-import { categoriesFor, commissionCost, jobCost, type Paying, refundable, categoryOf, categoryText, type CategoryKey, fabricationMaterials, halfwayDt, type InventionEvent, type InventionPricing, type InventionRef, type InventionShape, type InventionJob, type InventionView, hasBlueprint, inventionDt, inventionRoll, type InventorRole, isOpen, jobHalfway, jobKindOf, jobRoll, lowestCategory, makeProblem, makerRole, MAX_BATCH, planJob, yieldsText, MAX_NOTE, MAX_REFS, nameOf, OFFER_TEXT, OFFERS, type Offer, pricingProblem, proposalFields, readContents, thingFields, valueText } from '@shared/inventions';
-import type { QuinnRoll } from '@shared/dice';
+import { beats, categoriesFor, checkRoll, type InventionDice, inventionBonus, jobBonus, lostDt, rollsLeft, commissionCost, jobCost, type Paying, refundable, categoryOf, categoryText, type CategoryKey, fabricationMaterials, halfwayDt, type InventionEvent, type InventionPricing, type InventionRef, type InventionShape, type InventionJob, type InventionView, hasBlueprint, inventionDt, type InventorRole, isOpen, jobHalfway, jobKindOf, lowestCategory, makeProblem, makerRole, MAX_BATCH, planJob, yieldsText, MAX_NOTE, MAX_REFS, nameOf, OFFER_TEXT, OFFERS, type Offer, pricingProblem, proposalFields, readContents, thingFields, valueText } from '@shared/inventions';
+import { CHECK_DIE, signed } from '@shared/dice';
 import { AdminTabs } from '@/components/admin-tabs';
 import { Alert, Choice, ConfirmButton, Eb, FieldError, Help, Loading, Say } from '@/components/common';
 import { EntryView, useKinds } from '@/components/compendium-entry';
@@ -386,7 +386,7 @@ function PricingFields({ shape, value, onChange }: { shape: InventionShape; valu
             )}
             {drug && (
                 <div>
-                    <Label htmlFor="price-batch" help="doses from one batch: one roll, with the time and materials of the dose's price category.">
+                    <Label htmlFor="price-batch" help="doses from one batch: each batch is one roll, with the time and materials of the dose's price category.">
                         Doses a batch
                     </Label>
                     <Input id="price-batch" type="number" min={1} max={100} value={value.batch} placeholder="e.g. 3" onChange={(e) => set({ batch: e.target.value })} />
@@ -1021,7 +1021,13 @@ interface Work {
     put: number;
     rolled: boolean;
     failures: number;
-    formula: string;
+    /** What's added to every d10: "TECH + Cybertech + Fabrication" */
+    bonusText: string;
+    /** What they added last time, when some are tried again */
+    bonus?: number;
+    /** How many are being made, each its own roll, and how many rolls are left */
+    quantity: number;
+    left: number;
     dv: number;
     /** It's done, from the answer */
     finished: (made: InventionView) => boolean;
@@ -1038,7 +1044,9 @@ function InventingCard({ invention: i, balance }: { invention: InventionView; ba
         put: i.dtPut,
         rolled: i.rolled,
         failures: i.failures,
-        formula: inventionRoll(i.as ?? 'Tech', i.proposal.skill as string | undefined, i.interfaceRank),
+        bonusText: inventionBonus(i.as ?? 'Tech', i.proposal.skill as string | undefined, i.interfaceRank),
+        quantity: 1,
+        left: i.rolled ? 0 : 1,
         dv: categoryOf(p.category).dv,
         finished: (made) => made.status === 'known',
         done: 'done. the schematic is in their files.',
@@ -1063,14 +1071,17 @@ function JobCard({ invention: i, job, balance }: { invention: InventionView; job
         put: job.dtPut,
         rolled: job.rolled,
         failures: job.failures,
-        formula: jobRoll(makerRole(i), job.kind, i.proposal.skill as string | undefined, i.interfaceRank),
+        bonusText: jobBonus(makerRole(i), job.kind, i.proposal.skill as string | undefined, i.interfaceRank),
+        bonus: job.bonus,
+        quantity: job.quantity,
+        left: rollsLeft(job),
         dv: job.dv,
         finished: (made) => !made.job,
         done: fit ? 'fitted.' : 'made. the history says where they went.',
     };
     return (
         <Card>
-            <CardTitle actions={(theirs || admin) && <ConfirmButton size="sm" label="Stop" title={fit ? 'Stop fitting it?' : 'Stop making them?'} description={refundable(job) ? `${job.paid!.amount.toLocaleString('en-GB')}eb goes back into ${job.paid!.name}.` : [job.dtPut ? `The ${job.dtPut} DT put in stays spent.` : 'No DT is in it.', job.paid && 'So do the materials.'].filter(Boolean).join(' ')} onConfirm={() => drop.mutate()} disabled={drop.isPending} />} help="halfway through, they find out whether it works. if it doesn't, that half is lost and the materials are kept for the next try.">
+            <CardTitle actions={(theirs || admin) && <ConfirmButton size="sm" label="Stop" title={fit ? 'Stop fitting it?' : 'Stop making them?'} description={refundable(job) ? `${job.paid!.amount.toLocaleString('en-GB')}eb goes back into ${job.paid!.name}.` : [job.dtPut ? `The ${job.dtPut} DT put in stays spent.` : 'No DT is in it.', job.paid && 'So do the materials.'].filter(Boolean).join(' ')} onConfirm={() => drop.mutate()} disabled={drop.isPending} />} help="halfway through, they find out whether it works, with a roll for each one being made. each that doesn't loses its part of that half, keeps its materials, and is rolled for again. the ones that worked wait for it.">
                 {fit ? `Fitting it to ${job.item}` : `Making ${yieldsText(i, job.yields)}`}
             </CardTitle>
             <dl className="mb-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
@@ -1122,15 +1133,17 @@ function WorkPanel({ invention: i, work: w, balance }: { invention: InventionVie
     return (
         <div className="space-y-3 text-sm">
             <p>
-                <code className="text-primary">{w.formula}</code> vs DV{w.dv}
+                <code className="text-primary">{checkRoll(w.bonusText)}</code> vs DV{w.dv}
+                {w.left > 1 && `, ${w.left} rolls`}
             </p>
             <div>
                 <div className="mb-1 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
                     <span className="tabular-nums">
                         {w.put} of {w.need} DT in
-                        {w.rolled ? ', and it works' : `, the roll at ${w.half}`}
+                        {w.rolled ? (w.quantity > 1 ? ', and they all work' : ', and it works') : `, the roll${w.left > 1 ? 's' : ''} at ${w.half}`}
+                        {!w.rolled && w.left < w.quantity && `. ${w.quantity - w.left} of ${w.quantity} work`}
                     </span>
-                    {w.failures > 0 && <span>{w.failures === 1 ? 'one try failed' : `${w.failures} tries failed`}</span>}
+                    {w.failures > 0 && <span>{w.failures === 1 ? 'one roll failed' : `${w.failures} rolls failed`}</span>}
                 </div>
                 <div className="relative h-2 bg-border" role="progressbar" aria-label="DT put in" aria-valuenow={w.put} aria-valuemin={0} aria-valuemax={w.need}>
                     <div className="h-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
@@ -1160,72 +1173,101 @@ function WorkPanel({ invention: i, work: w, balance }: { invention: InventionVie
                     )}
                     {rollDue && (
                         <Button type="button" onClick={() => setRolling(true)}>
-                            Record the roll
+                            {w.left > 1 ? 'Record the rolls' : 'Record the roll'}
                         </Button>
                     )}
                 </form>
             )}
-            <RollDialog invention={i} work={w} open={rolling} onOpenChange={setRolling} />
+            <RollDialog key={i.version} invention={i} work={w} open={rolling} onOpenChange={setRolling} />
         </div>
     );
 }
 
-/** Halfway: did it work? Quinn can roll the d10 for them. */
+/** A roll or a bonus as typed: a whole number, below nothing too */
+const whole = (text: string) => (/^[+-]?\d+$/.test(text.trim()) && Math.abs(Number(text)) <= 100 ? Number(text) : null);
+
+/** Halfway: the bonus once, then a d10 for each one being made. The board adds them up. Quinn can roll the d10s for them. */
 function RollDialog({ invention: i, work: w, open, onOpenChange }: { invention: InventionView; work: Work; open: boolean; onOpenChange: (open: boolean) => void }) {
     const quinnOn = useQuinnOn();
     const { theirs } = useViewer(i);
-    const [success, setSuccess] = useState<boolean | null>(null);
-    const [total, setTotal] = useState('');
-    const [die, setDie] = useState<QuinnRoll | null>(null);
+    const [bonus, setBonus] = useState(w.bonus === undefined ? '' : String(w.bonus));
+    const [dice, setDice] = useState<string[]>(() => Array(w.left).fill(''));
+    const many = w.left > 1;
+    const adds = whole(bonus);
+    const badBonus = !!bonus.trim() && (adds === null || adds < -50);
+    const totals = dice.map((d) => (adds === null || whole(d) === null ? null : whole(d)! + adds));
+    const ready = !badBonus && totals.every((t) => t !== null) && dice.every((d) => whole(d)! >= -50);
+    const failed = totals.filter((t) => t !== null && !beats(t, w.dv)).length;
+    const lost = lostDt(w.half, w.quantity, failed);
     const quinn = useAction(
-        () => api<QuinnRoll>(`/api/inventions/${i.id}/quinn`, 'POST'),
-        (r) => `quinn rolled ${r.total}${r.posted ? ". it's in the campaign channel." : '.'}`,
-        setDie,
+        () => api<InventionDice>(`/api/inventions/${i.id}/quinn`, 'POST', { bonus: adds }),
+        (r) => `quinn rolled ${r.checks.join(', ')}${r.posted ? ". it's in the campaign channel." : '.'}`,
+        (r) => setDice(r.checks.map(String)),
     );
     const record = useAction(
-        () => api<InventionView>(`${w.url}/roll`, 'POST', { version: i.version, success, total: num(total) }),
-        (made) => (w.finished(made) ? `it works. ${w.done}` : success ? 'it works. put in the rest of the DT.' : 'recorded. that half is lost: start again.'),
+        () => api<InventionView>(`${w.url}/roll`, 'POST', { version: i.version, bonus: adds, rolls: dice.map(whole) }),
+        (made) => (w.finished(made) ? `it works. ${w.done}` : failed ? `recorded. ${lost} DT lost: put it back in, then roll ${many ? 'for the ones that failed' : 'again'}.` : 'it works. put in the rest of the DT.'),
         () => onOpenChange(false),
         INVALIDATE,
     );
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent aria-describedby={undefined}>
-                <DialogTitle help={`${w.formula}, against DV${w.dv}.`}>Record the roll</DialogTitle>
+                <DialogTitle help={`${CHECK_DIE}: on a 10, roll another d10 and add it. on a 1, roll another and take it off. it works when the total beats the DV.${many ? ' each one being made is its own roll.' : ''}`}>{many ? `Record the ${w.left} rolls` : 'Record the roll'}</DialogTitle>
                 <form
                     className="mt-4 space-y-4"
                     onSubmit={(e) => {
                         e.preventDefault();
-                        if (success !== null && !record.isPending) record.mutate();
+                        if (ready && !record.isPending) record.mutate();
                     }}
                 >
-                    {quinnOn && theirs && (
-                        <div className="flex flex-wrap items-center gap-3">
-                            <Button type="button" variant="outline" size="sm" disabled={quinn.isPending} onClick={() => quinn.mutate()}>
-                                Roll the d10 with Quinn
-                            </Button>
-                            {die && (
-                                <span className="text-sm">
-                                    the d10: <span className="font-display text-lg text-primary tabular-nums">{die.total}</span>. add the rest of the roll.
-                                </span>
+                    <p className="text-sm">
+                        <code className="text-primary">{checkRoll(w.bonusText)}</code> vs DV{w.dv}
+                    </p>
+                    <div>
+                        <Label htmlFor="roll-bonus" help={`${w.bonusText}, added up${many ? '. it goes on every roll' : ''}. count anything else that always applies too.`}>
+                            Bonus
+                        </Label>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Input id="roll-bonus" type="number" min={-50} max={100} className="w-28" placeholder="e.g. 14" value={bonus} onChange={(e) => setBonus(e.target.value)} />
+                            {quinnOn && theirs && (
+                                <Button type="button" variant="outline" disabled={quinn.isPending || adds === null || badBonus} onClick={() => quinn.mutate()}>
+                                    Roll with Quinn
+                                </Button>
                             )}
                         </div>
-                    )}
+                        {badBonus && <FieldError className="mt-1">Enter a whole number from -50 to 100.</FieldError>}
+                    </div>
                     <div>
-                        <Label htmlFor="roll-total" help="what it came to, for the history. leave it empty if you'd rather not say.">
-                            Total
+                        <Label htmlFor="roll-0" help={`what each ${CHECK_DIE} came to, without the bonus. add anything just for that roll, such as LUCK.`}>
+                            {many ? 'd10s' : 'd10'}
                         </Label>
-                        <Input id="roll-total" type="number" min={0} max={100} className="w-28" value={total} onChange={(e) => setTotal(e.target.value)} />
+                        <ul className="space-y-2">
+                            {dice.map((d, n) => (
+                                <li key={n} className="flex items-center gap-3">
+                                    <Input id={`roll-${n}`} type="number" min={-50} max={100} className="w-28" aria-label={many ? `Roll ${n + 1}` : undefined} value={d} onChange={(e) => setDice(dice.map((x, at) => (at === n ? e.target.value : x)))} />
+                                    {totals[n] !== null && (
+                                        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm tabular-nums">
+                                            {adds !== 0 && <span className="text-muted-foreground">{signed(adds!)}</span>}
+                                            <span className="font-display text-lg text-primary">{totals[n]}</span>
+                                            <span className={beats(totals[n]!, w.dv) ? 'text-success' : 'text-destructive'}>{beats(totals[n]!, w.dv) ? 'works' : "doesn't work"}</span>
+                                        </span>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
                     </div>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                        <Choice active={success === true} onClick={() => setSuccess(true)} title="It works" hint={`DV${w.dv} or more. the rest of the DT to go.`} />
-                        <Choice active={success === false} danger onClick={() => setSuccess(false)} title="It doesn't" hint={`under DV${w.dv}. the ${w.put} DT is lost.`} />
-                    </div>
+                    {ready && (
+                        <p className="text-sm text-muted-foreground" role="status">
+                            {many ? `${w.left - failed} of ${w.left} work.` : failed ? "it doesn't work." : 'it works.'}
+                            {failed > 0 && ` ${lost} DT is lost${w.url.endsWith('/job') ? ', and the materials are kept' : ''}.`}
+                        </p>
+                    )}
                     <div className="flex justify-end gap-2">
                         <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
                             Cancel
                         </Button>
-                        <Button disabled={success === null || record.isPending}>Record it</Button>
+                        <Button disabled={!ready || record.isPending}>Record</Button>
                     </div>
                 </form>
             </DialogContent>
@@ -1335,7 +1377,7 @@ function JobDialog({ invention: i, open, onOpenChange }: { invention: InventionV
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent aria-describedby={undefined}>
-                <DialogTitle help={fit ? "Upgrade Expertise, at the DV and time of the item's price category. materials are Cost #1 (the item's price) and Cost #2." : 'Fabrication, one roll for the lot.'}>{fit ? `Fit ${nameOf(i)}` : `Make ${nameOf(i)}`}</DialogTitle>
+                <DialogTitle help={fit ? "Upgrade Expertise, at the DV and time of the item's price category. materials are Cost #1 (the item's price) and Cost #2." : 'Fabrication, with a roll for each one.'}>{fit ? `Fit ${nameOf(i)}` : `Make ${nameOf(i)}`}</DialogTitle>
                 <form
                     className="mt-4 space-y-4"
                     onSubmit={(e) => {
@@ -1363,8 +1405,8 @@ function JobDialog({ invention: i, open, onOpenChange }: { invention: InventionV
                                 {isError ? <Say>{error.message}</Say> : !places ? <Loading>looking for space...</Loading> : options.length ? <Select id="job-to" value={to} onChange={setTo} placeholder="Pick where" options={options} /> : <Say>nowhere to put them. add a container on the inventory tab first.</Say>}
                             </div>
                             <div>
-                                <Label htmlFor="job-quantity" help={drug ? `a batch makes ${i.pricing!.batch ?? 1} dose${(i.pricing!.batch ?? 1) === 1 ? '' : 's'}.` : undefined}>
-                                    {drug ? 'Batches' : 'How many'}
+                                <Label htmlFor="job-quantity" help={drug && (i.pricing!.batch ?? 1) > 1 ? `a batch makes ${i.pricing!.batch} doses, with one roll.` : 'each is its own roll.'}>
+                                    {!drug ? 'How many' : (i.pricing!.batch ?? 1) > 1 ? 'Batches' : 'Doses'}
                                 </Label>
                                 <Input id="job-quantity" type="number" min={1} max={MAX_BATCH} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
                             </div>
@@ -1375,7 +1417,8 @@ function JobDialog({ invention: i, open, onOpenChange }: { invention: InventionV
                         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
                             <dt className="text-muted-foreground">Roll</dt>
                             <dd>
-                                <code className="text-primary">{jobRoll(makerRole(i), jobKindOf(i), i.proposal.skill as string | undefined, i.interfaceRank)}</code> vs DV{plan.dv}
+                                <code className="text-primary">{checkRoll(jobBonus(makerRole(i), jobKindOf(i), i.proposal.skill as string | undefined, i.interfaceRank))}</code> vs DV{plan.dv}
+                                {!fit && n !== null && n > 1 && !wrongCount && `, ${n} rolls`}
                             </dd>
                             <dt className="text-muted-foreground">Takes</dt>
                             <dd className="tabular-nums">{plan.dt} DT</dd>

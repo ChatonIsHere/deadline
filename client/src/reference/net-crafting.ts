@@ -45,7 +45,7 @@ export const netCrafting: RefSection = {
                 {
                     title: 'Downtime',
                     tone: 'note',
-                    blocks: [{ p: `Crafting takes the crafter's downtime. A month counts as ${MONTH_DAYS} days. The NET Architecture designer (command palette) adds it all up for a design: every crafted item's DV, time and materials, against the crafter's DT.` }],
+                    blocks: [{ p: `Crafting takes the crafter's downtime. A day is a 12-hour working day, 1 DT, and a month counts as ${MONTH_DAYS} of them. The NET Architecture designer (command palette) adds it all up for a design: every crafted item's DV, time and materials, against the crafter's DT.` }],
                 },
                 {
                     title: 'Inventing',

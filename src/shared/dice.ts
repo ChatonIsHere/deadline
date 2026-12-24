@@ -53,6 +53,25 @@ export function hustlePay(faces: number[], pay: Record<number, number>, morale: 
 /** Whether a crew Morale Boost makes a hustle roll twice */
 export const hustleTwice = (morale: number | null) => (morale ?? 0) >= 6;
 
+/**
+ * A Check's d10: a 10 rolls another and adds it, a 1 rolls another and takes it off (Core p. 129).
+ * `!b` is Quinn's notation for exploding both ways, once.
+ */
+export const CHECK_DIE = '1d10!b';
+
+/** "+14", "-2", or nothing for 0 */
+export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? String(n) : '');
+
+/**
+ * Several Check d10s rolled at once ("4d10!b"), each with its extra die: Quinn gives the extra
+ * right after the 10 or 1 that rolled it, one taken off as a negative.
+ */
+export function checkDice(faces: number[]): number[] {
+    const out: number[] = [];
+    for (let n = 0; n < faces.length; n++) out.push(faces[n] === 10 || faces[n] === 1 ? faces[n] + (faces[++n] ?? 0) : faces[n]);
+    return out;
+}
+
 /** What Quinn rolled */
 export interface QuinnRoll {
     /** As the board asked: "2d6" */

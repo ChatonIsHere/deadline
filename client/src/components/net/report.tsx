@@ -257,7 +257,7 @@ export function NetCrafting({ report, crafter, crafterName, runners, canEdit, bu
             )}
             {crafter.runnerId && report.days > 0 && (
                 <p className={cn('text-sm', dt !== undefined && dt < Math.ceil(report.days) ? 'text-destructive' : 'text-muted-foreground')}>
-                    {formatDays(report.days)} of downtime (a month counts as 28 days).{' '}
+                    {formatDays(report.days)} of downtime (a day is 12 hours, a month 28 days).{' '}
                     {dt !== undefined ? `${runner?.handle ?? crafterName} has ${dt} DT.` : 'Their DT is for their player and the admins to see.'}
                 </p>
             )}
