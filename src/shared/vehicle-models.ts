@@ -1,6 +1,7 @@
 import { C77_ICONICS } from './compendium/corgo77/iconics';
 import { C77_VEHICLES } from './compendium/corgo77/vehicles';
 import type { Entry, Vehicle } from './compendium/types';
+import { VEHICLE_UPGRADES } from './compendium/vehicle-upgrades';
 import { VEHICLES } from './compendium/vehicles';
 import type { VehicleType } from './vehicles';
 
@@ -71,3 +72,22 @@ BOOK_VEHICLES.forEach((v, i) => {
 
 /** A book vehicle's stats by its model name, if it's one. */
 export const vehicleStats = (name: string): VehicleStats | undefined => BY_NAME.get(key(name));
+
+/**
+ * How many of an upgrade a vehicle can have, as the books say: one, unless it stacks. No limit on
+ * those that aren't the books'. What a model comes with can go past it.
+ */
+export function upgradeLimit(name: string, category: string): number {
+    const known = VEHICLE_UPGRADES.filter((u) => u.name.toLowerCase() === name.toLowerCase());
+    const part = category === 'Bicycle' ? 'Bicycle upgrade' : category === 'Punknaught' ? 'Punknaught part' : '';
+    const u = known.find((k) => k.category === part) ?? known[0];
+    if (!u) return Infinity;
+    // Rooms, and mounts for as many gunners
+    if (ROOMS.includes(u.id) && ['Cabin Cruiser', 'Yacht', 'Aerozep'].includes(category)) return Infinity;
+    // A Groundcar with Housing Capacity takes more mounts too: that's theirs to judge
+    if (u.id === 'vehicle-heavy-weapon-mount' && /groundcar/i.test(category)) return Infinity;
+    if (/except on bikes/.test(u.fits ?? '') && /bike|bicycle|scooter|jetski|gyrocopter/i.test(category)) return 1;
+    if (u.tags?.includes('Up to ×2')) return 2;
+    return u.tags?.includes('Stacks') || / Stacks\./.test(u.text) ? Infinity : 1;
+}
+const ROOMS = ['housing-capacity', 'vehicle-heavy-weapon-mount'];

@@ -1,11 +1,11 @@
 import type { FileOwner } from '@shared/files';
 import { MAX_SPACES, SPACE_KINDS, shownSpaces, spaceCount, type SpaceKind, type Spaces, spacesInput } from '@shared/parking';
 import { type GarageView, vehicleInput, type VehicleView } from '@shared/schemas';
-import { VEHICLE_CATEGORIES, vehicleStats } from '@shared/vehicle-models';
+import { upgradeLimit, VEHICLE_CATEGORIES, vehicleStats } from '@shared/vehicle-models';
 import { FAMILY_HEAD_RANK, FAMILY_REPAIR_COST, FAMILY_REPAIR_DAYS, FAMILY_UPGRADE_COST, type FamilyView } from '@shared/motorpool';
 import { nextPeriod, periodAt, periodStart, VEHICLE_HOME } from '@shared/downtime';
 import { MAX_RENTED_DAYS, type RentedKind, rentedSpace, rentNow, rentSpaceInput, spacesToRent } from '@shared/rented-parking';
-import { fitUpgrade, GARAGE_TYPE, MAX_VEHICLE_PHOTOS, narrativeSpeed, VEHICLE_TYPE_NAMES, VEHICLE_TYPES, vehicleHome, type VehicleType } from '@shared/vehicles';
+import { fittedCount, fitUpgrade, joinUpgrades, lessUpgrade, readUpgrade, upgradeText, GARAGE_TYPE, MAX_VEHICLE_PHOTOS, narrativeSpeed, VEHICLE_TYPE_NAMES, VEHICLE_TYPES, vehicleHome, type VehicleType } from '@shared/vehicles';
 import { useQuery } from '@tanstack/react-query';
 import { Pencil, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
@@ -205,7 +205,7 @@ function Vehicle({ vehicle: v, crew, out, street, at, home, children }: { vehicl
             {v.rented && <RentedLine rented={v.rented} />}
             {out && <p className="text-sm text-destructive">no space left that fits it.</p>}
             <VehicleStatsLine vehicle={v} />
-            {v.upgrades.length > 0 && <p className="text-sm">{v.upgrades.map((u) => (v.motoUpgrades.includes(u) ? `${u} (Moto)` : u)).join(' · ')}</p>}
+            {v.upgrades.length > 0 && <p className="text-sm">{v.upgrades.map((u) => (`${upgradeText(u, v.category)}${v.motoUpgrades.includes(u) ? ' (Moto)' : ''}`)).join(' · ')}</p>}
             {v.note && <MentionText text={v.note} className="text-muted-foreground" />}
         </li>
     );
@@ -449,8 +449,18 @@ function VehicleForm({ owner, vehicle, garage, nomad, onDone }: { owner: FileOwn
     const motorpool = (nomad || form.family) && !vehicle?.garage;
     const [from, setFrom] = useState<'paid' | 'moto'>('paid');
     const viaMoto = motorpool && from === 'moto';
+    const [full, setFull] = useState('');
+    const removeUpgrade = (u: string) => {
+        const left = lessUpgrade(u);
+        const without = (list: string[]) => list.flatMap((x) => (x !== u ? [x] : left && !form.upgrades.includes(left) ? [left] : []));
+        setFull('');
+        set({ upgrades: without(form.upgrades), motoUpgrades: without(form.motoUpgrades) });
+    };
     const addUpgrade = () => {
         const name = adding.trim();
+        const { name: base, count } = readUpgrade(name);
+        const most = upgradeLimit(base, form.category);
+        if (fittedCount(form.upgrades, base) + count > most) return setFull(`${base} goes on ${most === 1 ? 'once' : 'twice at most'}${form.category ? ` on this ${form.category}` : ''}.`);
         if (name) {
             const next = fitUpgrade(form.upgrades, name);
             // One more of the same is however the first was got
@@ -496,7 +506,7 @@ function VehicleForm({ owner, vehicle, garage, nomad, onDone }: { owner: FileOwn
                                           combatSpeed: book.combatSpeed,
                                           topSpeed: book.topSpeed,
                                           // What it comes with, joining any already fitted
-                                          upgrades: [...form.upgrades, ...book.upgrades.filter((u) => !form.upgrades.includes(u))].slice(0, MAX_UPGRADES),
+                                          upgrades: joinUpgrades(form.upgrades, book.upgrades).slice(0, MAX_UPGRADES),
                                       }
                                     : { name },
                             );
@@ -553,16 +563,16 @@ function VehicleForm({ owner, vehicle, garage, nomad, onDone }: { owner: FileOwn
                 </div>
             )}
             <div>
-                <Label htmlFor="vehicle-upgrade" help="fit the same one again for two of it. each smuggling upgrade gives it another hidden compartment in the inventory. anything enclosed has a trunk there already.">
+                <Label htmlFor="vehicle-upgrade" help="fit the same one again for two of it, if the books allow it. bulletproof glass is thin (15 HP), or thick (30 HP) fitted twice. each smuggling upgrade gives it another hidden compartment in the inventory. anything enclosed has a trunk there already.">
                     Vehicle Upgrades
                 </Label>
                 {form.upgrades.length > 0 && (
                     <div className="mb-2 flex flex-wrap gap-1">
                         {form.upgrades.map((u) => (
                             <span key={u} className="cut flex items-center gap-1 bg-muted py-0.5 pr-1 pl-2 text-xs [--cut:4px]">
-                                {u}
+                                {upgradeText(u, form.category)}
                                 {form.motoUpgrades.includes(u) && ' (Moto)'}
-                                <button type="button" className="cursor-pointer text-muted-foreground hover:text-foreground" aria-label={`Remove ${u}`} onClick={() => set({ upgrades: form.upgrades.filter((x) => x !== u), motoUpgrades: form.motoUpgrades.filter((x) => x !== u) })}>
+                                <button type="button" className="cursor-pointer text-muted-foreground hover:text-foreground" aria-label={lessUpgrade(u) ? `Remove one ${readUpgrade(u).name}` : `Remove ${u}`} title={lessUpgrade(u) ? 'Remove one' : 'Remove'} onClick={() => removeUpgrade(u)}>
                                     <X className="size-3" />
                                 </button>
                             </span>
@@ -584,12 +594,13 @@ function VehicleForm({ owner, vehicle, garage, nomad, onDone }: { owner: FileOwn
                 )}
                 <div className="flex items-center gap-2">
                     <WithSource source={{ to: '/compendium/vehicle-upgrades', what: 'vehicle upgrades' }} className="flex-1">
-                        <Combobox id="vehicle-upgrade" value={adding} onChange={setAdding} suggestions={upgrades} maxLength={80} placeholder="e.g. Bulletproof Glass" />
+                        <Combobox id="vehicle-upgrade" value={adding} onChange={(v) => (setFull(''), setAdding(v))} suggestions={upgrades} maxLength={80} placeholder="e.g. Bulletproof Glass" />
                     </WithSource>
                     <Button type="button" variant="outline" size="sm" disabled={!adding.trim() || (viaMoto && !form.family) || form.upgrades.length >= MAX_UPGRADES} onClick={addUpgrade}>
                         Fit
                     </Button>
                 </div>
+                {full && <FieldError className="mt-1">{full}</FieldError>}
             </div>
             <div>
                 <Label htmlFor="vehicle-note">Note</Label>
