@@ -1229,7 +1229,7 @@ function RollDialog({ invention: i, work: w, open, onOpenChange }: { invention: 
                             Bonus
                         </Label>
                         <div className="flex flex-wrap items-center gap-2">
-                            <Input id="roll-bonus" type="number" min={-50} max={100} className="w-28" placeholder="e.g. 14" value={bonus} onChange={(e) => setBonus(e.target.value)} />
+                            <Input id="roll-bonus" type="number" min={-50} max={100} className="w-28" value={bonus} onChange={(e) => setBonus(e.target.value)} />
                             {quinnOn && theirs && (
                                 <Button type="button" variant="outline" disabled={quinn.isPending || adds === null || badBonus} onClick={() => quinn.mutate()}>
                                     Roll with Quinn

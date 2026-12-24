@@ -1,9 +1,12 @@
 import { Prisma } from '@prisma/client';
+import { categoryOf } from '../garage/vehicles';
+import { stringList } from '../prisma/json';
 import type { Db, Tx } from '../prisma/prisma.service';
 import { type AccessRule, crewRights, readRules } from '../shared/access';
 import type { FileOwner } from '../shared/files';
 import { DEFAULT_ACCESS, type LogAction, MAIN_ROOM } from '../shared/inventory';
 import type { CrewView, Me } from '../shared/schemas';
+import { type VehicleStorage, vehicleStorage } from '../shared/vehicles';
 
 // What other services do to containers, on its own so they don't depend on InventoryService.
 
@@ -39,18 +42,51 @@ export async function writeLog(tx: Tx, user: Me, owner: FileOwner, { action, con
 export const rulesJson = (rules: AccessRule[]) => rules as unknown as Prisma.InputJsonValue;
 
 /**
+ * Gives a vehicle the containers that are part of it (vehicleStorage), once it's new or something about
+ * it changed. One it has no more goes if it's empty. With things in it, it's left there as any other.
+ */
+export async function stockVehicle(tx: Tx, vehicleId: string): Promise<void> {
+    const v = await tx.vehicle.findUnique({ where: { id: vehicleId } });
+    if (!v) return;
+    const storage = vehicleStorage({ category: categoryOf(v), type: v.type, upgrades: stringList(v.upgrades) });
+    await letGo(tx, { vehicleId, vehicleSlot: { not: null, notIn: storage.map((s) => s.slot) } });
+    const have = await tx.inventoryContainer.findMany({ where: { vehicleId }, select: { id: true, kind: true, vehicleSlot: true }, orderBy: { createdAt: 'asc' } });
+    const loose = have.filter((c) => !c.vehicleSlot);
+    const missing: VehicleStorage[] = [];
+    for (const s of storage.filter((s) => !have.some((c) => c.vehicleSlot === s.slot))) {
+        // A trunk they'd put in it themselves is its trunk
+        const own = loose.findIndex((c) => c.kind === s.kind);
+        if (own < 0) missing.push(s);
+        else await tx.inventoryContainer.updateMany({ where: { id: loose.splice(own, 1)[0].id }, data: { vehicleSlot: s.slot } });
+    }
+    if (!missing.length) return;
+    const access = rulesJson(v.crewId ? DEFAULT_ACCESS : []);
+    await tx.inventoryContainer.createMany({ data: missing.map(({ slot, ...s }) => ({ ...s, crewId: v.crewId, runnerId: v.runnerId, vehicleId, vehicleSlot: slot, access })), skipDuplicates: true });
+}
+
+/** Before a vehicle's gone for good: what was part of it goes too, unless there's something in it. */
+export const emptyVehicle = (tx: Tx, vehicleId: string) => letGo(tx, { vehicleId, vehicleSlot: { not: null } });
+
+async function letGo(tx: Tx, where: Prisma.InventoryContainerWhereInput) {
+    await tx.inventoryContainer.deleteMany({ where: { ...where, items: { none: {} } } });
+    await tx.inventoryContainer.updateMany({ where, data: { vehicleSlot: null } });
+}
+
+/**
  * A vehicle changing hands takes the containers in it along, with what's in them. A crew getting
  * one can all use them, until whoever runs it says otherwise. A runner gets the ones `user` can
  * take everything out of: any others stay with the crew, in its main room.
  */
 export async function carryContainers(tx: Tx, user: Me, vehicle: { id: string; called: string }, owner: FileOwner, to: FileOwner, from: CrewView | null): Promise<void> {
     const vehicleId = vehicle.id;
-    const containers = await tx.inventoryContainer.findMany({ where: { vehicleId }, select: { id: true, name: true, access: true, items: { select: { quantity: true } } } });
+    const containers = await tx.inventoryContainer.findMany({ where: { vehicleId }, select: { id: true, name: true, access: true, vehicleSlot: true, items: { select: { quantity: true } } } });
     const leaving = containers.filter((c) => !from || crewRights(user, from, readRules(c.access)).take);
     const going = leaving.map((c) => c.id);
+    await letGo(tx, { vehicleId, vehicleSlot: { not: null }, id: { notIn: going } });
     await tx.inventoryContainer.updateMany({ where: { vehicleId, id: { notIn: going } }, data: { vehicleId: null, roomKey: MAIN_ROOM } });
     if (!going.length) return;
-    for (const c of leaving) {
+    // A trunk with nothing in it goes without saying
+    for (const c of leaving.filter((c) => !c.vehicleSlot || c.items.length)) {
         const line = { container: c, quantity: c.items.reduce((n, i) => n + i.quantity, 0), other: { id: null, name: vehicle.called } };
         await writeLog(tx, user, owner, { action: 'left', ...line });
         await writeLog(tx, user, to, { action: 'added', ...line });

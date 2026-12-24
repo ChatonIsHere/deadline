@@ -324,8 +324,8 @@ function RoomList({ place: { owner, crew, view }, go }: { place: Place; go: (to:
                                                     label={`More for ${c.name}`}
                                                     items={[
                                                         crew && { key: 'access', label: 'Permissions', hint: 'who can see, store and take', onSelect: () => go({ on: 'access', container: c }) },
-                                                        { key: 'edit', label: 'Edit or move', hint: 'its name, kind, room and note', onSelect: () => go({ on: 'container', container: c, room: c.room }) },
-                                                        { key: 'remove', label: 'Remove', danger: true, onSelect: () => setRemoving(c) },
+                                                        { key: 'edit', label: c.fixed ? 'Edit' : 'Edit or move', hint: c.fixed ? 'its name, kind and note' : 'its name, kind, room and note', onSelect: () => go({ on: 'container', container: c, room: c.room }) },
+                                                        !c.fixed && { key: 'remove', label: 'Remove', danger: true, onSelect: () => setRemoving(c) },
                                                     ]}
                                                 />
                                             )}
@@ -450,8 +450,10 @@ function ContainerForm({ place: { owner, crew, view }, container, room, onDone, 
         >
             <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                    <Label htmlFor="container-room">Room</Label>
-                    <Select id="container-room" value={form.room} onChange={(to) => set({ room: to, ...(!picked && { kind: usualKind(to) }) })} options={view.rooms.map((r) => ({ value: r.key, label: r.name }))} />
+                    <Label htmlFor="container-room" help={container?.fixed ? "it's part of the vehicle, so it stays there. it goes when the vehicle or its upgrade does." : undefined}>
+                        Room
+                    </Label>
+                    <Select id="container-room" disabled={container?.fixed} value={form.room} onChange={(to) => set({ room: to, ...(!picked && { kind: usualKind(to) }) })} options={view.rooms.map((r) => ({ value: r.key, label: r.name }))} />
                 </div>
                 <div>
                     <Label htmlFor="container-kind" help="pick one, or custom to name your own. the usual ones have their own icon.">
@@ -556,9 +558,9 @@ function Container({ place, container: c, q }: { place: Place; container: Invent
                                     label={`More for ${c.name}`}
                                     items={[
                                         c.can.manage && crew && { key: 'access', label: 'Permissions', hint: 'who can see, store and take', onSelect: () => setDoing('access') },
-                                        c.can.manage && { key: 'edit', label: 'Edit or move', hint: 'its name, kind, room and note', onSelect: () => setDoing('edit') },
+                                        c.can.manage && { key: 'edit', label: c.fixed ? 'Edit' : 'Edit or move', hint: c.fixed ? 'its name, kind and note' : 'its name, kind, room and note', onSelect: () => setDoing('edit') },
                                         c.can.see && { key: 'history', label: 'History', hint: 'who stored and took what', onSelect: () => setDoing('history') },
-                                        c.can.manage && { key: 'remove', label: 'Remove', danger: true, onSelect: () => setDoing('remove') },
+                                        c.can.manage && !c.fixed && { key: 'remove', label: 'Remove', danger: true, onSelect: () => setDoing('remove') },
                                     ]}
                                 />
                             )}

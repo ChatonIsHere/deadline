@@ -9,6 +9,7 @@ import { config } from '../config';
 import { rentDueMessage, rentFromFundMessage, unpaidRentMessage, type UnpaidRent } from '../discord/crew-messages';
 import { NotifyService } from '../discord/notify.service';
 import { toCard } from '../gigs/gigs.service';
+import { emptyVehicle, stockVehicle } from '../inventory/containers';
 import { LibraryService } from '../library/library.service';
 import type { Tx } from '../prisma/prisma.service';
 import { stringList } from '../prisma/json';
@@ -229,7 +230,7 @@ export class HqService {
             await tx.crewHqEntry.create({ data: { crewId, amount: -HQ_COST, note: `HQ: ${what}`, byUserId: user.id, byName: user.name } });
             if (have) await tx.crewImprovement.update({ where: { crewId_key: { crewId, key } }, data: { upgrades: next, ...(note !== undefined && { note }) } });
             else await tx.crewImprovement.create({ data: { crewId, key, note: note ?? '', roomId: room } });
-            if (key === 'garage' && !have) await tx.vehicle.create({ data: { crewId, ...GARAGE_CAR, garage: true, byName: user.name } });
+            if (key === 'garage' && !have) await stockVehicle(tx, (await tx.vehicle.create({ data: { crewId, ...GARAGE_CAR, garage: true, byName: user.name } })).id);
         });
         const after = await this.row(crewId);
         const upgrades = after.improvements.find((i) => i.key === key)!.upgrades;
@@ -272,7 +273,11 @@ export class HqService {
         const garage = await this.prisma.crewImprovement.findUnique({ where: { crewId_key: { crewId, key: 'garage' } } });
         if (!garage) throw new NotFoundException("The HQ doesn't have a Garage.");
         const photos = (await this.prisma.vehiclePhoto.findMany({ where: { vehicle: { crewId, garage: true } }, select: { imageId: true } })).map((p) => p.imageId);
-        await this.prisma.$transaction([this.prisma.vehicle.deleteMany({ where: { crewId, garage: true } }), this.prisma.crewImprovement.delete({ where: { crewId_key: { crewId, key: 'garage' } } })]);
+        await this.prisma.$transaction(async (tx) => {
+            for (const v of await tx.vehicle.findMany({ where: { crewId, garage: true }, select: { id: true } })) await emptyVehicle(tx, v.id);
+            await tx.vehicle.deleteMany({ where: { crewId, garage: true } });
+            await tx.crewImprovement.delete({ where: { crewId_key: { crewId, key: 'garage' } } });
+        });
         await this.library.refreshUsage([garage.imageId, ...photos]);
         this.post(user, crewId, { icon: '🏗️', title: 'The Garage is gone', lines: ["Its groundcar was destroyed beyond repair, and the Garage with it. Nothing is refunded."], tone: 'red', tab: 'improvements' });
         return this.show(user, crewId, now);

@@ -661,6 +661,8 @@ model InventoryContainer {
   roomKey   String   @default("main") @map("room_key")
   roomId    String?  @map("room_id") @db.Uuid
   vehicleId String?  @map("vehicle_id") @db.Uuid
+  /// One that's part of its vehicle: which ("trunk", "smuggling-1", src/shared/vehicles.ts vehicleStorage)
+  vehicleSlot String? @map("vehicle_slot")
   /// src/shared/inventory.ts CONTAINER_KINDS
   kind      String   @default("other")
   name      String
@@ -681,7 +683,7 @@ model InventoryContainer {
   @@index([crewId])
   @@index([runnerId])
   @@index([roomId])
-  @@index([vehicleId])
+  @@unique([vehicleId, vehicleSlot])
   @@map("inventory_containers")
 }
 

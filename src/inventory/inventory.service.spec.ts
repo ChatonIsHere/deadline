@@ -11,7 +11,7 @@ import type { LibraryService } from '../library/library.service';
 import type { AccessRule } from '../shared/access';
 import type { FileOwner } from '../shared/files';
 import { type ContainerInput, containerInput, type InventoryView, kindName } from '../shared/inventory';
-import { type Me, MAX_ITEM_QUANTITY } from '../shared/schemas';
+import { type Me, MAX_ITEM_QUANTITY, vehicleInput } from '../shared/schemas';
 import { InventoryService } from './inventory.service';
 
 const person = (id: string, isAdmin = false): Me => ({ id, name: id, avatar: null, isOwner: false, isAdmin, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false });
@@ -251,8 +251,12 @@ describe('InventoryService', () => {
     it('goes with a vehicle that changes hands, but for what the giver has no say over', async () => {
         const garage = new GarageService(prisma, crews, library, new FilesService(prisma, crews, library), members);
         const van = (await prisma.vehicle.create({ data: { runnerId: runner.keeper.id, name: 'Van' } })).id;
-        const trunk = idOf(await inventory.addContainer(keeper, runner.keeper, box('Trunk', undefined, `vehicle:${van}`)), 'Trunk');
-        await inventory.store(keeper, runner.keeper, trunk, thing('Jack'));
+        await inventory.addContainer(keeper, runner.keeper, { ...box('Trunk', undefined, `vehicle:${van}`), kind: 'trunk' });
+        // The one they put in themselves is its trunk
+        await garage.onApplicationBootstrap();
+        const mine = await inventory.show(keeper, runner.keeper);
+        assert.deepEqual(mine.containers.map((c) => [c.name, c.fixed]), [['Trunk', true]]);
+        await inventory.store(keeper, runner.keeper, idOf(mine, 'Trunk'), thing('Jack'));
 
         await garage.give(keeper, runner.keeper, van, crew);
         const theirs = await inventory.show(kid, crew);
@@ -264,6 +268,47 @@ describe('InventoryService', () => {
         assert.deepEqual(show(await inventory.show(keeper, runner.keeper)), ['Trunk: 1 Jack']);
         const left = await inventory.show(boss, crew);
         assert.deepEqual([show(left), left.containers[0].room], [['Secret: '], 'main']);
+
+        // Given without its trunk, it has an empty one
+        await garage.give(keeper, runner.keeper, van, crew);
+        await prisma.inventoryContainer.updateMany({ where: { vehicleId: van }, data: { access: [] } });
+        await garage.give(keeper, crew, van, runner.keeper);
+        assert.deepEqual(show(await inventory.show(keeper, runner.keeper)), ['Trunk: ']);
+        const kept = (await inventory.show(boss, crew)).containers.find((c) => c.name === 'Trunk')!;
+        assert.deepEqual([kept.items!.length, kept.room, kept.fixed], [1, 'main', false]);
+    });
+
+    it('gives an enclosed vehicle a trunk, and any vehicle a compartment for each Smuggling Upgrade', async () => {
+        const garage = new GarageService(prisma, crews, library, new FilesService(prisma, crews, library), members);
+        const mine = runner.keeper;
+        const vehicle = (name: string, category: string, upgrades: string[] = []) => vehicleInput.parse({ name, category, upgrades });
+        const inside = async () => (await inventory.show(keeper, mine)).containers.map((c) => c.name);
+        const car = (await garage.add(keeper, mine, vehicle('EconoCompact', 'Compact Groundcar', ['Smuggling Upgrade']))).vehicles[0].id;
+        assert.deepEqual(await inside(), ['Smuggling compartment', 'Trunk']);
+        const bike = (await garage.add(keeper, mine, vehicle('Kusanagi', 'Superbike'))).vehicles[1].id;
+        assert.equal((await inside()).length, 2);
+
+        // They're part of it, though they can be renamed
+        const id = idOf(await inventory.show(keeper, mine), 'Smuggling compartment');
+        await assert.rejects(inventory.removeContainer(keeper, mine, id), /part of its vehicle/);
+        await assert.rejects(inventory.saveContainer(keeper, mine, id, { room: 'main' }), /part of its vehicle/);
+        await inventory.saveContainer(keeper, mine, id, { name: 'Under the seat', room: `vehicle:${car}` });
+        await garage.save(keeper, mine, car, vehicle('EconoCompact', 'Compact Groundcar', ['Smuggling Upgrade ×3']));
+        await garage.onApplicationBootstrap();
+        assert.deepEqual(await inside(), ['Smuggling compartment 2', 'Smuggling compartment 3', 'Trunk', 'Under the seat']);
+
+        // The upgrades out: only what has something in it is left, and it's an ordinary container now
+        await inventory.store(keeper, mine, id, thing('Lace'));
+        await garage.save(keeper, mine, car, vehicle('EconoCompact', 'Compact Groundcar'));
+        const left = (await inventory.show(keeper, mine)).containers;
+        assert.deepEqual(left.map((c) => [c.name, c.fixed]), [['Trunk', true], ['Under the seat', false]]);
+
+        await garage.save(keeper, mine, bike, vehicle('Kusanagi', 'Superbike', ['Smuggling Upgrade']));
+        assert.equal((await inside()).length, 3);
+        // Gone for good: the empty ones go too, and what's kept goes to the main room
+        await garage.remove(keeper, mine, bike);
+        await garage.remove(keeper, mine, car);
+        assert.deepEqual((await inventory.show(keeper, mine)).containers.map((c) => [c.name, c.room]), [['Under the seat', 'main']]);
     });
 
     describe('history', () => {

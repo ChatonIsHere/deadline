@@ -76,6 +76,7 @@ export class InventoryService {
                 kind: row.kind,
                 name: row.name,
                 note: row.note,
+                fixed: isFixed(row),
                 can,
                 access: stock.crew && can.manage ? liveRules(stock.crew, readRules(row.access)) : null,
                 items: can.see ? row.items.sort(byName).map(toItem) : null,
@@ -159,7 +160,7 @@ export class InventoryService {
     /** One more of theirs, if there's room for it and they can have these rules. */
     private async newContainer(user: Me, stock: Stock, { room, access, ...fields }: ContainerInput) {
         const owned = ownedBy(stock.owner);
-        if (!user.isAdmin) checkCount(await this.prisma.inventoryContainer.count({ where: owned }), config.MAX_CONTAINERS, `${config.MAX_CONTAINERS} containers at most.`);
+        if (!user.isAdmin) checkCount(await this.prisma.inventoryContainer.count({ where: { ...owned, vehicleSlot: null } }), config.MAX_CONTAINERS, `${config.MAX_CONTAINERS} containers at most.`);
         return { ...owned, ...fields, ...(await this.placed(stock, room)), access: rulesJson(stock.crew ? this.withMaker(user, stock.crew, this.checked(stock.crew, access ?? DEFAULT_ACCESS)) : []) };
     }
 
@@ -170,8 +171,9 @@ export class InventoryService {
     }
 
     async saveContainer(user: Me, owner: FileOwner, containerId: string, input: ContainerPatch): Promise<InventoryView> {
-        const { stock } = await this.container(user, owner, containerId, 'manage');
+        const { stock, row } = await this.container(user, owner, containerId, 'manage');
         const { room, access, ...fields } = input;
+        if (isFixed(row) && room !== undefined && room !== `vehicle:${row.vehicleId}`) throw new BadRequestException(`${row.name} is part of its vehicle. It stays there.`);
         await this.prisma.inventoryContainer.updateMany({
             where: { id: containerId, ...ownedBy(owner) },
             data: { ...fields, ...(room !== undefined && (await this.placed(stock, room))), ...(access && stock.crew && { access: rulesJson(this.checked(stock.crew, access)) }) },
@@ -182,6 +184,7 @@ export class InventoryService {
     /** With everything in it. */
     async removeContainer(user: Me, owner: FileOwner, containerId: string): Promise<InventoryView> {
         const { row } = await this.container(user, owner, containerId, 'manage');
+        if (isFixed(row)) throw new BadRequestException(`${row.name} is part of its vehicle. It goes when the vehicle or its upgrade does.`);
         await this.prisma.$transaction(async (tx) => {
             const { _sum } = await tx.inventoryItem.aggregate({ where: { containerId }, _sum: { quantity: true } });
             const { count } = await tx.inventoryContainer.deleteMany({ where: { id: containerId, ...ownedBy(owner) } });
@@ -437,6 +440,9 @@ export class InventoryService {
 const inHq = (living: string | null) => living === CREW_LIVING || living === ROOM_LIVING;
 const homeless = (living: string | null) => !!living?.startsWith('homeless');
 const mainRoom = (living: string | null) => (inHq(living) ? 'Bedroom' : homeless(living) ? 'Belongings' : 'Main room');
+
+/** Part of a vehicle that's still there (containers.ts stockVehicle) */
+const isFixed = (c: ContainerRow) => !!(c.vehicleId && c.vehicleSlot);
 
 /** The room a container shows in: its own while that's still there, or the main one. */
 function roomOf(c: ContainerRow, keys: ReadonlySet<string>): string {

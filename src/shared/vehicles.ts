@@ -27,6 +27,43 @@ export const livable = (v: Fitted) =>
 /** Whether someone with nowhere to live can sleep in it: anything enclosed. A Bicycle's Enclosure will do. */
 export const sleepable = (v: Fitted) => livable(v) || !OPEN.includes(v.category) || v.upgrades.some((u) => /^enclosure/i.test(u));
 
+/** Somewhere to keep things that's part of a vehicle. The slot is what's saved, so it never changes */
+export interface VehicleStorage {
+    slot: string;
+    kind: string;
+    name: string;
+    note: string;
+}
+
+/** How many Smuggling Upgrades are fitted ("Smuggling Upgrade ×2" is two), or a bicycle's Smuggling Compartment */
+const smuggling = (upgrades: readonly string[]) =>
+    upgrades.filter((u) => /smuggling (upgrade|compartment)/i.test(u)).reduce((n, u) => n + Math.min(10, Math.max(1, Number(/[×x]\s*(\d+)|(\d+)\s*[×x]/i.exec(u)?.slice(1).find(Boolean) ?? 1))), 0);
+
+/** An upgrade fitted as well as these: the same one again counts up ("Smuggling Upgrade ×2") */
+export function fitUpgrade(fitted: readonly string[], name: string): string[] {
+    const count = (u: string) => (u === name ? 1 : u.startsWith(`${name} ×`) ? Number(u.slice(name.length + 2)) || 0 : 0);
+    const at = fitted.findIndex((u) => count(u) > 0);
+    return at < 0 ? [...fitted, name] : fitted.map((u, i) => (i === at ? `${name} ×${count(u) + 1}` : u));
+}
+
+/**
+ * What a vehicle has to keep things in: a trunk if it's enclosed, and a hidden compartment for each
+ * Smuggling Upgrade, on any vehicle (Core p. 163). A type of the player's own is enclosed unless it says bike.
+ */
+export function vehicleStorage(v: Fitted & { type: string }): VehicleStorage[] {
+    const open = OPEN.includes(v.category) || /bike|cycle|scooter|skate/i.test(v.category);
+    const bicycle = v.category === 'Bicycle';
+    return [
+        ...(open ? [] : [{ slot: 'trunk', kind: 'trunk', name: v.type === 'land' ? 'Trunk' : 'Cargo hold', note: '' }]),
+        ...Array.from({ length: Math.min(20, smuggling(v.upgrades)) }, (_, n) => ({
+            slot: `smuggling-${n + 1}`,
+            kind: 'Hidden compartment',
+            name: n ? `Smuggling compartment ${n + 1}` : 'Smuggling compartment',
+            note: `${bicycle ? '2.5 × 15 cm, in the frame' : 'One large hidden compartment'}. Finding it: DV17 Conceal/Reveal Object.`,
+        })),
+    ];
+}
+
 /**
  * Where someone living in a vehicle is once their vehicles are these (the ones with them, oldest first):
  * in the same one while it's still fit, homeless in it if it can only be slept in now, or else in

@@ -5,7 +5,7 @@ import { VEHICLE_CATEGORIES, vehicleStats } from '@shared/vehicle-models';
 import { FAMILY_HEAD_RANK, FAMILY_REPAIR_COST, FAMILY_REPAIR_DAYS, FAMILY_UPGRADE_COST, type FamilyView } from '@shared/motorpool';
 import { nextPeriod, periodAt, periodStart, VEHICLE_HOME } from '@shared/downtime';
 import { MAX_RENTED_DAYS, type RentedKind, rentedSpace, rentNow, rentSpaceInput, spacesToRent } from '@shared/rented-parking';
-import { GARAGE_TYPE, MAX_VEHICLE_PHOTOS, narrativeSpeed, VEHICLE_TYPE_NAMES, VEHICLE_TYPES, vehicleHome, type VehicleType } from '@shared/vehicles';
+import { fitUpgrade, GARAGE_TYPE, MAX_VEHICLE_PHOTOS, narrativeSpeed, VEHICLE_TYPE_NAMES, VEHICLE_TYPES, vehicleHome, type VehicleType } from '@shared/vehicles';
 import { useQuery } from '@tanstack/react-query';
 import { Pencil, Plus, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
@@ -451,7 +451,13 @@ function VehicleForm({ owner, vehicle, garage, nomad, onDone }: { owner: FileOwn
     const viaMoto = motorpool && from === 'moto';
     const addUpgrade = () => {
         const name = adding.trim();
-        if (name && !form.upgrades.includes(name)) set({ upgrades: [...form.upgrades, name], ...(viaMoto && { motoUpgrades: [...form.motoUpgrades, name] }) });
+        if (name) {
+            const next = fitUpgrade(form.upgrades, name);
+            // One more of the same is however the first was got
+            const now = next.find((u) => !form.upgrades.includes(u));
+            const was = form.upgrades.find((u) => !next.includes(u));
+            set({ upgrades: next, motoUpgrades: was ? form.motoUpgrades.map((u) => (u === was && now ? now : u)) : viaMoto ? [...form.motoUpgrades, name] : form.motoUpgrades });
+        }
         setAdding('');
     };
     const save = useAction((input: unknown) => (vehicle ? api(`${garageUrl(owner)}/${vehicle.id}`, 'PATCH', input) : api(garageUrl(owner), 'POST', input)), 'vehicle saved.', onDone);
@@ -547,7 +553,9 @@ function VehicleForm({ owner, vehicle, garage, nomad, onDone }: { owner: FileOwn
                 </div>
             )}
             <div>
-                <Label htmlFor="vehicle-upgrade">Vehicle Upgrades</Label>
+                <Label htmlFor="vehicle-upgrade" help="fit the same one again for two of it. each smuggling upgrade gives it another hidden compartment in the inventory. anything enclosed has a trunk there already.">
+                    Vehicle Upgrades
+                </Label>
                 {form.upgrades.length > 0 && (
                     <div className="mb-2 flex flex-wrap gap-1">
                         {form.upgrades.map((u) => (

@@ -20,7 +20,7 @@ type VehicleRow = Prisma.VehicleGetPayload<{ include: typeof VEHICLE_INCLUDE }>;
 
 export const typeOf = (type: string): VehicleType => ((VEHICLE_TYPES as readonly string[]).includes(type) ? (type as VehicleType) : 'land');
 /** Its type, or the book model's when nobody's said */
-const categoryOf = (v: { name: string; category: string }) => v.category || vehicleStats(v.name)?.category || '';
+export const categoryOf = (v: { name: string; category: string }) => v.category || vehicleStats(v.name)?.category || '';
 
 type RentedRow = { rentedKind: string | null; rentedUntil: Date | null; parkingSubId: string | null };
 /** Whether it's in a rented space: one by the month, or one that hasn't run out */

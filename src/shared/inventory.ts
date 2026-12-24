@@ -79,6 +79,8 @@ export interface InventoryContainer {
     kind: string;
     name: string;
     note: string;
+    /** Part of its vehicle: it can't be removed, or moved to another room */
+    fixed: boolean;
     /** What the one looking can do with it. They can see it, or store in it, or it isn't listed */
     can: Rights;
     /** A crew's: who can do what, for those who can change it. Null for everyone else */

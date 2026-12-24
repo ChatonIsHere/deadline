@@ -1,7 +1,7 @@
 import { stringList } from '../prisma/json';
 import { checkVehicleHome, pullParking } from '../properties/homes';
 import { inVehicle, SHARED_LIVING, VEHICLE_HOME } from '../shared/downtime';
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, type OnApplicationBootstrap, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ChatsService } from '../chats/chats.service';
 import { config } from '../config';
@@ -9,7 +9,7 @@ import { CrewsService } from '../crews/crews.service';
 import { MembersService } from '../discord/members.service';
 import { FilesService } from '../files/files.service';
 import { toCard } from '../gigs/gigs.service';
-import { carryContainers } from '../inventory/containers';
+import { carryContainers, emptyVehicle, stockVehicle } from '../inventory/containers';
 import { LibraryService } from '../library/library.service';
 import { checkCount } from '../limits';
 import { PrismaService } from '../prisma/prisma.service';
@@ -46,7 +46,7 @@ interface Garage {
  * and what's kept in it.
  */
 @Injectable()
-export class GarageService {
+export class GarageService implements OnApplicationBootstrap {
     private readonly logger = new Logger(GarageService.name);
 
     constructor(
@@ -57,6 +57,13 @@ export class GarageService {
         private readonly members: MembersService,
         @Optional() private readonly chats?: ChatsService,
     ) {}
+
+    /** Vehicles from before they had somewhere to keep things get it. Those that have theirs are left alone. */
+    async onApplicationBootstrap() {
+        const vehicles = await this.prisma.vehicle.findMany({ select: { id: true, name: true } });
+        // One that can't be done doesn't stop the board starting: it's done next time, or when it's saved
+        for (const v of vehicles) await this.prisma.$transaction((tx) => stockVehicle(tx, v.id)).catch((err: unknown) => this.logger.error(`Couldn't give ${v.name} its containers: ${err}`));
+    }
 
     async show(user: Me, owner: FileOwner): Promise<GarageView> {
         const garage = await this.garage(user, owner);
@@ -104,7 +111,10 @@ export class GarageService {
         const { photoIds, ...fields } = input;
         await this.checkPhotos(photoIds, []);
         if (!user.isAdmin) await this.roomFor(owner);
-        await this.prisma.vehicle.create({ data: { ...whose(owner), ...fields, motoUpgrades: viaMoto(input), byName: user.name, photos: { create: photoRows(photoIds) } } });
+        await this.prisma.$transaction(async (tx) => {
+            const { id } = await tx.vehicle.create({ data: { ...whose(owner), ...fields, motoUpgrades: viaMoto(input), byName: user.name, photos: { create: photoRows(photoIds) } } });
+            await stockVehicle(tx, id);
+        });
         await this.library.refreshUsage(photoIds);
         return this.show(user, owner);
     }
@@ -117,9 +127,12 @@ export class GarageService {
         const { photoIds, ...fields } = input;
         const had = vehicle.photos.map((p) => p.imageId);
         await this.checkPhotos(photoIds, had);
-        await this.prisma.vehicle.update({
-            where: { id: vehicleId },
-            data: { ...fields, motoUpgrades: viaMoto(input, stringList(vehicle.motoUpgrades)), ...(!fields.family && { familyState: 'home', familyReady: null }), category: vehicle.garage ? GARAGE_TYPE : input.category, byName: user.name, photos: { deleteMany: {}, create: photoRows(photoIds) } },
+        await this.prisma.$transaction(async (tx) => {
+            await tx.vehicle.update({
+                where: { id: vehicleId },
+                data: { ...fields, motoUpgrades: viaMoto(input, stringList(vehicle.motoUpgrades)), ...(!fields.family && { familyState: 'home', familyReady: null }), category: vehicle.garage ? GARAGE_TYPE : input.category, byName: user.name, photos: { deleteMany: {}, create: photoRows(photoIds) } },
+            });
+            await stockVehicle(tx, vehicleId);
         });
         await this.library.refreshUsage([...photoIds, ...had]);
         await this.checkHome(user, owner);
@@ -133,6 +146,7 @@ export class GarageService {
         if (vehicle) {
             await this.prisma.$transaction(async (tx) => {
                 await endRent(tx, vehicle);
+                await emptyVehicle(tx, vehicleId);
                 await tx.vehicle.delete({ where: { id: vehicleId } });
             });
             await this.library.refreshUsage(vehicle.photos.map((p) => p.imageId));
@@ -174,6 +188,8 @@ export class GarageService {
             await endRent(tx, vehicle);
             // updateMany: it doesn't say whose the row was or is, so the pages of both refresh (live/changes.ts)
             await tx.vehicle.updateMany({ where: { id: vehicleId }, data: { ...whose(to), street: false, byName: user.name } });
+            // For any they couldn't take along
+            await stockVehicle(tx, vehicleId);
         });
         this.say(user, to.kind === 'crews' ? { crewId } : { playerId: runner.ownerId }, {
             icon: '🚗',
