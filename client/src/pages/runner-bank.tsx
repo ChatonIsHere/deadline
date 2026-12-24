@@ -24,7 +24,7 @@ import { SteadyPanels, SteadyTabsContent, Tabs, TabsList, TabsTrigger } from '@/
 import { type Tag, TagInput } from '@/components/ui/tag-input';
 import { api, useAction, useBankHistory, useChatCharacters, useCrews, useRunner, useRunnerBank, useRunnerLoans, useUser } from '@/lib/api';
 import { itemFacts, itemKey, useItemCatalog } from '@/lib/items';
-import { useTimeZone } from '@/lib/time';
+import { fromInput, useTimeZone } from '@/lib/time';
 import { useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 
@@ -59,6 +59,12 @@ const end = (key: string) => ({ kind: key.slice(0, key.indexOf(':')) as 'account
  * the history in the middle, moving and sending money on the right.
  */
 export function RunnerBankPage() {
+    const { id } = useParams();
+    // Keyed by runner, so an account picked or a form half filled in for one never carries to another
+    return <BankPage key={id} />;
+}
+
+function BankPage() {
     const { id } = useParams();
     const me = useUser();
     const { data: runner, isError } = useRunner(id);
@@ -221,8 +227,8 @@ function History({ bank, picked, onPick, className }: { bank: RunnerBankView; pi
         ...(picked && { [crew ? 'crewAccountId' : 'accountId']: end(picked).id }),
         ...(whom && !crew && { with: whom }),
         ...(q && { q }),
-        ...(from && { from: String(new Date(`${from}T00:00`).getTime()) }),
-        ...(to && { to: String(new Date(`${to}T23:59:59.999`).getTime()) }),
+        ...(from && { from: String(fromInput(`${from}T00:00`, tz)) }),
+        ...(to && { to: String(fromInput(`${to}T23:59`, tz) + 59_999) }),
     };
     // A new filter starts back on the first page
     const filterKey = new URLSearchParams({ ...filters, size: String(size) }).toString();
@@ -630,7 +636,7 @@ function MoneyDialog({ bank, accounts, runner, transfer, send, tab, onTab }: { b
                 <Tabs value={tab ?? tabs[0].key} onValueChange={(t) => onTab(t as MoneyTab)} className="mt-4">
                     <TabsList className="mb-5 gap-2">
                         {tabs.map((t) => (
-                            <TabsTrigger key={t.key} value={t.key} className="min-w-0 flex-auto px-0 text-xs tracking-tight">
+                            <TabsTrigger key={t.key} value={t.key} className="flex-auto px-2">
                                 {t.label}
                             </TabsTrigger>
                         ))}
@@ -1342,8 +1348,8 @@ function OwedBills({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcc
             </ul>
             {accounts.length > 1 && from && (
                 <div>
-                    <Label>Pay from</Label>
-                    <Select value={from.id} onChange={setPicked} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
+                    <Label htmlFor="bills-from">Pay from</Label>
+                    <Select id="bills-from" value={from.id} onChange={setPicked} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
                 </div>
             )}
             {!from ? (

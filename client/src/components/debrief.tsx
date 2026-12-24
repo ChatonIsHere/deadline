@@ -9,7 +9,7 @@ import { RunnerAvatar, RunnerChip, StarPicker } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { api, useAction } from '@/lib/api';
-import { useDraft } from '@/lib/unsaved';
+import { useDraft, useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 
 /** A finished gig's summary and rewards. */
@@ -96,6 +96,7 @@ export function RateFixer({ gig }: { gig: GigView }) {
     const [comment, setComment] = useDraft('review', gig.myRating?.comment ?? '');
     const rate = useAction(() => api<{ message: string }>(`/api/gigs/${gig.id}/rating`, 'POST', { stars, comment }), ({ message }) => message);
     const changed = stars !== (gig.myRating?.stars ?? null) || comment.trim() !== (gig.myRating?.comment ?? '');
+    useUnsavedChanges(changed);
     return (
         <Card className="space-y-3">
             <CardTitle help={`anyone who had a runner on the gig can review it: stars for the gig and ${gig.fixerName}. the latest reviews show on ${gig.fixerName}'s fixer profile. you can change yours any time.`}>Review the gig</CardTitle>

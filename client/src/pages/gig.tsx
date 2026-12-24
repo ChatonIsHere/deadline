@@ -38,14 +38,14 @@ export function Gig() {
     // The address bar holds the gig's link (or UUID); changes go to its numeric ID
     const url = `/api/gigs/${gig?.id}`;
     const approve = useAction(() => api(`${url}/approve`, 'POST'), 'approved. posting to discord.', undefined, { put: 'gigs' });
-    const reject = useAction(() => api(`${url}/reject`, 'POST'), 'contract rejected.', undefined, { put: 'gigs' });
+    const reject = useAction(() => api(`${url}/reject`, 'POST'), 'gig rejected.', undefined, { put: 'gigs' });
     const setStatus = useAction((status: GigStatus) => api(`${url}/status`, 'POST', { status }), 'status updated.', undefined, { put: 'gigs' });
     const kick = useAction((slotId: string) => api(`${url}/slots/${slotId}/runner`, 'DELETE'), 'runner removed.', undefined, { put: 'gigs' });
     const unreserve = useAction((userId: string) => api(`${url}/reserves/${userId}`, 'DELETE'), 'removed from the reserves.', undefined, { put: 'gigs' });
     const openCrew = useAction((crewId: string) => api(`${url}/open-slots`, 'POST', { crewId }), 'slots opened to freelancers.', undefined, { put: 'gigs' });
-    const remove = useAction(() => api(url, 'DELETE'), 'contract deleted.', () => navigate('/gigs'));
+    const remove = useAction(() => api(url, 'DELETE'), 'gig deleted.', () => navigate('/gigs'));
 
-    if (isError) return <Say>no such contract.</Say>;
+    if (isError) return <Say>no such gig.</Say>;
     if (!gig) return <Loading>pulling records...</Loading>;
 
     const owner = { createdBy: gig.createdBy.id, status: gig.status };
@@ -98,15 +98,15 @@ export function Gig() {
                     </Say>
                     {me.isAdmin && (
                         <>
-                            <ConfirmButton label="Reject" title="Reject this gig?" description="The fixer will see it was rejected." onConfirm={() => reject.mutate()} />
-                            <Button variant="accent" onClick={() => approve.mutate()}>
+                            <ConfirmButton label="Reject" title="Reject this gig?" description="The fixer will see it was rejected." disabled={approve.isPending || reject.isPending} onConfirm={() => reject.mutate()} />
+                            <Button variant="accent" disabled={approve.isPending || reject.isPending} onClick={() => approve.mutate()}>
                                 Approve
                             </Button>
                         </>
                     )}
                 </div>
             )}
-            {gig.status === 'rejected' && <Say className="text-destructive">contract rejected by admin.</Say>}
+            {gig.status === 'rejected' && <Say className="text-destructive">an admin rejected this gig.</Say>}
 
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] 3xl:grid-cols-[minmax(0,1fr)_28rem]">
                 <div className="space-y-5">
@@ -215,7 +215,7 @@ export function Gig() {
                         </Card>
                     </Live>
 
-                    {(active || gig.status === 'pending' || gig.sessionAt) && <SessionCard key={`${gig.sessionAt ?? 'none'}-${gig.sessionEndAt ?? ''}`} gig={gig} canSet={me.isAdmin && (active || gig.status === 'pending')} />}
+                    {(active || gig.status === 'pending' || gig.sessionAt) && <SessionCard key={`${gig.id}-${gig.sessionAt ?? 'none'}-${gig.sessionEndAt ?? ''}`} gig={gig} canSet={me.isAdmin && (active || gig.status === 'pending')} />}
 
                     <Card>
                         <Live value={[gig.slots.filter((s) => s.runner).length, gig.slots.length]}>
@@ -269,10 +269,11 @@ export function Gig() {
                                         title={`${action.label}?`}
                                         description={action.confirm}
                                         variant={status === 'cancelled' ? 'destructive' : 'default'}
+                                        disabled={setStatus.isPending}
                                         onConfirm={() => setStatus.mutate(status)}
                                     />
                                 ) : (
-                                    <Button key={status} size="sm" variant="outline" onClick={() => setStatus.mutate(status)}>
+                                    <Button key={status} size="sm" variant="outline" disabled={setStatus.isPending} onClick={() => setStatus.mutate(status)}>
                                         {action.label}
                                     </Button>
                                 );

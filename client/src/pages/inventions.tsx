@@ -1146,7 +1146,7 @@ function WorkPanel({ invention: i, work: w, balance }: { invention: InventionVie
                     {w.failures > 0 && <span>{w.failures === 1 ? 'one roll failed' : `${w.failures} rolls failed`}</span>}
                 </div>
                 <div className="relative h-2 bg-border" role="progressbar" aria-label="DT put in" aria-valuenow={w.put} aria-valuemin={0} aria-valuemax={w.need}>
-                    <div className="h-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
+                    <div className="h-full bg-primary motion-safe:transition-[width]" style={{ width: `${percent}%` }} />
                     {!w.rolled && <div className="absolute -inset-y-1 w-0.5 bg-accent" style={{ left: `${Math.round((w.half / w.need) * 100)}%` }} aria-hidden />}
                 </div>
             </div>

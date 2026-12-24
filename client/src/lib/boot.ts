@@ -20,7 +20,7 @@ const screen = () => (window as { __deadlineBoot?: BootScreen }).__deadlineBoot;
 /** 'offline' after `ms` if the link is down by then; never otherwise. */
 const offlineAfter = (ms: number) => new Promise<'offline'>((resolve) => setTimeout(() => !linkUp() && resolve('offline'), ms));
 
-/** What's waiting: new contracts and stories since this device last showed them, and unread messages. */
+/** What's waiting: new gigs and stories since this device last showed them, and unread messages. */
 function report(queryClient: QueryClient, userId: string): string {
     const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
     const gigs = queryClient.getQueryData<GigView[]>(queries.gigs.queryKey) ?? [];
@@ -29,7 +29,7 @@ function report(queryClient: QueryClient, userId: string): string {
     const newGigs = countNew(userId, 'gigs', gigs.filter((g) => isLive(g.status)).map((g) => g.id));
     const newStories = countNew(userId, 'news', news.filter((a) => a.published).map((a) => a.id));
     const unread = chats.reduce((n, c) => n + c.unread, 0);
-    const parts = [newGigs && plural(newGigs, 'NEW CONTRACT', 'NEW CONTRACTS'), newStories && plural(newStories, 'NEW STORY', 'NEW STORIES'), unread && `${unread} UNREAD`].filter(Boolean);
+    const parts = [newGigs && plural(newGigs, 'NEW GIG', 'NEW GIGS'), newStories && plural(newStories, 'NEW STORY', 'NEW STORIES'), unread && `${unread} UNREAD`].filter(Boolean);
     return parts.length ? parts.join(' // ') : 'NO NEW TRAFFIC';
 }
 

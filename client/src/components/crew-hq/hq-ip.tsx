@@ -9,7 +9,7 @@ import { Input, Label } from '@/components/ui/input';
 import { api, useAction } from '@/lib/api';
 import { formatDay, useTimeZone } from '@/lib/time';
 import { cn, firstIssue } from '@/lib/utils';
-import { useDraft } from '@/lib/unsaved';
+import { useDraft, useUnsavedChanges } from '@/lib/unsaved';
 
 /** History entries a page */
 const HISTORY_PAGE = 10;
@@ -29,6 +29,7 @@ type HqLogEntry = CrewView['hqLog'][number];
 export function HqCard({ crew, url, canSpend, canAdd }: { crew: CrewView; url: string; canSpend: boolean; canAdd: boolean }) {
     const [amount, setAmount] = useDraft('amount', String(DEFAULT_SPEND));
     const [note, setNote] = useDraft('note', '');
+    useUnsavedChanges(!!note.trim() || amount !== String(DEFAULT_SPEND));
     const [error, setError] = useState('');
     const [history, setHistory] = useState(false);
     const save = useAction(

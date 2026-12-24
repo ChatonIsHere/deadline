@@ -99,9 +99,13 @@ export function useUnsavedChanges(dirty: boolean, detail?: ReactNode) {
     useEffect(() => () => guard?.report(id, false), [guard, id]);
 }
 
-/** For a form that leaves the page when it saves: unsaved once its value differs from what it started as. */
-export function useUnsavedForm(value: unknown) {
-    const [initial] = useState(() => JSON.stringify(value));
+/**
+ * For a form that leaves the page when it saves: unsaved once its value differs from what it
+ * started as. A form kept as a draft passes `start` (from useDraft): after a reload its value
+ * is what was typed before, which still isn't saved.
+ */
+export function useUnsavedForm(value: unknown, start: unknown = value) {
+    const [initial] = useState(() => JSON.stringify(start));
     useUnsavedChanges(JSON.stringify(value) !== initial);
 }
 
@@ -122,7 +126,7 @@ function clearDrafts() {
  * useState that survives a reload, say for an update. While it differs from where it started,
  * it's kept in the tab's session storage under the page and `key` (one of a kind on the page),
  * and it comes back when the page loads again. Leaving the page drops it, as does any save.
- * Values must survive JSON.
+ * Values must survive JSON. The third thing back is where it started.
  */
 export function useDraft<T>(key: string, initial: T | (() => T)) {
     const { pathname } = useLocation();
@@ -158,7 +162,7 @@ export function useDraft<T>(key: string, initial: T | (() => T)) {
         },
         [storeKey],
     );
-    return [value, setValue] as const;
+    return [value, setValue, start] as const;
 }
 
 /** Lets the navigation a successful save starts go through: what it saved isn't unsaved any more. */

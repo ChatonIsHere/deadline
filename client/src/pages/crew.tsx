@@ -29,7 +29,7 @@ import { PropertyCard, WaitingImprovements } from '@/components/property';
 import { PageFrame, PageHeader, PageNav } from '@/components/page-nav';
 import { HqCard } from '@/components/crew-hq/hq-ip';
 import { GigList } from '@/pages/runner';
-import { useDraft } from '@/lib/unsaved';
+import { useDraft, useUnsavedChanges } from '@/lib/unsaved';
 import { RoleBonuses } from '@/components/crew-hq/role-bonuses';
 import { AchievementRow, CrewAchievements } from '@/components/crew-achievements';
 
@@ -41,7 +41,13 @@ import { AchievementRow, CrewAchievements } from '@/components/crew-achievements
  * Members is /crews/<crew>, and every other tab /crews/<crew>/<tab>: membership, headquarters, bank,
  * improvements... (the old /crews/<crew>/hq/<tab> addresses still open theirs).
  */
+/** Keyed by crew, so what's typed on one crew's page never lands on another's */
 export function Crew() {
+    const { id } = useParams();
+    return <CrewPage key={id} />;
+}
+
+function CrewPage() {
     const { id, tab: tabParam } = useParams();
     const me = useUser();
     const { data: crew, isError } = useCrew(id);
@@ -289,7 +295,7 @@ function Membership({ crew }: { crew: CrewView }) {
         <div className={cn('grid items-start gap-5', canManage ? 'lg:grid-cols-2' : 'max-w-3xl')}>
             {canManage && (
                 <div className="space-y-5">
-                    <EditCrew key={crew.ranks.join()} crew={crew} />
+                    <EditCrew key={`${crew.id}:${crew.ranks.join()}`} crew={crew} />
                     <Card className="space-y-3">
                         <CardTitle>Disband the crew</CardTitle>
                         <ConfirmButton label="Disband crew" title={`Disband ${crew.name}?`} description="Gig slots reserved for this crew open up to anyone." onConfirm={() => disband.mutate()} />
@@ -512,10 +518,17 @@ function AddAlly({ crew }: { crew: CrewView }) {
 
 /** Name, tagline, logo and ranks. The top rank can be renamed but stays on top. */
 function EditCrew({ crew }: { crew: CrewView }) {
-    const [name, setName] = useDraft('name', crew.name);
-    const [tagline, setTagline] = useDraft('tagline', crew.tagline);
-    const [imageId, setImageId] = useDraft('logo', crew.imageId);
-    const [ranks, setRanks] = useDraft('ranks', () => crew.ranks.map((r) => ({ name: r, was: r as string | null })));
+    const [name, setName, name0] = useDraft('name', crew.name);
+    const [tagline, setTagline, tagline0] = useDraft('tagline', crew.tagline);
+    const [imageId, setImageId, imageId0] = useDraft('logo', crew.imageId);
+    const [ranks, setRanks, ranks0] = useDraft('ranks', () => crew.ranks.map((r) => ({ name: r, was: r as string | null })));
+    // Typed here, and not what the crew has by now (saved, or someone else made the same change)
+    useUnsavedChanges(
+        (name !== name0 && name !== crew.name) ||
+            (tagline !== tagline0 && tagline !== crew.tagline) ||
+            (imageId !== imageId0 && imageId !== crew.imageId) ||
+            (JSON.stringify(ranks) !== JSON.stringify(ranks0) && ranks.map((r) => r.name).join() !== crew.ranks.join()),
+    );
     const save = useAction(() => api(`/api/crews/${crew.id}`, 'PATCH', { name, tagline, imageId, ranks }), 'crew saved.');
     // A copy of the logo in another frame. It takes effect on Save, like a new upload.
     const copyInFrame = async (variant: number) => (await api<{ imageId: string }>(`/api/crews/${crew.id}/frame`, 'POST', { imageId, variant })).imageId;

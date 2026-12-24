@@ -55,7 +55,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
     const roles = useRoles().data ?? [];
     const players = usePlayers(me.isAdmin).data ?? [];
     const [error, setError] = useState('');
-    const [form, setForm] = useDraft<RunnerInput>('runner', () => ({
+    const [form, setForm, start] = useDraft<RunnerInput>('runner', () => ({
         handle: runner?.handle ?? '',
         // A new runner's handle: made from the alias until they type their own
         slug: runner ? undefined : '',
@@ -80,7 +80,7 @@ function RunnerForm({ runner }: { runner?: RunnerView }) {
         ownerId: me.isAdmin ? (runner?.ownerId ?? me.id) : undefined,
     }));
     const set = (patch: Partial<RunnerInput>) => setForm((f) => ({ ...f, ...patch }));
-    useUnsavedForm(form);
+    useUnsavedForm(form, start);
     // The alias fills in the handle until the handle's been typed over
     const setAlias = (handle: string) => setForm((f) => ({ ...f, handle, ...(!runner && (f.slug ?? '') === autoHandle(f.handle) && { slug: autoHandle(handle) }) }));
     const slugProblem = useHandleCheck(form.slug ?? '');

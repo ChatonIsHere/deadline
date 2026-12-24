@@ -38,6 +38,7 @@ export function EntryFieldInput({ kind, field: f, value, onChange, error, idPref
         'value': text,
         'placeholder': f.placeholder,
         'aria-invalid': !!error,
+        'aria-describedby': error ? `${id}-error` : undefined,
         'aria-required': f.required,
     };
     return (
@@ -45,8 +46,8 @@ export function EntryFieldInput({ kind, field: f, value, onChange, error, idPref
             <Label htmlFor={id} help={f.help}>
                 {f.label}
             </Label>
-            {f.type === 'choice' ? <Select id={id} value={text} onChange={onChange} options={[...(text ? [] : [{ value: '', label: 'Pick one' }]), ...f.options!.map((o) => ({ value: o, label: o }))]} /> : f.type === 'number' ? <Input {...shared} type="number" min={0} max={f.max} onChange={(e) => onChange(e.target.value)} /> : f.type === 'text' ? <Textarea {...shared} maxLength={f.max} className={f.key === 'text' ? 'min-h-40' : undefined} onChange={(e) => onChange(e.target.value)} /> : f.suggest ? <Combobox id={id} value={text} maxLength={f.max} placeholder={f.placeholder} onChange={onChange} suggestions={suggestions} aria-invalid={!!error} /> : <Input {...shared} maxLength={f.type === 'list' ? undefined : f.max} autoComplete="off" onChange={(e) => onChange(e.target.value)} />}
-            <FieldError className="mt-1">{error}</FieldError>
+            {f.type === 'choice' ? <Select id={id} aria-invalid={!!error} aria-describedby={shared['aria-describedby']} value={text} onChange={onChange} options={[...(text ? [] : [{ value: '', label: 'Pick one' }]), ...f.options!.map((o) => ({ value: o, label: o }))]} /> : f.type === 'number' ? <Input {...shared} type="number" min={0} max={f.max} onChange={(e) => onChange(e.target.value)} /> : f.type === 'text' ? <Textarea {...shared} maxLength={f.max} className={f.key === 'text' ? 'min-h-40' : undefined} onChange={(e) => onChange(e.target.value)} /> : f.suggest ? <Combobox id={id} value={text} maxLength={f.max} placeholder={f.placeholder} onChange={onChange} suggestions={suggestions} aria-invalid={!!error} aria-describedby={shared['aria-describedby']} /> : <Input {...shared} maxLength={f.type === 'list' ? undefined : f.max} autoComplete="off" onChange={(e) => onChange(e.target.value)} />}
+            <FieldError id={`${id}-error`} className="mt-1">{error}</FieldError>
             {children}
         </div>
     );

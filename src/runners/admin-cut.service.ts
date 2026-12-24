@@ -54,7 +54,7 @@ export async function cutActivity(db: Db, runnerId: string): Promise<RunnerActiv
     return {
         id: CUT_ACTIVITY,
         name: 'DEADLINE admin work',
-        description: `Contracts, payouts and the fixers' paperwork. It pays nothing now: each ${row.chunkDt} DT adds ${percentText(row.perChunk)} to your cut of the month's gigs, up to ${percentText(row.max)}, paid when the month turns over.`,
+        description: `Gigs, payouts and the fixers' paperwork. It pays nothing now: each ${row.chunkDt} DT adds ${percentText(row.perChunk)} to your cut of the month's gigs, up to ${percentText(row.max)}, paid when the month turns over.`,
         dt: row.chunkDt,
         note: 'DEADLINE admin work',
         role: null,

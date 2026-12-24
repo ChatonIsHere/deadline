@@ -532,10 +532,17 @@ export class InventionsService {
         if (first) throw new BadRequestException(`It's missing what its table needs (${first[0]}: ${first[1]}). Ask an admin to fill it in.`);
         const ownerId = row.runner.ownerId ?? user.id;
         const entry = await this.homebrew.addApproved({ userId: ownerId, name: row.runner.handle }, user.id, row.kind as HomebrewKind, data, row.imageId);
-        await this.update(row, {
-            compendiumId: entry.id,
-            events: { create: this.event(user, 'publish') },
-        });
+        try {
+            await this.update(row, {
+                compendiumId: entry.id,
+                events: { create: this.event(user, 'publish') },
+            });
+        } catch (err) {
+            // Changed or published meanwhile: this entry isn't its, so it doesn't stay
+            await this.prisma.compendiumEntry.delete({ where: { id: entry.id } });
+            await this.library.refreshUsage([row.imageId]);
+            throw err;
+        }
         return this.get(user, id);
     }
 
@@ -697,10 +704,12 @@ export class InventionsService {
                     place: { netId: null, nodeId: MAIN_NODE },
                 },
             );
-            await this.prisma.invention.update({
-                where: { id: row.id },
+            const { count } = await this.prisma.invention.updateMany({
+                where: { id: row.id, fileId: null },
                 data: { fileId: file.id, version: { increment: 1 } },
             });
+            // Filed twice at once: the first one is the one it has
+            if (!count) await this.prisma.storedFile.delete({ where: { id: file.id } });
         } catch (err) {
             this.logger.warn(`Couldn't put the schematic of ${row.id} in its runner's files: ${(err as Error).message}`);
         }

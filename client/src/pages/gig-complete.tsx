@@ -31,7 +31,7 @@ export function GigComplete() {
     const me = useUser();
     const { data: gig, isError } = useGig(id);
     if (!me.isAdmin) return <Say>admins only.</Say>;
-    if (isError) return <Say>no such contract.</Say>;
+    if (isError) return <Say>no such gig.</Say>;
     if (!gig) return <Loading>pulling records...</Loading>;
     if (!isLive(gig.status)) return <Say>that gig isn't live.</Say>;
     return <DebriefForm gig={gig} />;
@@ -63,19 +63,19 @@ function PotLine({ pot, runners }: { pot: number; runners: number }) {
 function DebriefForm({ gig }: { gig: GigView }) {
     const navigate = useNavigate();
     const runners = gig.slots.flatMap((s) => (s.runner && s.runner.id ? [s.runner] : []));
-    const [summary, setSummary] = useDraft('summary', '');
-    const [done, setDone] = useDraft<Done>('done', { primary: true, objectives: gig.objectives.map(() => 0) });
-    const [crew, setCrew] = useDraft('crew', { bonus: '', ip: '', text: '' });
-    const [extra, setExtra] = useDraft<Record<string, Amounts>>('extra', {});
+    const [summary, setSummary, summary0] = useDraft('summary', '');
+    const [done, setDone, done0] = useDraft<Done>('done', { primary: true, objectives: gig.objectives.map(() => 0) });
+    const [crew, setCrew, crew0] = useDraft('crew', { bonus: '', ip: '', text: '' });
+    const [extra, setExtra, extra0] = useDraft<Record<string, Amounts>>('extra', {});
     // HQ IP by crew
-    const [hq, setHq] = useDraft<Record<string, string>>('hq', {});
+    const [hq, setHq, hq0] = useDraft<Record<string, string>>('hq', {});
     // A player fixer's cut, in percent: their usual one to start with
-    const [cut, setCut] = useDraft('fixer-cut', gig.fixerCutDefault === null ? '' : String(gig.fixerCutDefault));
+    const [cut, setCut, cut0] = useDraft('fixer-cut', gig.fixerCutDefault === null ? '' : String(gig.fixerCutDefault));
     // How hard it turned out to be, as posted to start with, and whether there was any combat
-    const [danger, setDanger] = useDraft<Danger | ''>('danger', gig.danger ?? '');
-    const [noCombat, setNoCombat] = useDraft('no-combat', false);
+    const [danger, setDanger, danger0] = useDraft<Danger | ''>('danger', gig.danger ?? '');
+    const [noCombat, setNoCombat, noCombat0] = useDraft('no-combat', false);
     const [error, setError] = useState('');
-    useUnsavedForm({ summary, done, crew, extra, hq, cut, danger, noCombat });
+    useUnsavedForm({ summary, done, crew, extra, hq, cut, danger, noCombat }, { summary: summary0, done: done0, crew: crew0, extra: extra0, hq: hq0, cut: cut0, danger: danger0, noCombat: noCombat0 });
 
     const fromObjectives = objectivesPay(gig, done);
     const bonus = num(crew.bonus);
@@ -317,7 +317,7 @@ function Objectives({ gig, done, onChange }: { gig: GigView; done: Done; onChang
                             </li>
                         ))}
                     </ul>
-                    <Money amount={gig.pay} className={done.primary ? 'shrink-0' : 'shrink-0 opacity-50'} />
+                    <Money amount={gig.pay} className={done.primary ? 'shrink-0' : 'shrink-0 text-muted-foreground'} />
                 </label>
             </div>
             {gig.objectives.length > 0 && (
@@ -335,9 +335,9 @@ function Objectives({ gig, done, onChange }: { gig: GigView; done: Done; onChang
                                 </span>
                             );
                             const worth = o.bonus ? (
-                                <span className={count ? 'flex shrink-0 items-center gap-1' : 'flex shrink-0 items-center gap-1 opacity-50'}>
-                                    <span className="font-semibold text-primary">+</span>
-                                    <Money amount={o.bonus} />
+                                <span className={count ? 'flex shrink-0 items-center gap-1' : 'flex shrink-0 items-center gap-1 text-muted-foreground'}>
+                                    <span className={cn('font-semibold', count > 0 && 'text-primary')}>+</span>
+                                    <Money amount={o.bonus} className={count ? undefined : 'text-muted-foreground'} />
                                     {o.each && <span className="text-muted-foreground">each</span>}
                                 </span>
                             ) : (

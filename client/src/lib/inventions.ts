@@ -71,6 +71,3 @@ export function statusOf(
             return { label: 'Withdrawn', variant: 'muted' };
     }
 }
-
-/** Its player's turn: what the runner tab counts */
-export const waitingOnPlayer = (i: InventionView) => playersTurn(i.status);

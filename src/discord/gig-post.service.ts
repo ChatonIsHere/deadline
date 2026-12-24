@@ -291,7 +291,7 @@ export class GigPostService {
     async newGigMessage(gig: GigView) {
         const image = gig.imageId ? await this.library.attachment(framedFile(gig.imageId)) : null;
         const card = gigCard(gig, this.emoji.get, config.PUBLIC_URL, image && `attachment://${image.name}`);
-        card.embeds[0].setAuthor({ name: 'New contract on the board' });
+        card.embeds[0].setAuthor({ name: 'New gig on the board' });
         return { ...card, files: image ? [image] : [] };
     }
 

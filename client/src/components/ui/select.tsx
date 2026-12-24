@@ -37,9 +37,13 @@ export function Select({
     className,
     onClosed,
     'aria-label': ariaLabel,
+    'aria-invalid': invalid,
+    'aria-describedby': describedBy,
 }: {
     id?: string;
     'aria-label'?: string;
+    'aria-invalid'?: boolean;
+    'aria-describedby'?: string;
     value: string;
     onChange: (value: string) => void;
     options: SelectOption[];
@@ -53,7 +57,7 @@ export function Select({
     const detailed = options.some((o) => o.detail);
     return (
         <S.Root value={value === '' && !hasEmpty ? '' : toItem(value)} onValueChange={(v) => onChange(v === NONE ? '' : v)} disabled={disabled}>
-            <S.Trigger id={id} aria-label={ariaLabel} className={cn(fieldClass, 'flex h-9 cursor-pointer items-center justify-between gap-2 text-left disabled:cursor-not-allowed', className)}>
+            <S.Trigger id={id} aria-label={ariaLabel} aria-invalid={invalid} aria-describedby={describedBy} className={cn(fieldClass, 'flex h-9 cursor-pointer items-center justify-between gap-2 text-left disabled:cursor-not-allowed', className)}>
                 <span className="truncate">
                     <S.Value placeholder={<span className="text-muted-foreground">{placeholder}</span>} />
                 </span>

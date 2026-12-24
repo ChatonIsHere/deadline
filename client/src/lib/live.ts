@@ -127,6 +127,22 @@ export function useLiveUpdates(signedIn: boolean) {
         const s = io('/live', { withCredentials: true });
         socket = s;
         const refresh = (queryKey: string[]) => void queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false });
+        // The chat list (unread counts, last lines): at once, then at most every two seconds while messages pour in
+        let wait: ReturnType<typeof setTimeout> | undefined;
+        let more = false;
+        const refreshChats = () => {
+            if (wait) {
+                more = true;
+                return;
+            }
+            refresh(['chats']);
+            wait = setTimeout(() => {
+                wait = undefined;
+                if (!more) return;
+                more = false;
+                refreshChats();
+            }, 2000);
+        };
         apply = (change) => refreshChange(queryClient, change);
         s.on('changed', (change: LiveChange) => {
             if (saving) held.push(change);
@@ -134,7 +150,7 @@ export function useLiveUpdates(signedIn: boolean) {
         });
         s.on('chat', (event: ChatEvent) => {
             if (event.message) upsertMessage(queryClient, event.message);
-            refresh(['chats']);
+            refreshChats();
         });
         // Someone's bank account changed: only its holders' players hear
         s.on('bank', () => refresh(['bank']));
@@ -151,6 +167,7 @@ export function useLiveUpdates(signedIn: boolean) {
         // everything fresh, this (not coming back to the tab) is when the board fetches again
         s.io.on('reconnect', () => void queryClient.invalidateQueries());
         return () => {
+            clearTimeout(wait);
             s.disconnect();
             if (socket === s) socket = null;
             apply = null;

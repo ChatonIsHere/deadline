@@ -202,7 +202,7 @@ export class DebriefService {
         const notice = {
             icon: '💼',
             title: `Fixer's cut: ${gig.name}`,
-            lines: [`Contract closed. **${cut.handle}**'s cut is ${cut.percent}% of the crew's pay.`],
+            lines: [`Gig closed. **${cut.handle}**'s cut is ${cut.percent}% of the crew's pay.`],
             fields: [{ name: 'Cut', value: eb(cut.eb) }, ...(cut.banked ? [{ name: 'Deposited to', value: cut.banked }] : [])],
             tone: 'green' as const,
             link: null,

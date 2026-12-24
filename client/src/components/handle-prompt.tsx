@@ -95,9 +95,9 @@ function HandleRow({ runner, value, failed, onChange, onProblem }: { runner: Han
                     <span aria-hidden className="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-muted-foreground">
                         @
                     </span>
-                    <Input id={`handle-${runner.id}`} value={value} onChange={(e) => onChange(typedHandle(e.target.value))} maxLength={40} autoCapitalize="none" autoCorrect="off" spellCheck={false} className="pl-7" aria-invalid={!!(problem || failed)} />
+                    <Input id={`handle-${runner.id}`} value={value} onChange={(e) => onChange(typedHandle(e.target.value))} maxLength={40} autoCapitalize="none" autoCorrect="off" spellCheck={false} className="pl-7" aria-invalid={!!(problem || failed)} aria-describedby={problem || failed ? `handle-${runner.id}-error` : undefined} />
                 </div>
-                <FieldError className="mt-1">{failed ?? problem}</FieldError>
+                <FieldError id={`handle-${runner.id}-error`} className="mt-1">{failed ?? problem}</FieldError>
             </div>
         </li>
     );

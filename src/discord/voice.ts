@@ -69,7 +69,7 @@ export const voice = {
     // Replies to the person who pressed a button
     interested: () => say('info', "noted. you're on the list. you'll get a ping when the session time is set."),
     /** `open` is null when the gig has no limit. */
-    joined: (open: number | null) => say('good', `slot locked in.${open === null ? '' : open ? ` ${open} left on the contract.` : ' crew is full.'}`),
+    joined: (open: number | null) => say('good', `slot locked in.${open === null ? '' : open ? ` ${open} left on the gig.` : ' crew is full.'}`),
     reserve: (position: number) => say('info', `slots are full. you're reserve #${position}. you'll get a ping if one opens up.`),
     confirmed: () => say('good', 'attendance confirmed. see you there, choom.'),
     left: () => say('quiet', 'slot released. no hard feelings, choom.'),
@@ -126,9 +126,9 @@ export const voice = {
     sessionToday: (at: number) => say('info', 'session is on today. confirmed runners, see you there.', [{ name: 'When', value: when(at) }]),
     slotsOpened: (crewName: string) => say('info', `${n(crewName)}'s reserved slots are open to freelancers now.`),
     statusChanged: {
-        open: say('act', 'contract is live. sign-ups open.'),
+        open: say('act', 'gig is live. sign-ups open.'),
         closed: say('info', 'sign-ups locked. good luck out there.'),
-        cancelled: say('bad', 'contract pulled. stand down.'),
+        cancelled: say('bad', 'gig pulled. stand down.'),
     } as Partial<Record<string, Said>>,
 
     // Copies by DM for the people it's about (see NotifySettings)
@@ -153,17 +153,17 @@ export const voice = {
     inventionPriced: (name: string, category: string) => say('act', `${n(name)} is priced: ${category}. take it or send it back.`),
     inventionDeclined: (name: string, note: string) => say('bad', `${n(name)} was turned down.`, [{ name: 'Why', value: note }]),
     inventionRevised: (name: string, note: string | null) => say('info', `an admin changed ${n(name)}.`, note ? [{ name: 'Why', value: note }] : undefined),
-    newGig: () => say('act', 'new contract on the board.'),
+    newGig: () => say('act', 'new gig on the board.'),
 
-    board: (url: string, open: number) => say('info', `${open} contract(s) live. full list on the [gig board](${url}/gigs).`),
+    board: (url: string, open: number) => say('info', `${open} gig${open === 1 ? '' : 's'} live. full list on the [gig board](${url}/gigs).`),
 
     // Errors the service throws, shown on the web and in Discord
-    notOpen: 'that contract is not taking runners.',
-    notActive: 'that contract is closed.',
+    notOpen: 'that gig is not taking runners.',
+    notActive: 'that gig is closed.',
     alreadyIn: "you're already on this one.",
     alreadyReserve: "you're already on the reserves.",
     alreadyConfirmed: "you're already confirmed.",
-    notIn: "you're not on this contract.",
+    notIn: "you're not on this gig.",
     nothingToConfirm: "there's no session time to confirm yet.",
     notRunner: 'you need the edgerunner role to take gigs.',
     notEnoughDt: (balance: number) => `only ${balance} DT left this month.`,

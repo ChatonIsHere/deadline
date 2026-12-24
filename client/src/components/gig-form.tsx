@@ -137,10 +137,11 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
     const me = useUser();
     // A posted gig just saves. A new one or a draft can be kept as a draft or sent on.
     const unsent = !gig || gig.status === 'draft';
-    const [form, setForm] = useDraft('gig', () => toForm(gig));
+    const [form, setForm, start] = useDraft('gig', () => toForm(gig));
     const [error, setError] = useState('');
     // A picture the library picks by itself isn't a change of theirs
-    useUnsavedForm({ ...form, imageId: form.imageAuto ? null : form.imageId });
+    const picked = (f: FormState) => ({ ...f, imageId: f.imageAuto ? null : f.imageId });
+    useUnsavedForm(picked(form), picked(start));
 
     const crews = useCrews().data ?? [];
     const types = useGigTypes().data ?? [];
@@ -271,6 +272,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                                     value={o.bonus}
                                     onChange={(e) => setRow('objectives', i, { bonus: e.target.value })}
                                     placeholder="Bonus"
+                                    aria-label={`Bonus for secondary objective ${i + 1}`}
                                 />
                             </div>
                             <Button

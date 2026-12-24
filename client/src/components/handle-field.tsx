@@ -58,9 +58,9 @@ export function HandleField({ id = 'slug', value, onChange, problem, label = 'Ha
                 <span aria-hidden className="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-muted-foreground">
                     @
                 </span>
-                <Input id={id} value={value} onChange={(e) => onChange(typedHandle(e.target.value))} maxLength={24} autoCapitalize="none" autoCorrect="off" spellCheck={false} className="pl-7" aria-invalid={!!problem} />
+                <Input id={id} value={value} onChange={(e) => onChange(typedHandle(e.target.value))} maxLength={24} autoCapitalize="none" autoCorrect="off" spellCheck={false} className="pl-7" aria-invalid={!!problem} aria-describedby={problem ? `${id}-error` : undefined} />
             </div>
-            <FieldError className="mt-1">{problem}</FieldError>
+            <FieldError id={`${id}-error`} className="mt-1">{problem}</FieldError>
         </div>
     );
 }

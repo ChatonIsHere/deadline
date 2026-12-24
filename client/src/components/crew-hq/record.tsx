@@ -882,7 +882,7 @@ export function CrewMoneyCard({ crew, hq }: { crew: CrewView; hq: CrewHqView }) 
             <Tabs value={shown} onValueChange={setTab}>
                 <TabsList className="mb-4 gap-2">
                     {tabs.map((t) => (
-                        <TabsTrigger key={t} value={t} className="min-w-0 flex-auto px-0 text-xs tracking-tight">
+                        <TabsTrigger key={t} value={t} className="flex-auto px-2">
                             {t}
                         </TabsTrigger>
                     ))}

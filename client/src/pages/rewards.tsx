@@ -13,8 +13,8 @@ import { Select } from '@/components/ui/select';
 import { api, useAction, useCrews, useRunners, useUser } from '@/lib/api';
 import { useAllCoupons, useGrants } from '@/lib/rewards';
 import { formatSession, useTimeZone } from '@/lib/time';
-import { useDraft } from '@/lib/unsaved';
-import { cn, firstIssue } from '@/lib/utils';
+import { useDraft, useUnsavedChanges } from '@/lib/unsaved';
+import { firstIssue } from '@/lib/utils';
 
 const TO_LABEL: Record<GrantTarget, string> = { runner: 'A runner', crew: 'A crew', everyone: 'Everyone' };
 const CREW_EB_LABEL: Record<CrewEb, string> = { members: 'Each member', account: "The crew's accounts" };
@@ -76,6 +76,7 @@ function GiveCard() {
             setDraft(EMPTY);
         },
     );
+    useUnsavedChanges(JSON.stringify(draft) !== JSON.stringify(EMPTY));
     const parsed = grantInput.safeParse(input);
     const problem = parsed.success ? grantProblem(parsed.data) : firstIssue(parsed.error);
     // Only once there's something in it: an empty form isn't wrong yet
@@ -102,7 +103,7 @@ function GiveCard() {
                     </div>
                 )}
             </div>
-            <div className={cn('grid gap-4', draft.to === 'runner' ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4')}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-4">
                 <div>
                     <Label htmlFor="grant-ip">IP</Label>
                     <Input id="grant-ip" type="number" min={1} value={draft.ip} onChange={(e) => set({ ip: e.target.value })} />

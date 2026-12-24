@@ -54,11 +54,13 @@ export function Combobox({
     placeholder,
     'aria-label': ariaLabel,
     'aria-invalid': invalid,
+    'aria-describedby': describedBy,
 }: {
     id: string;
     /** Its name, when there's no label for it on the page */
     'aria-label'?: string;
     'aria-invalid'?: boolean;
+    'aria-describedby'?: string;
     value: string;
     onChange: (value: string) => void;
     /** One picked from the list. Without it, picking is the same as typing its name */
@@ -101,6 +103,7 @@ export function Combobox({
                     id={id}
                     aria-label={ariaLabel}
                     aria-invalid={invalid}
+                    aria-describedby={describedBy}
                     value={value}
                     maxLength={maxLength}
                     placeholder={placeholder}
@@ -108,6 +111,7 @@ export function Combobox({
                     role="combobox"
                     aria-expanded={show}
                     aria-controls={`${id}-list`}
+                    aria-activedescendant={show && active >= 0 ? `${id}-option-${active}` : undefined}
                     aria-autocomplete="list"
                     onChange={(e) => {
                         onChange(e.target.value);
@@ -133,6 +137,7 @@ export function Combobox({
                         {matches.map((s, i) => (
                             <li
                                 key={`${s.value}-${s.hint}-${i}`}
+                                id={`${id}-option-${i}`}
                                 role="option"
                                 aria-selected={i === active}
                                 // mousedown, not click, so the box doesn't lose focus first

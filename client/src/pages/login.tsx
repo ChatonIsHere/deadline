@@ -21,7 +21,7 @@ export function Login() {
                 </div>
                 <div className="space-y-1">
                     <Say>fixer board node online.</Say>
-                    <Say>authenticate to view contracts.</Say>
+                    <Say>authenticate to view gigs.</Say>
                     {error && <Say className="text-destructive">{ERRORS[error] ?? ERRORS.failed}</Say>}
                 </div>
                 <Button asChild className="w-full">

@@ -236,7 +236,7 @@ export function fixerCutMessage(gig: GigView, fixerCut: FixerCut, emoji: EmojiLo
         .setColor(SITE.yellow)
         .setTitle(`Fixer's cut // ${gig.name}`)
         .setURL(`${boardUrl}/gigs/${gig.ref}`)
-        .setDescription('Contract closed. The crew got paid, and so do you.')
+        .setDescription('Gig closed. The crew got paid, and so do you.')
         .addFields(
             { name: 'Fixer', value: fixerCut.handle, inline: true },
             { name: 'Cut', value: `${fixerCut.percent}%`, inline: true },

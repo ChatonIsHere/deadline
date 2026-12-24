@@ -12,7 +12,25 @@ Gig board for a Cyberpunk RED campaign. Fixers and admins post gigs on the web, 
 
 ## Admin
 
-The **Admin** page (`/admin`) has seven tabs: **Settings** (`/admin/settings`), **Image library** (`/admin/library`), **Player availability** (`/admin/availability`), **Living costs** (`/admin/costs`, discounts: see Downtime), **Downtime activities** (`/admin/downtime`), **All chats** (`/admin/chats`) and **All files** (`/admin/files`). The old `/settings`, `/settings/library`, `/library` and `/availability` addresses send you on to them, keeping any filter.
+The **Admin** page (`/admin`) has these tabs:
+
+| Tab | What |
+| --- | --- |
+| **Settings** (`/admin/settings`) | The server, forum, roles and limits |
+| **Compendium** (`/admin/compendium`) | Entries players have sent in: see Compendium |
+| **Inventions** (`/admin/inventions`) | Inventions waiting for an answer |
+| **Rewards** (`/admin/rewards`) | IP, eddies, DT and HQ IP given outside a gig, and the coupons in news stories |
+| **Rumours** (`/admin/rumours`) | What Media runners can hear on their checks |
+| **Image library** (`/admin/library`) | Pictures for gigs: see Pictures |
+| **Player availability** (`/admin/availability`) | When everyone can play: see Timezones and availability |
+| **Living costs** (`/admin/costs`) | Costs and discounts: see Downtime |
+| **Bills** (`/admin/bills`) | Every runner's and crew's, a month at a time: due, paid and behind |
+| **Properties** (`/admin/properties`) | The kinds of place there are, and sales waiting: see Property |
+| **Downtime activities** (`/admin/downtime`) | What DT can be spent on: see Downtime |
+| **All chats** (`/admin/chats`) | Every chat |
+| **All files** (`/admin/files`) | Every file |
+
+The old `/settings`, `/settings/library`, `/library` and `/availability` addresses send you on to them, keeping any filter.
 
 ## Roles
 
@@ -359,7 +377,8 @@ Server, forum and roles live in the database and are set on **Settings**.
 | `/runner [handle]` | A runner's card. Leave out the handle to see your own |
 | `/fixer handle` | A fixer's profile, rating and latest notes |
 | `/crew name` | A crew, one field per rank with its runners, then its allies |
-| `/newrunner handle role` | Makes a runner. Add a picture and extra roles on the web (private) |
+| `/compendium entry` | A compendium entry: gear, chrome, an NPC, anything in it. Suggests names from three letters |
+| `/newrunner alias handle role` | Makes a runner. Add a picture and extra roles on the web (private) |
 | `/mygigs` | Live gigs your runners are on, and what you still need to confirm (private) |
 | `/reminders set` | Session reminder DMs on or off (private) |
 | `/dm new to [as] [and...] [name]` | Opens your chat with a character, or starts a group, and links its thread (private) |
@@ -387,7 +406,7 @@ Every gig has a picture, framed in the board's colours. There are six frame vari
 
 Admins manage the library under **Admin > Image library**. Night City's 2077 districts are seeded on first start. The general pool starts with the photos in `assets/pool` (see its `CREDITS.md`).
 
-Pictures are stored under `images/<id>/` and linked straight from the bucket (`<endpoint>/<bucket>/images/...`), like the api's avatars: they're only character art and location shots, so the objects are public. They go up with one-year cache headers; a changed picture always gets a new file name, since names carry the frame version or a hash. The web app reads the bucket's address from `/api/config` when it loads. Locally, without S3, they're kept in `./data/objects` and served at `/images/`; with S3 that route only redirects to the bucket.
+Pictures are stored under `images/<id>/` and linked straight from the bucket (`<endpoint>/<bucket>/images/...`), like the api's avatars: they're only character art and location shots, so the objects are public. They go up with one-year cache headers; a changed picture always gets a new file name, since names carry the frame version or a hash. The bucket's address is in the page itself, and the web app asks `/api/config` only when it isn't (local dev, or a page saved from before). Locally, without S3, they're kept in `./data/objects` and served at `/images/`; with S3 that route only redirects to the bucket.
 
 **Cleanup:** a picture nothing uses any more (no gig, finished ones included, no runner, not in the library) is deleted 30 days later. So are files left behind by a replaced gig card or an older frame version. It runs daily at 04:30 (`src/library/cleanup.service.ts`).
 

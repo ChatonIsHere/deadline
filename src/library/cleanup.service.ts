@@ -1,7 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { imagePrefix } from '../shared/images';
+import { IMAGE_USES } from './image-uses';
 import { StorageService } from '../storage/storage.service';
 
 /** How long an unused picture or an old file is kept before it's deleted. */
@@ -36,7 +38,7 @@ export class CleanupService {
 
         // Checked again here, so a picture someone started using since isn't lost
         const unused = await this.prisma.image.findMany({
-            where: { unusedSince: { lte: before }, inLibrary: false, gigs: { none: {} }, runners: { none: {} }, artOf: { none: {} }, crews: { none: {} }, chatImages: { none: {} }, newsArticles: { none: {} }, newsBoxes: { none: {} }, crewHqs: { none: {} }, crewImprovements: { none: {} }, vehiclePhotos: { none: {} }, storedFiles: { none: {} }, chatFiles: { none: {} }, compendiumEntries: { none: {} }, compendiumSent: { none: {} } },
+            where: { unusedSince: { lte: before }, inLibrary: false, ...(Object.fromEntries(Object.keys(IMAGE_USES).map((use) => [use, { none: {} }])) as Prisma.ImageWhereInput) },
             select: { id: true },
         });
         for (const { id } of unused) {

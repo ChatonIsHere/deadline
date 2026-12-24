@@ -608,7 +608,7 @@ describe('BankService', () => {
             assert.deepEqual([message.body, message.notice?.title, message.notice?.lines, message.notice?.fields], [
                 '',
                 "Fixer's cut: " + gig.name,
-                ["Contract closed. **Mr Hands**'s cut is 15% of the crew's pay."],
+                ["Gig closed. **Mr Hands**'s cut is 15% of the crew's pay."],
                 [{ name: 'Cut', value: '300eb' }, { name: 'Deposited to', value: 'Main' }],
             ]);
             assert.match(notice.last?.body ?? '', /^💼 Fixer's cut: .*Mr Hands's cut is 15%/);

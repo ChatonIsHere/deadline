@@ -200,7 +200,7 @@ function Progress({ plan, spent, total }: { plan: PlanView; spent: number; total
                 </span>
             </div>
             <div className="h-2 bg-border" role="progressbar" aria-label={`${plan.name}: done`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
-                <div className="h-full bg-success transition-[width]" style={{ width: `${percent}%` }} />
+                <div className="h-full bg-success motion-safe:transition-[width]" style={{ width: `${percent}%` }} />
             </div>
         </div>
     );
@@ -291,8 +291,8 @@ function Votes({ plan, view }: { plan: PlanView; view: PlansView }) {
                 )}
             </div>
             <div className="relative flex h-2 bg-border" aria-hidden>
-                <span className="h-full bg-success transition-[width]" style={{ width: part(yes.length) }} />
-                <span className="ml-auto h-full bg-destructive transition-[width]" style={{ width: part(no.length) }} />
+                <span className="h-full bg-success motion-safe:transition-[width]" style={{ width: part(yes.length) }} />
+                <span className="ml-auto h-full bg-destructive motion-safe:transition-[width]" style={{ width: part(no.length) }} />
                 {voting && view.needed < view.voters && <span className="absolute -inset-y-1 w-0.5 bg-primary" style={{ left: part(view.needed) }} />}
             </div>
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs">

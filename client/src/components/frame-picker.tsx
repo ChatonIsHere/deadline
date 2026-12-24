@@ -44,13 +44,14 @@ export function FramePicker({ imageId, copy, onChange, disabled }: { imageId: st
                         key={i}
                         type="button"
                         title={`Frame ${i + 1}`}
+                        aria-label={`Frame ${i + 1}`}
                         aria-pressed={i === current}
                         disabled={disabled || busy !== null}
                         onClick={() => void pick(i)}
                         className={cn(
                             'relative aspect-square cursor-pointer outline-2 outline-offset-2 outline-transparent disabled:cursor-wait',
                             i === current ? 'outline-primary' : 'opacity-70 hover:opacity-100 hover:outline-border',
-                            busy === i && 'animate-pulse',
+                            busy === i && 'motion-safe:animate-pulse',
                         )}
                     >
                         <img

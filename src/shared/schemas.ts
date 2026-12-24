@@ -595,7 +595,6 @@ export const availabilityInput = z.object({
         .max(WEEK_HOURS)
         .transform((hours) => [...new Set(hours)].sort((a, b) => a - b)),
 });
-export type AvailabilityInput = z.input<typeof availabilityInput>;
 
 export interface MyAvailability {
     /** Null until they pick one */
@@ -1856,10 +1855,8 @@ export type PayRequestInput = z.infer<typeof payRequestInput>;
 export const bankRequestInput = z.object({ to: z.object({ kind: z.enum(['runner', 'crew']), id }), amount: bankAmount, note: text(MAX_BANK_NOTE) });
 export type BankRequestInput = z.infer<typeof bankRequestInput>;
 
-/** One end of a move on the bank page: one of the runner's accounts, a crew account (by its id), or (only as where it goes) the runner's rent share in a crew's rent account (by that account's id) */
-/** One of the runner's accounts, a crew account by ID, their rent share (the crew's rent account's ID), or (only to) a crew as a whole by the crew's ID, through its income split */
+/** One end of a move on the bank page: one of the runner's accounts, a crew account by ID, their rent share (the crew's rent account's ID), or (only to) a crew as a whole by the crew's ID, through its income split */
 const bankEnd = z.object({ kind: z.enum(['account', 'crew', 'share', 'contribute']), id });
-export type BankEnd = z.infer<typeof bankEnd>;
 /** Moving money between the runner's own accounts, into an account of a crew they're in, or (founders) out of one. The reference is optional. */
 export const bankMoveInput = z.object({ from: bankEnd, to: bankEnd, amount: bankAmount, note: z.string().trim().max(MAX_BANK_NOTE).default('') });
 export type BankMoveInput = z.infer<typeof bankMoveInput>;

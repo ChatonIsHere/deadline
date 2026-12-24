@@ -76,14 +76,6 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
 
     private key = (key: string) => `deadline:${key}`;
 
-    async getBuffer(key: string): Promise<Buffer | null> {
-        return this.store.get(this.key(key));
-    }
-
-    async setBuffer(key: string, value: Buffer, ttlSeconds: number): Promise<void> {
-        await this.store.set(this.key(key), value, ttlSeconds);
-    }
-
     async get<T>(key: string): Promise<T | null> {
         const raw = await this.store.get(this.key(key));
         return raw ? (JSON.parse(raw.toString('utf8')) as T) : null;

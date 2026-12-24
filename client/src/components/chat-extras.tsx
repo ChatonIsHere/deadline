@@ -343,7 +343,7 @@ export function RequestCard({ request: r, asker, askedBy, onChange }: { request:
         <div className={cn('cut-frame my-2 max-w-md space-y-2 px-4 py-3 [--cut:10px]', open ? '[--frame:var(--color-accent)]' : '[--frame:var(--color-border)]')}>
             <p className="flex flex-wrap items-baseline gap-x-2">
                 <span className="text-lg">🪙</span>
-                <Money amount={r.amount} className={cn('text-xl', !open && r.status !== 'paid' && 'line-through opacity-60')} />
+                <Money amount={r.amount} className={cn('text-xl', !open && r.status !== 'paid' && 'text-muted-foreground line-through')} />
                 <span className="text-sm text-muted-foreground">
                     {asker} asks {of}
                 </span>

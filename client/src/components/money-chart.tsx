@@ -260,7 +260,7 @@ function Readout({ series, at, byAccount, left, width }: { series: MoneySeries; 
     const flip = left > width / 2;
     return (
         <div
-            className="pointer-events-none absolute top-0 z-10 min-w-36 space-y-1 border border-border bg-background px-2.5 py-2 text-xs shadow-lg"
+            className="pointer-events-none absolute top-0 z-10 min-w-36 space-y-1 border border-border bg-background px-2.5 py-2 text-xs"
             style={flip ? { right: width - left + 10 } : { left: left + 10 }}
             aria-live="polite"
         >

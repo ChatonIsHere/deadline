@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router';
 import { PageNav } from '@/components/page-nav';
 import { useSales } from '@/components/property-sales';
 import { useUser } from '@/lib/api';
@@ -36,5 +37,12 @@ export function AdminTabs() {
         '/admin/properties': sales.map((s) => `${s.whose} is selling ${s.name}`),
         '/admin/inventions': inventions.map((i) => `${nameOf(i)} by ${i.runner.handle}`),
     };
-    return <PageNav label="Admin" items={TABS.map((t) => (waiting[t.to] ? { ...t, waiting: waiting[t.to] } : t))} />;
+    const { pathname } = useLocation();
+    const open = TABS.find((t) => t.to === pathname);
+    return (
+        <>
+            <h1 className="sr-only">{open ? `Admin: ${open.label}` : 'Admin'}</h1>
+            <PageNav label="Admin" items={TABS.map((t) => (waiting[t.to] ? { ...t, waiting: waiting[t.to] } : t))} />
+        </>
+    );
 }

@@ -67,10 +67,10 @@ export class BotProfileService {
         }
     }
 
-    /** "Watching 3 contracts on the wire". Only sent to Discord when the number changes. */
+    /** "Watching 3 gigs on the wire". Only sent to Discord when the number changes. */
     private async updateStatus() {
         const open = await this.gigs.countOpen();
-        const status = `${open} contract${open === 1 ? '' : 's'} on the wire`;
+        const status = `${open} gig${open === 1 ? '' : 's'} on the wire`;
         if (status === this.lastStatus) return;
         this.lastStatus = status;
         this.client.user?.setPresence({ activities: [{ type: ActivityType.Watching, name: status }] });

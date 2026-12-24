@@ -9,6 +9,7 @@ import { type Db, PrismaService } from '../prisma/prisma.service';
 import { artPreviewFile, artThumbFile, cardFile, FRAME_VERSION, framedFile, imagePrefix, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '../shared/images';
 import type { LibraryView, Me, RegionInput } from '../shared/schemas';
 import { StorageService } from '../storage/storage.service';
+import { IMAGE_USES } from './image-uses';
 import { frameSvg, type ImageKind, PREVIEWS, SIZES, VARIANTS, variantFor, variantIndex } from './frame';
 import { CARD_VERSION, renderGigCard } from './gig-card';
 import { NIGHT_CITY } from './night-city';
@@ -241,9 +242,9 @@ export class LibraryService implements OnModuleInit, OnApplicationBootstrap {
      */
     async refreshUsage(ids: (string | null | undefined)[], db: Db = this.prisma) {
         for (const id of new Set(ids.filter((i): i is string => !!i))) {
-            const image = await db.image.findUnique({ where: { id }, select: { inLibrary: true, unusedSince: true, _count: { select: { gigs: true, runners: true, artOf: true, crews: true, chatImages: true, newsArticles: true, newsBoxes: true, crewHqs: true, crewImprovements: true, vehiclePhotos: true, storedFiles: true, chatFiles: true, compendiumEntries: true, compendiumSent: true, inventions: true } } } });
+            const image = await db.image.findUnique({ where: { id }, select: { inLibrary: true, unusedSince: true, _count: { select: IMAGE_USES } } });
             if (!image) continue;
-            const used = image.inLibrary || image._count.gigs > 0 || image._count.runners > 0 || image._count.artOf > 0 || image._count.crews > 0 || image._count.chatImages > 0 || image._count.newsArticles > 0 || image._count.newsBoxes > 0 || Object.values(image._count).some((n) => n > 0);
+            const used = image.inLibrary || Object.values(image._count).some((n) => n > 0);
             if (used && image.unusedSince) await db.image.update({ where: { id }, data: { unusedSince: null } });
             if (!used && !image.unusedSince) await db.image.update({ where: { id }, data: { unusedSince: new Date() } });
         }

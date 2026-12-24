@@ -97,7 +97,7 @@ function Pictures({ title, ids, region }: { title: string; ids: string[]; region
                                 title="Remove this picture?"
                                 description="Gigs already using it keep it."
                                 onConfirm={() => remove.mutate(id)}
-                                className="absolute top-1 right-1 size-6 sm:opacity-0 sm:group-hover:opacity-100"
+                                className="absolute top-1 right-1 size-6 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:size-8 pointer-fine:opacity-0"
                             />
                         </div>
                     ))}

@@ -8,7 +8,7 @@ import { MembersService } from '../discord/members.service';
 import { NotifyService } from '../discord/notify.service';
 import { checkCount, checkIp, until, Window } from '../limits';
 import { type Said, voice } from '../discord/voice';
-import { GigsService, toCard } from '../gigs/gigs.service';
+import { CARD_SELECT, GigsService, toCard } from '../gigs/gigs.service';
 import { rewriteAccess } from '../inventory/containers';
 import { LibraryService } from '../library/library.service';
 import { stringList } from '../prisma/json';
@@ -26,17 +26,16 @@ export { hqRent };
 
 const CREW_INCLUDE = {
     // With the gigs each member went on (or is signed up for): the crew's gigs. Only posted ones that weren't called off
-    members: { include: { runner: { include: { slots: { where: { gig: { status: { notIn: ['draft', 'pending', 'rejected', 'cancelled'] } } }, select: { gig: true } } } } } },
-    allies: { include: { runner: true } },
-    invites: { include: { runner: true }, orderBy: { createdAt: 'asc' } },
-    hqEntries: { include: { gig: true }, orderBy: { createdAt: 'desc' } },
+    members: { include: { runner: { select: { ...CARD_SELECT, slots: { where: { gig: { status: { notIn: ['draft', 'pending', 'rejected', 'cancelled'] } } }, select: { gig: { select: { id: true, name: true, status: true, sessionAt: true, imageId: true, createdAt: true } } } } } } } },
+    allies: { include: { runner: { select: CARD_SELECT } } },
+    invites: { include: { runner: { select: CARD_SELECT } }, orderBy: { createdAt: 'asc' } },
+    // The latest of its HQ IP record. The total is summed by the database (hqIp)
+    hqEntries: { include: { gig: { select: { id: true, name: true } } }, orderBy: { createdAt: 'desc' }, take: 50 },
     // For whether the HQ's rent is overdue
     improvements: { where: { key: 'rent-reduction' }, select: { key: true } },
     rentPayments: { orderBy: { period: 'desc' }, take: 1, select: { period: true } },
 } as const satisfies Prisma.CrewInclude;
 
-/** How much of a crew's HQ IP record its page shows. */
-const HQ_LOG = 50;
 type CrewRow = Prisma.CrewGetPayload<{ include: typeof CREW_INCLUDE }>;
 
 /**
@@ -70,13 +69,20 @@ export class CrewsService {
 
     async list(): Promise<CrewView[]> {
         const rows = await this.prisma.crew.findMany({ include: CREW_INCLUDE, orderBy: { name: 'asc' } });
-        return rows.map((c) => toView(c, this.discounts?.crewRent(c.id)));
+        const totals = new Map((await this.prisma.crewHqEntry.groupBy({ by: ['crewId'], _sum: { amount: true } })).map((t) => [t.crewId, t._sum.amount ?? 0]));
+        return rows.map((c) => toView(c, totals.get(c.id) ?? 0, this.discounts?.crewRent(c.id)));
+    }
+
+    /** Every crew's name, for Discord's suggestions */
+    async names(): Promise<{ id: string; name: string }[]> {
+        return this.prisma.crew.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } });
     }
 
     async get(id: string): Promise<CrewView> {
         const crew = await this.prisma.crew.findUnique({ where: { id }, include: CREW_INCLUDE });
         if (!crew) throw new NotFoundException('No such crew.');
-        return toView(crew, this.discounts?.crewRent(crew.id));
+        const total = await this.prisma.crewHqEntry.aggregate({ where: { crewId: id }, _sum: { amount: true } });
+        return toView(crew, total._sum.amount ?? 0, this.discounts?.crewRent(crew.id));
     }
 
     /** The founding runner gets the founder rank. Players found crews with their own runners. */
@@ -147,11 +153,17 @@ export class CrewsService {
         const residents = await this.prisma.runner.findMany({ where: { OR: [{ crewHome: { crewId: id } }, { crewRoom: { account: { crewId: id } } }] }, select: { id: true } });
         await this.prisma.runner.updateMany({ where: { crewHome: { crewId: id } }, data: { crewHomeId: null, living: null } });
         await this.prisma.runner.updateMany({ where: { crewRoom: { account: { crewId: id } } }, data: { crewRoomId: null, living: null } });
-        const filed = await this.prisma.storedFile.findMany({ where: { crewId: id, imageId: { not: null } }, select: { imageId: true } });
+        // Every picture that goes with it: its files', its HQ's, its Improvements' and its vehicles'
+        const pictures = await Promise.all([
+            this.prisma.storedFile.findMany({ where: { crewId: id, imageId: { not: null } }, select: { imageId: true } }),
+            this.prisma.crewImprovement.findMany({ where: { crewId: id, imageId: { not: null } }, select: { imageId: true } }),
+            this.prisma.vehiclePhoto.findMany({ where: { vehicle: { crewId: id } }, select: { imageId: true } }),
+            this.prisma.crew.findMany({ where: { id }, select: { imageId: true, hqImageId: true } }).then((rows) => rows.flatMap((c) => [{ imageId: c.imageId }, { imageId: c.hqImageId }])),
+        ]);
         // Their gig slots become open to anyone (ON DELETE SET NULL)
         await this.prisma.crew.delete({ where: { id } });
         await afterMove(this.prisma, residents.map((r) => r.id));
-        await this.library.refreshUsage([crew.imageId, ...filed.map((f) => f.imageId)]);
+        await this.library.refreshUsage(pictures.flat().flatMap((p) => p.imageId ?? []));
         await this.gigs.refill(affected);
     }
 
@@ -432,7 +444,7 @@ function checkFounderLeaving(user: Me, crew: CrewView, member: CrewMember) {
     if (crew.members.filter((m) => isFounderRank(crew, m.rank)).length <= 1) throw new BadRequestException(`A crew needs at least one ${founder}.`);
 }
 
-function toView(crew: CrewRow, rentDiscount = 0): CrewView {
+function toView(crew: CrewRow, hqIp: number, rentDiscount = 0): CrewView {
     const ranks = stringList(crew.ranks);
     const byHandle = (a: { handle: string }, b: { handle: string }) => a.handle.localeCompare(b.handle);
     // Ranks that no longer exist sort last
@@ -452,10 +464,10 @@ function toView(crew: CrewRow, rentDiscount = 0): CrewView {
         gigs: [...new Map(crew.members.flatMap((m) => m.runner.slots.map((s) => [s.gig.id, s.gig] as const))).values()]
             .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
             .map((g) => ({ id: g.id, ref: gigRef(g), name: g.name, status: g.status, sessionAt: g.sessionAt?.getTime() ?? null, imageId: g.imageId })),
-        hqIp: crew.hqEntries.reduce((sum, e) => sum + e.amount, 0),
+        hqIp,
         inventoryRank: crew.inventoryRank,
         rentOverdue: hqRent(crew, crew.improvements, rentDiscount).due > 0 && crew.rentPayments[0]?.period !== periodAt(Date.now(), NIGHT_CITY_TZ) && rentStarted(crew.rentFrom, periodAt(Date.now(), NIGHT_CITY_TZ)),
-        hqLog: crew.hqEntries.slice(0, HQ_LOG).map((e) => ({ id: e.id, amount: e.amount, gig: e.gig && { ref: gigRef(e.gig), name: e.gig.name }, note: e.note, by: e.byName, at: e.createdAt.getTime() })),
+        hqLog: crew.hqEntries.map((e) => ({ id: e.id, amount: e.amount, gig: e.gig && { ref: gigRef(e.gig), name: e.gig.name }, note: e.note, by: e.byName, at: e.createdAt.getTime() })),
     };
 }
 

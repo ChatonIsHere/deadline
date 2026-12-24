@@ -36,7 +36,7 @@ export function FixerEdit() {
 function FixerForm({ fixer }: { fixer?: RunnerView }) {
     const navigate = useNavigate();
     const [error, setError] = useState('');
-    const [form, setForm] = useDraft<RunnerInput>('fixer', () => ({
+    const [form, setForm, start] = useDraft<RunnerInput>('fixer', () => ({
         handle: fixer?.handle ?? '',
         // A new one's handle: made from the alias until it's typed over
         slug: fixer ? undefined : '',
@@ -58,7 +58,7 @@ function FixerForm({ fixer }: { fixer?: RunnerView }) {
         ownerId: null,
     }));
     const set = (patch: Partial<RunnerInput>) => setForm((f) => ({ ...f, ...patch }));
-    useUnsavedForm(form);
+    useUnsavedForm(form, start);
     const auto = (alias: string) => toSlug(alias).slice(0, 24).replace(/-+$/, '');
     const setAlias = (handle: string) => setForm((f) => ({ ...f, handle, ...(!fixer && (f.slug ?? '') === auto(f.handle) && { slug: auto(handle) }) }));
     const slugProblem = useHandleCheck(form.slug ?? '');

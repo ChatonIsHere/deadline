@@ -221,10 +221,10 @@ export function Alert({ tone = 'destructive', icon, action, className, children 
 }
 
 /** What's wrong with a field or a form, under it (or beside its buttons). */
-export function FieldError({ children, className }: { children: ReactNode; className?: string }) {
+export function FieldError({ id, children, className }: { /** For the field's aria-describedby */ id?: string; children: ReactNode; className?: string }) {
     if (!children) return null;
     return (
-        <p role="alert" className={cn('text-xs text-destructive', className)}>
+        <p id={id} role="alert" className={cn('text-xs text-destructive', className)}>
             {children}
         </p>
     );
@@ -340,6 +340,7 @@ export function Help({
 /** A button that asks before doing something hard to undo. */
 export function ConfirmButton({
     label,
+    confirmLabel,
     title,
     description,
     onConfirm,
@@ -350,12 +351,14 @@ export function ConfirmButton({
     'aria-label': ariaLabel,
 }: {
     label: ReactNode;
+    /** What the window's button says. Left out, the same as the one that opened it; an icon's is its aria-label's first word ("Delete message": Delete) */
+    confirmLabel?: string;
     title: string;
     description: string;
     /** What an icon-only one (an ×) is called, for screen readers */
     'aria-label'?: string;
     onConfirm: () => void;
-    /** destructive (the default): a red-framed button, and a solid red Confirm. accent: answering something waiting on you. */
+    /** destructive (the default): a red-framed button, and a solid red one in the window. accent: answering something waiting on you. */
     variant?: 'destructive' | 'default' | 'accent' | 'outline';
     size?: 'sm' | 'icon' | 'icon-sm' | 'action';
     className?: string;
@@ -367,7 +370,7 @@ export function ConfirmButton({
             <Button variant={variant === 'destructive' ? 'danger' : variant} size={size} className={className} disabled={disabled} aria-label={ariaLabel} onClick={() => setOpen(true)}>
                 {label}
             </Button>
-            <ConfirmDialog open={open} onOpenChange={setOpen} title={title} description={description} onConfirm={onConfirm} variant={variant} />
+            <ConfirmDialog open={open} onOpenChange={setOpen} title={title} description={description} onConfirm={onConfirm} variant={variant} confirmLabel={confirmLabel ?? (typeof label === 'string' ? label : ariaLabel?.split(' ')[0])} />
         </>
     );
 }
@@ -379,6 +382,7 @@ export function ConfirmDialog({
     title,
     description,
     onConfirm,
+    confirmLabel = 'Confirm',
     variant = 'destructive',
     focusConfirm,
 }: {
@@ -387,6 +391,7 @@ export function ConfirmDialog({
     title: string;
     description: string;
     onConfirm: () => void;
+    confirmLabel?: string;
     variant?: 'destructive' | 'default' | 'accent' | 'outline';
     /** Confirm has the focus, not Cancel: for one asked from the keyboard, where Enter again means yes */
     focusConfirm?: boolean;
@@ -405,7 +410,7 @@ export function ConfirmDialog({
                 <DialogDescription>{description}</DialogDescription>
                 <div className="mt-6 flex justify-end gap-2">
                     <DialogClose asChild>
-                        <Button variant="ghost">Cancel</Button>
+                        <Button variant="ghost">{confirmLabel.startsWith('Cancel') ? 'Back' : 'Cancel'}</Button>
                     </DialogClose>
                     <Button
                         ref={confirm}
@@ -415,7 +420,7 @@ export function ConfirmDialog({
                             onOpenChange(false);
                         }}
                     >
-                        Confirm
+                        {confirmLabel}
                     </Button>
                 </div>
             </DialogContent>

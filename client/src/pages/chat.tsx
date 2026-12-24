@@ -210,11 +210,14 @@ function ChatView({ chat, back }: { chat: ChatSummary; back: string }) {
                         if (row.kind === 'tucked') {
                             return (
                                 <li key={`tucked-${row.first}`}>
-                                    <button type="button" onClick={() => setShowOoc(true)} className="my-1 flex w-full cursor-pointer items-center gap-2 px-1 text-xs text-muted-foreground hover:text-foreground">
+                                    <div className="my-1 flex items-center gap-2 px-1 text-xs text-muted-foreground">
                                         <span className="h-px flex-1 border-t border-dashed border-border" />
-                                        {row.count} OOC message{row.count === 1 ? '' : 's'} tucked away · show
+                                        {row.count} OOC message{row.count === 1 ? '' : 's'} tucked away
+                                        <Button type="button" variant="ghost" size="sm" onClick={() => setShowOoc(true)}>
+                                            Show
+                                        </Button>
                                         <span className="h-px flex-1 border-t border-dashed border-border" />
-                                    </button>
+                                    </div>
                                 </li>
                             );
                         }
@@ -308,7 +311,7 @@ function Queued({ messages, chat }: { messages: QueuedMessage[]; chat: ChatSumma
             {messages.map((m) => {
                 const runner = chat.members.find((r) => r.id === m.payload.asRunnerId);
                 return (
-                    <li key={m.id} className={cn('flex gap-3 border-l-2 px-1 py-1 pl-2', m.error ? 'border-destructive' : offline ? 'enter border-accent/60 opacity-70' : 'border-transparent opacity-60')}>
+                    <li key={m.id} className={cn('flex gap-3 border-l-2 px-1 py-1 pl-2', m.error ? 'border-destructive' : offline ? 'enter border-accent/60 text-muted-foreground' : 'border-transparent text-muted-foreground')}>
                         <div className="w-9 shrink-0">{runner && <RunnerAvatar runner={runner} className="size-9" />}</div>
                         <div className="min-w-0 flex-1">
                             <p className="flex flex-wrap items-baseline gap-x-2">
@@ -563,7 +566,7 @@ function PeopleDialog({ chat, open, onOpenChange }: { chat: ChatSummary; open: b
                         const mine = m.ownerId === me.id || (me.isAdmin && m.isNpc);
                         return (
                             <li key={m.id} className="flex items-center gap-3">
-                                <Link to={profilePath(m)} className="-mx-2 flex min-w-0 flex-1 items-center gap-3 px-2 py-1 outline-none hover:bg-muted focus-visible:bg-muted" onClick={() => onOpenChange(false)}>
+                                <Link to={profilePath(m)} className="-mx-2 flex min-w-0 flex-1 items-center gap-3 px-2 py-1 outline-none hover:bg-muted focus-visible:bg-muted focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]" onClick={() => onOpenChange(false)}>
                                     <RunnerAvatar runner={m} className={cn('size-8', m.status !== 'active' && 'opacity-60 grayscale')} />
                                     <span className="truncate">{m.handle}</span>
                                 </Link>
@@ -745,6 +748,7 @@ const Message = memo(function Message({
                 {editing ? (
                     <div className="space-y-2 py-1">
                         <Textarea
+                            aria-label="Edit message"
                             value={draft}
                             maxLength={MAX_MESSAGE}
                             autoFocus
@@ -812,7 +816,8 @@ const Message = memo(function Message({
                 )}
             </div>
             {!editing && (canEdit || canDelete) && (
-                <div className="absolute top-0 right-1 hidden gap-1 group-focus-within:flex group-hover:flex">
+                // See-through, not hidden, until pointed at: the keyboard can still reach them. Nothing to press by accident meanwhile
+                <div className="pointer-events-none absolute top-0 right-1 flex gap-1 opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
                     {canEdit && (
                         <Button
                             variant="ghost"
@@ -922,7 +927,7 @@ export function SpeakingAs({ chat, className }: { chat: ChatSummary; className?:
         return (
             <span className={cn('flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground', className)}>
                 as
-                <Select value={speaking} onChange={pick} className="h-7 w-auto min-w-28 text-xs" options={options.map((o) => ({ value: o.id, label: o.handle, hint: o.ownerId === me.id ? undefined : 'GM' }))} />
+                <Select aria-label="Speak as" value={speaking} onChange={pick} className="h-7 w-auto min-w-28 text-xs" options={options.map((o) => ({ value: o.id, label: o.handle, hint: o.ownerId === me.id ? undefined : 'GM' }))} />
             </span>
         );
     }
@@ -1129,7 +1134,7 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                         <span key={f.id} className="cut inline-flex max-w-full items-center gap-2 bg-muted py-1 pr-1 pl-2 text-xs [--cut:4px]">
                             <span className="tracking-widest text-muted-foreground uppercase">{f.draft ? 'new' : f.link ? 'link' : 'copy'}</span>
                             <span className="min-w-0 truncate text-primary">{fileName(f)}</span>
-                            <button type="button" aria-label={`Remove ${fileName(f)}`} onClick={() => setFiles((now) => now.filter((x) => x !== f))} className="grid size-5 shrink-0 cursor-pointer place-items-center hover:bg-destructive hover:text-destructive-foreground">
+                            <button type="button" aria-label={`Remove ${fileName(f)}`} onClick={() => setFiles((now) => now.filter((x) => x !== f))} className="grid size-5 shrink-0 cursor-pointer pointer-coarse:size-8 place-items-center hover:bg-destructive hover:text-destructive-foreground">
                                 <X className="size-3" />
                             </button>
                         </span>
@@ -1138,7 +1143,7 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                         <span key={`${c.kind}:${c.id}`} className="cut inline-flex items-center gap-2 bg-muted py-1 pr-1 pl-2 text-xs [--cut:4px]">
                             <span className="tracking-widest text-muted-foreground uppercase">{c.kind}</span>
                             <span className="text-primary">{c.label}</span>
-                            <button type="button" aria-label={`Remove ${c.label}`} onClick={() => setCards((now) => now.filter((x) => x !== c))} className="grid size-5 cursor-pointer place-items-center hover:bg-destructive hover:text-destructive-foreground">
+                            <button type="button" aria-label={`Remove ${c.label}`} onClick={() => setCards((now) => now.filter((x) => x !== c))} className="grid size-5 cursor-pointer pointer-coarse:size-8 place-items-center hover:bg-destructive hover:text-destructive-foreground">
                                 <X className="size-3" />
                             </button>
                         </span>
@@ -1154,7 +1159,7 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                                 type="button"
                                 aria-label="Remove GIF"
                                 onClick={() => setGif(null)}
-                                className="absolute -top-1 -right-1 grid size-5 cursor-pointer place-items-center bg-destructive text-destructive-foreground"
+                                className="absolute -top-1 -right-1 grid size-5 cursor-pointer pointer-coarse:size-8 place-items-center bg-destructive text-destructive-foreground"
                             >
                                 <X className="size-3" />
                             </button>
@@ -1171,7 +1176,7 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                                 type="button"
                                 aria-label="Remove sticker"
                                 onClick={() => setSticker(null)}
-                                className="absolute -top-1 -right-1 grid size-5 cursor-pointer place-items-center bg-destructive text-destructive-foreground"
+                                className="absolute -top-1 -right-1 grid size-5 cursor-pointer pointer-coarse:size-8 place-items-center bg-destructive text-destructive-foreground"
                             >
                                 <X className="size-3" />
                             </button>
@@ -1184,7 +1189,7 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                                 type="button"
                                 aria-label="Remove picture"
                                 onClick={() => setImages((now) => now.filter((i) => i.id !== img.id))}
-                                className="absolute -top-1 -right-1 grid size-5 cursor-pointer place-items-center bg-destructive text-destructive-foreground"
+                                className="absolute -top-1 -right-1 grid size-5 cursor-pointer pointer-coarse:size-8 place-items-center bg-destructive text-destructive-foreground"
                             >
                                 <X className="size-3" />
                             </button>
@@ -1275,7 +1280,7 @@ function Composer({ chat, box, onEditLast }: { chat: ChatSummary; box: RefObject
                 />
                 {speaking && (
                     <Button
-                        variant={ooc ? 'default' : 'ghost'}
+                        variant={ooc ? 'accent' : 'ghost'}
                         size="sm"
                         className={cn('mb-0.5 h-8 shrink-0 px-2', !ooc && 'text-muted-foreground')}
                         aria-pressed={ooc}

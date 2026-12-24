@@ -72,7 +72,7 @@ function ImprovementCard({ crew, hq, rule, roles: memberRoles, have, blocked }: 
     const canBuy = founder && level < max && (level < 0 || canUseUpgrade(rule, roles));
 
     return (
-        <Card className={cn('space-y-3', !have && 'opacity-80')}>
+        <Card className={cn('space-y-3', !have && 'text-muted-foreground')}>
             <CardTitle
                 actions={
                     <span className="flex items-center gap-2">
@@ -392,9 +392,9 @@ function Training({ crew, hq, have }: { crew: CrewView; hq: CrewHqView; have: Cr
             )}
             {mine.length > 0 && (
                 <div className="flex flex-wrap gap-2">
-                    <Select className="min-w-32 flex-1" value={runnerId} onChange={setRunnerId} placeholder="Who" options={mine.map((m) => ({ value: m.id, label: m.handle }))} />
-                    <Select className="min-w-32 flex-1" value={skills[0]} onChange={(s) => setSkills([s, skills[1]])} placeholder="Skill" options={options} />
-                    {two && <Select className="min-w-32 flex-1" value={skills[1]} onChange={(s) => setSkills([skills[0], s])} placeholder="Second skill" options={options} />}
+                    <Select aria-label="Who practices" className="min-w-32 flex-1" value={runnerId} onChange={setRunnerId} placeholder="Who" options={mine.map((m) => ({ value: m.id, label: m.handle }))} />
+                    <Select aria-label="Skill" className="min-w-32 flex-1" value={skills[0]} onChange={(s) => setSkills([s, skills[1]])} placeholder="Skill" options={options} />
+                    {two && <Select aria-label="Second skill" className="min-w-32 flex-1" value={skills[1]} onChange={(s) => setSkills([skills[0], s])} placeholder="Second skill" options={options} />}
                     <ConfirmButton
                         variant="default"
                         size="sm"
@@ -454,7 +454,7 @@ function Studio({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
             })}
             {rockers.length > 0 && (
                 <div className="flex flex-wrap gap-2">
-                    {rockers.length > 1 && <Select className="min-w-32" value={runnerId} onChange={setRunnerId} placeholder="Who" options={rockers.map((m) => ({ value: m.id, label: m.handle }))} />}
+                    {rockers.length > 1 && <Select aria-label="Whose project" className="min-w-32" value={runnerId} onChange={setRunnerId} placeholder="Who" options={rockers.map((m) => ({ value: m.id, label: m.handle }))} />}
                     <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="A new project" aria-label="Project" className="min-w-32 flex-1" />
                     <Button size="sm" disabled={!name.trim() || start.isPending} onClick={() => start.mutate()}>
                         Start

@@ -36,7 +36,8 @@ export function RunnerDowntimePage() {
     return (
         <RunnerPage runner={runner} label="LIFESTYLE">
             {/* Two columns that end level, split when the page loads. Phones: one, the numbers first and settings after. */}
-            <BalancedColumns>
+            {/* Keyed by runner, so what's typed for one never lands on another */}
+            <BalancedColumns key={runner.id}>
                 <DowntimeCard key="downtime" runner={runner} />
                 <HumanityCard key="humanity" runner={runner} />
                 <AddictionsCard key="addictions" runner={runner} />

@@ -137,7 +137,7 @@ export function KindNav() {
     const hidden = useHiddenBooks();
     const count = (k: KindInfo) => (hidden.size ? k.entries.filter((e) => shown(e, hidden)).length : k.entries.length);
     const tab = (active: boolean) =>
-        cn('inline-flex cursor-pointer items-center gap-1 border-b-2 px-2 py-1 font-display text-sm tracking-wider whitespace-nowrap uppercase outline-none hover:text-foreground focus-visible:text-foreground', active ? 'border-primary text-primary' : 'border-transparent text-muted-foreground');
+        cn('inline-flex cursor-pointer items-center gap-1 border-b-2 px-2 py-1 font-display text-sm tracking-wider whitespace-nowrap uppercase outline-none hover:text-foreground focus-visible:text-foreground focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)] pointer-coarse:min-h-8', active ? 'border-primary text-primary' : 'border-transparent text-muted-foreground');
     return (
         <nav className="flex flex-wrap items-center gap-x-1 gap-y-1 border-b-2 border-border pb-1" aria-label="Compendium tables">
             {COMPENDIUM_GROUPS.map((g) => {
@@ -400,14 +400,14 @@ function Pinned({ entries, openId }: { entries: Entry[]; openId?: string }) {
                             to={{ pathname: compendiumUrl(e.kind, e.id), search }}
                             state={KEEP_SCROLL}
                             aria-current={e.id === openId ? 'page' : undefined}
-                            className={cn('flex min-w-0 flex-1 items-baseline gap-2 px-1 py-1 outline-none hover:text-primary focus-visible:text-primary', e.id === openId && 'text-primary')}
+                            className={cn('flex min-w-0 flex-1 items-baseline gap-2 px-1 py-1 outline-none hover:text-primary focus-visible:text-primary focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]', e.id === openId && 'text-primary')}
                         >
                             <span className="min-w-0 flex-1 truncate" title={e.name}>
                                 {e.name}
                             </span>
                             <span className="shrink-0 font-mono text-muted-foreground">{sourceText(e.sources[0])}</span>
                         </Link>
-                        <button type="button" onClick={() => toggle(e)} aria-label={`Unpin ${e.name}`} title="Unpin" className="grid size-6 shrink-0 cursor-pointer place-items-center text-muted-foreground outline-none hover:text-destructive focus-visible:text-destructive pointer-coarse:size-8">
+                        <button type="button" onClick={() => toggle(e)} aria-label={`Unpin ${e.name}`} title="Unpin" className="grid size-6 shrink-0 cursor-pointer place-items-center text-muted-foreground outline-none hover:text-destructive focus-visible:text-destructive focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)] pointer-coarse:size-8">
                             <X className="size-3.5" aria-hidden />
                         </button>
                     </li>
@@ -426,5 +426,3 @@ function EntrySpace({ missing }: { missing: string | null }) {
     );
 }
 
-/** Books, for anything that wants their titles */
-export const bookTitle = (b: BookId) => BOOKS[b].title;

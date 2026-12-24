@@ -123,7 +123,7 @@ class Suggestions extends AutocompleteInterceptor {
                 choices = (await this.runners.search(typed, interaction.commandName === 'fixer')).map((r) => ({ name: short(`${r.handle} (@${r.slug} · ${r.role})`), value: r.id }));
                 break;
             case 'crew':
-                choices = (await this.crews.list()).filter((c) => fits(c.name, typed)).map((c) => ({ name: short(c.name), value: c.id }));
+                choices = (await this.crews.names()).filter((c) => fits(c.name, typed)).map((c) => ({ name: short(c.name), value: c.id }));
                 break;
             case 'compendium':
                 // Nothing under three letters, as on the site
@@ -215,8 +215,9 @@ export class Commands {
     @UseInterceptors(Suggestions)
     @SlashCommand({ name: 'crew', description: 'Show a crew and its ranks' })
     async crew(@Context() [interaction]: SlashCommandContext, @Options() { name }: CrewOptions) {
-        const all = await this.crews.list();
-        const crew = all.find((c) => c.id === name) ?? all.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
+        const all = await this.crews.names();
+        const found = all.find((c) => c.id === name) ?? all.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
+        const crew = found && (await this.crews.get(found.id));
         if (!crew) return this.oops(interaction, 'no crew by that name.');
         // Big crews spill over into more messages
         const logo = crew.imageId ? await this.library.attachment(framedFile(crew.imageId)) : null;

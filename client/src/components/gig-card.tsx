@@ -26,7 +26,7 @@ export function GigCard({ gig, isNew }: { gig: GigView; isNew?: boolean }) {
                     {gig.type && <span className={overlineClass}>{gig.type}</span>}
                     <DangerTag danger={gig.danger} />
                 </div>
-                <h3 className="mb-2 text-lg leading-tight">{gig.name}</h3>
+                <h3 className="mb-2 text-lg leading-tight wrap-anywhere">{gig.name}</h3>
                 <p className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
                     {/* Only a draft can have these blank */}
                     {gig.fixerName && (

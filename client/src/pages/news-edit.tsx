@@ -96,7 +96,7 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
     const [error, setError] = useState('');
     const [preview, setPreview] = useState<'tabloid' | 'site'>('tabloid');
     const tz = useTimeZone();
-    const [form, setForm] = useDraft<Form>('news', () => ({
+    const [form, setForm, start] = useDraft<Form>('news', () => ({
         headline: article?.headline ?? '',
         subheadline: article?.subheadline ?? '',
         tagline: article?.tagline ?? '',
@@ -122,7 +122,7 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
             boxes.splice(index + by, 0, box);
             return { ...f, boxes };
         });
-    useUnsavedForm(form);
+    useUnsavedForm(form, start);
 
     const save = useAction(
         (input: NewsInput) => (article ? api<NewsArticleView>(`/api/news/${article.id}`, 'PATCH', input) : api<NewsArticleView>('/api/news', 'POST', input)),
@@ -239,15 +239,15 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
                     {form.boxes.map((box, i) => (
                         <div key={box.key} className="space-y-3 border-l-3 border-primary/40 pl-3">
                             <div className="flex flex-wrap items-center gap-2">
-                                <Select value={box.style} onChange={(style) => setBox(box.key, { style: style as NewsBoxStyle })} options={NEWS_BOX_STYLES.map((s) => ({ value: s, label: BOX_STYLE_LABELS[s] }))} className="w-40" />
+                                <Select aria-label={`Box ${i + 1} style`} value={box.style} onChange={(style) => setBox(box.key, { style: style as NewsBoxStyle })} options={NEWS_BOX_STYLES.map((s) => ({ value: s, label: BOX_STYLE_LABELS[s] }))} className="w-40" />
                                 <span className="ml-auto flex gap-1">
-                                    <Button type="button" variant="ghost" size="icon" title="Move up" disabled={i === 0} onClick={() => moveBox(i, -1)}>
+                                    <Button type="button" variant="ghost" size="icon" title="Move up" aria-label={`Move box ${i + 1} up`} disabled={i === 0} onClick={() => moveBox(i, -1)}>
                                         <ArrowUp className="size-4" />
                                     </Button>
-                                    <Button type="button" variant="ghost" size="icon" title="Move down" disabled={i === form.boxes.length - 1} onClick={() => moveBox(i, 1)}>
+                                    <Button type="button" variant="ghost" size="icon" title="Move down" aria-label={`Move box ${i + 1} down`} disabled={i === form.boxes.length - 1} onClick={() => moveBox(i, 1)}>
                                         <ArrowDown className="size-4" />
                                     </Button>
-                                    <Button type="button" variant="ghost" size="icon" title="Remove" onClick={() => set({ boxes: form.boxes.filter((b) => b.key !== box.key) })}>
+                                    <Button type="button" variant="ghost" size="icon" title="Remove" aria-label={`Remove box ${i + 1}`} onClick={() => set({ boxes: form.boxes.filter((b) => b.key !== box.key) })}>
                                         <X className="size-4" />
                                     </Button>
                                 </span>

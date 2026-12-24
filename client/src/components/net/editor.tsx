@@ -35,8 +35,8 @@ const howOptions = [
 const KIND_NAMES: Record<NetItemKind, string> = { node: 'Control Node', file: 'File', password: 'Password', ice: 'Black ICE', demon: 'Demon' };
 
 /** Craft or Buy, or just Buy when nothing can be crafted (a crew HQ's initial setup). */
-function HowField({ id, how, buyOnly, onChange }: { id?: string; how: 'buy' | 'craft'; buyOnly: boolean; onChange: (how: 'buy' | 'craft') => void }) {
-    if (!buyOnly) return <Select id={id} value={how} onChange={(v) => onChange(v as 'buy' | 'craft')} options={howOptions} />;
+function HowField({ id, 'aria-label': ariaLabel = 'Buy or craft', how, buyOnly, onChange }: { id?: string; 'aria-label'?: string; how: 'buy' | 'craft'; buyOnly: boolean; onChange: (how: 'buy' | 'craft') => void }) {
+    if (!buyOnly) return <Select id={id} aria-label={id ? undefined : ariaLabel} value={how} onChange={(v) => onChange(v as 'buy' | 'craft')} options={howOptions} />;
     return how === 'buy' ? (
         <span className="text-sm text-muted-foreground">Buy</span>
     ) : (
@@ -137,6 +137,7 @@ export function NetEditor({
                             <>
                                 <span className="text-xs text-muted-foreground">splits off floor</span>
                                 <Select
+                                    aria-label={`Floor side branch ${bi} splits off`}
                                     value={String(b.from ?? '')}
                                     onChange={(v) => edit((d) => void (d.branches[bi].from = Number(v)))}
                                     className="w-20"
@@ -192,7 +193,7 @@ export function NetEditor({
                 </div>
                 {design.programs.map((p, pi) => (
                     <div key={p.id} className="grid grid-cols-[minmax(0,1fr)_7rem_2rem] items-center gap-2">
-                        <Select value={p.program} onChange={(v) => edit((d) => void (d.programs[pi].program = v))} options={PROGRAMS.map((r) => ({ value: r.key, label: r.name, hint: `${eb(r.price)} · ${r.effect}` }))} />
+                        <Select aria-label="Program" value={p.program} onChange={(v) => edit((d) => void (d.programs[pi].program = v))} options={PROGRAMS.map((r) => ({ value: r.key, label: r.name, hint: `${eb(r.price)} · ${r.effect}` }))} />
                         <HowField how={p.how} buyOnly={buyOnly} onChange={(v) => edit((d) => void (d.programs[pi].how = v))} />
                         <Button variant="ghost" size="icon" title="Remove" aria-label="Remove the program" onClick={() => edit((d) => void d.programs.splice(pi, 1))}>
                             <X className="size-4" />
@@ -238,7 +239,7 @@ function FloorEditor({
                     {floor.barrier ? (
                         <>
                             <span className="font-display text-xs tracking-widest text-destructive uppercase">Password above</span>
-                            <Select value={String(floor.barrier.dv)} onChange={(v) => edit((f) => void (f.barrier!.dv = Number(v) as 6))} className="w-28" options={dvOptions} />
+                            <Select aria-label="Password DV" value={String(floor.barrier.dv)} onChange={(v) => edit((f) => void (f.barrier!.dv = Number(v) as 6))} className="w-28" options={dvOptions} />
                             <span className="w-28">
                                 <HowField how={floor.barrier.how ?? 'buy'} buyOnly={buyOnly} onChange={(v) => edit((f) => void (f.barrier!.how = v))} />
                             </span>
@@ -335,9 +336,9 @@ function ItemRow({ item, buyOnly, edit, remove }: { item: NetItem; buyOnly: bool
         <div className="grid grid-cols-[6.5rem_minmax(0,1fr)_7rem_2rem] items-center gap-x-2">
             {kind}
             {item.kind === 'ice' ? (
-                <Select value={item.ice} onChange={(v) => edit((i) => void ((i as { ice: string }).ice = v))} options={BLACK_ICE.map((r) => ({ value: r.key, label: r.name, hint: eb(r.price) }))} />
+                <Select aria-label="Black ICE" value={item.ice} onChange={(v) => edit((i) => void ((i as { ice: string }).ice = v))} options={BLACK_ICE.map((r) => ({ value: r.key, label: r.name, hint: eb(r.price) }))} />
             ) : (
-                <Select value={item.demon} onChange={(v) => edit((i) => void ((i as { demon: string }).demon = v))} options={DEMONS.map((r) => ({ value: r.key, label: r.name, hint: eb(r.price) }))} />
+                <Select aria-label="Demon" value={item.demon} onChange={(v) => edit((i) => void ((i as { demon: string }).demon = v))} options={DEMONS.map((r) => ({ value: r.key, label: r.name, hint: eb(r.price) }))} />
             )}
             <HowField how={item.how} buyOnly={buyOnly} onChange={(v) => edit((i) => void ((i as { how: string }).how = v))} />
             {removeButton}

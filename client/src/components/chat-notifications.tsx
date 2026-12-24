@@ -72,7 +72,7 @@ export function ChatNotificationsCard() {
                     {chats.map((c) => (
                         <li key={c.id} className="flex items-center gap-3">
                             {/* The whole row opens the chat */}
-                            <Link to={chatPath(c)} className="-mx-2 flex min-w-0 flex-1 items-center gap-3 px-2 py-1 outline-none hover:bg-muted focus-visible:bg-muted">
+                            <Link to={chatPath(c)} className="-mx-2 flex min-w-0 flex-1 items-center gap-3 px-2 py-1 outline-none hover:bg-muted focus-visible:bg-muted focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]">
                                 <ChatIcon chat={c} className="size-7" />
                                 <span className="min-w-0 flex-1 truncate">
                                     {c.title} <span className="text-xs tracking-wider text-muted-foreground uppercase">{KIND_LABEL[c.kind]}</span>

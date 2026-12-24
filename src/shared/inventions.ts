@@ -107,22 +107,6 @@ export const categoriesFor = (upgrade: boolean) => CATEGORIES.slice(upgrade ? 0 
 /** The TECH Skills a Tech repairs (and so invents and upgrades) with (Core pp. 139–142, FAQ v1.3) */
 export const REPAIR_SKILLS = ['Basic Tech', 'Cybertech', 'Electronics/Security Tech', 'Weaponstech', 'Land Vehicle Tech', 'Sea Vehicle Tech', 'Air Vehicle Tech', 'Medical Tech'] as const;
 
-/** The Skill that usually repairs what's in a table, to start from */
-export const SKILL_FOR: Record<HomebrewKind, (typeof REPAIR_SKILLS)[number]> = {
-    'weapons': 'Weaponstech',
-    'ammo': 'Weaponstech',
-    'attachments': 'Weaponstech',
-    'armor': 'Basic Tech',
-    'cyberware': 'Cybertech',
-    'gear': 'Basic Tech',
-    'drugs': 'Basic Tech',
-    'vehicles': 'Land Vehicle Tech',
-    'drones': 'Electronics/Security Tech',
-    'vehicle-upgrades': 'Land Vehicle Tech',
-    'programs': 'Electronics/Security Tech',
-    'hardware': 'Electronics/Security Tech',
-};
-
 /** The tables a Medtech with an Upgraded Medbay, and a Netrunner with an Upgraded Server Room, can invent in (No Place Like Home p. 5) */
 const ROLE_TABLES: Record<Exclude<InventorRole, 'Tech'>, { improvement: string; tables: HomebrewKind[] }> = {
     Medtech: { improvement: 'medbay', tables: ['drugs'] },

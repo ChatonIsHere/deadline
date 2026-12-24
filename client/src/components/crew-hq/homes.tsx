@@ -99,7 +99,7 @@ function UpgradeHome({ crew, home, onRemove }: { crew: CrewView; home: CrewHqVie
         <div className="flex flex-wrap items-center gap-2">
             {better.length > 0 && (
                 <>
-                    <Select className="min-w-48 flex-1" value={living} onChange={setLiving} placeholder="Upgrade to..." options={better.map((l) => ({ value: l.key, label: l.label, hint: eb(upgradeCost(from, l)) }))} />
+                    <Select aria-label="Upgrade to" className="min-w-48 flex-1" value={living} onChange={setLiving} placeholder="Upgrade to..." options={better.map((l) => ({ value: l.key, label: l.label, hint: eb(upgradeCost(from, l)) }))} />
                     <ConfirmButton
                         variant="outline"
                         size="sm"

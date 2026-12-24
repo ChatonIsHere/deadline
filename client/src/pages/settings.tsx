@@ -94,7 +94,7 @@ function SaveButton({ pending, changed, invalid, label = 'Save config', size, ..
             type="submit"
             size={size}
             {...props}
-            className="enter disabled:opacity-100 data-[state=clean]:bg-muted data-[state=clean]:text-muted-foreground data-[state=invalid]:bg-destructive/20 data-[state=invalid]:text-destructive/80"
+            className="enter disabled:opacity-100 data-[state=clean]:bg-muted data-[state=clean]:text-muted-foreground data-[state=invalid]:bg-destructive/20 data-[state=invalid]:text-destructive"
             data-state={!changed ? 'clean' : invalid ? 'invalid' : 'ready'}
             title={!changed ? 'Nothing to save yet' : invalid ? 'Fix the fields marked in red first' : undefined}
             disabled={pending || !changed || invalid}
@@ -447,10 +447,12 @@ function BotProfileCard() {
                     </div>
                 )}
                 <div className="grid max-h-56 grid-cols-4 gap-1.5 overflow-y-auto sm:grid-cols-6 xl:grid-cols-4">
-                    {pictures.map((id) => (
+                    {pictures.map((id, i) => (
                         <button
                             key={id}
                             type="button"
+                            aria-label={`Picture ${i + 1}`}
+                            aria-pressed={bannerImageId === id}
                             onClick={() => setBannerImageId(id)}
                             className={cn('cursor-pointer outline-2 outline-offset-1', bannerImageId === id ? 'outline-primary' : 'outline-transparent')}
                         >

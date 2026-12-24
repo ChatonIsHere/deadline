@@ -23,7 +23,7 @@ export function GigEdit() {
             await api<GigView>(`/api/gigs/${gig.id}/draft`, 'PATCH', input);
             return api<GigView>(`/api/gigs/${gig.id}/send`, 'POST');
         },
-        (saved) => (saved.status === 'pending' ? 'contract submitted. waiting on an admin.' : gig && !isDraft ? 'contract updated.' : 'contract posted.'),
+        (saved) => (saved.status === 'pending' ? 'gig sent. waiting on an admin.' : gig && !isDraft ? 'gig updated.' : 'gig posted.'),
         open,
         { put: 'gigs' },
     );
@@ -34,10 +34,10 @@ export function GigEdit() {
         { put: 'gigs' },
     );
 
-    if (isError) return <Say>no such contract.</Say>;
+    if (isError) return <Say>no such gig.</Say>;
     if (id && !gig) return <Loading>pulling records...</Loading>;
     const allowed = gig ? canEditGig(me, { createdBy: gig.createdBy.id, status: gig.status }) : canCreateGig(me);
-    if (!allowed) return <Say>{gig ? "that contract isn't yours to change." : 'only fixers and admins post gigs.'}</Say>;
+    if (!allowed) return <Say>{gig ? "that gig isn't yours to change." : 'only fixers and admins post gigs.'}</Say>;
 
     return (
         <div className="space-y-5">
@@ -46,7 +46,7 @@ export function GigEdit() {
             ) : (
                 <div>
                     <p className="text-xs tracking-widest text-muted-foreground">// NEW GIG</p>
-                    <h1 className="text-2xl text-primary">Post a contract</h1>
+                    <h1 className="text-2xl text-primary">Post a gig</h1>
                 </div>
             )}
             {(!gig || isDraft) && !me.isAdmin && <Say>new gigs wait for an admin to approve them before they hit Discord. save a draft to come back to it.</Say>}

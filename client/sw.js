@@ -37,8 +37,18 @@ self.addEventListener('install', (event) => {
         (async () => {
             if (!DEV) {
                 const cache = await caches.open(STATIC);
+                const older = await Promise.all((await caches.keys()).filter((n) => n.startsWith('deadline-static-') && n !== STATIC).map((n) => caches.open(n)));
+                const save = async (url) => {
+                    // Hashed: the last build's copy, or the browser's, is the same file, so an update only fetches what changed
+                    const hashed = url.startsWith('/assets/');
+                    for (const last of hashed ? older : []) {
+                        const hit = await last.match(url);
+                        if (hit) return cache.put(url, hit);
+                    }
+                    return cache.add(new Request(url, { cache: hashed ? 'default' : 'reload' }));
+                };
                 // One at a time would be slow; all-or-nothing (addAll) would fail on one bad file
-                await Promise.allSettled(PRECACHE.map((url) => cache.add(new Request(url, { cache: 'reload' }))));
+                await Promise.allSettled(PRECACHE.map(save));
                 const shell = await fetch('/', { cache: 'reload' }).catch(() => null);
                 if (shell?.ok) await (await caches.open(SHELL)).put('/', shell);
             }

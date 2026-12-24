@@ -306,6 +306,7 @@ export function NewsFront() {
     return (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <div className="min-w-0 space-y-6">
+                <h1 className="sr-only">Night City Today{section ? `: ${SECTION_LABELS[section as keyof typeof SECTION_LABELS] ?? section}` : ''}</h1>
                 <Link to={`/news/${lead.ref}`} className="group grid border border-white/10 bg-[#0c0e14] md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
                     <Thumb id={lead.imageId} size="full" className="aspect-[16/10] h-full w-full md:aspect-auto md:min-h-80" />
                     <div className="flex flex-col p-5 md:p-7">

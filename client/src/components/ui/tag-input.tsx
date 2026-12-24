@@ -107,6 +107,7 @@ export function TagInput({ id, options, value, onChange, placeholder, single, 'a
                         role="combobox"
                         aria-expanded={show}
                         aria-controls={`${id}-list`}
+                        aria-activedescendant={show && active >= 0 ? `${id}-option-${active}` : undefined}
                         aria-autocomplete="list"
                         readOnly={full}
                         className={cn('h-6 flex-1 bg-transparent outline-none placeholder:text-muted-foreground', full ? '-ml-1.5 w-0 min-w-0' : 'min-w-24')}
@@ -134,6 +135,7 @@ export function TagInput({ id, options, value, onChange, placeholder, single, 'a
                         {matches.map((t, i) => (
                             <li
                                 key={t.key}
+                                id={`${id}-option-${i}`}
                                 role="option"
                                 aria-selected={i === active}
                                 // mousedown, not click, so the box keeps focus

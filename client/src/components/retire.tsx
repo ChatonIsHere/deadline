@@ -108,16 +108,18 @@ function Flatline({ handle, onDone }: { handle: string; onDone: () => void }) {
     );
 }
 
-/** Picks retired or flatlined (or just flatlined, with `only`), with an obituary for the dead. */
-/** `editing`: changing the obituary of someone already flatlined, which loses nothing, so the button isn't red. */
-function RetireDialog({ runner, only, label, onSave, busy, editing }: { runner: RunnerView; only?: 'dead'; label: string; onSave: (body: RetireInput) => void; busy: boolean; editing?: boolean }) {
+/**
+ * Picks retired or flatlined (or just flatlined, with `only`), with an obituary for the dead. It
+ * stays open until that's saved, so an obituary isn't lost to a failed save. `editing`: changing the
+ * obituary of someone already flatlined, which loses nothing, so the button isn't red.
+ */
+function RetireDialog({ runner, only, label, onSave, busy, editing }: { runner: RunnerView; only?: 'dead'; label: string; onSave: (body: RetireInput, done: { onSuccess: () => void }) => void; busy: boolean; editing?: boolean }) {
     const [open, setOpen] = useState(false);
     const [status, setStatus] = useState<'retired' | 'dead'>(only ?? 'retired');
     const [obituary, setObituary] = useState(runner.obituary ?? '');
 
     const submit = () => {
-        onSave(status === 'dead' ? { status, obituary: obituary.trim() || null } : { status });
-        setOpen(false);
+        onSave(status === 'dead' ? { status, obituary: obituary.trim() || null } : { status }, { onSuccess: () => setOpen(false) });
     };
 
     return (

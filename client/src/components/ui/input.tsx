@@ -35,7 +35,7 @@ export function Input({ className, before, after, ...props }: ComponentProps<'in
 
 /** The − and + either side of a number box, and of counters that save as they go (Humanity's cyberware). */
 export const stepButtonClass =
-    'cut grid w-7 shrink-0 cursor-pointer place-items-center bg-muted text-muted-foreground transition-colors duration-150 [--cut:6px] hover:bg-primary hover:text-primary-foreground active:translate-y-px disabled:pointer-events-none disabled:opacity-40';
+    'cut grid w-7 shrink-0 cursor-pointer pointer-coarse:w-8 place-items-center bg-muted text-muted-foreground transition-colors duration-150 [--cut:6px] hover:bg-primary hover:text-primary-foreground active:translate-y-px disabled:pointer-events-none disabled:opacity-40';
 
 /** Classes that place or size the whole thing (−, box and +), not just the box. Any variant (sm:w-32) counts. */
 const OUTER = /^(-?m[trblxy]?-|w-|min-w-|max-w-|flex-|flex$|shrink|grow|basis-|self-|col-|row-|order-)/;

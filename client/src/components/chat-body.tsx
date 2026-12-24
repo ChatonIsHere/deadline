@@ -185,7 +185,7 @@ export function AttachedCards({ cards }: { cards: ChatCardRef[] }) {
 
 function AttachedCard({ card: ref }: { card: ChatCardRef }) {
     const { data: card, isPending } = useChatCard(cardPath(ref));
-    if (isPending) return <div className="cut-frame h-24 max-w-md animate-pulse [--cut:10px]" />;
+    if (isPending) return <div className="cut-frame h-24 max-w-md motion-safe:animate-pulse [--cut:10px]" />;
     if (!card) return <p className="text-xs text-muted-foreground italic">that {ref.kind} isn't on the board any more.</p>;
     const wide = (ref.kind === 'gig' || ref.kind === 'news') && card.image;
     return (

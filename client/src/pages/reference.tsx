@@ -221,7 +221,7 @@ const Blocks = memo(function Blocks({ blocks, section }: { blocks: RefBlock[]; s
 });
 
 const tabClass = (active: boolean) =>
-    cn('inline-flex cursor-pointer items-center gap-1 border-b-2 px-2 py-1 font-display text-sm tracking-wider whitespace-nowrap uppercase outline-none hover:text-foreground focus-visible:text-foreground', active ? 'border-primary text-primary' : 'border-transparent text-muted-foreground');
+    cn('inline-flex cursor-pointer items-center gap-1 border-b-2 px-2 py-1 font-display text-sm tracking-wider whitespace-nowrap uppercase outline-none hover:text-foreground focus-visible:text-foreground focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)] pointer-coarse:min-h-8', active ? 'border-primary text-primary' : 'border-transparent text-muted-foreground');
 
 /** The pages, one row: each group a menu of its pages (a group of one is just its page), then Search. */
 function RefNav() {
