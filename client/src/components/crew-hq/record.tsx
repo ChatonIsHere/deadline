@@ -1,7 +1,7 @@
 import { canManageCrew } from '@shared/permissions';
 import { CUSTOM_LIVING, nextPeriod, periodName } from '@shared/downtime';
 import { type HqLocation, placeOf, roomPlace } from '@shared/hq';
-import { type CrewAccountView, type CrewHqView, type CrewRentShareView, type CrewView, MAX_BANK_AMOUNT, MAX_FUND_DONATION, MAX_GOAL, MAX_RENT_SHARES, MAX_ROOM_NAME, MAX_SPLITS, type RentShareMode, type RunnerCard } from '@shared/schemas';
+import { type CrewAccountView, type CrewHqView, type CrewRentShareView, type CrewView, MAX_BANK_AMOUNT, MAX_BANK_NOTE, MAX_FUND_DONATION, MAX_GOAL, MAX_RENT_SHARES, MAX_ROOM_NAME, MAX_SPLITS, type RentShareMode, type RunnerCard } from '@shared/schemas';
 import { LIVING } from '@shared/downtime';
 import { splitGigPay } from '@shared/pay';
 import { ArrowDown, ArrowUp, TriangleAlert, X } from 'lucide-react';
@@ -1183,7 +1183,7 @@ function ManageCrewAccounts({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
                     <DialogTitle help={`money sent to ${crew.name} lands in the primary one, and the HQ's rent comes out of the rent one on the 1st. founders see every account; members only the ones shown to them, and take money out only where there's a weekly limit for them.`}>{crew.name}'s accounts</DialogTitle>
                     <div className="mt-5 space-y-4">
                         {hq.accounts.map((a) => (
-                            <ManageCrewAccount key={a.id} crew={crew} account={a} onlyOne={hq.accounts.length === 1} shared={a.bills && !a.primary && hq.shares.length > 0} />
+                            <ManageCrewAccount key={a.id} crew={crew} hq={hq} account={a} onlyOne={hq.accounts.length === 1} shared={a.bills && !a.primary && hq.shares.length > 0} />
                         ))}
                         <OpenCrewAccount crew={crew} />
                         {hq.accounts.length > 1 && <CrewMoneyRoles key={hq.accounts.map((a) => `${a.id}:${a.primary}:${a.bills}`).join()} crew={crew} accounts={hq.accounts} />}
@@ -1195,9 +1195,10 @@ function ManageCrewAccounts({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {
 }
 
 /** One of the crew's accounts in Manage accounts: renaming it, its goal, closing it. */
-function ManageCrewAccount({ crew, account: a, onlyOne, shared }: { crew: CrewView; account: CrewAccountView; onlyOne: boolean; shared: boolean }) {
+function ManageCrewAccount({ crew, hq, account: a, onlyOne, shared }: { crew: CrewView; hq: CrewHqView; account: CrewAccountView; onlyOne: boolean; shared: boolean }) {
     const me = useUser();
     const [editing, setEditing] = useState<'name' | 'goal' | 'limit' | null>(null);
+    const [correcting, setCorrecting] = useState(false);
     const [name, setName] = useState(a.name);
     const [goal, setGoal] = useState(a.goal ? String(a.goal) : '');
     const [limit, setLimit] = useState(a.memberLimit != null ? String(a.memberLimit) : '');
@@ -1328,7 +1329,71 @@ function ManageCrewAccount({ crew, account: a, onlyOne, shared }: { crew: CrewVi
                     </Button>
                 </form>
             )}
+            {me.isAdmin && (
+                <div>
+                    <Button type="button" size="sm" variant="ghost" aria-expanded={correcting} onClick={() => setCorrecting(!correcting)}>
+                        Correct the balance (admin)
+                    </Button>
+                    {correcting && <CorrectBalance crew={crew} hq={hq} account={a} />}
+                </div>
+            )}
         </Card>
+    );
+}
+
+/** Admins putting an account's balance right, and why: in the rent account while it has shares, in a chosen one. */
+function CorrectBalance({ crew, hq, account: a }: { crew: CrewView; hq: CrewHqView; account: CrewAccountView }) {
+    const [amount, setAmount] = useState('');
+    const [note, setNote] = useState('');
+    const [shareId, setShareId] = useState('');
+    const shares = a.bills && !a.primary ? payers(hq) : [];
+    const share = shares.find((s) => s.runner.id === shareId);
+    const room = Math.max(0, Math.min(a.balance, shares.length ? (share ? share.balance : hq.unassigned) : a.balance));
+    const n = Number(amount);
+    const short = Number.isInteger(n) && n < -room;
+    const valid = Number.isInteger(n) && n !== 0 && !short && n <= MAX_BANK_AMOUNT && !!note.trim();
+    const save = useAction(
+        () => api(`/api/crews/${crew.id}/hq/accounts/${a.id}/adjust`, 'POST', { amount: n, note: note.trim(), shareRunnerId: share?.runner.id ?? null }),
+        'balance corrected.',
+        () => {
+            setAmount('');
+            setNote('');
+        },
+    );
+    return (
+        <form
+            className="mt-2 max-w-xs space-y-2"
+            onSubmit={(e) => {
+                e.preventDefault();
+                if (valid) save.mutate();
+            }}
+        >
+            {shares.length > 0 && (
+                <div>
+                    <Label htmlFor={`correct-share-${a.id}`} help="whose part of the rent it counts toward. unassigned: the crew's, and no one's share.">
+                        Whose share
+                    </Label>
+                    <Select
+                        id={`correct-share-${a.id}`}
+                        value={share ? shareId : ''}
+                        onChange={setShareId}
+                        options={[{ value: '', label: 'Unassigned', hint: eb(hq.unassigned) }, ...shares.map((s) => ({ value: s.runner.id, label: s.runner.handle, hint: s.balance < 0 ? `owes ${eb(-s.balance)}` : eb(s.balance) }))]}
+                    />
+                </div>
+            )}
+            <Input type="number" min={-room} max={MAX_BANK_AMOUNT} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Correction: amount, minus to take away" placeholder="±eb" />
+            <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={MAX_BANK_NOTE} placeholder="Why?" aria-label="Correction: why" />
+            {short && (
+                <FieldError>
+                    {share ? `${share.runner.handle}'s share` : shares.length ? 'The unassigned money' : a.name} only has <Eb amount={room} />.
+                </FieldError>
+            )}
+            <div className="flex justify-end">
+                <Button type="submit" size="sm" variant="outline" disabled={!valid || save.isPending}>
+                    Apply
+                </Button>
+            </div>
+        </form>
     );
 }
 

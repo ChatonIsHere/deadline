@@ -384,6 +384,32 @@ describe('HqService', () => {
             assert.deepEqual([view.shares.map((s) => s.balance), view.unassigned], [[0, 50], 350]);
         });
 
+        it('lets admins put an account right, in a share or not, never below nothing', async () => {
+            const rent = await fourWithRent();
+            const fund = (await hq.view(a, crewId)).accounts[0].id;
+            const admin = { ...a, id: 'boss', name: 'Boss', isAdmin: true };
+            await hq.setRentShares(a, crewId, { shares: [rest(ids.Ace), rest(ids.Bix)] });
+            await assert.rejects(hq.adjustAccount(a, crewId, fund, { amount: 5, note: 'Mine' }), /Forbidden/);
+            let view = await hq.adjustAccount(admin, crewId, fund, { amount: 500, note: 'From the sheet' });
+            assert.equal(view.accounts[0].balance, 500);
+            const said = await prisma.crewFundEntry.findFirstOrThrow({ where: { accountId: fund, amount: 500 } });
+            assert.deepEqual([said.note, said.byName, said.byUserId, said.shareRunnerId], ['From the sheet', 'Boss', 'boss', null]);
+            view = await hq.adjustAccount(admin, crewId, rent, { amount: 300, note: 'Paid by hand', shareRunnerId: ids.Bix });
+            view = await hq.adjustAccount(admin, crewId, rent, { amount: 200, note: 'Float' });
+            assert.deepEqual([view.shares.map((s) => s.balance), view.unassigned], [[0, 300], 200]);
+            await assert.rejects(hq.adjustAccount(admin, crewId, fund, { amount: -501, note: 'Oops' }), /500eb/);
+            await assert.rejects(hq.adjustAccount(admin, crewId, rent, { amount: -301, note: 'Oops', shareRunnerId: ids.Bix }), /Bix's share has 300eb/);
+            await assert.rejects(hq.adjustAccount(admin, crewId, rent, { amount: -201, note: 'Oops' }), /200eb that's no one's share/);
+            await assert.rejects(hq.adjustAccount(admin, crewId, rent, { amount: 1, note: 'Oops', shareRunnerId: ids.Cy }), /doesn't have a share/);
+            await assert.rejects(hq.adjustAccount(admin, crewId, fund, { amount: 1, note: 'Oops', shareRunnerId: ids.Bix }), /no rent shares/);
+            view = await hq.adjustAccount(admin, crewId, rent, { amount: -100, note: 'Too much', shareRunnerId: ids.Bix });
+            assert.deepEqual([view.shares.map((s) => s.balance), view.unassigned], [[0, 200], 200]);
+            // A share that owes can be paid off
+            await prisma.crewFundEntry.create({ data: { crewId, accountId: rent, amount: -50, shareRunnerId: ids.Ace } });
+            view = await hq.adjustAccount(admin, crewId, rent, { amount: 50, note: 'Settled', shareRunnerId: ids.Ace });
+            assert.equal(view.shares[0].balance, 0);
+        });
+
         it('never lets members take money out of a rent account with shares, even shown with a limit', async () => {
             const rent = await fourWithRent();
             await hq.setRentShares(a, crewId, { shares: [rest(ids.Ace), rest(ids.Bix)] });

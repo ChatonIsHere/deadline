@@ -1819,6 +1819,10 @@ export const adjustInput = z.object({
 });
 export type AdjustInput = z.infer<typeof adjustInput>;
 
+/** The same for a crew's account. In the rent account while it has shares: whose it counts toward (null: the unassigned money) */
+export const crewAdjustInput = adjustInput.extend({ shareRunnerId: id.nullable().default(null) });
+export type CrewAdjustInput = z.input<typeof crewAdjustInput>;
+
 /** Paying a month's living costs, which the month start couldn't take, from one of the runner's accounts */
 export const payBillInput = z.object({ month: z.string().regex(/^\d{4}-\d{2}$/), accountId: id });
 export type PayBillInput = z.infer<typeof payBillInput>;

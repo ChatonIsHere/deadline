@@ -46,7 +46,7 @@ import {
 } from '../shared/hq';
 import { spaceCount } from '../shared/parking';
 import { canKeepInventory, canManageCrew, canSeeInventory, isFounderRank } from '../shared/permissions';
-import { type BuyInput, type ChatMoneyView, type ChatNoticeView, type CrewAccountPatch, type CrewAccountView, type CrewHqView, type CrewIncomeInput, type CrewMoveInput, type CrewView, type FundInput, type FundWithdrawInput, type HqDetailsInput, type ImprovementInput, MAX_CREW_ACCOUNTS, type Me, type CrewRentShareView, type RentInput, type RentSharesInput, rentSharesInput, type NoticeTone, type RunnerHqPerks } from '../shared/schemas';
+import { type BuyInput, type ChatMoneyView, type ChatNoticeView, type CrewAccountPatch, type CrewAccountView, type CrewAdjustInput, type CrewHqView, type CrewIncomeInput, type CrewMoveInput, type CrewView, type FundInput, type FundWithdrawInput, type HqDetailsInput, type ImprovementInput, MAX_CREW_ACCOUNTS, type Me, type CrewRentShareView, type RentInput, type RentSharesInput, rentSharesInput, type NoticeTone, type RunnerHqPerks } from '../shared/schemas';
 import { DiscountsService } from '../settings/discounts.service';
 import { NIGHT_CITY_TZ } from '../shared/time';
 import { vehicleStats } from '../shared/vehicle-models';
@@ -468,6 +468,24 @@ export class HqService {
             const shareRunnerId = await this.outOfShare(tx, from, input.amount, input.shareRunnerId ?? null);
             await this.bank.debitCrew(tx, from, input.amount, { note: `To ${to.name}${ref}`, byUserId: user.id, byName: user.name, shareRunnerId });
             await this.bank.creditCrew(tx, to, input.amount, { note: `From ${from.name}${ref}`, byUserId: user.id, byName: user.name });
+        });
+        await this.bank.tellCrews([crewId]);
+        return this.show(user, crewId, now);
+    }
+
+    /**
+     * Admins: money in or out of one of the crew's accounts, and why. In the rent account while
+     * it has shares it counts toward the share picked, or no one's. Can't take it below nothing.
+     */
+    async adjustAccount(user: Me, crewId: string, accountId: string, input: CrewAdjustInput, now = Date.now()): Promise<CrewHqView> {
+        if (!user.isAdmin) throw new ForbiddenException();
+        const account = await this.bank.crewAccount(this.prisma, crewId, accountId);
+        await this.prisma.$transaction(async (tx) => {
+            // Money in can go to a share that owes, so only money out needs it to be there
+            const shareRunnerId = await this.outOfShare(tx, account, input.amount < 0 ? -input.amount : null, input.shareRunnerId ?? null);
+            const entry = { note: input.note, byUserId: user.id, byName: user.name, shareRunnerId };
+            if (input.amount < 0) await this.bank.debitCrew(tx, account, -input.amount, entry);
+            else await this.bank.creditCrew(tx, account, input.amount, entry);
         });
         await this.bank.tellCrews([crewId]);
         return this.show(user, crewId, now);
@@ -1136,10 +1154,10 @@ export class HqService {
 
     /**
      * Inside the account's lock: money out of the rent account while it has shares comes out of
-     * the share picked (null: the unassigned money), which can't go below nothing. What to tag the
-     * entry with.
+     * the share picked (null: the unassigned money), which can't go below nothing. No amount: only
+     * that the share's there, for money in. What to tag the entry with.
      */
-    private async outOfShare(tx: Tx, account: { id: string; name: string; bills: boolean; primary: boolean }, amount: number, pick: string | null): Promise<string | null> {
+    private async outOfShare(tx: Tx, account: { id: string; name: string; bills: boolean; primary: boolean }, amount: number | null, pick: string | null): Promise<string | null> {
         await this.bank.lockCrewAccount(tx, account.id);
         if (!(await this.bank.hasShares(tx, account))) {
             if (pick) throw new BadRequestException(`${account.name} has no rent shares.`);
@@ -1147,6 +1165,7 @@ export class HqService {
         }
         const share = pick ? await tx.crewRentShare.findUnique({ where: { crewAccountId_runnerId: { crewAccountId: account.id, runnerId: pick } }, include: { runner: { select: { handle: true } } } }) : null;
         if (pick && !share) throw new BadRequestException("That runner doesn't have a share of the rent.");
+        if (amount === null) return pick;
         const has = await this.bank.shareBalance(tx, account.id, pick);
         if (has < amount) throw new BadRequestException(share ? `${share.runner?.handle}'s share has ${eb(Math.max(0, has))}.` : `${account.name} has ${eb(Math.max(0, has))} that's no one's share.`);
         return pick;

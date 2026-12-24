@@ -21,6 +21,8 @@ import {
     prisonerInput,
     projectInput,
     runnerOnlyInput,
+    crewAdjustInput,
+    type CrewAdjustInput,
     fundInput,
     type FundInput,
     fundWithdrawInput,
@@ -123,6 +125,12 @@ export class HqController {
     @Put('accounts/:accountId/pin')
     pin(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('accountId', ParseUUIDPipe) accountId: string, @Body(new ZodPipe(crewAccountPinInput)) body: { pinned: boolean }) {
         return this.hq.pin(user, id, accountId, body.pinned);
+    }
+
+    /** Admins: an account's balance put right. */
+    @Post('accounts/:accountId/adjust')
+    adjustAccount(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Param('accountId', ParseUUIDPipe) accountId: string, @Body(new ZodPipe(crewAdjustInput)) body: CrewAdjustInput) {
+        return this.hq.adjustAccount(user, id, accountId, body);
     }
 
     @Post('accounts/:accountId/close')
