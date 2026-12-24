@@ -7,7 +7,6 @@ import { toast } from 'sonner';
 import { Eb } from '@/components/common';
 import { Barrier, Row } from '@/components/net/diagram';
 import { canCopyImage, copyNetImage, drawNeuroport, saveNetImage } from '@/components/net/export-image';
-import { eb } from '@/components/net/net-list';
 import { Fact } from '@/components/net/report';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -16,6 +15,7 @@ import { Select } from '@/components/ui/select';
 import { api, useAction } from '@/lib/api';
 import { useUnsavedChanges } from '@/lib/unsaved';
 import { cn, firstIssue } from '@/lib/utils';
+import { eb } from '@shared/money';
 
 const iceOptions = BLACK_ICE.map((r) => ({ value: r.key, label: r.name, hint: eb(r.price) }));
 const sideOptions = [

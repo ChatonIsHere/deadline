@@ -13,8 +13,8 @@ import { api, useAction, useChatCharacters, useRunnerLoans, useUser } from '@/li
 import { daysAway, formatDay, useTimeZone } from '@/lib/time';
 import { useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
+import { eb } from '@shared/money';
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const whole = (s: string, min = 1) => s !== '' && Number.isInteger(Number(s)) && Number(s) >= min;
 const REPAYMENT_LABEL: Record<LoanRepayment, string> = { weekly: 'Weekly instalments', end: 'All at the end' };
 const REPAYMENT_OPTIONS = LOAN_REPAYMENTS.map((r) => ({ value: r, label: REPAYMENT_LABEL[r] }));

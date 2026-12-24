@@ -9,8 +9,9 @@ import { periodAt, rentStarted } from '../shared/downtime';
 import type { Me } from '../shared/schemas';
 import { addMonths, daysUnpaid, GRACE_DAYS } from '../shared/subscriptions';
 import { NIGHT_CITY_TZ } from '../shared/time';
-import { BankService, eb } from './bank.service';
+import { BankService } from './bank.service';
 import { LoansService } from './loans.service';
+import { eb } from '../shared/money';
 
 type Row = Omit<BillRow, 'id' | 'from'> & { from?: string };
 

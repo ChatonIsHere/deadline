@@ -70,65 +70,70 @@ export function RoleList({ value, onChange, options, mainFrom = 1 }: { value: Ro
                         ref={(row) => {
                             rows.current[i] = row;
                         }}
-                        className={cn("flex items-center gap-1 sm:gap-1.5", dragging === role && "opacity-60")}
+                        className={cn("flex flex-wrap items-center gap-1 sm:gap-1.5", dragging === role && "opacity-60")}
                     >
-                        <button
-                            type="button"
-                            aria-label={`Move ${role} (arrow keys)`}
-                            title="drag to move"
-                            className="grid h-9 w-5 shrink-0 sm:w-6 cursor-grab touch-none place-items-center text-muted-foreground hover:text-foreground active:cursor-grabbing"
-                            onPointerDown={(e) => {
-                                e.currentTarget.setPointerCapture(e.pointerId);
-                                setDragging(role);
-                            }}
-                            onPointerMove={drag}
-                            onPointerUp={() => setDragging(null)}
-                            onPointerCancel={() => setDragging(null)}
-                            onKeyDown={(e) => {
-                                if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-                                    e.preventDefault();
-                                    move(i, i + (e.key === "ArrowUp" ? -1 : 1));
-                                }
-                            }}
-                        >
-                            <GripVertical className="size-4" aria-hidden />
-                        </button>
-                        <Select aria-label="Role" className="min-w-0 flex-1 max-sm:gap-1 max-sm:px-2" value={role} onChange={(r) => swap(role, r)} options={[role, ...unused].map((r) => ({ value: r, label: r }))} />
-                        <Select
-                            aria-label={`${role} rank`}
-                            className="w-24 shrink-0 max-sm:gap-1 max-sm:px-2 sm:w-25"
-                            value={String(Math.max(ranks[role] ?? 1, role === main ? mainFrom : 1))}
-                            onChange={(rank) => setRank(role, rank)}
-                            options={role === main ? RANK_OPTIONS.slice(mainFrom - 1) : RANK_OPTIONS}
-                        />
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-pressed={role === main}
-                            aria-label={role === main ? `${role} is their main role` : `Make ${role} their main role`}
-                            title={role === main ? "main role: shown as their profession" : "make this their main role"}
-                            onClick={() => commit(list, role)}
-                            className={cn("max-sm:!w-7", role === main ? "text-primary hover:text-primary" : "text-muted-foreground hover:text-primary")}
-                        >
-                            <Star className={cn(role === main && "fill-current")} aria-hidden />
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Remove ${role}`}
-                            title={list.length > 1 ? "remove" : "they need at least one role"}
-                            disabled={list.length <= 1}
-                            onClick={() => commit(list.filter((r) => r !== role))}
-                            className="hover:text-destructive max-sm:-mr-1.5 max-sm:!w-7"
-                        >
-                            <X aria-hidden />
-                        </Button>
+                        {/* In two halves: the second goes under the first where there isn't room for both */}
+                        <div className="flex min-w-0 flex-1 basis-36 items-center gap-1 sm:gap-1.5">
+                            <button
+                                type="button"
+                                aria-label={`Move ${role} (arrow keys)`}
+                                title="drag to move"
+                                className="grid h-9 w-5 shrink-0 sm:w-6 pointer-coarse:w-8 cursor-grab touch-none place-items-center text-muted-foreground hover:text-foreground active:cursor-grabbing"
+                                onPointerDown={(e) => {
+                                    e.currentTarget.setPointerCapture(e.pointerId);
+                                    setDragging(role);
+                                }}
+                                onPointerMove={drag}
+                                onPointerUp={() => setDragging(null)}
+                                onPointerCancel={() => setDragging(null)}
+                                onKeyDown={(e) => {
+                                    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                                        e.preventDefault();
+                                        move(i, i + (e.key === "ArrowUp" ? -1 : 1));
+                                    }
+                                }}
+                            >
+                                <GripVertical className="size-4" aria-hidden />
+                            </button>
+                            <Select aria-label="Role" className="min-w-0 flex-1 max-sm:gap-1 max-sm:px-2" value={role} onChange={(r) => swap(role, r)} options={[role, ...unused].map((r) => ({ value: r, label: r }))} />
+                        </div>
+                        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+                            <Select
+                                aria-label={`${role} rank`}
+                                className="w-24 shrink-0 max-sm:gap-1 max-sm:px-2 sm:w-25"
+                                value={String(Math.max(ranks[role] ?? 1, role === main ? mainFrom : 1))}
+                                onChange={(rank) => setRank(role, rank)}
+                                options={role === main ? RANK_OPTIONS.slice(mainFrom - 1) : RANK_OPTIONS}
+                            />
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-pressed={role === main}
+                                aria-label={role === main ? `${role} is their main role` : `Make ${role} their main role`}
+                                title={role === main ? "main role: shown as their profession" : "make this their main role"}
+                                onClick={() => commit(list, role)}
+                                className={cn("pointer-coarse:!w-8 max-sm:not-pointer-coarse:!w-7", role === main ? "text-primary hover:text-primary" : "text-muted-foreground hover:text-primary")}
+                            >
+                                <Star className={cn(role === main && "fill-current")} aria-hidden />
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`Remove ${role}`}
+                                title={list.length > 1 ? "remove" : "they need at least one role"}
+                                disabled={list.length <= 1}
+                                onClick={() => commit(list.filter((r) => r !== role))}
+                                className="hover:text-destructive max-sm:-mr-1.5 pointer-coarse:!w-8 max-sm:not-pointer-coarse:!w-7"
+                            >
+                                <X aria-hidden />
+                            </Button>
+                        </div>
                     </li>
                 ))}
             </ul>
             {unused.length > 0 && (
                 // The new one goes at the end; a runner's first is their main one
-                <div className="mt-1.5 flex items-center gap-1.5 pl-6 sm:pl-7.5">
+                <div className="mt-1.5 flex items-center gap-1.5 pl-6 sm:pl-7.5 pointer-coarse:pl-9">
                     <Select aria-label="Add a role" className="flex-1" value="" placeholder={list.length ? "Add a role" : "Pick a role"} onChange={(r) => r && commit([...list, r], main || r)} options={unused.map((r) => ({ value: r, label: r }))} />
                 </div>
             )}

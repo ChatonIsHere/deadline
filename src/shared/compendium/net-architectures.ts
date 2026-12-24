@@ -1,5 +1,6 @@
 import type { BookId } from './books';
 import type { NetArchitecture, Source } from './types';
+import { eb } from '../money';
 
 // NET Architectures printed ready to run, from every book (a sweep on 2026-12-11). Floors run from the
 // lobby down: "Password DV8", "Hellhound", "Hellhound + Killer" (two Black ICE on one floor), "Raven ×2",
@@ -22,7 +23,6 @@ export interface PrintedArchitecture extends NetArchitecture {
 
 const s = (book: BookId, page?: string): Source => (page ? { book, page } : { book });
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 /** The entry, its description built from what it's for, its Demons and its price, then anything more */
 function arch(a: Omit<PrintedArchitecture, 'kind' | 'text'> & { more?: string }): PrintedArchitecture {

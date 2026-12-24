@@ -21,7 +21,7 @@ import { Inventory } from '@/components/inventory';
 import { Homes } from '@/components/crew-hq/homes';
 import { Garage } from '@/components/garage';
 import { hqUrl, IMPROVEMENT_TABS, ImprovementTab, Improvements } from '@/components/crew-hq/improvements';
-import { CrewAccounts, CrewHistory, CrewManageCard, CrewMoneyCard, eb, HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
+import { CrewAccounts, CrewHistory, CrewManageCard, CrewMoneyCard, HqRecord, RentCard, RentWarning } from '@/components/crew-hq/record';
 import { CrewProjects } from '@/components/crew-projects';
 import { FileBrowser } from '@/components/files/file-browser';
 import { NetList } from '@/components/net/net-list';
@@ -32,6 +32,7 @@ import { GigList } from '@/pages/runner';
 import { useDraft, useUnsavedChanges } from '@/lib/unsaved';
 import { RoleBonuses } from '@/components/crew-hq/role-bonuses';
 import { AchievementRow, CrewAchievements } from '@/components/crew-achievements';
+import { eb } from '@shared/money';
 
 /**
  * A crew's page: its members, then membership, the HQ and banking, as tabs. Everyone sees the

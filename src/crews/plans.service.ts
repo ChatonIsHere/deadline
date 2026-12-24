@@ -26,13 +26,13 @@ import {
 import type { CrewView, Me } from '../shared/schemas';
 import { CrewsService } from './crews.service';
 import { HqService } from './hq.service';
+import { eb } from '../shared/money';
 
 const INCLUDE = { items: { include: { account: { select: { name: true } } }, orderBy: { position: 'asc' } }, votes: { orderBy: { at: 'asc' } } } as const satisfies Prisma.CrewPlanInclude;
 type Row = Prisma.CrewPlanGetPayload<{ include: typeof INCLUDE }>;
 
 /** Over and done with ones the page shows */
 const PAST_SHOWN = 50;
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const status = (row: { status: string }) => row.status as PlanStatus;
 
 /**

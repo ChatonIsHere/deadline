@@ -15,8 +15,8 @@ import { Select } from '@/components/ui/select';
 import { api, useAction, useCrewPlans, useUser } from '@/lib/api';
 import { formatDay, useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
+import { eb } from '@shared/money';
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 /** Costs a card shows before "Show all" */
 const SHORT = 5;
 

@@ -488,6 +488,29 @@ describe('BankService', () => {
             assert.equal(await statusOf(again.id), 'cancelled');
         });
 
+        it('is paid once by two at the same time, and stays paid when something fails after the money moved', async () => {
+            await open(a, 'a', 'Main', 0);
+            const theirs = await open(b, 'b', 'Main', 500);
+            const pay = (id: string) => money.payRequest(b, id, { accountId: theirs, crewAccountId: null });
+            const first = await ask(a, 'a', { kind: 'runner', id: ids.b });
+            const both = await Promise.allSettled([pay(first.id), pay(first.id)]);
+            assert.equal(both.filter((r) => r.status === 'fulfilled').length, 1);
+            assert.equal(await balanceOf(theirs), 400);
+
+            const second = await ask(a, 'a', { kind: 'runner', id: ids.b });
+            const told = bank.told;
+            bank.told = () => {
+                throw new Error('Nobody home');
+            };
+            try {
+                await assert.rejects(pay(second.id), /Nobody home/);
+            } finally {
+                bank.told = told;
+            }
+            assert.deepEqual([await balanceOf(theirs), await statusOf(second.id)], [300, 'paid']);
+            await assert.rejects(pay(second.id), /paid already/);
+        });
+
         it("of a crew, in its chat, is paid by a founder out of the crew's accounts", async () => {
             const crewId = (await crews.create(a, { name: 'Moxes', tagline: '', runnerId: ids.a })).id;
             await crews.addMember(admin, crewId, ids.b);

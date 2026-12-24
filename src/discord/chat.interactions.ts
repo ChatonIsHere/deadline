@@ -19,7 +19,7 @@ import {
     StringOption,
     Subcommand,
 } from 'necord';
-import { BankService, eb } from '../bank/bank.service';
+import { BankService } from '../bank/bank.service';
 import { CacheService } from '../cache/cache.service';
 import { type Actor, canTalkOoc, ChatsService, senderHandle, speakable } from '../chats/chats.service';
 import { config } from '../config';
@@ -30,6 +30,7 @@ import { ChatRelayService, type Pending, pendingKey } from './chat-relay.service
 import { InCharacterService } from './in-character.service';
 import { lineMessage } from './colours';
 import { voice } from './voice';
+import { eb } from '../shared/money';
 
 const short = (text: string) => (text.length > 100 ? `${text.slice(0, 99)}…` : text);
 

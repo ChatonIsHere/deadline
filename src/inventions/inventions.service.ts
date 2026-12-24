@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { type Invention, Prisma } from '@prisma/client';
 import { BankService } from '../bank/bank.service';
 import { HomebrewService } from '../compendium/homebrew.service';
@@ -8,7 +8,7 @@ import { QuinnService } from '../dice/quinn.service';
 import { linked, NotifyService } from '../discord/notify.service';
 import { voice } from '../discord/voice';
 import { FilesService } from '../files/files.service';
-import { InventoryService } from '../inventory/inventory.service';
+import { InventoryService, type PutIn } from '../inventory/inventory.service';
 import { LibraryService } from '../library/library.service';
 import { rankMap, stringList } from '../prisma/json';
 import { PrismaService } from '../prisma/prisma.service';
@@ -21,6 +21,7 @@ import { beats, categoryOf, categoryText, type InventionDice, type InventionQuin
 import { orderedRoles } from '../shared/roles';
 import { atHandle } from '../shared/slug';
 import type { Me } from '../shared/schemas';
+import { eb } from '../shared/money';
 
 const GONE = 'That invention is gone.';
 const CHANGED = 'It changed while you were looking at it. Look again.';
@@ -39,7 +40,6 @@ const WITH = {
 } satisfies Prisma.InventionInclude;
 type Row = Prisma.InventionGetPayload<{ include: typeof WITH }>;
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 /** For the history: where the money came from */
 const paidText = (cost: number, from: { name: string } | null) => (cost > 0 ? (from ? `${eb(cost)} from ${from.name}.` : 'Nothing taken from the bank.') : '');
 
@@ -48,6 +48,14 @@ const changed = (err: unknown) => {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') throw new ConflictException(CHANGED);
     throw err;
 };
+
+/** A container that's gone or full doesn't stop a job finishing. Anything else that goes wrong does. */
+const refusal = (err: unknown): HttpException => {
+    if (err instanceof HttpException) return err;
+    throw err;
+};
+
+const isDone = (job: InventionJob) => job.rolled && job.dtPut >= job.dt;
 
 const shapeOf = (r: Invention): InventionShape => ({
     route: r.route as InventionShape['route'],
@@ -459,17 +467,18 @@ export class InventionsService {
         if (room <= 0) throw new BadRequestException(job.rolled ? "It's all in." : 'Record the roll first: they find out halfway whether it works.');
         if (amount > room) throw new BadRequestException(`${room} DT more at most${job.rolled ? '' : ' until the roll'}.`);
         const next = { ...job, dtPut: job.dtPut + amount };
-        const updated = await this.prisma
+        const put = await this.finishing(user, next);
+        await this.prisma
             .$transaction(async (tx) => {
                 await this.downtime.spendWithin(tx, user, row.runnerId, amount, `${job.kind === 'fit' ? 'Fitting' : 'Making'} ${nameOf(row)}`, now);
-                return tx.invention.update({
+                const updated = await tx.invention.update({
                     where: { id, version },
                     data: { job: next as unknown as Prisma.InputJsonValue, version: { increment: 1 }, events: { create: this.event(user, 'work', `${amount} DT`) } },
                     include: WITH,
                 });
+                if (isDone(next)) await this.finish(tx, user, updated, next, put);
             })
             .catch(changed);
-        if (next.rolled && next.dtPut >= next.dt) await this.finish(user, updated, next);
         return this.get(user, id);
     }
 
@@ -492,11 +501,18 @@ export class InventionsService {
         const next: InventionJob = { ...job, bonus, worked: job.quantity - failed, rolled: !failed, dtPut: job.dtPut - lost, failures: job.failures + failed };
         const rolled = ` (rolled ${totals.join(', ')})`;
         const worked = left === 1 ? (failed ? "It doesn't work" : 'It works') : failed === left ? 'None work' : failed ? `${left - failed} of ${left} work` : `All ${left} work`;
-        const updated = await this.update(row, {
-            job: next as unknown as Prisma.InputJsonValue,
-            events: { create: this.event(user, 'check', failed ? `${worked}${rolled}. ${lost} DT lost; the materials are kept.` : `${worked}${rolled}.`) },
+        const put = await this.finishing(user, next);
+        await this.prisma.$transaction(async (tx) => {
+            const updated = await this.update(
+                row,
+                {
+                    job: next as unknown as Prisma.InputJsonValue,
+                    events: { create: this.event(user, 'check', failed ? `${worked}${rolled}. ${lost} DT lost; the materials are kept.` : `${worked}${rolled}.`) },
+                },
+                tx,
+            );
+            if (isDone(next)) await this.finish(tx, user, updated, next, put);
         });
-        if (next.rolled && next.dtPut >= next.dt) await this.finish(user, updated, next);
         return this.get(user, id);
     }
 
@@ -758,30 +774,43 @@ export class InventionsService {
     }
 
     /**
-     * A job done: what's made goes in its container (if it won't, the line says so, and they put it
-     * in themselves), and it's counted. Fitting changes nothing in the inventory: the item's theirs already.
+     * For a job this finishes: its container, checked before the transaction that finishes it. If
+     * nothing can go in, why not. Null while there's more to do, or nothing to put anywhere.
      */
-    private async finish(user: Me, row: Row, job: InventionJob) {
+    private async finishing(user: Me, job: InventionJob): Promise<PutIn | HttpException | null> {
+        if (!isDone(job) || job.kind === 'fit') return null;
+        return this.inventory.storing(user, job.container!.owner, job.container!.id).catch(refusal);
+    }
+
+    /**
+     * A job done, with the DT or roll that finished it: what's made goes in its container (if it
+     * won't, the line says so, and they put it in themselves), and it's counted. Fitting changes
+     * nothing in the inventory: the item's theirs already.
+     */
+    private async finish(tx: Prisma.TransactionClient, user: Me, row: Row, job: InventionJob, put: PutIn | HttpException | null) {
         let note: string;
         if (job.kind === 'fit') note = `Fitted to ${job.item}.`;
         else {
             const made = yieldsText(shapeOf(row), job.yields);
-            note = `Made ${made}, into ${job.container!.name}.`;
-            try {
-                const shape = shapeOf(row);
-                const inventor = row.route === 'commission' ? (pricingOf(row)?.npc ?? 'an NPC Tech') : row.runner.handle;
-                await this.inventory.store(user, job.container!.owner, job.container!.id, {
-                    name: nameOf(row).slice(0, 80),
-                    quantity: job.yields,
-                    description: `${makesText({ ...shape, proposal: row.proposal as EntryData }, KIND_BY_ID[shape.table].one)}, from ${inventor}'s schematic.`.slice(0, 500),
-                });
-            } catch (err) {
-                note = `Made ${made}, but they wouldn't go into ${job.container!.name} (${(err as Error).message}) Put them in by hand.`;
-            }
+            const shape = shapeOf(row);
+            const inventor = row.route === 'commission' ? (pricingOf(row)?.npc ?? 'an NPC Tech') : row.runner.handle;
+            const item = {
+                name: nameOf(row).slice(0, 80),
+                quantity: job.yields,
+                description: `${makesText({ ...shape, proposal: row.proposal as EntryData }, KIND_BY_ID[shape.table].one)}, from ${inventor}'s schematic.`.slice(0, 500),
+            };
+            const refused = typeof put === 'function' ? await put(tx, item).then(() => null, refusal) : put;
+            note = refused ? `Made ${made}, but they wouldn't go into ${job.container!.name} (${refused.message}) Put them in by hand.` : `Made ${made}, into ${job.container!.name}.`;
         }
-        await this.prisma.invention.update({
+        await tx.invention.update({
             where: { id: row.id },
-            data: { job: Prisma.DbNull, made: { increment: 1 }, version: { increment: 1 }, events: { create: this.event(user, job.kind === 'fit' ? 'fitted' : 'made', note) } },
+            data: {
+                job: Prisma.DbNull,
+                made: { increment: 1 },
+                version: { increment: 1 },
+                // After the DT or roll that finished it, in the same moment
+                events: { create: { ...this.event(user, job.kind === 'fit' ? 'fitted' : 'made', note), at: new Date(Date.now() + 1) } },
+            },
         });
     }
 

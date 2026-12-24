@@ -303,7 +303,7 @@ function KindTable({ info, openId }: { info: KindInfo; openId?: string }) {
                             <tr className="bg-muted/50">
                                 {[{ key: 'Name', label: 'Name', num: false }, ...columns].map((c) => (
                                     <th key={c.key} className={cn('px-3 py-2 align-bottom whitespace-nowrap', c.num && 'text-center')} aria-sort={sort === c.key ? (desc ? 'descending' : 'ascending') : undefined}>
-                                        <button type="button" onClick={() => sortBy(c.key)} title={`Sort by ${c.label.toLowerCase()}`} className={cn('inline-flex cursor-pointer items-center gap-1 uppercase hover:text-foreground', sort === c.key && 'text-primary')}>
+                                        <button type="button" onClick={() => sortBy(c.key)} title={`Sort by ${c.label.toLowerCase()}`} className={cn('inline-flex cursor-pointer items-center gap-1 uppercase outline-none hover:text-foreground focus-visible:text-accent pointer-coarse:min-h-8', sort === c.key && 'text-primary')}>
                                             {c.label}
                                             {sort === c.key ? desc ? <ArrowDown className="size-3" aria-hidden /> : <ArrowUp className="size-3" aria-hidden /> : <ArrowUpDown className="size-3 opacity-40" aria-hidden />}
                                         </button>

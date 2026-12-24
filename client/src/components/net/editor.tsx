@@ -23,7 +23,7 @@ import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { headingClass } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { eb } from './net-list';
+import { eb } from '@shared/money';
 
 type Edit = (change: (d: NetDesign) => void) => void;
 

@@ -5,10 +5,10 @@ import { Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useRunner } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { eb } from './net-list';
 import { ConfirmButton, Eb } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { eb } from '@shared/money';
 
 export function Fact({ label, children, bad }: { label: string; children: React.ReactNode; bad?: boolean }) {
     return (

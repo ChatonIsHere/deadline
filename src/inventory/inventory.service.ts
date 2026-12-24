@@ -44,6 +44,9 @@ interface Stock {
 }
 
 const gone = () => new NotFoundException("It's not there any more.");
+/** Puts something in a container already checked, as part of a transaction. */
+export type PutIn = (tx: Tx, input: CrewItemInput) => Promise<void>;
+
 const most = (n: number) => `${n.toLocaleString('en-GB')} of one thing`;
 
 /**
@@ -197,12 +200,18 @@ export class InventoryService {
 
     /** Puts something in. The same name and description again adds to what's there. */
     async store(user: Me, owner: FileOwner, containerId: string, input: CrewItemInput): Promise<InventoryView> {
+        const put = await this.storing(user, owner, containerId);
+        await this.prisma.$transaction((tx) => put(tx, input));
+        return this.show(user, owner);
+    }
+
+    /** Checks they can put things in a container, and gives back the putting, for a transaction that does more than that. */
+    async storing(user: Me, owner: FileOwner, containerId: string): Promise<PutIn> {
         const { row } = await this.container(user, owner, containerId, 'store');
-        await this.prisma.$transaction(async (tx) => {
+        return async (tx, input) => {
             await this.putIn(tx, user, owner, containerId, input);
             await writeLog(tx, user, owner, { action: 'stored', container: row, item: input.name, quantity: input.quantity });
-        });
-        return this.show(user, owner);
+        };
     }
 
     /** A new name, count or description: as good as taking it out and putting something else in. */

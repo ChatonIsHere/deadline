@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 import { Eb, Help } from '@/components/common';
+import { eb } from '@shared/money';
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 /**
  * How far an account is to what it's saving up to: "of 5,000eb" and a thin bar that goes from

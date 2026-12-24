@@ -627,6 +627,32 @@ describe('InventionsService', () => {
         assert.equal((await prisma.inventoryItem.findFirstOrThrow({ where: { containerId: box.id } })).quantity, 4);
     });
 
+    it("a job finishes with its last roll or DT, or neither is saved; a container that's gone doesn't stop it", async () => {
+        const r = await runner('a', 'Tech');
+        const box = await prisma.inventoryContainer.create({ data: { runnerId: r.id, name: 'Box' } });
+        const drug: InventionShape = { route: 'invent', as: 'Tech', upgrade: false, table: 'drugs' };
+        let i = await known(a, r.id, drug, { name: 'Glow', category: 'Street drug', primary: 'REF +1 for an hour.', text: 'A blue inhaler.' }, { how: 'x', skill: 'Basic Tech' }, { dose: 100, batch: 1 });
+        i = await inventions.startJob(a, i.id, { version: i.version, quantity: 4, item: null, itemPrice: null, container: { owner: { kind: 'runners', id: r.id }, id: box.id } });
+        i = await inventions.jobProgress(a, i.id, { version: i.version, amount: 2 });
+        i = await inventions.jobRoll(a, i.id, { version: i.version, bonus: 20, rolls: [9, 9, 9, 9] });
+        const spent = () => prisma.downtimeEntry.count({ where: { runnerId: r.id, kind: 'spend' } });
+        const before = await spent();
+        const inside = inventions as unknown as { finish: () => Promise<void> };
+        inside.finish = async () => {
+            throw new Error('Power cut');
+        };
+        await assert.rejects(inventions.jobProgress(a, i.id, { version: i.version, amount: 2 }), /Power cut/);
+        delete (inside as { finish?: unknown }).finish;
+        i = await inventions.get(a, i.id);
+        assert.deepEqual([i.job!.dtPut, i.made, await spent()], [2, 0, before]);
+
+        await prisma.inventoryContainer.delete({ where: { id: box.id } });
+        i = await inventions.jobProgress(a, i.id, { version: i.version, amount: 2 });
+        assert.deepEqual([i.job, i.made], [null, 1]);
+        assert.deepEqual(i.history!.slice(-2).map((e) => e.action), ['work', 'made']);
+        assert.match(i.history!.at(-1)!.note!, /wouldn't go into Box .*by hand/);
+    });
+
     it("fits an upgrade at the item's DV and time; a failure loses the half and it can be dropped", async () => {
         const r = await runner('a');
         let i = await known(a, r.id);

@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, Optional } from '@nestjs/common';
 import type { AdminCut, Runner } from '@prisma/client';
 import { zonesOf } from '../auth/zones';
-import { BankService, eb } from '../bank/bank.service';
+import { BankService } from '../bank/bank.service';
 import { ChatsService } from '../chats/chats.service';
 import { config } from '../config';
 import { cutMessage } from '../discord/gig-embed';
@@ -12,6 +12,7 @@ import { type Db, PrismaService } from '../prisma/prisma.service';
 import { CUT_ACTIVITY, CUT_DEFAULTS, type CutInput, type CutNow, type CutRates, cutCanGrow, cutOf, cutPercent, type CutView, percentText } from '../shared/admin-cut';
 import { periodAt, periodName, periodStart, previousPeriod } from '../shared/downtime';
 import type { Me, RunnerActivity } from '../shared/schemas';
+import { eb } from '../shared/money';
 
 const ratesOf = (row: AdminCut | null): CutRates => (row ? { base: row.base, perChunk: row.perChunk, chunkDt: row.chunkDt, max: row.max } : CUT_DEFAULTS);
 const cutRow = (db: Db) => db.adminCut.findUnique({ where: { id: 1 } });

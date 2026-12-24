@@ -8,11 +8,11 @@ import { MAIN_ROLE_START } from '@shared/roles';
 import { YEARS_AHEAD } from '@shared/time';
 import { MAX_BEQUESTS } from '@shared/will';
 import type { RefContent } from './types';
+import { eb } from '@shared/money';
 
 // Every house rule and GM decision, each against the rule it changes. Numbers come from the
 // board's own rules code (src/shared), so the page says what the board does.
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const span = (ns: number[]) => {
     const lo = Math.min(...ns);
     const hi = Math.max(...ns);

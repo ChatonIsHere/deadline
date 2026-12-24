@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, Optional }
 import { creditGigIp } from '../runners/ip.service';
 import { type Leaving, teamSessionEnd } from '../runners/exec-team.service';
 import { HR_FEE } from '../shared/exec-team';
-import { BankService, eb } from '../bank/bank.service';
+import { BankService } from '../bank/bank.service';
 import { ChatsService } from '../chats/chats.service';
 import { debriefMessages, fixerCutMessage } from '../discord/gig-embed';
 import { config } from '../config';
@@ -19,6 +19,7 @@ import { splitPot } from '../shared/pay';
 import { type CompleteInput, fixerCutOf, type GigCrew, type GigView, type Me } from '../shared/schemas';
 import { GigRecordsService, type SavedByItself } from './gig-records.service';
 import { ACTIVE, GigsService, toCard } from './gigs.service';
+import { eb } from '../shared/money';
 
 /** What one runner earned from a gig: the crew's rewards plus any of their own. */
 export interface Payout {

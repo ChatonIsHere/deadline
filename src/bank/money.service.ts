@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { ChatsService } from '../chats/chats.service';
 import { HqService } from '../crews/hq.service';
 import { stringList } from '../prisma/json';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { canManageCrew } from '../shared/permissions';
 import type { BankMoveInput, BankRequestInput, BankSendInput, ChatMessageView, Me, PayRequestInput, RunnerBankView } from '../shared/schemas';
 import { BankService } from './bank.service';
@@ -78,16 +78,13 @@ export class MoneyService {
     async payRequest(user: Me, requestId: string, input: PayRequestInput): Promise<ChatMessageView | null> {
         const r = await this.openRequest(requestId);
         await this.checkPayer(user, r);
-        const { count } = await this.prisma.moneyRequest.updateMany({ where: { id: r.id, status: 'open' }, data: { status: 'paid', decidedAt: new Date(), decidedBy: user.id } });
-        if (!count) throw new BadRequestException('Someone answered it first.');
-        try {
-            if (r.to) await this.chats.send(user, r.message.chatId, { asRunnerId: r.to.id, body: '', imageIds: [], stickerIds: [], transfer: { amount: r.amount, note: r.note, fromAccountId: input.accountId } });
-            else await this.hq.withdraw(user, r.crewId!, { amount: r.amount, note: r.note.slice(0, 120), toRunnerId: r.fromRunnerId, crewAccountId: input.crewAccountId });
-        } catch (err) {
-            // The money didn't move: still open
-            await this.prisma.moneyRequest.update({ where: { id: r.id }, data: { status: 'open', decidedAt: null, decidedBy: null } });
-            throw err;
-        }
+        // Marked paid in the transaction that moves the money: both happen or neither does
+        const paid = async (tx: Tx) => {
+            const { count } = await tx.moneyRequest.updateMany({ where: { id: r.id, status: 'open' }, data: { status: 'paid', decidedAt: new Date(), decidedBy: user.id } });
+            if (!count) throw new BadRequestException('Someone answered it first.');
+        };
+        if (r.to) await this.chats.send(user, r.message.chatId, { asRunnerId: r.to.id, body: '', imageIds: [], stickerIds: [], transfer: { amount: r.amount, note: r.note, fromAccountId: input.accountId } }, { within: paid });
+        else await this.hq.withdraw(user, r.crewId!, { amount: r.amount, note: r.note.slice(0, 120), toRunnerId: r.fromRunnerId, crewAccountId: input.crewAccountId }, undefined, paid);
         return this.chats.messageChanged(r.chatMessageId);
     }
 

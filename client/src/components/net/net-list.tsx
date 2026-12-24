@@ -11,8 +11,8 @@ import { Card, CardTitle } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useCrewNets, useUser } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { eb } from '@shared/money';
 
-export const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 /** What an architecture is for: its name, or the HQ's or the vehicle's. */
 export const netTitle = (n: Pick<NetSummary, 'name' | 'kind' | 'vehicle'>) => n.name || (n.kind === 'hq' ? "The HQ's NET Architecture" : `${n.vehicle?.nickname || n.vehicle?.name || 'Vehicle'}'s NET Architecture`);

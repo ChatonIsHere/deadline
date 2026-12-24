@@ -26,11 +26,11 @@ import { canDesignNet, canSeeInventory } from '../shared/permissions';
 import type { CrewView, Me } from '../shared/schemas';
 import { CrewsService } from './crews.service';
 import { HqService } from './hq.service';
+import { eb } from '../shared/money';
 
 const INCLUDE = { vehicle: { select: { id: true, name: true, nickname: true } } } satisfies Prisma.NetArchitectureInclude;
 type Row = Prisma.NetArchitectureGetPayload<{ include: typeof INCLUDE }>;
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const conflict = () => new ConflictException('Someone else saved this design while you worked. Copy what you need and reload.');
 
 /**

@@ -54,6 +54,7 @@ import { atHandle } from '../shared/slug';
 import { livable } from '../shared/vehicles';
 import { adoptCrew, adoptRunner, afterMove, cityMonth, fromTemplate, hqResidents, json, letGo, nameBedrooms, owesRent, ownSpaces, parkingOf, roomsOf, spotsOf, tenantsOf, vehiclesWith, writeCrew, writeRunner } from './homes';
 import { PropertiesService } from './properties.service';
+import { eb } from '../shared/money';
 
 /** Whose properties: a runner's or a crew's */
 export interface Holder {
@@ -69,7 +70,6 @@ interface Holding extends Holder {
     canManage: boolean;
 }
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const whose = (h: Holder) => (h.kind === 'crews' ? { crewId: h.id } : { runnerId: h.id });
 const holderOf = (p: Property): Holder => (p.crewId ? { kind: 'crews', id: p.crewId } : { kind: 'runners', id: p.runnerId! });
 const ORDER = [{ home: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }] satisfies Prisma.PropertyOrderByWithRelationInput[];

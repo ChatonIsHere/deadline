@@ -20,6 +20,7 @@ import { TagInput } from '@/components/ui/tag-input';
 import { api, useAction, useBankChoices, useUser } from '@/lib/api';
 import { useUnsavedChanges } from '@/lib/unsaved';
 import { firstIssue } from '@/lib/utils';
+import { eb } from '@shared/money';
 
 /** Whose places: a runner, or a crew (with its HQ, for its accounts and parking) */
 export type Holder = { kind: 'runners'; id: string; name: string; runner: RunnerView } | { kind: 'crews'; id: string; name: string; hq: CrewHqView };
@@ -27,7 +28,6 @@ export type Holder = { kind: 'runners'; id: string; name: string; runner: Runner
 export const useProperties = (kind: Holder['kind'], id: string | undefined, enabled = true) =>
     useQuery({ queryKey: ['properties', kind, id], queryFn: () => api<PropertiesView>(`/api/properties/of/${kind}/${id}`), retry: false, enabled: enabled && !!id });
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const names = (list: { handle: string }[]) => list.map((r) => r.handle).join(', ');
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const homeWord = (h: Holder) => (h.kind === 'crews' ? 'HQ' : 'home');

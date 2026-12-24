@@ -10,8 +10,8 @@ import { adoptRunner, afterMove, json, nameBedrooms, ownSpaces, parkingOf, rooms
 import { spaceCount } from '../shared/parking';
 import { DowntimeService } from './downtime.service';
 import { asCustom, hostPlace, ROOM_ORDER, roomParts, spareParking } from './sharing';
+import { eb } from '../shared/money';
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const ROOM_INCLUDE = { host: true, tenant: true, offeredTo: true } satisfies Prisma.RunnerRoomInclude;
 type RoomRow = Prisma.RunnerRoomGetPayload<{ include: typeof ROOM_INCLUDE }>;
 type Place = NonNullable<ReturnType<typeof hostPlace>>;

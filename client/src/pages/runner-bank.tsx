@@ -27,6 +27,7 @@ import { itemFacts, itemKey, useItemCatalog } from '@/lib/items';
 import { fromInput, useTimeZone } from '@/lib/time';
 import { useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
+import { eb } from '@shared/money';
 
 const KIND_LABEL: Record<BankHistoryEntry['kind'], string> = {
     opening: 'Opening balance',
@@ -48,7 +49,6 @@ const KIND_LABEL: Record<BankHistoryEntry['kind'], string> = {
     reward: 'Reward',
 };
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const whole = (s: string) => Number.isInteger(Number(s)) && Number(s) > 0;
 /** "account:<id>", "crew:<id>" or "share:<crew account id>", as the pickers hold them, to what the server takes */
 const end = (key: string) => ({ kind: key.slice(0, key.indexOf(':')) as 'account' | 'crew' | 'share' | 'contribute', id: key.slice(key.indexOf(':') + 1) });

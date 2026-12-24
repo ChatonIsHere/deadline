@@ -12,8 +12,8 @@ import { Input, Label, WithSource } from '@/components/ui/input';
 import { Select, type SelectOption } from '@/components/ui/select';
 import { api, useAction, useBankChoices } from '@/lib/api';
 import { formatDay, useTimeZone } from '@/lib/time';
+import { eb } from '@shared/money';
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 /** The book's injuries by table, with their 2d6 roll, and one of their own */
 const INJURY_OPTIONS: SelectOption[] = [

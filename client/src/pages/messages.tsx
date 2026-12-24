@@ -180,7 +180,7 @@ function CloseButton({ chat }: { chat: ChatSummary }) {
             title={chat.visiting ? 'Leave chat' : chat.closed ? 'Reopen' : 'Close chat'}
             aria-label={chat.closed ? `Reopen ${chat.title}` : `${chat.visiting ? 'Leave' : 'Close'} ${chat.title}`}
             className={cn(
-                'absolute top-1 right-1 grid size-6 cursor-pointer place-items-center bg-card text-muted-foreground hover:text-foreground focus-visible:flex',
+                'absolute top-1 right-1 grid size-6 pointer-coarse:size-8 cursor-pointer place-items-center bg-card text-muted-foreground hover:text-foreground focus-visible:flex',
                 chat.closed ? 'flex' : 'hidden group-focus-within:grid group-hover:grid',
             )}
         >

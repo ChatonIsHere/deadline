@@ -11,8 +11,8 @@ import { Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, useAction } from '@/lib/api';
 import { useUnsavedChanges } from '@/lib/unsaved';
+import { eb } from '@shared/money';
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 function LifestylePick({ value, onChange, percent = 0 }: { value: LivingInput['lifestyle']; onChange: (lifestyle: LivingInput['lifestyle']) => void; percent?: number }) {
     return (

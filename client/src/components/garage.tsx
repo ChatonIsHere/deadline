@@ -26,6 +26,7 @@ import { api, useAction, useBankChoices } from '@/lib/api';
 import { clock, formatDay, useTimeZone } from '@/lib/time';
 import { itemFacts, useItemCatalog } from '@/lib/items';
 import { cn, firstIssue } from '@/lib/utils';
+import { eb } from '@shared/money';
 
 /** Most upgrades a vehicle lists (vehicleInput) */
 const MAX_UPGRADES = 20;
@@ -646,7 +647,6 @@ function RentForm({ runnerId, vehicle, onDone }: { runnerId: string; vehicle: Ve
     const [error, setError] = useState('');
     const { data: choices } = useBankChoices();
     const accounts = (choices ?? []).filter((a) => a.runnerId === runnerId);
-    const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
     const monthly = by === 'month' || space.day === null;
     const tz = useTimeZone();
     const [now] = useState(Date.now);

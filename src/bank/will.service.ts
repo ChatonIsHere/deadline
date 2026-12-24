@@ -5,7 +5,8 @@ import { ChatsService } from '../chats/chats.service';
 import { type Db, PrismaService, type Tx } from '../prisma/prisma.service';
 import type { Me, WillHeir, WillInput, WillView } from '../shared/schemas';
 import { readWill } from '../shared/will';
-import { type Actor, BankService, eb, toCard } from './bank.service';
+import { type Actor, BankService, toCard } from './bank.service';
+import { eb } from '../shared/money';
 
 const WILL_INCLUDE = {
     bequests: { orderBy: { position: 'asc' }, include: { heirRunner: true, heirCrew: { select: { id: true, slug: true, name: true, imageId: true } }, heirCrewAccount: { select: { id: true, name: true, closedAt: true } } } },

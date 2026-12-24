@@ -8,7 +8,7 @@ import { ConfirmButton, ConfirmDialog, Eb, Help } from '@/components/common';
 import { NetDiagram } from '@/components/net/diagram';
 import { NetEditor } from '@/components/net/editor';
 import { canCopyImage, copyNetImage, drawNet, saveNetImage } from '@/components/net/export-image';
-import { eb, netTitle } from '@/components/net/net-list';
+import { netTitle } from '@/components/net/net-list';
 import { type Crafter, NetChanges, NetCosts, NetCrafting, NetSummaryCard } from '@/components/net/report';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,7 @@ import { MoreMenu } from '@/components/ui/menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, useAction, useUser } from '@/lib/api';
 import { useUnsavedChanges } from '@/lib/unsaved';
+import { eb } from '@shared/money';
 
 interface Draft {
     name: string;

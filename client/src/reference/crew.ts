@@ -2,10 +2,10 @@ import { LIFESTYLES, LIVING, signed } from '@shared/downtime';
 import { HOME_DISCOUNT, HQ_COST, HQ_PLACES, IMPROVEMENTS, MORALE_LEVELS, MORALE_SAVING, PRACTICE_SKILLS, SERVER_ROOM_BUDGET, WEEK_DT, type Benefit } from '@shared/hq';
 import { CRAFT, DV_PRICE, materialsText, TIERS } from '@shared/net';
 import type { RefContent } from './types';
+import { eb } from '@shared/money';
 
 // Built from the board's own rules data, so it always says what the HQ and downtime pages do.
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const who = (b: Benefit) => (b.for === 'all' ? '' : `{pill|${b.for.join(' · ')}} `);
 const benefits = (list: Benefit[]) => list.map((b) => `${who(b)}${b.text}`).join(' ');
 const NPLH = "No Place Like Home, with the campaign's rules";

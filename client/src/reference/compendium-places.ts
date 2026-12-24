@@ -2,12 +2,12 @@ import { BOOKS, type BookId, compendiumUrl, type Entry, findEntry, type Kind, ty
 import { HOUSING } from '@shared/compendium/housing';
 import { PLACES } from '@shared/compendium/places';
 import type { RefBlock } from './types';
+import { eb } from '@shared/money';
 
 // The Districts and Living pages' tables of places, housing and services, built from the compendium so both agree.
 // Rows come in the order the entries are listed; what the compendium doesn't hold (the Core map key's own words,
 // the 2045 regions and Threat Ratings) is kept here.
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 function entry<E extends Entry>(kind: Kind, id: string): E {
     const e = findEntry(kind, id);

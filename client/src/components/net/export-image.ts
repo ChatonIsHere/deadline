@@ -1,6 +1,7 @@
 import { driveIceDv, floorNumbers, formatDays, levelOf, type NetDesign, type NetReport } from '@shared/net';
 import type { NeuroportReport } from '@shared/neuroport';
 import { floorDv, itemLabel } from './diagram';
+import { eb } from '@shared/money';
 
 // The layout drawn as a picture to save or paste: the same rows as the page (Floor tile, what's
 // there, DV), Password barriers and side branches, with a header of what it costs. Drawn on a
@@ -24,7 +25,6 @@ const BRANCH_LABEL = 18;
 const DISPLAY = '"Chakra Petch", sans-serif';
 const MONO = '"JetBrains Mono Variable", monospace';
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 interface Cell {
     col: number;

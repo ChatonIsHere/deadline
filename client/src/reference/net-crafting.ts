@@ -1,10 +1,10 @@
 import { BLACK_ICE, CRAFT, craftOf, DEMONS, DRIVE_ICE_PRICE, materialsText, MONTH_DAYS, PROGRAMS } from '@shared/net';
 import type { RefSection } from './types';
+import { eb } from '@shared/money';
 
 // The table's rules for a Netrunner crafting NET software, built from the NET Architecture
 // designer's own rules data (src/shared/net.ts), so the two always agree.
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const time = (price: number) => CRAFT.find((c) => c.name === craftOf(price).category)!.time;
 const row = (name: string, price: number, what: string) => {
     const c = craftOf(price);

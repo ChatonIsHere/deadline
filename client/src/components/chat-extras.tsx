@@ -18,6 +18,7 @@ import { api, artThumbUrl, thumbUrl, useBankChoices, useCrew, useCrewHq, useFixe
 import { useOldGigSearch, withOlder } from '@/lib/old-gigs';
 import { upsertMessage } from '@/lib/live';
 import { cn, searchable } from '@/lib/utils';
+import { eb } from '@shared/money';
 
 /** A card picked to send, with what to call it until it's sent. */
 export type PickedCard = ChatCardRef & { label: string };
@@ -245,7 +246,6 @@ export function SendMoneyDialog({ open, onOpenChange, chat, as }: { open: boolea
     );
 }
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 /**
  * Asks for money in the chat: from the other character in a direct chat, or from the crew in its

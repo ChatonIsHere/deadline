@@ -11,6 +11,7 @@ import { Select, type SelectOption } from '@/components/ui/select';
 import { api, useAction } from '@/lib/api';
 import { useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
+import { eb } from '@shared/money';
 
 /** One colour per account, up to the 7 a runner holds. No red: that reads as a problem. */
 export const ACCOUNT_COLOURS = ['#facc15', '#22d3ee', '#a78bfa', '#4ade80', '#fb923c', '#f472b6', '#60a5fa'] as const;
@@ -78,7 +79,6 @@ export function Swatch({ colour, crew = false, className }: { colour: number; cr
 /** "account:<id>", "contribute:<crewId>" or "share:<rent account id>", as the pickers hold them */
 const keyOf = (t: SplitTarget) => `${t.kind}:${t.id}`;
 const targetOf = (key: string): SplitTarget => ({ kind: key.slice(0, key.indexOf(':')) as SplitTarget['kind'], id: key.slice(key.indexOf(':') + 1) });
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 /** Everything gig pay can go to besides the primary, by key: name, colour, and what its goal still needs. */
 interface Place {

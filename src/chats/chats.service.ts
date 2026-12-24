@@ -1,7 +1,7 @@
 import { atHandle } from '../shared/slug';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, type Runner } from '@prisma/client';
-import { BankService, eb } from '../bank/bank.service';
+import { BankService } from '../bank/bank.service';
 import { MembersService } from '../discord/members.service';
 import { LibraryService } from '../library/library.service';
 import { LiveService } from '../live/live.service';
@@ -33,6 +33,7 @@ import { type ChatFile, type ChatFileInput, cleanFields, fieldsOf, type FileCont
 import { gigRef, gigRefPrefix, isUuid } from '../shared/slug';
 import { GifsService } from './gifs.service';
 import { isUnposted } from '../shared/permissions';
+import { eb } from '../shared/money';
 
 export const CHAT_INCLUDE = {
     members: { include: { runner: true }, orderBy: [{ joinedAt: 'asc' }, { runner: { handle: 'asc' } }] },
@@ -461,7 +462,7 @@ export class ChatsService {
         user: Actor,
         chatId: string,
         input: SendInput,
-        { discordMessageId, sentAt, stickers = [], quiet = false }: { discordMessageId?: string; sentAt?: Date; stickers?: ChatSticker[]; quiet?: boolean } = {},
+        { discordMessageId, sentAt, stickers = [], quiet = false, within }: { discordMessageId?: string; sentAt?: Date; stickers?: ChatSticker[]; quiet?: boolean; within?: (tx: Prisma.TransactionClient) => Promise<void> } = {},
     ): Promise<ChatMessageView> {
         const chat = await this.readable(user, chatId);
         const cards = dedupeCards(input.cards ?? []);
@@ -521,6 +522,8 @@ export class ChatsService {
         const now = new Date();
         let banked: { id: string; name: string } | null = null;
         const message = await this.prisma.$transaction(async (tx) => {
+            // What has to be saved with it or not at all (a request it pays)
+            await within?.(tx);
             const m = await tx.chatMessage.create({
                 data: {
                     chatId,

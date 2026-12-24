@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useUser } from '@/lib/api';
-import { eb } from './record';
+import { eb } from '@shared/money';
 
 const base = (crew: CrewView) => `/api/crews/${crew.id}/hq`;
 

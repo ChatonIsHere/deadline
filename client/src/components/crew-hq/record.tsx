@@ -25,8 +25,8 @@ import { shareDues } from '@/lib/rent-shares';
 import { formatDay, useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { useUnsavedChanges } from '@/lib/unsaved';
+import { eb } from '@shared/money';
 
-export const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 /** The big red warning while this Night City month's rent isn't marked paid. */
 export function RentWarning({ crew, hq }: { crew: CrewView; hq: CrewHqView }) {

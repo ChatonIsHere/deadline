@@ -30,11 +30,11 @@ import { inventionUrl, statusOf, toValues, useCanInvent, useInvention, useInvent
 import { formatDay, useTimeZone } from '@/lib/time';
 import { useDraft, useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
+import { eb } from '@shared/money';
 
 // Inventions: a runner's list, proposing one, one's own page (where it goes back and forth, is
 // priced, taken, invented and known), and the admins' list of everyone's.
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 const INVALIDATE = { invalidate: [['inventions']] };
 
 /** Who's looking: its player, an admin, or both */

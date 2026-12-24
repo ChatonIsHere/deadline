@@ -22,6 +22,7 @@ import { DiscountsService } from '../settings/discounts.service';
 import { NIGHT_CITY_TZ } from '../shared/time';
 
 import { hqRent } from './rent';
+import { eb } from '../shared/money';
 export { hqRent };
 
 const CREW_INCLUDE = {
@@ -229,7 +230,6 @@ export class CrewsService {
 
     /** DEADLINE says in the crew's chat what a leaving runner's rent share held: no one's money now, or a gap others' credit covers. */
     private tellShareLeft(crew: CrewView, handle: string, share: { account: string; balance: number }) {
-        const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
         const link = { label: 'Open crew banking', path: `/crews/${crew.slug}/bank` };
         const notice =
             share.balance > 0

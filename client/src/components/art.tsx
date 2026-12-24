@@ -35,7 +35,7 @@ export function ArtField({ value, onChange, max = MAX_ART, title = 'Gallery', ba
                                     title={i === 0 ? 'main picture' : 'make main'}
                                     onClick={() => i > 0 && onChange([id, ...value.filter((other) => other !== id)])}
                                     className={cn(
-                                        'absolute top-0 left-0 grid size-5 place-items-center bg-background/85',
+                                        'absolute top-0 left-0 grid size-5 pointer-coarse:size-8 place-items-center bg-background/85',
                                         i === 0 ? 'text-primary' : 'cursor-pointer text-foreground hover:text-primary',
                                     )}
                                 >
@@ -46,7 +46,7 @@ export function ArtField({ value, onChange, max = MAX_ART, title = 'Gallery', ba
                                 type="button"
                                 aria-label="Remove picture"
                                 onClick={() => onChange(value.filter((other) => other !== id))}
-                                className="absolute top-0 right-0 grid size-5 cursor-pointer place-items-center bg-background/85 text-foreground hover:text-destructive"
+                                className="absolute top-0 right-0 grid size-5 pointer-coarse:size-8 cursor-pointer place-items-center bg-background/85 text-foreground hover:text-destructive"
                             >
                                 <X className="size-3.5" />
                             </button>

@@ -95,7 +95,7 @@ function Mark({ a }: { a: CrewAchievementView }) {
     return (
         <Popover.Root open={open} onOpenChange={setOpen}>
             <Popover.Trigger asChild>
-                <button type="button" aria-label={a.name} title={a.name} onPointerEnter={hover(true)} onPointerLeave={hover(false)} className="cut grid size-7 shrink-0 cursor-pointer place-items-center bg-primary/15 text-primary outline-none [--cut:5px] hover:bg-primary hover:text-primary-foreground focus-visible:bg-primary focus-visible:text-primary-foreground">
+                <button type="button" aria-label={a.name} title={a.name} onPointerEnter={hover(true)} onPointerLeave={hover(false)} className="cut grid size-7 pointer-coarse:size-8 shrink-0 cursor-pointer place-items-center bg-primary/15 text-primary outline-none [--cut:5px] hover:bg-primary hover:text-primary-foreground focus-visible:bg-primary focus-visible:text-primary-foreground">
                     <Glyph className="size-4" aria-hidden />
                 </button>
             </Popover.Trigger>

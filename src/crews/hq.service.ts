@@ -58,6 +58,7 @@ import { bedroomCount, needsRoom, roomForImprovement, suitsImprovement } from '.
 import { CrewsService, hqRent } from './crews.service';
 import { HQ_ROOMS, hqHasRooms, hqRoomGives } from './hq-perks';
 import { rentCharged, rentSharesProblem, shareDues, type ShareCharged } from './rent-shares';
+import { eb } from '../shared/money';
 
 /** The Garage's groundcar, with its book stats */
 const GARAGE_CAR = vehicleStats(GARAGE_TYPE)!;
@@ -115,7 +116,6 @@ const hqNotice = (slug: string, n: HqNotice): ChatNoticeView => ({
     link: n.tab ? { label: n.label ?? 'Open', path: `/crews/${slug}/${n.tab}` } : null,
 });
 const TAB_LABEL: Record<string, string> = { bank: 'Open crew banking', improvements: 'Open improvements', property: 'Open property', living: 'Open living', overview: 'Open the HQ', projects: 'Open projects' };
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 /**
  * Crew headquarters (No Place Like Home, shared/hq.ts). The crew's players see it, and admins.
@@ -364,7 +364,7 @@ export class HqService {
      * their primary account when they bank. A member takes money out to one of their own runners,
      * from an account shown to them with a weekly limit, up to what's left of it this week.
      */
-    async withdraw(user: Me, crewId: string, input: FundWithdrawInput, now = Date.now()): Promise<CrewHqView> {
+    async withdraw(user: Me, crewId: string, input: FundWithdrawInput, now = Date.now(), within?: (tx: Prisma.TransactionClient) => Promise<void>): Promise<CrewHqView> {
         const crew = await this.crews.get(crewId);
         const founder = canManageCrew(user, crew);
         if (!canSeeInventory(user, crew)) throw new ForbiddenException(`Only the ${crew.ranks[0]} rank runs the HQ.`);
@@ -374,6 +374,8 @@ export class HqService {
         if (!founder && to!.status !== 'active') throw new BadRequestException(`${to!.handle} is ${to!.status}.`);
         const from = await this.bank.crewAccount(this.prisma, crewId, input.crewAccountId);
         const { left, banked } = await this.prisma.$transaction(async (tx) => {
+            // What has to be saved with it or not at all (a request it pays)
+            await within?.(tx);
             const note = to ? `${input.note} (to ${to.handle})` : input.note;
             if (!founder) await this.memberTake(tx, user, from, input.amount);
             const shareRunnerId = await this.outOfShare(tx, from, input.amount, founder ? (input.shareRunnerId ?? null) : null);

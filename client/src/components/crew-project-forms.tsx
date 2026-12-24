@@ -15,8 +15,8 @@ import { api, useAction, useUser } from '@/lib/api';
 import { type Catalog, type CatalogItem, itemFacts, itemKey, useItemCatalog } from '@/lib/items';
 import { useUnsavedForm } from '@/lib/unsaved';
 import { cn, firstIssue } from '@/lib/utils';
+import { eb } from '@shared/money';
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 /** A cost dealt with: what it came to, and (founders) whether that comes out of the projects account. */
 export function CheckForm({ url, item, account, onDone }: { url: string; item: PlanItemView; account: PlansView['account']; onDone: () => void }) {

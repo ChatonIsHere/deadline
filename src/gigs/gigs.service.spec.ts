@@ -177,9 +177,9 @@ describe('GigsService', () => {
 
         it('caps the pay and bonuses, for admins too', async () => {
             await withLimits({ MAX_PAY: 5_000 }, async () => {
-                await assert.rejects(gigs.create(admin, input(one, { pay: 5_001 })), /pay can be 5,000 eb at most/);
+                await assert.rejects(gigs.create(admin, input(one, { pay: 5_001 })), /pay can be 5,000eb at most/);
                 const bonus = [{ text: 'Extra', bonus: 6_000, each: false, hidden: false }];
-                await assert.rejects(gigs.create(admin, input(one, { objectives: bonus })), /objective bonus can be 5,000 eb/);
+                await assert.rejects(gigs.create(admin, input(one, { objectives: bonus })), /objective bonus can be 5,000eb/);
                 await assert.rejects(gigs.createDraft(fixer, { ...blank, pay: 9_000 }), /pay can be/);
                 assert.equal((await gigs.create(admin, input(one, { pay: 5_000 }))).pay, 5_000);
             });
@@ -737,7 +737,7 @@ describe('GigsService', () => {
             await gigs.join('a', gig.id);
             await withLimits({ MAX_IP: 50, MAX_PAY: 1_000 }, async () => {
                 await assert.rejects(debrief.complete(admin, gig.id, { ...noRewards, ip: 51 }), /crew IP can be 50 at most/);
-                await assert.rejects(debrief.complete(admin, gig.id, { ...noRewards, eb: 2_000 }), /crew pay can be 1,000 eb/);
+                await assert.rejects(debrief.complete(admin, gig.id, { ...noRewards, eb: 2_000 }), /crew pay can be 1,000eb/);
                 await assert.rejects(debrief.complete(admin, gig.id, { ...noRewards, runners: [{ runnerId: ids.a, eb: null, ip: 60, text: null }] }), /runner IP/);
             });
         });

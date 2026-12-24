@@ -200,7 +200,7 @@ export function ExpressionPicker({
                                     onClick={() => setTab(t)}
                                     // The board's toggle chip, as for picking fixers on the Me page
                                     className={cn(
-                                        'cut cursor-pointer px-2 py-1 font-display text-xs tracking-wider uppercase outline-none [--cut:5px] focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]',
+                                        'cut cursor-pointer px-2 py-1 pointer-coarse:min-h-8 font-display text-xs tracking-wider uppercase outline-none [--cut:5px] focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]',
                                         showing === t ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground',
                                     )}
                                 >

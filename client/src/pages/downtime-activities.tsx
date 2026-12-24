@@ -220,7 +220,7 @@ function Chips({ items, picked, onToggle, empty }: { items: { key: string; label
                     type="button"
                     aria-pressed={picked.includes(i.key)}
                     onClick={() => onToggle(i.key)}
-                    className={cn('cut cursor-pointer px-2 py-1 font-display text-xs tracking-wider uppercase [--cut:5px]', picked.includes(i.key) ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}
+                    className={cn('cut cursor-pointer px-2 py-1 pointer-coarse:min-h-8 font-display text-xs tracking-wider uppercase [--cut:5px]', picked.includes(i.key) ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}
                 >
                     {i.label}
                 </button>

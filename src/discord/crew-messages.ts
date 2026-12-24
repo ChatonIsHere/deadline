@@ -5,6 +5,7 @@ import { packEmbeds } from './embed-pack';
 import type { EmojiLookup } from './emoji.service';
 import { COLOURS, lineEmbed } from './colours';
 import { voice } from './voice';
+import { eb } from '../shared/money';
 
 /** A role's emoji (role_solo, role_netrunner...), or '' for roles without one. */
 export const roleIcon = (emoji: EmojiLookup, role: string) => emoji(`role_${role.toLowerCase().replace(/\W+/g, '_')}`);
@@ -81,7 +82,6 @@ export function rentFromFundMessage(crew: { slug: string; name: string }, hqName
     return { embeds: [embed], components: [open] };
 }
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 /** /crew: one field per rank with its runners, then allies. Big crews spill into more messages. */
 export function crewCard(crew: CrewView, emoji: EmojiLookup, boardUrl: string, logoUrl: string | null = null): { embeds: APIEmbed[] }[] {

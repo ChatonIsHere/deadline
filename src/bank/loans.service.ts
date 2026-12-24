@@ -12,7 +12,8 @@ import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { DEFAULT_TZ } from '../shared/downtime';
 import { reminderKey, reminderStage, standing, weeksPassed } from '../shared/loans';
 import type { DepositRefundInput, LoanAcceptInput, LoanCounterInput, LoanTerms, LoanPoolInput, LoanPoolView, LoanRepayInput, LoanRequestInput, LoanTowardsInput, LoanView, Me, NoticeTone, PlanAcceptInput, PlanCallOffInput, PlanOfferInput, RunnerLoansView } from '../shared/schemas';
-import { BankService, eb, toCard } from './bank.service';
+import { BankService, toCard } from './bank.service';
+import { eb } from '../shared/money';
 
 type Actor = Pick<Me, 'id' | 'isAdmin'> & { name?: string };
 

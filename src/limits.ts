@@ -1,9 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
 import { config } from './config';
+import { eb } from './shared/money';
 
 // Ceilings and counts from the environment (config.ts). Messages are the board's voice.
 
-const eb = (n: number) => `${n.toLocaleString('en-GB')} eb`;
 
 /** Money in a gig or reward can't go past MAX_PAY. Everyone, admins too: it catches typos. */
 export function checkEb(amount: number | null | undefined, what: string) {

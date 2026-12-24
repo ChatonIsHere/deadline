@@ -19,7 +19,6 @@ import {
 import { Context, type ContextOf, On, Once } from 'necord';
 import { CacheService } from '../cache/cache.service';
 import { config } from '../config';
-import { eb } from '../bank/bank.service';
 import { type Actor, canTalkOoc, cardsOf, type ChatRelay, type ChatRow, ChatsService, gifOf, type MessageRow, moneyOf, noticeOf, senderHandle, speakable, stickersOf, toChatFile } from '../chats/chats.service';
 import type { ChatMoneyView, ChatNoticeView } from '../shared/schemas';
 import { LibraryService } from '../library/library.service';
@@ -36,6 +35,7 @@ import { StorageService } from '../storage/storage.service';
 import { CardEmbeds } from './card-embeds.service';
 import { chatIntroMessage, INTRO_FOOTER } from './chat-messages';
 import { MembersService } from './members.service';
+import { eb } from '../shared/money';
 
 const WEBHOOK_NAME = 'Deadline';
 /** How long a held message waits for its player to pick a character. */

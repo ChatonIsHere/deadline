@@ -45,6 +45,7 @@ import {
     INCOME_TYPES,
     MAX_BANK_NOTE,
 } from '../shared/schemas';
+import { eb } from '../shared/money';
 
 type Tx = Prisma.TransactionClient;
 export type Actor = Pick<Me, 'id' | 'isAdmin'> & { name?: string };
@@ -79,7 +80,6 @@ export const toCard = (r: Runner): RunnerCard => ({
     status: r.status,
 });
 
-export const eb = (n: number) => `${n.toLocaleString('en-GB')}eb`;
 
 /** Who put money in a crew account or took it out, and what for. */
 export interface CrewEntryFor {

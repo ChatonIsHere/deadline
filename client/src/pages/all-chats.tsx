@@ -54,7 +54,7 @@ export function AllChatsPage() {
                         type="button"
                         aria-pressed={filter === f.value}
                         onClick={() => setFilter(f.value)}
-                        className={cn('cut cursor-pointer px-2 py-1 font-display text-xs tracking-wider uppercase [--cut:5px]', filter === f.value ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}
+                        className={cn('cut cursor-pointer px-2 py-1 pointer-coarse:min-h-8 font-display text-xs tracking-wider uppercase [--cut:5px]', filter === f.value ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}
                     >
                         {f.label}
                     </button>

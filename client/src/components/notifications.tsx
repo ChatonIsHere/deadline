@@ -110,7 +110,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 export function Toggle({ title, hint, on, onChange, locked }: { title: string; hint: string; on: boolean; onChange?: (on: boolean) => void; locked?: boolean }) {
     const id = useId();
     return (
-        <div className="flex min-h-6 items-center gap-3">
+        <div className="flex min-h-6 items-center gap-3 pointer-coarse:min-h-8">
             <span className="flex min-w-0 flex-1 items-center gap-2">
                 <label htmlFor={locked ? undefined : id} className={cn('min-w-0', !locked && 'cursor-pointer')}>
                     {title}
@@ -129,10 +129,13 @@ export function Toggle({ title, hint, on, onChange, locked }: { title: string; h
                     aria-checked={on}
                     aria-label={title}
                     onClick={() => onChange?.(!on)}
-                    // Focus drawn inside, so the cut corners don't clip it
-                    className={cn('cut relative h-6 w-11 shrink-0 cursor-pointer outline-none transition-colors [--cut:5px] focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]', on ? 'bg-primary' : 'bg-muted')}
+                    // Taller than it looks on a touch screen, for fingers
+                    className="group grid h-6 w-11 shrink-0 cursor-pointer place-items-center outline-none pointer-coarse:h-8"
                 >
-                    <span className={cn('cut absolute top-1 left-1 size-4 transition-transform duration-150 [--cut:3px]', on ? 'translate-x-5 bg-primary-foreground' : 'bg-muted-foreground')} />
+                    {/* Focus drawn inside, so the cut corners don't clip it */}
+                    <span className={cn('cut relative h-6 w-11 transition-colors [--cut:5px] group-focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]', on ? 'bg-primary' : 'bg-muted')}>
+                        <span className={cn('cut absolute top-1 left-1 size-4 transition-transform duration-150 [--cut:3px]', on ? 'translate-x-5 bg-primary-foreground' : 'bg-muted-foreground')} />
+                    </span>
                 </button>
             )}
         </div>
@@ -156,7 +159,7 @@ function FixerPicker({ picked, onChange }: { picked: string[]; onChange: (ids: s
                         onClick={() => onChange(on ? picked.filter((id) => id !== f.id) : [...picked, f.id])}
                         className={cn(
                             // The board's toggle chip (the emoji picker's tabs are the same)
-                            'cut cursor-pointer px-2 py-1 font-display text-xs tracking-wider uppercase outline-none [--cut:5px] focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]',
+                            'cut cursor-pointer px-2 py-1 pointer-coarse:min-h-8 font-display text-xs tracking-wider uppercase outline-none [--cut:5px] focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]',
                             on ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground',
                         )}
                     >
