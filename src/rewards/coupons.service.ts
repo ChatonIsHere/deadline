@@ -83,6 +83,30 @@ export class CouponsService {
         });
     }
 
+    /**
+     * Who a player can claim a coupon for, for its button in Discord: their active runners, or the
+     * crews they found that haven't had it. None when it goes to every runner they have. Refused if they can't claim it.
+     */
+    async options(user: Me, couponId: string, now = Date.now()): Promise<{ scope: CouponView['scope']; options: { id: string; name: string }[] }> {
+        const row = await this.prisma.newsCoupon.findUnique({ where: { id: couponId }, select: { articleId: true, article: { select: { publishedAt: true } } } });
+        const coupon = row && (await this.forArticle(user, row.articleId, !!row.article.publishedAt, now)).find((c) => c.id === couponId);
+        if (!coupon) throw new NotFoundException('No such coupon.');
+        if (coupon.state !== 'open') {
+            // Its post still offered it: it ended since
+            this.posts.refresh(row.articleId);
+            throw new BadRequestException(SHUT[coupon.state]);
+        }
+        const { scope } = coupon;
+        if (scope === 'crew') {
+            if (!coupon.crews.length) throw coupon.mine.length ? new BadRequestException('Already claimed.') : new ForbiddenException("Only a crew's founder can claim this.");
+            return { scope, options: coupon.crews };
+        }
+        if (coupon.mine.length) throw new BadRequestException('Already claimed.');
+        if (scope === 'runner') return { scope, options: [] };
+        const runners = await this.prisma.runner.findMany({ where: { ownerId: user.id, status: 'active' }, select: { id: true, handle: true }, orderBy: { createdAt: 'asc' } });
+        return { scope, options: runners.map((r) => ({ id: r.id, name: r.handle })) };
+    }
+
     /** Claiming a coupon. What it gave, said back. */
     async claim(user: Me, couponId: string, input: ClaimInput, now = Date.now()): Promise<{ got: string }> {
         let limitedIn = null as string | null;

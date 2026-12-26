@@ -249,7 +249,7 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                     <CardTitle>News</CardTitle>
                     {options && (
                         <div>
-                            <Label htmlFor="news-channel" help="stories are posted here as their tabloid, with any coupons after it. the bot needs View Channel, Send Messages, Embed Links and Attach Files there.">
+                            <Label htmlFor="news-channel" help="stories are posted here as their tabloid, with a button to claim each coupon. the bot needs View Channel, Send Messages, Embed Links and Attach Files there.">
                                 News channel
                             </Label>
                             <Select

@@ -10,7 +10,7 @@ import { newsRef } from '../shared/slug';
 import { SITE } from './colours';
 
 type Channel = TextChannel | NewsChannel;
-/** Where a story's messages are: its tabloid, and its coupons under it. */
+/** Where a story's message is. Stories posted before its coupons were in the same message have them in a second one. */
 export interface NewsPostRef {
     discordChannelId: string | null;
     discordMessageId: string | null;
@@ -28,6 +28,7 @@ const isGone = (err: unknown) => ([RESTJSONErrorCodes.UnknownMessage, RESTJSONEr
 const isBarred = (err: unknown) => ([RESTJSONErrorCodes.MissingAccess, RESTJSONErrorCodes.MissingPermissions] as number[]).includes(codeOf(err));
 
 export interface CouponOnDiscord {
+    id: string;
     title: string;
     text: string;
     scope: string;
@@ -41,32 +42,41 @@ export interface CouponOnDiscord {
     claims: number;
 }
 
-/** A story's coupons, one embed each, and a button to claim them on the site while any can be. */
-export function couponMessage(coupons: CouponOnDiscord[], url: string, now = Date.now()) {
+/**
+ * A story as its message: the headline linking to it, its tabloid (`image`, a file on the
+ * message), and a field and a Claim button for each coupon. The buttons are answered in
+ * coupon.interactions.ts; one that can't be claimed any more is greyed out.
+ */
+export function storyMessage(story: { headline: string; url: string; image: string }, coupons: CouponOnDiscord[], now = Date.now()) {
     const states = coupons.map((c) => couponState({ endsAt: c.endsAt?.getTime() ?? null, maxClaims: c.maxClaims, open: c.open }, c.claims, true, now));
-    const embeds = coupons.map((c, i): APIEmbed => {
-        const state = states[i];
-        const ends = c.endsAt && Math.floor(c.endsAt.getTime() / 1000);
-        return {
-            color: state === 'open' ? SITE.red : SITE.grey,
-            author: { name: '// COUPON' },
-            title: c.title,
-            description: [`**${givesText(c)}**`, c.text].filter(Boolean).join('\n'),
-            fields: [
-                { name: 'Who', value: SCOPE_TEXT[c.scope as CouponScope].replace(/^./, (l) => l.toUpperCase()), inline: true },
-                ...(ends ? [{ name: 'Ends', value: `<t:${ends}:f> (<t:${ends}:R>)`, inline: true }] : []),
-                ...(state !== 'open' ? [{ name: 'Status', value: SHUT[state], inline: true }] : c.maxClaims !== null ? [{ name: 'Left', value: `${(c.maxClaims - c.claims).toLocaleString('en-GB')} of ${c.maxClaims.toLocaleString('en-GB')}`, inline: true }] : []),
-            ],
-        };
-    });
-    const claim = { type: ComponentType.ActionRow as const, components: [{ type: ComponentType.Button as const, style: ButtonStyle.Link as const, label: 'Claim', url }] };
-    return { embeds, components: states.includes('open') ? [claim] : [], allowedMentions: { parse: [] } };
+    const embed: APIEmbed = {
+        color: SITE.red,
+        title: story.headline,
+        url: story.url,
+        image: { url: `attachment://${story.image}` },
+        fields: coupons.map((c, i) => {
+            const state = states[i];
+            const ends = c.endsAt && Math.floor(c.endsAt.getTime() / 1000);
+            const left = c.maxClaims !== null && `${(c.maxClaims - c.claims).toLocaleString('en-GB')} of ${c.maxClaims.toLocaleString('en-GB')} left`;
+            const terms = [SCOPE_TEXT[c.scope as CouponScope].replace(/^./, (l) => l.toUpperCase()), ...(state === 'open' ? [ends && `ends <t:${ends}:R>`, left] : [`**${SHUT[state]}**`])];
+            return { name: `Coupon: ${c.title}`, value: [`**${givesText(c)}**`, c.text, terms.filter(Boolean).join(' · ')].filter(Boolean).join('\n') };
+        }),
+    };
+    const buttons = coupons.map((c, i) => ({
+        type: ComponentType.Button as const,
+        style: ButtonStyle.Success as const,
+        // Which one, when there are several
+        label: coupons.length > 1 ? `Claim ${c.title}` : 'Claim',
+        custom_id: `coupon/claim/${c.id}`,
+        disabled: states[i] !== 'open',
+    }));
+    return { embeds: [embed], components: buttons.length ? [{ type: ComponentType.ActionRow as const, components: buttons }] : [], allowedMentions: { parse: [] } };
 }
 
 /**
  * Night City Today in Discord: a story as one message with its tabloid (drawn in the admin's
- * browser), then its coupons, in the news channel picked in Settings. Posted once: posting again
- * edits what's there. The coupons keep up by themselves; the picture changes when it's sent again.
+ * browser) and its coupons, in the news channel picked in Settings. Posted once: posting again
+ * edits what's there. The coupons keep up by themselves; the picture and headline change when it's sent again.
  */
 @Injectable()
 export class NewsPostService {
@@ -90,26 +100,26 @@ export class NewsPostService {
         const ext = format && FORMATS[format];
         if (!ext) throw new BadRequestException("That isn't a picture.");
         await this.queued(articleId, async () => {
-            const row = await this.prisma.newsArticle.findUnique({ where: { id: articleId } });
+            const row = await this.story(articleId);
             if (!row) throw new NotFoundException('No such article.');
             if (!row.publishedAt) throw new BadRequestException('Publish it first.');
-            const files = [{ attachment: picture, name: `night-city-today-${newsRef(row)}.${ext}`, description: row.headline }];
+            const image = `night-city-today-${newsRef(row)}.${ext}`;
+            const message = { ...this.message(row, row.headline, image), files: [{ attachment: picture, name: image, description: row.headline }] };
             try {
                 if (row.discordChannelId && row.discordMessageId) {
                     const channel = await this.channel(row.discordChannelId);
-                    const edited = channel && (await channel.messages.edit(row.discordMessageId, { files, attachments: [] }).catch(ifGone));
-                    if (edited) return await this.putCoupons(articleId, true);
-                    // Deleted in Discord: a new one, with its coupons after it again
-                    if (channel && row.discordCouponsId) await this.drop(channel, row.discordCouponsId);
+                    const edited = channel && (await channel.messages.edit(row.discordMessageId, { ...message, attachments: [] }).catch(ifGone));
+                    if (channel) await this.dropOld(channel, articleId, row.discordCouponsId);
+                    if (edited) return;
+                    // Deleted in Discord: a new one
                     await this.save(articleId, NO_POST);
                 }
                 const to = this.settings.get().newsChannelId;
                 if (!to) throw new BadRequestException('Pick a news channel in Settings first.');
                 const channel = await this.channel(to);
                 if (!channel) throw new BadRequestException("The news channel isn't there any more. Pick another in Settings.");
-                const message = await channel.send({ files, allowedMentions: { parse: [] } });
-                await this.save(articleId, { discordChannelId: to, discordMessageId: message.id, discordCouponsId: null });
-                await this.putCoupons(articleId, true);
+                const sent = await channel.send(message);
+                await this.save(articleId, { discordChannelId: to, discordMessageId: sent.id, discordCouponsId: null });
             } catch (err) {
                 if (isBarred(err)) throw new BadRequestException("The bot can't post in the news channel. Give it View Channel, Send Messages, Embed Links and Attach Files there.");
                 if (err instanceof DiscordAPIError) {
@@ -127,7 +137,7 @@ export class NewsPostService {
         this.waiting.add(articleId);
         this.queued(articleId, () => {
             this.waiting.delete(articleId);
-            return this.putCoupons(articleId, false);
+            return this.putCoupons(articleId);
         }).catch((err) => this.logger.warn(`Couldn't update the coupons of story ${articleId}: ${err}`));
     }
 
@@ -153,27 +163,38 @@ export class NewsPostService {
         for (const id of [discordCouponsId, discordMessageId]) if (id) await this.drop(channel, id);
     }
 
-    /** Its coupons' message as they are now. `add`: posts one when there isn't one yet. */
-    private async putCoupons(articleId: string, add: boolean) {
-        const row = await this.prisma.newsArticle.findUnique({ where: { id: articleId }, include: { coupons: { orderBy: { position: 'asc' }, include: { _count: { select: { claims: true } } } } } });
-        if (!row?.publishedAt || !row.discordChannelId || !row.discordMessageId || (!row.discordCouponsId && (!add || !row.coupons.length))) return;
+    /** Its coupons as they are now, on the message there is. The headline and picture stay as they were posted. */
+    private async putCoupons(articleId: string) {
+        const row = await this.story(articleId);
+        if (!row?.publishedAt || !row.discordChannelId || !row.discordMessageId) return;
         const channel = await this.channel(row.discordChannelId);
-        if (!channel) return;
-        if (!row.coupons.length) {
-            await this.drop(channel, row.discordCouponsId!);
-            return this.save(articleId, { discordCouponsId: null });
-        }
-        const message = couponMessage(
+        const posted = channel && (await channel.messages.fetch({ message: row.discordMessageId, force: true }).catch(ifGone));
+        if (!posted) return;
+        // An embed's picture is only in its link: https://cdn.discordapp.com/.../night-city-today-x.png?...
+        const link = posted.embeds[0]?.image?.url;
+        const image = link ? decodeURIComponent(new URL(link).pathname.split('/').pop()!) : posted.attachments.first()?.name;
+        if (!image) return;
+        // Without `attachments`, the message keeps the file it has
+        await channel.messages.edit(posted.id, this.message(row, posted.embeds[0]?.title ?? row.headline, image)).catch(ifGone);
+        await this.dropOld(channel, articleId, row.discordCouponsId);
+    }
+
+    private story(id: string) {
+        return this.prisma.newsArticle.findUnique({ where: { id }, include: { coupons: { orderBy: { position: 'asc' }, include: { _count: { select: { claims: true } } } } } });
+    }
+
+    private message(row: NonNullable<Awaited<ReturnType<NewsPostService['story']>>>, headline: string, image: string) {
+        return storyMessage(
+            { headline, url: `${config.PUBLIC_URL}/news/${newsRef(row)}`, image },
             row.coupons.map(({ _count, ...c }) => ({ ...c, claims: _count.claims })),
-            `${config.PUBLIC_URL}/news/${newsRef(row)}`,
         );
-        if (row.discordCouponsId) {
-            if (await channel.messages.edit(row.discordCouponsId, message).catch(ifGone)) return;
-            await this.save(articleId, { discordCouponsId: null });
-            if (!add) return;
-        }
-        const sent = await channel.send(message);
-        await this.save(articleId, { discordCouponsId: sent.id });
+    }
+
+    /** The second message coupons used to be in */
+    private async dropOld(channel: Channel, articleId: string, couponsId: string | null) {
+        if (!couponsId) return;
+        await this.drop(channel, couponsId);
+        await this.save(articleId, { discordCouponsId: null });
     }
 
     /** Where it is, without counting as an edit of the story. It can have been deleted meanwhile. */

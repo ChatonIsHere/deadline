@@ -78,6 +78,7 @@ import { ChatRelayService } from './discord/chat-relay.service';
 import { InCharacterInteractions, InCharacterService } from './discord/in-character.service';
 import { Commands } from './discord/commands';
 import { botIntents } from './discord/intents';
+import { CouponInteractions } from './discord/coupon.interactions';
 import { CrewInteractions } from './discord/crew.interactions';
 import { GigInteractions } from './discord/gig.interactions';
 import { GigPostService } from './discord/gig-post.service';
@@ -148,6 +149,7 @@ import { RewardsService } from './rewards/rewards.service';
         NotifyService,
         GigInteractions,
         CrewInteractions,
+        CouponInteractions,
         Commands,
         BotProfileService,
         GigsService,
