@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { NewsPostService } from '../discord/news-post.service';
 import { checkEb, checkIp } from '../limits';
 import { stringList } from '../prisma/json';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
@@ -25,6 +26,7 @@ export class CouponsService {
     constructor(
         private readonly prisma: PrismaService,
         private readonly rewards: RewardsService,
+        private readonly posts: NewsPostService,
     ) {}
 
     /** Problems with coupons before an article saves. */
@@ -83,6 +85,7 @@ export class CouponsService {
 
     /** Claiming a coupon. What it gave, said back. */
     async claim(user: Me, couponId: string, input: ClaimInput, now = Date.now()): Promise<{ got: string }> {
+        let limitedIn = null as string | null;
         let touched: { runners: RunnerGot[]; crewIds: string[] } = { runners: [], crewIds: [] };
         const got = await this.prisma
             .$transaction(async (tx) => {
@@ -92,6 +95,8 @@ export class CouponsService {
                 if (!coupon) throw new NotFoundException('No such coupon.');
                 const state = couponState({ endsAt: coupon.endsAt?.getTime() ?? null, maxClaims: coupon.maxClaims, open: coupon.open }, coupon._count.claims, !!coupon.article.publishedAt, now);
                 if (state !== 'open') throw new BadRequestException(SHUT[state]);
+                // How many are left shows on Discord
+                if (coupon.maxClaims !== null) limitedIn = coupon.articleId;
                 const note = `Coupon: ${coupon.title}`;
 
                 if (coupon.scope === 'crew') {
@@ -124,6 +129,7 @@ export class CouponsService {
                 if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') throw new BadRequestException('Already claimed.');
                 throw err;
             });
+        if (limitedIn) this.posts.refresh(limitedIn);
         await this.rewards.refreshBanks(touched.runners, touched.crewIds);
         return { got };
     }
@@ -138,8 +144,10 @@ export class CouponsService {
     /** Admins stopping claims by hand, or opening them again, without editing the article. */
     async setOpen(user: Me, couponId: string, open: boolean) {
         if (!user.isAdmin) throw new ForbiddenException();
-        const { count } = await this.prisma.newsCoupon.updateMany({ where: { id: couponId }, data: { open } });
-        if (!count) throw new NotFoundException('No such coupon.');
+        const coupon = await this.prisma.newsCoupon.findUnique({ where: { id: couponId }, select: { articleId: true } });
+        if (!coupon) throw new NotFoundException('No such coupon.');
+        await this.prisma.newsCoupon.updateMany({ where: { id: couponId }, data: { open } });
+        this.posts.refresh(coupon.articleId);
     }
 
     /** The crews a player has an active runner in, and whether one of them founds it. */

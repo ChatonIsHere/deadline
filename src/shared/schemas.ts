@@ -656,6 +656,8 @@ export const settingsInput = z.object({
     dmChannelId: snowflake,
     /** Category whose channels and threads are in character: what players type there is reposted as their character */
     icCategoryId: snowflake,
+    /** Text or announcement channel published news stories are posted to */
+    newsChannelId: snowflake,
     /** Hours a breaking news story stays in the ticker after it's published. 0 is until it's unticked. */
     breakingHours: z.number().int().min(0).max(720),
 });
@@ -1093,6 +1095,8 @@ export interface GuildOptions {
     roles: Option[];
     /** Text channels, for the chats' threads */
     textChannels: Option[];
+    /** Text and announcement channels, for the news */
+    newsChannels: Option[];
     /** Categories, for the in-character one */
     categories: Option[];
 }
@@ -2515,4 +2519,6 @@ export interface NewsArticleView extends NewsSummary {
     slogan: string;
     boxes: NewsBoxInput[];
     coupons: CouponView[];
+    /** Admins: whether it's posted in Discord */
+    onDiscord?: boolean;
 }

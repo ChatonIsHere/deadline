@@ -82,6 +82,7 @@ import { CrewInteractions } from './discord/crew.interactions';
 import { GigInteractions } from './discord/gig.interactions';
 import { GigPostService } from './discord/gig-post.service';
 import { MembersService } from './discord/members.service';
+import { NewsPostService } from './discord/news-post.service';
 import { NotifyService } from './discord/notify.service';
 import { SettingsController } from './settings/settings.controller';
 import { DiscountsService } from './settings/discounts.service';
@@ -196,6 +197,7 @@ import { RewardsService } from './rewards/rewards.service';
         InCharacterService,
         InCharacterInteractions,
         NewsService,
+        NewsPostService,
         RewardsService,
         CouponsService,
     ],

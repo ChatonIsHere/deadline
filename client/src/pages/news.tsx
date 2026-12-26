@@ -1,13 +1,13 @@
 import type { CouponState, CouponView } from '@shared/rewards';
 import type { NewsArticleView, NewsSummary } from '@shared/schemas';
-import { ChevronRight, Download, Home, Pencil, Plus, Radio, Rss, Search, Tv } from 'lucide-react';
+import { ChevronRight, Download, Home, Pencil, Plus, Radio, Rss, Search, Send, Tv } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { Loading } from '@/components/common';
-import { CouponFace, couponMeta, exportTabloid, kicker, newsDate, SECTION_LABELS, SITE_SECTIONS, SiteArticle, timeAgo, Wordmark } from '@/components/news';
+import { CouponFace, couponMeta, exportTabloid, kicker, newsDate, postTabloid, SECTION_LABELS, SITE_SECTIONS, SiteArticle, timeAgo, Wordmark } from '@/components/news';
 import { Button } from '@/components/ui/button';
-import { api, artPreviewUrl, artThumbUrl, plainImageUrl, useAction, useMe, useMyRunners, useNews, useNewsArticle, useUser } from '@/lib/api';
+import { api, artPreviewUrl, artThumbUrl, plainImageUrl, useAction, useMe, useMyRunners, useNews, useNewsArticle, useSettings, useUser } from '@/lib/api';
 import { useNewMarkers } from '@/lib/seen';
 import { formatSession, useTimeZone } from '@/lib/time';
 import { cn } from '@/lib/utils';
@@ -50,6 +50,18 @@ export function ExportButton({ article, outline = true }: { article: Parameters<
     return (
         <SiteButton outline={outline} onClick={() => void run()} disabled={busy}>
             <Download className="size-4" /> {busy ? 'Printing...' : 'Export tabloid'}
+        </SiteButton>
+    );
+}
+
+/** Admins: posts the story to the news channel, or updates the picture there. Not without a channel to post to. */
+function DiscordButton({ article }: { article: NewsArticleView }) {
+    const { data } = useSettings();
+    const post = useAction(() => postTabloid(article), article.onDiscord ? 'story updated on discord.' : 'story posted to discord.');
+    if (!article.onDiscord && !data?.settings.newsChannelId) return null;
+    return (
+        <SiteButton outline onClick={() => post.mutate()} disabled={post.isPending}>
+            <Send className="size-4" /> {post.isPending ? 'Posting...' : article.onDiscord ? 'Update on Discord' : 'Post to Discord'}
         </SiteButton>
     );
 }
@@ -389,6 +401,7 @@ function ArticleTools({ article, admin }: { article: NewsArticleView; admin: boo
             {!article.published && <span className="mr-auto font-mono text-xs text-primary">DRAFT: only admins can see this.</span>}
             <span className={cn('flex flex-wrap gap-2', article.published && 'ml-auto')}>
                 <ExportButton article={article} />
+                {admin && article.published && <DiscordButton article={article} />}
                 {admin && (
                     <SiteButton to={`/news/${article.ref}/edit`}>
                         <Pencil className="size-4" /> Edit

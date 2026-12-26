@@ -1,6 +1,9 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
+import { NewsPostService } from '../discord/news-post.service';
+import { MAX_TABLOID } from '../shared/images';
 import { type Me, newsInput, type NewsInput } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { NewsService } from './news.service';
@@ -8,7 +11,10 @@ import { NewsService } from './news.service';
 @Controller('api/news')
 @UseGuards(AuthGuard)
 export class NewsController {
-    constructor(private readonly news: NewsService) {}
+    constructor(
+        private readonly news: NewsService,
+        private readonly posts: NewsPostService,
+    ) {}
 
     @Get()
     list(@CurrentUser() user: Me) {
@@ -29,6 +35,16 @@ export class NewsController {
     @Patch(':id')
     update(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(newsInput)) body: NewsInput) {
         return this.news.update(user, id, body);
+    }
+
+    /** Posts a published story to the news channel, or updates it there. Multipart, with the tabloid as `file`. */
+    @Post(':id/discord')
+    @HttpCode(200)
+    @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_TABLOID } }))
+    async discord(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @UploadedFile() file: Express.Multer.File | undefined) {
+        if (!file) throw new BadRequestException('No picture.');
+        await this.posts.post(user, id, file.buffer);
+        return this.news.get(user, id);
     }
 
     @Delete(':id')

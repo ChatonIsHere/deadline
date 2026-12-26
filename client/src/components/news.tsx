@@ -1,5 +1,6 @@
 import { type CouponInput, givesText, SCOPE_TEXT } from '@shared/rewards';
-import { DEFAULT_SLOGAN, NEWS_SECTIONS, type NewsBoxInput, type NewsInput, type NewsSection } from '@shared/schemas';
+import { MAX_TABLOID } from '@shared/images';
+import { DEFAULT_SLOGAN, NEWS_SECTIONS, type NewsArticleView, type NewsBoxInput, type NewsInput, type NewsSection } from '@shared/schemas';
 import { NIGHT_CITY_TZ, wallTime, YEARS_AHEAD } from '@shared/time';
 import DOMPurify from 'dompurify';
 import { AlertTriangle, Scissors } from 'lucide-react';
@@ -7,7 +8,7 @@ import { marked } from 'marked';
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { plainImageUrl } from '@/lib/api';
+import { api, plainImageUrl } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 // Night City Today, the campaign's news site. The site is dark, like a news site at night; the
@@ -426,10 +427,10 @@ const loaded = (img: HTMLImageElement) =>
           });
 
 /**
- * Draws the tabloid to a PNG (twice its size, for sharp text) and downloads it. It's put
- * together off screen, waits for its fonts and pictures, then is drawn as the browser shows it.
+ * Draws the tabloid to a PNG, twice its size for sharp text. It's put together off screen, waits
+ * for its fonts and pictures, then is drawn as the browser shows it. Over `max` bytes, a JPEG.
  */
-export async function exportTabloid(article: PaperArticle) {
+async function drawTabloid(article: PaperArticle, max = Infinity): Promise<Blob> {
     await Promise.all(PAPER_FONTS.map((f) => document.fonts.load(f)));
     const host = document.createElement('div');
     host.style.cssText = `position:fixed;left:-${TABLOID_WIDTH * 3}px;top:0;width:${TABLOID_WIDTH}px;pointer-events:none;`;
@@ -442,14 +443,26 @@ export async function exportTabloid(article: PaperArticle) {
         const page = host.firstElementChild as HTMLElement;
         // Only fetched when someone exports
         const { domToBlob } = await import('modern-screenshot');
-        const blob = await domToBlob(page, { scale: 2, type: 'image/png', backgroundColor: NEWSPRINT });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = `night-city-today-${article.ref ?? 'draft'}.png`;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+        const png = await domToBlob(page, { scale: 2, type: 'image/png', backgroundColor: NEWSPRINT });
+        return png.size > max ? await domToBlob(page, { scale: 2, type: 'image/jpeg', quality: 0.92, backgroundColor: NEWSPRINT }) : png;
     } finally {
         root.unmount();
         host.remove();
     }
+}
+
+/** Downloads the tabloid as a PNG. */
+export async function exportTabloid(article: PaperArticle) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await drawTabloid(article));
+    link.download = `night-city-today-${article.ref ?? 'draft'}.png`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+}
+
+/** Posts a published story to the news channel in Discord as its tabloid, or updates it there. */
+export async function postTabloid(article: NewsArticleView): Promise<NewsArticleView> {
+    const body = new FormData();
+    body.append('file', await drawTabloid(article, MAX_TABLOID), 'tabloid');
+    return api<NewsArticleView>(`/api/news/${article.id}/discord`, 'POST', body);
 }

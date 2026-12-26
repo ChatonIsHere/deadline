@@ -107,6 +107,8 @@ model Settings {
   dmChannelId      String? @map("dm_channel_id")
   /// Category whose channels (and their threads) are in character: what players type is reposted as their character
   icCategoryId     String? @map("ic_category_id")
+  /// Text or announcement channel published news stories are posted to
+  newsChannelId    String? @map("news_channel_id")
   /// How long a breaking news story stays in the ticker after it's published. 0 is until it's unticked.
   breakingHours    Int     @default(24) @map("breaking_hours")
   /// The GIPHY API key for the chat's GIF keyboard. Never sent to the browser.
@@ -1941,6 +1943,10 @@ model NewsArticle {
   createdBy    String    @map("created_by")
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Its messages in Discord (discord/news-post.service.ts): the channel, the tabloid and its coupons
+  discordChannelId String? @map("discord_channel_id")
+  discordMessageId String? @map("discord_message_id")
+  discordCouponsId String? @map("discord_coupons_id")
 
   image   Image?       @relation(fields: [imageId], references: [id], onDelete: SetNull)
   boxes   NewsBox[]

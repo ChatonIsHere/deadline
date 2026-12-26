@@ -27,6 +27,9 @@ export const cardFile = (gigId: string, hash: string) => `images/cards/${gigId}/
 /** How many pictures a runner's gallery can hold. */
 export const MAX_ART = 12;
 
+/** The biggest tabloid that goes to Discord, which takes 10 MB in any server. */
+export const MAX_TABLOID = 9.5 * 1024 * 1024;
+
 /** The biggest picture that can be uploaded. */
 export const MAX_UPLOAD = 15 * 1024 * 1024;
 

@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { NewsArticle, NewsBox } from '@prisma/client';
+import { NewsPostService } from '../discord/news-post.service';
 import { LibraryService } from '../library/library.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CouponsService } from '../rewards/coupons.service';
@@ -42,6 +43,7 @@ export class NewsService {
         private readonly storage: StorageService,
         private readonly settings: SettingsService,
         private readonly coupons: CouponsService,
+        private readonly posts: NewsPostService,
     ) {}
 
     /** Whether a story is in the breaking news ticker: breaking, published, and within the time limit. */
@@ -78,7 +80,7 @@ export class NewsService {
         const row = await this.prisma.newsArticle.findUnique({ where: { id: await this.resolve(ref) }, include: { boxes: { orderBy: { position: 'asc' } } } });
         // Drafts don't exist for players
         if (!row || (!row.publishedAt && !user.isAdmin)) throw new NotFoundException('No such article.');
-        return { ...view(row, this.inTicker(row)), coupons: await this.coupons.forArticle(user, row.id, !!row.publishedAt) };
+        return { ...view(row, this.inTicker(row)), coupons: await this.coupons.forArticle(user, row.id, !!row.publishedAt), ...(user.isAdmin && { onDiscord: !!row.discordMessageId }) };
     }
 
     async create(user: Me, input: NewsInput): Promise<NewsArticleView> {
@@ -110,6 +112,11 @@ export class NewsService {
             await this.coupons.sync(tx, id, input.coupons);
         });
         await this.library.refreshUsage([...imagesOf(input), before.imageId, ...before.boxes.map((b) => b.imageId)]);
+        if (before.discordMessageId) {
+            // The coupons follow by themselves; the tabloid waits for someone to send it again
+            if (publishedAt) this.posts.refresh(id);
+            else void this.posts.takeDown(id);
+        }
         return this.get(user, id);
     }
 
@@ -119,6 +126,7 @@ export class NewsService {
         if (!before) throw new NotFoundException('No such article.');
         await this.prisma.newsArticle.delete({ where: { id } });
         await this.library.refreshUsage([before.imageId, ...before.boxes.map((b) => b.imageId)]);
+        if (before.discordMessageId) void this.posts.deleted(id, before);
     }
 
     /**

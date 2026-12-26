@@ -138,7 +138,7 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
                             disabled={!isOwner}
                             placeholder="Pick a server"
                             options={toOptions(view.guilds)}
-                            onChange={(guildId) => set({ guildId: guildId || null, forumId: null, dmChannelId: null, icCategoryId: null, adminRoleId: null, fixerRoleId: null, edgerunnerRoleId: null })}
+                            onChange={(guildId) => set({ guildId: guildId || null, forumId: null, dmChannelId: null, icCategoryId: null, newsChannelId: null, adminRoleId: null, fixerRoleId: null, edgerunnerRoleId: null })}
                         />
                     ) : (
                         <Say>the bot isn't in any server yet.</Say>
@@ -247,6 +247,20 @@ function ConfigForm({ view, isOwner }: { view: SettingsView; isOwner: boolean })
 
                 <Card className="space-y-4">
                     <CardTitle>News</CardTitle>
+                    {options && (
+                        <div>
+                            <Label htmlFor="news-channel" help="stories are posted here as their tabloid, with any coupons after it. the bot needs View Channel, Send Messages, Embed Links and Attach Files there.">
+                                News channel
+                            </Label>
+                            <Select
+                                id="news-channel"
+                                value={form.newsChannelId ?? ''}
+                                placeholder="None: stories stay on the web"
+                                options={[{ value: '', label: 'None: stories stay on the web' }, ...toOptions(options.newsChannels ?? [])]}
+                                onChange={(newsChannelId) => set({ newsChannelId: newsChannelId || null })}
+                            />
+                        </div>
+                    )}
                     <div>
                         <Label htmlFor="breaking-hours" help="counted from when the story was published. it stays marked breaking on the tabloid. 0 keeps it there until it's unticked.">
                             Breaking news stays in the ticker (hours)

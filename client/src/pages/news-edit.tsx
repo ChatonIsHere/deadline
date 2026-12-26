@@ -7,13 +7,13 @@ import { toast } from 'sonner';
 import { ConfirmButton, FieldError, Help, Loading, Say } from '@/components/common';
 import { MarkdownEditor } from '@/components/markdown';
 import { PageHeader } from '@/components/page-nav';
-import { CouponFace, couponMeta, exportTabloid, SECTION_LABELS, SiteArticle, Tabloid, TABLOID_WIDTH, type PaperArticle } from '@/components/news';
+import { CouponFace, couponMeta, exportTabloid, postTabloid, SECTION_LABELS, SiteArticle, Tabloid, TABLOID_WIDTH, type PaperArticle } from '@/components/news';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { UploadButton } from '@/components/upload-button';
-import { api, artPreviewUrl, useAction, useNewsArticle, useUser } from '@/lib/api';
+import { api, artPreviewUrl, useAction, useNewsArticle, useSettings, useUser } from '@/lib/api';
 import { formatSession, fromInput, toInput, useTimeZone } from '@/lib/time';
 import { useDraft, useUnsavedForm } from '@/lib/unsaved';
 import { cn, firstIssue } from '@/lib/utils';
@@ -124,10 +124,24 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
         });
     useUnsavedForm(form, start);
 
+    // Publishing posts it to the news channel too, unless that's unticked or there isn't one
+    const channel = !!useSettings().data?.settings.newsChannelId;
+    const [toDiscord, setToDiscord] = useState(true);
     const save = useAction(
-        (input: NewsInput) => (article ? api<NewsArticleView>(`/api/news/${article.id}`, 'PATCH', input) : api<NewsArticleView>('/api/news', 'POST', input)),
-        (saved) => (saved.published ? (article?.published ? 'story updated.' : 'story is live.') : 'draft saved.'),
-        (saved) => navigate(`/news/${saved.ref}`),
+        async (input: NewsInput) => {
+            const saved = article ? await api<NewsArticleView>(`/api/news/${article.id}`, 'PATCH', input) : await api<NewsArticleView>('/api/news', 'POST', input);
+            if (!channel || !toDiscord || !saved.published || article?.published) return { saved, posted: false, problem: null };
+            // It's out whatever happens here
+            return postTabloid(saved).then(
+                () => ({ saved, posted: true, problem: null }),
+                (err: Error) => ({ saved, posted: false, problem: err.message }),
+            );
+        },
+        ({ saved, posted }) => (saved.published ? (article?.published ? 'story updated.' : posted ? 'story is live, and on discord.' : 'story is live.') : 'draft saved.'),
+        ({ saved, problem }) => {
+            if (problem) toast.error(`It isn't on Discord: ${problem}`);
+            navigate(`/news/${saved.ref}`);
+        },
     );
     const remove = useAction(
         () => api(`/api/news/${article!.id}`, 'DELETE'),
@@ -293,6 +307,14 @@ function NewsForm({ article }: { article?: NewsArticleView }) {
                     <Input id="slogan" value={form.slogan} onChange={(e) => set({ slogan: e.target.value })} maxLength={80} placeholder={DEFAULT_SLOGAN} />
                 </Card>
 
+                {channel && !article?.published && (
+                    <div className="flex justify-end">
+                        <label className="flex cursor-pointer items-center gap-2 pointer-coarse:min-h-8">
+                            <input type="checkbox" checked={toDiscord} onChange={(e) => setToDiscord(e.target.checked)} />
+                            <span>Post to Discord when published</span>
+                        </label>
+                    </div>
+                )}
                 <div className="flex flex-wrap items-center justify-end gap-2">
                     {article && (
                         <div className="mr-auto">

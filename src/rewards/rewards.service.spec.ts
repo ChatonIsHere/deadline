@@ -5,6 +5,7 @@ import type { Client } from 'discord.js';
 import { BankService } from '../bank/bank.service';
 import type { ChatsService } from '../chats/chats.service';
 import type { EmojiService } from '../discord/emoji.service';
+import { NewsPostService } from '../discord/news-post.service';
 import type { NotifyService } from '../discord/notify.service';
 import { LibraryService } from '../library/library.service';
 import type { LiveService } from '../live/live.service';
@@ -69,9 +70,10 @@ describe('RewardsService', () => {
         const downtime = new DowntimeService(prisma, notify, { get: () => '' } as unknown as EmojiService, { isReady: () => true } as unknown as Client, bank);
         const chats = { system: async (to: string, _body: string, _cards: unknown, notice: { fields: never[]; lines: string[] }) => void told.push({ to, fields: notice.fields, lines: notice.lines }) } as unknown as ChatsService;
         rewards = new RewardsService(prisma, downtime, bank, chats);
-        coupons = new CouponsService(prisma, rewards);
         const settings = { get: () => ({ breakingHours: 0 }) } as unknown as SettingsService;
-        news = new NewsService(prisma, new LibraryService(prisma, {} as StorageService), {} as StorageService, settings, coupons);
+        const posts = new NewsPostService(prisma, {} as Client, settings);
+        coupons = new CouponsService(prisma, rewards, posts);
+        news = new NewsService(prisma, new LibraryService(prisma, {} as StorageService), {} as StorageService, settings, coupons, posts);
     });
     after(() => prisma.$disconnect());
 

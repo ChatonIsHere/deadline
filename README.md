@@ -284,6 +284,7 @@ Optional, per runner: a runner opts in by opening its first bank account, from t
 - Stories are drafts (admins only) until published. Publishing keeps the first date it went out; unpublishing makes it a draft again. Breaking stories scroll in the red ticker for 24 hours after they're published (**Settings**, 0 for until they're unticked), and stay marked breaking on the tabloid.
 - Dates show as in-game dates on Night City's clock. Most of the site's nav, the search and the footer links are set dressing.
 - **Export tabloid** (on a story, or in the editor) saves a printed front page as a PNG, 1024px wide at 2x. It's drawn in the browser, so pictures for it come from this server (`/api/news/pictures/<id>`, public like the pictures themselves) rather than the bucket.
+- **On Discord**: with a news channel picked in **Settings**, publishing a story posts it there (untick **Post to Discord when published** to keep it on the site): one message with its tabloid as the picture, then one with an embed for each coupon and a button to claim them on the site. **Post to Discord** on a story does it for one that's out already. Saving a story again leaves the picture as it is until **Update on Discord**; the coupons, and how many are left, keep up by themselves. Unpublishing or deleting a story takes its messages down. The bot needs View Channel, Send Messages, Embed Links and Attach Files in the channel.
 - Fonts: Anton, Oswald and Roboto Condensed (SIL Open Font License), from Fontsource.
 
 ## Timezones and availability
