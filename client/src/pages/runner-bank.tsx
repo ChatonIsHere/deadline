@@ -6,7 +6,7 @@ import { Plus, SlidersHorizontal, X } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { Link, Navigate, useParams } from 'react-router';
 import { ConfirmButton, ConfirmDialog, Eb, Help, Loading, Money, Say } from '@/components/common';
-import { Goal, ShareStanding } from '@/components/goal';
+import { Bar, Goal, ShareStanding } from '@/components/goal';
 import { LendSettings, LoansCard, OfferPlanDialog, RequestLoanDialog } from '@/components/loans';
 import { RunnerMoneyChart } from '@/components/money-chart';
 import { WillButton } from '@/components/will';
@@ -139,10 +139,29 @@ function BankPage() {
                                         <span className="shrink-0 text-2xs tracking-wider text-success uppercase">rent</span>
                                     </span>
                                     <Money roll amount={r.balance} className="text-xl" />
-                                    <span className="block text-xs text-muted-foreground">
-                                        yours: <Eb amount={r.mine} />
-                                    </span>
                                 </button>
+                                {/* Everyone who pays toward it, how far each has got */}
+                                <ul className="space-y-2">
+                                    {bank.rent!.people
+                                        .filter((p) => p.due > 0 || p.balance > 0)
+                                        .sort((a, b) => Number(b.runner.id === runner.id) - Number(a.runner.id === runner.id))
+                                        .map((p) => (
+                                            <li key={p.runner.id} className="text-xs">
+                                                <span className="flex flex-wrap justify-between gap-x-2">
+                                                    <span className="min-w-0 truncate">{p.runner.id === runner.id ? 'you' : p.runner.handle}</span>
+                                                    <span className="text-muted-foreground">
+                                                        <Eb amount={p.balance} />
+                                                        {p.due > 0 && (
+                                                            <>
+                                                                {' '}of <Eb amount={p.due} />
+                                                            </>
+                                                        )}
+                                                    </span>
+                                                </span>
+                                                {p.due > 0 && <Bar part={p.balance / p.due} tone={p.balance >= p.due ? 'success' : 'destructive'} label={`${p.runner.handle}: ${eb(p.balance)} paid in of ${eb(p.due)}`} className="mt-1" />}
+                                            </li>
+                                        ))}
+                                </ul>
                                 <Button asChild variant="outline" size="sm" className="w-full">
                                     <Link to={`/runners/${runner.slug}/bedroom#rent`} aria-label={`Details of ${r.name}`}>
                                         Details

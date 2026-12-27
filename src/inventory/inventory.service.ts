@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import type { InventoryContainer as ContainerRow, InventoryItem as ItemRow } from '@prisma/client';
+import type { InventoryContainer as ContainerRow, InventoryItem as ItemRow, Runner } from '@prisma/client';
 import { config } from '../config';
 import { CrewsService } from '../crews/crews.service';
 import { checkCount } from '../limits';
@@ -23,12 +23,15 @@ import {
     type LogAction,
     type LogQuery,
     MAIN_ROOM,
+    placeKey,
     ROOM_IMPROVEMENTS,
+    roomLabel,
     usualKind,
 } from '../shared/inventory';
 import { canKeepInventory, canManageCrew, canSeeInventory, isFounderRank } from '../shared/permissions';
 import { type CrewItem, type CrewItemInput, type CrewView, MAX_ITEM_QUANTITY, type Me } from '../shared/schemas';
 import { VEHICLE_ORDER } from '../garage/vehicles';
+import { adoptPlaces, usableRooms } from '../properties/homes';
 import { ownedBy, rulesJson, writeLog } from './containers';
 
 /** Whose things they are, as the one asking has them. */
@@ -39,6 +42,7 @@ interface Stock {
     crew: CrewView | null;
     /** A runner's: where they live */
     living: string | null;
+    runner: Pick<Runner, 'id' | 'living' | 'crewRoomId' | 'crewHomeId'> | null;
     canBuild: boolean;
     canAddRooms: boolean;
 }
@@ -54,7 +58,9 @@ const most = (n: number) => `${n.toLocaleString('en-GB')} of one thing`;
  * crew's rooms are its main one, the HQ Improvements that are rooms, its vehicles and any it names.
  * Who can see, store and take is set on each container (src/shared/access.ts); founders and admins
  * can always, and nobody's told about one they can't use. Founders, and a rank they can pick
- * (`inventoryRank`), add rooms and containers. A runner's are their player's alone.
+ * (`inventoryRank`), add rooms and containers. A runner's are their player's alone: the rooms of
+ * every property they can use (properties/homes.ts usableRooms), ones they name, and their vehicles.
+ * Their main room is their bedroom where they live. What's in a room they can't use any more is there.
  */
 @Injectable()
 export class InventoryService {
@@ -65,6 +71,7 @@ export class InventoryService {
 
     async show(user: Me, owner: FileOwner): Promise<InventoryView> {
         const stock = await this.stock(user, owner);
+        if (stock.runner) await adoptPlaces(this.prisma, stock.runner);
         const [rooms, containers] = await Promise.all([
             this.rooms(this.prisma, stock),
             this.prisma.inventoryContainer.findMany({ where: ownedBy(owner), include: { items: true }, orderBy: { createdAt: 'asc' } }),
@@ -267,14 +274,14 @@ export class InventoryService {
         return Promise.all(
             owners.map(async (o) => {
                 const [{ name }, view] = [await this.stock(user, o), await this.show(user, o)];
-                const names = new Map(view.rooms.map((r) => [r.key, r.name]));
+                const names = new Map(view.rooms.map((r) => [r.key, roomLabel(r)]));
                 const open = view.containers.filter((c) => c.can.store);
                 const used = new Set(open.map((c) => c.room));
                 return {
                     owner: o,
                     name,
                     containers: open.map((c) => ({ id: c.id, name: c.name, room: names.get(c.room) ?? '' })),
-                    rooms: view.canBuild ? view.rooms.filter((r) => !used.has(r.key)).map((r) => ({ key: r.key, name: r.name })) : [],
+                    rooms: view.canBuild ? view.rooms.filter((r) => !used.has(r.key)).map((r) => ({ key: r.key, name: roomLabel(r), kind: usualKind(r) })) : [],
                 };
             }),
         );
@@ -290,7 +297,8 @@ export class InventoryService {
         const same = to.owner.kind === owner.kind && to.owner.id === owner.id;
         if (!same && !(await this.linked(user, owner)).some((o) => o.kind === to.owner.kind && o.id === to.owner.id)) throw new ForbiddenException('Things move between a crew and your runners in it.');
         const { stock: there, row } = 'container' in to ? await this.container(user, to.owner, to.container, 'store') : { stock: await this.builder(user, to.owner), row: null };
-        const kind = 'room' in to ? usualKind(to.room) : null;
+        const room = 'room' in to ? await this.room(there, to.room) : null;
+        const kind = room && usualKind(room);
         const made = 'room' in to && kind ? await this.newContainer(user, there, { room: to.room, kind, name: CONTAINER_KINDS[kind], note: '', access: same && there.crew ? liveRules(there.crew, readRules(item.container.access)) : undefined }) : null;
         const here = same ? null : await this.stock(user, owner);
         await this.prisma.$transaction(async (tx) => {
@@ -355,24 +363,40 @@ export class InventoryService {
         return rows.map((m) => (owner.kind === 'crews' ? { kind: 'runners', id: m.runnerId } : { kind: 'crews', id: m.crewId }));
     }
 
-    private async rooms(db: Db, { owner, crew, living, canAddRooms }: Stock): Promise<InventoryRoom[]> {
-        const [improvements, named, vehicles] = await Promise.all([
+    private async rooms(db: Db, { owner, crew, living, runner, canAddRooms }: Stock): Promise<InventoryRoom[]> {
+        const [improvements, named, vehicles, usable] = await Promise.all([
             crew ? db.crewImprovement.findMany({ where: { crewId: owner.id }, select: { key: true } }) : [],
             canAddRooms || crew ? db.inventoryRoom.findMany({ where: ownedBy(owner), orderBy: { createdAt: 'asc' } }) : [],
             db.vehicle.findMany({ where: ownedBy(owner), select: { id: true, name: true, nickname: true }, orderBy: [...VEHICLE_ORDER] }),
+            runner ? usableRooms(db, runner) : null,
         ]);
         const bought = new Set(improvements.map((i) => i.key).filter(isRoomImprovement));
+        const home = usable?.places.find((p) => p.livesIn);
+        const at = home && { place: { id: home.id, name: home.name } };
+        const bedroom = usable?.rooms.find((r) => r.home && r.room.beds)?.room;
+        const inPlaces = (usable?.rooms ?? [])
+            .filter((r) => r.room !== bedroom)
+            .map(({ property, room, home }) => ({ home, key: placeKey(room.id), name: room.name, kind: 'place' as const, place: { id: property.id, name: property.name }, purposes: room.purposes }));
+        const show = ({ home: _, ...r }: (typeof inPlaces)[number]): InventoryRoom => r;
         return [
-            { key: MAIN_ROOM, name: crew ? 'Main room' : mainRoom(living), kind: 'main' },
+            { key: MAIN_ROOM, name: crew ? 'Main room' : (bedroom?.name ?? mainRoom(living)), kind: 'main', ...at, ...(bedroom && { purposes: bedroom.purposes }) },
+            ...inPlaces.filter((r) => r.home).map(show),
             ...ROOM_IMPROVEMENTS.filter((k) => bought.has(k)).map((k) => ({ key: k, name: improvementRoom(k), kind: 'improvement' as const })),
-            ...named.map((r) => ({ key: `room:${r.id}`, name: r.name, kind: 'room' as const })),
+            ...named.map((r) => ({ key: `room:${r.id}`, name: r.name, kind: 'room' as const, ...at })),
+            ...inPlaces.filter((r) => !r.home).map(show),
             ...vehicles.map((v) => ({ key: `vehicle:${v.id}`, name: v.nickname || v.name, kind: 'vehicle' as const })),
         ];
     }
 
+    private async room(stock: Stock, key: string): Promise<InventoryRoom> {
+        const room = (await this.rooms(this.prisma, stock)).find((r) => r.key === key);
+        if (!room) throw new BadRequestException("That room isn't there any more.");
+        return room;
+    }
+
     /** A room's key as a container's columns hold it. */
     private async placed(stock: Stock, key: string): Promise<{ roomKey: string; roomId: string | null; vehicleId: string | null }> {
-        if (!(await this.rooms(this.prisma, stock)).some((r) => r.key === key)) throw new BadRequestException("That room isn't there any more.");
+        await this.room(stock, key);
         const [kind, id] = key.split(':');
         if (kind === 'room') return { roomKey: MAIN_ROOM, roomId: id, vehicleId: null };
         if (kind === 'vehicle') return { roomKey: MAIN_ROOM, roomId: null, vehicleId: id };
@@ -437,12 +461,12 @@ export class InventoryService {
             const crew = await this.crews.get(owner.id);
             if (!canSeeInventory(user, crew)) throw new ForbiddenException("Only the crew can see what's in its inventory.");
             const canBuild = canKeepInventory(user, crew);
-            return { owner, name: crew.name, crew, living: null, canBuild, canAddRooms: canBuild };
+            return { owner, name: crew.name, crew, living: null, runner: null, canBuild, canAddRooms: canBuild };
         }
-        const runner = await this.prisma.runner.findUnique({ where: { id: owner.id }, select: { handle: true, ownerId: true, living: true } });
+        const runner = await this.prisma.runner.findUnique({ where: { id: owner.id }, select: { id: true, handle: true, ownerId: true, living: true, crewRoomId: true, crewHomeId: true } });
         if (!runner) throw new NotFoundException('No such runner.');
         if (!user.isAdmin && runner.ownerId !== user.id) throw new ForbiddenException(`Only ${runner.handle}'s player can see their inventory.`);
-        return { owner, name: runner.handle, crew: null, living: runner.living, canBuild: true, canAddRooms: !inHq(runner.living) && !homeless(runner.living) };
+        return { owner, name: runner.handle, crew: null, living: runner.living, runner, canBuild: true, canAddRooms: !inHq(runner.living) && !homeless(runner.living) };
     }
 }
 

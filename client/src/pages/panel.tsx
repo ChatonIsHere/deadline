@@ -1,6 +1,6 @@
 import { LIFESTYLES, livingFor } from '@shared/downtime';
 import type { FileOwner } from '@shared/files';
-import type { InventoryView } from '@shared/inventory';
+import { type InventoryView, roomLabel } from '@shared/inventory';
 import { itemText } from '@shared/panel';
 import { type GigView, isLive, type RunnerCard } from '@shared/schemas';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -466,7 +466,7 @@ function InventoryTab({ runner }: { runner: RunnerCard }) {
     const { data: view, error } = useQuery({ queryKey: inventoryKey(owner), queryFn: () => api<InventoryView>(inventoryUrl(owner)), retry: false });
     // Every word, anywhere in its name or note
     const words = itemKey(search).split(/\s+/).filter(Boolean);
-    const rooms = new Map(view?.rooms.map((r) => [r.key, r.name]));
+    const rooms = new Map(view?.rooms.map((r) => [r.key, roomLabel(r)]));
     const containers = (view?.containers ?? [])
         .map((c) => ({ ...c, items: (c.items ?? []).filter((i) => words.every((w) => itemKey(`${i.name} ${i.description}`).includes(w))) }))
         .filter((c) => c.items.length);

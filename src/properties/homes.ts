@@ -429,6 +429,48 @@ export async function placesOf(db: Db, runner: Pick<Runner, 'id' | 'living' | 'c
     });
 }
 
+/** Makes the property they live in, theirs or whoever's it is, when there's none yet for where they live */
+export async function adoptPlaces(prisma: PrismaService, runner: Pick<Runner, 'id' | 'living' | 'crewRoomId' | 'crewHomeId'>): Promise<void> {
+    const { living, crewRoomId, crewHomeId } = runner;
+    if (living === SHARED_LIVING) {
+        const room = await prisma.runnerRoom.findUnique({ where: { tenantId: runner.id }, select: { hostId: true } });
+        if (room) await prisma.$transaction((tx) => adoptRunner(tx, room.hostId));
+        return;
+    }
+    const share = living === ROOM_LIVING && crewRoomId ? await prisma.crewRentShare.findUnique({ where: { id: crewRoomId }, select: { account: { select: { crewId: true } } } }) : null;
+    const home = living === 'crew' && crewHomeId ? await prisma.crewHome.findUnique({ where: { id: crewHomeId }, select: { crewId: true } }) : null;
+    const crewId = share?.account.crewId ?? home?.crewId;
+    await prisma.$transaction((tx) => (crewId ? adoptCrew(tx, crewId) : adoptRunner(tx, runner.id)));
+}
+
+export interface UsableRoom {
+    property: Property;
+    room: PropertyRoom;
+    /** In the place they live in, not just one they have */
+    home: boolean;
+}
+
+/** Rooms a runner can furnish and keep things in: every one of their own places but a tenant's bedroom, and where they live at someone else's, the shared ones and their bedroom */
+export async function usableRooms(db: Db, runner: Pick<Runner, 'id' | 'living' | 'crewRoomId' | 'crewHomeId'>): Promise<{ places: (Property & { livesIn: boolean })[]; rooms: UsableRoom[] }> {
+    const [found, lets, tenancy, share] = await Promise.all([
+        placesOf(db, runner),
+        db.runnerRoom.findMany({ where: { hostId: runner.id, tenantId: { not: null } }, select: { name: true } }),
+        db.runnerRoom.findUnique({ where: { tenantId: runner.id }, select: { name: true } }),
+        runner.crewRoomId ? db.crewRentShare.findUnique({ where: { id: runner.crewRoomId }, select: { room: true } }) : null,
+    ]);
+    const same = (a: string, b?: string | null) => a.toLowerCase() === b?.toLowerCase();
+    const elsewhere = found.some((p) => p.runnerId !== runner.id);
+    const places = found.map((p) => ({ ...p, livesIn: p.runnerId === runner.id ? p.home && !elsewhere : true })).sort((a, b) => Number(b.livesIn) - Number(a.livesIn));
+    const rooms = places.flatMap((p) => {
+        const own = p.runnerId === runner.id;
+        const bedroom = own ? null : p.crewId ? share?.room : tenancy?.name;
+        return roomsOf(p)
+            .filter((r) => (r.beds ? (own ? !p.home || !lets.some((l) => same(l.name, r.name)) : same(r.name, bedroom)) : !r.for.length || own || r.for.includes(runner.id)))
+            .map((room) => ({ property: p, room, home: p.livesIn }));
+    });
+    return { places, rooms };
+}
+
 /**
  * After anyone's home changed, or what it gives did: this month's DT and Humanity, and furnishings
  * they left somewhere that isn't theirs to furnish any more, which come with them. What they had

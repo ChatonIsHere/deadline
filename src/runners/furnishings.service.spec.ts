@@ -97,6 +97,13 @@ describe('FurnishingsService', () => {
         const f = view.furnishings[0];
         const container = await prisma.inventoryContainer.findUniqueOrThrow({ where: { id: f.container!.id } });
         assert.deepEqual([container.runnerId, container.name, container.kind], [vex.id, 'Hidden compartment', 'Hidden compartment']);
+        // In a room of the place, it's in that room of the inventory too
+        const at = async () => (await prisma.inventoryContainer.findUniqueOrThrow({ where: { id: container.id } })).roomKey;
+        const kitchen = (await furnishings.view(a, vex.id)).rooms.find((r) => !r.bedroom)!;
+        await furnishings.place(a, vex.id, f.id, kitchen);
+        assert.equal(await at(), `place:${kitchen.roomId}`);
+        await furnishings.place(a, vex.id, f.id, { propertyId: null, roomId: null });
+        assert.equal(await at(), 'main');
         await prisma.inventoryItem.create({ data: { containerId: container.id, runnerId: vex.id, name: 'Data shard' } });
         await assert.rejects(furnishings.remove(a, vex.id, f.id), /Empty the Hidden compartment first/);
         await prisma.inventoryItem.deleteMany({});

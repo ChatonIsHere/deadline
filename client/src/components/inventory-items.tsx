@@ -1,6 +1,6 @@
 import type { Rights } from '@shared/access';
 import type { FileOwner } from '@shared/files';
-import { CONTAINER_KINDS, type InventoryPlace, type InventoryView, type ItemMove, usualKind } from '@shared/inventory';
+import { CONTAINER_KINDS, type InventoryPlace, type InventoryView, type ItemMove } from '@shared/inventory';
 import { type CrewItem, crewItemInput, type CrewItemInput, MAX_ITEM_QUANTITY } from '@shared/schemas';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Minus, Plus } from 'lucide-react';
@@ -119,7 +119,7 @@ function MoveForm({ owner, from, item, onDone }: { owner: FileOwner; from: strin
     const options = (places ?? []).flatMap((p) => [
         ...p.containers.filter((c) => c.id !== from).map((c) => ({ value: c.id, label: c.name, detail: `${p.name}, ${c.room}`, to: { owner: p.owner, container: c.id } })),
         // Everyone has a "main" room, so whose it is goes in the value
-        ...p.rooms.map((r) => ({ value: `${p.owner.id}/${r.key}`, label: r.name, detail: `${p.name}, adds a container: ${CONTAINER_KINDS[usualKind(r.key)].toLowerCase()}`, to: { owner: p.owner, room: r.key } })),
+        ...p.rooms.map((r) => ({ value: `${p.owner.id}/${r.key}`, label: r.name, detail: `${p.name}, adds a container: ${CONTAINER_KINDS[r.kind].toLowerCase()}`, to: { owner: p.owner, room: r.key } })),
     ]);
     const move = useAction((target: ItemMove['to']) => api(`${inventoryUrl(owner)}/items/${item.id}/move`, 'POST', { quantity: Number(quantity), to: target } satisfies ItemMove), 'moved.', onDone);
     const n = Number(quantity);

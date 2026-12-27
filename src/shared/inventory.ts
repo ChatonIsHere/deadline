@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { type AccessRule, accessInput, type Rights } from './access';
 import { type FileOwner, ownerInput } from './files';
 import { IMPROVEMENTS, type ImprovementKey } from './hq';
+import type { RoomPurpose } from './properties';
 import { type CrewItem, MAX_ITEM_QUANTITY } from './schemas';
 
 // Inventories: what crews keep at their HQ and runners where they live. Things go in containers,
@@ -9,6 +10,8 @@ import { type CrewItem, MAX_ITEM_QUANTITY } from './schemas';
 
 /** The room everyone has. A container whose room is gone shows here. */
 export const MAIN_ROOM = 'main';
+/** The key of a room in a property a runner can use */
+export const placeKey = (roomId: string) => `place:${roomId}`;
 
 /** HQ Improvements that are a room. The others are something done to the place, or to the rent. */
 export const ROOM_IMPROVEMENTS = ['garage', 'lockup', 'lounge', 'medbay', 'server-room', 'studio', 'training-area', 'workshop', 'workstation'] as const satisfies readonly ImprovementKey[];
@@ -55,21 +58,28 @@ export function kindKey(typed: string): string {
 }
 
 /** What a new container in a room is likely to be */
-export const usualKind = (room: string): ContainerKind => {
-    if (room.startsWith('vehicle:')) return 'trunk';
-    const usual: Partial<Record<string, ContainerKind>> = { garage: 'tool-chest', lockup: 'locker', lounge: 'fridge', medbay: 'medical-fridge', 'server-room': 'server-rack', 'training-area': 'gun-rack', workshop: 'workbench', workstation: 'workbench' };
-    return usual[room] ?? 'shelves';
+export const usualKind = (room: Pick<InventoryRoom, 'key' | 'purposes'>): ContainerKind => {
+    if (room.key.startsWith('vehicle:')) return 'trunk';
+    const usual: Partial<Record<string, ContainerKind>> = { bedroom: 'wardrobe', kitchen: 'fridge', bathroom: 'medicine-cabinet', office: 'desk', garage: 'tool-chest', lockup: 'locker', lounge: 'fridge', medbay: 'medical-fridge', 'server-room': 'server-rack', 'training-area': 'gun-rack', workshop: 'workbench', workstation: 'workbench' };
+    return [room.key, ...(room.purposes ?? [])].map((k) => usual[k]).find(Boolean) ?? 'shelves';
 };
 
 /** What everyone in the crew can do with a new container unless whoever makes it says otherwise. */
 export const DEFAULT_ACCESS: AccessRule[] = [{ to: 'everyone', can: ['see', 'store', 'take'] }];
 
-/** A place containers go: "main", an HQ Improvement's key, "room:<id>" for one they named, or "vehicle:<id>". */
+/** A place containers go: "main", an HQ Improvement's key, "place:<id>" for a room of a property, "room:<id>" for one they named, or "vehicle:<id>". */
 export interface InventoryRoom {
     key: string;
     name: string;
-    kind: 'main' | 'improvement' | 'room' | 'vehicle';
+    kind: 'main' | 'improvement' | 'place' | 'room' | 'vehicle';
+    /** A runner's: the property it's in. A room of one, or their main one where they live */
+    place?: { id: string; name: string };
+    /** What a property's room is for */
+    purposes?: RoomPurpose[];
 }
+
+/** A room by its name, and the place it's in when it's in one */
+export const roomLabel = (r: Pick<InventoryRoom, 'name' | 'place'>) => (r.place ? `${r.name}, ${r.place.name}` : r.name);
 
 export interface InventoryContainer {
     id: string;
@@ -104,7 +114,7 @@ export interface InventoryPlace {
     name: string;
     containers: { id: string; name: string; room: string }[];
     /** Rooms and vehicles with nowhere to put it, for those who can add a container: moving something there adds one */
-    rooms: { key: string; name: string }[];
+    rooms: { key: string; name: string; /** What it'd be */ kind: ContainerKind }[];
 }
 
 /**

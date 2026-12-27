@@ -10,7 +10,7 @@ import type { GigsService } from '../gigs/gigs.service';
 import type { LibraryService } from '../library/library.service';
 import type { AccessRule } from '../shared/access';
 import type { FileOwner } from '../shared/files';
-import { type ContainerInput, containerInput, type InventoryView, kindName } from '../shared/inventory';
+import { type ContainerInput, containerInput, type InventoryView, kindName, roomLabel } from '../shared/inventory';
 import { type Me, MAX_ITEM_QUANTITY, vehicleInput } from '../shared/schemas';
 import { InventoryService } from './inventory.service';
 
@@ -188,6 +188,54 @@ describe('InventoryService', () => {
         await assert.rejects(inventory.addRoom(kid, mine, 'Den'), /bedroom at the HQ/);
         await prisma.runner.update({ where: { id: mine.id }, data: { living: 'low-1' } });
         assert.equal((await inventory.show(kid, mine)).containers[0].room, attic);
+    });
+
+    describe('in properties', () => {
+        const room = (id: string, name: string, purpose: string, o = {}) => ({ id, name, purposes: [purpose], beds: purpose === 'bedroom' ? 1 : 0, note: '', for: [], ...o });
+        const place = (name: string, rooms: object[], o: object) => prisma.property.create({ data: { name, rooms: rooms as never, parking: [], rent: 1000, dtMonth: 0, dtGig: 0, humanity: 0, ...o } });
+        const listed = async (user: Me, owner: FileOwner) => (await inventory.show(user, owner)).rooms.map((r) => `${r.key}: ${roomLabel(r)}`);
+        const flat = [room('k', 'Kitchen', 'kitchen'), room('b1', 'Master', 'bedroom'), room('b2', 'Spare', 'bedroom')];
+        const live = (id: string, data: object) => prisma.runner.update({ where: { id }, data });
+        const custom = { living: 'custom', customLiving: { name: 'Flat', dtMonth: 0, dtGig: 0, rent: 1000, humanity: 0, parking: 0, bedrooms: 2 } };
+
+        it('lists the rooms of every place of their own, the one they live in first', async () => {
+            const { id } = runner.kid;
+            await live(id, custom);
+            await place('Safehouse', [room('s', 'Den', 'living'), room('sb', 'Cot', 'bedroom')], { runnerId: id });
+            await place('Flat', flat, { runnerId: id, home: true });
+            assert.deepEqual(await listed(kid, runner.kid), ['main: Master, Flat', 'place:k: Kitchen, Flat', 'place:b2: Spare, Flat', 'place:s: Den, Safehouse', 'place:sb: Cot, Safehouse']);
+
+            // A tenant's bedroom is the tenant's: they have it and the shared rooms, and not the host's other places
+            await prisma.runnerRoom.create({ data: { hostId: id, name: 'Spare', mode: 'fixed', tenantId: runner.medic.id } });
+            await live(runner.medic.id, { living: 'shared' });
+            assert.deepEqual((await listed(kid, runner.kid)).slice(0, 3), ['main: Master, Flat', 'place:k: Kitchen, Flat', 'place:s: Den, Safehouse']);
+            assert.deepEqual(await listed(medic, runner.medic), ['main: Spare, Flat', 'place:k: Kitchen, Flat']);
+            await assert.rejects(inventory.addContainer(medic, runner.medic, box('Box', undefined, 'place:s')), /room isn't there/);
+
+            // Both keep things in the kitchen, and neither sees the other's
+            await inventory.addContainer(medic, runner.medic, box('Tin', undefined, 'place:k'));
+            assert.deepEqual((await inventory.show(kid, runner.kid)).containers, []);
+        });
+
+        it("lists an HQ's shared rooms with their bedroom, and brings things along when they leave", async () => {
+            const { id } = runner.kid;
+            await prisma.crew.update({ where: { id: crew.id }, data: { hqLiving: 'custom', hqRent: 1000, hqBeds: 2 } });
+            await place('The Pit', [...flat, room('v', 'Vault', 'storage', { for: [runner.boss.id] })], { crewId: crew.id, home: true });
+            const account = await prisma.crewAccount.create({ data: { crewId: crew.id, name: 'Rent' } });
+            const share = await prisma.crewRentShare.create({ data: { crewAccountId: account.id, position: 0, mode: 'fixed', room: 'Spare' } });
+            await live(id, { living: 'room', crewRoomId: share.id });
+            assert.deepEqual(await listed(kid, runner.kid), ['main: Spare, The Pit', 'place:k: Kitchen, The Pit']);
+            const places = await inventory.places(kid, runner.kid);
+            assert.deepEqual(places[0].rooms, [{ key: 'main', name: 'Spare, The Pit', kind: 'wardrobe' }, { key: 'place:k', name: 'Kitchen, The Pit', kind: 'fridge' }]);
+            const tin = idOf(await inventory.addContainer(kid, runner.kid, box('Tin', undefined, 'place:k')), 'Tin');
+            const item = itemOf(await inventory.store(kid, runner.kid, tin, thing('Jack')), 'Jack');
+            await inventory.move(kid, runner.kid, item, { quantity: 1, to: { owner: runner.kid, room: 'main' } });
+            const at = async () => (await inventory.show(kid, runner.kid)).containers.map((c) => `${c.name} ${c.kind} ${c.room}`);
+            assert.deepEqual(await at(), ['Tin shelves place:k', 'Wardrobe wardrobe main']);
+            await live(id, { living: 'homeless-streets', crewRoomId: null });
+            assert.deepEqual(await listed(kid, runner.kid), ['main: Belongings']);
+            assert.deepEqual(await at(), ['Tin shelves main', 'Wardrobe wardrobe main']);
+        });
     });
 
     it('moves things between containers, and between a crew and your runner in it', async () => {

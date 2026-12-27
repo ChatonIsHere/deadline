@@ -12,14 +12,18 @@ import {
     type InventoryRoom,
     type InventoryView,
     roomInput,
+    roomLabel,
     usualKind,
 } from '@shared/inventory';
 import { canManageCrew } from '@shared/permissions';
+import type { RoomPurpose } from '@shared/properties';
 import type { CrewItem, CrewItemInput, CrewView } from '@shared/schemas';
 import { useQuery } from '@tanstack/react-query';
 import {
     Archive,
     Backpack,
+    Bath,
+    BedDouble,
     Boxes,
     BriefcaseMedical,
     Car,
@@ -42,8 +46,12 @@ import {
     Shield,
     Shirt,
     Sofa,
+    Trees,
+    Tv,
+    Utensils,
     Vault,
     Warehouse,
+    WashingMachine,
     Wrench,
 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useMemo, useRef, useState } from 'react';
@@ -54,7 +62,7 @@ import { ConfirmDialog, FieldError, liveKey, Loading, Say } from '@/components/c
 import { InventoryHistory } from '@/components/inventory-history';
 import { inventoryKey, inventoryUrl, ItemForm, ItemRow } from '@/components/inventory-items';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle, headingClass } from '@/components/ui/card';
+import { Card, CardTitle, headingClass, overlineClass } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { MoreMenu } from '@/components/ui/menu';
@@ -76,7 +84,25 @@ const GRANTS: GrantNames = [
 ];
 
 const ROOM_ICONS: Record<string, LucideIcon> = { main: House, garage: Warehouse, lockup: Lock, lounge: Sofa, medbay: HeartPulse, 'server-room': Server, studio: Mic, 'training-area': Dumbbell, workshop: Wrench, workstation: Cpu };
-const roomIcon = (r: InventoryRoom) => ROOM_ICONS[r.key] ?? (r.kind === 'vehicle' ? Car : DoorOpen);
+const PURPOSE_ICONS: Partial<Record<RoomPurpose, LucideIcon>> = { bedroom: BedDouble, living: Sofa, kitchen: Refrigerator, dining: Utensils, bathroom: Bath, laundry: WashingMachine, storage: Archive, office: LampDesk, entertainment: Tv, outdoor: Trees };
+const roomIcon = (r: InventoryRoom): LucideIcon => {
+    const purpose = r.purposes?.map((p) => PURPOSE_ICONS[p] ?? ROOM_ICONS[p]).find(Boolean);
+    return purpose ?? ROOM_ICONS[r.key] ?? (r.kind === 'vehicle' ? Car : DoorOpen);
+};
+
+/** Rooms under the place they're in, as they come. Everything in no place is together: a crew's rooms, or a runner's vehicles */
+function byPlace(rooms: InventoryRoom[]) {
+    const groups: { key: string; name: string; rooms: InventoryRoom[] }[] = [];
+    for (const r of rooms) {
+        const key = r.place?.id ?? r.kind;
+        const last = groups.at(-1);
+        // Without places there's one list, with no names over it
+        if (last && (last.key === key || (!r.place && !rooms[0].place))) last.rooms.push(r);
+        else groups.push({ key, name: r.place?.name ?? (r.kind === 'vehicle' ? 'Vehicles' : 'With them'), rooms: [r] });
+    }
+    return groups;
+}
+const isGrouped = (rooms: InventoryRoom[]) => rooms.some((r) => r.place);
 const KIND_ICONS: Record<ContainerKind, LucideIcon> = {
     shelves: Rows3,
     cabinet: Archive,
@@ -167,7 +193,7 @@ export function Inventory({ owner, crew = null }: { owner: FileOwner; crew?: Cre
 
                 {!sections.length && <Say>{q ? 'nothing like that here.' : view.canBuild ? 'nothing to keep things in yet. add shelves, a locker or a fridge under manage rooms.' : "nothing here you've been let into."}</Say>}
                 {sections.map(({ room: r, containers }) => (
-                    <section key={r.key} className="space-y-3" aria-label={r.name}>
+                    <section key={r.key} className="space-y-3" aria-label={roomLabel(r)}>
                         {several && <RoomHeading room={r} />}
                         {!containers.length && <Say>nothing in here.</Say>}
                         <BalancedColumns minWidth="100rem">
@@ -188,7 +214,22 @@ export function Inventory({ owner, crew = null }: { owner: FileOwner; crew?: Cre
 /** The rooms: a list down the side on a wide screen, a box to pick from on a narrow one, with `children`'s buttons under them. And who sets them up, for a crew's. */
 function Rooms({ place: { crew, view }, current, onPick, children }: { place: Place; current: string; onPick: (key: string) => void; children: ReactNode }) {
     const count = (key: string) => view.containers.filter((c) => !key || c.room === key).reduce((n, c) => n + total(c.items), 0);
-    const all = [{ key: '', name: 'Everywhere', icon: Boxes }, ...view.rooms.map((r) => ({ key: r.key, name: r.name, icon: roomIcon(r) }))].map((r) => ({ ...r, count: count(r.key) }));
+    const all = [{ key: '', name: 'Everywhere', icon: Boxes }, ...view.rooms.map((r) => ({ key: r.key, name: roomLabel(r), icon: roomIcon(r) }))].map((r) => ({ ...r, count: count(r.key) }));
+    const grouped = isGrouped(view.rooms);
+    const row = (key: string, name: string, Icon: LucideIcon) => (
+        <li key={key}>
+            <button
+                type="button"
+                aria-current={key === current ? 'true' : undefined}
+                onClick={() => onPick(key)}
+                className={cn('flex min-h-8 w-full cursor-pointer items-center gap-2 px-2 py-1 text-left outline-none hover:bg-muted focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]', key === current && 'bg-muted text-primary')}
+            >
+                <Icon className="size-4 shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1 break-words">{name}</span>
+                {count(key) > 0 && <span className="text-xs text-muted-foreground tabular-nums">{count(key).toLocaleString('en-GB')}</span>}
+            </button>
+        </li>
+    );
     return (
         <div className="grid grid-cols-1 gap-3 sm:max-lg:grid-cols-2">
             <div className="lg:hidden">
@@ -196,24 +237,15 @@ function Rooms({ place: { crew, view }, current, onPick, children }: { place: Pl
                 <Select id="inventory-room" value={current} onChange={onPick} options={all.map((r) => ({ value: r.key, label: r.name, hint: r.count ? r.count.toLocaleString('en-GB') : undefined }))} />
             </div>
             <Card className="max-lg:hidden">
-                <CardTitle>Rooms</CardTitle>
+                <CardTitle help={crew ? undefined : "every place you can keep things in: your own, and where you live. at someone else's or an HQ that's your bedroom and the rooms everyone shares. only you see what's here, wherever it is. when you leave a place, what you had there goes to your bedroom."}>Rooms</CardTitle>
                 <nav aria-label="Rooms">
-                    <ul className="-mx-2 space-y-0.5">
-                        {all.map((r) => (
-                            <li key={r.key}>
-                                <button
-                                    type="button"
-                                    aria-current={r.key === current ? 'true' : undefined}
-                                    onClick={() => onPick(r.key)}
-                                    className={cn('flex min-h-8 w-full cursor-pointer items-center gap-2 px-2 py-1 text-left outline-none hover:bg-muted focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]', r.key === current && 'bg-muted text-primary')}
-                                >
-                                    <r.icon className="size-4 shrink-0" aria-hidden />
-                                    <span className="min-w-0 flex-1 break-words">{r.name}</span>
-                                    {r.count > 0 && <span className="text-xs text-muted-foreground tabular-nums">{r.count.toLocaleString('en-GB')}</span>}
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
+                    <ul className="-mx-2 space-y-0.5">{row('', 'Everywhere', Boxes)}</ul>
+                    {byPlace(view.rooms).map((g) => (
+                        <section key={g.key} aria-label={grouped ? g.name : undefined}>
+                            {grouped && <h3 className={cn('mt-3 mb-1 break-words', overlineClass)}>{g.name}</h3>}
+                            <ul className="-mx-2 space-y-0.5">{g.rooms.map((r) => row(r.key, r.name, roomIcon(r)))}</ul>
+                        </section>
+                    ))}
                 </nav>
                 <div className="mt-4 grid gap-2">{children}</div>
             </Card>
@@ -253,7 +285,7 @@ function RoomHeading({ room }: { room: InventoryRoom }) {
     return (
         <h2 className={cn('flex min-h-9 items-center gap-2 border-b border-border', headingClass)}>
             <Icon className="size-4 shrink-0" aria-hidden />
-            <span className="min-w-0 break-words">{room.name}</span>
+            <span className="min-w-0 break-words">{roomLabel(room)}</span>
         </h2>
     );
 }
@@ -286,57 +318,63 @@ function ManageRooms({ place, open, onOpenChange }: { place: Place; open: boolea
 
 function RoomList({ place: { owner, crew, view }, go }: { place: Place; go: (to: Managing) => void }) {
     const [removing, setRemoving] = useState<InventoryRoom | InventoryContainer | null>(null);
+    const grouped = isGrouped(view.rooms);
     const removeRoom = useAction((key: string) => api(roomUrl(owner, key), 'DELETE'), 'room gone.');
     return (
         <div className="mt-4 space-y-4">
-            <ul className="divide-y divide-border border-y border-border">
-                {view.rooms.map((r) => {
-                    const Icon = roomIcon(r);
-                    const containers = view.containers.filter((c) => c.room === r.key);
-                    return (
-                        <li key={r.key} className="py-2">
-                            <div className="flex min-h-9 items-center gap-2">
-                                <Icon className="size-4 shrink-0 text-accent" aria-hidden />
-                                <span className="min-w-0 flex-1 break-words">{r.name}</span>
-                                {view.canAddRooms && r.kind === 'room' && (
-                                    <MoreMenu
-                                        size="icon"
-                                        label={`More for ${r.name}`}
-                                        items={[
-                                            { key: 'rename', label: 'Rename', onSelect: () => go({ on: 'room', room: r }) },
-                                            { key: 'remove', label: 'Remove', danger: true, onSelect: () => setRemoving(r) },
-                                        ]}
-                                    />
-                                )}
-                                <Button size="sm" variant="outline" aria-label={`Add a container to ${r.name}`} onClick={() => go({ on: 'container', room: r.key })}>
-                                    <Plus /> <span className="sm:hidden">Add</span>
-                                    <span className="max-sm:hidden">Container</span>
-                                </Button>
-                            </div>
-                            {containers.length > 0 && (
-                                <ul className="pl-6">
-                                    {containers.map((c) => (
-                                        <li key={c.id} className="flex min-h-8 items-center gap-2 text-sm">
-                                            <span className="min-w-0 flex-1 break-words text-muted-foreground">{c.name}</span>
-                                            {c.can.manage && (
-                                                <MoreMenu
-                                                    size="icon"
-                                                    label={`More for ${c.name}`}
-                                                    items={[
-                                                        crew && { key: 'access', label: 'Permissions', hint: 'who can see, store and take', onSelect: () => go({ on: 'access', container: c }) },
-                                                        { key: 'edit', label: c.fixed ? 'Edit' : 'Edit or move', hint: c.fixed ? 'its name, kind and note' : 'its name, kind, room and note', onSelect: () => go({ on: 'container', container: c, room: c.room }) },
-                                                        !c.fixed && { key: 'remove', label: 'Remove', danger: true, onSelect: () => setRemoving(c) },
-                                                    ]}
-                                                />
-                                            )}
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </li>
-                    );
-                })}
-            </ul>
+            {byPlace(view.rooms).map((g) => (
+                <section key={g.key} aria-label={grouped ? g.name : undefined}>
+                    {grouped && <h3 className={cn('mb-1 break-words', overlineClass)}>{g.name}</h3>}
+                    <ul className="divide-y divide-border border-y border-border">
+                        {g.rooms.map((r) => {
+                            const Icon = roomIcon(r);
+                            const containers = view.containers.filter((c) => c.room === r.key);
+                            return (
+                                <li key={r.key} className="py-2">
+                                    <div className="flex min-h-9 items-center gap-2">
+                                        <Icon className="size-4 shrink-0 text-accent" aria-hidden />
+                                        <span className="min-w-0 flex-1 break-words">{r.name}</span>
+                                        {view.canAddRooms && r.kind === 'room' && (
+                                            <MoreMenu
+                                                size="icon"
+                                                label={`More for ${r.name}`}
+                                                items={[
+                                                    { key: 'rename', label: 'Rename', onSelect: () => go({ on: 'room', room: r }) },
+                                                    { key: 'remove', label: 'Remove', danger: true, onSelect: () => setRemoving(r) },
+                                                ]}
+                                            />
+                                        )}
+                                        <Button size="sm" variant="outline" aria-label={`Add a container to ${roomLabel(r)}`} onClick={() => go({ on: 'container', room: r.key })}>
+                                            <Plus /> <span className="sm:hidden">Add</span>
+                                            <span className="max-sm:hidden">Container</span>
+                                        </Button>
+                                    </div>
+                                    {containers.length > 0 && (
+                                        <ul className="pl-6">
+                                            {containers.map((c) => (
+                                                <li key={c.id} className="flex min-h-8 items-center gap-2 text-sm">
+                                                    <span className="min-w-0 flex-1 break-words text-muted-foreground">{c.name}</span>
+                                                    {c.can.manage && (
+                                                        <MoreMenu
+                                                            size="icon"
+                                                            label={`More for ${c.name}`}
+                                                            items={[
+                                                                crew && { key: 'access', label: 'Permissions', hint: 'who can see, store and take', onSelect: () => go({ on: 'access', container: c }) },
+                                                                { key: 'edit', label: c.fixed ? 'Edit' : 'Edit or move', hint: c.fixed ? 'its name, kind and note' : 'its name, kind, room and note', onSelect: () => go({ on: 'container', container: c, room: c.room }) },
+                                                                !c.fixed && { key: 'remove', label: 'Remove', danger: true, onSelect: () => setRemoving(c) },
+                                                            ]}
+                                                        />
+                                                    )}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </section>
+            ))}
             {view.canAddRooms && (
                 <div className="flex justify-end">
                     <Button onClick={() => go({ on: 'room' })}>
@@ -351,7 +389,7 @@ function RoomList({ place: { owner, crew, view }, go }: { place: Place; go: (to:
                     open={!!removing}
                     onOpenChange={(o) => !o && setRemoving(null)}
                     title={`Remove ${removing?.name}?`}
-                    description="Its containers go to the main room, with what's in them."
+                    description={`Its containers go to ${view.rooms.find((r) => r.kind === 'main')?.name ?? 'the main room'}, with what's in them.`}
                     onConfirm={() => removing && removeRoom.mutate(removing.key)}
                 />
             )}
@@ -416,8 +454,9 @@ const CUSTOM = ' custom';
 
 /** A new container, or an old one's name, kind, room and note. Who can use a new one is set with it; an old one's has a window of its own. */
 function ContainerForm({ place: { owner, crew, view }, container, room, onDone, onBack }: { place: Place; container?: InventoryContainer; room: string; onDone: () => void; onBack?: () => void }) {
+    const usualIn = (key: string) => usualKind(view.rooms.find((r) => r.key === key) ?? { key });
     const [form, setForm] = useState<ContainerInput>(
-        container ? { room: container.room, kind: container.kind, name: container.name, note: container.note } : { room, kind: usualKind(room), name: '', note: '', access: crew ? DEFAULT_ACCESS : undefined },
+        container ? { room: container.room, kind: container.kind, name: container.name, note: container.note } : { room, kind: usualIn(room), name: '', note: '', access: crew ? DEFAULT_ACCESS : undefined },
     );
     // The usual kinds, then any of their own used here, then one to type
     const kinds = useMemo(() => {
@@ -453,7 +492,7 @@ function ContainerForm({ place: { owner, crew, view }, container, room, onDone, 
                     <Label htmlFor="container-room" help={container?.fixed ? "it's part of the vehicle, so it stays there. it goes when the vehicle or its upgrade does." : undefined}>
                         Room
                     </Label>
-                    <Select id="container-room" disabled={container?.fixed} value={form.room} onChange={(to) => set({ room: to, ...(!picked && { kind: usualKind(to) }) })} options={view.rooms.map((r) => ({ value: r.key, label: r.name }))} />
+                    <Select id="container-room" disabled={container?.fixed} value={form.room} onChange={(to) => set({ room: to, ...(!picked && { kind: usualIn(to) }) })} options={view.rooms.map((r) => ({ value: r.key, label: roomLabel(r) }))} />
                 </div>
                 <div>
                     <Label htmlFor="container-kind" help="pick one, or custom to name your own. the usual ones have their own icon.">

@@ -4,12 +4,13 @@ import { BankService } from '../bank/bank.service';
 import { perksFor, perksOf } from '../crews/hq-perks';
 import { toCard } from '../gigs/gigs.service';
 import { writeLog } from '../inventory/containers';
+import { MAIN_ROOM, placeKey } from '../shared/inventory';
 import { PrismaService } from '../prisma/prisma.service';
 import { livingFor } from '../shared/downtime';
 import { type BedroomView, FURNISHING_EFFECTS, furnishingInput, type FurnishingInput, type FurnishingView, hasBedroom, MAX_FURNISHINGS } from '../shared/furnishings';
 import type { Me } from '../shared/schemas';
 import { atHandle } from '../shared/slug';
-import { placesOf, roomsOf } from '../properties/homes';
+import { usableRooms } from '../properties/homes';
 import { choiceOf } from './living';
 
 const INCLUDE = { container: { include: { _count: { select: { items: true } } } } } as const;
@@ -64,7 +65,7 @@ export class FurnishingsService {
             }
             let containerId: string | null = null;
             if (effect?.container) {
-                const container = await tx.inventoryContainer.create({ data: { runnerId, crewId: null, kind: effect.container.kind, name: effect.container.name, note: effect.container.note } });
+                const container = await tx.inventoryContainer.create({ data: { runnerId, crewId: null, roomKey: body.propertyId && body.roomId ? placeKey(body.roomId) : MAIN_ROOM, kind: effect.container.kind, name: effect.container.name, note: effect.container.note } });
                 await writeLog(tx, user, { kind: 'runners', id: runnerId }, { action: 'added', container });
                 containerId = container.id;
             }
@@ -94,8 +95,14 @@ export class FurnishingsService {
     async place(user: Me, runnerId: string, furnishingId: string, { propertyId, roomId }: { propertyId: string | null; roomId: string | null }): Promise<BedroomView> {
         const runner = await this.managed(user, runnerId);
         await this.checkRoom(runner, propertyId, roomId);
-        const { count } = await this.prisma.furnishing.updateMany({ where: { id: furnishingId, runnerId }, data: { propertyId: roomId ? propertyId : null, roomId: propertyId ? roomId : null } });
-        if (!count) throw new NotFoundException('That furnishing is gone.');
+        const row = await this.prisma.furnishing.findFirst({ where: { id: furnishingId, runnerId } });
+        if (!row) throw new NotFoundException('That furnishing is gone.');
+        const placed = propertyId && roomId;
+        await this.prisma.$transaction(async (tx) => {
+            await tx.furnishing.updateMany({ where: { id: furnishingId, runnerId }, data: { propertyId: placed ? propertyId : null, roomId: placed ? roomId : null } });
+            // One that's a container goes to that room of their inventory too
+            if (row.containerId) await tx.inventoryContainer.updateMany({ where: { id: row.containerId, runnerId }, data: { roomKey: placed ? placeKey(roomId) : MAIN_ROOM, roomId: null, vehicleId: null } });
+        });
         return this.view(user, runnerId);
     }
 
@@ -104,22 +111,9 @@ export class FurnishingsService {
         if (!(await this.rooms(runner)).some((r) => r.propertyId === propertyId && r.roomId === roomId)) throw new BadRequestException("That room isn't theirs to furnish.");
     }
 
-    /** Rooms they can furnish: every one of their own places but a tenant's bedroom, and where they live at someone else's, the shared ones and their bedroom */
     private async rooms(runner: Runner): Promise<BedroomView['rooms']> {
-        const places = await placesOf(this.prisma, runner);
-        const [lets, tenancy, share] = await Promise.all([
-            this.prisma.runnerRoom.findMany({ where: { hostId: runner.id, tenantId: { not: null } }, select: { name: true } }),
-            this.prisma.runnerRoom.findUnique({ where: { tenantId: runner.id }, select: { name: true } }),
-            runner.crewRoomId ? this.prisma.crewRentShare.findUnique({ where: { id: runner.crewRoomId }, select: { room: true } }) : null,
-        ]);
-        const same = (a: string, b?: string | null) => a.toLowerCase() === b?.toLowerCase();
-        return places.flatMap((p) => {
-            const own = p.runnerId === runner.id;
-            const bedroom = own ? null : p.crewId ? share?.room : tenancy?.name;
-            return roomsOf(p)
-                .filter((r) => (r.beds ? (own ? !p.home || !lets.some((l) => same(l.name, r.name)) : same(r.name, bedroom)) : !r.for.length || own || r.for.includes(runner.id)))
-                .map((r) => ({ propertyId: p.id, place: p.name, roomId: r.id, name: r.name, bedroom: r.beds > 0 }));
-        });
+        const { rooms } = await usableRooms(this.prisma, runner);
+        return rooms.map(({ property, room }) => ({ propertyId: property.id, place: property.name, roomId: room.id, name: room.name, bedroom: room.beds > 0 }));
     }
 
     private async managed(user: Me, runnerId: string): Promise<Runner> {
