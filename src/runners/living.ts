@@ -2,7 +2,7 @@ import type { Runner } from '@prisma/client';
 import { perksFor, perksOf, type RunnerPerks } from '../crews/hq-perks';
 import type { Db } from '../prisma/prisma.service';
 import type { DiscountsService } from '../settings/discounts.service';
-import { type Discount, hasLiving, type LivingChoice, NO_DISCOUNT, type Totals, totals } from '../shared/downtime';
+import { type Discount, hasLiving, homeRent, type LivingChoice, NO_DISCOUNT, type Totals, totals } from '../shared/downtime';
 import { MORALE_SAVING } from '../shared/hq';
 import { asCustom } from './sharing';
 import { rankMap } from '../prisma/json';
@@ -46,6 +46,16 @@ export async function discountsOf(db: Db, discounts: DiscountsService | undefine
 
 /** What each runner's next month would cost if it started now: what the month start charges, found resources and all. */
 export async function monthlyDues(db: Db, discounts: DiscountsService | undefined, runners: LivingRow[]): Promise<Map<string, number>> {
+    return new Map([...(await monthlyParts(db, discounts, runners))].map(([id, p]) => [id, p.home + p.rest]));
+}
+
+/** A month's cost in two: the rent on the home they live in, and everything else. landlordId: the runner who owns it, when the rent goes to them. */
+export interface MonthParts {
+    home: number;
+    landlordId: string | null;
+    rest: number;
+}
+export async function monthlyParts(db: Db, discounts: DiscountsService | undefined, runners: LivingRow[]): Promise<Map<string, MonthParts>> {
     if (!runners.length) return new Map();
     const [perks, off, subs] = await Promise.all([perksOf(db, runners), discountsOf(db, discounts, runners), db.subscription.findMany({ where: { runnerId: { in: runners.map((r) => r.id) } } })]);
     // Next month, near enough for a goal: yearly subscriptions count in the month they're due
@@ -54,9 +64,11 @@ export async function monthlyDues(db: Db, discounts: DiscountsService | undefine
         runners.map((r) => {
             const p = perksFor(perks, r.id);
             const choice = choiceOf(r, p, r.foundLifestyle);
-            if (!hasLiving(choice)) return [r.id, 0];
+            if (!hasLiving(choice)) return [r.id, { home: 0, landlordId: null, rest: 0 }];
             const own = subs.filter((s) => s.runnerId === r.id);
-            return [r.id, monthlyDue(totals(choice, off.get(r.id) ?? NO_DISCOUNT), p.morale).due + (own.length ? monthlySubscriptions(own, next, choice.lifestyle, rankMap(r.roleRanks ?? {}).Exec ?? 0) : 0)];
+            const home = homeRent(choice, off.get(r.id));
+            const due = monthlyDue(totals(choice, off.get(r.id) ?? NO_DISCOUNT), p.morale).due + (own.length ? monthlySubscriptions(own, next, choice.lifestyle, rankMap(r.roleRanks ?? {}).Exec ?? 0) : 0);
+            return [r.id, { home: home.amount, landlordId: home.landlordId, rest: due - home.amount }];
         }),
     );
 }

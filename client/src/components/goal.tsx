@@ -16,14 +16,23 @@ export function Goal({ balance, goal, className }: { balance: number; goal: numb
                 <span className="truncate">of <Eb amount={goal} /></span>
                 <span className="shrink-0">{part >= 1 ? 'reached' : `${percent}%`}</span>
             </span>
-            <span className="mt-1 block h-1 bg-border" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label={`${percent}% of the way to ${eb(goal)}`}>
-                <span className={cn('block h-full motion-safe:transition-[width]', part >= 1 ? 'bg-success' : part >= 0.5 ? 'bg-primary' : 'bg-destructive')} style={{ width: `${part * 100}%` }} />
-            </span>
+            <Bar part={part} tone={part >= 1 ? 'success' : part >= 0.5 ? 'primary' : 'destructive'} label={`${percent}% of the way to ${eb(goal)}`} className="mt-1" />
         </span>
     );
 }
 
-/** Someone's share of the rent account: their part this month, and what of the account is theirs (in credit, or owing) */
+const BAR_TONES = { success: 'bg-success', primary: 'bg-primary', destructive: 'bg-destructive' };
+
+/** A thin bar, `part` (0 to 1) of it filled. What it says goes in words beside it too. */
+export function Bar({ part, tone, label, className }: { part: number; tone: keyof typeof BAR_TONES; label: string; className?: string }) {
+    const filled = Math.max(0, Math.min(1, part));
+    return (
+        <span className={cn('block h-1 bg-border', className)} role="progressbar" aria-valuenow={Math.floor(filled * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+            <span className={cn('block h-full motion-safe:transition-[width]', BAR_TONES[tone])} style={{ width: `${filled * 100}%` }} />
+        </span>
+    );
+}
+
 /**
  * Where a rent share stands: owing, credit past this month's part, or how far toward it. With
  * `owed` (what's owed in the rent account altogether), says when it's credit covering for shares

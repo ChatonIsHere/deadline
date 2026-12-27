@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import {
@@ -26,6 +26,10 @@ import {
     type OpenAccountInput,
     paySplitsInput,
     renameAccountInput,
+    payRentInput,
+    type PayRentInput,
+    rentAccountInput,
+    type RentAccountInput,
     spendInput,
     incomeInput,
     type IncomeInput,
@@ -97,6 +101,28 @@ export class BankController {
     @Post('runners/:runnerId/move')
     move(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Body(new ZodPipe(bankMoveInput)) body: BankMoveInput) {
         return this.money.move(user, id, body);
+    }
+
+    /** The rent account of the runner's own home: opening it, its name, closing it. */
+    @Post('runners/:runnerId/rent')
+    openRent(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Body(new ZodPipe(rentAccountInput)) body: RentAccountInput) {
+        return this.bank.openRent(user, id, body);
+    }
+
+    @Patch('runners/:runnerId/rent')
+    renameRent(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Body(new ZodPipe(renameAccountInput)) body: { name: string }) {
+        return this.bank.renameRent(user, id, body.name);
+    }
+
+    @Delete('runners/:runnerId/rent')
+    closeRent(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string) {
+        return this.bank.closeRent(user, id);
+    }
+
+    /** Into the rent account of where the runner lives. */
+    @Post('runners/:runnerId/rent/pay')
+    payRent(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Body(new ZodPipe(payRentInput)) body: PayRentInput) {
+        return this.bank.payRent(user, id, body);
     }
 
     /** To another runner, a fixer or a crew. */

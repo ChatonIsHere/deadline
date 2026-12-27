@@ -1,4 +1,3 @@
-import { hasBedroom } from '@shared/furnishings';
 import { periodName, signed } from '@shared/downtime';
 import type { RunnerView, WillView } from '@shared/schemas';
 import { useQueryClient } from '@tanstack/react-query';
@@ -61,7 +60,7 @@ export function useRunnerAlerts(runner: RunnerView): RunnerAlert[] {
 const tabLink = (runner: RunnerView, tab: RunnerTab) => `/runners/${runner.slug}${tab === 'profile' ? '' : `/${tab}`}`;
 
 /**
- * Public profile · Lifestyle · Bedroom (while they live somewhere with one) · Banking · Inventory · Vehicles · Neuroport (if they want it) · Files · Inventions · Edit runner, the first thing on a runner's pages for their player and
+ * Public profile · Lifestyle · Home · Banking · Inventory · Vehicles · Neuroport (if they want it) · Files · Inventions · Edit runner, the first thing on a runner's pages for their player and
  * admins, pinned to the top as the page scrolls. Downtime and Bank show what's in them, and a blue
  * count of what's waiting on you there. It has to be a child of the page itself, not of a smaller
  * box, or it only stays pinned while that box is on screen.
@@ -91,7 +90,7 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
     const tabs: { tab: RunnerTab; label: string; extra?: ReactNode }[] = [
         { tab: 'profile', label: 'Public profile' },
         { tab: 'downtime', label: 'Lifestyle', extra: `${runner.downtime!.balance} DT` },
-        ...(hasBedroom(runner.downtime!.living) ? [{ tab: 'bedroom' as const, label: 'Home' }] : []),
+        { tab: 'bedroom', label: 'Home' },
         { tab: 'bank', label: 'Banking', extra: open.length ? <Eb amount={total} className="font-normal" /> : undefined },
         { tab: 'inventory', label: 'Inventory' },
         ...(runner.garage ? [{ tab: 'vehicles' as const, label: 'Vehicles', extra: runner.garage.vehicles || undefined }] : []),

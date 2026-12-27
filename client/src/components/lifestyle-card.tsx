@@ -3,6 +3,7 @@ import { MORALE_SAVING } from '@shared/hq';
 import type { PlaceToTake } from '@shared/properties';
 import { type LivingInput, type RunnerInput, type RunnerView } from '@shared/schemas';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { Choice, Eb, Loading, Say } from '@/components/common';
 import { placeLine, TemplateDetails } from '@/components/property';
 import { Button } from '@/components/ui/button';
@@ -31,7 +32,7 @@ function LifestylePick({ value, onChange, percent = 0 }: { value: LivingInput['l
     );
 }
 
-/** How a runner lives, on their Lifestyle page, with what it and where they live come to. Where is the Property card's. */
+/** How a runner lives, on their Lifestyle page, with what it and where they live come to. Where is on their Home page. */
 export function LifestyleCard({ runner }: { runner: RunnerView }) {
     // Starts again from what's saved whenever that changes (a save here, or elsewhere)
     return runner.downtime && <LifestyleEditor key={runner.downtime.lifestyle} runner={runner} />;
@@ -52,7 +53,7 @@ function LifestyleEditor({ runner }: { runner: RunnerView }) {
     const off = discountText(d.discount);
     return (
         <Card id="living" className="scroll-mt-16 space-y-4">
-            <CardTitle private help="how well they live, on top of where: it adds to the downtime they get each month and per gig, and to what's due on the 1st. where they live is on the Property card.">
+            <CardTitle private help="how well they live, on top of where: it adds to the downtime they get each month and per gig, and to what's due on the 1st. where they live is on their Home page.">
                 Lifestyle
             </CardTitle>
             <LifestylePick value={value} onChange={setValue} percent={d.discount.lifestyle} />
@@ -66,8 +67,11 @@ function LifestyleEditor({ runner }: { runner: RunnerView }) {
                     )}
                 </p>
             )}
-            {!d.living && <Say>nowhere to live yet. find a place on the Property card.</Say>}
-            <div className="flex justify-end gap-2">
+            {!d.living && <Say>nowhere to live yet. find a place on their Home page.</Say>}
+            <div className="flex flex-wrap justify-end gap-2">
+                <Button asChild variant="outline" className="mr-auto">
+                    <Link to={`/runners/${runner.slug}/bedroom`}>Open Home</Link>
+                </Button>
                 <Button variant="ghost" disabled={!dirty} onClick={() => setValue(saved)}>
                     Undo
                 </Button>
@@ -88,7 +92,7 @@ export function StartCard({ value, places, onChange }: { value: Start; places: P
     const place = places?.find((p) => p.id === value.templateId);
     return (
         <Card className="space-y-4">
-            <CardTitle help="where they live sets the downtime they get each month and per gig, and what's due on the 1st. they can move later, on their Lifestyle page.">Where they start out</CardTitle>
+            <CardTitle help="where they live sets the downtime they get each month and per gig, and what's due on the 1st. they can move later, on their Home page.">Where they start out</CardTitle>
             <div className="grid gap-2 sm:grid-cols-2">
                 <Choice active={free} onClick={() => onChange({ living: FREE_START, templateId: null })} title="Cube hotel" hint={`first month free${cube ? `, then ${eb(cube.rent ?? 0)} a month` : ''}.`} />
                 <Choice active={!free} onClick={() => free && onChange({ living: null, templateId: null })} title="Somewhere they pay for" hint="pick it below. its first month's rent is due when you save." />

@@ -4,31 +4,49 @@ import type { RunnerView } from '@shared/schemas';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
+import { BalancedColumns } from '@/components/balanced-columns';
 import { ConfirmButton, Eb, FieldError, Loading, Say } from '@/components/common';
+import { RentCard } from '@/components/home-rent';
+import { PropertyCard } from '@/components/property';
 import { Text } from '@/components/ref-text';
 import { hasPrivatePages, RunnerPage } from '@/components/runner-tabs';
+import { RoomsCard } from '@/components/shared-rooms';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, overlineClass } from '@/components/ui/card';
 import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label, Textarea, WithSource } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { api, useAction, useBankChoices, useRunner } from '@/lib/api';
+import { api, useAction, useBankChoices, useRunner, useRunnerBank, useSharing } from '@/lib/api';
 import { type PickedEntry, pathOf, useEntriesWhere } from '@/lib/entry-pick';
 
-const useBedroom = (runnerId: string | undefined) => useQuery({ queryKey: ['runners', runnerId, 'bedroom'], queryFn: () => api<BedroomView>(`/api/runners/${runnerId}/bedroom`), enabled: !!runnerId, retry: false });
+const useBedroom = (runnerId: string | undefined, on: boolean) => useQuery({ queryKey: ['runners', runnerId, 'bedroom'], queryFn: () => api<BedroomView>(`/api/runners/${runnerId}/bedroom`), enabled: !!runnerId && on, retry: false });
 
-/** A runner's bedroom: what they've furnished it with. Only their player and admins, and only while they live somewhere with a bed. */
+/** Where a runner lives: their places, the rent, the rooms they let, and (while they live somewhere with a bed) what they've furnished it with. Only their player and admins. */
 export function RunnerBedroomPage() {
     const { id } = useParams();
     const { data: runner, isError } = useRunner(id);
-    const { data: room } = useBedroom(runner?.id);
+    const mine = !!runner && hasPrivatePages(runner);
+    const bed = mine && hasBedroom(runner.downtime!.living);
+    const { data: room } = useBedroom(runner?.id, bed);
+    const { data: bank } = useRunnerBank(runner?.id, mine);
+    const { data: sharing } = useSharing(runner?.id, mine);
 
     if (isError) return <Say>no such runner.</Say>;
     if (!runner) return <Loading>pulling records...</Loading>;
-    if (!hasPrivatePages(runner) || !hasBedroom(runner.downtime!.living)) return <Navigate to={`/runners/${runner.slug}`} replace />;
+    if (!mine) return <Navigate to={`/runners/${runner.slug}`} replace />;
 
-    return <RunnerPage runner={runner} label="HOME">{room ? <Bedroom runner={runner} room={room} /> : <Loading>opening the door...</Loading>}</RunnerPage>;
+    return (
+        <RunnerPage runner={runner} label="HOME">
+            {/* Keyed by runner, so what's typed for one never lands on another */}
+            <BalancedColumns key={runner.id}>
+                <PropertyCard key="property" id="property" holder={{ kind: 'runners', id: runner.id, name: runner.handle, runner }} />
+                {bank?.rent && <RentCard key="rent" runner={runner} bank={bank} sharing={sharing} />}
+                {sharing?.home && <RoomsCard key="rooms" runner={runner} sharing={sharing} />}
+                {bed && (room ? <Bedroom key="furnishings" runner={runner} room={room} /> : <Loading key="furnishings">opening the door...</Loading>)}
+            </BalancedColumns>
+        </RunnerPage>
+    );
 }
 
 function Bedroom({ runner, room }: { runner: RunnerView; room: BedroomView }) {
@@ -36,7 +54,7 @@ function Bedroom({ runner, room }: { runner: RunnerView; room: BedroomView }) {
     const remove = useAction((f: FurnishingView) => api(`/api/runners/${runner.id}/bedroom/${f.id}`, 'DELETE'), 'taken out.');
     const full = room.furnishings.length >= MAX_FURNISHINGS;
     return (
-        <Card className="max-w-3xl space-y-4">
+        <Card className="space-y-4">
             <CardTitle
                 private
                 help="furnish their own bedroom, and the rooms they share with whoever lives there. from the compendium's home gear, or anything else. mostly for the look of the place, but a Hidden Compartment or Fire Safe goes in their inventory, and soundproofing is noted. it's all theirs: moving house, it comes along and waits to be put in a room."
@@ -46,29 +64,23 @@ function Bedroom({ runner, room }: { runner: RunnerView; room: BedroomView }) {
                     </Button>
                 }
             >
-                Home
+                Furnishings
             </CardTitle>
-            <div className="grid gap-3 sm:grid-cols-2">
+            {room.housemates.length > 0 && (
                 <div>
-                    <p className={overlineClass}>Where</p>
-                    <p className="text-sm">{room.place ?? 'nowhere set'}</p>
+                    <p className={overlineClass}>Living there too</p>
+                    <p className="text-sm">
+                        {room.housemates.map((h, i) => (
+                            <span key={h.id}>
+                                {i > 0 && ', '}
+                                <Link to={`/runners/${h.slug}`} className="text-primary underline underline-offset-2">
+                                    {h.handle}
+                                </Link>
+                            </span>
+                        ))}
+                    </p>
                 </div>
-                {room.housemates.length > 0 && (
-                    <div>
-                        <p className={overlineClass}>Living there too</p>
-                        <p className="text-sm">
-                            {room.housemates.map((h, i) => (
-                                <span key={h.id}>
-                                    {i > 0 && ', '}
-                                    <Link to={`/runners/${h.slug}`} className="text-primary underline underline-offset-2">
-                                        {h.handle}
-                                    </Link>
-                                </span>
-                            ))}
-                        </p>
-                    </div>
-                )}
-            </div>
+            )}
             {room.furnishings.length ? (
                 <ul className="space-y-3">
                     {room.furnishings.map((f) => (

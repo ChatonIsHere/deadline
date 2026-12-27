@@ -277,8 +277,8 @@ export interface MonthlyLine {
     restore?: string | null;
     /** Their Humanity after the month's change, when it's tracked */
     humanityNow?: { current: number; max: number } | null;
-    /** When they bank: their primary account, and whether what's due came out of it */
-    bill?: { accountId: string; account: string; paid: boolean } | null;
+    /** When they bank: the account (or accounts, by name) what's due came out of, or that didn't cover it, what's still owed, and every account money moved in */
+    bill?: { accountId: string; account: string; paid: boolean; owed: number; accountIds: string[] } | null;
     /** Found resources: the lifestyle they lived on this month, for nothing */
     found?: string | null;
 }
@@ -286,7 +286,7 @@ export interface MonthlyLine {
 /** For a runner who banks: the account what's due came out of, or ''. */
 const paidFrom = (l: MonthlyLine) => (l.bill?.paid ? ` (paid from ${l.bill.account})` : '');
 /** For a runner who banks: a line when their primary account didn't cover what's due, or ''. */
-const unpaidLine = (l: MonthlyLine) => (l.bill && !l.bill.paid ? `\n**Not enough in ${l.bill.account} for that.** Pay it from their bank page.` : '');
+const unpaidLine = (l: MonthlyLine) => (l.bill && !l.bill.paid ? `\n**Not enough in ${l.bill.account} for ${l.bill.owed < l.due ? `${l.bill.owed.toLocaleString('en-GB')}eb of it` : 'that'}.** Pay it from their bank page.` : '');
 
 /** What a crew Morale Boost did for a character's month, as a line, or ''. */
 const moraleLine = (l: MonthlyLine) => {

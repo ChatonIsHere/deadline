@@ -10,7 +10,11 @@ import { rankMap, stringList } from '../prisma/json';
 import { type Db, PrismaService } from '../prisma/prisma.service';
 import { hqRent } from '../crews/rent';
 import { type RentShareRule, rentOwed, shareDues } from '../crews/rent-shares';
-import { monthlyDues } from '../runners/living';
+import { type MonthParts, monthlyParts } from '../runners/living';
+import { homeOwners, asCustom } from '../runners/sharing';
+import { livingFor, nextPeriod, periodAt } from '../shared/downtime';
+import { zonesOf } from '../auth/zones';
+import { closeRentAccount, depositPrimary, hostsOf, lockAccount, owedOf, rentAccountsOf, rentHeld, residentsOf } from './rent-account';
 import { DiscountsService } from '../settings/discounts.service';
 import { orderedRoles } from '../shared/roles';
 import { splitGigPay } from '../shared/pay';
@@ -41,6 +45,10 @@ import {
     type RunnerCard,
     type RunnerBankView,
     type SpendInput,
+    type HomeRentView,
+    type PayRentInput,
+    type RentAccountInput,
+    rentAccountInput,
     type IncomeInput,
     INCOME_TYPES,
     MAX_BANK_NOTE,
@@ -60,6 +68,8 @@ export interface EntryFor {
     gigId?: string | null;
     crewId?: string | null;
     transferId?: string | null;
+    /** In a rent account: whose share it counts toward */
+    shareRunnerId?: string | null;
 }
 
 /** Things spent on before, suggested in the spend box */
@@ -146,7 +156,7 @@ export interface GigDeposit {
  */
 export async function owedBills(db: Db, runnerId: string): Promise<OwedBill[]> {
     const rows = await db.downtimeEntry.findMany({ where: { runnerId, kind: 'monthly', billed: true, paidAt: null, rent: { gt: 0 } }, orderBy: { month: 'asc' } });
-    return rows.map((r) => ({ month: r.month, amount: r.rent ?? 0, since: r.createdAt.getTime() }));
+    return rows.map((r) => ({ month: r.month, amount: owedOf(r).total, rent: owedOf(r).rent, since: r.createdAt.getTime() }));
 }
 
 const uuid = z.uuid();
@@ -175,7 +185,8 @@ type AccountRow = Prisma.BankAccountGetPayload<{ include: typeof ACCOUNT_INCLUDE
  * and money sent to them goes, and may pick another to pay their living costs from.
  * Money only comes in as the opening balance, gig pay, money sent in a chat, out of a crew
  * fund, or an admin's correction. Balances are the sum of the entries, and every change that
- * takes money out locks the account first, so two can't both see enough in it.
+ * takes money out locks the account first, so two can't both see enough in it. The rent account of
+ * someone's home has no holders and works differently: see rent-account.ts.
  */
 @Injectable()
 export class BankService {
@@ -201,7 +212,8 @@ export class BankService {
         const accountIds = held.map((h) => h.accountId);
         const crewIds = crews.map((c) => c.crewId);
         const founderOf = new Set(crews.filter((c) => c.rank === stringList(c.crew.ranks)[0]).map((c) => c.crewId));
-        const [balances, parties, spent, allCrewAccounts, goals, shares] = await Promise.all([
+        const [rent, balances, parties, spent, allCrewAccounts, goals, shares] = await Promise.all([
+            this.homeRentView(runner, held.filter((h) => !h.account.closedAt).map((h) => h.colour)),
             this.balances(accountIds),
             this.parties(runnerId, accountIds),
             accountIds.length
@@ -248,7 +260,9 @@ export class BankService {
         const target = (s: { accountId: string | null; crewAccountId: string | null; crewId: string | null }): SplitTarget | null =>
             s.accountId && openHeld.has(s.accountId)
                 ? { kind: 'account', id: s.accountId }
-                : s.crewAccountId && shareIds.has(s.crewAccountId)
+                : s.accountId && s.accountId === rent?.account?.id
+                  ? { kind: 'rent', id: s.accountId }
+                  : s.crewAccountId && shareIds.has(s.crewAccountId)
                   ? { kind: 'share', id: s.crewAccountId }
                   : s.crewId && inCrews.has(s.crewId)
                     ? { kind: 'contribute', id: s.crewId }
@@ -284,6 +298,7 @@ export class BankService {
                 const to = s.kind === 'percent' && s.percent ? target(s) : null;
                 return to ? [{ to, percent: s.percent! }] : [];
             }),
+            rent,
             owed,
             parties,
         };
@@ -316,11 +331,15 @@ export class BankService {
         }
 
         let accountIds = (await this.prisma.bankHolder.findMany({ where: { runnerId }, select: { accountId: true } })).map((h) => h.accountId);
-        if (q.accountId) {
+        // Their own money in rent accounts is theirs to see, wherever they've lived; everyone living somewhere sees what's gone in and out for the rent
+        let whose: Prisma.BankEntryWhereInput = { OR: [{ accountId: { in: accountIds } }, { shareRunnerId: runnerId }] };
+        if (q.accountId && q.accountId === (await rentAccountsOf(this.prisma, [runnerId])).get(runnerId)?.id) whose = { accountId: q.accountId, shareRunnerId: { not: null } };
+        else if (q.accountId) {
             if (!accountIds.includes(q.accountId)) throw new NotFoundException('No such account.');
             accountIds = [q.accountId];
+            whose = { accountId: q.accountId };
         }
-        const where: Prisma.BankEntryWhereInput = { accountId: { in: accountIds }, createdAt, ...words, ...withWhom(q.with) };
+        const where: Prisma.BankEntryWhereInput = { AND: [whose, words, withWhom(q.with)], createdAt };
         const [rows, total] = await Promise.all([
             this.prisma.bankEntry.findMany({ where, include: { account: { select: { name: true } } }, orderBy: [{ createdAt: 'desc' }, { seq: 'desc' }], ...page }),
             this.prisma.bankEntry.count({ where }),
@@ -540,7 +559,7 @@ export class BankService {
         const runner = await this.runner(runnerId);
         this.ownRunner(user, runner);
         const held = await this.prisma.bankHolder.findMany({ where: { runnerId, account: { closedAt: null } }, include: { account: true } });
-        const { crews, shares } = await this.splitTargets(this.prisma, runnerId);
+        const { crews, shares, rent } = await this.splitTargets(this.prisma, runnerId);
         const goals = await this.goals(held.map((h) => h.account));
         const check = (to: SplitTarget, first: boolean) => {
             if (to.kind === 'account') {
@@ -548,13 +567,15 @@ export class BankService {
                 if (!h) throw new BadRequestException(`${runner.handle} doesn't hold that account.`);
                 if (h.primary) throw new BadRequestException('The primary account gets what the shares leave. Pick other accounts.');
                 if (first && goals.get(h.accountId)?.goal == null) throw new BadRequestException(`${h.account.name} needs a goal to be filled first.`);
+            } else if (to.kind === 'rent') {
+                if (rent?.id !== to.id) throw new BadRequestException(`That isn't the rent account of where ${runner.handle} lives.`);
             } else if (to.kind === 'share') {
                 if (!shares.some((x) => x.id === to.id)) throw new BadRequestException(`That isn't a rent share ${runner.handle} has.`);
             } else if (!crews.some((c) => c.crewId === to.id)) throw new BadRequestException(`${runner.handle} isn't in that crew.`);
         };
         priority.forEach((to) => check(to, true));
         splits.forEach((s) => check(s.to, false));
-        const place = (to: SplitTarget) => (to.kind === 'account' ? { accountId: to.id } : to.kind === 'share' ? { crewAccountId: to.id } : { crewId: to.id });
+        const place = (to: SplitTarget) => (to.kind === 'account' || to.kind === 'rent' ? { accountId: to.id } : to.kind === 'share' ? { crewAccountId: to.id } : { crewId: to.id });
         await this.prisma.$transaction(async (tx) => {
             await this.lockRunner(tx, runnerId);
             await tx.paySplit.deleteMany({ where: { runnerId } });
@@ -572,7 +593,7 @@ export class BankService {
      * Where gig pay can go in a runner's crews: each crew they're in as a whole (its income split
      * divides it; `room` is what its priority accounts still need, null if it fills none first),
      * and their rent shares (the crew's rent account, their part of the rent as the goal, their
-     * share of it as the balance).
+     * share of it as the balance). And the same in the rent account of the place they live in.
      */
     private async splitTargets(db: Db, runnerId: string) {
         const members = await db.crewMember.findMany({ where: { runnerId }, select: { crewId: true, crew: { select: { name: true } } } });
@@ -584,7 +605,9 @@ export class BankService {
             const crew = members.find((m) => m.crewId === state.account.crewId)!;
             return share ? [{ ...state.account, crew: crew.crew, goal: share.due, balance: share.balance }] : [];
         });
-        return { crews, shares };
+        const account = (await rentAccountsOf(db, [runnerId])).get(runnerId);
+        const rent = account ? { id: account.id, name: account.name, goal: (await this.monthParts([runnerId], db)).get(runnerId)?.home ?? 0, balance: (await rentHeld(db, account)).get(runnerId) ?? 0 } : null;
+        return { crews, shares, rent };
     }
 
     /**
@@ -651,15 +674,17 @@ export class BankService {
     /**
      * The goal each account saves to: what gig pay fills it to, and where its pay split share
      * stops. An account someone pays their living costs from aims at a month of them (theirs
-     * added up, as the month start would charge them now), worked out when read, so it follows
+     * added up, as the month start would charge them now, less rent paid out of a rent account), worked out when read, so it follows
      * where and how they live, discounts and crew perks. Its own goal comes back when it stops.
      */
     private async goals(accounts: { id: string; goal: number | null }[], db: Db = this.prisma): Promise<Map<string, { goal: number | null; bills: boolean }>> {
         const ids = accounts.map((a) => a.id);
         const payers = ids.length ? await db.bankHolder.findMany({ where: { accountId: { in: ids }, bills: true, account: { closedAt: null }, runner: { status: 'active' } }, include: { runner: true } }) : [];
-        const dues = await monthlyDues(db, this.discounts, payers.map((p) => p.runner));
+        const [dues, rents] = await Promise.all([monthlyParts(db, this.discounts, payers.map((p) => p.runner)), rentAccountsOf(db, payers.map((p) => p.runnerId))]);
+        // The rent of somewhere with a rent account comes out of that instead
+        const due = (id: string) => (dues.get(id)?.rest ?? 0) + (rents.has(id) ? 0 : (dues.get(id)?.home ?? 0));
         const bills = new Map<string, number>();
-        for (const p of payers) bills.set(p.accountId, (bills.get(p.accountId) ?? 0) + (dues.get(p.runnerId) ?? 0));
+        for (const p of payers) bills.set(p.accountId, (bills.get(p.accountId) ?? 0) + due(p.runnerId));
         return new Map(accounts.map((a) => [a.id, bills.has(a.id) ? { goal: bills.get(a.id)!, bills: true } : { goal: a.goal, bills: false }]));
     }
 
@@ -832,6 +857,7 @@ export class BankService {
         if (!user.isAdmin) throw new ForbiddenException();
         const account = await this.account(accountId);
         if (account.closedAt) throw new BadRequestException(`${account.name} is closed.`);
+        if (account.rentForId) throw new BadRequestException(`${account.name} is a rent account: change what's in one of their own accounts, and pay in from there.`);
         const entry: EntryFor = { kind: 'admin', note: input.note, byName: user.name ?? 'Admin', byUserId: user.id };
         await this.prisma.$transaction(async (tx) => {
             if (input.amount < 0) await this.debit(tx, accountId, -input.amount, entry);
@@ -845,7 +871,7 @@ export class BankService {
 
     /** One change to an account at a time. */
     async lockAccount(tx: Tx, accountId: string) {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`bank:${accountId}`}))`;
+        await lockAccount(tx, accountId);
     }
 
     /** Takes money out, if it's there. What's left. */
@@ -861,11 +887,7 @@ export class BankService {
 
     /** Puts money in the runner's primary account. The account, or null when they don't bank (nothing changes). */
     async depositPrimary(tx: Tx, runnerId: string, amount: number, entry: EntryFor): Promise<{ id: string; name: string } | null> {
-        if (amount <= 0) return null;
-        const primary = await tx.bankHolder.findFirst({ where: { runnerId, primary: true, account: { closedAt: null } }, include: { account: true } });
-        if (!primary) return null;
-        await tx.bankEntry.create({ data: { accountId: primary.accountId, amount, ...entry } });
-        return { id: primary.accountId, name: primary.account.name };
+        return depositPrimary(tx, runnerId, amount, entry);
     }
 
     /**
@@ -879,12 +901,13 @@ export class BankService {
         if (pay <= 0) return null;
         const primary = await tx.bankHolder.findFirst({ where: { runnerId: runner.id, primary: true, account: { closedAt: null } }, include: { account: true } });
         if (!primary) return null;
-        const { crews: inCrews, shares: myShares } = await this.splitTargets(tx, runner.id);
+        const { crews: inCrews, shares: myShares, rent } = await this.splitTargets(tx, runner.id);
         const found = await tx.paySplit.findMany({
             where: {
                 runnerId: runner.id,
                 OR: [
                     { account: { closedAt: null, holders: { some: { runnerId: runner.id } } }, accountId: { not: primary.accountId } },
+                    ...(rent ? [{ accountId: rent.id }] : []),
                     { crewAccountId: { in: myShares.map((t) => t.id) } },
                     { crewId: { in: inCrews.map((c) => c.crewId) } },
                 ],
@@ -899,6 +922,8 @@ export class BankService {
             rows.map(async (r) => {
                 // To a crew as a whole: in priority, what its income split's priority accounts still need; as a percent, no limit
                 if (r.crew) return { ...r, goal: r.kind === 'priority' ? r.crew.room : null, room: r.kind === 'priority' ? r.crew.room : null };
+                // Their share in the rent account of where they live fills up to their part of the rent
+                if (rent && r.accountId === rent.id) return { ...r, goal: rent.goal, room: rent.goal - rent.balance };
                 const goal = r.account ? (goals.get(r.account.id)?.goal ?? null) : (r.share?.goal ?? null);
                 const balance = goal == null ? 0 : r.account ? await this.balance(r.account.id, tx) : r.share!.balance;
                 return { ...r, goal, room: goal == null ? null : goal - balance };
@@ -919,7 +944,7 @@ export class BankService {
         const credit = async (r: (typeof sized)[number], amount: number, own: string, crew: string) => {
             if (amount <= 0) return;
             if (r.account) {
-                await tx.bankEntry.create({ data: { ...entry, accountId: r.account.id, amount, note: `${what} (${own})` } });
+                await tx.bankEntry.create({ data: { ...entry, accountId: r.account.id, amount, note: `${what} (${own})`, ...(r.account.id === rent?.id && { shareRunnerId: runner.id }) } });
                 accountIds.push(r.account.id);
                 parts.push(`${r.account.name} (${eb(amount)})`);
             } else if (r.share) {
@@ -1140,8 +1165,184 @@ export class BankService {
 
     /** Tells the players of everyone holding these accounts that their bank pages changed. */
     async tellHolders(accountIds: string[], alsoUserIds: (string | null | undefined)[] = []) {
-        const holders = accountIds.length ? await this.prisma.bankHolder.findMany({ where: { accountId: { in: accountIds } }, select: { runner: { select: { ownerId: true } } } }) : [];
+        const [holders, rents] = accountIds.length
+            ? await Promise.all([this.prisma.bankHolder.findMany({ where: { accountId: { in: accountIds } }, select: { runner: { select: { ownerId: true } } } }), this.prisma.bankAccount.findMany({ where: { id: { in: accountIds }, rentForId: { not: null } }, select: { rentForId: true } })])
+            : [[], []];
         this.tell([...alsoUserIds, ...holders.map((h) => h.runner.ownerId)]);
+        for (const r of rents) await this.tellHome(r.rentForId!);
+    }
+
+    /** Tells the players of everyone living in a runner's home (and anyone who just left it) that its rent changed. */
+    async tellHome(hostId: string, also: (string | null)[] = []) {
+        const ids = [...(await residentsOf(this.prisma, hostId)), ...also.filter((x) => x !== null)];
+        this.tell((await this.prisma.runner.findMany({ where: { id: { in: ids } }, select: { ownerId: true } })).map((r) => r.ownerId));
+    }
+
+    // Rent accounts (rent-account.ts)
+
+    /** What each runner's next month comes to, their home's rent apart from the rest. */
+    async monthParts(runnerIds: string[], db: Db = this.prisma): Promise<Map<string, MonthParts>> {
+        return monthlyParts(db, this.discounts, await db.runner.findMany({ where: { id: { in: runnerIds } } }));
+    }
+
+    /** The rent on where a runner lives: whose share is what, and what's in its rent account for each. `colours`: ones their own accounts have. */
+    private async homeRentView(runner: Runner, colours: number[]): Promise<HomeRentView | null> {
+        const hostId = (await hostsOf(this.prisma, [runner.id])).get(runner.id);
+        if (!hostId) return null;
+        const ids = await residentsOf(this.prisma, hostId);
+        const [rows, parts, account, owners, unpaid] = await Promise.all([
+            this.prisma.runner.findMany({ where: { id: { in: ids } } }),
+            this.monthParts(ids),
+            this.prisma.bankAccount.findFirst({ where: { rentForId: hostId, closedAt: null } }),
+            homeOwners(this.prisma, [hostId]),
+            this.prisma.downtimeEntry.findMany({ where: { runnerId: { in: ids }, kind: 'monthly', billed: true, paidAt: null, rentPart: { gt: 0 } } }),
+        ]);
+        const held = account ? await rentHeld(this.prisma, account) : new Map<string, number>();
+        const canManage = hostId === runner.id;
+        const people = ids
+            .map((id) => ({ runner: toCard(rows.find((r) => r.id === id)!), due: parts.get(id)?.home ?? 0, balance: held.get(id) ?? 0, owed: unpaid.filter((e) => e.runnerId === id).reduce((sum, e) => sum + owedOf(e).rent, 0) }))
+            .filter((p) => account || canManage || p.runner.id === runner.id);
+        const due = people.reduce((sum, p) => sum + p.due, 0);
+        if (!account && !due) return null;
+        const host = rows.find((r) => r.id === hostId)!;
+        const zone = runner.ownerId ? (await zonesOf(this.prisma, [runner.ownerId])).get(runner.ownerId)! : 'UTC';
+        return {
+            host: toCard(host),
+            canManage,
+            place: livingFor(host.living, asCustom(host.customLiving))?.label ?? '',
+            owned: owners.has(hostId),
+            due,
+            month: nextPeriod(periodAt(Date.now(), zone)),
+            account: account && { id: account.id, name: account.name, balance: [...held.values()].reduce((sum, b) => sum + b, 0), colour: [0, 1, 2, 3, 4, 5, 6].find((c) => !colours.includes(c)) ?? 0 },
+            people,
+        };
+    }
+
+    /**
+     * Opens the rent account of a runner's home: a new, empty one, or one of theirs turned into it.
+     * Then what's in it is shared out between the people living there as they say, and nobody holds
+     * it any more: money only leaves it for each one's share, or back to whoever it belongs to.
+     */
+    async openRent(user: Actor, hostId: string, input: RentAccountInput): Promise<RunnerBankView> {
+        const { name, accountId, shares } = rentAccountInput.parse(input);
+        const host = await this.runner(hostId);
+        this.ownRunner(user, host);
+        const taken = accountId ? (await this.holder(user, accountId, hostId)).account : null;
+        const tell = await this.prisma.$transaction(async (tx) => {
+            // Shares and rooms change under this lock too (SharingService)
+            await tx.$queryRaw`SELECT id FROM runners WHERE id = ${hostId}::uuid FOR UPDATE`;
+            if ((await hostsOf(tx, [hostId])).get(hostId) !== hostId) throw new BadRequestException(`${host.handle} has no place of their own to pay rent on.`);
+            if (await tx.bankAccount.count({ where: { rentForId: hostId } })) throw new BadRequestException(`${host.handle}'s place has a rent account already.`);
+            if (!(await this.banks(hostId, tx))) throw new BadRequestException(`${host.handle} needs a bank account first.`);
+            if (!taken) {
+                await tx.bankAccount.create({ data: { name, rentForId: hostId } });
+                return [];
+            }
+            for (const h of [...taken.holders].sort((a, b) => a.runnerId.localeCompare(b.runnerId))) await this.lockRunner(tx, h.runnerId);
+            await this.lockAccount(tx, taken.id);
+            const holders = await tx.bankHolder.findMany({ where: { accountId: taken.id }, include: { runner: true } });
+            for (const h of holders) await this.notLast(tx, h.runner, taken.id);
+            const residents = new Set(await residentsOf(tx, hostId));
+            // Someone living elsewhere would lose what's theirs in it
+            const outside = holders.find((h) => !residents.has(h.runnerId));
+            if (outside) throw new BadRequestException(`${outside.runner.handle} holds ${taken.name} too, and doesn't live there. Take them off it first, or open a new account.`);
+            if (await tx.loan.count({ where: { accountId: taken.id, status: { in: ['requested', 'countered', 'offered', 'building', 'active'] } } })) throw new BadRequestException(`${taken.name} has loans or payment plans going. Settle those first, or open a new account.`);
+            if (await tx.loanPool.count({ where: { accountId: taken.id, open: true } })) throw new BadRequestException(`${taken.name} lends money. Turn that off first, or open a new account.`);
+            if (shares.some((s) => !residents.has(s.runnerId)) || new Set(shares.map((s) => s.runnerId)).size !== shares.length) throw new BadRequestException('Share it out between the people living there.');
+            for (const s of shares) if (s.amount && !(await this.banks(s.runnerId, tx))) throw new BadRequestException("Someone it's shared out to has no bank account. Leave them at nothing.");
+            const balance = await this.balance(taken.id, tx);
+            const out = shares.reduce((sum, s) => sum + s.amount, 0);
+            if (out !== balance) throw new BadRequestException(`${taken.name} has ${eb(balance)}, and that shares out ${eb(out)}.`);
+            const who = { runnerId: hostId, byName: atHandle(host), byUserId: user.id };
+            if (balance) {
+                await tx.bankEntry.create({ data: { accountId: taken.id, amount: -balance, kind: 'transferOut', note: 'Shared out when it became the rent account', ...who } });
+                for (const s of shares) if (s.amount) await tx.bankEntry.create({ data: { accountId: taken.id, amount: s.amount, kind: 'transferIn', note: 'Theirs when it became the rent account', ...who, shareRunnerId: s.runnerId } });
+            }
+            await tx.bankHolder.deleteMany({ where: { accountId: taken.id } });
+            await tx.bankInvite.deleteMany({ where: { accountId: taken.id } });
+            // Gig pay sent there still goes there, for the people living there: it's their share now
+            await tx.paySplit.deleteMany({ where: { accountId: taken.id, runnerId: { notIn: [...residents] } } });
+            for (const h of holders) await this.promote(tx, h.runnerId);
+            await tx.bankAccount.update({ where: { id: taken.id }, data: { name, goal: null, rentForId: hostId } });
+            return holders.map((h) => h.runner.ownerId);
+        });
+        this.tell(tell);
+        await this.tellHome(hostId);
+        return this.forRunner(user, hostId);
+    }
+
+    async renameRent(user: Actor, hostId: string, name: string): Promise<RunnerBankView> {
+        const { id } = await this.rentAccountOf(user, hostId);
+        await this.prisma.bankAccount.update({ where: { id }, data: { name } });
+        await this.tellHome(hostId);
+        return this.forRunner(user, hostId);
+    }
+
+    /** Closes their home's rent account. Everyone gets back what's theirs, and rent comes out of their own accounts again. */
+    async closeRent(user: Actor, hostId: string): Promise<RunnerBankView> {
+        await this.rentAccountOf(user, hostId);
+        await this.prisma.$transaction((tx) => closeRentAccount(tx, hostId));
+        await this.tellHome(hostId);
+        return this.forRunner(user, hostId);
+    }
+
+    /** Into the rent account of where the runner lives. It counts toward their own share, or, from whoever has the place, anyone's living there. */
+    async payRent(user: Actor, runnerId: string, { accountId, amount, forId }: PayRentInput, note = ''): Promise<RunnerBankView> {
+        const { account: from, runner } = await this.holder(user, accountId, runnerId);
+        const whose = forId ?? runnerId;
+        const hostId = await this.prisma.$transaction(async (tx) => {
+            const rent = (await rentAccountsOf(tx, [runnerId])).get(runnerId);
+            if (!rent) throw new BadRequestException(`Where ${runner.handle} lives has no rent account.`);
+            if (whose !== runnerId) {
+                if (rent.rentForId !== runnerId) throw new BadRequestException('Only whoever has the place can pay in for someone else.');
+                if (!(await residentsOf(tx, runnerId)).includes(whose)) throw new BadRequestException("They don't live there.");
+                if (!(await this.banks(whose, tx))) throw new BadRequestException("They have no bank account, so their rent isn't paid through the bank.");
+            }
+            const other = whose === runnerId ? null : await tx.runner.findUniqueOrThrow({ where: { id: whose } });
+            const who = { runnerId, byName: atHandle(runner), byUserId: user.id };
+            const why = `${other ? ` for ${atHandle(other)}` : ''}${note ? `: ${note}` : ''}`;
+            for (const id of [from.id, rent.id].sort()) await this.lockAccount(tx, id);
+            // It could have closed while this waited
+            if (!(await tx.bankAccount.count({ where: { id: rent.id, closedAt: null } }))) throw new BadRequestException(`${rent.name} is closed.`);
+            await this.debit(tx, from.id, amount, { kind: 'transferOut', note: `To ${rent.name}${why}`.slice(0, MAX_BANK_NOTE), ...who });
+            await tx.bankEntry.create({ data: { accountId: rent.id, amount, kind: 'transferIn', note: `Paid in${why}`.slice(0, MAX_BANK_NOTE), ...who, shareRunnerId: whose } });
+            return rent.rentForId!;
+        });
+        this.tell(from.holders.map((h) => h.runner.ownerId));
+        await this.tellHome(hostId);
+        return this.forRunner(user, runnerId);
+    }
+
+    /** The runner's own money back out of the rent account of where they live, into an account of theirs. */
+    async takeRent(user: Actor, runnerId: string, accountId: string, amount: number, note = ''): Promise<void> {
+        const { account: to, runner } = await this.holder(user, accountId, runnerId);
+        const hostId = await this.prisma.$transaction(async (tx) => {
+            const rent = (await rentAccountsOf(tx, [runnerId])).get(runnerId);
+            if (!rent) throw new BadRequestException(`Where ${runner.handle} lives has no rent account.`);
+            const who = { runnerId, byName: atHandle(runner), byUserId: user.id };
+            const ref = note ? `: ${note}` : '';
+            await this.debitRent(tx, rent, runnerId, amount, { kind: 'transferOut', note: `To ${to.name}${ref}`, ...who });
+            await tx.bankEntry.create({ data: { accountId: to.id, amount, kind: 'transferIn', note: `From ${rent.name}${ref}`, ...who } });
+            return rent.rentForId!;
+        });
+        this.tell(to.holders.map((h) => h.runner.ownerId));
+        await this.tellHome(hostId);
+    }
+
+    /** Takes money out of a rent account that's this runner's, if they have it there. */
+    async debitRent(tx: Tx, account: { id: string; name: string; rentForId: string | null }, runnerId: string, amount: number, entry: EntryFor) {
+        await this.lockAccount(tx, account.id);
+        const mine = (await rentHeld(tx, account)).get(runnerId) ?? 0;
+        if (mine < amount) throw new BadRequestException(`${eb(Math.max(0, mine))} of ${account.name} is theirs.`);
+        await this.debit(tx, account.id, amount, { ...entry, shareRunnerId: runnerId });
+    }
+
+    /** The rent account of a runner's own home, for their player (or an admin) to change */
+    private async rentAccountOf(user: Actor, hostId: string) {
+        this.ownRunner(user, await this.runner(hostId));
+        const account = await this.prisma.bankAccount.findFirst({ where: { rentForId: hostId, closedAt: null } });
+        if (!account) throw new NotFoundException('That place has no rent account.');
+        return account;
     }
 
     /** Money landed in someone's account from somewhere else: they hear, if they want to. */

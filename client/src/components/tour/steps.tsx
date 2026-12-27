@@ -153,7 +153,7 @@ export const STEPS: TourStep[] = [
         anchor: 'runner-living',
         route: () => '/runners/new',
         title: () => 'Where they start out',
-        body: () => <p>where they live sets their downtime: DT each month and after every gig, and the rent. a cube hotel room is free for the first month. it can change later, on their Lifestyle page.</p>,
+        body: () => <p>where they live sets their downtime: DT each month and after every gig, and the rent. a cube hotel room is free for the first month. it can change later, on their Home page.</p>,
         interactive: true,
         skip: making,
         setup: true,
@@ -217,7 +217,7 @@ export const STEPS: TourStep[] = [
                         ) : (
                             <>where {name(ctx)} lives sets their DT each month and after every gig, by itself.</>
                         )}{' '}
-                        it’s always on: where they live is under Property, further down.
+                        it’s always on: where they live is on their Home page.
                     </p>
                 </>
             );

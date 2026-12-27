@@ -1574,11 +1574,12 @@ export const bankRolesInput = z.object({ primary: id, bills: id.nullable() });
 export type BankRolesInput = z.infer<typeof bankRolesInput>;
 /** Places one runner's gig pay can be split between, besides their primary account */
 export const MAX_SPLITS = 10;
-const splitTarget = z.object({ kind: z.enum(['account', 'contribute', 'share']), id });
+const splitTarget = z.object({ kind: z.enum(['account', 'contribute', 'share', 'rent']), id });
 /**
  * Where a part of a runner's gig pay goes: one of their own accounts (`account`, its ID), a crew
  * they're in as a whole (`contribute`, the crew's ID: its income split divides it between the
- * crew's accounts), or their own rent share (`share`, the crew's rent account's ID).
+ * crew's accounts), their own rent share (`share`, the crew's rent account's ID), or their own
+ * share in the rent account of the place they live in (`rent`, its ID).
  */
 export type SplitTarget = z.infer<typeof splitTarget>;
 /**
@@ -1838,7 +1839,10 @@ export type PayBillInput = z.infer<typeof payBillInput>;
 /** A month of living costs a runner who banks hasn't paid: the account they come out of didn't cover them at the month start. */
 export interface OwedBill {
     month: string;
+    /** All that's still owed */
     amount: number;
+    /** How much of it is the rent on their home, when that's paid apart from the rest (a rent account, or a landlord) */
+    rent: number;
     /** When the month start billed it: a week on, it's a Death Save a day until it's paid */
     since: number;
 }
@@ -1855,12 +1859,23 @@ export type MoneyRequestInput = z.infer<typeof moneyRequestInput>;
 export const payRequestInput = z.object({ accountId: id.nullable().default(null), crewAccountId: id.nullable().default(null) });
 export type PayRequestInput = z.infer<typeof payRequestInput>;
 
+/** Opening the rent account of a runner's home: a new one, or (accountId) one they hold turned into it, saying how much of what's in it is whose */
+export const rentAccountInput = z.object({
+    name: text(MAX_ACCOUNT_NAME),
+    accountId: id.nullable().default(null),
+    shares: z.array(z.object({ runnerId: id, amount: z.number().int().min(0).max(MAX_BANK_AMOUNT) })).max(MAX_HOLDERS).default([]),
+});
+export type RentAccountInput = z.input<typeof rentAccountInput>;
+/** Paying into the rent account of the place they live in, from one of the runner's accounts. forId: whose share it counts toward (whoever has the place can pick anyone living there); none: their own */
+export const payRentInput = z.object({ accountId: id, amount: bankAmount, forId: id.nullable().default(null) });
+export type PayRentInput = z.input<typeof payRentInput>;
+
 /** Asking for money from the bank page: of a runner or fixer (in your chat with them), or of one of your crews (in its chat). */
 export const bankRequestInput = z.object({ to: z.object({ kind: z.enum(['runner', 'crew']), id }), amount: bankAmount, note: text(MAX_BANK_NOTE) });
 export type BankRequestInput = z.infer<typeof bankRequestInput>;
 
-/** One end of a move on the bank page: one of the runner's accounts, a crew account by ID, their rent share (the crew's rent account's ID), or (only to) a crew as a whole by the crew's ID, through its income split */
-const bankEnd = z.object({ kind: z.enum(['account', 'crew', 'share', 'contribute']), id });
+/** One end of a move on the bank page: one of the runner's accounts, a crew account by ID, their rent share (the crew's rent account's ID), or (only to) a crew as a whole by the crew's ID, through its income split; or (`rent`) their own money in the rent account of the place they live in */
+const bankEnd = z.object({ kind: z.enum(['account', 'crew', 'share', 'contribute', 'rent']), id });
 /** Moving money between the runner's own accounts, into an account of a crew they're in, or (founders) out of one. The reference is optional. */
 export const bankMoveInput = z.object({ from: bankEnd, to: bankEnd, amount: bankAmount, note: z.string().trim().max(MAX_BANK_NOTE).default('') });
 export type BankMoveInput = z.infer<typeof bankMoveInput>;
@@ -1971,6 +1986,32 @@ export interface BankAccountView {
     spentOn: string[];
 }
 
+/** The rent on the place a runner lives in, and its rent account, as someone living there sees it. */
+export interface HomeRentView {
+    /** Whoever has the place: its main renter, or its owner */
+    host: RunnerCard;
+    /** This runner has it: they run the account, and can pay in for the others */
+    canManage: boolean;
+    place: string;
+    /** Bought: no rent of its own, and what the others are charged goes to the host */
+    owned: boolean;
+    /** What it comes to on the next 1st: everyone's shares together (without a rent account, a tenant's own) */
+    due: number;
+    /** The month that's for, "2027-01" */
+    month: string;
+    account: { id: string; name: string; balance: number; /** 0 to 6 */ colour: number } | null;
+    /** Everyone living there, the host first. Without a rent account, a tenant sees only their own */
+    people: {
+        runner: RunnerCard;
+        /** Their share a month, less any discount of theirs */
+        due: number;
+        /** What of the account is theirs */
+        balance: number;
+        /** Earlier months of it they still owe */
+        owed: number;
+    }[];
+}
+
 /** A runner's banking, for their player and admins. No accounts: they're not in. */
 export interface RunnerBankView {
     runner: RunnerCard;
@@ -1998,6 +2039,8 @@ export interface RunnerBankView {
     priority: SplitTarget[];
     /** Shares of what's left of their gig pay, going somewhere other than their primary account */
     splits: PaySplitView[];
+    /** The rent on the place they live in. Null: nowhere with rent */
+    rent: HomeRentView | null;
     /** Months of living costs still to pay, oldest first */
     owed: OwedBill[];
     /** Who and what their money has been with, for narrowing the history down */
@@ -2035,7 +2078,7 @@ export interface RunnerHqPerks {
     }[];
     practice: { crew: string; skills: string[]; at: number } | null;
     projects: { crew: string; name: string; weeks: number }[];
-    /** Crew accommodation they could claim on their Property card, with the one they have */
+    /** Crew accommodation they could claim on their Home page, with the one they have */
     homes: { id: string; crew: string; living: string; label: string; taken: number; occupants: number }[];
     /** HQ rooms offered to them, and the one they live in */
     rooms: RoomOffer[];
@@ -2098,7 +2141,7 @@ export interface LetRoomView {
     /** The host moved since the tenant last said they'd stay: they come along, or move out */
     moved: boolean;
     /** The host's place, which the room gives */
-    place: { label: string; dtMonth: number; dtGig: number; humanity: number; rent: number };
+    place: { label: string; dtMonth: number; dtGig: number; humanity: number; rent: number; /** Bought: the part is what the host charges for the room, and it goes to them */ owned: boolean };
 }
 
 /** A runner's shared living: the bedrooms they let in their place, and the ones they're in or offered. Their player and admins. */
@@ -2111,6 +2154,8 @@ export interface SharingView {
         rent: number;
         /** What the tenants' shares leave them to pay, before their discount */
         part: number;
+        /** Bought: no rent, but they can charge for rooms */
+        owned: boolean;
         /** Its parking spaces */
         spaces: number;
         rooms: LetRoomView[];

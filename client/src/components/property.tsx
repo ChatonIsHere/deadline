@@ -49,7 +49,7 @@ type Window = { what: 'take' } | { what: 'move' | 'rooms' | 'spots' | 'buy' | 's
 
 /**
  * The places a runner or crew rents and owns: finding and moving to one, who has which room and
- * parking space, buying, selling, leaving. On a runner's Lifestyle page, and a crew's Property tab.
+ * parking space, buying, selling, leaving. On a runner's Home page, and a crew's Property tab.
  */
 export function PropertyCard({ holder, id }: { holder: Holder; id?: string }) {
     const me = useUser();

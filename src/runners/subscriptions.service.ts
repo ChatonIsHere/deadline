@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { Cron } from '@nestjs/schedule';
 import type { Runner, Subscription } from '@prisma/client';
 import { zonesOf } from '../auth/zones';
+import { owedOf } from '../bank/rent-account';
 import { BankService } from '../bank/bank.service';
 import { ChatsService } from '../chats/chats.service';
 import { rankMap } from '../prisma/json';
@@ -108,7 +109,7 @@ export class SubscriptionsService {
                     icon: '💀',
                     title: `${r.handle}'s ${periodName(e.month)} bills are unpaid`,
                     lines: [`${days} days now: past the week's grace, it's a death save every day until it's paid. roll one today.`],
-                    fields: [{ name: 'Owed', value: `${(e.rent ?? 0).toLocaleString('en-GB')}eb` }],
+                    fields: [{ name: 'Owed', value: `${owedOf(e).total.toLocaleString('en-GB')}eb` }],
                     tone: 'red',
                     link: { label: 'Pay it', path: `/runners/${r.slug}/bank` },
                 })

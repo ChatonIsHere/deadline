@@ -177,6 +177,7 @@ export class HoldingsService {
             await this.write(tx, h, now);
         });
         await afterMove(this.prisma, await this.everyone(h));
+        if (h.kind === 'runners') await this.bank.tellHome(h.id);
         for (const r of tenants) this.sharing.tell(user, r.tenant!, { icon: '🏠', title: `No more rent at ${h.name}'s place`, lines: [`${h.name} bought the place, so ${r.tenant!.handle}'s room, ${r.name}, has no rent from now.`], fields: [], tone: 'green', link: null });
         if (h.kind === 'crews') this.hq.post(user, h.id, { icon: '🏢', title: `Bought ${p.name}`, lines: ['It has no rent from now.'], fields: [{ name: 'Price', value: eb(p.price) }], tab: 'property' });
         return this.view(user, h, now);
@@ -223,10 +224,10 @@ export class HoldingsService {
             this.sharing.tell(user, room.tenant!, {
                 icon: '🔑',
                 title: `${h.name} wants ${room.tenant!.handle} to take over their place`,
-                lines: [`${room.tenant!.handle} would be the main renter of ${p.name}: its rent is theirs to share out, and ${h.name} stays on in a room until they move out. ${room.tenant!.handle} pays ${eb(parts.get(room.id) ?? 0)} of its ${eb(p.rent ?? 0)} now.`, 'Say yes or no on their Lifestyle page.'],
+                lines: [`${room.tenant!.handle} would be the main renter of ${p.name}: its rent is theirs to share out, and ${h.name} stays on in a room until they move out. ${room.tenant!.handle} pays ${eb(parts.get(room.id) ?? 0)} of its ${eb(p.rent ?? 0)} now.`, 'Say yes or no on their Home page.'],
                 fields: [],
                 tone: 'cyan',
-                link: { label: 'Open lifestyle', path: `/runners/${room.tenant!.slug}/downtime#property` },
+                link: { label: 'Open home', path: `/runners/${room.tenant!.slug}/bedroom#property` },
             });
         }
         return this.view(user, h);
@@ -260,9 +261,12 @@ export class HoldingsService {
             await tx.runner.update({ where: { id: host.id }, data: { living: SHARED_LIVING, customLiving: Prisma.DbNull, parkingSpaces: Prisma.DbNull, crewHomeId: null, crewRoomId: null } });
             await writeRunner(tx, host.id);
             await writeRunner(tx, to.id);
+            // Its rent account goes with it, and what's in it is still whoever's it was
+            await tx.bankAccount.updateMany({ where: { rentForId: host.id, closedAt: null }, data: { rentForId: to.id } });
         });
         await afterMove(this.prisma, [host.id, to.id, ...(await tenantsOf(this.prisma, to.id))]);
-        this.sharing.tell(user, host, { icon: '🔑', title: `${to.handle} took the place over`, lines: [`${to.handle} is the main renter of ${p.name} now. ${host.handle} has a room there, and can move out of it whenever they like.`], fields: [], tone: 'green', link: { label: 'Open lifestyle', path: `/runners/${host.slug}/downtime#property` } });
+        await this.bank.tellHome(to.id, [host.id]);
+        this.sharing.tell(user, host, { icon: '🔑', title: `${to.handle} took the place over`, lines: [`${to.handle} is the main renter of ${p.name} now. ${host.handle} has a room there, and can move out of it whenever they like.`], fields: [], tone: 'green', link: { label: 'Open home', path: `/runners/${host.slug}/bedroom#property` } });
         return this.view(user, { kind: 'runners', id: to.id });
     }
 
@@ -618,9 +622,10 @@ export class HoldingsService {
             if (why) this.sharing.tellOut(user, runner, out.rooms, why);
         } else {
             await this.bank.tellCrews([h.id]);
-            for (const r of out.residents) this.sharing.tell(user, r, { icon: '📦', title: `Moved out of ${h.name}'s HQ`, lines: [`${h.name}'s HQ moved or went, and there's no room in it for ${r.handle} now. Find them somewhere to live on their Property card.`], fields: [], tone: 'red', link: { label: 'Open lifestyle', path: `/runners/${r.slug}/downtime#property` } });
+            for (const r of out.residents) this.sharing.tell(user, r, { icon: '📦', title: `Moved out of ${h.name}'s HQ`, lines: [`${h.name}'s HQ moved or went, and there's no room in it for ${r.handle} now. Find them somewhere to live on their Home page.`], fields: [], tone: 'red', link: { label: 'Open home', path: `/runners/${r.slug}/bedroom#property` } });
         }
         await afterMove(this.prisma, [...(await this.everyone(h)), ...out.rooms.map((r) => r.tenant?.id), ...out.residents.map((r) => r.id)]);
+        if (h.kind === 'runners') await this.bank.tellHome(h.id, [h.id, ...out.rooms.map((r) => r.tenant?.id ?? null)]);
     }
 
     // Helpers

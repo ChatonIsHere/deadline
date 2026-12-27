@@ -65,6 +65,13 @@ export const contributeEnds = (bank: RunnerBankView): ContributeEnd[] => {
     return bank.crews.map((c, i) => ({ crewId: c.crewId, crew: c.name, slug: c.slug, room: c.contributeRoom, colour: (used + i) % ACCOUNT_COLOURS.length }));
 };
 
+/** The rent account of where the runner lives, if it has one, with what of it is theirs and their part of the rent. None or one. */
+export const rentEnds = (bank: RunnerBankView) => {
+    const account = bank.rent?.account;
+    const mine = bank.rent?.people.find((p) => p.runner.id === bank.runner.id);
+    return account ? [{ ...account, mine: mine?.balance ?? 0, due: mine?.due ?? 0 }] : [];
+};
+
 /** The fill for an account's colour: solid for the runner's own, striped for a crew's. */
 export function colourFill(colour: number, crew = false): CSSProperties {
     const c = ACCOUNT_COLOURS[colour % ACCOUNT_COLOURS.length];
@@ -76,7 +83,7 @@ export function Swatch({ colour, crew = false, className }: { colour: number; cr
     return <span aria-hidden className={cn('inline-block size-2.5 shrink-0', className)} style={colourFill(colour, crew)} />;
 }
 
-/** "account:<id>", "contribute:<crewId>" or "share:<rent account id>", as the pickers hold them */
+/** "account:<id>", "rent:<id>", "contribute:<crewId>" or "share:<rent account id>", as the pickers hold them */
 const keyOf = (t: SplitTarget) => `${t.kind}:${t.id}`;
 const targetOf = (key: string): SplitTarget => ({ kind: key.slice(0, key.indexOf(':')) as SplitTarget['kind'], id: key.slice(key.indexOf(':') + 1) });
 
@@ -101,6 +108,8 @@ function placesOf(bank: RunnerBankView): Map<string, Place> {
     const room = (a: { goal: number | null; balance: number }) => (a.goal == null ? null : Math.max(0, a.goal - a.balance));
     return new Map([
         ...own.map((a): [string, Place] => [`account:${a.id}`, { key: `account:${a.id}`, name: a.name, colour: a.colour, crew: false, goal: a.goal, room: room(a) }]),
+        // Their own part of the rent where they live
+        ...rentEnds(bank).map((r): [string, Place] => [`rent:${r.id}`, { key: `rent:${r.id}`, name: r.name, colour: r.colour, crew: false, goal: r.due || null, room: r.due ? Math.max(0, r.due - r.mine) : null }]),
         // A crew as a whole: its income split divides what it gets between its accounts
         ...contributeEnds(bank).map((c): [string, Place] => [`contribute:${c.crewId}`, { key: `contribute:${c.crewId}`, name: `${c.crew} (the crew)`, colour: c.colour, crew: true, goal: null, room: c.room, whole: true }]),
         // Their own rent share, filling up to their part of the rent

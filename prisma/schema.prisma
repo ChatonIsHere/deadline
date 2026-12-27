@@ -434,6 +434,7 @@ model Runner {
   icVoices        IcVoice[]
   icPosts         IcPost[]
   bankHolds       BankHolder[]
+  rentAccount     BankAccount?
   bankInvites     BankInvite[]        @relation("BankInvitee")
   transfersOut    BankTransfer[]      @relation("TransferFrom")
   transfersIn     BankTransfer[]      @relation("TransferTo")
@@ -1550,6 +1551,11 @@ model DowntimeEntry {
   /// The account it was paid from, and when. Unpaid while billed and null.
   paidAccountId String?      @map("paid_account_id") @db.Uuid
   paidAt        DateTime?    @map("paid_at") @db.Timestamptz(3)
+  /// Month start only: how much of what's due (rent) is their home's rent, when that's paid apart from the rest: out of a rent account, or to a runner who owns the place (landlordId). Null: all of it is paid at once
+  rentPart      Int?         @map("rent_part")
+  landlordId    String?      @map("landlord_id") @db.Uuid
+  /// With a rentPart: what's been paid ([{ part: rent | living, accountId, amount }]). paidAt once it's all of it
+  payments      Json?
   /// Month start only: how much of what's due (rent) was subscriptions, and the yearly ones it renewed with what they were paid through before ([{ id, was }]), for a skip to put back
   subscriptions Int?
   renewed       Json?
@@ -2078,7 +2084,10 @@ model BankAccount {
   closedAt  DateTime? @map("closed_at") @db.Timestamptz(3)
   /// Eb it's saving up to, shown on its card
   goal      Int?
+  /// A rent account: whose home's rent it pays. It has no holders: everyone living there pays in, and it takes each one's share out of their own money (entries' shareRunnerId)
+  rentForId String?   @unique @map("rent_for_id") @db.Uuid
 
+  rentFor  Runner?      @relation(fields: [rentForId], references: [id], onDelete: SetNull)
   holders  BankHolder[]
   invites  BankInvite[]
   entries  BankEntry[]
@@ -2180,6 +2189,8 @@ model BankEntry {
   gigId      String?       @map("gig_id") @db.Uuid
   crewId     String?       @map("crew_id") @db.Uuid
   transferId String?       @map("transfer_id") @db.Uuid
+  /// In a rent account: whose share of the rent it counts toward
+  shareRunnerId String?    @map("share_runner_id") @db.Uuid
   createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   /// The order they were written in: rows from one transaction share their time
   seq        Int @default(autoincrement())
@@ -2189,6 +2200,7 @@ model BankEntry {
 
   @@index([accountId, createdAt])
   @@index([transferId])
+  @@index([shareRunnerId])
   @@map("bank_entries")
 }
 

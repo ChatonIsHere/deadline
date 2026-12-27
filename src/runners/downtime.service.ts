@@ -6,6 +6,7 @@ import { Cron } from '@nestjs/schedule';
 import { type DowntimeEntry, Prisma, type Runner } from '@prisma/client';
 import { Client } from 'discord.js';
 import { BankService, owedBills } from '../bank/bank.service';
+import { type MonthPayment, owedOf, paymentsOf, rentAccountsOf, rentHeld } from '../bank/rent-account';
 import { config } from '../config';
 import { unpaidRentMessage, type UnpaidRent } from '../discord/crew-messages';
 import { EmojiService } from '../discord/emoji.service';
@@ -15,7 +16,7 @@ import { voice } from '../discord/voice';
 import type { Db, Tx } from '../prisma/prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { perksFor, perksOf, type RunnerPerks } from '../crews/hq-perks';
-import { type Discount, FREE_START, hasLiving, LIFESTYLES, NO_DISCOUNT, periodAt, periodName, previousPeriod, signed, totals } from '../shared/downtime';
+import { type Discount, FREE_START, hasLiving, homeRent, LIFESTYLES, NO_DISCOUNT, periodAt, periodName, previousPeriod, signed, totals } from '../shared/downtime';
 import { DiscountsService } from '../settings/discounts.service';
 import { moraleRestore } from '../shared/hq';
 import { applyHumanity, chromeRoom, humanityMaxFrom, MAX_CYBERWARE, restoreMax, shiftLoss } from '../shared/humanity';
@@ -38,6 +39,22 @@ const WARN_AHEAD = 24 * 3_600_000;
 
 /** A month's living costs, as the bank shows them. */
 const billNote = (month: string, first = false) => `${first ? "First month's rent" : 'Living costs'}, ${periodName(month)}`;
+
+/** A month's bill: the rent on their home (and the runner it goes to, when they own the place), and everything else */
+interface Due {
+    home: number;
+    landlordId: string | null;
+    rest: number;
+}
+type Billed = NonNullable<MonthlyLine['bill']> & Pick<Prisma.DowntimeEntryUncheckedCreateInput, 'rentPart' | 'landlordId' | 'payments'>;
+
+/** What a month start's entry says about its bill */
+const billData = (bill: Billed | null) => ({
+    billed: !!bill,
+    paidAccountId: bill?.paid ? bill.accountId : null,
+    paidAt: bill?.paid ? new Date() : null,
+    ...(bill && { rentPart: bill.rentPart, landlordId: bill.landlordId, payments: bill.payments }),
+});
 
 /** A lifestyle's name, "High class", from its key. */
 const lifestyleLabel = (key: string | null) => (key ? (LIFESTYLES.find((l) => l.key === key)?.label ?? key) : null);
@@ -81,6 +98,11 @@ export class DowntimeService {
         @Optional() @Inject(QuinnService) private readonly dice?: DiceRoller,
         @Optional() private readonly cut?: AdminCutService,
     ) {}
+
+    /** The rent of a runner's home, or who's in on it, changed: everyone's bank and Home pages catch up. `also`: anyone who just left */
+    rentChanged(hostId: string, also: (string | null)[] = []) {
+        return this.bank.tellHome(hostId, also);
+    }
 
     /** Each runner's discount on its living costs, from its player's and its crews' (see DiscountsService). */
     private discountsOf(db: Db, runners: Pick<Runner, 'id' | 'ownerId'>[]): Promise<Map<string, Discount>> {
@@ -131,18 +153,20 @@ export class DowntimeService {
         if (await this.prisma.property.count({ where: { runnerId: r.id, home: true, key: FREE_START } })) return;
         const month = r.downtimeGrantedFor;
         const choice = choiceOf(r, perksFor(await perksOf(this.prisma, [r]), r.id));
-        const { rent } = totals(choice, (await this.discountsOf(this.prisma, [r])).get(r.id) ?? NO_DISCOUNT);
+        const discount = (await this.discountsOf(this.prisma, [r])).get(r.id) ?? NO_DISCOUNT;
+        const { rent } = totals(choice, discount);
         if (!rent) return;
+        const home = homeRent(choice, discount);
         const bill = await this.prisma.$transaction(async (tx) => {
             await tx.$queryRaw`SELECT id FROM runners WHERE id = ${r.id}::uuid FOR UPDATE`;
             if (await tx.downtimeEntry.count({ where: { runnerId: r.id, month, kind: 'monthly' } })) return null;
-            const bill = await this.billFor(tx, r, month, rent, billNote(month, true));
+            const bill = await this.billFor(tx, r, month, { home: home.amount, landlordId: home.landlordId, rest: rent - home.amount }, billNote(month, true));
             await tx.downtimeEntry.create({
-                data: { runnerId: r.id, month, amount: 0, kind: 'monthly', rent, humanity: 0, first: true, billed: !!bill, paidAccountId: bill?.paid ? bill.accountId : null, paidAt: bill?.paid ? new Date() : null },
+                data: { runnerId: r.id, month, amount: 0, kind: 'monthly', rent, humanity: 0, first: true, ...billData(bill) },
             });
             return bill;
         });
-        if (bill?.paid) await this.bank.tellHolders([bill.accountId], [r.ownerId]);
+        if (bill) await this.bank.tellHolders(bill.accountIds, [r.ownerId]);
     }
 
     /**
@@ -167,7 +191,7 @@ export class DowntimeService {
             const group = lines.get(r.ownerId!) ?? { period, lines: [] };
             group.lines.push(line);
             lines.set(r.ownerId!, group);
-            if (line.bill && !line.bill.paid) unpaid.push({ name: r.handle, kind: 'runner', due: line.due, period, why: `Not enough in ${line.bill.account}`, path: `/runners/${r.slug}/bank` });
+            if (line.bill && !line.bill.paid) unpaid.push({ name: r.handle, kind: 'runner', due: line.bill.owed, period, why: `Not enough in ${line.bill.account}`, path: `/runners/${r.slug}/bank` });
         }
 
         for (const [userId, group] of lines) {
@@ -176,7 +200,7 @@ export class DowntimeService {
         // Bank pages that changed: money out, or a bill to pay
         const billed = [...lines.entries()].filter(([, g]) => g.lines.some((l) => l.bill));
         if (billed.length) {
-            const accounts = billed.flatMap(([, g]) => g.lines.flatMap((l) => (l.bill?.paid ? [l.bill.accountId] : [])));
+            const accounts = billed.flatMap(([, g]) => g.lines.flatMap((l) => l.bill?.accountIds ?? []));
             await this.bank.tellHolders([...new Set(accounts)], billed.map(([userId]) => userId));
         }
         // Admins hear about bills that didn't come out (the table's rule for now: a warning, no penalty)
@@ -238,7 +262,8 @@ export class DowntimeService {
             const restore = perks.morale === null ? null : moraleRestore(perks.morale);
             const skippable = r.lastGigMonth !== previousPeriod(period);
             // A runner who banks pays it from their bills account, or their primary when that's short
-            const bill = due > 0 ? await this.billFor(tx, r, period, due, billNote(period)) : null;
+            const home = homeRent(choice, discount);
+            const bill = due > 0 ? await this.billFor(tx, r, period, { home: home.amount, landlordId: home.landlordId, rest: due - home.amount }, billNote(period)) : null;
             await tx.downtimeEntry.create({
                 data: {
                     runnerId: r.id,
@@ -255,9 +280,7 @@ export class DowntimeService {
                     moraleSaved: moraleSaved || null,
                     restoreDice: restore,
                     found,
-                    billed: !!bill,
-                    paidAccountId: bill?.paid ? bill.accountId : null,
-                    paidAt: bill?.paid ? new Date() : null,
+                    ...billData(bill),
                 },
             });
             // Found resources last the one month
@@ -277,8 +300,13 @@ export class DowntimeService {
      * covers them, otherwise out of their primary if that does (the table's rule). Never part of it,
      * and nothing comes out of their other accounts: if neither covers it, they're owed until paid
      * from the bank page. Null when they don't bank, and nothing changes for them.
+     *
+     * The rent on their home is paid apart from the rest in two cases. Where the place has a rent
+     * account, it comes out of their own money there, never anyone else's, or else their primary.
+     * Where a runner owns the place, it goes into that runner's primary once it's paid.
      */
-    private async billFor(tx: Tx, r: Runner, period: string, due: number, note: string): Promise<NonNullable<MonthlyLine['bill']> | null> {
+    private async billFor(tx: Tx, r: Runner, period: string, { home, landlordId, rest }: Due, note: string): Promise<Billed | null> {
+        const due = home + rest;
         const open = { runnerId: r.id, account: { closedAt: null } };
         const [bills, primary] = await Promise.all([
             tx.bankHolder.findFirst({ where: { ...open, bills: true }, include: { account: true } }),
@@ -286,19 +314,67 @@ export class DowntimeService {
         ]);
         const tries = [bills, primary].filter((h, i, all): h is NonNullable<typeof h> => !!h && all.findIndex((o) => o?.accountId === h.accountId) === i);
         if (!tries.length) return null;
+        const rentAccount = home > 0 ? (await rentAccountsOf(tx, [r.id])).get(r.id) : undefined;
         // Locked in a fixed order, so two bills sharing accounts never wait on each other
-        for (const id of tries.map((h) => h.accountId).sort()) await this.bank.lockAccount(tx, id);
+        for (const id of [...tries.map((h) => h.accountId), ...(rentAccount ? [rentAccount.id] : [])].sort()) await this.bank.lockAccount(tx, id);
+        const own = tries.map((h) => ({ id: h.accountId, name: h.account.name }));
+        if (home > 0 && (rentAccount || landlordId)) {
+            const who = { runnerId: r.id, byName: atHandle(r) };
+            const payments: MonthPayment[] = [];
+            const paidFrom: string[] = [];
+            const short: string[] = [];
+            const accountIds: string[] = [];
+            const pay = async (part: MonthPayment['part'], amount: number, from: typeof own, what: string) => {
+                for (const a of from) {
+                    if ((await this.bank.balance(a.id, tx)) < amount) continue;
+                    await this.bank.debit(tx, a.id, amount, { kind: 'bills', note: what, ...who });
+                    payments.push({ part, accountId: a.id, amount });
+                    paidFrom.push(a.name);
+                    return;
+                }
+                short.push(...from.map((a) => a.name));
+            };
+            const rentNote = `Rent, ${periodName(period)}`;
+            if (rentAccount && ((await rentHeld(tx, rentAccount)).get(r.id) ?? 0) >= home) {
+                await this.bank.debitRent(tx, rentAccount, r.id, home, { kind: 'bills', note: rentNote, ...who });
+                payments.push({ part: 'rent', accountId: rentAccount.id, amount: home });
+                paidFrom.push(rentAccount.name);
+            } else {
+                if (rentAccount) short.push(`their share of ${rentAccount.name}`);
+                await pay('rent', home, rentAccount ? own.slice(-1) : own, rentNote);
+            }
+            if (landlordId && payments.length) accountIds.push(...(await this.payLandlord(tx, r, landlordId, home, period)));
+            if (rest > 0) await pay('living', rest, own, note);
+            const owed = due - payments.reduce((sum, p) => sum + p.amount, 0);
+            return {
+                accountId: payments.at(-1)?.accountId ?? own[0].id,
+                account: owed ? [...new Set(short.filter((s) => !paidFrom.includes(s)))].join(' or ') : [...new Set(paidFrom)].join(' and '),
+                paid: !owed,
+                owed,
+                accountIds: [...accountIds, ...payments.map((p) => p.accountId)],
+                rentPart: home,
+                landlordId,
+                payments: payments as unknown as Prisma.InputJsonValue,
+            };
+        }
         for (const h of tries) {
             if ((await this.bank.balance(h.accountId, tx)) < due) continue;
             await this.bank.debit(tx, h.accountId, due, { kind: 'bills', note, runnerId: r.id, byName: atHandle(r) });
-            return { accountId: h.accountId, account: h.account.name, paid: true };
+            return { accountId: h.accountId, account: h.account.name, paid: true, owed: 0, accountIds: [h.accountId] };
         }
-        return { accountId: tries[0].accountId, account: tries.map((h) => h.account.name).join(' or '), paid: false };
+        return { accountId: tries[0].accountId, account: tries.map((h) => h.account.name).join(' or '), paid: false, owed: due, accountIds: [] };
+    }
+
+    /** Rent on a room in a place another runner owns goes to them. The account it went into (none if they don't bank). */
+    private async payLandlord(tx: Tx, r: Runner, landlordId: string, amount: number, period: string): Promise<string[]> {
+        const into = await this.bank.depositPrimary(tx, landlordId, amount, { kind: 'rent', note: `Rent from ${r.handle}, ${periodName(period)}`, runnerId: r.id, byName: atHandle(r) });
+        return into ? [into.id] : [];
     }
 
     /**
      * Pays a month's living costs that the month start couldn't, from one of the runner's
-     * accounts. Their player or an admin. Earlier months stay owed until they're paid.
+     * accounts. Their player or an admin. Earlier months stay owed until they're paid. From the
+     * rent account of where they live, only the rent, out of their own money there.
      */
     async payBill(user: Me, runnerId: string, { month, accountId }: PayBillInput, now = Date.now()) {
         const paidFrom = await this.prisma.$transaction(async (tx) => {
@@ -306,13 +382,36 @@ export class DowntimeService {
             const monthly = await tx.downtimeEntry.findFirst({ where: { runnerId, month, kind: 'monthly', billed: true } });
             if (!monthly?.rent) throw new BadRequestException(`Nothing to pay for ${periodName(month)}.`);
             if (monthly.paidAt) throw new ConflictException(`${periodName(month)} is paid already.`);
+            const left = owedOf(monthly);
+            const who = { runnerId, byName: atHandle(runner), byUserId: user.id };
+            if (monthly.rentPart) {
+                const rentAccount = (await rentAccountsOf(tx, [runnerId])).get(runnerId);
+                const payments = [...paymentsOf(monthly.payments)];
+                const told: string[] = [];
+                if (rentAccount?.id === accountId) {
+                    if (!left.rent) throw new BadRequestException(`The rent for ${periodName(month)} is paid. The rest comes out of another account.`);
+                    await this.bank.debitRent(tx, rentAccount, runnerId, left.rent, { kind: 'bills', note: `Rent, ${periodName(month)}`, ...who });
+                    payments.push({ part: 'rent', accountId, amount: left.rent });
+                    left.living = -left.living;
+                } else {
+                    const account = await this.bank.payingFrom(user, runnerId, accountId, tx);
+                    if (!account) throw new BadRequestException('Pick which account it comes out of.');
+                    await this.bank.debit(tx, account.id, left.total, { kind: 'bills', note: left.living ? billNote(month, monthly.first) : `Rent, ${periodName(month)}`, ...who });
+                    if (left.rent) payments.push({ part: 'rent', accountId, amount: left.rent });
+                    if (left.living) payments.push({ part: 'living', accountId, amount: left.living });
+                }
+                if (left.rent && monthly.landlordId) told.push(...(await this.payLandlord(tx, runner, monthly.landlordId, left.rent, month)));
+                const settled = left.living >= 0;
+                await tx.downtimeEntry.update({ where: { id: monthly.id }, data: { payments: payments as unknown as Prisma.InputJsonValue, ...(settled && { paidAccountId: accountId, paidAt: new Date(now) }) } });
+                return [accountId, ...told];
+            }
             const account = await this.bank.payingFrom(user, runnerId, accountId, tx);
             if (!account) throw new BadRequestException('Pick which account it comes out of.');
-            await this.bank.debit(tx, account.id, monthly.rent, { kind: 'bills', note: billNote(month, monthly.first), runnerId, byName: atHandle(runner), byUserId: user.id });
+            await this.bank.debit(tx, account.id, monthly.rent, { kind: 'bills', note: billNote(month, monthly.first), ...who });
             await tx.downtimeEntry.update({ where: { id: monthly.id }, data: { paidAccountId: account.id, paidAt: new Date(now) } });
-            return account.id;
+            return [account.id];
         });
-        await this.bank.tellHolders([paidFrom], [user.id]);
+        await this.bank.tellHolders(paidFrom, [user.id]);
     }
 
     /** DT for finishing a gig, in the transaction that completes it. Counts as having played that month. */
@@ -424,7 +523,9 @@ export class DowntimeService {
     /** What a month's start paid and asked for, from its entry. */
     private async start(monthly: DowntimeEntry | undefined): Promise<DowntimeStart | null> {
         if (!monthly) return null;
-        const paidFrom = monthly.paidAccountId ? ((await this.prisma.bankAccount.findUnique({ where: { id: monthly.paidAccountId }, select: { name: true } }))?.name ?? 'an account') : null;
+        const paidIds = monthly.paidAt ? [...new Set([...paymentsOf(monthly.payments).map((p) => p.accountId), ...(monthly.paidAccountId ? [monthly.paidAccountId] : [])])] : [];
+        const names = paidIds.length ? await this.prisma.bankAccount.findMany({ where: { id: { in: paidIds } }, select: { id: true, name: true } }) : [];
+        const paidFrom = paidIds.length ? paidIds.map((id) => names.find((n) => n.id === id)?.name ?? 'an account').join(' and ') : null;
         return {
             dt: monthly.amount,
             due: monthly.rent ?? 0,
@@ -500,7 +601,8 @@ export class DowntimeService {
     }
 
     /**
-     * Skipping a month after not playing the one before: no DT from it, nothing due. `forMonth`
+     * Skipping a month after not playing the one before: no DT from it, nothing due (but the rent
+     * on a room in a place another runner owns, which is theirs). `forMonth`
      * is the month a DM's button was for, so an old button can't skip a new month.
      */
     async skip(user: Pick<Me, 'id' | 'isAdmin'>, runnerId: string, forMonth?: string, now = Date.now()): Promise<{ handle: string; month: string }> {
@@ -510,9 +612,13 @@ export class DowntimeService {
             const monthly = await tx.downtimeEntry.findFirst({ where: { runnerId, month, kind: 'monthly', skippable: true } });
             if (!monthly) throw new BadRequestException(voice.dtNothingToSkip);
             if (await tx.downtimeEntry.count({ where: { runnerId, month, kind: 'spend' } })) throw new BadRequestException(voice.dtAlreadySpent);
+            // Rent that goes to another runner is still theirs
+            const kept = monthly.landlordId ? (monthly.rentPart ?? 0) : 0;
+            const payments = paymentsOf(monthly.payments);
+            const keptPaid = payments.filter((p) => kept && p.part === 'rent');
             await tx.downtimeEntry.update({
                 where: { id: monthly.id },
-                data: { amount: 0, rent: 0, subscriptions: null, renewed: Prisma.DbNull, humanity: 0, restore: null, restoreDice: null, moraleSaved: null, found: null, skippable: false, home: Prisma.JsonNull, paidAccountId: null, paidAt: null, note: 'Skipped: no game last month', createdBy: user.id },
+                data: { amount: 0, rent: kept, subscriptions: null, renewed: Prisma.DbNull, humanity: 0, restore: null, restoreDice: null, moraleSaved: null, found: null, skippable: false, home: Prisma.JsonNull, rentPart: kept || null, payments: keptPaid.length ? (keptPaid as unknown as Prisma.InputJsonValue) : Prisma.DbNull, paidAccountId: keptPaid[0]?.accountId ?? null, paidAt: keptPaid.length ? (monthly.paidAt ?? new Date(now)) : null, note: 'Skipped: no game last month', createdBy: user.id },
             });
             // Moves since the 1st changed it too: what they changed for gigs stays
             for (const e of await tx.downtimeEntry.findMany({ where: { runnerId, month, kind: 'admin', home: { not: Prisma.AnyNull } } })) {
@@ -525,15 +631,19 @@ export class DowntimeService {
             // Found resources it used come back for next month, unless they've found others since
             if (monthly.found && !runner.foundLifestyle) await tx.runner.update({ where: { id: runnerId }, data: { foundLifestyle: monthly.found } });
             // Living costs already paid for it come back: to the account they came from while it's open, or the primary one
-            let refunded: string | null = null;
-            if (monthly.paidAccountId && monthly.rent) {
+            const refunded: string[] = [];
+            const paid = monthly.rentPart ? payments.filter((p) => !keptPaid.includes(p)) : monthly.paidAccountId && monthly.rent ? [{ part: 'living' as const, accountId: monthly.paidAccountId, amount: monthly.rent }] : [];
+            const rentAccount = paid.length ? (await rentAccountsOf(tx, [runnerId])).get(runnerId) : undefined;
+            for (const p of paid) {
                 const entry = { kind: 'bills' as const, note: `${billNote(month)}, back for skipping`, runnerId, byName: atHandle(runner), byUserId: user.id };
-                const from = await tx.bankAccount.findUnique({ where: { id: monthly.paidAccountId } });
-                if (from && !from.closedAt) {
-                    await tx.bankEntry.create({ data: { accountId: from.id, amount: monthly.rent, ...entry } });
-                    refunded = from.id;
+                const from = await tx.bankAccount.findUnique({ where: { id: p.accountId } });
+                // Into a rent account only while they live there, as their own money
+                if (from && !from.closedAt && (!from.rentForId || from.id === rentAccount?.id)) {
+                    await tx.bankEntry.create({ data: { accountId: from.id, amount: p.amount, ...entry, ...(from.rentForId && { shareRunnerId: runnerId }) } });
+                    refunded.push(from.id);
                 } else {
-                    refunded = (await this.bank.depositPrimary(tx, runnerId, monthly.rent, entry))?.id ?? null;
+                    const into = await this.bank.depositPrimary(tx, runnerId, p.amount, entry);
+                    if (into) refunded.push(into.id);
                 }
             }
             // The month's Humanity change, any crew roll recorded and its long term effects go with it
@@ -546,7 +656,7 @@ export class DowntimeService {
             return { handle: runner.handle, month, ownerId: runner.ownerId, refunded };
         });
         // A bill to pay is gone, or money came back
-        await this.bank.tellHolders(done.refunded ? [done.refunded] : [], [done.ownerId]);
+        await this.bank.tellHolders(done.refunded, [done.ownerId]);
         return { handle: done.handle, month: done.month };
     }
 

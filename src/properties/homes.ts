@@ -3,6 +3,7 @@ import { type Crew, Prisma, type Property, type Runner } from '@prisma/client';
 import { perksFor, perksOf } from '../crews/hq-perks';
 import { hqRent } from '../crews/rent';
 import type { Db, PrismaService, Tx } from '../prisma/prisma.service';
+import { settleRentAccounts } from '../bank/rent-account';
 import { choiceOf } from '../runners/living';
 import { stringList } from '../prisma/json';
 import { asCustom } from '../runners/sharing';
@@ -430,7 +431,8 @@ export async function placesOf(db: Db, runner: Pick<Runner, 'id' | 'living' | 'c
 
 /**
  * After anyone's home changed, or what it gives did: this month's DT and Humanity, and furnishings
- * they left somewhere that isn't theirs to furnish any more, which come with them.
+ * they left somewhere that isn't theirs to furnish any more, which come with them. What they had
+ * in the rent account of a place they've left comes back to them.
  */
 export async function afterMove(prisma: PrismaService, runnerIds: readonly (string | null | undefined)[]) {
     for (const id of new Set(runnerIds.filter((x): x is string => !!x))) {
@@ -440,6 +442,7 @@ export async function afterMove(prisma: PrismaService, runnerIds: readonly (stri
             if (!r) return;
             const places = (await placesOf(tx, r)).map((p) => p.id);
             await loosen(tx, { runnerId: id, propertyId: { not: null, notIn: places } });
+            await settleRentAccounts(tx, id);
         });
     }
 }

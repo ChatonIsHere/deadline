@@ -5,10 +5,11 @@ import { bedroomsOf, CUSTOM_LIVING, type CustomLiving, livingFor, type SharedCho
 import type { RentShareMode } from '../shared/schemas';
 
 // Shared living: a runner lets the spare bedrooms of their place to other runners, each for a share
-// of the rent. There's no pot to pay into: each tenant's share is their rent, paid at their own
-// month start (from the account they pay bills from, like anyone's rent), and the host pays what
-// the shares leave. Players' months turn over at noon on the 1st on their own clocks, so a shared
-// account would be paid out of before some had paid in; this way nobody covers anyone else.
+// of the rent. Each tenant's share is their rent, paid at their own month start, and the host pays
+// what the shares leave. It comes out of the account they pay bills from, like anyone's rent, or
+// their own money in the place's rent account when it has one (bank/rent-account.ts): players' months
+// turn over at noon on the 1st on their own clocks, so nobody's share is paid with anyone else's.
+// A bought place has no rent: its owner can charge an amount for a room, which is paid to them.
 
 /** The key the host's own part goes under when the rent is split */
 const HOST = 'host';
@@ -39,10 +40,16 @@ export const spareParking = (spaces: number, rooms: { parking: number; parkingSh
  * worked out (fixed amounts, then percents, then what's left split evenly among the "rest" shares),
  * with the host always one of the "rest" shares, the first, so the odd eddies are theirs.
  */
-export function roomParts(rent: number, lets: RoomRule[]): { host: number; parts: Map<string, number> } {
+export function roomParts(rent: number, lets: RoomRule[], owned = false): { host: number; parts: Map<string, number> } {
+    // Bought: no rent to split, only what the owner charges for each room
+    if (owned) return { host: 0, parts: new Map(lets.map((r) => [r.id, r.mode === 'fixed' ? (r.value ?? 0) : 0])) };
     const parts = shareDues(rent, [{ id: HOST, mode: 'rest', value: null }, ...lets.map((r) => ({ id: r.id, mode: r.mode as RentShareMode, value: r.value }))]);
     return { host: parts.get(HOST) ?? 0, parts };
 }
+
+/** Which of these runners own the home they live in */
+export const homeOwners = async (db: Db, runnerIds: string[]) =>
+    new Set((await db.property.findMany({ where: { runnerId: { in: runnerIds }, home: true, owned: true }, select: { runnerId: true } })).map((p) => p.runnerId!));
 
 /** Rooms in the order their shares are worked out: oldest first */
 export const ROOM_ORDER = [{ createdAt: 'asc' as const }, { id: 'asc' as const }];
@@ -59,19 +66,20 @@ export async function sharingOf(db: Db, runnerIds: string[]): Promise<Map<string
     const mine = await db.runnerRoom.findMany({ where: { tenantId: { not: null }, OR: [{ tenantId: { in: runnerIds } }, { hostId: { in: runnerIds } }] }, select: { hostId: true } });
     const hostIds = [...new Set(mine.map((r) => r.hostId))];
     if (!hostIds.length) return out;
-    const [hosts, lets] = await Promise.all([
+    const [hosts, lets, owners] = await Promise.all([
         db.runner.findMany({ where: { id: { in: hostIds } }, select: { id: true, handle: true, living: true, customLiving: true } }),
         db.runnerRoom.findMany({ where: { hostId: { in: hostIds }, tenantId: { not: null } }, orderBy: ROOM_ORDER }),
+        homeOwners(db, hostIds),
     ]);
     for (const host of hosts) {
         const place = hostPlace(host);
         if (!place) continue;
         const theirs = lets.filter((r) => r.hostId === host.id);
-        const { host: own, parts } = roomParts(place.rent, theirs);
+        const { host: own, parts } = roomParts(place.rent, theirs, owners.has(host.id));
         if (ids.has(host.id)) out.set(host.id, { shared: null, rentPart: own });
         for (const r of theirs) {
             if (!ids.has(r.tenantId!)) continue;
-            out.set(r.tenantId!, { shared: { host: host.handle, room: r.name, place: { label: place.label, dtMonth: place.dtMonth, dtGig: place.dtGig, humanity: place.humanity }, part: parts.get(r.id) ?? 0 }, rentPart: null });
+            out.set(r.tenantId!, { shared: { host: host.handle, room: r.name, place: { label: place.label, dtMonth: place.dtMonth, dtGig: place.dtGig, humanity: place.humanity }, part: parts.get(r.id) ?? 0, landlordId: owners.has(host.id) ? host.id : null }, rentPart: null });
         }
     }
     return out;

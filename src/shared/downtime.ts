@@ -91,6 +91,8 @@ export interface SharedChoice {
     place: { label: string; dtMonth: number; dtGig: number; humanity: number };
     /** Their part of its rent a month, before any discount of their own */
     part: number;
+    /** The host owns the place: the part is what they charge for the room, and it goes to them */
+    landlordId?: string | null;
 }
 
 /** Claimed crew accommodation (or an HQ room they live in), as the living tables read it. */
@@ -209,7 +211,9 @@ export function totals({ living, lifestyle, customLiving, crewHome, lifestyleFre
     const style = LIFESTYLES.find((l) => l.key === lifestyle);
     // A host letting rooms pays their own part of the rent; the tenants pay theirs
     const own = home && rentPart != null && living !== SHARED_LIVING ? Math.min(rentPart, home.rent) : (home?.rent ?? 0);
-    const rent = lessPercent(own + otherRent, discount.rent);
+    // Admins' discounts are off the city's prices: what a runner who owns the place charges is theirs in full
+    const charged = living === SHARED_LIVING && shared?.landlordId ? own : 0;
+    const rent = lessPercent(own - charged + otherRent, discount.rent) + charged;
     const lifestyleCost = lifestyleFree ? 0 : lessPercent(style?.cost ?? 0, discount.lifestyle);
     return {
         dtMonth: (home?.dtMonth ?? 0) + (style?.dtMonth ?? 0),
@@ -221,6 +225,12 @@ export function totals({ living, lifestyle, customLiving, crewHome, lifestyleFre
     };
 }
 export type Totals = ReturnType<typeof totals>;
+
+/** How much of `rent` is for the home they live in (the rest is their other places'), and the runner who owns it when it goes to them */
+export function homeRent(choice: LivingChoice, discount: Discount = NO_DISCOUNT): { amount: number; landlordId: string | null } {
+    const landlordId = (choice.living === SHARED_LIVING && choice.shared?.landlordId) || null;
+    return { amount: totals({ ...choice, lifestyle: null, otherRent: 0 }, discount).rent, landlordId };
+}
 
 /** Whether a character has a living situation or lifestyle at all. */
 export const hasLiving = (c: LivingChoice) => !!livingFor(c.living, c.customLiving, c.crewHome, c.shared) || !!c.otherRent || LIFESTYLES.some((l) => l.key === c.lifestyle);

@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, Optional } from '@
 import { hqRent } from '../crews/rent';
 import { MembersService } from '../discord/members.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { monthlyDues } from '../runners/living';
+import { monthlyParts } from '../runners/living';
 import { DiscountsService } from '../settings/discounts.service';
 import { BILL_STATUSES, type BillRow, type BillsView } from '../shared/bills';
 import { periodAt, rentStarted } from '../shared/downtime';
@@ -10,6 +10,7 @@ import type { Me } from '../shared/schemas';
 import { addMonths, daysUnpaid, GRACE_DAYS } from '../shared/subscriptions';
 import { NIGHT_CITY_TZ } from '../shared/time';
 import { BankService } from './bank.service';
+import { owedOf, rentAccountsOf, rentHeld } from './rent-account';
 import { LoansService } from './loans.service';
 import { eb } from '../shared/money';
 
@@ -69,7 +70,7 @@ export class BillsService {
                     kind: 'living',
                     detail: e.subscriptions ? `${eb(e.subscriptions)} of it subscriptions` : null,
                     due: e.rent!,
-                    paid: !e.billed || e.paidAt ? e.rent! : 0,
+                    paid: e.rent! - owedOf(e).total,
                     status: !e.billed ? 'settled' : e.paidAt ? 'paid' : late ? 'late' : 'unpaid',
                     note: e.billed ? null : 'By hand',
                     ...(e.month !== month && { from: e.month }),
@@ -79,19 +80,45 @@ export class BillsService {
 
         const have = new Set(billed.filter((e) => e.month === month).map((e) => e.runnerId));
         const coming = (await this.prisma.runner.findMany({ where: { ownerId: { not: null }, status: 'active', downtimeGrantedFor: { lt: month } }, orderBy: { handle: 'asc' } })).filter((r) => !have.has(r.id));
-        const [dues, holders] = await Promise.all([
-            monthlyDues(this.prisma, this.discounts, coming),
+        const [parts, rents, holders] = await Promise.all([
+            monthlyParts(this.prisma, this.discounts, coming),
+            rentAccountsOf(this.prisma, coming.map((r) => r.id)),
             this.prisma.bankHolder.findMany({ where: { runnerId: { in: coming.map((r) => r.id) }, account: { closedAt: null }, OR: [{ bills: true }, { primary: true }] }, include: { account: true } }),
         ]);
         const left = await this.balances(holders.map((h) => h.accountId));
+        const inRent = new Map(await Promise.all([...new Map([...rents.values()].map((a) => [a.id, a])).values()].map(async (a) => [a.id, await rentHeld(this.prisma, a)] as const)));
         for (const r of coming) {
-            const due = dues.get(r.id) ?? 0;
+            const { home, landlordId, rest } = parts.get(r.id) ?? { home: 0, landlordId: null, rest: 0 };
+            const due = home + rest;
             if (due <= 0) continue;
             const base = { who: { kind: 'runners' as const, name: r.handle, slug: r.slug }, player: this.player(r.ownerId), kind: 'living' as const, detail: null, due };
             // The account they pay bills from first, then their primary, as the month start does it
             const mine = holders.filter((h) => h.runnerId === r.id).sort((a, b) => Number(b.bills) - Number(a.bills));
             if (!mine.length) {
                 rows.push({ ...base, paid: null, status: 'byHand', note: null });
+                continue;
+            }
+            const rentAccount = rents.get(r.id);
+            if (home > 0 && (rentAccount || landlordId)) {
+                // The rent on its own: out of their money in the rent account, or their primary
+                const from: string[] = [];
+                const short: string[] = [];
+                let paid = 0;
+                const pay = (amount: number, accounts: typeof mine) => {
+                    const h = accounts.find((x) => left.get(x.accountId)! >= amount);
+                    if (!h) return void short.push(...accounts.map((x) => x.account.name));
+                    left.set(h.accountId, left.get(h.accountId)! - amount);
+                    paid += amount;
+                    from.push(h.account.name);
+                };
+                const theirs = rentAccount ? (inRent.get(rentAccount.id)?.get(r.id) ?? 0) : 0;
+                if (rentAccount && theirs >= home) {
+                    paid += home;
+                    from.push(rentAccount.name);
+                } else pay(home, rentAccount ? mine.slice(-1) : mine);
+                if (rest > 0) pay(rest, mine);
+                const names = [...new Set(paid === due ? from : short)];
+                rows.push({ ...base, paid, status: paid === due ? 'covered' : 'short', note: paid === due ? `From ${names.join(' and ')}` : `Not enough in ${names.join(' or ')}${rentAccount && theirs < home ? `. Has ${eb(theirs)} of ${eb(home)} rent in ${rentAccount.name}` : ''}` });
                 continue;
             }
             const covers = mine.find((h) => left.get(h.accountId)! >= due);

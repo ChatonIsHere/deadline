@@ -7,6 +7,7 @@ import type { Me, WillHeir, WillInput, WillView } from '../shared/schemas';
 import { readWill } from '../shared/will';
 import { type Actor, BankService, toCard } from './bank.service';
 import { eb } from '../shared/money';
+import { giveBack, rentAccountsOf, rentHeld } from './rent-account';
 
 const WILL_INCLUDE = {
     bequests: { orderBy: { position: 'asc' }, include: { heirRunner: true, heirCrew: { select: { id: true, slug: true, name: true, imageId: true } }, heirCrewAccount: { select: { id: true, name: true, closedAt: true } } } },
@@ -56,7 +57,10 @@ export class WillService {
         if (!user.isAdmin && runner.ownerId !== user.id) throw new NotFoundException('No such runner.');
         const { own } = await ownAccounts(this.prisma, runnerId);
         const balances = await Promise.all(own.map((h) => this.bank.balance(h.accountId)));
-        return { ...willView(runner), estate: runner.willReadAt ? null : balances.reduce((sum, b) => sum + b, 0) };
+        // With what's theirs in the rent account of where they live, which comes back to them first
+        const rent = own.length ? (await rentAccountsOf(this.prisma, [runnerId])).get(runnerId) : undefined;
+        const paidIn = rent && own.some((h) => h.primary) ? ((await rentHeld(this.prisma, rent)).get(runnerId) ?? 0) : 0;
+        return { ...willView(runner), estate: runner.willReadAt ? null : balances.reduce((sum, b) => sum + b, paidIn) };
     }
 
     /** Writes the will, in place of what it said. Their player or an admin, while they live and it hasn't been read. */
@@ -104,6 +108,9 @@ export class WillService {
             const { count } = await tx.runner.updateMany({ where: { id: runnerId, willReadAt: null }, data: { willReadAt: new Date() } });
             if (!count) return null;
             const runner = await tx.runner.findUniqueOrThrow({ where: { id: runnerId }, include: WILL_INCLUDE });
+            // What's theirs in the rent account of where they lived is theirs to leave
+            const rent = (await rentAccountsOf(tx, [runnerId])).get(runnerId);
+            if (rent) await giveBack(tx, rent, runnerId, 'they died');
             const { own, shared } = await ownAccounts(tx, runnerId);
             // Shared accounts stay with the others who hold them
             for (const h of shared) await tx.bankHolder.delete({ where: { accountId_runnerId: { accountId: h.accountId, runnerId } } });

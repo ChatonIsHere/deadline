@@ -214,7 +214,7 @@ export class GarageService implements OnApplicationBootstrap {
             lines: ["The vehicle they were living in is gone, or isn't fit for it now."],
             fields: [],
             tone: now.living === VEHICLE_HOME ? 'cyan' : 'red',
-            link: { label: 'Open lifestyle', path: `/runners/${r.slug}/downtime#property` },
+            link: { label: 'Open home', path: `/runners/${r.slug}/bedroom#property` },
         });
     }
 

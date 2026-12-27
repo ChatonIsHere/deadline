@@ -4,13 +4,13 @@ import { type BankAccountView, type BankHistoryEntry, type IncomeType, MAX_ACCOU
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { Plus, SlidersHorizontal, X } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { Navigate, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import { ConfirmButton, ConfirmDialog, Eb, Help, Loading, Money, Say } from '@/components/common';
 import { Goal, ShareStanding } from '@/components/goal';
 import { LendSettings, LoansCard, OfferPlanDialog, RequestLoanDialog } from '@/components/loans';
 import { RunnerMoneyChart } from '@/components/money-chart';
 import { WillButton } from '@/components/will';
-import { contributeEnds, crewEnds, PaySplitButton, shareEnds, SplitBar, Swatch } from '@/components/pay-split';
+import { contributeEnds, crewEnds, PaySplitButton, rentEnds, shareEnds, SplitBar, Swatch } from '@/components/pay-split';
 import { RunnerAvatar, RunnerChip } from '@/components/runner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, overlineClass } from '@/components/ui/card';
@@ -50,8 +50,8 @@ const KIND_LABEL: Record<BankHistoryEntry['kind'], string> = {
 };
 
 const whole = (s: string) => Number.isInteger(Number(s)) && Number(s) > 0;
-/** "account:<id>", "crew:<id>" or "share:<crew account id>", as the pickers hold them, to what the server takes */
-const end = (key: string) => ({ kind: key.slice(0, key.indexOf(':')) as 'account' | 'crew' | 'share' | 'contribute', id: key.slice(key.indexOf(':') + 1) });
+/** "account:<id>", "crew:<id>", "rent:<id>" or "share:<crew account id>", as the pickers hold them, to what the server takes */
+const end = (key: string) => ({ kind: key.slice(0, key.indexOf(':')) as 'account' | 'crew' | 'share' | 'contribute' | 'rent', id: key.slice(key.indexOf(':') + 1) });
 
 /**
  * A runner's bank, on its own page off their profile. Optional: a runner is in once they open
@@ -85,6 +85,7 @@ function BankPage() {
     const pick = (key: string) => setPicked((now) => (now === key ? '' : key));
     const crewAccounts = crewEnds(bank);
     const shares = shareEnds(bank);
+    const rents = rentEnds(bank);
     const moneyCard = active && open.length > 0;
 
     return (
@@ -126,6 +127,28 @@ function BankPage() {
                                 // An odd one out at the end fills the row on phones
                                 className={cn(n === open.length - 1 && open.length % 2 === 1 && 'col-span-2 lg:col-span-1')}
                             />
+                        ))}
+                        {rents.map((r) => (
+                            <Card key={r.id} className={cn('col-span-2 space-y-2 p-4 lg:col-span-1', picked === `account:${r.id}` && '[--frame:var(--color-primary)]')}>
+                                <button type="button" className="block w-full cursor-pointer text-left" aria-pressed={picked === `account:${r.id}`} onClick={() => pick(`account:${r.id}`)}>
+                                    <span className="flex items-baseline justify-between gap-2">
+                                        <span className="flex min-w-0 items-center gap-1.5">
+                                            <Swatch colour={r.colour} />
+                                            <span className="truncate text-xs text-accent">{r.name}</span>
+                                        </span>
+                                        <span className="shrink-0 text-2xs tracking-wider text-success uppercase">rent</span>
+                                    </span>
+                                    <Money roll amount={r.balance} className="text-xl" />
+                                    <span className="block text-xs text-muted-foreground">
+                                        yours: <Eb amount={r.mine} />
+                                    </span>
+                                </button>
+                                <Button asChild variant="outline" size="sm" className="w-full">
+                                    <Link to={`/runners/${runner.slug}/bedroom#rent`} aria-label={`Details of ${r.name}`}>
+                                        Details
+                                    </Link>
+                                </Button>
+                            </Card>
                         ))}
                         {crewAccounts.map((f) => (
                             <Card key={f.id} className={cn('col-span-2 p-4 lg:col-span-1', picked === `crew:${f.id}` && '[--frame:var(--color-primary)]')}>
@@ -169,7 +192,7 @@ function BankPage() {
                     </div>
 
                     <div className="order-2 space-y-5 lg:order-3">
-                        {moneyCard && <MoneyCard bank={bank} accounts={open} runner={runner} transfer={open.length + crewAccounts.length + shares.length + bank.crews.length > 1} send={runner.ownerId === me.id} />}
+                        {moneyCard && <MoneyCard bank={bank} accounts={open} runner={runner} transfer={open.length + rents.length + crewAccounts.length + shares.length + bank.crews.length > 1} send={runner.ownerId === me.id} />}
                         <Card data-tour="bank-manage">
                             <CardTitle help={`your accounts: open, rename, share and close them. gig pay split: where ${runner.handle}'s gig pay goes, and how much. will: who gets the money if ${runner.handle} dies.`}>Manage</CardTitle>
                             <div className="flex flex-col gap-2">
@@ -239,6 +262,7 @@ function History({ bank, picked, onPick, className }: { bank: RunnerBankView; pi
     const accountOptions: SelectOption[] = [
         { value: '', label: 'Every account' },
         ...bank.accounts.map((a) => ({ value: `account:${a.id}`, label: a.name, hint: a.closed ? 'closed' : undefined })),
+        ...rentEnds(bank).map((r) => ({ value: `account:${r.id}`, label: r.name, hint: 'rent' })),
         ...crewEnds(bank).map((f) => ({ value: `crew:${f.id}`, label: `${f.crew}: ${f.name}`, hint: 'crew' })),
     ];
     const whomOptions: SelectOption[] = [
@@ -430,7 +454,7 @@ function ManageAccounts({ bank, className }: { bank: RunnerBankView; className?:
                             ) : (
                                 <OpenAccount runnerId={bank.runner.id} first={false} count={accounts.length} />
                             ))}
-                        {active && accounts.length > 1 && <MoneyRoles key={accounts.map((a) => `${a.id}:${a.primary}:${a.bills}`).join()} runner={bank.runner} accounts={accounts} />}
+                        {active && accounts.length > 1 && <MoneyRoles key={accounts.map((a) => `${a.id}:${a.primary}:${a.bills}`).join()} runner={bank.runner} accounts={accounts} hasRent={!!bank.rent?.account} />}
                         {closed.length > 0 && (
                             <div className="space-y-1">
                                 <p className={overlineClass}>Closed</p>
@@ -448,7 +472,7 @@ function ManageAccounts({ bank, className }: { bank: RunnerBankView; className?:
  * Which account gig pay and money sent go into, and which one living costs come out of: picked
  * together at the bottom of Manage accounts rather than with buttons on every account.
  */
-function MoneyRoles({ runner, accounts }: { runner: RunnerCard; accounts: BankAccountView[] }) {
+function MoneyRoles({ runner, accounts, hasRent }: { runner: RunnerCard; accounts: BankAccountView[]; /** Where they live has a rent account, so the bills are the rest */ hasRent: boolean }) {
     const was = { primary: accounts.find((a) => a.primary)?.id ?? '', bills: accounts.find((a) => a.bills && !a.primary)?.id ?? '' };
     const [primary, setPrimary] = useState(was.primary);
     const [bills, setBills] = useState(was.bills);
@@ -467,7 +491,7 @@ function MoneyRoles({ runner, accounts }: { runner: RunnerCard; accounts: BankAc
                     <Select id="roles-primary" value={primary} onChange={setPrimary} options={options} />
                 </div>
                 <div>
-                    <Label htmlFor="roles-bills">Bills: rent and lifestyle</Label>
+                    <Label htmlFor="roles-bills">{hasRent ? 'Bills: lifestyle and the rest' : 'Bills: rent and lifestyle'}</Label>
                     <Select id="roles-bills" value={billsNow} onChange={setBills} options={[{ value: '', label: 'The primary' }, ...options.filter((o) => o.value !== primary)]} />
                 </div>
             </div>
@@ -783,12 +807,14 @@ function Transfer({ bank, accounts, quick, more, onDone }: { bank: RunnerBankVie
     const crews = crewEnds(bank).map((f) => ({ value: `crew:${f.id}`, label: `${f.crew}: ${f.name}`, hint: `crew · ${eb(f.balance)}`, balance: f.balance, crewId: f.crewId, founder: f.founder, memberLeft: f.memberLeft }));
     // Members take out of an account the founders gave a weekly limit, into their own accounts, up to what's left of it this week
     const petty = crews.flatMap((c) => (!c.founder && c.memberLeft != null ? [{ ...c, balance: Math.min(c.balance, c.memberLeft), hint: `crew · ${eb(Math.min(c.balance, c.memberLeft))} left`, member: true }] : []));
+    // Their own money in the rent account of where they live: in from their accounts, and back out to them
+    const rent = rentEnds(bank).map((r) => ({ value: `rent:${r.id}`, label: r.name, hint: `rent · ${eb(r.mine)} yours`, balance: r.mine, crewId: null as string | null }));
     // Rent shares only take money in, and only from the runner's own accounts
     const shares = shareEnds(bank).map((s) => ({ value: `share:${s.crewAccountId}`, label: `${s.crew}: Rent share`, hint: s.balance < 0 ? `owes ${eb(-s.balance)}` : `share · ${eb(s.balance)}`, balance: s.balance, crewId: s.crewId }));
     // A crew as a whole, from the runner's own accounts: its income split divides it
     const contribs = contributeEnds(bank).map((c) => ({ value: `contribute:${c.crewId}`, label: c.crew, hint: 'the whole crew', balance: 0, crewId: c.crewId }));
     // Anyone puts money into their crews' accounts; founders take it out, and members within their limit
-    const ends = [...own, ...crews.filter((c) => c.founder), ...petty];
+    const ends = [...own, ...rent.filter((r) => r.balance > 0), ...crews.filter((c) => c.founder), ...petty];
     const [from, setFrom] = useState(ends[0].value);
     const [to, setTo] = useState('');
     const [amount, setAmount] = useState('');
@@ -797,7 +823,8 @@ function Transfer({ bank, accounts, quick, more, onDone }: { bank: RunnerBankVie
     const source = ends.find((e) => e.value === from) ?? ends[0];
     // Out of a crew account: into the runner's own, or (founders) another of that crew's
     const member = 'member' in source;
-    const targets = [...own, ...(member ? [] : crews), ...(source.crewId ? [] : [...contribs, ...shares])].filter((e) => e.value !== source.value && (!source.crewId || !e.crewId || e.crewId === source.crewId));
+    const back = source.value.startsWith('rent:');
+    const targets = [...own, ...(member || back ? [] : crews), ...(source.crewId || back ? [] : [...rent, ...contribs, ...shares])].filter((e) => e.value !== source.value && (!source.crewId || !e.crewId || e.crewId === source.crewId));
     const target = targets.find((e) => e.value === to);
     // Shortcuts: where money usually goes, out of one of the runner's own accounts (the primary, or the first)
     const aim = (key: string) => {
@@ -807,6 +834,7 @@ function Transfer({ bank, accounts, quick, more, onDone }: { bank: RunnerBankVie
     };
     const several = bank.crews.length > 1;
     const shortcuts: MenuItem[] = [
+        ...rentEnds(bank).map((r) => ({ key: `rent:${r.id}`, label: 'Pay into the rent', hint: r.mine < r.due ? `${eb(r.due - r.mine)} to go this month` : 'covered this month', onSelect: () => aim(`rent:${r.id}`) })),
         ...shareEnds(bank).map((s) => ({ key: `share:${s.crewAccountId}`, label: several ? `Pay into ${s.crew} rent share` : 'Pay into rent share', hint: s.balance < s.due ? `${eb(s.due - Math.max(0, s.balance))} to go this month` : 'covered this month', onSelect: () => aim(`share:${s.crewAccountId}`) })),
         ...contributeEnds(bank).map((c) => ({ key: `contribute:${c.crewId}`, label: several ? `Contribute to ${c.crew}` : 'Contribute to crew', hint: 'split between its accounts', onSelect: () => aim(`contribute:${c.crewId}`) })),
     ];
@@ -1327,11 +1355,15 @@ function AddMoney({ bank, accounts, runner, onDone }: { bank: RunnerBankView; ac
  */
 function OwedBills({ bank, accounts }: { bank: RunnerBankView; accounts: BankAccountView[] }) {
     const [picked, setPicked] = useState('');
-    const from = accounts.find((a) => a.id === picked) ?? accounts.find((a) => a.primary) ?? accounts[0];
+    // The rent part can come out of their own money in the rent account, too
+    const rent = bank.owed.some((b) => b.rent > 0) ? rentEnds(bank).map((r) => ({ id: r.id, name: r.name, balance: r.mine })) : [];
+    const from = rent.find((r) => r.id === picked) ?? accounts.find((a) => a.id === picked) ?? accounts.find((a) => a.primary) ?? accounts[0];
+    const rentOnly = rent.some((r) => r.id === from?.id);
+    const part = (b: RunnerBankView['owed'][number]) => (rentOnly ? b.rent : b.amount);
     const pay = useAction((month: string) => api(`/api/runners/${bank.runner.id}/downtime/bills`, 'POST', { month, accountId: from?.id }), 'paid.');
     return (
         <Card role="alert" className="max-w-2xl space-y-3 [--frame:var(--color-destructive)]">
-            <CardTitle help="rent, lifestyle and subscriptions, each month. it comes out of the bills account at the month start when that has enough, otherwise out of the primary when that does. all of it from one account, never the others. there's a week to pay, then a death save every day until it's paid. skipping a month owes nothing.">Living costs due</CardTitle>
+            <CardTitle help="rent, lifestyle and subscriptions, each month. it comes out of the bills account at the month start when that has enough, otherwise out of the primary when that does. all of it from one account, never the others. if where they live has a rent account, their rent comes out of their own money in there first. there's a week to pay, then a death save every day until it's paid. skipping a month owes nothing.">Living costs due</CardTitle>
             <ul className="space-y-2">
                 {bank.owed.map((b) => (
                     <li key={b.month} className="flex flex-wrap items-center gap-3">
@@ -1340,24 +1372,24 @@ function OwedBills({ bank, accounts }: { bank: RunnerBankView; accounts: BankAcc
                             {daysUnpaid(b.since) >= GRACE_DAYS && <span className="text-destructive"> · {daysUnpaid(b.since)} days: a death save a day</span>}
                         </span>
                         <Money amount={b.amount} />
-                        <Button size="sm" variant="accent" onClick={() => pay.mutate(b.month)} disabled={!from || from.balance < b.amount || pay.isPending}>
-                            Pay
+                        <Button size="sm" variant="accent" onClick={() => pay.mutate(b.month)} disabled={!from || !part(b) || from.balance < part(b) || pay.isPending}>
+                            {rentOnly && b.rent < b.amount ? 'Pay the rent' : 'Pay'}
                         </Button>
                     </li>
                 ))}
             </ul>
-            {accounts.length > 1 && from && (
+            {accounts.length + rent.length > 1 && from && (
                 <div>
                     <Label htmlFor="bills-from">Pay from</Label>
-                    <Select id="bills-from" value={from.id} onChange={setPicked} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) }))} />
+                    <Select id="bills-from" value={from.id} onChange={setPicked} options={[...accounts.map((a) => ({ value: a.id, label: a.name, hint: eb(a.balance) })), ...rent.map((r) => ({ value: r.id, label: r.name, hint: `rent · ${eb(r.balance)} yours` }))]} />
                 </div>
             )}
             {!from ? (
                 <Say>no open account to pay from. open one first.</Say>
             ) : (
-                bank.owed.some((b) => b.amount > from.balance) && (
+                bank.owed.some((b) => part(b) > from.balance) && (
                     <p className="text-xs text-muted-foreground">
-                        {from.name} has <Eb amount={from.balance} />.
+                        {rentOnly ? `${bank.runner.handle} has` : `${from.name} has`} <Eb amount={from.balance} />{rentOnly && ` in ${from.name}`}.
                     </p>
                 )
             )}
