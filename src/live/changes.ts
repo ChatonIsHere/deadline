@@ -306,7 +306,8 @@ const RULES: Record<string, Rule> = {
     CrewRentPayment: { topics: ['crews'], pin: (w) => owners(w, [['crews', 'crewId']], ['crews']) },
     CrewPrisoner: { topics: ['crews'], pin: crewOnly },
     CrewPractice: { topics: ['crews', 'runners'], pin: crewAndRunner },
-    CrewProject: { topics: ['crews', 'runners'], pin: crewAndRunner },
+    // Also on its runner's Projects tab
+    CrewProject: { topics: ['crews', 'runners', 'projects'], pin: (w) => owners(w, [['crews', 'crewId'], ['runners', 'runnerId']], ['crews'], ['projects']) },
     CrewPlan: { topics: ['crews'], pin: crewOnly },
     CrewPlanItem: { topics: ['crews'], pin: crewOnly },
     CrewPlanVote: { topics: ['crews'], pin: crewOnly },
@@ -326,6 +327,12 @@ const RULES: Record<string, Rule> = {
     // Only its player and admins see one: the list refetches, and says only what's theirs
     Invention: { topics: ['inventions'] },
     InventionEvent: { topics: ['inventions'] },
+    // The same, and whoever's asked to help pay. An invention shows its projects
+    Project: { topics: ['projects', 'inventions'] },
+    ProjectCost: { topics: ['projects'] },
+    ProjectPayment: { topics: ['projects', 'inventions'] },
+    ProjectInvite: { topics: ['projects'] },
+    ProjectEvent: { topics: ['projects', 'inventions'] },
     Settings: { topics: ['settings'] },
     UserPrefs: { topics: ['availability'] },
     NewsArticle: { topics: ['news'] },

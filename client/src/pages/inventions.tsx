@@ -1,21 +1,19 @@
 import { type ReactNode, useDeferredValue, useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Plus, X } from 'lucide-react';
 import { compendiumUrl, KIND_BY_ID, priceText } from '@shared/compendium';
 import { type EntryData, HOMEBREW_KINDS, type HomebrewKind } from '@shared/compendium/homebrew';
-import { filePath, type FileOwner } from '@shared/files';
-import type { InventoryPlace } from '@shared/inventory';
+import { filePath } from '@shared/files';
 import { CRAFT, craftOf } from '@shared/net';
-import { useQuery } from '@tanstack/react-query';
-import { beats, categoriesFor, checkRoll, type InventionDice, inventionBonus, jobBonus, lostDt, rollsLeft, commissionCost, jobCost, type Paying, refundable, categoryOf, categoryText, type CategoryKey, fabricationMaterials, halfwayDt, type InventionEvent, type InventionPricing, type InventionRef, type InventionShape, type InventionJob, type InventionView, hasBlueprint, inventionDt, type InventorRole, isOpen, jobHalfway, jobKindOf, lowestCategory, makeProblem, makerRole, MAX_BATCH, planJob, yieldsText, MAX_NOTE, MAX_REFS, nameOf, OFFER_TEXT, OFFERS, type Offer, pricingProblem, proposalFields, readContents, thingFields, valueText } from '@shared/inventions';
-import { CHECK_DIE, signed } from '@shared/dice';
+import { categoriesFor, checkRoll, commissionCost, type Paying, categoryOf, categoryText, type CategoryKey, fabricationMaterials, type InventionEvent, type InventionPricing, type InventionRef, type InventionShape, type InventionView, hasBlueprint, inventionDt, type InventorRole, isOpen, jobKindOf, lowestCategory, makeProblem, makerRole, MAX_NOTE, MAX_REFS, nameOf, OFFER_TEXT, OFFERS, type Offer, pricingProblem, proposalFields, readContents, thingFields, valueText } from '@shared/inventions';
 import { AdminTabs } from '@/components/admin-tabs';
-import { Alert, Choice, ConfirmButton, Eb, FieldError, Help, Loading, Say } from '@/components/common';
+import { Choice, ConfirmButton, Eb, FieldError, Help, Loading, Say } from '@/components/common';
 import { EntryView, useKinds } from '@/components/compendium-entry';
 import { EntryFieldInput } from '@/components/entry-field';
-import { inventoryKey, inventoryUrl } from '@/components/inventory-items';
 import { PageFrame } from '@/components/page-nav';
 import { PictureField } from '@/components/picture-field';
+import { StartDialog } from '@/components/project-start';
+import { NextButton, ProjectBars, ProjectRow } from '@/components/projects';
 import { hasPrivatePages, RunnerPage } from '@/components/runner-tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,13 +22,14 @@ import { Combobox, type Suggestion } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label, Textarea, WithSource } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { api, useAction, useBankChoices, useQuinnOn, useRunner, useUser } from '@/lib/api';
+import { api, useAction, useBankChoices, useRunner, useUser } from '@/lib/api';
 import { asEntry } from '@/lib/homebrew';
 import { inventionUrl, statusOf, toValues, useCanInvent, useInvention, useInventions, type Values } from '@/lib/inventions';
 import { formatDay, useTimeZone } from '@/lib/time';
 import { useDraft, useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 import { eb } from '@shared/money';
+import type { RunnerView } from '@shared/schemas';
 
 // Inventions: a runner's list, proposing one, one's own page (where it goes back and forth, is
 // priced, taken, invented and known), and the admins' list of everyone's.
@@ -49,7 +48,6 @@ function useViewer(i: { runner: { ownerId: string | null } }) {
 function InventionRow({ invention: i, runner }: { invention: InventionView; runner?: boolean }) {
     const me = useUser();
     const status = statusOf(i.status, me.isAdmin && i.runner.ownerId !== me.id, hasBlueprint(i));
-    const progress = i.status === 'accepted' && i.pricing ? `${i.dtPut} of ${inventionDt(i.pricing)} DT` : null;
     return (
         <li className="cut-frame flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 [--cut:6px]">
             <div className="min-w-0 flex-1 basis-60 wrap-anywhere">
@@ -66,12 +64,6 @@ function InventionRow({ invention: i, runner }: { invention: InventionView; runn
                 </p>
                 <div className="mt-1.5 flex flex-wrap gap-2">
                     <Badge variant={status.variant}>{status.label}</Badge>
-                    {progress && <Badge variant="muted">{progress}</Badge>}
-                    {i.job && (
-                        <Badge variant="default">
-                            {i.job.kind === 'fit' ? 'Fitting' : 'Making'}: {i.job.dtPut} of {i.job.dt} DT
-                        </Badge>
-                    )}
                     {i.compendium && <Badge variant="success">In the compendium</Badge>}
                 </div>
             </div>
@@ -86,32 +78,28 @@ function InventionRow({ invention: i, runner }: { invention: InventionView; runn
 const ORDER = ['returned', 'priced', 'sent', 'accepted', 'known', 'declined', 'withdrawn'];
 const byOrder = (a: InventionView, b: InventionView) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || b.updatedAt - a.updatedAt;
 
-/** /runners/:id/inventions */
-export function RunnerInventionsPage() {
-    const { id } = useParams();
-    const { data: runner, isError } = useRunner(id);
+/** A runner's inventions, down the side of their Projects tab */
+export function InventionsColumn({ runner }: { runner: RunnerView }) {
     const { data } = useInventions();
-    if (isError) return <Say>no such runner.</Say>;
-    if (!runner) return <Loading>pulling records...</Loading>;
-    if (!hasPrivatePages(runner)) return <Navigate to={`/runners/${runner.slug}`} replace />;
+    const { data: can } = useCanInvent(runner.id);
     const mine = (data?.inventions ?? []).filter((i) => i.runner.id === runner.id).sort(byOrder);
     return (
-        <RunnerPage
-            runner={runner}
-            label="INVENTIONS"
-            aside={
-                runner.status !== 'dead' && (
-                    <div className="flex items-center gap-2">
-                        <Button asChild size="sm">
+        <section aria-label="Inventions" className="min-w-0 space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+                <h2 className={headingClass}>Inventions</h2>
+                <div className="ml-auto flex items-center gap-2">
+                    {runner.status !== 'dead' && (
+                        <Button asChild size="sm" variant="outline">
                             <Link to={`/runners/${runner.slug}/inventions/new`}>
                                 <Plus aria-hidden /> Propose one
                             </Link>
                         </Button>
-                        <Help end size="button">new items and upgrades, worked out with the admins. a Tech invents anything; a Medtech street drugs and a Netrunner cyberdecks, hardware and programs, once the crew's Medbay or Server Room is upgraded. anyone can commission an upgrade from an NPC Tech. once it's priced and taken, the runner puts in the DT, and its schematic goes in their files.</Help>
-                    </div>
-                )
-            }
-        >
+                    )}
+                    <Help end size="button">
+                        {`new items and upgrades, worked out with the admins. a Tech invents anything; a Medtech street drugs and a Netrunner cyberdecks, hardware and programs, ${can?.byRank ? 'at rank 5 or ' : ''}once the crew's Medbay or Server Room is upgraded. anyone can commission an upgrade from an NPC Tech. once it's priced and taken, inventing it is a project, and its schematic goes in their files when it works.`}
+                    </Help>
+                </div>
+            </div>
             {!data ? (
                 <Loading>pulling records...</Loading>
             ) : mine.length ? (
@@ -121,10 +109,16 @@ export function RunnerInventionsPage() {
                     ))}
                 </ul>
             ) : (
-                <Say>nothing invented yet. propose something new, or an upgrade to something they have.</Say>
+                <Say>nothing invented yet.</Say>
             )}
-        </RunnerPage>
+        </section>
     );
+}
+
+/** /runners/:id/inventions, where the tab was */
+export function OldInventionsPage() {
+    const { id } = useParams();
+    return <Navigate to={`/runners/${id}/projects`} replace />;
 }
 
 /** /admin/inventions: what's waiting on an admin (longest first), then the rest by where they're at */
@@ -219,8 +213,8 @@ const fromPricingDraft = (p: PricingDraft): InventionPricing => ({
 
 const ROLE_HINTS: Record<InventorRole, string> = {
     Tech: 'with Invention Expertise. anything at all.',
-    Medtech: 'with the Upgraded Medbay. street drugs.',
-    Netrunner: 'with the Upgraded Server Room. cyberdecks, hardware and programs.',
+    Medtech: 'street drugs.',
+    Netrunner: 'cyberdecks, hardware and programs.',
 };
 
 /** /runners/:id/inventions/new */
@@ -228,6 +222,7 @@ export function NewInventionPage() {
     const { id } = useParams();
     const { data: runner, isError } = useRunner(id);
     const { data: can } = useCanInvent(runner?.id);
+    const [params] = useSearchParams();
     const me = useUser();
     if (isError) return <Say>no such runner.</Say>;
     if (!runner || !can) return <Loading>pulling records...</Loading>;
@@ -249,6 +244,7 @@ export function NewInventionPage() {
                     ownerId: runner.ownerId,
                 }}
                 roles={roles}
+                commission={params.has('commission')}
             />
         </RunnerPage>
     );
@@ -467,13 +463,13 @@ function PricingFields({ shape, value, onChange }: { shape: InventionShape; valu
  * compared with, a sketch, and a note. Its player sends it; an admin sends it back, prices it,
  * turns it down, or saves a change to one that's been taken.
  */
-function InventionEditor({ runner, roles = [], invention }: { runner: InventionView['runner']; roles?: { as: InventorRole; tables: HomebrewKind[] }[]; invention?: InventionView }) {
+function InventionEditor({ runner, roles = [], invention, commission }: { runner: InventionView['runner']; roles?: { as: InventorRole; tables: HomebrewKind[] }[]; invention?: InventionView; /** Opened to commission one */ commission?: boolean }) {
     const me = useUser();
     const navigate = useNavigate();
     const [initial] = useState<Draft>(() => {
         const shape: InventionShape =
             invention ??
-            (roles[0]
+            (roles[0] && !commission
                 ? {
                       route: 'invent',
                       as: roles[0].as,
@@ -496,7 +492,7 @@ function InventionEditor({ runner, roles = [], invention }: { runner: InventionV
             pricing: invention && me.isAdmin ? toPricingDraft(invention.pricing, shape.upgrade) : null,
         };
     });
-    const [draft, setDraft] = useDraft(invention ? `invention-${invention.id}-${invention.version}` : 'invention', initial);
+    const [draft, setDraft] = useDraft(invention ? `invention-${invention.id}-${invention.version}` : commission ? 'commission' : 'invention', initial);
     const [tried, setTried] = useState(false);
     const [declining, setDeclining] = useState(false);
     const { shape } = draft;
@@ -944,7 +940,7 @@ function StatusCard({ invention: i, balance }: { invention: InventionView; balan
     const remove = useAction(
         () => api(`/api/inventions/${i.id}`, 'DELETE'),
         'deleted.',
-        () => navigate(`/runners/${i.runner.slug}/inventions`),
+        () => navigate(`/runners/${i.runner.slug}/projects`),
         INVALIDATE,
     );
     const withdrawButton = theirs && isOpen(i.status) && <ConfirmButton size="sm" label="Withdraw" title={`Withdraw ${nameOf(i)}?`} description="It stops here: the admins won't price it. It's kept to read until you delete it." onConfirm={() => withdraw.mutate()} disabled={withdraw.isPending} />;
@@ -996,7 +992,16 @@ function StatusCard({ invention: i, balance }: { invention: InventionView; balan
             return (
                 <>
                     <KnownCard invention={i} />
-                    {i.job && <JobCard invention={i} job={i.job} balance={balance} />}
+                    {i.projects.length > 0 && (
+                        <section className="space-y-3">
+                            <h2 className={headingClass}>Under way</h2>
+                            <ul className="space-y-3">
+                                {i.projects.map((p) => (
+                                    <ProjectRow key={p.id} project={p} balance={balance} />
+                                ))}
+                            </ul>
+                        </section>
+                    )}
                 </>
             );
         case 'declined':
@@ -1012,266 +1017,22 @@ function StatusCard({ invention: i, balance }: { invention: InventionView; balan
     }
 }
 
-/** DT put in up to halfway, the roll, then the rest: inventing it, and making or fitting it after */
-interface Work {
-    /** Where its progress and roll go: `${url}/progress`, `${url}/roll` */
-    url: string;
-    need: number;
-    half: number;
-    put: number;
-    rolled: boolean;
-    failures: number;
-    /** What's added to every d10: "TECH + Cybertech + Fabrication" */
-    bonusText: string;
-    /** What they added last time, when some are tried again */
-    bonus?: number;
-    /** How many are being made, each its own roll, and how many rolls are left */
-    quantity: number;
-    left: number;
-    dv: number;
-    /** It's done, from the answer */
-    finished: (made: InventionView) => boolean;
-    done: string;
-}
-
 /** Being invented: the DT in, the roll halfway, and the rest */
 function InventingCard({ invention: i, balance }: { invention: InventionView; balance: number }) {
-    const p = i.pricing!;
-    const work: Work = {
-        url: `/api/inventions/${i.id}`,
-        need: inventionDt(p),
-        half: halfwayDt(p),
-        put: i.dtPut,
-        rolled: i.rolled,
-        failures: i.failures,
-        bonusText: inventionBonus(i.as ?? 'Tech', i.proposal.skill as string | undefined, i.interfaceRank),
-        quantity: 1,
-        left: i.rolled ? 0 : 1,
-        dv: categoryOf(p.category).dv,
-        finished: (made) => made.status === 'known',
-        done: 'done. the schematic is in their files.',
-    };
+    const p = i.projects.find((x) => x.kind === 'invent');
+    if (!p) return null;
     return (
         <Card>
-            <CardTitle help="halfway through, they find out whether it works: put in half the DT, then record the roll. if it doesn't work, that half is lost and they start again.">Inventing</CardTitle>
-            <WorkPanel invention={i} work={work} balance={balance} />
-        </Card>
-    );
-}
-
-/** Making some, or fitting it: the same steps as inventing, and what it takes */
-function JobCard({ invention: i, job, balance }: { invention: InventionView; job: InventionJob; balance: number }) {
-    const { admin, theirs } = useViewer(i);
-    const drop = useAction(() => api<InventionView>(`/api/inventions/${i.id}/job/drop`, 'POST', { version: i.version }), 'stopped.', undefined, INVALIDATE);
-    const fit = job.kind === 'fit';
-    const work: Work = {
-        url: `/api/inventions/${i.id}/job`,
-        need: job.dt,
-        half: jobHalfway(job),
-        put: job.dtPut,
-        rolled: job.rolled,
-        failures: job.failures,
-        bonusText: jobBonus(makerRole(i), job.kind, i.proposal.skill as string | undefined, i.interfaceRank),
-        bonus: job.bonus,
-        quantity: job.quantity,
-        left: rollsLeft(job),
-        dv: job.dv,
-        finished: (made) => !made.job,
-        done: fit ? 'fitted.' : 'made. the history says where they went.',
-    };
-    return (
-        <Card>
-            <CardTitle actions={(theirs || admin) && <ConfirmButton size="sm" label="Stop" title={fit ? 'Stop fitting it?' : 'Stop making them?'} description={refundable(job) ? `${job.paid!.amount.toLocaleString('en-GB')}eb goes back into ${job.paid!.name}.` : [job.dtPut ? `The ${job.dtPut} DT put in stays spent.` : 'No DT is in it.', job.paid && 'So do the materials.'].filter(Boolean).join(' ')} onConfirm={() => drop.mutate()} disabled={drop.isPending} />} help="halfway through, they find out whether it works, with a roll for each one being made. each that doesn't loses its part of that half, keeps its materials, and is rolled for again. the ones that worked wait for it.">
-                {fit ? `Fitting it to ${job.item}` : `Making ${yieldsText(i, job.yields)}`}
+            <CardTitle actions={<NextButton project={p} balance={balance} main />} help="halfway through, they find out whether it works: put in half the DT, then record the roll. if it doesn't work, that half is lost and they start again.">
+                Inventing
             </CardTitle>
-            <dl className="mb-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-                <dt className="text-muted-foreground">Materials</dt>
-                <dd className="tabular-nums">
-                    <Eb amount={job.materials} />
-                    {fit && job.itemPrice !== null && (
-                        <span className="text-muted-foreground">
-                            {' '}
-                            (Cost #1 <Eb amount={job.itemPrice} />, Cost #2 <Eb amount={job.materials - job.itemPrice} />)
-                        </span>
-                    )}
-                </dd>
-                {job.paid && (
-                    <>
-                        <dt className="text-muted-foreground">Paid</dt>
-                        <dd className="wrap-anywhere tabular-nums">
-                            <Eb amount={job.paid.amount} /> from {job.paid.name}
-                        </dd>
-                    </>
-                )}
-                {job.container && (
-                    <>
-                        <dt className="text-muted-foreground">Goes in</dt>
-                        <dd className="wrap-anywhere">{job.container.name}</dd>
-                    </>
-                )}
-            </dl>
-            <WorkPanel invention={i} work={work} balance={balance} />
-        </Card>
-    );
-}
-
-/** The roll to make, the DT in so far, and putting more in or recording the roll */
-function WorkPanel({ invention: i, work: w, balance }: { invention: InventionView; work: Work; balance: number }) {
-    const { admin, theirs } = useViewer(i);
-    const room = Math.max(0, (w.rolled ? w.need : w.half) - w.put);
-    const [amount, setAmount] = useState(String(Math.min(room, balance) || ''));
-    const [rolling, setRolling] = useState(false);
-    const put = useAction(
-        () => api<InventionView>(`${w.url}/progress`, 'POST', { version: i.version, amount: Number(amount) }),
-        (made) => (w.finished(made) ? w.done : `${amount} DT put in.`),
-        undefined,
-        { invalidate: [['inventions'], ['runners']] },
-    );
-    const rollDue = !w.rolled && w.put >= w.half;
-    const dtId = w.url.endsWith('/job') ? 'job-dt' : 'invent-dt';
-    const percent = Math.round((w.put / w.need) * 100);
-    return (
-        <div className="space-y-3 text-sm">
-            <p>
-                <code className="text-primary">{checkRoll(w.bonusText)}</code> vs DV{w.dv}
-                {w.left > 1 && `, ${w.left} rolls`}
-            </p>
-            <div>
-                <div className="mb-1 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
-                    <span className="tabular-nums">
-                        {w.put} of {w.need} DT in
-                        {w.rolled ? (w.quantity > 1 ? ', and they all work' : ', and it works') : `, the roll${w.left > 1 ? 's' : ''} at ${w.half}`}
-                        {!w.rolled && w.left < w.quantity && `. ${w.quantity - w.left} of ${w.quantity} work`}
-                    </span>
-                    {w.failures > 0 && <span>{w.failures === 1 ? 'one roll failed' : `${w.failures} rolls failed`}</span>}
-                </div>
-                <div className="relative h-2 bg-border" role="progressbar" aria-label="DT put in" aria-valuenow={w.put} aria-valuemin={0} aria-valuemax={w.need}>
-                    <div className="h-full bg-primary motion-safe:transition-[width]" style={{ width: `${percent}%` }} />
-                    {!w.rolled && <div className="absolute -inset-y-1 w-0.5 bg-accent" style={{ left: `${Math.round((w.half / w.need) * 100)}%` }} aria-hidden />}
-                </div>
+            <div className="space-y-3 text-sm">
+                <p>
+                    <code className="text-primary">{checkRoll(p.spec.bonus ?? '')}</code> vs DV{p.dv}
+                </p>
+                <ProjectBars project={p} />
             </div>
-            {(theirs || admin) && (
-                <form
-                    className="flex flex-wrap items-end justify-end gap-2"
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        if (!put.isPending && Number(amount) > 0) put.mutate();
-                    }}
-                >
-                    {room > 0 && (
-                        <>
-                            <div className="mr-auto">
-                                <Label htmlFor={dtId} help={`${balance} DT left this month. up to ${room} more ${w.rolled ? 'to finish' : 'before the roll'}.`}>
-                                    DT to put in
-                                </Label>
-                                <Input id={dtId} type="number" min={1} max={room} className="w-28" value={amount} onChange={(e) => setAmount(e.target.value)} />
-                            </div>
-                            <Button variant={rollDue ? 'outline' : 'default'} disabled={put.isPending || !(Number(amount) > 0)}>
-                                Put it in
-                            </Button>
-                        </>
-                    )}
-                    {rollDue && (
-                        <Button type="button" onClick={() => setRolling(true)}>
-                            {w.left > 1 ? 'Record the rolls' : 'Record the roll'}
-                        </Button>
-                    )}
-                </form>
-            )}
-            <RollDialog key={i.version} invention={i} work={w} open={rolling} onOpenChange={setRolling} />
-        </div>
-    );
-}
-
-/** A roll or a bonus as typed: a whole number, below nothing too */
-const whole = (text: string) => (/^[+-]?\d+$/.test(text.trim()) && Math.abs(Number(text)) <= 100 ? Number(text) : null);
-
-/** Halfway: the bonus once, then a d10 for each one being made. The board adds them up. Quinn can roll the d10s for them. */
-function RollDialog({ invention: i, work: w, open, onOpenChange }: { invention: InventionView; work: Work; open: boolean; onOpenChange: (open: boolean) => void }) {
-    const quinnOn = useQuinnOn();
-    const { theirs } = useViewer(i);
-    const [bonus, setBonus] = useState(w.bonus === undefined ? '' : String(w.bonus));
-    const [dice, setDice] = useState<string[]>(() => Array(w.left).fill(''));
-    const many = w.left > 1;
-    const adds = whole(bonus);
-    const badBonus = !!bonus.trim() && (adds === null || adds < -50);
-    const totals = dice.map((d) => (adds === null || whole(d) === null ? null : whole(d)! + adds));
-    const ready = !badBonus && totals.every((t) => t !== null) && dice.every((d) => whole(d)! >= -50);
-    const failed = totals.filter((t) => t !== null && !beats(t, w.dv)).length;
-    const lost = lostDt(w.half, w.quantity, failed);
-    const quinn = useAction(
-        () => api<InventionDice>(`/api/inventions/${i.id}/quinn`, 'POST', { bonus: adds }),
-        (r) => `quinn rolled ${r.checks.join(', ')}${r.posted ? ". it's in the campaign channel." : '.'}`,
-        (r) => setDice(r.checks.map(String)),
-    );
-    const record = useAction(
-        () => api<InventionView>(`${w.url}/roll`, 'POST', { version: i.version, bonus: adds, rolls: dice.map(whole) }),
-        (made) => (w.finished(made) ? `it works. ${w.done}` : failed ? `recorded. ${lost} DT lost: put it back in, then roll ${many ? 'for the ones that failed' : 'again'}.` : 'it works. put in the rest of the DT.'),
-        () => onOpenChange(false),
-        INVALIDATE,
-    );
-    return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent aria-describedby={undefined}>
-                <DialogTitle help={`${CHECK_DIE}: on a 10, roll another d10 and add it. on a 1, roll another and take it off. it works when the total beats the DV.${many ? ' each one being made is its own roll.' : ''}`}>{many ? `Record the ${w.left} rolls` : 'Record the roll'}</DialogTitle>
-                <form
-                    className="mt-4 space-y-4"
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        if (ready && !record.isPending) record.mutate();
-                    }}
-                >
-                    <p className="text-sm">
-                        <code className="text-primary">{checkRoll(w.bonusText)}</code> vs DV{w.dv}
-                    </p>
-                    <div>
-                        <Label htmlFor="roll-bonus" help={`${w.bonusText}, added up${many ? '. it goes on every roll' : ''}. count anything else that always applies too.`}>
-                            Bonus
-                        </Label>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Input id="roll-bonus" type="number" min={-50} max={100} className="w-28" value={bonus} onChange={(e) => setBonus(e.target.value)} />
-                            {quinnOn && theirs && (
-                                <Button type="button" variant="outline" disabled={quinn.isPending || adds === null || badBonus} onClick={() => quinn.mutate()}>
-                                    Roll with Quinn
-                                </Button>
-                            )}
-                        </div>
-                        {badBonus && <FieldError className="mt-1">Enter a whole number from -50 to 100.</FieldError>}
-                    </div>
-                    <div>
-                        <Label htmlFor="roll-0" help={`what each ${CHECK_DIE} came to, without the bonus. add anything just for that roll, such as LUCK.`}>
-                            {many ? 'd10s' : 'd10'}
-                        </Label>
-                        <ul className="space-y-2">
-                            {dice.map((d, n) => (
-                                <li key={n} className="flex items-center gap-3">
-                                    <Input id={`roll-${n}`} type="number" min={-50} max={100} className="w-28" aria-label={many ? `Roll ${n + 1}` : undefined} value={d} onChange={(e) => setDice(dice.map((x, at) => (at === n ? e.target.value : x)))} />
-                                    {totals[n] !== null && (
-                                        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm tabular-nums">
-                                            {adds !== 0 && <span className="text-muted-foreground">{signed(adds!)}</span>}
-                                            <span className="font-display text-lg text-primary">{totals[n]}</span>
-                                            <span className={beats(totals[n]!, w.dv) ? 'text-success' : 'text-destructive'}>{beats(totals[n]!, w.dv) ? 'works' : "doesn't work"}</span>
-                                        </span>
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                    {ready && (
-                        <p className="text-sm text-muted-foreground" role="status">
-                            {many ? `${w.left - failed} of ${w.left} work.` : failed ? "it doesn't work." : 'it works.'}
-                            {failed > 0 && ` ${lost} DT is lost${w.url.endsWith('/job') ? ', and the materials are kept' : ''}.`}
-                        </p>
-                    )}
-                    <div className="flex justify-end gap-2">
-                        <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-                            Cancel
-                        </Button>
-                        <Button disabled={!ready || record.isPending}>Record</Button>
-                    </div>
-                </form>
-            </DialogContent>
-        </Dialog>
+        </Card>
     );
 }
 
@@ -1342,111 +1103,6 @@ function TakeDialog({ invention: i, open, onOpenChange, onTake, pending }: { inv
     );
 }
 
-/** Starting to make some (how many, and where they go) or to fit it (to what, and its price), with what it takes */
-function JobDialog({ invention: i, open, onOpenChange }: { invention: InventionView; open: boolean; onOpenChange: (open: boolean) => void }) {
-    const fit = jobKindOf(i) === 'fit';
-    const drug = i.table === 'drugs';
-    const owner: FileOwner = { kind: 'runners', id: i.runner.id };
-    const { data: places, isError, error } = useQuery({ queryKey: [...inventoryKey(owner), 'places'], queryFn: () => api<InventoryPlace[]>(`${inventoryUrl(owner)}/places`), enabled: open && !fit });
-    const [quantity, setQuantity] = useState('1');
-    const [item, setItem] = useState('');
-    const [itemPrice, setItemPrice] = useState('');
-    const [to, setTo] = useState('');
-    const options = (places ?? []).flatMap((p) => p.containers.map((c) => ({ value: c.id, label: c.name, detail: `${p.name}, ${c.room}`, owner: p.owner })));
-    const n = num(quantity);
-    const wrongCount = !fit && (n === null || n < 1 || n > MAX_BATCH);
-    const plan = planJob({ ...i, pricing: i.pricing! }, { quantity: n ?? 1, itemPrice: num(itemPrice) });
-    const paying = usePaying(i.runner.id, plan ? jobCost({ ...i, pricing: i.pricing! }, plan) : 0, open);
-    const ready = (fit ? !!item.trim() && !!plan : !wrongCount && !!to) && paying.ready;
-    const start = useAction(
-        () => {
-            const target = options.find((o) => o.value === to);
-            return api<InventionView>(`/api/inventions/${i.id}/job`, 'POST', {
-                version: i.version,
-                quantity: fit ? 1 : n,
-                item: fit ? item.trim() : null,
-                itemPrice: fit ? num(itemPrice) : null,
-                container: target ? { owner: target.owner, id: target.value } : null,
-                ...paying.body,
-            });
-        },
-        'started. put the DT in.',
-        () => onOpenChange(false),
-        INVALIDATE,
-    );
-    return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent aria-describedby={undefined}>
-                <DialogTitle help={fit ? "Upgrade Expertise, at the DV and time of the item's price category. materials are Cost #1 (the item's price) and Cost #2." : 'Fabrication, with a roll for each one.'}>{fit ? `Fit ${nameOf(i)}` : `Make ${nameOf(i)}`}</DialogTitle>
-                <form
-                    className="mt-4 space-y-4"
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        if (ready && !start.isPending) start.mutate();
-                    }}
-                >
-                    {fit ? (
-                        <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-2">
-                            <div>
-                                <Label htmlFor="job-item">Fitted to</Label>
-                                <Input id="job-item" value={item} maxLength={120} placeholder="e.g. Militech Avenger" onChange={(e) => setItem(e.target.value)} />
-                            </div>
-                            <div>
-                                <Label htmlFor="job-price" help="the item's price, which sets the DV, the time and Cost #1.">
-                                    Its price
-                                </Label>
-                                <Input id="job-price" type="number" min={1} value={itemPrice} placeholder="e.g. 500" onChange={(e) => setItemPrice(e.target.value)} />
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
-                            <div>
-                                <Label htmlFor="job-to">Goes in</Label>
-                                {isError ? <Say>{error.message}</Say> : !places ? <Loading>looking for space...</Loading> : options.length ? <Select id="job-to" value={to} onChange={setTo} placeholder="Pick where" options={options} /> : <Say>nowhere to put them. add a container on the inventory tab first.</Say>}
-                            </div>
-                            <div>
-                                <Label htmlFor="job-quantity" help={drug && (i.pricing!.batch ?? 1) > 1 ? `a batch makes ${i.pricing!.batch} doses, with one roll.` : 'each is its own roll.'}>
-                                    {!drug ? 'How many' : (i.pricing!.batch ?? 1) > 1 ? 'Batches' : 'Doses'}
-                                </Label>
-                                <Input id="job-quantity" type="number" min={1} max={MAX_BATCH} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
-                            </div>
-                        </div>
-                    )}
-                    {wrongCount && <FieldError>Enter a whole number from 1 to {MAX_BATCH}.</FieldError>}
-                    {plan && (
-                        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-                            <dt className="text-muted-foreground">Roll</dt>
-                            <dd>
-                                <code className="text-primary">{checkRoll(jobBonus(makerRole(i), jobKindOf(i), i.proposal.skill as string | undefined, i.interfaceRank))}</code> vs DV{plan.dv}
-                                {!fit && n !== null && n > 1 && !wrongCount && `, ${n} rolls`}
-                            </dd>
-                            <dt className="text-muted-foreground">Takes</dt>
-                            <dd className="tabular-nums">{plan.dt} DT</dd>
-                            <dt className="text-muted-foreground">Materials</dt>
-                            <dd className="tabular-nums">
-                                <Eb amount={plan.materials} />
-                            </dd>
-                            {!fit && (
-                                <>
-                                    <dt className="text-muted-foreground">Makes</dt>
-                                    <dd className="tabular-nums">{yieldsText(i, plan.yields)}</dd>
-                                </>
-                            )}
-                        </dl>
-                    )}
-                    {plan && <PayFields paying={paying} help={`the materials${fit && i.route === 'commission' ? ". the first one from a kit is Cost #1 only: Cost #2 was paid with the kit" : ''}. change it if you had some already, or got them for less.`} />}
-                    <div className="flex justify-end gap-2">
-                        <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-                            Cancel
-                        </Button>
-                        <Button disabled={!ready || start.isPending}>Start</Button>
-                    </div>
-                </form>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
 /** Known: the schematic, and the compendium */
 function KnownCard({ invention: i }: { invention: InventionView }) {
     const { admin, theirs } = useViewer(i);
@@ -1470,11 +1126,12 @@ function KnownCard({ invention: i }: { invention: InventionView }) {
     );
     const canAct = theirs || admin;
     const { data: can } = useCanInvent(canAct ? i.runner.id : undefined);
+    const { data: runner } = useRunner(i.runner.slug);
     const [making, setMaking] = useState(false);
     const fit = jobKindOf(i) === 'fit';
     // Admins can start one for anyone; a player, as the role that could invent it
-    const cannot = admin || !can ? null : makeProblem(makerRole(i), i.table, jobKindOf(i), can.can);
-    const canMake = canAct && !i.job && !cannot && (admin || !!can) && hasBlueprint(i);
+    const cannot = admin || !can ? null : makeProblem(makerRole(i), i.table, jobKindOf(i), can.can, can.byRank);
+    const canMake = canAct && !cannot && (admin || !!can) && hasBlueprint(i);
     return (
         <Card>
             <CardTitle
@@ -1526,7 +1183,7 @@ function KnownCard({ invention: i }: { invention: InventionView }) {
             <div className="mt-3">
                 <PriceSummary invention={i} />
             </div>
-            {canMake && <JobDialog key={i.version} invention={i} open={making} onOpenChange={setMaking} />}
+            {canMake && runner && <StartDialog runner={runner} invention={i} open={making} onOpenChange={setMaking} />}
         </Card>
     );
 }
@@ -1552,6 +1209,10 @@ const DONE: Record<string, string> = {
     made: 'finished.',
     fitted: 'finished.',
     drop: 'stopped',
+    // Its projects' own
+    start: 'started.',
+    dt: 'put in',
+    done: 'finished.',
 };
 
 /** What a change changed: each field that's different, as it is after */
@@ -1568,7 +1229,7 @@ function changedFields(i: InventionView, before: InventionEvent['contents'], aft
 }
 
 /** Lines that say how much DT went in, on the same line */
-const DT_PUT = ['progress', 'work'];
+const DT_PUT = ['progress', 'work', 'dt'];
 
 function History({ invention: i }: { invention: InventionView }) {
     const tz = useTimeZone();

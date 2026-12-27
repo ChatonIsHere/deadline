@@ -26,6 +26,7 @@ export const pages = {
     'downtime-activities': () => import('@/pages/downtime-activities'),
     'property-templates': () => import('@/pages/property-templates'),
     'inventions': () => import('@/pages/inventions'),
+    'projects': () => import('@/pages/projects'),
     'rewards': () => import('@/pages/rewards'),
     'rumours': () => import('@/pages/rumours'),
     'setup': () => import('@/pages/setup'),

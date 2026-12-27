@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { CRAFT, craftOf, materialsText } from './net';
-import { categoryText, fabricationMaterials, halfwayDt, inventionDt, inventionEdit, inventionInput, inventionPricing, checkRoll, inventionBonus, inventProblem, inventsAs, jobHalfway, jobBonus, lostDt, makeProblem, planJob, pricingProblem, readEdit, type InventionShape } from './inventions';
+import { categoryText, fabricationMaterials, halfwayDt, inventionDt, inventionEdit, inventionInput, inventionPricing, checkRoll, inventionBonus, inventProblem, inventsAs, jobBonus, lostDt, makeProblem, planJob, pricingProblem, readEdit, type InventionShape } from './inventions';
 
 const tech: InventionShape = {
     route: 'invent',
@@ -43,6 +43,14 @@ describe('inventions', () => {
         assert.match(inventProblem('Netrunner', 'programs', none)!, /Server Room/);
         assert.match(inventProblem('Tech', 'drugs', upgraded)!, /Only a Tech/);
         assert.equal(inventProblem('Tech', 'drugs', inventsAs(['Solo', 'Tech'], [])), null);
+    });
+
+    it('lets rank 5 do without the HQ room, when ranks count', () => {
+        const as = (ranks: Record<string, number>) => inventsAs(['Medtech', 'Netrunner'], [], ranks).map((c) => c.as);
+        assert.deepEqual(as({ Medtech: 4, Netrunner: 5 }), ['Netrunner']);
+        assert.deepEqual(as({ Medtech: 5 }), ['Medtech']);
+        assert.match(inventProblem('Medtech', 'drugs', [], true)!, /Medicine 5, or their crew's Upgraded Medbay/);
+        assert.doesNotMatch(inventProblem('Medtech', 'drugs', [])!, /Medicine 5/);
     });
 
     it('says what to roll, by who invents it', () => {
@@ -191,8 +199,6 @@ describe('inventions', () => {
         const upgrade: InventionShape = { route: 'invent', as: 'Tech', upgrade: true, table: 'gear' };
         assert.equal(planJob({ ...upgrade, pricing: price({ category: 'premium', price: 100 }) }, { quantity: 1, itemPrice: null }), null);
         assert.deepEqual(planJob({ ...upgrade, pricing: price({ category: 'premium', price: 100, installDv: 17 }) }, { quantity: 1, itemPrice: 20_000 }), { dv: 17, dt: 56, materials: 20_100, yields: 0, category: 'Super Luxury' });
-        assert.equal(jobHalfway({ dt: 7 }), 4);
-        assert.equal(jobHalfway({ dt: 1 }), 1);
         // 1 DT is 12 hours: 6 hours a dose is two to a DT
         assert.equal(planJob({ ...drug, pricing: price({ dose: 30, batch: 1 }) }, { quantity: 5, itemPrice: null })!.dt, 3);
         assert.deepEqual([lostDt(1, 4, 1), lostDt(4, 4, 1), lostDt(4, 1, 1), lostDt(4, 4, 0)], [1, 1, 4, 0]);

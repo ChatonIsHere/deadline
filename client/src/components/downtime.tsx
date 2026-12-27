@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { Alert, ConfirmDialog, Eb, FieldError, Help, Money, Say, Stat } from '@/components/common';
 import { CutSoFar } from '@/components/admin-cut';
 import { MentionText } from '@/components/mentions';
+import { Contribute } from '@/components/projects';
 import { MoreMenu } from '@/components/ui/menu';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle, headingClass, overlineClass } from '@/components/ui/card';
@@ -20,6 +21,7 @@ import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api, useAction, useDowntimeMonth, usePrefs, useQuinnOn, useRunnerBank, useUser } from '@/lib/api';
 import { formatDay, useTimeZone } from '@/lib/time';
+import { useProjects } from '@/lib/projects';
 import { useDraft, useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 
@@ -135,7 +137,7 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
                         </DialogContent>
                     </Dialog>
 
-                    <SpendDialog open={panel === 'spend'} onOpenChange={(open) => setPanel(open ? 'spend' : null)} url={url} balance={d.balance} activities={d.cut && !cutCanGrow(d.cut, d.cut.dt) ? d.activities.filter((a) => a.id !== CUT_ACTIVITY) : d.activities} editUrl={`/runners/${runner.slug}/edit`} />
+                    <SpendDialog runner={runner} open={panel === 'spend'} onOpenChange={(open) => setPanel(open ? 'spend' : null)} url={url} balance={d.balance} activities={d.cut && !cutCanGrow(d.cut, d.cut.dt) ? d.activities.filter((a) => a.id !== CUT_ACTIVITY) : d.activities} editUrl={`/runners/${runner.slug}/edit`} />
                     <ConfirmDialog
                         open={panel === 'skip'}
                         onOpenChange={(open) => setPanel(open ? 'skip' : null)}
@@ -168,24 +170,40 @@ export function DowntimeCard({ runner }: { runner: RunnerView }) {
  * Spending DT: on something written in (the amount and what on), or on one of the activities,
  * which asks to confirm in the same window with its note to change.
  */
-function SpendDialog({ open, onOpenChange, url, balance, activities, editUrl }: { open: boolean; onOpenChange: (open: boolean) => void; url: string; balance: number; activities: RunnerActivity[]; editUrl: string }) {
+function SpendDialog({ runner, open, onOpenChange, url, balance, activities, editUrl }: { runner: RunnerView; open: boolean; onOpenChange: (open: boolean) => void; url: string; balance: number; activities: RunnerActivity[]; editUrl: string }) {
     const [picked, setPicked] = useState<RunnerActivity | null>(null);
+    const [projects, setProjects] = useState(false);
+    const { data } = useProjects(open);
+    const going = (data?.projects.filter((p) => p.runner.id === runner.id && p.status === 'open').length ?? 0) + (data?.studio.filter((s) => s.runnerId === runner.id).length ?? 0);
     const canRoll = useContext(CanRoll);
     const close = (next: boolean) => {
         onOpenChange(next);
-        if (!next) setPicked(null);
+        if (next) return;
+        setPicked(null);
+        setProjects(false);
     };
     return (
         <Dialog open={open} onOpenChange={close}>
             {/* Room for the activities two to a row with their names whole */}
-            <DialogContent className={activities.length ? 'max-w-3xl' : 'max-w-lg'}>
-                {picked ? (
+            <DialogContent className={activities.length && !projects ? 'max-w-3xl' : 'max-w-lg'}>
+                {projects ? (
+                    <Contribute runner={runner} known={balance} onDone={() => close(false)} back={() => setProjects(false)} />
+                ) : picked ? (
                     <SpendActivity key={picked.id} url={url} activity={picked} balance={balance} editUrl={editUrl} onDone={() => close(false)} onBack={() => setPicked(null)} />
                 ) : (
                     <>
                         <DialogTitle help="what it went on, as you'd note it on your sheet.">Spend DT</DialogTitle>
                         <DialogDescription>{balance} DT left.</DialogDescription>
                         <div className="mt-4">{open && <AmountForm url={`${url}/spend`} label="Spend DT" button="Record" notePlaceholder="What on?" done="spend recorded." max={balance} onDone={() => close(false)} />}</div>
+                        {going > 0 && (
+                            <section className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                                <h3 className={headingClass}>Or on projects</h3>
+                                <p className="text-xs text-muted-foreground">{going} under way</p>
+                                <Button size="sm" variant="outline" className="ml-auto" onClick={() => setProjects(true)}>
+                                    Contribute to projects
+                                </Button>
+                            </section>
+                        )}
                         {activities.length > 0 && (
                             <section className="mt-5 space-y-2 border-t border-border pt-4">
                                 <div className="flex items-center gap-2">

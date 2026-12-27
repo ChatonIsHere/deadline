@@ -31,7 +31,7 @@ const RUNNER_TABS = [
     { tab: 'inventory', label: 'Inventory', words: 'stash gear items rooms containers' },
     { tab: 'vehicles', label: 'Vehicles', words: 'garage cars bikes parking' },
     { tab: 'files', label: 'Files', words: 'holophone agent shards storage inbox folders memos credentials' },
-    { tab: 'inventions', label: 'Inventions', words: 'invent invention upgrade proposal schematic blueprint drugs' },
+    { tab: 'projects', label: 'Projects', words: 'inventions making fitting crafting studio invent invention upgrade proposal schematic blueprint drugs' },
     { tab: 'neuroport', label: 'Neuroport', words: 'net architecture self-ice passwall firewall port' },
     { tab: 'edit', label: 'Edit runner', words: 'edit public profile retire' },
 ];

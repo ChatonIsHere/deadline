@@ -468,6 +468,9 @@ model Runner {
   adminCuts       AdminCut[]
   adminCutPayouts AdminCutPayout[]
   inventions      Invention[]
+  ownProjects    Project[]
+  projectPayments ProjectPayment[]
+  projectInvites ProjectInvite[]
 
   @@index([ownerId])
   @@index([imageId])
@@ -2707,12 +2710,13 @@ model Invention {
   imageId      String?   @map("image_id") @db.Uuid
   /// What an admin set: InventionPricing. Null until it's priced.
   pricing      Json?
-  /// DT put into inventing it, whether the roll halfway worked, and how many tries failed
+  /// Before projects (Project), how inventing it was going. Not used since
   dtPut        Int       @default(0) @map("dt_put")
   rolled       Boolean   @default(false)
   failures     Int       @default(0)
-  /// Making or fitting it, once it's known (shared/inventions.ts InventionJob), and how many times that's been done
+  /// Before projects, making or fitting it. Not used since
   job          Json?
+  /// How many times it's been made or fitted
   made         Int       @default(0)
   /// When its player put it in the compendium
   compendiumId String?   @map("compendium_id") @db.Uuid
@@ -2730,6 +2734,7 @@ model Invention {
   compendium CompendiumEntry? @relation(fields: [compendiumId], references: [id], onDelete: SetNull)
   file       StoredFile?      @relation(fields: [fileId], references: [id], onDelete: SetNull)
   events     InventionEvent[]
+  projects   Project[]
 
   @@index([runnerId])
   @@index([status])
@@ -2756,6 +2761,121 @@ model InventionEvent {
 
   @@index([inventionId, at])
   @@map("invention_events")
+}
+
+/// A runner's project (src/shared/projects.ts): inventing, making or fitting something, or their own
+model Project {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId    String    @map("runner_id") @db.Uuid
+  /// invent, make, fit or custom
+  kind        String
+  name        String
+  description String    @default("")
+  /// open, done or dropped
+  status      String    @default("open")
+  /// ProjectSpec: what's being done, as it was worked out when it started
+  spec        Json      @default("{}")
+  /// The invention it's inventing, making or fitting
+  inventionId String?   @map("invention_id") @db.Uuid
+  /// Eb it needs before any DT goes in. What's in is its payments
+  money       Int       @default(0)
+  dtNeed      Int       @default(0) @map("dt_need")
+  dtPut       Int       @default(0) @map("dt_put")
+  /// Null: no roll
+  dv          Int?
+  /// How many are being made, each its own roll, and how many have worked
+  quantity    Int       @default(1)
+  worked      Int       @default(0)
+  /// Every roll's made and worked, or there are none
+  rolled      Boolean   @default(false)
+  /// What was added to the last rolls
+  bonus       Int?
+  failures    Int       @default(0)
+  byName      String    @map("by_name")
+  /// Counts up with each change
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  closedAt    DateTime? @map("closed_at") @db.Timestamptz(3)
+
+  runner    Runner           @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+  invention Invention?       @relation(fields: [inventionId], references: [id], onDelete: SetNull)
+  costs     ProjectCost[]
+  payments  ProjectPayment[]
+  invites   ProjectInvite[]
+  events    ProjectEvent[]
+
+  @@index([runnerId, status])
+  @@index([inventionId])
+  @@map("projects")
+}
+
+/// A line of what a custom project costs
+model ProjectCost {
+  id        String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String @map("project_id") @db.Uuid
+  position  Int
+  name      String
+  /// For one
+  cost      Int
+  quantity  Int    @default(1)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("project_costs")
+}
+
+/// Money put into a project: out of an account, and back if it's dropped before any work
+model ProjectPayment {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String    @map("project_id") @db.Uuid
+  runnerId    String?   @map("runner_id") @db.Uuid
+  /// Their name then, and the account's
+  byName      String    @map("by_name")
+  accountId   String?   @map("account_id") @db.Uuid
+  accountName String    @map("account_name")
+  amount      Int
+  returnedAt  DateTime? @map("returned_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  runner  Runner? @relation(fields: [runnerId], references: [id], onDelete: SetNull)
+
+  @@index([projectId])
+  @@index([runnerId])
+  @@map("project_payments")
+}
+
+/// A runner asked to help pay for a project
+model ProjectInvite {
+  projectId String   @map("project_id") @db.Uuid
+  runnerId  String   @map("runner_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  runner  Runner  @relation(fields: [runnerId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, runnerId])
+  @@index([runnerId])
+  @@map("project_invites")
+}
+
+/// What happened to a project
+model ProjectEvent {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  action    String
+  byName    String   @map("by_name")
+  admin     Boolean  @default(false)
+  note      String?
+  at        DateTime @default(now()) @db.Timestamptz(3)
+  /// The order they were written in: ones from one transaction share their time
+  seq       Int      @default(autoincrement())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, seq])
+  @@map("project_events")
 }
 
 /// What a runner pays for every month or year besides living (shared/subscriptions.ts), on the month start's bill

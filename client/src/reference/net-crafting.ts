@@ -49,7 +49,7 @@ export const netCrafting: RefSection = {
                 },
                 {
                     title: 'Inventing',
-                    blocks: [{ p: "Crafting makes what exists. A new cyberdeck, piece of hardware or program needs the crew's Upgraded Server Room: then a Netrunner invents as a Tech does, `TECH + Electronics/Security Tech + Interface + 1d10` (No Place Like Home p. 5). Propose one from a runner's Inventions tab." }],
+                    blocks: [{ p: "Crafting makes what exists. A new cyberdeck, piece of hardware or program needs the crew's Upgraded Server Room, or at this table Interface 5 ([Corgo's 77](/reference/corgo77)): then a Netrunner invents as a Tech does, `TECH + Electronics/Security Tech + Interface + 1d10` (No Place Like Home p. 5). Propose one from a runner's Projects tab." }],
                 },
             ],
         },

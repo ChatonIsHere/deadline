@@ -1,3 +1,4 @@
+import { BOOK_UPGRADES } from '@shared/projects';
 import { itemBlock } from './from-compendium';
 import type { RefContent } from './types';
 
@@ -199,15 +200,7 @@ export const tech: RefContent = {
                     table: {
                         head: ['Upgrade', 'Works on', 'Notes'],
                         rows: [
-                            ['Lower Humanity Loss', 'Non-borgware cyberware with typical HL 2d6 or more', 'HL reduced by 1d6.'],
-                            ['+1 slot', 'Anything that already has slots of that type', 'One more option, attachment, Program/Hardware slot, etc. of a type it already has (cyberdeck, cyberarm, weapon attachments…).'],
-                            ['Simplify', 'Any item', 'Every future full repair takes half the time.'],
-                            ['Concealable', 'One-handed weapon that normally can\'t be concealed', 'Can now be concealed.'],
-                            ['Excellent Quality', 'Average (Standard) Quality weapon', 'Becomes Excellent Quality: +1 to Attack Checks with it.'],
-                            ['Attachment slot', 'Exotic Weapon', 'Gains a weapon Attachment Slot (Exotics normally have none).'],
-                            ['Non-Basic ammo', 'Exotic Weapon', 'Can fire one variety of Non-Basic Ammunition of its ammunition type.'],
-                            ['+1 SP', 'Item that already has SP', 'SP up by 1.'],
-                            ['Vehicle upgrade', 'Vehicle', 'One Nomad upgrade that needs only Moto Rank 1 (list below). Counts as 1,000eb (Very Expensive).'],
+                            ...BOOK_UPGRADES.map((u) => [u.name, u.on, u.key === 'vehicle' ? u.text.replace('Rank 1.', 'Rank 1 (list below).') : u.text]),
                             ['Invented upgrade', 'Whatever it was designed for', 'One you invented, or one another Tech invented and showed you. Extra materials of its own price category. [Buying invented upgrades](#invented-upgrades)'],
                         ],
                     },
@@ -266,7 +259,7 @@ export const tech: RefContent = {
                     muted: true,
                 },
                 {
-                    callout: 'On the board: propose one from a runner\'s **Inventions** tab. It goes back and forth with the admins until one prices it; then the runner puts in the DT, records the roll halfway, and gets the schematic in their files. An upgrade can be commissioned from an NPC Tech there too; its blueprint comes with it only when the admins say so, sometimes for a price. Once it\'s known, **Make some** or **Fit it** works the same way: DT, a roll for each one halfway (one that fails loses its part of that half, keeps its materials and is rolled again), and what\'s made goes in a container they pick. 1 DT is a 12-hour working day. A street drug\'s batch is one roll, and makes as many doses as the admins set.',
+                    callout: 'On the board: propose one from a runner\'s **Projects** tab. It goes back and forth with the admins until one prices it; then inventing it is a project: put in the DT, record the roll halfway, and the schematic goes in their files. An upgrade can be commissioned from an NPC Tech too, from there or from the Inventory tab; its blueprint comes with it only when the admins say so, sometimes for a price. Making and fitting are projects as well, whether it\'s theirs, in the compendium or one of the upgrades above: what it costs goes in first (other runners can help pay), then the DT, with a roll for each one halfway (one that fails loses its part of that half, keeps its materials and is rolled again), and what\'s made goes in a container they pick. Any number run at once, up to 20. 1 DT is a 12-hour working day. A street drug\'s batch is one roll, and makes as many doses as the admins set.',
                 },
             ],
         },

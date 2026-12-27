@@ -9,11 +9,13 @@ import { PageFrame, PageHeader, PageNav } from '@/components/page-nav';
 import { RunnerAvatar } from '@/components/runner';
 import { PrivateMark } from '@/components/ui/card';
 import { api, useRunnerBank, useRunnerLoans, useUser } from '@/lib/api';
-import { useInventions } from '@/lib/inventions';
+import { useCanInvent, useInventions } from '@/lib/inventions';
+import { nextOf, useProjects } from '@/lib/projects';
 import { nameOf, playersTurn } from '@shared/inventions';
+import { projectTitle } from '@shared/projects';
 import { cn } from '@/lib/utils';
 
-export type RunnerTab = 'profile' | 'downtime' | 'bedroom' | 'bank' | 'inventory' | 'vehicles' | 'neuroport' | 'files' | 'inventions' | 'edit';
+export type RunnerTab = 'profile' | 'downtime' | 'bedroom' | 'bank' | 'inventory' | 'vehicles' | 'neuroport' | 'files' | 'projects' | 'edit';
 
 export interface RunnerAlert {
     key: string;
@@ -60,7 +62,7 @@ export function useRunnerAlerts(runner: RunnerView): RunnerAlert[] {
 const tabLink = (runner: RunnerView, tab: RunnerTab) => `/runners/${runner.slug}${tab === 'profile' ? '' : `/${tab}`}`;
 
 /**
- * Public profile · Lifestyle · Home · Banking · Inventory · Vehicles · Neuroport (if they want it) · Files · Inventions · Edit runner, the first thing on a runner's pages for their player and
+ * Public profile · Lifestyle · Home · Banking · Inventory · Vehicles · Neuroport (if they want it) · Files · Projects (for whoever can invent, or has any) · Edit runner, the first thing on a runner's pages for their player and
  * admins, pinned to the top as the page scrolls. Downtime and Bank show what's in them, and a blue
  * count of what's waiting on you there. It has to be a child of the page itself, not of a smaller
  * box, or it only stays pinned while that box is on screen.
@@ -71,6 +73,8 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
     const mine = hasPrivatePages(runner);
     const { data: bank } = useRunnerBank(runner.id, mine);
     const { data: inventions } = useInventions(mine);
+    const { data: projects } = useProjects(mine);
+    const { data: can } = useCanInvent(mine ? runner.id : undefined);
     const queryClient = useQueryClient();
     if (!mine) return null;
     // The accounts and loans are already loaded for the tab's total and counts. Pointing at Banking
@@ -84,8 +88,15 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
     const total = open.reduce((sum, a) => sum + a.balance, 0);
     // Inventions waiting on whoever's looking: its player's turn, or an admin's
     const yours = runner.ownerId === me.id;
-    const inventing = (inventions?.inventions ?? []).filter((i) => i.runner.id === runner.id && (yours ? playersTurn(i.status) : me.isAdmin && i.status === 'sent')).map((i) => `${nameOf(i)} waiting on you`);
-    const waitingOn = (tab: RunnerTab) => (tab === 'inventions' ? inventing : alerts.filter((a) => a.tab === tab).map((a) => a.text));
+    const theirs = (inventions?.inventions ?? []).filter((i) => i.runner.id === runner.id);
+    const inventing = theirs.filter((i) => (yours ? playersTurn(i.status) : me.isAdmin && i.status === 'sent')).map((i) => `${nameOf(i)} waiting on you`);
+    // Their projects, and others' they're asked to help pay for: a roll to record, or money still needed
+    const working = (projects?.projects ?? []).filter((p) => p.runner.id === runner.id);
+    const helping = (projects?.projects ?? []).filter((p) => p.invites.some((i) => i.id === runner.id));
+    const due = !yours ? [] : [...working.filter((p) => nextOf(p) === 'roll').map((p) => `${projectTitle(p)}: a roll to record`), ...helping.filter((p) => nextOf(p) === 'money' && !p.payments.some((x) => x.runnerId === runner.id && !x.returned)).map((p) => `${p.runner.handle} asks for help paying for ${p.name}`)];
+    // Whoever can invent has the tab, and anyone else once there's something on it. A Tech always can, so theirs doesn't wait for the answer
+    const hasProjects = runner.role === 'Tech' || runner.extraRoles.includes('Tech') || !!can?.can.length || !!can?.studios.length || theirs.length > 0 || working.length > 0 || helping.length > 0 || !!projects?.studio.some((s) => s.runnerId === runner.id);
+    const waitingOn = (tab: RunnerTab) => (tab === 'projects' ? [...inventing, ...due] : alerts.filter((a) => a.tab === tab).map((a) => a.text));
 
     const tabs: { tab: RunnerTab; label: string; extra?: ReactNode }[] = [
         { tab: 'profile', label: 'Public profile' },
@@ -96,7 +107,7 @@ export function RunnerTabs({ runner, className }: { runner: RunnerView; classNam
         ...(runner.garage ? [{ tab: 'vehicles' as const, label: 'Vehicles', extra: runner.garage.vehicles || undefined }] : []),
         ...(runner.neuroport?.on ? [{ tab: 'neuroport' as const, label: 'Neuroport' }] : []),
         { tab: 'files', label: 'Files' },
-        { tab: 'inventions', label: 'Inventions' },
+        ...(hasProjects ? [{ tab: 'projects' as const, label: 'Projects' }] : []),
         ...(canEdit ? [{ tab: 'edit' as const, label: 'Edit runner' }] : []),
     ];
     return (

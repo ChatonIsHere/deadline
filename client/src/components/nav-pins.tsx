@@ -61,7 +61,7 @@ export function pinIcon(to: string): ReactNode {
         case 'runners':
             if (tab === 'downtime') return <Coffee className={icon} />;
             if (tab === 'neuroport') return <BrainCircuit className={icon} />;
-            if (tab === 'inventions') return <FlaskConical className={icon} />;
+            if (tab === 'projects' || tab === 'inventions') return <FlaskConical className={icon} />;
             if (tab === 'edit') return <Pencil className={icon} />;
             return slug ? <User className={icon} /> : <Users className={icon} />;
         case 'fixers':

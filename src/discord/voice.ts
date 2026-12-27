@@ -155,6 +155,9 @@ export const voice = {
     inventionPriced: (name: string, category: string) => say('act', `${n(name)} is priced: ${category}. take it or send it back.`),
     inventionDeclined: (name: string, note: string) => say('bad', `${n(name)} was turned down.`, [{ name: 'Why', value: note }]),
     inventionRevised: (name: string, note: string | null) => say('info', `an admin changed ${n(name)}.`, note ? [{ name: 'Why', value: note }] : undefined),
+    projectInvite: (runner: string, handle: string, name: string) => say('act', `${n(runner)} wants ${n(handle)} to help pay for ${n(name)}.`),
+    projectMoney: (by: string, amount: string, name: string, left: string | null) => say('good', `${n(by)} put ${amount} into ${n(name)}. ${left ? `${left} to go.` : "it's all paid for: the DT can go in."}`),
+    projectBack: (handle: string, amount: string, name: string, account: string | null) => say('info', `${n(name)} was dropped. ${amount} is back ${account ? `in ${n(handle)}'s ${n(account)} account` : `with ${n(handle)}: add it to their sheet`}.`),
     newGig: () => say('act', 'new gig on the board.'),
 
     board: (url: string, open: number) => say('info', `${open} gig${open === 1 ? '' : 's'} live. full list on the [gig board](${url}/gigs).`),

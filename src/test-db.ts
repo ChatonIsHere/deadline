@@ -60,6 +60,7 @@ const TABLES = [
     'admin_cut_payouts',
     'compendium_entries',
     'inventions',
+    'projects',
     'news_articles',
     'grants',
 ];

@@ -44,6 +44,9 @@ import { HomebrewController } from './compendium/homebrew.controller';
 import { HomebrewService } from './compendium/homebrew.service';
 import { InventionsController } from './inventions/inventions.controller';
 import { InventionsService } from './inventions/inventions.service';
+import { ProjectsController } from './projects/projects.controller';
+import { ProjectsService } from './projects/projects.service';
+import { SchematicsService } from './projects/schematics.service';
 import { AllFilesController } from './files/all-files.controller';
 import { AllFilesService } from './files/all-files.service';
 import { FilesController } from './files/files.controller';
@@ -124,7 +127,7 @@ import { RewardsService } from './rewards/rewards.service';
         // Messages, their text and typing are for chats' threads (see botIntents)
         NecordModule.forRootAsync({ useFactory: async () => ({ token: config.DISCORD_TOKEN, intents: await botIntents() }) }),
     ],
-    controllers: [AuthController, AvailabilityController, GigsController, GigRecordsController, CrewsController, AchievementsController, SubscriptionsController, ReputationController, RumoursController, ExecTeamController, NightMarketController, AddictionsController, InjuriesController, HqController, GarageController, ParkingController, MotorpoolController, InventoryController, NetController, PlansController, OwnNetController, FilesController, AllFilesController, SettingsController, LibraryController, RunnersController, ActivitiesController, PropertiesController, HoldingsController, HomebrewController, InventionsController, RewardsController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, BillsController, PushController, NewsPicturesController, NewsController],
+    controllers: [AuthController, AvailabilityController, GigsController, GigRecordsController, CrewsController, AchievementsController, SubscriptionsController, ReputationController, RumoursController, ExecTeamController, NightMarketController, AddictionsController, InjuriesController, HqController, GarageController, ParkingController, MotorpoolController, InventoryController, NetController, PlansController, OwnNetController, FilesController, AllFilesController, SettingsController, LibraryController, RunnersController, ActivitiesController, PropertiesController, HoldingsController, HomebrewController, InventionsController, ProjectsController, RewardsController, ImagesController, ConfigController, ChatsController, GifsController, DiceController, BankController, LoansController, BillsController, PushController, NewsPicturesController, NewsController],
     providers: [
         GifsService,
         QuinnService,
@@ -161,6 +164,8 @@ import { RewardsService } from './rewards/rewards.service';
         HoldingsService,
         HomebrewService,
         InventionsService,
+        ProjectsService,
+        SchematicsService,
         AdminCutService,
         ImprovementService,
         RunnersService,

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { type EntryData, type EntryField, entryFields, type EntryValue, HOMEBREW_KINDS, type HomebrewKind, readField } from './compendium/homebrew';
 import { CHECK_DIE, type QuinnRoll } from './dice';
 import { craftOf } from './net';
+import type { ProjectView } from './projects';
 
 // Inventions: a player proposes one for a runner, an admin edits it and sends it back or prices
 // it, round and round until the player accepts the price. Then the runner invents it (their DT,
@@ -112,24 +113,36 @@ const ROLE_TABLES: Record<Exclude<InventorRole, 'Tech'>, { improvement: string; 
     Medtech: { improvement: 'medbay', tables: ['drugs'] },
     Netrunner: { improvement: 'server-room', tables: ['programs', 'hardware'] },
 };
+/** The rank in Medicine or Interface that does without the HQ room (Corgo's 77 Collection V3 pp. 5–6, taken up by the table 2026-12-27) */
+export const INVENTOR_RANK = 5;
 
-/** What a runner can invent as: each role, and the tables it can invent in. A Tech can invent anything. */
-export function inventsAs(roles: string[], improvements: { key: string; upgrades: number }[]): { as: InventorRole; tables: readonly HomebrewKind[] }[] {
+/**
+ * What a runner can invent as: each role, and the tables it can invent in. A Tech can invent
+ * anything. `ranks`: their ranks by role, given while the Corgo 77 add-on is on.
+ */
+export function inventsAs(roles: string[], improvements: { key: string; upgrades: number }[], ranks: Record<string, number> = {}): { as: InventorRole; tables: readonly HomebrewKind[] }[] {
     const out: { as: InventorRole; tables: readonly HomebrewKind[] }[] = [];
     if (roles.includes('Tech')) out.push({ as: 'Tech', tables: HOMEBREW_KINDS });
     for (const as of ['Medtech', 'Netrunner'] as const) {
         const { improvement, tables } = ROLE_TABLES[as];
-        if (roles.includes(as) && improvements.some((i) => i.key === improvement && i.upgrades >= 1)) out.push({ as, tables });
+        if (roles.includes(as) && ((ranks[as] ?? 0) >= INVENTOR_RANK || improvements.some((i) => i.key === improvement && i.upgrades >= 1))) out.push({ as, tables });
     }
     return out;
 }
 
-/** Why they can't invent as that role in that table, or nothing when they can */
-export function inventProblem(as: InventorRole, table: HomebrewKind, can: ReturnType<typeof inventsAs>): string | null {
+/** Who'd make things in this table: the first of what they can already, else the role of theirs that could with the room or rank, else a Tech */
+export const makerIn = (table: HomebrewKind, can: { as: InventorRole; tables: readonly HomebrewKind[] }[], roles: string[] = []): InventorRole =>
+    can.find((c) => c.tables.includes(table))?.as ?? (['Medtech', 'Netrunner'] as const).find((r) => roles.includes(r) && ROLE_TABLES[r].tables.includes(table)) ?? 'Tech';
+
+/** What a Medtech or Netrunner is missing: "Medicine 5, or their crew's Upgraded Medbay," */
+const lacks = (as: 'Medtech' | 'Netrunner', byRank: boolean) => `${byRank ? `${as === 'Medtech' ? 'Medicine' : 'Interface'} ${INVENTOR_RANK}, or ` : ''}their crew's Upgraded ${as === 'Medtech' ? 'Medbay' : 'Server Room'}`;
+
+/** Why they can't invent as that role in that table, or nothing when they can. `byRank`: whether rank would do instead of the room */
+export function inventProblem(as: InventorRole, table: HomebrewKind, can: ReturnType<typeof inventsAs>, byRank = false): string | null {
     const role = can.find((c) => c.as === as);
     if (as === 'Tech') return role ? null : 'Only a Tech can invent that. Commission an upgrade from an NPC Tech instead.';
     const { tables } = ROLE_TABLES[as];
-    if (!role) return as === 'Medtech' ? 'A Medtech needs their crew to have an Upgraded Medbay to invent.' : 'A Netrunner needs their crew to have an Upgraded Server Room to invent.';
+    if (!role) return `A ${as} needs ${lacks(as, byRank)} to invent.`;
     return tables.includes(table) ? null : as === 'Medtech' ? 'A Medtech invents street drugs.' : 'A Netrunner invents cyberdecks, hardware and programs.';
 }
 
@@ -403,11 +416,11 @@ export function jobBonus(as: InventorRole, kind: JobKind, skill: string | undefi
 export const makerRole = (i: { route: InventionRoute; as: InventorRole | null }): InventorRole => (i.route === 'commission' ? 'Tech' : (i.as ?? 'Tech'));
 
 /** Why the runner can't make or fit it (as their role, in its table), or nothing when they can */
-export function makeProblem(as: InventorRole, table: HomebrewKind, kind: JobKind, can: ReturnType<typeof inventsAs>): string | null {
+export function makeProblem(as: InventorRole, table: HomebrewKind, kind: JobKind, can: ReturnType<typeof inventsAs>, byRank = false): string | null {
     const verb = kind === 'fit' ? 'fit' : 'make';
     const role = can.find((c) => c.as === as);
     if (as === 'Tech') return role ? null : `Only a Tech can ${verb} it.`;
-    if (!role) return as === 'Medtech' ? `A Medtech needs their crew's Upgraded Medbay to ${verb} it.` : `A Netrunner needs their crew's Upgraded Server Room to ${verb} it.`;
+    if (!role) return `A ${as} needs ${lacks(as, byRank)} to ${verb} it.`;
     return role.tables.includes(table) ? null : `Only a Tech can ${verb} it.`;
 }
 
@@ -421,20 +434,6 @@ const paying = {
 };
 export type Paying = { accountId?: string | null; paid?: number | null };
 
-/** Starting a job: how many (items, or batches of doses), or the item it's fitted to and that item's price, and where what's made goes */
-export const jobInput = z.object({
-    version: z.number().int(),
-    quantity: z.number().int().min(1, 'Make 1 or more.').max(MAX_BATCH, `${MAX_BATCH} at once at most.`).default(1),
-    item: z.string().trim().max(120).nullable().default(null),
-    itemPrice: z.number().int().min(1, "Give the item's price.").max(100_000_000).nullable().default(null),
-    container: z
-        .object({ owner: z.object({ kind: z.enum(['runners', 'crews']), id: z.uuid() }), id: z.uuid() })
-        .nullable()
-        .default(null),
-    ...paying,
-});
-export type JobInput = z.infer<typeof jobInput>;
-
 /** What a job takes: the DV, whole DT for the lot, materials in eb, and how many it makes */
 export interface JobPlan {
     dv: number;
@@ -447,7 +446,7 @@ export interface JobPlan {
 }
 
 /** What making some, or fitting it, takes. Null when something's missing to work it out. */
-export function planJob(i: InventionShape & { pricing: InventionPricing }, input: Pick<JobInput, 'quantity' | 'itemPrice'>): JobPlan | null {
+export function planJob(i: InventionShape & { pricing: InventionPricing }, input: { quantity: number; itemPrice: number | null }): JobPlan | null {
     const p = i.pricing;
     const days = (d: number) => Math.max(1, Math.ceil(d - 1e-9));
     if (i.upgrade) {
@@ -480,37 +479,8 @@ export function commissionCost(i: InventionShape & { pricing: InventionPricing }
     const cost1 = i.upgrade && p.offer === 'install' ? Number(/^(\d+)\s*(eb)?$/i.exec((p.cost1 ?? '').replace(/,/g, ''))?.[1] ?? 0) : 0;
     return (i.table === 'drugs' && !i.upgrade && p.dose ? p.dose * (p.batch ?? 1) : p.price) + cost1 + (p.blueprint ? (p.blueprintCost ?? 0) : 0);
 }
-export const jobHalfway = (plan: { dt: number }) => Math.ceil(plan.dt / 2);
-/** Rolls still to make: one for each being made that hasn't worked yet */
-export const rollsLeft = (job: Pick<InventionJob, 'quantity' | 'worked' | 'rolled'>) => (job.rolled ? 0 : job.quantity - (job.worked ?? 0));
 /** DT lost when some of the rolls fail: their part of the half, in whole DT */
 export const lostDt = (half: number, quantity: number, failed: number) => Math.ceil((half * failed) / quantity);
-
-/** One under way: what's being done, what it takes, how far it's got, and where what's made goes */
-export interface InventionJob extends JobPlan {
-    kind: JobKind;
-    quantity: number;
-    item: string | null;
-    itemPrice: number | null;
-    dtPut: number;
-    /** Every roll's made, and worked */
-    rolled: boolean;
-    /** How many of them have worked so far, while others are tried again */
-    worked?: number;
-    /** What they added to the last rolls, to start from when some are tried again */
-    bonus?: number;
-    failures: number;
-    container: { owner: { kind: 'runners' | 'crews'; id: string }; id: string; name: string } | null;
-    by: string;
-    startedAt: number;
-    /** Paid for from this account when it started. Missing on ones from before the bank paid */
-    paid?: { accountId: string; name: string; amount: number } | null;
-}
-/** Stopped before anything's gone into it, what was paid comes back */
-export const refundable = (job: InventionJob) => !!job.paid && !job.dtPut && !job.rolled && !job.failures;
-
-/** "3 doses", "2 Stun Bunnies": what a job makes, for lines and the inventory */
-export const yieldsText = (i: { table: HomebrewKind }, n: number) => (i.table === 'drugs' ? `${n} dose${n === 1 ? '' : 's'}` : `${n}`);
 
 /** "Very Expensive (Hot)" for an upgrade, "Very Expensive" for anything else */
 export const categoryText = (key: CategoryKey, upgrade: boolean) => (upgrade ? `${categoryOf(key).name} (${categoryOf(key).heat})` : categoryOf(key).name);
@@ -560,12 +530,6 @@ export const inventionDecline = inventionAnswer.extend({
     note: z.string().trim().min(1, 'Say why.').max(MAX_NOTE),
 });
 export type InventionDecline = z.infer<typeof inventionDecline>;
-/** Putting DT into inventing it */
-export const inventionProgress = z.object({
-    version: z.number().int(),
-    amount: z.number().int().min(1, 'Put in 1 DT or more.').max(10_000),
-});
-export type InventionProgress = z.infer<typeof inventionProgress>;
 const bonus = z.number().int().min(-50, "That bonus is too low.").max(100, "That bonus is too high.");
 /** The rolls they made, halfway through: what they add to every one, and what each d10 came to (with its extra die, and anything just for it) */
 export const inventionRolled = z.object({
@@ -587,7 +551,7 @@ export interface InventionDice extends QuinnRoll {
 /** One thing that happened to it, newest last */
 export interface InventionEvent {
     id: string;
-    /** create, send, save, return, price, accept, decline, withdraw, progress, roll, publish; and making or fitting it: make, fit, work (DT put in), check (its roll), made, fitted, drop */
+    /** create, send, save, return, price, accept, decline, withdraw, publish; its projects' start, dt, roll, done and drop; and from before projects: progress, make, fit, work, check, made, fitted */
     action: string;
     by: string;
     admin: boolean;
@@ -611,14 +575,11 @@ export interface InventionView extends InventionShape, InventionContents {
     pricing: InventionPricing | null;
     /** The runner's Interface rank, for a Netrunner's roll */
     interfaceRank: number | null;
-    /** DT put into inventing it, the roll halfway's result (null until it's made), and how many tries failed */
-    dtPut: number;
-    rolled: boolean;
-    failures: number;
     /** In the compendium, when its player put it there */
     compendium: { kind: HomebrewKind; slug: string } | null;
-    /** Making or fitting it, while one's under way, and how many times it's been made or fitted */
-    job: InventionJob | null;
+    /** Its projects under way: inventing it, then making or fitting it */
+    projects: ProjectView[];
+    /** How many times it's been made or fitted */
     made: number;
     /** Its schematic in the runner's files, while it's there */
     fileId: string | null;
@@ -632,7 +593,13 @@ export interface InventionView extends InventionShape, InventionContents {
 
 /** What a runner can invent as, for the form */
 export interface InventsAs {
+    /** Their Interface rank, which a Netrunner adds to these rolls */
+    interfaceRank: number | null;
     can: { as: InventorRole; tables: HomebrewKind[] }[];
+    /** Whether a Medtech's or Netrunner's rank would do instead of the HQ room */
+    byRank: boolean;
+    /** Crews whose Upgraded Studio they can run a project in, for a Rockerboy */
+    studios: { id: string; name: string }[];
 }
 
 export interface InventionsList {
