@@ -51,7 +51,7 @@ const MESSAGE_INCLUDE = {
     files: { orderBy: { position: 'asc' }, include: { file: { select: { id: true, crew: { select: { id: true, slug: true, name: true } }, runner: { select: { id: true, slug: true, handle: true } } } } } },
     transfer: { include: { to: { select: { id: true, handle: true } } } },
     request: { include: { to: { select: { id: true, handle: true, ownerId: true } }, crew: { select: { id: true, name: true } } } },
-    purchase: { include: { fixer: true } },
+    purchase: { include: { fixer: true, buyer: { select: { ownerId: true } } } },
 } as const satisfies Prisma.ChatMessageInclude;
 export type MessageRow = Prisma.ChatMessageGetPayload<{ include: typeof MESSAGE_INCLUDE }>;
 
@@ -210,6 +210,7 @@ export const toPurchaseView = (p: NonNullable<MessageRow['purchase']>): ChatPurc
     amount: p.amount,
     note: p.note,
     status: p.status,
+    buyerOwnerId: p.buyer.ownerId,
     fixer: { id: p.fixer.id, handle: p.fixer.handle, ownerId: p.fixer.ownerId, deal: fixerDeal(toCard(p.fixer)) ?? 0 },
     deal: p.status === 'paid' && p.discount !== null && p.back !== null && p.kept !== null ? { discount: p.discount, back: p.back, kept: p.kept } : null,
 });
@@ -423,9 +424,10 @@ export class ChatsService {
      * A new chat as one of your characters (admins: or an NPC fixer). One recipient opens the
      * direct chat between the two, making it the first time. More makes a new group every time.
      */
-    async create(user: Actor, input: NewChatInput): Promise<ChatSummary> {
+    /** `anyone`: an admin starting it as a player's runner (fixer-buying.service.ts) */
+    async create(user: Actor, input: NewChatInput, { anyone = false }: { anyone?: boolean } = {}): Promise<ChatSummary> {
         const as = await this.runner(input.asRunnerId);
-        if (!(as.ownerId === user.id || (user.isAdmin && isNpc(as)))) throw new ForbiddenException('Start chats as one of your own characters.');
+        if (!(as.ownerId === user.id || (user.isAdmin && (anyone || isNpc(as))))) throw new ForbiddenException('Start chats as one of your own characters.');
         if (as.status !== 'active') throw new BadRequestException(`${as.handle} is ${as.status}.`);
         const recipientIds = [...new Set(input.recipientIds)].filter((r) => r !== as.id);
         if (!recipientIds.length) throw new BadRequestException('Pick someone to message.');
@@ -490,7 +492,9 @@ export class ChatsService {
         if (!input.body && !input.imageIds.length && !stickers.length && !cards.length && !picked.length && !transfer && !money && !notice && !request && !purchase && !input.gifId) throw new BadRequestException('Say something.');
         if (input.ooc && (transfer || money || request)) throw new BadRequestException("Money can't go in an OOC message.");
         if (transfer && request) throw new BadRequestException('Send money or ask for it, not both.');
-        const as = speakable(user, chat).find((r) => r.id === input.asRunnerId) ?? null;
+        // Admins can ask a Fixer for any runner, as they can spend any runner's money
+        const asked = purchase && user.isAdmin && !isReadOnly(chat) ? chat.members.find((m) => m.runnerId === input.asRunnerId && m.runner.status === 'active')?.runner : null;
+        const as = speakable(user, chat).find((r) => r.id === input.asRunnerId) ?? asked ?? null;
         if (!as) {
             if (isReadOnly(chat)) throw new ForbiddenException('This chat is read-only.');
             if (input.asRunnerId || !input.ooc || !canTalkOoc(user, chat)) throw new ForbiddenException("You can't speak as that character here.");

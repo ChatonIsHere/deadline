@@ -1237,8 +1237,7 @@ function Spend({ bank, accounts, runner, onDone }: { bank: RunnerBankView; accou
     const deal = fixerDeal(runner);
     const [discount, setDiscount] = useState(false);
     const { data: buying } = useFixerBuying(bank.runner.id);
-    const me = useUser();
-    const fixers = runner.ownerId === me.id ? (buying?.through ?? []) : [];
+    const fixers = buying?.through ?? [];
     const [fixerId, setFixerId] = useState('');
     const through = fixers.find((f) => f.fixer.id === fixerId);
     const account = accounts.find((a) => a.id === picked) ?? accounts.find((a) => a.primary) ?? accounts[0];
@@ -1259,7 +1258,7 @@ function Spend({ bank, accounts, runner, onDone }: { bank: RunnerBankView; accou
     const items = order.map((l) => ({ name: l.name.trim(), qty: lineCount(l) }));
     const ask = useAction(
         () => api<BoughtThrough>(`/api/bank/accounts/${account.id}/buy-through`, 'POST', { asRunnerId: bank.runner.id, fixerId: through!.fixer.id, amount: total, note: linesNote(items), deal: through!.own ? split.deal : null }),
-        () => (through!.own ? `bought through ${through!.fixer.handle}.` : `asked. it's in your chat with ${through!.fixer.handle}.`),
+        () => (through!.own ? `bought through ${through!.fixer.handle}.` : `asked. it's in ${runner.handle}'s chat with ${through!.fixer.handle}.`),
         done,
     );
     const save = useAction(
@@ -1286,7 +1285,7 @@ function Spend({ bank, accounts, runner, onDone }: { bank: RunnerBankView; accou
                         <AccountPick id="spend-from" label="Pay from" accounts={accounts} value={account.id} onChange={setPicked} />
                         {fixers.length > 0 && (
                             <div>
-                                <Label htmlFor="spend-through" help="a Fixer who buys for them gets a discount. put in the full price: the Fixer is asked in your chat, and says how much of the discount comes back and how much they keep. nothing leaves the account until they say yes.">
+                                <Label htmlFor="spend-through" help="a Fixer who buys for them gets a discount. put in the full price: the Fixer is asked in the chat between them, and says how much of the discount comes back and how much they keep. nothing leaves the account until they say yes.">
                                     Buy through
                                 </Label>
                                 <Select id="spend-through" value={through?.fixer.id ?? ''} onChange={setFixerId} options={[{ value: '', label: 'No Fixer' }, ...fixers.map((f) => ({ value: f.fixer.id, label: f.fixer.handle, hint: `${f.deal}% off` }))]} />

@@ -528,6 +528,22 @@ describe('BankService', () => {
             assert.deepEqual(await through(), []);
         });
 
+        it("can be asked by an admin for someone else's runner, which their own player can take back", async () => {
+            await fixer(4);
+            const mine = await open(a, 'a', 'Main', 1000);
+            const order = { asRunnerId: ids.a, fixerId: ids.b, amount: 1000, note: 'Agent' };
+            await assert.rejects(buying.ask(c, mine, order), /No such runner/);
+            const first = (await buying.ask(admin, mine, order)).message!;
+            assert.deepEqual([first.runner.handle, first.sentBy, first.purchase!.buyerOwnerId], ['a', 'admin', 'a']);
+            await buying.close(a, first.purchase!.id, 'cancel');
+            const again = (await buying.ask(admin, mine, order)).message!;
+            await buying.buy(b, again.purchase!.id, { discount: 10, back: 100 });
+            assert.equal(await balanceOf(mine), 100);
+            // Only for this: an admin still can't talk as them, or start their chats
+            await assert.rejects(chats.send(admin, first.chatId, { asRunnerId: ids.a, body: 'hi', imageIds: [], stickerIds: [] }), /can't speak as/);
+            await assert.rejects(chats.create(admin, { asRunnerId: ids.a, recipientIds: [ids.c], name: null }), /your own characters/);
+        });
+
         it("keeps the list to the Fixer's player and admins", async () => {
             await fixer(5);
             await assert.rejects(buying.view(a, ids.b), /No such runner/);

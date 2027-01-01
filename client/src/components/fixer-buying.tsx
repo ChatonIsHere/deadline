@@ -176,13 +176,13 @@ const STATUS: Record<ChatPurchaseView['status'], string> = { open: 'waiting', pa
  * Something a runner asked a Fixer to buy for them, in their chat. The Fixer's player buys it or
  * declines; the buyer can take it back until then. Once bought, it says who got what.
  */
-export function PurchaseCard({ purchase: p, buyer, askedBy, onChange }: { purchase: ChatPurchaseView; buyer: string; askedBy: string; onChange: (m: ChatMessageView) => void }) {
+export function PurchaseCard({ purchase: p, buyer, onChange }: { purchase: ChatPurchaseView; buyer: string; onChange: (m: ChatMessageView) => void }) {
     const me = useUser();
     const [buying, setBuying] = useState(false);
     const [busy, setBusy] = useState(false);
     const open = p.status === 'open';
     const answers = open && (p.fixer.ownerId ? p.fixer.ownerId === me.id : me.isAdmin);
-    const takesBack = open && !answers && (askedBy === me.id || me.isAdmin);
+    const takesBack = open && !answers && (p.buyerOwnerId === me.id || me.isAdmin);
     const answer = async (what: 'decline' | 'cancel') => {
         setBusy(true);
         try {

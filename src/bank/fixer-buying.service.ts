@@ -58,22 +58,22 @@ export class FixerBuyingService {
         return this.view(user, fixerId);
     }
 
-    /** Asks a Fixer to buy something, in the chat with them. Through the player's own Fixer it's bought there and then. */
+    /** Asks a Fixer to buy something, in the chat with them. Through the player's own Fixer it's bought there and then. Admins can ask for any runner. */
     async ask(user: Me, accountId: string, raw: BuyThroughInput): Promise<BoughtThrough> {
         const { asRunnerId, fixerId, amount, note, deal } = buyThroughInput.parse(raw);
         const buyer = await this.prisma.runner.findUnique({ where: { id: asRunnerId } });
-        if (!buyer || buyer.ownerId !== user.id) throw new NotFoundException('No such runner.');
+        if (!buyer || (!user.isAdmin && buyer.ownerId !== user.id)) throw new NotFoundException('No such runner.');
         if (buyer.status !== 'active') throw new BadRequestException(`${buyer.handle} is ${buyer.status}.`);
         await this.bank.payingFrom(user, buyer.id, accountId);
         const fixer = (await this.fixersFor(buyer)).find((f) => f.id === fixerId);
         if (!fixer) throw new BadRequestException("That Fixer doesn't buy for them any more.");
         let message: ChatMessageView | null = null;
-        if (fixer.ownerId === user.id) {
+        if (fixer.ownerId && fixer.ownerId === buyer.ownerId) {
             if (!deal) throw new BadRequestException('Say what the discount is, and how much of it goes back.');
             const into = await this.prisma.$transaction((tx) => this.settle(tx, user, { buyer, fixer, accountId, amount, note }, deal));
             await this.bank.tellHolders([accountId, ...(into ? [into] : [])]);
         } else {
-            const chat = await this.chats.create(user, { asRunnerId: buyer.id, recipientIds: [fixer.id], name: null });
+            const chat = await this.chats.create(user, { asRunnerId: buyer.id, recipientIds: [fixer.id], name: null }, { anyone: true });
             message = await this.chats.send(user, chat.id, { asRunnerId: buyer.id, body: '', imageIds: [], stickerIds: [], purchase: { fixerId: fixer.id, accountId, amount, note } });
         }
         return { message, bank: await this.bank.forRunner(user, buyer.id) };

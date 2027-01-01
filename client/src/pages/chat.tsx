@@ -799,7 +799,7 @@ const Message = memo(function Message({
                         {m.money && <MoneyCard money={m.money} />}
                         {m.notice && <NoticeCard notice={m.notice} />}
                         {m.request && <RequestCard request={m.request} asker={m.runner.handle} askedBy={m.sentBy} onChange={onChange} />}
-                        {m.purchase && <PurchaseCard purchase={m.purchase} buyer={m.runner.handle} askedBy={m.sentBy} onChange={onChange} />}
+                        {m.purchase && <PurchaseCard purchase={m.purchase} buyer={m.runner.handle} onChange={onChange} />}
                         <MessageBody body={m.body} members={chat.members} after={m.editedAt && <span className="ml-1 text-2xs tracking-wider text-muted-foreground uppercase">(edited)</span>} />
                         <Stickers stickers={m.stickers} />
                         {m.gif && <GifImage gif={m.gif} />}

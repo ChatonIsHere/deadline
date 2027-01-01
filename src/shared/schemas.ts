@@ -2408,6 +2408,8 @@ export interface ChatPurchaseView {
     note: string;
     /** 'paid': bought */
     status: ChatRequestView['status'];
+    /** The buyer's player. An admin may have asked for them. */
+    buyerOwnerId: string | null;
     /** `deal`: the discount their Operator Rank gets them now, in percent */
     fixer: { id: string; handle: string; ownerId: string | null; deal: number };
     /** Once bought: their discount in percent, and how much of it in eb went back to the buyer and stayed with the Fixer */
