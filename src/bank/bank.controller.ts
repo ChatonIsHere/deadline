@@ -199,6 +199,12 @@ export class BankController {
         return this.buying.buy(user, id, body);
     }
 
+    /** After the Fixer said no: the full price, out of the buyer's own account. */
+    @Post('purchases/:id/pay')
+    payPurchase(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
+        return this.buying.pay(user, id);
+    }
+
     @Post('purchases/:id/decline')
     declinePurchase(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
         return this.buying.close(user, id, 'decline');

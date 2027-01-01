@@ -141,7 +141,7 @@ export function FixerPage() {
             {me.isAdmin && !fixer.ownerId && <Takings runnerId={fixer.id} name={fixer.fixerName} />}
             {me.isAdmin && !fixer.ownerId && (
                 <Card className="max-w-2xl space-y-3">
-                    <CardTitle help="only admins see this. runners on the list can ask to buy through this NPC in their chat, and an admin answers.">Buying for others</CardTitle>
+                    <CardTitle help="only admins see this. runners on the list can ask to buy through this NPC in their chat, and an admin answers.">Will buy for</CardTitle>
                     <ClientsButton runnerId={fixer.id} name={fixer.fixerName} />
                 </Card>
             )}

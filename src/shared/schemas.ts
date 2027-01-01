@@ -2406,13 +2406,13 @@ export interface ChatPurchaseView {
     /** The full price */
     amount: number;
     note: string;
-    /** 'paid': bought */
+    /** 'paid': bought, by the Fixer or (no `deal`) by the buyer at the full price after a no */
     status: ChatRequestView['status'];
     /** The buyer's player. An admin may have asked for them. */
     buyerOwnerId: string | null;
     /** `deal`: the discount their Operator Rank gets them now, in percent */
     fixer: { id: string; handle: string; ownerId: string | null; deal: number };
-    /** Once bought: their discount in percent, and how much of it in eb went back to the buyer and stayed with the Fixer */
+    /** Once the Fixer bought it: their discount in percent, and how much of it in eb went back to the buyer and stayed with the Fixer */
     deal: { discount: number; back: number; kept: number } | null;
 }
 

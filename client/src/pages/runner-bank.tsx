@@ -215,7 +215,7 @@ function BankPage() {
                     <div className="order-2 space-y-5 lg:order-3">
                         {moneyCard && <MoneyCard bank={bank} accounts={open} runner={runner} transfer={open.length + rents.length + crewAccounts.length + shares.length + bank.crews.length > 1} send={runner.ownerId === me.id} />}
                         <Card data-tour="bank-manage">
-                            <CardTitle help={`your accounts: open, rename, share and close them. gig pay split: where ${runner.handle}'s gig pay goes, and how much. will: who gets the money if ${runner.handle} dies.${fixerDeal(bank.runner) !== null ? ` buying for: who can ask ${runner.handle} to buy things with their Fixer discount.` : ''}`}>Manage</CardTitle>
+                            <CardTitle help={`your accounts: open, rename, share and close them. gig pay split: where ${runner.handle}'s gig pay goes, and how much. will: who gets the money if ${runner.handle} dies.${fixerDeal(bank.runner) !== null ? ` will buy for: who can ask ${runner.handle} to buy things with their Fixer discount.` : ''}`}>Manage</CardTitle>
                             <div className="flex flex-col gap-2">
                                 <ManageAccounts bank={bank} />
                                 {active && open.some((a) => a.primary) && <PaySplitButton bank={bank} className="w-full" />}

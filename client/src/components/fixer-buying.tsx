@@ -24,11 +24,11 @@ export function ClientsButton({ runnerId, name }: { runnerId: string; name: stri
     return (
         <>
             <Button variant="outline" size="sm" className="w-full" onClick={() => setOpen(true)}>
-                Buying for{clients ? `: ${count || 'nobody'}` : ''}
+                Will buy for{clients ? `: ${count || 'nobody'}` : ''}
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent aria-describedby={undefined}>
-                    <DialogTitle help={`anyone here can pick ${name} under Buy through when they spend money. ${name} is asked in the chat between them each time, and can say no. a crew covers whoever is in it at the time.`}>Who {name} buys for</DialogTitle>
+                    <DialogTitle help={`anyone here can pick ${name} under Buy through when they spend money. ${name} is asked in the chat between them each time, and can say no. a crew covers whoever is in it at the time.`}>Who {name} will buy for</DialogTitle>
                     {open && clients && <ClientsForm key={JSON.stringify(clients)} runnerId={runnerId} clients={clients} onDone={() => setOpen(false)} />}
                 </DialogContent>
             </Dialog>
@@ -170,24 +170,32 @@ export function DealFields({ split: s, buyer, fixer }: { split: ReturnType<typeo
     );
 }
 
-const STATUS: Record<ChatPurchaseView['status'], string> = { open: 'waiting', paid: 'bought', declined: 'declined', cancelled: 'taken back' };
+const STATUS: Record<ChatPurchaseView['status'], string> = { open: 'waiting', paid: 'bought', declined: 'declined', cancelled: 'cancelled' };
 
 /**
  * Something a runner asked a Fixer to buy for them, in their chat. The Fixer's player buys it or
- * declines; the buyer can take it back until then. Once bought, it says who got what.
+ * declines; the buyer can cancel it until then, and after a no pays the full price or cancels.
+ * Once bought, it says who got what.
  */
 export function PurchaseCard({ purchase: p, buyer, onChange }: { purchase: ChatPurchaseView; buyer: string; onChange: (m: ChatMessageView) => void }) {
     const me = useUser();
+    const queryClient = useQueryClient();
     const [buying, setBuying] = useState(false);
     const [busy, setBusy] = useState(false);
     const open = p.status === 'open';
     const answers = open && (p.fixer.ownerId ? p.fixer.ownerId === me.id : me.isAdmin);
-    const takesBack = open && !answers && (p.buyerOwnerId === me.id || me.isAdmin);
-    const answer = async (what: 'decline' | 'cancel') => {
+    const buyers = p.buyerOwnerId === me.id || me.isAdmin;
+    const declined = p.status === 'declined' && buyers;
+    const cancels = (open && !answers && buyers) || declined;
+    const answer = async (what: 'decline' | 'cancel' | 'pay') => {
         setBusy(true);
         try {
             const message = await api<ChatMessageView | null>(`/api/bank/purchases/${p.id}/${what}`, 'POST');
             if (message) onChange(message);
+            if (what === 'pay') {
+                toast.success(`${eb(p.amount)} paid.`);
+                void queryClient.invalidateQueries({ queryKey: ['bank'] });
+            }
         } catch (err) {
             toast.error((err as Error).message);
         } finally {
@@ -195,10 +203,10 @@ export function PurchaseCard({ purchase: p, buyer, onChange }: { purchase: ChatP
         }
     };
     return (
-        <div className={cn('cut-frame my-2 max-w-md space-y-2 px-4 py-3 [--cut:10px]', open ? '[--frame:var(--color-accent)]' : '[--frame:var(--color-border)]')}>
+        <div className={cn('cut-frame my-2 max-w-md space-y-2 px-4 py-3 [--cut:10px]', open || declined ? '[--frame:var(--color-accent)]' : '[--frame:var(--color-border)]')}>
             <p className="flex flex-wrap items-baseline gap-x-2">
                 <span className="text-lg">🤝</span>
-                <Money amount={p.amount} className={cn('text-xl', !open && p.status !== 'paid' && 'text-muted-foreground line-through')} />
+                <Money amount={p.amount} className={cn('text-xl', (p.status === 'cancelled' || (p.status === 'declined' && !declined)) && 'text-muted-foreground line-through')} />
                 <span className="text-sm text-muted-foreground">
                     {buyer} asks {p.fixer.handle} to buy
                 </span>
@@ -212,16 +220,22 @@ export function PurchaseCard({ purchase: p, buyer, onChange }: { purchase: ChatP
                     {p.deal.discount}% off. <Eb amount={p.deal.back} /> back to {buyer}, <Eb amount={p.deal.kept} /> to {p.fixer.handle}.
                 </p>
             )}
-            {(answers || takesBack) && (
+            {p.status === 'paid' && !p.deal && (
+                <p className="text-sm text-muted-foreground">
+                    {buyer} paid the full price without {p.fixer.handle}.
+                </p>
+            )}
+            {(answers || cancels) && (
                 <div className="flex justify-end gap-2">
-                    {takesBack && (
+                    {cancels && (
                         <Button size="sm" variant="ghost" disabled={busy} onClick={() => void answer('cancel')}>
-                            Take back
+                            Cancel
                         </Button>
                     )}
+                    {declined && <ConfirmButton size="sm" variant="accent" disabled={busy} label="Pay full price" title="Pay it yourself?" description={`${p.note}. ${eb(p.amount)} comes out of the account ${buyer} picked when they asked.`} onConfirm={() => void answer('pay')} />}
                     {answers && (
                         <>
-                            <ConfirmButton size="sm" disabled={busy} label="Decline" title={`Decline ${buyer}'s request?`} description={`${p.note}, ${eb(p.amount)}. ${buyer} can ask again.`} onConfirm={() => void answer('decline')} />
+                            <ConfirmButton size="sm" disabled={busy} label="Decline" title={`Decline ${buyer}'s request?`} description={`${p.note}, ${eb(p.amount)}. ${buyer} can still pay the full price themselves.`} onConfirm={() => void answer('decline')} />
                             <Button size="sm" variant="accent" disabled={busy} onClick={() => setBuying(true)}>
                                 Buy it
                             </Button>

@@ -76,7 +76,7 @@ export function requestEmbed(r: NonNullable<MessageRow['request']>, from: string
 
 /** Something asked of a Fixer, as the thread shows it. */
 export function purchaseEmbed(p: NonNullable<MessageRow['purchase']>, from: string) {
-    const state = { open: 'the Fixer answers it on the board', paid: 'bought', declined: 'declined', cancelled: 'taken back' }[p.status];
+    const state = { open: 'the Fixer answers it on the board', paid: 'bought', declined: 'declined', cancelled: 'cancelled' }[p.status];
     return { color: p.status === 'open' ? SITE.cyan : SITE.yellow, title: `🤝 ${from} asks ${p.fixer.handle} to buy for ${eb(p.amount)}`, description: p.note, footer: { text: state } };
 }
 

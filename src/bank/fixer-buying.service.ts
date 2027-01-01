@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import type { Prisma, Runner } from '@prisma/client';
+import type { MoneyRequestStatus, Prisma, Runner } from '@prisma/client';
 import { ChatsService } from '../chats/chats.service';
 import { PrismaService, type Tx } from '../prisma/prisma.service';
 import { type BoughtThrough, type BuyThroughInput, buyThroughInput, type FixerBuyingView, type FixerClientsInput, fixerDeal, noteWith, type PurchaseDealInput, splitPurchase } from '../shared/fixer-buying';
@@ -16,7 +16,8 @@ const PURCHASE_INCLUDE = { message: { select: { chatId: true, deletedAt: true } 
  * between them; the Fixer says what the discount was and how much of it goes back. Only then does
  * money move, all at once: the price less what's given back out of the buyer's account, and what
  * the Fixer keeps into theirs. The rest is the seller's. A player's own Fixer has no chat with
- * their other runners, so there the player fills in both sides.
+ * their other runners, so there the player fills in both sides. If the Fixer says no, the buyer
+ * pays the full price themselves or calls it off.
  */
 @Injectable()
 export class FixerBuyingService {
@@ -112,12 +113,34 @@ export class FixerBuyingService {
         return this.chats.messageChanged(p.chatMessageId);
     }
 
-    /** The Fixer saying no, or the buyer taking it back. */
+    /** The Fixer said no, so the buyer pays the full price out of the account they picked. */
+    async pay(user: Me, purchaseId: string): Promise<ChatMessageView | null> {
+        const p = await this.open(purchaseId, ['declined']);
+        this.checkBuyer(user, p.buyer);
+        if (p.buyer.status !== 'active') throw new BadRequestException(`${p.buyer.handle} is ${p.buyer.status}.`);
+        const { accountId } = p;
+        if (!accountId) throw new BadRequestException('The account it was coming out of is gone. Cancel this, and spend from another.');
+        await this.bank.payingFrom(user, p.buyerId, accountId);
+        await this.prisma.$transaction(async (tx) => {
+            await this.answer(tx, p.id, user, 'paid', {}, 'declined');
+            await this.bank.debit(tx, accountId, p.amount, { kind: 'spend', note: p.note, runnerId: p.buyerId, byName: atHandle(p.buyer), byUserId: user.id });
+        });
+        await this.bank.tellHolders([accountId]);
+        return this.chats.messageChanged(p.chatMessageId);
+    }
+
+    /** The Fixer saying no, or the buyer calling it off: before it's answered, or after a no. */
     async close(user: Me, purchaseId: string, what: 'decline' | 'cancel'): Promise<ChatMessageView | null> {
-        const p = await this.open(purchaseId);
-        if (what === 'decline') this.checkFixer(user, p.fixer);
-        else if (!user.isAdmin && p.buyer.ownerId !== user.id) throw new ForbiddenException(`Only ${p.buyer.handle}'s player takes it back.`);
-        await this.answer(this.prisma, p.id, user, what === 'decline' ? 'declined' : 'cancelled');
+        const p = await this.open(purchaseId, what === 'decline' ? ['open'] : ['open', 'declined']);
+        if (what === 'decline') {
+            this.checkFixer(user, p.fixer);
+            // The buyer has something to do about a no, so it's said in the chat
+            const notice: ChatNoticeView = { icon: '🤝', title: `${p.fixer.handle} declined`, lines: [p.note, `${p.buyer.handle} can pay the full ${eb(p.amount)} or cancel it.`], fields: [], tone: 'cyan', link: null };
+            await this.chats.send(user, p.message.chatId, { asRunnerId: p.fixerId, body: '', imageIds: [], stickerIds: [], notice }, { within: (tx) => this.answer(tx, p.id, user, 'declined') });
+        } else {
+            this.checkBuyer(user, p.buyer);
+            await this.answer(this.prisma, p.id, user, 'cancelled', {}, p.status);
+        }
         return this.chats.messageChanged(p.chatMessageId);
     }
 
@@ -135,17 +158,21 @@ export class FixerBuyingService {
         return into?.id ?? null;
     }
 
-    /** One answer: whoever gives it first. */
-    private async answer(db: Tx | PrismaService, id: string, user: Me, status: 'paid' | 'declined' | 'cancelled', deal: { discount?: number; back?: number; kept?: number } = {}) {
-        const { count } = await db.fixerPurchase.updateMany({ where: { id, status: 'open' }, data: { status, decidedAt: new Date(), decidedBy: user.id, ...deal } });
+    /** One answer: whoever gives it first. `from`: where it stood when they gave it. */
+    private async answer(db: Tx | PrismaService, id: string, user: Me, status: 'paid' | 'declined' | 'cancelled', deal: { discount?: number; back?: number; kept?: number } = {}, from: MoneyRequestStatus = 'open') {
+        const { count } = await db.fixerPurchase.updateMany({ where: { id, status: from }, data: { status, decidedAt: new Date(), decidedBy: user.id, ...deal } });
         if (!count) throw new BadRequestException('Someone answered it first.');
     }
 
-    private async open(id: string) {
+    private async open(id: string, allowed: MoneyRequestStatus[] = ['open']) {
         const p = await this.prisma.fixerPurchase.findUnique({ where: { id }, include: PURCHASE_INCLUDE });
         if (!p || p.message.deletedAt) throw new NotFoundException('No such request.');
-        if (p.status !== 'open') throw new BadRequestException(`That request is ${{ paid: 'done', declined: 'declined', cancelled: 'taken back' }[p.status]} already.`);
+        if (!allowed.includes(p.status)) throw new BadRequestException(p.status === 'open' ? `${p.fixer.handle} hasn't answered yet.` : `That request is ${{ paid: 'done', declined: 'declined', cancelled: 'cancelled' }[p.status]} already.`);
         return p;
+    }
+
+    private checkBuyer(user: Me, buyer: Runner) {
+        if (!user.isAdmin && buyer.ownerId !== user.id) throw new ForbiddenException(`Only ${buyer.handle}'s player does that.`);
     }
 
     /** The Fixer's player answers. Admins do for NPC fixers. */

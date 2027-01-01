@@ -511,11 +511,35 @@ describe('BankService', () => {
             await assert.rejects(buying.buy(b, no.id, { discount: 10, back: 0 }), /declined already/);
             const back = await ask(mine);
             await assert.rejects(buying.close(b, back.id, 'cancel'), /Only a's player/);
+            await assert.rejects(buying.pay(a, back.id), /hasn't answered yet/);
             await buying.close(a, back.id, 'cancel');
             assert.equal(await balanceOf(mine), 1000);
             await fixer(4, {});
             assert.deepEqual(await through(), []);
             await assert.rejects(ask(mine), /doesn't buy for them/);
+        });
+
+        it('leaves the buyer to pay the full price or cancel after a no', async () => {
+            await fixer(10);
+            const mine = await open(a, 'a', 'Main', 1500);
+            const theirs = await open(b, 'b', 'Main', 0);
+            const p = await ask(mine);
+            await buying.close(b, p.id, 'decline');
+            assert.equal(await balanceOf(mine), 1500);
+            await assert.rejects(buying.pay(b, p.id), /Only a's player/);
+            const tries = await Promise.allSettled([1, 2].map(() => buying.pay(a, p.id)));
+            assert.equal(tries.filter((t) => t.status === 'fulfilled').length, 1);
+            assert.deepEqual([await balanceOf(mine), await balanceOf(theirs)], [500, 0]);
+            assert.equal((await history(a, 'a')).entries[0].note, 'Smart Glasses');
+            assert.equal((await prisma.fixerPurchase.findUniqueOrThrow({ where: { id: p.id } })).status, 'paid');
+            await assert.rejects(buying.close(a, p.id, 'cancel'), /done already/);
+            // Too little in it: still declined, so it can be cancelled
+            const more = await ask(mine);
+            await buying.close(b, more.id, 'decline');
+            await assert.rejects(buying.pay(a, more.id), /Main has 500eb/);
+            await buying.close(a, more.id, 'cancel');
+            await assert.rejects(buying.pay(a, more.id), /cancelled already/);
+            assert.equal(await balanceOf(mine), 500);
         });
 
         it('covers a whole crew while they are in it, at 10% up to Rank 8 and 20% from 9', async () => {
