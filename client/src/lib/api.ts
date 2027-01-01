@@ -4,6 +4,7 @@ import type { PlansView } from '@shared/plans';
 import type { CrewAchievementsView } from '@shared/achievements';
 import type { SubscriptionsView } from '@shared/subscriptions';
 import type { DiceAccount, DiceStatus } from '@shared/dice';
+import type { FixerBuyingView } from '@shared/fixer-buying';
 import type { GifResults, DowntimeMonthView, HumanityView, BankAccountChoice, BankHistoryView, ChatExpressions, FixerTakings, RunnerBankView, RunnerLoansView, WillView, ChatLinkCard, ChatMessagePage, ChatRunner, ChatSummary, CrewHqView, CrewInvite, CrewView, FixerSummary, GigCrew, GigView, LibraryView, Me, Member, MyAvailability, NewsArticleView, NewsSummary, MySignups, PlayerAvailability, Prefs, RunnerCard, RunnerHqPerks, RunnerSummary, RunnerView, SettingsView, AddonsView, SharingView } from '@shared/schemas';
 import { artPreviewFile, artThumbFile, mediumFile, plainFile, thumbFile, type UploadKind, webFile } from '@shared/images';
 import { toast } from 'sonner';
@@ -243,6 +244,8 @@ export const useBankHistory = (runnerId: string, params: string) =>
 export const useBankChoices = (enabled = true) => useQuery({ queryKey: ['bank', 'choices'], queryFn: () => api<BankAccountChoice[]>('/api/bank/choices'), enabled });
 /** A runner's loans, either side, and the accounts they could borrow from. Their player and admins. */
 export const useRunnerLoans = (runnerId: string | undefined) => useQuery({ queryKey: ['bank', runnerId, 'loans'], queryFn: () => api<RunnerLoansView>(`/api/bank/runners/${runnerId}/loans`), enabled: !!runnerId });
+/** Who a Fixer buys for, and the Fixers who'd buy for a runner. Their player and admins. */
+export const useFixerBuying = (runnerId: string | undefined, enabled = true) => useQuery({ queryKey: ['bank', runnerId, 'buying'], queryFn: () => api<FixerBuyingView>(`/api/bank/runners/${runnerId}/buying`), enabled: enabled && !!runnerId });
 /** A runner's will, with what it would share out now. Their player and admins. */
 export const useRunnerWill = (runnerId: string | undefined, enabled = true) => useQuery({ queryKey: ['bank', runnerId, 'will'], queryFn: () => api<WillView>(`/api/bank/runners/${runnerId}/will`), enabled: enabled && !!runnerId });
 /** Admins: money sent to an NPC fixer. */

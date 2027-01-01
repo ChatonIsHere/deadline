@@ -360,7 +360,7 @@ const RULES: Record<string, Rule> = {
  * tell their own people, and the rest is bookkeeping. A new table goes here or in RULES.
  */
 export const NOT_LIVE = new Set([
-    ...['BankAccount', 'BankEntry', 'BankHolder', 'BankInvite', 'BankTransfer', 'Loan', 'LoanEntry', 'LoanPool', 'MoneyRequest', 'PaySplit'],
+    ...['BankAccount', 'BankEntry', 'BankHolder', 'BankInvite', 'BankTransfer', 'Loan', 'LoanEntry', 'LoanPool', 'MoneyRequest', 'FixerClient', 'FixerPurchase', 'PaySplit'],
     ...['Chat', 'ChatHidden', 'ChatMember', 'ChatMessage', 'ChatMessageFile', 'ChatMessageImage', 'ChatNotify', 'ChatRead', 'ChatStaff', 'ChatVoice', 'IcPost', 'IcVoice'],
     ...['PushSubscription', 'RunnerOldSlug', 'StaleObject'],
 ]);

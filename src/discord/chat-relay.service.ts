@@ -74,6 +74,12 @@ export function requestEmbed(r: NonNullable<MessageRow['request']>, from: string
     return { color: r.status === 'open' ? SITE.cyan : SITE.yellow, title: `🪙 ${from} asks ${of} for ${eb(r.amount)}`, description: r.note, footer: { text: state } };
 }
 
+/** Something asked of a Fixer, as the thread shows it. */
+export function purchaseEmbed(p: NonNullable<MessageRow['purchase']>, from: string) {
+    const state = { open: 'the Fixer answers it on the board', paid: 'bought', declined: 'declined', cancelled: 'taken back' }[p.status];
+    return { color: p.status === 'open' ? SITE.cyan : SITE.yellow, title: `🤝 ${from} asks ${p.fixer.handle} to buy for ${eb(p.amount)}`, description: p.note, footer: { text: state } };
+}
+
 /** Money in or out of a crew's account, as the crew's thread shows it. */
 export function moneyEmbed(m: ChatMoneyView) {
     const title = `💸 ${eb(m.amount)}${m.from ? ` from ${m.from}` : ''}${m.to ? ` to ${m.to}` : ''}`;
@@ -587,7 +593,7 @@ export class ChatRelayService implements ChatRelay {
      * else is just named, so nobody gets pulled into a private thread. Links to runners, fixers,
      * crews and gigs get cards in place of Discord's own previews.
      */
-    private async toDiscord(chat: ChatRow, message: Pick<MessageRow, 'body' | 'cards' | 'files' | 'transfer' | 'money' | 'notice' | 'request' | 'runner' | 'gif'>) {
+    private async toDiscord(chat: ChatRow, message: Pick<MessageRow, 'body' | 'cards' | 'files' | 'transfer' | 'money' | 'notice' | 'request' | 'purchase' | 'runner' | 'gif'>) {
         const body = message.body;
         const handleOf = await this.chats.handles(body, chat);
         const owners = new Map(chat.members.map((m) => [m.runnerId, m.runner.ownerId]));
@@ -619,6 +625,7 @@ export class ChatRelayService implements ChatRelay {
         embeds.push(...message.files.map((f) => fileEmbed(f, f.imageId ? this.storage.url(plainFile(f.imageId)) : null, chat.id)));
         if (message.transfer) embeds.unshift(transferEmbed(message.transfer));
         if (message.request) embeds.unshift(requestEmbed(message.request, message.runner?.handle ?? 'Someone'));
+        if (message.purchase) embeds.unshift(purchaseEmbed(message.purchase, message.runner?.handle ?? 'Someone'));
         const money = moneyOf(message.money);
         if (money) embeds.unshift(moneyEmbed(money));
         const notice = noticeOf(message.notice);

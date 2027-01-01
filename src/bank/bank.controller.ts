@@ -39,6 +39,8 @@ import {
 } from '../shared/schemas';
 import { ZodPipe } from '../zod.pipe';
 import { BankService } from './bank.service';
+import { type BuyThroughInput, buyThroughInput, type FixerClientsInput, fixerClientsInput, type PurchaseDealInput, purchaseDealInput } from '../shared/fixer-buying';
+import { FixerBuyingService } from './fixer-buying.service';
 import { MoneyService } from './money.service';
 import { WillService } from './will.service';
 
@@ -54,6 +56,7 @@ export class BankController {
         private readonly bank: BankService,
         private readonly money: MoneyService,
         private readonly will: WillService,
+        private readonly buying: FixerBuyingService,
     ) {}
 
     /** The player's runners' open accounts, for pickers. */
@@ -171,6 +174,39 @@ export class BankController {
     @Get('fixers/:runnerId/takings')
     takings(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string) {
         return this.bank.takings(user, id);
+    }
+
+    @Get('runners/:runnerId/buying')
+    fixerBuying(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string) {
+        return this.buying.view(user, id);
+    }
+
+    /** Everyone a Fixer buys for. */
+    @Put('runners/:runnerId/clients')
+    setClients(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Body(new ZodPipe(fixerClientsInput)) body: FixerClientsInput) {
+        return this.buying.setClients(user, id, body);
+    }
+
+    /** Asking a Fixer to buy something, paid from this account. */
+    @Post('accounts/:id/buy-through')
+    buyThrough(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(buyThroughInput)) body: BuyThroughInput) {
+        return this.buying.ask(user, id, body);
+    }
+
+    /** The Fixer buys it, with their discount and how much of it goes back. */
+    @Post('purchases/:id/buy')
+    buyFor(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(purchaseDealInput)) body: PurchaseDealInput) {
+        return this.buying.buy(user, id, body);
+    }
+
+    @Post('purchases/:id/decline')
+    declinePurchase(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
+        return this.buying.close(user, id, 'decline');
+    }
+
+    @Post('purchases/:id/cancel')
+    cancelPurchase(@CurrentUser() user: Me, @Param('id', ParseUUIDPipe) id: string) {
+        return this.buying.close(user, id, 'cancel');
     }
 
     @Post('accounts')

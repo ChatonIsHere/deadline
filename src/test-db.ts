@@ -25,6 +25,8 @@ const TABLES = [
     'living_class_costs',
     'properties',
     'money_requests',
+    'fixer_clients',
+    'fixer_purchases',
     'loans',
     'loan_pools',
     'gigs',

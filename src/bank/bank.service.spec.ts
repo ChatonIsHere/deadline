@@ -18,6 +18,7 @@ import type { BankHistoryQuery, GigInput, Me, RunnerBankView } from '../shared/s
 import { toSlug } from '../shared/slug';
 import { BankService } from './bank.service';
 import { DiscountsService } from '../settings/discounts.service';
+import { FixerBuyingService } from './fixer-buying.service';
 import { MoneyService } from './money.service';
 
 const person = (id: string, roles: Partial<Me> = {}): Me => ({ id, name: id, avatar: null, isOwner: false, isAdmin: false, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false, ...roles });
@@ -64,6 +65,7 @@ describe('BankService', () => {
     let hq: HqService;
     let debrief: DebriefService;
     let money: MoneyService;
+    let buying: FixerBuyingService;
     let dms: { kind: string; users: string[] }[];
     let notify: NotifyService;
     /** Runner IDs by handle. Players a, b and c have a runner each, named after them. "npc" is an NPC fixer. */
@@ -102,6 +104,7 @@ describe('BankService', () => {
         hq = new HqService(prisma, crews, downtime, library, notify, bank);
         debrief = new DebriefService(prisma, gigs, posts, notify, downtime, { get: () => '' } as never, bank, chats);
         money = new MoneyService(bank, hq, chats, prisma);
+        buying = new FixerBuyingService(bank, chats, prisma);
         ids = {};
         for (const p of ['a', 'b', 'c']) await addRunner(p, p);
         await addRunner(null, 'npc', 'Fixer');
@@ -450,6 +453,99 @@ describe('BankService', () => {
             // What it was for can change; the amount can't
             const edited = await chats.edit(a, chatId, m.id, '', 'Drinks');
             assert.deepEqual([edited.transfer?.amount, edited.transfer?.note], [10, 'Drinks']);
+        });
+    });
+
+    describe('buying through a Fixer', () => {
+        /** b's runner "b" becomes a Fixer of this rank, with "a" on their list */
+        const fixer = async (rank: number, clients: { runnerIds?: string[]; crewIds?: string[] } = { runnerIds: [ids.a] }) => {
+            await prisma.runner.update({ where: { id: ids.b }, data: { role: 'Fixer', roleRanks: { Fixer: rank } } });
+            return buying.setClients(b, ids.b, { runnerIds: [], crewIds: [], ...clients });
+        };
+        const ask = async (accountId: string, amount = 1000, note = 'Smart Glasses') => (await buying.ask(a, accountId, { asRunnerId: ids.a, fixerId: ids.b, amount, note })).message!.purchase!;
+        const through = async () => (await buying.view(a, ids.a)).through.map((t) => [t.fixer.handle, t.deal]);
+
+        it("splits the discount between them once the Fixer says so, and nothing moves before", async () => {
+            await fixer(10);
+            const mine = await open(a, 'a', 'Main', 1000);
+            const theirs = await open(b, 'b', 'Main', 50);
+            const p = await ask(mine);
+            assert.deepEqual([p.amount, p.status, p.fixer.handle, p.fixer.deal, p.deal], [1000, 'open', 'b', 20, null]);
+            assert.equal(await balanceOf(mine), 1000);
+            await assert.rejects(buying.buy(a, p.id, { discount: 20, back: 200 }), /Only b's player/);
+            await assert.rejects(buying.buy(b, p.id, { discount: 20, back: 201 }), /200eb. That's the most/);
+            const after = await buying.buy(b, p.id, { discount: 20, back: 120 });
+            assert.deepEqual([after!.purchase!.status, after!.purchase!.deal], ['paid', { discount: 20, back: 120, kept: 80 }]);
+            // 800 to the seller, 80 to the Fixer
+            assert.deepEqual([await balanceOf(mine), await balanceOf(theirs)], [120, 130]);
+            assert.equal((await history(a, 'a')).entries[0].note, 'Smart Glasses (through b, 120eb off)');
+            await assert.rejects(buying.buy(b, p.id, { discount: 20, back: 0 }), /done already/);
+            await assert.rejects(buying.close(a, p.id, 'cancel'), /done already/);
+        });
+
+        it('is bought once, however often it is answered at the same time', async () => {
+            await fixer(1);
+            const mine = await open(a, 'a', 'Main', 5000);
+            const p = await ask(mine);
+            const tries = await Promise.allSettled([1, 2, 3].map(() => buying.buy(b, p.id, { discount: 10, back: 100 })));
+            assert.equal(tries.filter((t) => t.status === 'fulfilled').length, 1);
+            assert.equal(await balanceOf(mine), 4100);
+        });
+
+        it("stays open when the buyer can't cover it, without saying what they have", async () => {
+            await fixer(9);
+            const mine = await open(a, 'a', 'Main', 850);
+            const p = await ask(mine);
+            await assert.rejects(buying.buy(b, p.id, { discount: 20, back: 100 }), (e: Error) => /doesn't have the 900eb/.test(e.message) && !/850/.test(e.message));
+            assert.equal((await prisma.fixerPurchase.findUniqueOrThrow({ where: { id: p.id } })).status, 'open');
+            await buying.buy(b, p.id, { discount: 20, back: 200 });
+            assert.equal(await balanceOf(mine), 50);
+        });
+
+        it('can be declined, taken back, and asked only of Fixers who list them', async () => {
+            await fixer(4);
+            const mine = await open(a, 'a', 'Main', 1000);
+            const no = await ask(mine);
+            await assert.rejects(buying.close(c, no.id, 'decline'), /Only b's player/);
+            await buying.close(b, no.id, 'decline');
+            await assert.rejects(buying.buy(b, no.id, { discount: 10, back: 0 }), /declined already/);
+            const back = await ask(mine);
+            await assert.rejects(buying.close(b, back.id, 'cancel'), /Only a's player/);
+            await buying.close(a, back.id, 'cancel');
+            assert.equal(await balanceOf(mine), 1000);
+            await fixer(4, {});
+            assert.deepEqual(await through(), []);
+            await assert.rejects(ask(mine), /doesn't buy for them/);
+        });
+
+        it('covers a whole crew while they are in it, at 10% up to Rank 8 and 20% from 9', async () => {
+            const crew = await crews.create(a, { name: 'Blackout', tagline: '', runnerId: ids.a });
+            await fixer(8, { crewIds: [crew.id] });
+            assert.deepEqual(await through(), [['b', 10]]);
+            await prisma.runner.update({ where: { id: ids.b }, data: { roleRanks: { Fixer: 9 } } });
+            assert.deepEqual(await through(), [['b', 20]]);
+            await prisma.crewMember.deleteMany({ where: { runnerId: ids.a } });
+            assert.deepEqual(await through(), []);
+        });
+
+        it("keeps the list to the Fixer's player and admins", async () => {
+            await fixer(5);
+            await assert.rejects(buying.view(a, ids.b), /No such runner/);
+            await assert.rejects(buying.setClients(a, ids.a, { runnerIds: [ids.c], crewIds: [] }), /isn't a Fixer/);
+            await assert.rejects(buying.setClients(b, ids.b, { runnerIds: [ids.b], crewIds: [] }), /their own discount/);
+            assert.deepEqual((await buying.view(admin, ids.b)).clients!.runners.map((r) => r.handle), ['a']);
+        });
+
+        it("buys at once through the player's own Fixer, with both sides filled in", async () => {
+            await addRunner('a', 'dealer', 'Fixer');
+            await buying.setClients(a, ids.dealer, { runnerIds: [ids.a], crewIds: [] });
+            const mine = await open(a, 'a', 'Main', 1000);
+            const theirs = await open(a, 'dealer', 'Main', 0);
+            const order = { asRunnerId: ids.a, fixerId: ids.dealer, amount: 500, note: 'Agent' };
+            await assert.rejects(buying.ask(a, mine, order), /Say what the discount is/);
+            const done = await buying.ask(a, mine, { ...order, deal: { discount: 10, back: 20 } });
+            assert.equal(done.message, null);
+            assert.deepEqual([await balanceOf(mine), await balanceOf(theirs)], [520, 30]);
         });
     });
 

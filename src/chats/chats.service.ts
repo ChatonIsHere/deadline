@@ -1,7 +1,7 @@
 import { atHandle } from '../shared/slug';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, type Runner } from '@prisma/client';
-import { BankService } from '../bank/bank.service';
+import { BankService, toCard } from '../bank/bank.service';
 import { MembersService } from '../discord/members.service';
 import { LibraryService } from '../library/library.service';
 import { LiveService } from '../live/live.service';
@@ -17,6 +17,7 @@ import {
     type ChatMessagePage,
     type ChatMoneyView,
     type ChatNoticeView,
+    type ChatPurchaseView,
     type ChatMessageView,
     type ChatRunner,
     type ChatSummary,
@@ -33,6 +34,7 @@ import { type ChatFile, type ChatFileInput, cleanFields, fieldsOf, type FileCont
 import { gigRef, gigRefPrefix, isUuid } from '../shared/slug';
 import { GifsService } from './gifs.service';
 import { isUnposted } from '../shared/permissions';
+import { fixerDeal } from '../shared/fixer-buying';
 import { eb } from '../shared/money';
 
 export const CHAT_INCLUDE = {
@@ -49,6 +51,7 @@ const MESSAGE_INCLUDE = {
     files: { orderBy: { position: 'asc' }, include: { file: { select: { id: true, crew: { select: { id: true, slug: true, name: true } }, runner: { select: { id: true, slug: true, handle: true } } } } } },
     transfer: { include: { to: { select: { id: true, handle: true } } } },
     request: { include: { to: { select: { id: true, handle: true, ownerId: true } }, crew: { select: { id: true, name: true } } } },
+    purchase: { include: { fixer: true } },
 } as const satisfies Prisma.ChatMessageInclude;
 export type MessageRow = Prisma.ChatMessageGetPayload<{ include: typeof MESSAGE_INCLUDE }>;
 
@@ -61,8 +64,8 @@ const MAX_GROUP = 25;
 export type Actor = Pick<Me, 'id' | 'isAdmin'> & { name?: string };
 
 /** A message to send. Cards and money are optional extras. */
-/** `money` (a crew account's money card) and `notice` are what the server posts, never a player's input */
-export type SendInput = Omit<ChatMessageInput, 'cards' | 'files' | 'transfer' | 'request'> & { cards?: ChatCardRef[]; files?: ChatFileInput[]; transfer?: TransferInput | null; request?: MoneyRequestInput | null; money?: ChatMoneyView | null; notice?: ChatNoticeView | null };
+/** `money` (a crew account's money card), `purchase` (fixer-buying.service.ts) and `notice` are what the server posts, never a player's input */
+export type SendInput = Omit<ChatMessageInput, 'cards' | 'files' | 'transfer' | 'request'> & { cards?: ChatCardRef[]; files?: ChatFileInput[]; transfer?: TransferInput | null; request?: MoneyRequestInput | null; money?: ChatMoneyView | null; notice?: ChatNoticeView | null; purchase?: { fixerId: string; accountId: string; amount: number; note: string } | null };
 
 /** Chats a player can close (hide from their list) */
 const CLOSABLE = ['direct', 'group', 'system'];
@@ -192,12 +195,23 @@ export const toMessageView = (m: MessageRow, players?: Pick<MembersService, 'mem
     notice: noticeOf(m.notice),
     // What was asked for stays on the record too
     request: m.request ? { id: m.request.id, amount: m.request.amount, note: m.request.note, status: m.request.status, to: m.request.to, crew: m.request.crew } : null,
+    purchase: m.purchase ? toPurchaseView(m.purchase) : null,
     createdAt: m.createdAt.getTime(),
     editedAt: m.editedAt?.getTime() ?? null,
     deleted: !!m.deletedAt,
     ooc: m.ooc,
     player: m.ooc && players ? (({ name, avatar }) => ({ name, avatar }))(players.member(m.sentBy)) : null,
     gif: m.deletedAt ? null : gifOf(m.gif),
+});
+
+/** Something asked of a Fixer, with what their rank gets them now. */
+export const toPurchaseView = (p: NonNullable<MessageRow['purchase']>): ChatPurchaseView => ({
+    id: p.id,
+    amount: p.amount,
+    note: p.note,
+    status: p.status,
+    fixer: { id: p.fixer.id, handle: p.fixer.handle, ownerId: p.fixer.ownerId, deal: fixerDeal(toCard(p.fixer)) ?? 0 },
+    deal: p.status === 'paid' && p.discount !== null && p.back !== null && p.kept !== null ? { discount: p.discount, back: p.back, kept: p.kept } : null,
 });
 
 /** A file sent with a message, and for a link where the file is now. */
@@ -226,11 +240,12 @@ export const cardsOf = (json: Prisma.JsonValue): ChatCardRef[] => (Array.isArray
  * that it's a sticker or a picture.
  */
 export function previewOf(
-    m: { body: string; deletedAt: Date | null; images?: unknown[]; stickers?: ChatSticker[]; cards?: ChatCardRef[]; files?: { name: string; type: string }[]; transfer?: { amount: number; note: string } | null; money?: Prisma.JsonValue | null; notice?: Prisma.JsonValue | null; request?: { amount: number; note: string } | null; gif?: unknown },
+    m: { body: string; deletedAt: Date | null; images?: unknown[]; stickers?: ChatSticker[]; cards?: ChatCardRef[]; files?: { name: string; type: string }[]; transfer?: { amount: number; note: string } | null; money?: Prisma.JsonValue | null; notice?: Prisma.JsonValue | null; request?: { amount: number; note: string } | null; purchase?: { amount: number; note: string } | null; gif?: unknown },
     handleOf: (runnerId: string) => string | undefined = () => undefined,
 ) {
     if (m.transfer) return `💸 ${eb(m.transfer.amount)}: ${m.transfer.note}`.slice(0, 140);
     if (m.request && !m.body.trim()) return `🪙 asks for ${eb(m.request.amount)}: ${m.request.note}`.slice(0, 140);
+    if (m.purchase && !m.body.trim()) return `🤝 asks to buy through a Fixer, ${eb(m.purchase.amount)}: ${m.purchase.note}`.slice(0, 140);
     if (m.deletedAt) return 'message deleted';
     const money = moneyOf(m.money ?? null);
     if (money && !m.body.trim()) return `💸 ${moneyLine(money)}`.slice(0, 140);
@@ -470,8 +485,9 @@ export class ChatsService {
         const money = input.money ?? null;
         const notice = input.notice ?? null;
         const request = input.request ?? null;
+        const purchase = input.purchase ?? null;
         const picked = (input.files ?? []).filter((f, i, all) => 'file' in f || all.findIndex((x) => 'id' in x && x.id === f.id) === i);
-        if (!input.body && !input.imageIds.length && !stickers.length && !cards.length && !picked.length && !transfer && !money && !notice && !request && !input.gifId) throw new BadRequestException('Say something.');
+        if (!input.body && !input.imageIds.length && !stickers.length && !cards.length && !picked.length && !transfer && !money && !notice && !request && !purchase && !input.gifId) throw new BadRequestException('Say something.');
         if (input.ooc && (transfer || money || request)) throw new BadRequestException("Money can't go in an OOC message.");
         if (transfer && request) throw new BadRequestException('Send money or ask for it, not both.');
         const as = speakable(user, chat).find((r) => r.id === input.asRunnerId) ?? null;
@@ -545,6 +561,7 @@ export class ChatsService {
             const copies = files.filter((f) => !f.link);
             if (copies.length && as) await this.deliver(tx, user, chat, as, copies);
             if (request && askOf && as) await tx.moneyRequest.create({ data: { chatMessageId: m.id, fromRunnerId: as.id, amount: request.amount, note: request.note, ...askOf } });
+            if (purchase && as) await tx.fixerPurchase.create({ data: { chatMessageId: m.id, buyerId: as.id, ...purchase } });
             if (transfer && to && as && this.bank) {
                 const t = await tx.bankTransfer.create({ data: { fromRunnerId: as.id, toRunnerId: to.id, amount: transfer.amount, note: transfer.note, fromAccountId: from?.id, chatMessageId: m.id, byUserId: user.id } });
                 const who = { runnerId: as.id, byName: atHandle(as), byUserId: user.id, transferId: t.id };
@@ -747,7 +764,7 @@ export class ChatsService {
         if (message.sentBy !== user.id) throw new ForbiddenException('Only your own messages.');
         if (message.deletedAt) throw new BadRequestException('That message was deleted.');
         if (isReadOnly(chat)) throw new ForbiddenException('This chat is read-only.');
-        if (!body && !message.images.length && !stickersOf(message.stickers).length && !cardsOf(message.cards).length && !message.files.length && !message.transfer && !message.money && !message.notice && !message.request && !message.gif) throw new BadRequestException('Say something.');
+        if (!body && !message.images.length && !stickersOf(message.stickers).length && !cardsOf(message.cards).length && !message.files.length && !message.transfer && !message.money && !message.notice && !message.request && !message.purchase && !message.gif) throw new BadRequestException('Say something.');
         const updated = await this.prisma.$transaction(async (tx) => {
             if (note && message.transfer && note !== message.transfer.note) {
                 await tx.bankTransfer.update({ where: { id: message.transfer.id }, data: { note } });
@@ -771,6 +788,7 @@ export class ChatsService {
         if (message.sentBy !== user.id && !user.isAdmin) throw new ForbiddenException('Only your own messages.');
         if (message.transfer) throw new BadRequestException("Money that's been sent stays on the record. Ask for it back.");
         if (message.request?.status === 'paid') throw new BadRequestException("Money that's been paid stays on the record.");
+        if (message.purchase?.status === 'paid') throw new BadRequestException("Something that's been bought stays on the record.");
         if (message.deletedAt) return toMessageView(message, this.members);
         return this.erase(chat, message);
     }
@@ -779,7 +797,7 @@ export class ChatsService {
     async deletedOnDiscord(discordMessageId: string) {
         const message = await this.byDiscordMessage(discordMessageId);
         // Money messages stay: the relay posts them again
-        if (!message || message.deletedAt || message.transfer) return;
+        if (!message || message.deletedAt || message.transfer || message.purchase?.status === 'paid') return;
         await this.erase(await this.row(message.chatId), { ...message, discordMessageId: null });
     }
 

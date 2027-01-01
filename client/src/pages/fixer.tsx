@@ -8,6 +8,7 @@ import { Markdown } from '@/components/markdown';
 import { MentionText } from '@/components/mentions';
 import { RatingLine, RunnerAvatar, RunnerChip, Stars } from '@/components/runner';
 import { Button } from '@/components/ui/button';
+import { ClientsButton } from '@/components/fixer-buying';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
 import { api, useAction, useFixerTakings, useRunner, useUser } from '@/lib/api';
@@ -138,6 +139,12 @@ export function FixerPage() {
                 </div>
             </div>
             {me.isAdmin && !fixer.ownerId && <Takings runnerId={fixer.id} name={fixer.fixerName} />}
+            {me.isAdmin && !fixer.ownerId && (
+                <Card className="max-w-2xl space-y-3">
+                    <CardTitle help="only admins see this. runners on the list can ask to buy through this NPC in their chat, and an admin answers.">Buying for others</CardTitle>
+                    <ClientsButton runnerId={fixer.id} name={fixer.fixerName} />
+                </Card>
+            )}
             {fixer.fixerCut !== null && <FixerCutSetting runnerId={fixer.id} name={fixer.fixerName} percent={fixer.fixerCut} />}
         </div>
     );

@@ -15,6 +15,7 @@ import { LoansService } from './bank/loans.service';
 import { BillsController } from './bank/bills.controller';
 import { BillsService } from './bank/bills.service';
 import { WillService } from './bank/will.service';
+import { FixerBuyingService } from './bank/fixer-buying.service';
 import { MoneyService } from './bank/money.service';
 import { ChatsController } from './chats/chats.controller';
 import { GifsController } from './chats/gifs.controller';
@@ -196,6 +197,7 @@ import { RewardsService } from './rewards/rewards.service';
         BillsService,
         WillService,
         MoneyService,
+        FixerBuyingService,
         ChatsService,
         CardEmbeds,
         ChatRelayService,

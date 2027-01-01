@@ -14,6 +14,7 @@ import { AttachedCards, MessageBody, profilePath, MoneyCard, NoticeCard, Sticker
 import { ExpressionPicker, GifPicker, type Suggestion, SuggestionList, useSuggestions } from '@/components/chat-compose';
 import { ChatFiles, FilePicker, type PickedFile } from '@/components/files/chat-files';
 import { CardPicker, type PickedCard, RequestCard, RequestMoneyDialog, SendMoneyDialog } from '@/components/chat-extras';
+import { PurchaseCard } from '@/components/fixer-buying';
 import { ConfirmButton, ConfirmDialog, DiscordIcon, Loading, Say } from '@/components/common';
 import { squareCut } from '@/components/picture';
 import { RunnerAvatar } from '@/components/runner';
@@ -661,9 +662,9 @@ const Message = memo(function Message({
     const mine = m.sentBy === me.id;
     const canEdit = mine && !m.deleted && !chat.readOnly;
     // Money that's been sent stays on the record
-    const canDelete = (mine || me.isAdmin) && !m.deleted && !m.transfer && m.request?.status !== 'paid';
+    const canDelete = (mine || me.isAdmin) && !m.deleted && !m.transfer && m.request?.status !== 'paid' && m.purchase?.status !== 'paid';
     // A message with nothing but money or cards can have no words
-    const wordsOptional = !!m.transfer || !!m.money || !!m.notice || !!m.request || m.cards.length > 0 || m.imageIds.length > 0 || m.stickers.length > 0 || !!m.gif;
+    const wordsOptional = !!m.transfer || !!m.money || !!m.notice || !!m.request || !!m.purchase || m.cards.length > 0 || m.imageIds.length > 0 || m.stickers.length > 0 || !!m.gif;
     const canSave = (!!draft.trim() || wordsOptional) && (!m.transfer || !!note.trim());
     // Every word taken out of a message that's only words: saving it is deleting it (after asking)
     const emptyDeletes = canDelete && !draft.trim() && !wordsOptional;
@@ -798,6 +799,7 @@ const Message = memo(function Message({
                         {m.money && <MoneyCard money={m.money} />}
                         {m.notice && <NoticeCard notice={m.notice} />}
                         {m.request && <RequestCard request={m.request} asker={m.runner.handle} askedBy={m.sentBy} onChange={onChange} />}
+                        {m.purchase && <PurchaseCard purchase={m.purchase} buyer={m.runner.handle} askedBy={m.sentBy} onChange={onChange} />}
                         <MessageBody body={m.body} members={chat.members} after={m.editedAt && <span className="ml-1 text-2xs tracking-wider text-muted-foreground uppercase">(edited)</span>} />
                         <Stickers stickers={m.stickers} />
                         {m.gif && <GifImage gif={m.gif} />}

@@ -2356,6 +2356,8 @@ export interface ChatMessageView {
     money: ChatMoneyView | null;
     /** Money asked for */
     request: ChatRequestView | null;
+    /** Something they asked a Fixer to buy for them */
+    purchase: ChatPurchaseView | null;
     /** What the board posts about something that happened (crew HQ, rent, loans, wills, pay), shown as an embed */
     notice: ChatNoticeView | null;
     /** Unix ms */
@@ -2396,6 +2398,20 @@ export interface ChatRequestView {
     /** Asked of this character (a direct chat), or of the crew (its chat) */
     to: { id: string; handle: string; ownerId: string | null } | null;
     crew: { id: string; name: string } | null;
+}
+
+/** Something the message's sender asked a Fixer to buy for them with their discount (shared/fixer-buying.ts). */
+export interface ChatPurchaseView {
+    id: string;
+    /** The full price */
+    amount: number;
+    note: string;
+    /** 'paid': bought */
+    status: ChatRequestView['status'];
+    /** `deal`: the discount their Operator Rank gets them now, in percent */
+    fixer: { id: string; handle: string; ownerId: string | null; deal: number };
+    /** Once bought: their discount in percent, and how much of it in eb went back to the buyer and stayed with the Fixer */
+    deal: { discount: number; back: number; kept: number } | null;
 }
 
 /** Money put in or taken out of a crew's account, as the crew chat shows it. Names only. */

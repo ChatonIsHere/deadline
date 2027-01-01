@@ -1,3 +1,4 @@
+import { type BoughtThrough, discountOff, fixerDeal, withoutDeal } from '@shared/fixer-buying';
 import { periodName } from '@shared/downtime';
 import { daysUnpaid, GRACE_DAYS } from '@shared/subscriptions';
 import { type BankAccountView, type BankHistoryEntry, type IncomeType, MAX_ACCOUNT_NAME, MAX_ACCOUNTS, MAX_BANK_AMOUNT, MAX_BANK_NOTE, type RunnerBankView, type RunnerCard } from '@shared/schemas';
@@ -7,6 +8,7 @@ import { Popover } from 'radix-ui';
 import { Link, Navigate, useParams } from 'react-router';
 import { ConfirmButton, ConfirmDialog, Eb, Help, Loading, Money, Say } from '@/components/common';
 import { Bar, Goal, ShareStanding } from '@/components/goal';
+import { ClientsButton, DealFields, useDeal } from '@/components/fixer-buying';
 import { LendSettings, LoansCard, OfferPlanDialog, RequestLoanDialog } from '@/components/loans';
 import { RunnerMoneyChart } from '@/components/money-chart';
 import { WillButton } from '@/components/will';
@@ -22,7 +24,7 @@ import { type MenuItem, MoreMenu } from '@/components/ui/menu';
 import { Select, type SelectOption } from '@/components/ui/select';
 import { SteadyPanels, SteadyTabsContent, Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { type Tag, TagInput } from '@/components/ui/tag-input';
-import { api, useAction, useBankHistory, useChatCharacters, useCrews, useRunner, useRunnerBank, useRunnerLoans, useUser } from '@/lib/api';
+import { api, useAction, useBankHistory, useChatCharacters, useCrews, useFixerBuying, useRunner, useRunnerBank, useRunnerLoans, useUser } from '@/lib/api';
 import { itemFacts, itemKey, useItemCatalog } from '@/lib/items';
 import { fromInput, useTimeZone } from '@/lib/time';
 import { useUnsavedChanges } from '@/lib/unsaved';
@@ -213,12 +215,13 @@ function BankPage() {
                     <div className="order-2 space-y-5 lg:order-3">
                         {moneyCard && <MoneyCard bank={bank} accounts={open} runner={runner} transfer={open.length + rents.length + crewAccounts.length + shares.length + bank.crews.length > 1} send={runner.ownerId === me.id} />}
                         <Card data-tour="bank-manage">
-                            <CardTitle help={`your accounts: open, rename, share and close them. gig pay split: where ${runner.handle}'s gig pay goes, and how much. will: who gets the money if ${runner.handle} dies.`}>Manage</CardTitle>
+                            <CardTitle help={`your accounts: open, rename, share and close them. gig pay split: where ${runner.handle}'s gig pay goes, and how much. will: who gets the money if ${runner.handle} dies.${fixerDeal(bank.runner) !== null ? ` buying for: who can ask ${runner.handle} to buy things with their Fixer discount.` : ''}`}>Manage</CardTitle>
                             <div className="flex flex-col gap-2">
                                 <ManageAccounts bank={bank} />
                                 {active && open.some((a) => a.primary) && <PaySplitButton bank={bank} className="w-full" />}
                                 {bank.splits.length > 0 && <SplitBar bank={bank} />}
                                 {open.length > 0 && <WillButton bank={bank} />}
+                                {active && fixerDeal(bank.runner) !== null && <ClientsButton runnerId={runner.id} name={runner.handle} />}
                             </div>
                         </Card>
                         {active && open.length > 0 && <AskOrOffer bank={bank} ask={runner.ownerId === me.id} />}
@@ -1038,16 +1041,10 @@ function useSpendSuggestions(spentOn: string[]): Suggestion[] {
     const catalog = useItemCatalog();
     return useMemo(() => {
         // An order's note lists its things ("Heavy Pistol ×2, Medtech Bag (Fixer −10%)"): each is suggested on its own
-        const before = [...new Set(spentOn.flatMap((n) => n.replace(/ \(Fixer [−-]\d+%\)$/, '').split(', ')).map((n) => n.replace(/ ×\d+$/, '').replace(/…$/, '').trim()).filter(Boolean))];
+        const before = [...new Set(spentOn.flatMap((n) => withoutDeal(n).split(', ')).map((n) => n.replace(/ ×\d+$/, '').replace(/…$/, '').trim()).filter(Boolean))];
         const have = new Set(before.map(itemKey));
         return [...before.map((value) => ({ value, hint: 'before' })), ...(catalog?.items ?? []).filter((i) => !have.has(itemKey(i.name))).map((i) => ({ value: i.name, hint: itemFacts(i) }))];
     }, [spentOn, catalog]);
-}
-
-/** A Fixer's Operator deal on buying and selling: 10%, 20% from Rank 9 (no rank set counts as 1). Null for anyone else. */
-function fixerDeal(runner: RunnerCard): number | null {
-    if (!runner.roles.includes('Fixer')) return null;
-    return (runner.ranks.Fixer ?? 1) >= 9 ? 20 : 10;
 }
 
 /** The note for an order or a sale: its lines, cut to fit with "…" if it's long. */
@@ -1230,55 +1227,83 @@ const linesProblem = (lines: Line[], total: number) => {
 
 /**
  * Money out on an order: one or more things, each with its price and count, out of one account.
- * A Fixer can take their Operator discount off the total. The history notes what was in it.
+ * A Fixer can take their Operator discount off the total, and anyone on a Fixer's list can ask
+ * them to buy it instead: that goes in the chat between them, and the money waits for their yes.
+ * The history notes what was in it.
  */
 function Spend({ bank, accounts, runner, onDone }: { bank: RunnerBankView; accounts: BankAccountView[]; runner: RunnerCard; onDone?: () => void }) {
     const [picked, setPicked] = useState('');
     const [lines, setLines] = useState<Line[]>(() => [newLine()]);
     const deal = fixerDeal(runner);
     const [discount, setDiscount] = useState(false);
+    const { data: buying } = useFixerBuying(bank.runner.id);
+    const me = useUser();
+    const fixers = runner.ownerId === me.id ? (buying?.through ?? []) : [];
+    const [fixerId, setFixerId] = useState('');
+    const through = fixers.find((f) => f.fixer.id === fixerId);
     const account = accounts.find((a) => a.id === picked) ?? accounts.find((a) => a.primary) ?? accounts[0];
     const suggestions = useSpendSuggestions(account.spentOn);
     const order = lines.filter((l) => !isBlank(l));
     useUnsavedChanges(order.length > 0);
     const subtotal = linesTotal(lines);
-    const off = deal && discount && Number.isFinite(subtotal) ? Math.floor((subtotal * deal) / 100) : 0;
+    // One Fixer deal to a purchase: theirs, or another's
+    const off = deal && discount && !through && Number.isFinite(subtotal) ? discountOff(subtotal, deal) : 0;
     const total = subtotal - off;
-    const save = useAction(
-        () => api(`/api/bank/accounts/${account.id}/spend`, 'POST', { asRunnerId: bank.runner.id, amount: total, note: linesNote(order.map((l) => ({ name: l.name.trim(), qty: lineCount(l) })), off ? ` (Fixer −${deal}%)` : '') }),
-        () => `${eb(total)} spent from ${account.name}.`,
-        () => {
-            setLines([newLine()]);
-            setDiscount(false);
-            onDone?.();
-        },
+    const split = useDeal(Number.isFinite(total) ? total : 0, through?.deal ?? 0);
+    const done = () => {
+        setLines([newLine()]);
+        setDiscount(false);
+        split.reset();
+        onDone?.();
+    };
+    const items = order.map((l) => ({ name: l.name.trim(), qty: lineCount(l) }));
+    const ask = useAction(
+        () => api<BoughtThrough>(`/api/bank/accounts/${account.id}/buy-through`, 'POST', { asRunnerId: bank.runner.id, fixerId: through!.fixer.id, amount: total, note: linesNote(items), deal: through!.own ? split.deal : null }),
+        () => (through!.own ? `bought through ${through!.fixer.handle}.` : `asked. it's in your chat with ${through!.fixer.handle}.`),
+        done,
     );
-    const short = Number.isFinite(total) && total > account.balance;
+    const save = useAction(
+        () => api(`/api/bank/accounts/${account.id}/spend`, 'POST', { asRunnerId: bank.runner.id, amount: total, note: linesNote(items, off ? ` (Fixer −${deal}%)` : '') }),
+        () => `${eb(total)} spent from ${account.name}.`,
+        done,
+    );
+    // Through a Fixer it can come to less: with all of their discount at best
+    const least = !through ? total : through.own ? split.pays : total - discountOff(total, through.deal);
+    const short = Number.isFinite(least) && least > account.balance;
     const problem = linesProblem(lines, total) ?? (short && <>{account.name} only has <Eb amount={account.balance} />.</>);
-    const valid = order.length > 0 && total > 0 && !problem;
+    const valid = order.length > 0 && total > 0 && !problem && (!through?.own || !!split.deal);
     return (
         <form
             className="flex h-full flex-col justify-between gap-4"
             onSubmit={(e) => {
                 e.preventDefault();
-                if (valid) save.mutate();
+                if (valid) (through ? ask : save).mutate();
             }}
         >
             <div className="space-y-4">
-                {accounts.length > 1 && (
+                {(accounts.length > 1 || fixers.length > 0) && (
                     <div className="grid gap-4 sm:grid-cols-2">
                         <AccountPick id="spend-from" label="Pay from" accounts={accounts} value={account.id} onChange={setPicked} />
+                        {fixers.length > 0 && (
+                            <div>
+                                <Label htmlFor="spend-through" help="a Fixer who buys for them gets a discount. put in the full price: the Fixer is asked in your chat, and says how much of the discount comes back and how much they keep. nothing leaves the account until they say yes.">
+                                    Buy through
+                                </Label>
+                                <Select id="spend-through" value={through?.fixer.id ?? ''} onChange={setFixerId} options={[{ value: '', label: 'No Fixer' }, ...fixers.map((f) => ({ value: f.fixer.id, label: f.fixer.handle, hint: `${f.deal}% off` }))]} />
+                            </div>
+                        )}
                     </div>
                 )}
                 <Lines id="spend-on" lines={lines} onChange={setLines} suggestions={suggestions}>
-                    {deal && <DealTick checked={discount} onChange={setDiscount} label={`Fixer discount (${deal}%)`} help={`${runner.handle}'s Operator deal: they buy for ${deal}% under market price (10% from Rank 1, 20% from Rank 9). ticked, it comes off the total.`} />}
+                    {deal && !through && <DealTick checked={discount} onChange={setDiscount} label={`Fixer discount (${deal}%)`} help={`${runner.handle}'s Operator deal: they buy for ${deal}% under market price (10% from Rank 1, 20% from Rank 9). ticked, it comes off the total.`} />}
                     <LinesTotal total={total} deal={off > 0 ? `(${eb(off)} off)` : undefined} />
                 </Lines>
+                {through?.own && total > 0 && <DealFields split={split} buyer={runner.handle} fixer={through.fixer.handle} />}
             </div>
             <div className="flex items-center justify-end gap-3">
                 <Problem>{problem}</Problem>
-                <Button type="submit" disabled={!valid || save.isPending}>
-                    Spend
+                <Button type="submit" disabled={!valid || save.isPending || ask.isPending}>
+                    {through && !through.own ? `Ask ${through.fixer.handle}` : 'Spend'}
                 </Button>
             </div>
         </form>
