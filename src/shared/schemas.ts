@@ -1819,7 +1819,8 @@ export type WillInput = z.infer<typeof willInput>;
 export type { WillHeir };
 export interface WillView {
     note: string;
-    bequests: { kind: 'fixed' | 'percent'; amount: number; heir: WillHeir; backup: WillHeir | null; paid: number | null }[];
+    /** No heir: whoever it was has been deleted since */
+    bequests: { kind: 'fixed' | 'percent'; amount: number; heir: WillHeir | null; backup: WillHeir | null; paid: number | null }[];
     gifts: { kind: GiftKind; id: string; name: string; erase: boolean; heir: WillHeir | null; backup: WillHeir | null }[];
     /** Who gets everything else. Null: their crew */
     rest: WillHeir | null;

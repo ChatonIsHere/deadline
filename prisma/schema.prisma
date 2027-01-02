@@ -1525,8 +1525,8 @@ model WillBequest {
   paid              Int?
 
   runner          Runner       @relation("WillOf", fields: [runnerId], references: [id], onDelete: Cascade)
-  heirRunner      Runner?      @relation("WillHeir", fields: [heirRunnerId], references: [id], onDelete: Cascade)
-  heirCrew        Crew?        @relation(fields: [heirCrewId], references: [id], onDelete: Cascade)
+  heirRunner      Runner?      @relation("WillHeir", fields: [heirRunnerId], references: [id], onDelete: SetNull)
+  heirCrew        Crew?        @relation(fields: [heirCrewId], references: [id], onDelete: SetNull)
   heirCrewAccount CrewAccount? @relation(fields: [heirCrewAccountId], references: [id], onDelete: SetNull)
   backupRunner    Runner?      @relation("WillBackup", fields: [backupRunnerId], references: [id], onDelete: SetNull)
   backupCrew      Crew?        @relation("WillBackupCrew", fields: [backupCrewId], references: [id], onDelete: SetNull)

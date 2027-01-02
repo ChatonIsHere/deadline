@@ -411,7 +411,7 @@ export class WillService {
 export function willView(runner: WillRow): WillView {
     return {
         note: runner.willNote,
-        bequests: runner.bequests.map((b) => ({ kind: b.kind, amount: b.amount, heir: toHeir(b.heirRunner, b.heirCrew, b.heirCrewAccount)!, backup: toHeir(b.backupRunner, b.backupCrew), paid: b.paid })),
+        bequests: runner.bequests.map((b) => ({ kind: b.kind, amount: b.amount, heir: toHeir(b.heirRunner, b.heirCrew, b.heirCrewAccount), backup: toHeir(b.backupRunner, b.backupCrew), paid: b.paid })),
         gifts: runner.willGifts.map((g) => ({ kind: g.kind as GiftKind, id: g.targetId, name: g.name, erase: g.erase, heir: toHeir(g.heirRunner, g.heirCrew), backup: toHeir(g.backupRunner, g.backupCrew) })),
         rest: toHeir(runner.willRestRunner, runner.willRestCrew),
         outcome: runner.willOutcome as unknown as WillOutcome[],

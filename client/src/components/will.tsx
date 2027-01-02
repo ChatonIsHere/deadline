@@ -296,7 +296,9 @@ function WillRead({ will, className }: { will: WillView; className?: string }) {
                 <ul className="space-y-1.5">
                     {will.bequests.map((b, i) => (
                         <li key={i} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                            {b.heir.kind === 'runner' ? (
+                            {!b.heir ? (
+                                <span className="text-muted-foreground">someone who's gone</span>
+                            ) : b.heir.kind === 'runner' ? (
                                 <RunnerChip runner={b.heir.runner} />
                             ) : (
                                 <span>

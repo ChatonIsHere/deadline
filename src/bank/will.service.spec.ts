@@ -56,7 +56,7 @@ describe('WillService', () => {
         await assert.rejects(wills.set(a, ids.a, will({ bequests: [{ kind: 'fixed', amount: 10, heir: toRunner(ids.c) }] })), /C is dead/);
         assert.throws(() => will({ bequests: [{ kind: 'percent', amount: 60, heir: toRunner(ids.b) }, { kind: 'percent', amount: 50, heir: { kind: 'crew', id: crewId } }] }), /more than 100%/);
         const saved = await wills.set(admin, ids.a, will({ note: 'My bike goes to **B**.', bequests: [{ kind: 'fixed', amount: 300, heir: toRunner(ids.b) }, { kind: 'percent', amount: 50, heir: { kind: 'crew', id: crewId } }] }));
-        assert.deepEqual([saved.note, saved.bequests.map((x) => [x.kind, x.amount, x.heir.kind])], ['My bike goes to **B**.', [['fixed', 300, 'runner'], ['percent', 50, 'crew']]]);
+        assert.deepEqual([saved.note, saved.bequests.map((x) => [x.kind, x.amount, x.heir?.kind])], ['My bike goes to **B**.', [['fixed', 300, 'runner'], ['percent', 50, 'crew']]]);
         // Private while they live
         assert.equal(await publicWill(prisma, ids.a), null);
     });
@@ -106,7 +106,7 @@ describe('WillService', () => {
         const other = (await prisma.crew.create({ data: { name: 'Others', slug: 'others', ownerId: 'c', ranks: ['Boss'] } })).id;
         await assert.rejects(wills.set(a, ids.a, will({ bequests: [{ kind: 'fixed', amount: 10, heir: { kind: 'crew', id: other, accountId: gear.id } }] })), /open accounts/);
         const saved = await wills.set(a, ids.a, will({ bequests: [{ kind: 'fixed', amount: 100, heir: { kind: 'crew', id: crewId, accountId: gear.id } }, { kind: 'fixed', amount: 50, heir: { kind: 'crew', id: crewId } }] }));
-        assert.deepEqual(saved.bequests.map((x) => (x.heir.kind === 'crew' ? x.heir.account?.name ?? null : 'runner')), ['Gear', null]);
+        assert.deepEqual(saved.bequests.map((x) => (x.heir?.kind === 'crew' ? x.heir.account?.name ?? null : 'runner')), ['Gear', null]);
         await die(ids.a);
         assert.deepEqual([await bank.crewBalance(gear.id), await bank.crewBalance(fund.id)], [100, 50]);
 
@@ -131,6 +131,24 @@ describe('WillService', () => {
         await wills.reopen(ids.a);
         const view = await wills.set(a, ids.a, will({ note: 'Second chance.' }));
         assert.deepEqual([view.note, view.bequests.length, view.readAt], ['Second chance.', 0, null]);
+    });
+
+    it("goes to the backup when the heir's been deleted, and is handed out once however many admins do it", async () => {
+        const main = (await bank.open(a, { runnerId: ids.a, name: 'Main', opening: 1000 })).accounts[0].id;
+        const bMain = (await bank.open(b, { runnerId: ids.b, name: 'Main', opening: 0 })).accounts[0].id;
+        const gone = await prisma.crew.create({ data: { name: 'Gone', slug: 'gone', ownerId: 'b', ranks: ['Boss'], accounts: { create: { name: 'Fund', primary: true } } }, include: { accounts: true } });
+        await wills.set(a, ids.a, will({ bequests: [
+            { kind: 'fixed', amount: 300, heir: toRunner(ids.c), backup: toRunner(ids.b) },
+            { kind: 'fixed', amount: 200, heir: { kind: 'crew', id: gone.id, accountId: gone.accounts[0].id }, backup: toRunner(ids.b) },
+        ] }));
+        await prisma.runner.delete({ where: { id: ids.c } });
+        await prisma.crew.delete({ where: { id: gone.id } });
+        assert.deepEqual((await wills.view(a, ids.a)).bequests.map((x) => [x.heir, x.backup?.kind]), [[null, 'runner'], [null, 'runner']]);
+        await prisma.runner.update({ where: { id: ids.a }, data: { status: 'dead' } });
+        await wills.hold(ids.a, admin);
+        const tries = await Promise.allSettled([handOut(ids.a), handOut(ids.a), handOut(ids.a)]);
+        assert.equal(tries.filter((t) => t.status === 'fulfilled').length, 1);
+        assert.deepEqual([await bank.balance(bMain), await bank.balance(main)], [500, 500]);
     });
 
     describe('belongings', () => {
