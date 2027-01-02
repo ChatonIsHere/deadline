@@ -4,6 +4,7 @@ import { useSales } from '@/components/property-sales';
 import { useUser } from '@/lib/api';
 import { useHomebrew } from '@/lib/homebrew';
 import { useInventions } from '@/lib/inventions';
+import { useWills } from '@/lib/wills';
 import { nameOf } from '@shared/inventions';
 
 const TABS = [
@@ -11,6 +12,7 @@ const TABS = [
     // Near the front: its count of what's waiting has to be in view from the other tabs
     { to: '/admin/compendium', label: 'Compendium' },
     { to: '/admin/inventions', label: 'Inventions' },
+    { to: '/admin/wills', label: 'Wills' },
     { to: '/admin/rewards', label: 'Rewards' },
     { to: '/admin/rumours', label: 'Rumours' },
     { to: '/admin/library', label: 'Image library' },
@@ -32,9 +34,11 @@ export function AdminTabs() {
     const entries = useHomebrew().data?.waiting ?? [];
     const inventions = (useInventions().data?.inventions ?? []).filter((i) => i.status === 'sent');
     const sales = useSales(useUser().isAdmin).data ?? [];
+    const wills = useWills(useUser().isAdmin).data ?? [];
     const waiting: Record<string, string[]> = {
         '/admin/compendium': entries.map((e) => `${e.sent!.data.name} by ${e.by}`),
         '/admin/properties': sales.map((s) => `${s.whose} is selling ${s.name}`),
+        '/admin/wills': wills.map((w) => `What ${w.runner.handle} left`),
         '/admin/inventions': inventions.map((i) => `${nameOf(i)} by ${i.runner.handle}`),
     };
     const { pathname } = useLocation();

@@ -457,8 +457,8 @@ export class RunnersService {
                     ? { status: 'active', retiredAt: null, obituary: null }
                     : { status: input.status, retiredAt: r.status === 'active' ? new Date() : r.retiredAt, obituary: input.status === 'dead' ? input.obituary : null },
         });
-        // Dying reads their will; an admin bringing them back lets them change it again
-        if (input.status === 'dead' && r.status !== 'dead') await this.will?.read(id, user);
+        // What they left waits for an admin to go through; bringing them back lets them change their will again
+        if (input.status === 'dead' && r.status !== 'dead') await this.will?.hold(id, user);
         if (input.status === 'active' && r.status === 'dead') await this.will?.reopen(id);
         if (input.status !== 'active') {
             await this.gigs.dropRunner(id);

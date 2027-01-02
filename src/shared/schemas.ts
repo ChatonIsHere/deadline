@@ -10,7 +10,7 @@ import { bandPay, DICE_NOTATION, HUMANITY_LOSS_DICE, ROLL_USES, type RollUse } f
 import { INCIDENTS, MONTHLY_EFFECTS } from './humanity-effects';
 import { MAX_IP } from './ip';
 import { prose } from './mentions';
-import { MAX_BEQUESTS, MAX_WILL_NOTE } from './will';
+import { ALL_FILES, ESTATE_DOES, GIFT_KINDS, type GiftKind, isFiles, MAX_BEQUESTS, MAX_GIFTS, MAX_WILL_NOTE, runnerOnly, type WillHeir, type WillOutcome } from './will';
 import { MAX_ART } from './images';
 import { type ChatFile, chatFileInput, MAX_CHAT_FILES } from './files';
 import type { NeuroportView } from './neuroport';
@@ -1781,7 +1781,11 @@ export interface RunnerLoansView {
 
 // Wills
 
-/** A runner's will: money to runners or crews (fixed sums first, in order, then percentages of what's left), and notes on everything else */
+/** A crew's: which of its accounts money goes in (none: its primary) */
+const heirInput = z.object({ kind: z.enum(['runner', 'crew']), id, accountId: id.nullish() });
+export type HeirInput = z.infer<typeof heirInput>;
+const thingId = z.union([id, z.literal(ALL_FILES)]);
+/** A runner's will: money to runners or crews (fixed sums first, in order, then percentages of what's left), belongings, who gets everything else (nobody picked: their crew), and notes */
 export const willInput = z.object({
     note: prose(MAX_WILL_NOTE).default(''),
     bequests: z
@@ -1790,25 +1794,51 @@ export const willInput = z.object({
                 .object({
                     kind: z.enum(['fixed', 'percent']),
                     amount: z.number().int().min(1).max(MAX_BANK_AMOUNT),
-                    /** A crew's: which of its accounts (none: its primary) */
-                    heir: z.object({ kind: z.enum(['runner', 'crew']), id, accountId: id.nullish() }),
+                    heir: heirInput,
+                    /** Who has it if they can't */
+                    backup: heirInput.nullish(),
                 })
                 .refine((b) => b.kind !== 'percent' || b.amount <= 100, { message: 'A share is 100% at most.', path: ['amount'] }),
         )
         .max(MAX_BEQUESTS)
         .refine((bs) => bs.filter((b) => b.kind === 'percent').reduce((sum, b) => sum + b.amount, 0) <= 100, 'The shares come to more than 100%.'),
+    gifts: z
+        .array(
+            z
+                /** `erase`: files, deleted and not given */
+                .object({ kind: z.enum(GIFT_KINDS), id: thingId, erase: z.boolean().default(false), heir: heirInput.nullish(), backup: heirInput.nullish() })
+                .refine((g) => (g.erase ? isFiles(g.kind) && !g.heir : !!g.heir), 'Pick who gets each thing. Only files can be deleted.')
+                .refine((g) => !runnerOnly(g.kind) || [g.heir, g.backup].every((h) => h?.kind !== 'crew'), 'Inventions and furnishings go to a runner.'),
+        )
+        .max(MAX_GIFTS)
+        .refine((gs) => new Set(gs.map((g) => `${g.kind}:${g.id}`)).size === gs.length, "The same thing can't be left twice.")
+        .default([]),
+    rest: heirInput.nullish(),
 });
 export type WillInput = z.infer<typeof willInput>;
-/** A crew's `account` is the one picked; null means its primary (or the picked one closed). */
-export type WillHeir = { kind: 'runner'; runner: RunnerCard } | { kind: 'crew'; crew: { id: string; slug: string; name: string; imageId: string | null }; account: { id: string; name: string } | null };
+export type { WillHeir };
 export interface WillView {
     note: string;
-    bequests: { kind: 'fixed' | 'percent'; amount: number; heir: WillHeir; paid: number | null }[];
+    bequests: { kind: 'fixed' | 'percent'; amount: number; heir: WillHeir; backup: WillHeir | null; paid: number | null }[];
+    gifts: { kind: GiftKind; id: string; name: string; erase: boolean; heir: WillHeir | null; backup: WillHeir | null }[];
+    /** Who gets everything else. Null: their crew */
+    rest: WillHeir | null;
+    /** Once it's been read: where everything went. Files only for their player and admins */
+    outcome: WillOutcome[];
+    /** Unix ms: they died, and an admin has to go through what they left */
+    waitingAt: number | null;
     /** What their accounts held alone have in them now: what the will would share out. Only for their player and admins, while they live. */
     estate: number | null;
     /** Unix ms: when it was read (they died) */
     readAt: number | null;
 }
+
+/** An admin's word on everything someone left. `money`: what they had when it was looked at */
+export const estateInput = z.object({
+    money: z.number().int(),
+    lines: z.array(z.object({ kind: z.enum(['money', ...GIFT_KINDS]), id: z.string().min(1).max(40), do: z.enum(ESTATE_DOES), to: heirInput.nullish() })).max(2000),
+});
+export type EstateInput = z.infer<typeof estateInput>;
 
 /** A holder asking another runner to share the account */
 export const bankInviteInput = z.object({ asRunnerId: id, runnerId: id });

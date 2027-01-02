@@ -125,6 +125,9 @@ export const RUNNER_OWN = new Set([
     'ipEarned',
     'willNote',
     'willReadAt',
+    'willRestRunnerId',
+    'willRestCrewId',
+    'willOutcome',
     'contact',
     'fixerCut',
     'obituary',
@@ -239,6 +242,7 @@ const RULES: Record<string, Rule> = {
     HumanityEntry: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
     IpEntry: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
     WillBequest: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
+    WillGift: { topics: ['runners'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
     RunnerPhoto: { topics: ['runners', 'fixers'], pin: (w) => owners(w, [['runners', 'runnerId']]) },
     Crew: {
         topics: ['crews', 'runners', 'gigs'],

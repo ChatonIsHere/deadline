@@ -113,7 +113,10 @@ function BankPage() {
             {!open.length && !closed.length ? (
                 <div className="grid max-w-3xl items-start gap-5 md:grid-cols-[3fr_2fr]" data-tour="bank-optin">
                     <OptIn handle={runner.handle} />
-                    {active && <OpenAccount runnerId={runner.id} first />}
+                    <div className="space-y-5">
+                        {active && <OpenAccount runnerId={runner.id} first />}
+                        <WillButton bank={bank} />
+                    </div>
                 </div>
             ) : (
                 // Accounts, money over time with the history, and the money card, about 1 : 3 : 1, with the sides never too narrow for their tabs and tiles
@@ -215,12 +218,12 @@ function BankPage() {
                     <div className="order-2 space-y-5 lg:order-3">
                         {moneyCard && <MoneyCard bank={bank} accounts={open} runner={runner} transfer={open.length + rents.length + crewAccounts.length + shares.length + bank.crews.length > 1} send={runner.ownerId === me.id} />}
                         <Card data-tour="bank-manage">
-                            <CardTitle help={`your accounts: open, rename, share and close them. gig pay split: where ${runner.handle}'s gig pay goes, and how much. will: who gets the money if ${runner.handle} dies.${fixerDeal(bank.runner) !== null ? ` will buy for: who can ask ${runner.handle} to buy things with their Fixer discount.` : ''}`}>Manage</CardTitle>
+                            <CardTitle help={`your accounts: open, rename, share and close them. gig pay split: where ${runner.handle}'s gig pay goes, and how much. will: who gets what ${runner.handle} has if they die.${fixerDeal(bank.runner) !== null ? ` will buy for: who can ask ${runner.handle} to buy things with their Fixer discount.` : ''}`}>Manage</CardTitle>
                             <div className="flex flex-col gap-2">
                                 <ManageAccounts bank={bank} />
                                 {active && open.some((a) => a.primary) && <PaySplitButton bank={bank} className="w-full" />}
                                 {bank.splits.length > 0 && <SplitBar bank={bank} />}
-                                {open.length > 0 && <WillButton bank={bank} />}
+                                <WillButton bank={bank} />
                                 {active && fixerDeal(bank.runner) !== null && <ClientsButton runnerId={runner.id} name={runner.handle} />}
                             </div>
                         </Card>

@@ -150,6 +150,7 @@ export const voice = {
     entryRefused: (name: string, reason: string) => say('bad', `${n(name)} was turned down for the compendium.`, [{ name: 'Why', value: reason }]),
     entryRemoved: (name: string) => say('bad', `${n(name)} was taken out of the compendium.`),
     saleWaiting: (whose: string, name: string, price: string | null) => say('act', `${n(whose)} wants to sell ${n(name)}${price ? ` (${price} new)` : ''}. say what it goes for.`),
+    willWaiting: (name: string) => say('act', `${n(name)} is dead. say where their things go.`),
     inventionWaiting: (runner: string, name: string) => say('act', `${n(runner)} wants to invent ${n(name)}. it needs an admin to look at it.`),
     inventionReturned: (name: string, note: string) => say('act', `${n(name)} came back from the admins with changes to make.`, [{ name: 'What to change', value: note }]),
     inventionPriced: (name: string, category: string) => say('act', `${n(name)} is priced: ${category}. take it or send it back.`),

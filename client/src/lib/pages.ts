@@ -27,6 +27,7 @@ export const pages = {
     'property-templates': () => import('@/pages/property-templates'),
     'inventions': () => import('@/pages/inventions'),
     'projects': () => import('@/pages/projects'),
+    'wills': () => import('@/pages/wills'),
     'rewards': () => import('@/pages/rewards'),
     'rumours': () => import('@/pages/rumours'),
     'setup': () => import('@/pages/setup'),

@@ -1,5 +1,5 @@
 import type { GigLink, GigStatus, RunnerView } from '@shared/schemas';
-import { LastWill } from '@/components/will';
+import { HandOutButton, LastWill } from '@/components/will';
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { ArtGallery } from '@/components/art';
@@ -53,6 +53,7 @@ export function RunnerPage() {
                 <div className="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
                     <MessageButton runner={runner} />
                     <ShareButton card={{ kind: 'runner', id: runner.id }} name={runner.handle} path={`/runners/${runner.slug}`} size="action" />
+                    {me.isAdmin && runner.status === 'dead' && <HandOutButton runner={runner} />}
                     {runner.isFixer && (
                         <Button asChild variant="outline" size="action">
                             <Link to={`/fixers/${runner.fixerSlug}`}>View fixer profile</Link>

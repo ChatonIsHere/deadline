@@ -199,7 +199,7 @@ describe('Rent accounts', () => {
         await bank.payRent(b, kit, { accountId: kitMain, amount: 1500 });
         await bank.payRent(a, vex, { accountId: vexMain, amount: 800 });
         assert.equal((await will.view(a, vex)).estate, 10_000);
-        await will.read(vex, a);
+        await will.hold(vex, a);
         await runners.retire(a, vex, { status: 'dead', obituary: 'Gone.' } as never);
         assert.deepEqual([await balance(kitMain), await balance(vexMain)], [5000, 10_000]);
         assert.equal(await prisma.bankAccount.count({ where: { rentForId: { not: null } } }), 0);

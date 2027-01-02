@@ -214,6 +214,10 @@ model Crew {
   inviteDeclines CrewInviteDecline[]
   hqEntries      CrewHqEntry[]
   inheritances   WillBequest[]
+  willBackups    WillBequest[]       @relation("WillBackupCrew")
+  willGifts      WillGift[]          @relation("GiftHeirCrew")
+  giftBackups    WillGift[]          @relation("GiftBackupCrew")
+  willRests      Runner[]            @relation("WillRestCrew")
   inventoryRooms      InventoryRoom[]
   inventoryContainers InventoryContainer[]
   inventoryItems      InventoryItem[]
@@ -374,6 +378,13 @@ model Runner {
   /// Their will: what they write about everything but money (money is in bequests), and when it was read (they died)
   willNote           String       @default("") @map("will_note")
   willReadAt         DateTime?    @map("will_read_at") @db.Timestamptz(3)
+  /// Who gets everything the will doesn't name. Neither: their crew
+  willRestRunnerId   String?      @map("will_rest_runner_id") @db.Uuid
+  willRestCrewId     String?      @map("will_rest_crew_id") @db.Uuid
+  /// Since when an admin has to say where their things go (they died, or there's more to hand out). Null: nothing's waiting
+  willWaitingAt      DateTime?    @map("will_waiting_at") @db.Timestamptz(3)
+  /// Where it all went: WillOutcome[]
+  willOutcome        Json         @default("[]") @map("will_outcome")
   // Fixer profile
   /// The name they go by as a fixer, if not their alias. Shown on the fixer side only.
   fixerAlias         String?      @map("fixer_alias")
@@ -429,6 +440,13 @@ model Runner {
   ipEntries       IpEntry[]
   bequests        WillBequest[]       @relation("WillOf")
   inheritances    WillBequest[]       @relation("WillHeir")
+  backupFor       WillBequest[]       @relation("WillBackup")
+  willGifts       WillGift[]          @relation("GiftOf")
+  giftsToGet      WillGift[]          @relation("GiftHeir")
+  giftsInReserve  WillGift[]          @relation("GiftBackup")
+  willRestRunner  Runner?             @relation("WillRest", fields: [willRestRunnerId], references: [id], onDelete: SetNull)
+  willRestOf      Runner[]            @relation("WillRest")
+  willRestCrew    Crew?               @relation("WillRestCrew", fields: [willRestCrewId], references: [id], onDelete: SetNull)
   chats           ChatMember[]
   chatMessages    ChatMessage[]
   chatVoices      ChatVoice[]
@@ -481,6 +499,7 @@ model Runner {
   @@index([imageId])
   @@index([crewHomeId])
   @@index([crewRoomId])
+  @@index([willWaitingAt])
   @@map("runners")
 }
 
@@ -1499,6 +1518,9 @@ model WillBequest {
   heirCrewId        String?  @map("heir_crew_id") @db.Uuid
   /// Money left to a crew: which of its accounts (none: its primary, or if this one has closed)
   heirCrewAccountId String?  @map("heir_crew_account_id") @db.Uuid
+  /// Who has it if they can't
+  backupRunnerId    String?  @map("backup_runner_id") @db.Uuid
+  backupCrewId      String?  @map("backup_crew_id") @db.Uuid
   /// What it came to when the will was read
   paid              Int?
 
@@ -1506,9 +1528,39 @@ model WillBequest {
   heirRunner      Runner?      @relation("WillHeir", fields: [heirRunnerId], references: [id], onDelete: Cascade)
   heirCrew        Crew?        @relation(fields: [heirCrewId], references: [id], onDelete: Cascade)
   heirCrewAccount CrewAccount? @relation(fields: [heirCrewAccountId], references: [id], onDelete: SetNull)
+  backupRunner    Runner?      @relation("WillBackup", fields: [backupRunnerId], references: [id], onDelete: SetNull)
+  backupCrew      Crew?        @relation("WillBackupCrew", fields: [backupCrewId], references: [id], onDelete: SetNull)
 
   @@index([runnerId, position])
   @@map("will_bequests")
+}
+
+/// One belonging a will leaves to someone, or files it has deleted
+model WillGift {
+  id             String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runnerId       String  @map("runner_id") @db.Uuid
+  position       Int
+  /// GIFT_KINDS in src/shared/will.ts, and its ID ("main" for all their other files)
+  kind           String
+  targetId       String  @map("target_id")
+  /// What it was called when it was written: an item moved to another container is found by it
+  name           String
+  /// Files: deleted, not given
+  erase          Boolean @default(false)
+  heirRunnerId   String? @map("heir_runner_id") @db.Uuid
+  heirCrewId     String? @map("heir_crew_id") @db.Uuid
+  /// Who has it if they can't
+  backupRunnerId String? @map("backup_runner_id") @db.Uuid
+  backupCrewId   String? @map("backup_crew_id") @db.Uuid
+
+  runner       Runner  @relation("GiftOf", fields: [runnerId], references: [id], onDelete: Cascade)
+  heirRunner   Runner? @relation("GiftHeir", fields: [heirRunnerId], references: [id], onDelete: SetNull)
+  heirCrew     Crew?   @relation("GiftHeirCrew", fields: [heirCrewId], references: [id], onDelete: SetNull)
+  backupRunner Runner? @relation("GiftBackup", fields: [backupRunnerId], references: [id], onDelete: SetNull)
+  backupCrew   Crew?   @relation("GiftBackupCrew", fields: [backupCrewId], references: [id], onDelete: SetNull)
+
+  @@unique([runnerId, kind, targetId])
+  @@map("will_gifts")
 }
 
 /// A change to a runner's Improvement Points

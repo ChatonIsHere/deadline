@@ -462,6 +462,43 @@ export class FilesService {
         await this.forgetDrives(tx, owner, { OR: [{ drive: driveKey({ netId: null, nodeId: vehicleId }) }, ...(netId ? [{ drive: { startsWith: `${netId}:` } }] : [])] });
     }
 
+    // What a runner who died left (bank/estate.ts), in the caller's transaction, once an admin's said where it goes
+
+    /** Files and folders, with everything in them, to someone else's Inbox. */
+    async bequeath(tx: Prisma.TransactionClient, owner: FileOwner, to: FileOwner, ids: string[], fromName: string): Promise<void> {
+        if (!ids.length) return;
+        const target = await this.recipient(to);
+        const rows = await tx.storedFile.findMany({ where: { id: { in: ids }, ...whose(owner) }, select: COPIED });
+        const files = [...rows, ...(await this.inside(tx, owner, rows.filter((f) => f.type === 'folder').map((f) => f.id)))];
+        await this.roomFor(tx, target, files.length);
+        // updateMany: it doesn't say whose the row was, so the pages of both refresh (live/changes.ts)
+        await tx.storedFile.updateMany({ where: { id: { in: rows.map((f) => f.id) } }, data: { netId: null, nodeId: INBOX_NODE, folderId: null, fromName } });
+        await this.handOver(tx, to, files);
+    }
+
+    /** A storage that isn't their primary one, with what's on it. A crew only holds shards, so it gets what's on any other. */
+    async bequeathStorage(tx: Prisma.TransactionClient, user: Me, owner: FileOwner, to: FileOwner, node: string, fromName: string): Promise<void> {
+        const row = await this.storage(tx, owner, node);
+        const files = await this.onDrive(tx, owner, { netId: null, nodeId: node });
+        if (to.kind === 'crews' && row.kind !== 'shard') {
+            await this.bequeath(tx, owner, to, (await tx.storedFile.findMany({ where: { ...whose(owner), netId: null, nodeId: node, folderId: null }, select: { id: true } })).map((f) => f.id), fromName);
+            return;
+        }
+        const target = await this.recipient(to);
+        await this.roomForStorage(tx, target);
+        await this.roomFor(tx, target, files.length);
+        await this.handOver(tx, to, files);
+        await tx.fileStorage.updateMany({ where: { id: row.id }, data: { ...whose(to), fromName, byUserId: user.id, byName: user.name, createdAt: new Date() } });
+    }
+
+    /** Deletes files and folders with everything in them. Their pictures, for LibraryService.refreshUsage once it's done. */
+    async erase(tx: Prisma.TransactionClient, owner: FileOwner, ids: string[]): Promise<(string | null)[]> {
+        const rows = await tx.storedFile.findMany({ where: { id: { in: ids }, ...whose(owner) }, select: COPIED });
+        const files = [...rows, ...(await this.inside(tx, owner, rows.filter((f) => f.type === 'folder').map((f) => f.id)))];
+        await tx.storedFile.deleteMany({ where: { id: { in: files.map((f) => f.id) }, ...whose(owner) } });
+        return files.map((f) => f.imageId);
+    }
+
     /** Drives that aren't there any more, or aren't the crew's: nor are their permissions. */
     private async forgetDrives(tx: Db, owner: FileOwner, where: Prisma.FileDriveAccessWhereInput) {
         if (owner.kind === 'crews') await tx.fileDriveAccess.deleteMany({ where: { crewId: owner.id, ...where } });

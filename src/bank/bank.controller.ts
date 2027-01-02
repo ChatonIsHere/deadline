@@ -34,6 +34,8 @@ import {
     incomeInput,
     type IncomeInput,
     type SpendInput,
+    estateInput,
+    type EstateInput,
     willInput,
     type WillInput,
 } from '../shared/schemas';
@@ -80,6 +82,30 @@ export class BankController {
     @Put('runners/:runnerId/will')
     setWill(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Body(new ZodPipe(willInput)) body: WillInput) {
         return this.will.set(user, id, body);
+    }
+
+    /** What the runner could leave to someone, for writing their will. */
+    @Get('runners/:runnerId/will/belongings')
+    belongings(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string) {
+        return this.will.belongings(user, id);
+    }
+
+    /** Admins: everyone who's died whose things are waiting to be handed out. */
+    @Get('wills')
+    wills(@CurrentUser() user: Me) {
+        return this.will.waiting(user);
+    }
+
+    /** An admin says where everything goes, and it goes. */
+    @Post('wills/:runnerId')
+    handOut(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string, @Body(new ZodPipe(estateInput)) body: EstateInput) {
+        return this.will.settle(user, id, body);
+    }
+
+    /** An admin hands out what a dead runner still has: it waits like it did when they died. */
+    @Post('wills/:runnerId/again')
+    handOutAgain(@CurrentUser() user: Me, @Param('runnerId', ParseUUIDPipe) id: string) {
+        return this.will.again(user, id);
     }
 
     /** A page of the runner's money, narrowed down (see BankService.history). */
