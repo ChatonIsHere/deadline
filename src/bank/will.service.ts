@@ -7,6 +7,7 @@ import { voice } from '../discord/voice';
 import { FilesService } from '../files/files.service';
 import { LibraryService } from '../library/library.service';
 import { type Db, PrismaService, type Tx } from '../prisma/prisma.service';
+import { closeProjects, refundProjects, type Returned } from '../projects/refund';
 import { afterMove, checkVehicleHome } from '../properties/homes';
 import type { FileOwner } from '../shared/files';
 import { eb } from '../shared/money';
@@ -165,6 +166,7 @@ export class WillService {
      * leaves nothing, and someone with nothing has nobody waiting on them.
      */
     async hold(runnerId: string, by: Me) {
+        let back: Returned[] = [];
         const runner = await this.prisma.$transaction(async (tx) => {
             const { ownerId } = await tx.runner.findUniqueOrThrow({ where: { id: runnerId }, select: { ownerId: true } });
             const now = new Date();
@@ -173,9 +175,13 @@ export class WillService {
             // What's theirs in the rent account of where they lived is theirs to leave
             const rent = (await rentAccountsOf(tx, [runnerId])).get(runnerId);
             if (rent) await giveBack(tx, rent, runnerId, 'they died');
+            // And what they'd put into projects nobody's worked on yet
+            back = await refundProjects(tx, this.bank, by, runnerId);
             return tx.runner.findUniqueOrThrow({ where: { id: runnerId }, include: WILL_INCLUDE });
         });
         if (!runner) return;
+        await this.bank.tellHolders(back.flatMap((b) => (b.to ? [b.to.id] : [])), []);
+        for (const b of back) if (b.ownerId && b.ownerId !== runner.ownerId && b.ownerId !== by.id) this.notify?.fire('bank', [b.ownerId], linked(voice.projectBack(b.by, eb(b.amount), b.title, b.to?.name ?? null), 'Open it', `${config.PUBLIC_URL}/projects/${b.projectId}`));
         const { lines } = await this.left(this.prisma, runner);
         if (!lines.length) return void (await this.finish(by, runnerId, { money: 0, lines: [] }));
         void this.notify?.toAdmins('approvals', linked(voice.willWaiting(runner.handle), 'Open wills', `${config.PUBLIC_URL}/admin/wills`)).catch((err) => this.logger.error(`Couldn't tell the admins about a will: ${err}`));
@@ -330,6 +336,7 @@ export class WillService {
                 const { shared } = await ownAccounts(tx, runnerId);
                 for (const h of shared) await tx.bankHolder.delete({ where: { accountId_runnerId: { accountId: h.accountId, runnerId } } });
                 await tx.paySplit.deleteMany({ where: { runnerId } });
+                await closeProjects(tx, user, runnerId);
                 const outcome: WillOutcome[] = decided.map((l) => ({ kind: l.kind, name: l.name, amount: l.amount, do: l.do, to: l.to && heirName(l.to) }));
                 // What stayed the last time is in this one too
                 const before = (runner.willOutcome as unknown as WillOutcome[]).filter((o) => o.do !== 'keep');

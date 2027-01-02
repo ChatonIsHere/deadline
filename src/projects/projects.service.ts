@@ -43,7 +43,6 @@ import {
     type ProjectSpec,
     type ProjectStart,
     type ProjectStatus,
-    projectTitle,
     type ProjectView,
     rollDue,
     STUDIO_WEEK,
@@ -53,6 +52,7 @@ import {
 import type { Me } from '../shared/schemas';
 import { atHandle } from '../shared/slug';
 import { type Addons, inventorOf } from './inventor';
+import { returnPayment, titleOf } from './refund';
 import { blueprinted, pricingOf, SchematicsService, shapeOf, WITH_RUNNER } from './schematics.service';
 
 type Tx = Prisma.TransactionClient;
@@ -82,7 +82,6 @@ const refusal = (err: unknown): HttpException => {
 const specOf = (r: { spec: Prisma.JsonValue }) => r.spec as unknown as ProjectSpec;
 const givenOf = (r: Pick<Row, 'payments'>) => r.payments.reduce((sum, p) => sum + (p.returnedAt ? 0 : p.amount), 0);
 const stateOf = (r: Row) => ({ ...r, given: givenOf(r) });
-const titleOf = (r: Row) => projectTitle({ kind: r.kind as ProjectKind, name: r.name, spec: specOf(r) });
 
 /**
  * Runners' projects (shared/projects.ts): what each costs goes in first, from its runner or
@@ -336,23 +335,12 @@ export class ProjectsService {
             if (!payment) throw new ConflictException(CHANGED);
             if (!user.isAdmin && payment.runner?.ownerId !== user.id) throw new ForbiddenException('Only whoever put it in takes it back.');
             if (begun(stateOf(row))) throw new BadRequestException('Work on it has started, so the money is spent.');
-            const to = await this.giveBack(tx, user, row, payment);
+            const to = await returnPayment(tx, this.bank, user, titleOf(row), payment);
             await tx.project.update({ where: { id }, data: { version: { increment: 1 } } });
             await this.event(tx, user, id, 'back', `${eb(payment.amount)} back to ${payment.byName}.`);
             return to?.id;
         });
         if (accountId) await this.bank.tellHolders([accountId], [user.id]);
-    }
-
-    /** One payment back: where it came from while they still hold it, otherwise their primary. Null when they don't bank any more. */
-    private async giveBack(tx: Tx, user: Me, row: Row, p: Row['payments'][number]): Promise<{ id: string; name: string } | null> {
-        await tx.projectPayment.update({ where: { id: p.id }, data: { returnedAt: new Date() } });
-        if (!p.runnerId) return null;
-        const entry = { kind: 'spend' as const, note: `Back from ${titleOf(row)}`.slice(0, 200), runnerId: p.runnerId, byName: p.byName, byUserId: user.id };
-        const held = p.accountId && (await tx.bankHolder.findFirst({ where: { accountId: p.accountId, runnerId: p.runnerId, account: { closedAt: null } }, include: { account: true } }));
-        if (!held) return this.bank.depositPrimary(tx, p.runnerId, p.amount, entry);
-        await tx.bankEntry.create({ data: { accountId: held.accountId, amount: p.amount, ...entry } });
-        return { id: held.accountId, name: held.account.name };
     }
 
     /** Asks another runner to help pay for it */
@@ -498,7 +486,7 @@ export class ProjectsService {
             const row = await this.lock(tx, user, id, version);
             if (row.kind === 'invent') throw new BadRequestException("Its price is taken, so it's kept until it's invented. An admin can delete the invention.");
             const back: { payment: Row['payments'][number]; to: { id: string; name: string } | null }[] = [];
-            if (!begun(stateOf(row))) for (const payment of row.payments.filter((p) => !p.returnedAt)) back.push({ payment, to: await this.giveBack(tx, user, row, payment) });
+            if (!begun(stateOf(row))) for (const payment of row.payments.filter((p) => !p.returnedAt)) back.push({ payment, to: await returnPayment(tx, this.bank, user, titleOf(row), payment) });
             await tx.project.update({ where: { id }, data: { status: 'dropped', closedAt: new Date(), version: { increment: 1 } } });
             const said = [note, row.dtPut ? `${row.dtPut} DT put in.` : '', ...back.map((b) => `${eb(b.payment.amount)} back ${b.to ? `into ${b.payment.byName}'s ${b.to.name}` : `to ${b.payment.byName}, by hand: they don't bank`}.`)];
             await this.event(tx, user, id, 'drop', said.filter(Boolean).join(' '));

@@ -151,6 +151,23 @@ describe('WillService', () => {
         assert.deepEqual([await bank.balance(bMain), await bank.balance(main)], [500, 500]);
     });
 
+    it("gets back what's in projects nobody's worked on, each to whoever paid, and closes them once it's handed out", async () => {
+        const main = (await bank.open(a, { runnerId: ids.a, name: 'Main', opening: 0 })).accounts[0].id;
+        const bMain = (await bank.open(b, { runnerId: ids.b, name: 'Main', opening: 0 })).accounts[0].id;
+        const project = (name: string, dtPut: number, paid: [string, string, number][]) => prisma.project.create({ data: { runnerId: ids.a, kind: 'custom', name, money: 500, dtNeed: 10, dtPut, byName: 'a', payments: { create: paid.map(([who, accountId, amount]) => ({ runnerId: ids[who], byName: who, accountId, accountName: 'Main', amount })) } } });
+        const fresh = await project('Fresh', 0, [['a', main, 300], ['b', bMain, 200]]);
+        const started = await project('Started', 3, [['a', main, 500]]);
+        await prisma.runner.update({ where: { id: ids.a }, data: { status: 'dead' } });
+        await wills.hold(ids.a, admin);
+        // Brought back now, they'd only have to pay again
+        assert.deepEqual([await bank.balance(main), await bank.balance(bMain), (await prisma.project.findUnique({ where: { id: fresh.id } }))!.status], [300, 200, 'open']);
+        assert.equal((await wills.waiting(admin))[0].money, 300);
+        await handOut(ids.a, () => ({ do: 'give', to: toRunner(ids.b) }));
+        assert.equal(await bank.balance(bMain), 500);
+        for (const p of [fresh, started]) assert.equal((await prisma.project.findUnique({ where: { id: p.id } }))!.status, 'dropped');
+        assert.equal(await prisma.projectPayment.count({ where: { returnedAt: null } }), 1);
+    });
+
     describe('belongings', () => {
         const toCrew = () => ({ kind: 'crew' as const, id: crewId });
         const holder = (row: { runnerId: string | null; crewId: string | null } | null) => (row ? (row.crewId ? 'crew' : Object.keys(ids).find((k) => ids[k] === row.runnerId)) : 'gone');
