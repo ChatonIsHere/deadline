@@ -1,4 +1,4 @@
-import type { ChatEvent, ChatMessagePage, ChatMessageView, LiveChange } from '@shared/schemas';
+import type { ChatEvent, ChatMessagePage, ChatMessageView, GigView, LiveChange } from '@shared/schemas';
 import { type InfiniteData, type Query, type QueryClient, type QueryKey, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { io, type Socket } from 'socket.io-client';
@@ -66,6 +66,9 @@ export function putRecord(queryClient: QueryClient, topic: 'runners' | 'gigs' | 
     }
 }
 
+/** An Operation's teams: a change to one is a change to it. */
+const teamsOf = (data: unknown): string[] => (data as GigView | undefined)?.operation?.teams?.map((t) => t.id) ?? [];
+
 /** Refreshes what changed: whole topics, a topic's lists, single records and what's under them. */
 function refreshChange(queryClient: QueryClient, change: LiveChange) {
     // A fetch already under way (after your own save, say) carries on rather than starting over
@@ -85,7 +88,7 @@ function refreshChange(queryClient: QueryClient, change: LiveChange) {
         if (!ids && !lists.has(topic)) return false;
         const id = query.queryKey.length > 1 ? recordId(queryClient, topic, part) : undefined;
         if (id === undefined) return lists.has(topic);
-        if (!ids?.has(id)) return false;
+        if (!ids || !(ids.has(id) || teamsOf(query.state.data).some((t) => ids.has(t)))) return false;
         // Just put there from the save's own answer
         const put = justPut.get(query.queryHash);
         if (put !== undefined) {

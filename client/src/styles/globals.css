@@ -221,6 +221,11 @@
     background: var(--cut-frame-bg);
 }
 
+/* Hazard stripes: an Operation's mark. Words on it sit on a dark block of their own. */
+@utility hazard {
+    background: repeating-linear-gradient(-45deg, var(--color-primary) 0 10px, var(--color-background) 10px 20px);
+}
+
 /*
  * The desktop channel tab: like cut-frame, but stuck to the window's left edge, so it has no
  * left border and both right-hand corners cut.

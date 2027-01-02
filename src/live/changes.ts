@@ -161,6 +161,15 @@ export const GIG_OWN = new Set([
     'fixerCutPercent',
     'fixerCutEb',
     'completedAt',
+    'paidAt',
+    'conditions',
+    'minIp',
+    'needRoles',
+    'inviteOnly',
+    'allBonus',
+    'hideDebriefs',
+    'debriefsShown',
+    'teamFailed',
 ]);
 
 /** A crew's columns that only show on the crew (its page, card and HQ): not its name, link, logo or ranks, which runner pages and gigs show. */
@@ -220,6 +229,7 @@ const RULES: Record<string, Rule> = {
                 ['gigs'],
             ),
     },
+    GigIntel: { topics: ['gigs'], pin: (w) => owners(w, [['gigs', 'gigId']]) },
     // Asked for with the files: a folder deleted takes its record with it (['files', 'gig', id])
     GigRecord: { topics: ['files'] },
     FixerRating: { topics: ['gigs', 'fixers', 'runners'] },

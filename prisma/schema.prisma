@@ -555,8 +555,34 @@ model Gig {
   fixerCutEb         Int?      @map("fixer_cut_eb")
   /// When an admin completed it: which month's DEADLINE cut it counts in
   completedAt        DateTime? @map("completed_at") @db.Timestamptz(3)
+  /// When its money went out: as it's completed, or later for a team whose pay waits for the rest
+  paidAt             DateTime? @map("paid_at") @db.Timestamptz(3)
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  /// An Operation: a job several teams run. It has no slots, session or chat of its own. Each team is a gig with those, and what it shares copied from here
+  operation          Boolean   @default(false)
+  /// Said on the posting: "No comms", "Zero NET" (string[])
+  conditions         Json      @default("[]")
+  /// Who can sign up: IP earned, one of these roles (string[]), or only whoever an admin puts on
+  minIp              Int?      @map("min_ip")
+  needRoles          Json      @default("[]") @map("need_roles")
+  inviteOnly         Boolean   @default(false) @map("invite_only")
+  /// On top of the pay when every team pulls it off: each, or into the pot
+  allBonus           Int?      @map("all_bonus")
+  /// Finished teams' debriefs stay with them until the end, or until an admin shows everyone
+  hideDebriefs       Boolean   @default(false) @map("hide_debriefs")
+  debriefsShown      Boolean   @default(false) @map("debriefs_shown")
+  /// A team: the Operation it's on, what it's called there and where it's listed. Its name is "Operation: Team". Its pay is hazard pay, its brief its own part
+  operationId        String?   @map("operation_id") @db.Uuid
+  teamName           String?   @map("team_name")
+  teamPosition       Int       @default(0) @map("team_position")
+  /// A finished team that didn't pull off its part
+  teamFailed         Boolean   @default(false) @map("team_failed")
+
+  parent      Gig?           @relation("OperationTeams", fields: [operationId], references: [id], onDelete: Cascade)
+  teams       Gig[]          @relation("OperationTeams")
+  intel       GigIntel[]     @relation("OperationIntel")
+  teamIntel   GigIntel[]     @relation("TeamIntel")
   fixerRunner Runner?        @relation(fields: [fixerRunnerId], references: [id], onDelete: SetNull)
   image       Image?         @relation(fields: [imageId], references: [id], onDelete: SetNull)
   objectives  GigObjective[]
@@ -574,7 +600,29 @@ model Gig {
   @@index([fixerRunnerId])
   @@index([imageId])
   @@index([completedAt])
+  @@index([paidAt])
+  @@index([operationId])
   @@map("gigs")
+}
+
+/// Something an Operation's runners are given to go on: a note, a map, a layout. For every team, or one.
+model GigIntel {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  gigId     String   @map("gig_id") @db.Uuid
+  teamId    String?  @map("team_id") @db.Uuid
+  title     String
+  text      String   @default("")
+  imageId   String?  @map("image_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  gig   Gig    @relation("OperationIntel", fields: [gigId], references: [id], onDelete: Cascade)
+  team  Gig?   @relation("TeamIntel", fields: [teamId], references: [id], onDelete: Cascade)
+  image Image? @relation(fields: [imageId], references: [id], onDelete: SetNull)
+
+  @@index([gigId])
+  @@index([teamId])
+  @@index([imageId])
+  @@map("gig_intel")
 }
 
 /// Secondary objectives. The primary one is on the gig.
@@ -1684,6 +1732,7 @@ model Image {
 
   region            Region?            @relation(fields: [regionId], references: [id], onDelete: SetNull)
   gigs              Gig[]
+  gigIntel GigIntel[]
   runners           Runner[]           @relation("RunnerPicture")
   artOf             RunnerPhoto[]
   crews             Crew[]             @relation("CrewLogo")

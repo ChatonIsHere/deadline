@@ -195,6 +195,18 @@ Each gig is one session.
 - Runners asked to confirm have 48 hours (Settings), ending an hour before the session if that's sooner, and at least an hour. They get one nudge with 12 hours left. If they still haven't answered they're dropped, told by DM, and the next reserve is asked.
 - Confirmed runners get a reminder DM 8 hours before (Settings) and 30 minutes before. They can turn reminders off from the DM, with `/reminders`, or on the **Me** page. The thread gets a note too, without pings.
 
+## Operations
+
+An **Operation** is one gig for several teams. **Make an Operation** on a gig's Manage card turns it into one, with everyone on it as its first team, and **Make a normal gig** turns it back while it has one team that hasn't played. The name, brief, fixer, picture, danger, primary objective and Discord post are the Operation's. Each team (up to 8) has its own part of the brief, slots and reserves, session with its reminders, chat, secondary objectives, hazard pay and debrief.
+
+- **Terms**: conditions shown on the post (no comms, a hard time limit), who can sign up (least IP earned, roles, invite only; admins can put anyone on), a bonus if every team succeeds, and whether a team's debrief stays with that team until they've all finished. **Show debriefs** opens them early.
+- **Signing up**: players pick a team, from its button on the post or on the page. One runner per player per team, and no runner on two. However many teams a player is on, it's one live gig towards the limit.
+- **Intel**: notes and pictures for every team or one of them. Only the runners they're for, the fixer and admins see them.
+- **Debriefing a team** gives its IP, HQ IP and downtime at once. Its money waits until every team is done, unless the admin ticks paying it now, or presses **Pay now** later. A team can fail or be called off without holding the others up.
+- **Pay out** opens once every team has finished or been called off. It pays the primary objective to everyone on the teams ticked (each, or one pot between them all), sends whatever teams were still waiting for, pays the fixer's cut of all of it, and closes the post. A runner who died after their team played is paid too: **Hand out belongings** on their profile passes it on.
+
+In the database a team is a row in `gigs` under its Operation (`operation_id`), so everything that works on a gig works on a team. `GigsService` keeps what they share the same and posts a team's news in the Operation's thread; `OperationsService` does the rest. Lists of gigs leave teams out (`LISTED`).
+
 ## Notifications
 
 Gig news always goes in the gig's thread. People can get copies by DM of what's about them, each switched on or off on the **Me** page:

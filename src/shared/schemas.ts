@@ -90,6 +90,21 @@ const optionalAmount = z.number().int().min(0).max(MAX_AMOUNT).nullable();
 /** A record's ID: a UUID. */
 const id = z.uuid();
 
+const objectiveRows = z
+    // `each`: paid for each time it's done ("x for each y"), not once on completion.
+    // `hidden`: players see "not disclosed" until the gig begins.
+    .array(
+        z
+            .object({ text: oneLine(150), bonus: z.number().int().min(1).max(MAX_AMOUNT).nullable(), each: z.boolean(), hidden: z.boolean() })
+            .refine((o) => !o.each || o.bonus, 'A per-each objective needs a bonus'),
+    )
+    .max(8);
+const slotRows = z
+    // A count of 0 means no limit on that group
+    .array(z.object({ crewId: id.nullable(), count: z.number().int().min(0, 'Set how many slots, or 0 for unlimited') }))
+    .min(1, 'Add at least one slot')
+    .refine((groups) => groups.reduce((sum, g) => sum + g.count, 0) <= MAX_SLOTS, `${MAX_SLOTS} slots max`);
+
 export const gigInput = z.object({
     name: text(100),
     /** Admins can type any name. Fixers' gigs use their fixer character, so this is ignored. */
@@ -109,20 +124,8 @@ export const gigInput = z.object({
     /** Easy, Typical or Dangerous (shared/gig-danger.ts), if they say. */
     danger: dangerInput,
     imageId: id.nullable(),
-    objectives: z
-        // `each`: paid for each time it's done ("x for each y"), not once on completion.
-        // `hidden`: players see "not disclosed" until the gig begins.
-        .array(
-            z
-                .object({ text: oneLine(150), bonus: z.number().int().min(1).max(MAX_AMOUNT).nullable(), each: z.boolean(), hidden: z.boolean() })
-                .refine((o) => !o.each || o.bonus, 'A per-each objective needs a bonus'),
-        )
-        .max(8),
-    slots: z
-        // A count of 0 means no limit on that group
-        .array(z.object({ crewId: id.nullable(), count: z.number().int().min(0, 'Set how many slots, or 0 for unlimited') }))
-        .min(1, 'Add at least one slot')
-        .refine((groups) => groups.reduce((sum, g) => sum + g.count, 0) <= MAX_SLOTS, `${MAX_SLOTS} slots max`),
+    objectives: objectiveRows,
+    slots: slotRows,
 });
 export type GigInput = z.infer<typeof gigInput>;
 
@@ -179,8 +182,65 @@ export const completeInput = z.object({
     danger: dangerInput,
     /** The crew got through it without a single Round of combat */
     noCombat: z.boolean().optional(),
+    /** A team of an Operation: it didn't pull off its part */
+    failed: z.boolean().optional(),
+    /** A team of an Operation: its money goes out now, not when every team is done */
+    payNow: z.boolean().optional(),
 });
 export type CompleteInput = z.infer<typeof completeInput>;
+
+// Operations: a gig several teams run, each with its own slots, session, objectives and debrief
+
+export const MAX_TEAMS = 8;
+/** What teams are called until someone names them */
+export const TEAM_NAMES = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel'];
+/** Suggestions for an Operation's conditions. Anything can be typed. */
+export const CONDITIONS = ['No comms', 'Zero NET', 'Hard time limit', 'No Trauma Team', 'No weapons in', 'No casualties', 'Corp territory', 'Bring your own ride'];
+
+export const operationInput = z.object({
+    conditions: z.array(text(40)).max(8),
+    /** Who can sign up. Admins can put anyone on. */
+    minIp: z.number().int().min(1).max(MAX_AMOUNT).nullable(),
+    needRoles: z.array(text(40)).max(12),
+    inviteOnly: z.boolean(),
+    /** On top of the pay when every team pulls it off: each, or into the pot */
+    allBonus: z.number().int().min(1).max(MAX_AMOUNT).nullable(),
+    hideDebriefs: z.boolean(),
+});
+export type OperationInput = z.infer<typeof operationInput>;
+
+export const teamInput = z.object({
+    name: text(30),
+    /** This team's part of the job */
+    brief: prose(2000),
+    /** Hazard pay, on top of what the Operation pays */
+    pay: z.number().int().min(0).max(MAX_AMOUNT),
+    objectives: objectiveRows,
+    slots: slotRows,
+});
+export type TeamInput = z.infer<typeof teamInput>;
+
+export const intelInput = z.object({
+    title: text(80),
+    text: prose(4000),
+    imageId: id.nullable(),
+    /** One team, or null for all of them */
+    teamId: id.nullable(),
+});
+export type IntelInput = z.infer<typeof intelInput>;
+
+/** The end of an Operation: what the main objective pays, to whom, and the teams' held pay goes out with it. */
+export const finishInput = z.object({
+    summary: optionalProse(2000),
+    /** To each runner paid, or the pot between them */
+    eb: optionalAmount,
+    ip: optionalAmount,
+    text: optionalText(200),
+    /** The teams that share in it */
+    teamIds: z.array(id).max(MAX_TEAMS),
+    fixerCut: z.number().int().min(0).max(100).nullable().default(null),
+});
+export type FinishInput = z.infer<typeof finishInput>;
 
 export const ratingInput = z.object({ stars: z.number().int().min(1).max(5), comment: optionalProse(300).default(null) });
 export type RatingInput = z.infer<typeof ratingInput>;
@@ -1021,7 +1081,48 @@ export interface Rewards {
     text: string | null;
 }
 
+/** Something an Operation's runners have to go on */
+export interface IntelView {
+    id: string;
+    title: string;
+    text: string;
+    imageId: string | null;
+    /** Who it's for: one team, or null for all */
+    teamId: string | null;
+}
+
+/** What a gig has when it's an Operation */
+export interface OperationView {
+    /** Each one a gig of its own, with `team` set */
+    teams: GigView[];
+    conditions: string[];
+    minIp: number | null;
+    needRoles: string[];
+    inviteOnly: boolean;
+    allBonus: number | null;
+    hideDebriefs: boolean;
+    debriefsShown: boolean;
+    /** What the one looking can see: theirs, once they're on a team */
+    intel: IntelView[];
+}
+
+/** What a gig has when it's a team on an Operation */
+export interface TeamView {
+    operation: { id: string; ref: string; name: string };
+    name: string;
+    /** Played, and didn't pull it off */
+    failed: boolean;
+    /** Its money waits for the other teams */
+    payHeld: boolean;
+    /** Finished, with its debrief kept from whoever's looking until the end */
+    sealed: boolean;
+}
+
 export interface GigView {
+    /** Set on an Operation. Its slots and reserves are every team's. */
+    operation?: OperationView | null;
+    /** Set on one of its teams. `pay` is hazard pay, and `brief` the team's own part. */
+    team?: TeamView | null;
     id: string;
     /** The gig's link: UUID start and name (see shared/slug.ts). */
     ref: string;
@@ -2210,7 +2311,14 @@ export interface CrewInvite {
  * bonuses count once and make it open-ended (`open`: shown with a + after the top end).
  * Undisclosed objectives don't count (players can't know them) but make it open-ended too.
  */
-export const payRange = (gig: { pay: number; splitPay?: boolean; objectives: { bonus: number | null; each?: boolean; secret?: boolean }[] }) => {
+type Paid = { pay: number; splitPay?: boolean; objectives: { bonus: number | null; each?: boolean; secret?: boolean }[] };
+export const payRange = (gig: Paid & { operation?: { allBonus: number | null; teams: Paid[] } | null }): { min: number; max: number; open: boolean } => {
+    // An Operation: what it pays, up to that with the bonus for every team and the best-paid team's own
+    if (gig.operation) {
+        const teams = gig.operation.teams.map((t) => payRange(t));
+        const top = (pick: (r: { min: number; max: number }) => number, of: (...n: number[]) => number) => (teams.length ? of(...teams.map(pick)) : 0);
+        return { min: gig.pay + top((t) => t.min, Math.min), max: gig.pay + (gig.operation.allBonus ?? 0) + top((t) => t.max, Math.max), open: teams.some((t) => t.open) };
+    }
     const known = gig.objectives.filter((o) => !o.secret);
     return {
         min: gig.pay,

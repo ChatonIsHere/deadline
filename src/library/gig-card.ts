@@ -7,10 +7,11 @@ import { FORUM, frameSvg, type Variant } from './frame';
  * A gig's picture for Discord: cut to the forum gallery preview's shape, framed, with the
  * operation's name on the left, centred top to bottom (clear of the forum's tags along the
  * bottom), one word per line, as big as fits. PNG: Discord labels WebP pictures as GIFs.
+ * An Operation's has hazard stripes across the top with the word on them.
  * A completed gig's card also gets a big green COMPLETED band across it, under the name.
  * Bump when the look changes, so Discord fetches new copies.
  */
-export const CARD_VERSION = 6;
+export const CARD_VERSION = 7;
 
 /** Chakra Petch Bold (SIL Open Font License, see assets/fonts/OFL.txt), the site's heading font. */
 const FONT = join(__dirname, '..', '..', 'assets', 'fonts', 'ChakraPetch-Bold.ttf');
@@ -76,7 +77,31 @@ function completedSvg(W: number, H: number, inner: string): string {
     );
 }
 
-export async function renderGigCard(plain: Buffer, variant: Variant, name: string, completed = false): Promise<Buffer> {
+/** An Operation's mark, the same as on the web: hazard stripes along the top, cut to the frame's shape, with the word on a dark block. */
+function operationSvg(W: number, H: number, inner: string): string {
+    const s = Math.min(W, H) / 720;
+    const top = 28 * s;
+    const thick = 64 * s;
+    const stripe = 28 * s;
+    const size = ((thick * 0.48) / measure('H').height) * 100;
+    const spacing = size * 0.14;
+    const text = 'OPERATION';
+    const width = (measure(text).width * size) / 100 + spacing * (text.length - 1);
+    const capPx = (measure('H').height * size) / 100;
+    const x = 28 * s + 44 * s;
+    const stripes = Array.from({ length: Math.ceil((W + thick) / (2 * stripe)) }, (_, i) => {
+        const left = i * 2 * stripe;
+        return `<path d="M${left} ${top + thick}L${left + thick} ${top}h${stripe}L${left + stripe} ${top + thick}Z" fill="${Y}"/>`;
+    }).join('');
+    return (
+        `<clipPath id="strip"><path d="${inner}"/></clipPath><g clip-path="url(#strip)">` +
+        `<rect x="0" y="${top}" width="${W}" height="${thick}" fill="${BG}"/>${stripes}` +
+        `<rect x="${x}" y="${top}" width="${width + 2 * capPx}" height="${thick}" fill="${BG}"/>` +
+        `<text x="${x + capPx}" y="${top + (thick + capPx) / 2}" font-family="Chakra Petch" font-weight="700" font-size="${size.toFixed(1)}" letter-spacing="${spacing.toFixed(1)}" fill="${Y}">${text}</text></g>`
+    );
+}
+
+export async function renderGigCard(plain: Buffer, variant: Variant, name: string, completed = false, operation = false): Promise<Buffer> {
     const { width: W, height: H } = FORUM;
     const { overlay, mask, inner } = frameSvg(W, H, { variant, padded: true });
     const framed = await sharp(plain)
@@ -90,7 +115,7 @@ export async function renderGigCard(plain: Buffer, variant: Variant, name: strin
         .toBuffer();
 
     const words = name.toUpperCase().split(/\s+/).filter(Boolean);
-    const banner = completed ? completedSvg(W, H, inner) : '';
+    const banner = (completed ? completedSvg(W, H, inner) : '') + (operation ? operationSvg(W, H, inner) : '');
     if (!words.length && !banner) return sharp(framed).png({ palette: true, quality: 95, effort: 10, dither: 1 }).toBuffer();
 
     // The frame's margin and padding inside it (same scale as frame.ts, sized off 720 high)

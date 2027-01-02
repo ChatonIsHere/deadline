@@ -8,7 +8,7 @@ import type { NotifyService } from '../discord/notify.service';
 import type { LiveService } from '../live/live.service';
 import { CUT_ACTIVITY, cutInput, cutOf, cutPercent } from '../shared/admin-cut';
 import type { Me } from '../shared/schemas';
-import { AdminCutService } from './admin-cut.service';
+import { AdminCutService, cutFor } from './admin-cut.service';
 import { DowntimeService } from './downtime.service';
 
 const person = (id: string, isAdmin = false) => ({ id, name: id, avatar: null, isOwner: false, isAdmin, isFixer: false, isEdgerunner: true, timezone: null, needsSetup: false }) as Me;
@@ -34,7 +34,7 @@ describe('AdminCutService', () => {
     };
     /** A finished gig: what it paid, to how many, and when */
     const gig = async (rewardEb: number | null, people: number, when: number, data: object = {}) => {
-        const g = await prisma.gig.create({ data: { name: 'Job', fixerName: 'F', location: 'Here', brief: 'b', pay: 1, createdBy: 'x', status: 'completed', rewardEb, completedAt: new Date(when), ...data } });
+        const g = await prisma.gig.create({ data: { name: 'Job', fixerName: 'F', location: 'Here', brief: 'b', pay: 1, createdBy: 'x', status: 'completed', rewardEb, completedAt: new Date(when), paidAt: new Date(when), ...data } });
         for (let i = 0; i < people; i++) {
             const r = await runner(`p${i}`);
             await prisma.gigSlot.create({ data: { gigId: g.id, userId: `p${i}`, runnerId: r.id, position: i } });
@@ -90,7 +90,7 @@ describe('AdminCutService', () => {
         await prisma.gigReward.create({ data: { gigId: job.id, runnerId: on.runnerId!, eb: 50_000 } });
         await gig(7_000, 2, DEC_10, { splitPay: true });
         await gig(null, 2, DEC_10);
-        await gig(90_000, 1, DEC_10, { status: 'cancelled', completedAt: null });
+        await gig(90_000, 1, DEC_10, { status: 'cancelled', completedAt: null, paidAt: null });
         // Picked part way through: the whole month still counts
         await gig(2_000, 1, at('2026-12-02T20:00:00Z'));
         await give(r.id);
@@ -122,6 +122,19 @@ describe('AdminCutService', () => {
         await gig(40_000, 1, JAN + 86_400_000);
         await cut.pay(FEB);
         assert.equal(await balance(), 700);
+    });
+
+    it('counts an Operation once: what each team was paid, when it was, and what it paid them all', async () => {
+        const r = await runner('a');
+        await give(r.id, DEC_10, { ...RATES, base: 10 });
+        const op = await gig(1000, 0, DEC_10 - 1000, { operation: true, paidAt: new Date(DEC_10) });
+        const team = { operationId: op.id, teamName: 'Alpha' };
+        await gig(50, 2, DEC_10, team);
+        // Finished, with its pay still waiting
+        await gig(900, 1, DEC_10, { ...team, paidAt: null });
+        for (const share of [1000, 1000]) await prisma.gigReward.create({ data: { gigId: op.id, runnerId: (await runner(null)).id, share } });
+        const now = await cutFor(prisma, r.id, '2026-12', 'UTC', DEC_10 + 1000);
+        assert.deepEqual([now?.gigs, now?.total], [1, 2100]);
     });
 
     it("doesn't pay for months before they were picked, or one it was nobody's", async () => {

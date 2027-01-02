@@ -18,7 +18,7 @@ import { discordText } from '../shared/mentions';
 import { splitPot } from '../shared/pay';
 import { type CompleteInput, fixerCutOf, type GigCrew, type GigView, type Me } from '../shared/schemas';
 import { GigRecordsService, type SavedByItself } from './gig-records.service';
-import { ACTIVE, GigsService, toCard } from './gigs.service';
+import { ACTIVE, GigsService, lockGig, toCard } from './gigs.service';
 import { eb } from '../shared/money';
 
 /** What one runner earned from a gig: the crew's rewards plus any of their own. */
@@ -37,6 +37,10 @@ export interface Payout {
     runnerId?: string;
     /** Their records of the gig, when they're saved by themselves */
     records?: SavedByItself | null;
+    /** A team's pay, waiting for the rest of the Operation */
+    held?: boolean;
+    /** Money that came after the gig itself: an Operation's, or a team's that waited */
+    later?: boolean;
 }
 
 /** What the player fixer got on top, for their DM and their DEADLINE message. */
@@ -74,7 +78,10 @@ export class DebriefService {
     async complete(user: Me, id: string, input: Debrief): Promise<GigView> {
         if (!user.isAdmin) throw new ForbiddenException();
         const gig = await this.gigs.row(id);
+        if (gig.operation) throw new BadRequestException('Debrief each team, then pay the Operation out.');
         if (!ACTIVE.includes(gig.status)) throw new BadRequestException('Only live gigs can be completed.');
+        // A team's money waits for the others, unless the admin lets it go now. IP and downtime never wait
+        const held = !!gig.operationId && !input.payNow;
         checkEb(input.eb, 'the crew pay');
         checkIp(input.ip, 'the crew IP');
         for (const r of input.runners) {
@@ -101,7 +108,8 @@ export class DebriefService {
         // A player fixer's cut: a percent of everything the crew is paid, on top of it. NPC fixers' takings aren't kept.
         const fixer = gig.fixerRunnerId ? await this.prisma.runner.findUnique({ where: { id: gig.fixerRunnerId } }) : null;
         const crewPay = gig.splitPay ? (input.eb ?? 0) : (input.eb ?? 0) * slots.length;
-        const percent = fixer?.ownerId && input.fixerCut ? input.fixerCut : null;
+        // An Operation's cut is of everything it pays, at the end
+        const percent = fixer?.ownerId && !gig.operationId && input.fixerCut ? input.fixerCut : null;
         const cut: FixerCut | null =
             fixer?.ownerId && percent ? { userId: fixer.ownerId, runnerId: fixer.id, handle: fixer.fixerAlias ?? fixer.handle, percent, eb: fixerCutOf(percent, crewPay), banked: null } : null;
 
@@ -109,12 +117,18 @@ export class DebriefService {
         const leaving: Leaving[] = [];
         const touched = { accounts: [] as string[], crews: [] as string[] };
         const dt = await this.prisma.$transaction(async (tx) => {
+            if (gig.operationId) {
+                await lockGig(tx, gig.operationId);
+                if (!ACTIVE.includes((await tx.gig.findUniqueOrThrow({ where: { id: gig.operationId } })).status)) throw new BadRequestException('Its Operation is over.');
+            }
             // Two debriefs sent at once, or one as the gig's cancelled: only the first counts
             const { count } = await tx.gig.updateMany({
                 where: { id, status: { in: ACTIVE } },
                 data: {
                     status: 'completed',
                     completedAt: new Date(),
+                    paidAt: held ? null : new Date(),
+                    teamFailed: !!gig.operationId && !!input.failed,
                     summary: input.summary,
                     rewardEb: gig.splitPay && !slots.length ? null : input.eb,
                     rewardIp: input.ip,
@@ -132,7 +146,7 @@ export class DebriefService {
             if (there.length !== slots.length || there.some((s) => !slots.some((x) => x.runnerId === s.runnerId))) throw new BadRequestException('The crew on this gig just changed. Check who was there and send it again.');
             await tx.gigReward.deleteMany({ where: { gigId: id } });
             // Nobody is waiting for a slot on a finished gig
-            await this.gigs.clearReserves(id, tx);
+            await this.gigs.clearReserves([id], tx);
             if (hq.size) {
                 await tx.crewHqEntry.createMany({ data: [...hq].map(([crewId, amount]) => ({ crewId, amount, gigId: id, byUserId: user.id, byName: user.name })) });
                 // Practice at a crew's Training Area lasts until the crew next earns IP
@@ -148,7 +162,7 @@ export class DebriefService {
             // Runners tracking their IP get the crew's and their own
             await creditGigIp(tx, { id, name: gig.name }, new Map(slots.map((s) => [s.runnerId!, (input.ip ?? 0) + (input.runners.find((r) => r.runnerId === s.runnerId)?.ip ?? 0)])), user.id);
             // Runners who bank get their pay in their primary account, less shares they split off
-            if (this.bank) {
+            if (this.bank && !held) {
                 for (const s of slots) {
                     const own = input.runners.find((r) => r.runnerId === s.runnerId)?.eb ?? 0;
                     const pay = (gig.splitPay ? (shares.get(s.runnerId!) ?? 0) : (input.eb ?? 0)) + own;
@@ -187,9 +201,12 @@ export class DebriefService {
         const saved = (await this.records?.saveThemselves(view, slots.map((s) => s.runner!)).catch((err) => void this.logger.error(`Couldn't save records of ${gig.name}: ${err}`))) ?? new Map<string, SavedByItself>();
         // Each runner hears what their crews got
         const hqLines = (runnerId: string) => crews.filter((c) => hq.has(c.id) && c.runners.some((r) => r.id === runnerId)).map((c) => `${c.name} +${hq.get(c.id)}`);
-        const payouts = slots.map((s) => ({ ...payoutFor(view, s.userId!, s.runnerId!), hq: hqLines(s.runnerId!), dt: dt.get(s.runnerId!) ?? 0, banked: banked.get(s.runnerId!) ?? null, runnerId: s.runnerId!, records: saved.get(s.runnerId!) ?? null }));
+        const payouts = slots.map((s) => ({ ...payoutFor(view, s.userId!, s.runnerId!), hq: hqLines(s.runnerId!), dt: dt.get(s.runnerId!) ?? 0, banked: banked.get(s.runnerId!) ?? null, runnerId: s.runnerId!, records: saved.get(s.runnerId!) ?? null, held }));
+        // Kept with the team: the thread only hears that they're back
+        const operation = gig.operationId ? await this.gigs.row(gig.operationId) : null;
+        const keptBack = !!operation?.hideDebriefs && !operation.debriefsShown;
         this.gigs.post(id, {
-            note: (done, emoji) => debriefMessages(done, emoji, config.PUBLIC_URL),
+            note: keptBack ? voice.teamBack() : (done, emoji) => debriefMessages(done, emoji, config.PUBLIC_URL),
             after: (latest) => this.posts.sendPayouts(latest, payouts),
         });
         if (cut && cut.eb > 0) this.tellFixer(view, cut);
@@ -197,7 +214,7 @@ export class DebriefService {
     }
 
     /** The player fixer hears what they got: a DM (if they take payout DMs) and a message from DEADLINE. Only their money and that the job's done. */
-    private tellFixer(gig: GigView, cut: FixerCut) {
+    tellFixer(gig: GigView, cut: FixerCut) {
         this.notify.fire('payouts', [cut.userId], () => Promise.resolve(fixerCutMessage(gig, cut, this.emoji.get, config.PUBLIC_URL)));
         // One chat for all their characters, so it says which one, as the DM does
         const notice = {

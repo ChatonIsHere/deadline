@@ -228,6 +228,7 @@ const TABS: { key: string; label: string; short: string; icon: LucideIcon }[] = 
  */
 function currentGig(gigs: GigView[] | undefined, runnerId: string, now: number): GigView | undefined {
     return (gigs ?? [])
+        .flatMap((g) => g.operation?.teams ?? [g])
         .filter((g) => isLive(g.status) && g.sessionAt != null && g.sessionAt <= now && g.slots.some((s) => s.runner?.id === runnerId))
         .sort((a, b) => b.sessionAt! - a.sessionAt!)[0];
 }

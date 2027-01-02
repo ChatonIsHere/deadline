@@ -1,7 +1,8 @@
-import type { GigView } from '@shared/schemas';
+import { type GigView, isLive } from '@shared/schemas';
 import { slotCount } from '@shared/slots';
 import { GigStamp, Icon, LinkCard, NewTag, Pay, StatusBadge } from '@/components/common';
 import { DangerTag } from '@/components/gig-danger';
+import { OperationStrip } from '@/components/operation';
 import { StaggeredImage } from '@/components/staggered-image';
 import { overlineClass } from '@/components/ui/card';
 import { useFormatSession } from '@/lib/time';
@@ -11,15 +12,19 @@ import { cn } from '@/lib/utils';
 /** `isNew`: this device hasn't shown it yet (lib/seen.ts). */
 export function GigCard({ gig, isNew }: { gig: GigView; isNew?: boolean }) {
     const formatSession = useFormatSession();
-    // A pip per slot, unless there's no telling how many that will be
-    const pips = !gig.slots.some((s) => s.unlimited);
+    // A pip per slot, unless there's no telling how many that will be, or it's every team's
+    const pips = !gig.operation && !gig.slots.some((s) => s.unlimited);
+    // An Operation's next: the first of its teams still to play
+    const next = (gig.operation?.teams ?? []).flatMap((t) => (isLive(t.status) && t.sessionAt ? [t.sessionAt] : []));
+    const sessionAt = gig.sessionAt ?? (next.length ? Math.min(...next) : null);
     // The picture runs to the card's edge, and the card's corner is cut to match the picture's
     // frame: 72 + 2 x 4 margin at 1280 wide, so 6.25% of the card's width (cqw of the wrapper)
     return (
         <div className="@container" data-tour="gig">
-            <LinkCard to={`/gigs/${gig.ref}`} seed={gig} className={cn('relative', gig.imageId && '[--cut:6.25cqw]')}>
+            <LinkCard to={`/gigs/${gig.ref}`} seed={gig} className={cn('relative', gig.operation && '[--frame-w:4px]', gig.imageId && '[--cut:6.25cqw]')}>
                 <GigStamp status={gig.status} className="top-1/3 right-4 -rotate-12 text-xl" />
                 {gig.imageId && <StaggeredImage src={mediumUrl(gig.imageId)} className="-mx-4 -mt-4 mb-3 aspect-video w-[calc(100%+2rem)] max-w-none object-cover" />}
+                {gig.operation && <OperationStrip teams={gig.operation.teams.length} className={cn('-mx-4 mb-3', gig.imageId ? '-mt-3' : '-mt-4')} />}
                 <div className="mb-2 flex items-center gap-2">
                     <StatusBadge status={gig.status} />
                     {isNew && <NewTag />}
@@ -39,7 +44,7 @@ export function GigCard({ gig, isNew }: { gig: GigView; isNew?: boolean }) {
                             <Icon name="location" /> {gig.location}
                         </span>
                     )}
-                    {gig.sessionAt && <span className="text-accent">{formatSession(gig.sessionAt)}</span>}
+                    {sessionAt && <span className="text-accent">{formatSession(sessionAt)}</span>}
                     {gig.scheduled && <span className="text-accent">posts {formatSession(gig.scheduled.at)}</span>}
                 </p>
                 <div className="flex items-center justify-between gap-4">

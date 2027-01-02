@@ -37,12 +37,33 @@ interface FormState {
     imageId: string | null;
     /** The picture came from the library, so it follows the location. */
     imageAuto: boolean;
-    objectives: { text: string; bonus: string; each: boolean; hidden: boolean }[];
-    slots: { crewId: string; count: string }[];
+    objectives: ObjectiveRow[];
+    slots: SlotRow[];
 }
+
+export type ObjectiveRow = { text: string; bonus: string; each: boolean; hidden: boolean };
+export type SlotRow = { crewId: string; count: string };
 
 /** How many open slots a gig starts with. */
 const DEFAULT_SLOTS = '6';
+
+/** A gig's slots as the form has them: a row for each crew, and one for freelancers. */
+export function slotRowsOf(gig?: GigView): SlotRow[] {
+    const counts = new Map<string, number>();
+    const unlimited = new Set<string>();
+    for (const s of gig?.slots ?? []) {
+        const crewId = String(s.crew?.id ?? '');
+        counts.set(crewId, (counts.get(crewId) ?? 0) + 1);
+        if (s.unlimited) unlimited.add(crewId);
+    }
+    return counts.size ? [...counts].map(([crewId, count]) => ({ crewId, count: unlimited.has(crewId) ? '0' : String(count) })) : [{ crewId: '', count: DEFAULT_SLOTS }];
+}
+
+export const toObjectives = (rows: ObjectiveRow[]) => rows.map((o) => ({ text: o.text, bonus: o.bonus ? Number(o.bonus) : null, each: o.each, hidden: o.hidden }));
+/** Blank fails validation, rather than reading as 0 (unlimited). */
+export const toSlots = (rows: SlotRow[]) => rows.map((s) => ({ crewId: s.crewId || null, count: s.count === '' ? -1 : Number(s.count) }));
+/** An Operation's objectives and slots are its teams'. The server leaves these alone. */
+const TEAMS_OWN = { objectives: [], slots: [{ crewId: null, count: 1 }] };
 
 function toForm(gig?: GigView): FormState {
     if (!gig) {
@@ -63,13 +84,6 @@ function toForm(gig?: GigView): FormState {
             slots: [{ crewId: '', count: DEFAULT_SLOTS }],
         };
     }
-    const counts = new Map<string, number>();
-    const unlimited = new Set<string>();
-    for (const s of gig.slots) {
-        const crewId = String(s.crew?.id ?? '');
-        counts.set(crewId, (counts.get(crewId) ?? 0) + 1);
-        if (s.unlimited) unlimited.add(crewId);
-    }
     return {
         name: gig.name,
         fixerName: gig.fixerName,
@@ -85,7 +99,7 @@ function toForm(gig?: GigView): FormState {
         imageId: gig.imageId,
         imageAuto: !gig.imageId,
         objectives: gig.objectives.map((o) => ({ text: o.text, bonus: o.bonus ? String(o.bonus) : '', each: o.each, hidden: o.hidden })),
-        slots: counts.size ? [...counts].map(([crewId, count]) => ({ crewId, count: unlimited.has(crewId) ? '0' : String(count) })) : [{ crewId: '', count: DEFAULT_SLOTS }],
+        slots: slotRowsOf(gig),
     };
 }
 
@@ -98,9 +112,8 @@ function fromForm({ imageAuto: _, ...form }: FormState): GigInput {
         pay: form.pay === '' ? NaN : Number(form.pay),
         // Blank extra parts are dropped rather than failing the form
         primaryObjective: form.primaryObjective.filter((p, i) => i === 0 || p.trim()),
-        objectives: form.objectives.map((o) => ({ text: o.text, bonus: o.bonus ? Number(o.bonus) : null, each: o.each, hidden: o.hidden })),
-        // Blank fails validation, rather than reading as 0 (unlimited)
-        slots: form.slots.map((s) => ({ crewId: s.crewId || null, count: s.count === '' ? -1 : Number(s.count) })),
+        objectives: toObjectives(form.objectives),
+        slots: toSlots(form.slots),
     };
 }
 
@@ -143,7 +156,6 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
     const picked = (f: FormState) => ({ ...f, imageId: f.imageAuto ? null : f.imageId });
     useUnsavedForm(picked(form), picked(start));
 
-    const crews = useCrews().data ?? [];
     const types = useGigTypes().data ?? [];
     // Admins can pick any fixer. Fixers pick from their own fixer characters.
     const fixerQuery = useFixers();
@@ -154,9 +166,6 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
     const library = useLibrary().data;
 
     const set = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }));
-    const setRow = <K extends 'objectives' | 'slots'>(key: K, i: number, patch: Partial<FormState[K][number]>) =>
-        set({ [key]: form[key].map((row, j) => (j === i ? { ...row, ...patch } : row)) });
-    const removeRow = (key: 'objectives' | 'slots', i: number) => set({ [key]: form[key].filter((_, j) => j !== i) });
 
     // A library picture follows the location: new region, new picture.
     const pictures = library ? candidates(library, form.location) : null;
@@ -169,7 +178,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        const result = gigInput.safeParse(fromForm(form));
+        const result = gigInput.safeParse({ ...fromForm(form), ...(gig?.operation && TEAMS_OWN) });
         if (!result.success) {
             setError(firstIssue(result.error));
             return;
@@ -179,7 +188,7 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
     };
 
     const saveDraft = () => {
-        const result = gigDraftInput.safeParse(toDraft(form));
+        const result = gigDraftInput.safeParse({ ...toDraft(form), ...(gig?.operation && TEAMS_OWN) });
         if (!result.success) {
             setError(firstIssue(result.error));
             return;
@@ -255,57 +264,10 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                     </div>
                 </Card>
 
-                <Card className="space-y-3">
+                {!gig?.operation && <Card className="space-y-3">
                     <CardTitle help="optional extras, one line each. a bonus is paid once when the crew pulls it off, or for each time with Each.">Secondary objectives</CardTitle>
-                    {form.objectives.map((o, i) => (
-                        // Text on its own line on phones, bonus beside it on wider screens
-                        <div key={i} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-                            <div className="w-full sm:w-auto sm:flex-1">
-                                <MarkdownEditor label={`Secondary objective ${i + 1}`} singleLine max={150} value={o.text} onChange={(text) => setRow('objectives', i, { text })} />
-                            </div>
-                            <div className="flex-1 sm:w-40 sm:flex-none">
-                                <Input
-                                    before={<EbMark className="text-primary" />}
-                                    type="number"
-                                    min={1}
-                                    max={MAX_AMOUNT}
-                                    value={o.bonus}
-                                    onChange={(e) => setRow('objectives', i, { bonus: e.target.value })}
-                                    placeholder="Bonus"
-                                    aria-label={`Bonus for secondary objective ${i + 1}`}
-                                />
-                            </div>
-                            <Button
-                                type="button"
-                                variant={o.each ? 'accent' : 'outline'}
-                                className="w-16"
-                                aria-pressed={o.each}
-                                title={o.each ? 'Paid for each time it is done' : 'Paid once, on completion'}
-                                onClick={() => setRow('objectives', i, { each: !o.each })}
-                            >
-                                {o.each ? 'Each' : 'Once'}
-                            </Button>
-                            <Button
-                                type="button"
-                                variant={o.hidden ? 'accent' : 'outline'}
-                                size="icon"
-                                aria-pressed={o.hidden}
-                                title={o.hidden ? 'Not disclosed to players until sign-ups lock' : 'Shown to players'}
-                                onClick={() => setRow('objectives', i, { hidden: !o.hidden })}
-                            >
-                                {o.hidden ? <EyeOff /> : <Eye />}
-                            </Button>
-                            <Button type="button" variant="ghost" size="icon" aria-label="Remove objective" onClick={() => removeRow('objectives', i)}>
-                                <X />
-                            </Button>
-                        </div>
-                    ))}
-                    {form.objectives.length < 8 && (
-                        <Button type="button" variant="outline" size="sm" onClick={() => set({ objectives: [...form.objectives, { text: '', bonus: '', each: false, hidden: false }] })}>
-                            <Plus /> Add objective
-                        </Button>
-                    )}
-                </Card>
+                    <ObjectiveRows rows={form.objectives} onChange={(objectives) => set({ objectives })} />
+                </Card>}
             </div>
 
             <div className="space-y-5">
@@ -398,35 +360,18 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                     </div>
                     <div>
                         <Label help="the primary objective's pay, up to that plus every secondary bonus. a + means per-each bonuses can add more. overall pay puts all of it in one pot, divided between the runners on the gig.">Pay</Label>
-                        <Pay gig={{ pay: Number(form.pay) || 0, splitPay: form.splitPay, objectives: form.objectives.map((o) => ({ bonus: Number(o.bonus) || null, each: o.each, secret: o.hidden })) }} />
+                        <Pay gig={{ pay: Number(form.pay) || 0, splitPay: form.splitPay, operation: gig?.operation, objectives: form.objectives.map((o) => ({ bonus: Number(o.bonus) || null, each: o.each, secret: o.hidden })) }} />
                     </div>
                 </Card>
 
-                <Card className="space-y-3">
+                {!gig?.operation && <Card className="space-y-3">
                     <CardTitle help="one runner per slot. crew slots are kept for that crew's runners until an admin opens them up. full gigs still take sign-ups as reserves. set a row to 0 for unlimited.">
                         {/* The cap only shows once it's reached */}
                         Slots {noLimit ? '∞' : totalSlots}
                         {!noLimit && totalSlots >= MAX_SLOTS && <span className={cn(totalSlots > MAX_SLOTS && 'text-destructive')}> / {MAX_SLOTS} max</span>}
                     </CardTitle>
-                    {form.slots.map((s, i) => (
-                        <div key={i} className="flex items-center gap-2">
-                            <Select
-                                aria-label="Who the slots are for"
-                                className="min-w-0"
-                                value={s.crewId}
-                                onChange={(crewId) => setRow('slots', i, { crewId })}
-                                options={[{ value: '', label: 'Freelance' }, ...crews.map((c) => ({ value: String(c.id), label: c.name, hint: 'Crew' }))]}
-                            />
-                            <Input aria-label="How many" className="w-28 shrink-0 sm:w-32" type="number" min={0} max={MAX_SLOTS} value={s.count} onChange={(e) => setRow('slots', i, { count: e.target.value })} />
-                            <Button type="button" variant="ghost" size="icon" aria-label="Remove slots" onClick={() => removeRow('slots', i)}>
-                                <X />
-                            </Button>
-                        </div>
-                    ))}
-                    <Button type="button" variant="outline" size="sm" onClick={() => set({ slots: [...form.slots, { crewId: '', count: '1' }] })}>
-                        <Plus /> Add slots
-                    </Button>
-                </Card>
+                    <SlotRows rows={form.slots} onChange={(slots) => set({ slots })} />
+                </Card>}
 
                 {error && <FieldError>{error}</FieldError>}
                 <Button type="submit" className="w-full" disabled={saving || noFixer}>
@@ -439,5 +384,90 @@ export function GigForm({ gig, saving, onSave, onDraft }: { gig?: GigView; savin
                 )}
             </div>
         </form>
+    );
+}
+
+/** Extra objectives, a row each: what it is, its bonus, once or each, and whether players can see it. A gig's or a team's. */
+export function ObjectiveRows({ rows, onChange }: { rows: ObjectiveRow[]; onChange: (rows: ObjectiveRow[]) => void }) {
+    const setRow = (i: number, patch: Partial<ObjectiveRow>) => onChange(rows.map((row, j) => (j === i ? { ...row, ...patch } : row)));
+    return (
+        <>
+            {rows.map((o, i) => (
+                // Text on its own line on phones, bonus beside it on wider screens
+                <div key={i} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                    <div className="w-full sm:w-auto sm:flex-1">
+                        <MarkdownEditor label={`Secondary objective ${i + 1}`} singleLine max={150} value={o.text} onChange={(text) => setRow(i, { text })} />
+                    </div>
+                    <div className="flex-1 sm:w-40 sm:flex-none">
+                        <Input
+                            before={<EbMark className="text-primary" />}
+                            type="number"
+                            min={1}
+                            max={MAX_AMOUNT}
+                            value={o.bonus}
+                            onChange={(e) => setRow(i, { bonus: e.target.value })}
+                            placeholder="Bonus"
+                            aria-label={`Bonus for secondary objective ${i + 1}`}
+                        />
+                    </div>
+                    <Button
+                        type="button"
+                        variant={o.each ? 'accent' : 'outline'}
+                        className="w-16"
+                        aria-pressed={o.each}
+                        title={o.each ? 'Paid for each time it is done' : 'Paid once, on completion'}
+                        onClick={() => setRow(i, { each: !o.each })}
+                    >
+                        {o.each ? 'Each' : 'Once'}
+                    </Button>
+                    <Button
+                        type="button"
+                        variant={o.hidden ? 'accent' : 'outline'}
+                        size="icon"
+                        aria-pressed={o.hidden}
+                        title={o.hidden ? 'Not disclosed to players until sign-ups lock' : 'Shown to players'}
+                        onClick={() => setRow(i, { hidden: !o.hidden })}
+                    >
+                        {o.hidden ? <EyeOff /> : <Eye />}
+                    </Button>
+                    <Button type="button" variant="ghost" size="icon" aria-label="Remove objective" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+                        <X />
+                    </Button>
+                </div>
+            ))}
+            {rows.length < 8 && (
+                <Button type="button" variant="outline" size="sm" onClick={() => onChange([...rows, { text: '', bonus: '', each: false, hidden: false }])}>
+                    <Plus /> Add objective
+                </Button>
+            )}
+        </>
+    );
+}
+
+/** How many slots, and who each lot is for. A gig's or a team's. */
+export function SlotRows({ rows, onChange }: { rows: SlotRow[]; onChange: (rows: SlotRow[]) => void }) {
+    const crews = useCrews().data ?? [];
+    const setRow = (i: number, patch: Partial<SlotRow>) => onChange(rows.map((row, j) => (j === i ? { ...row, ...patch } : row)));
+    return (
+        <>
+            {rows.map((s, i) => (
+                <div key={i} className="flex items-center gap-2">
+                    <Select
+                        aria-label="Who the slots are for"
+                        className="min-w-0"
+                        value={s.crewId}
+                        onChange={(crewId) => setRow(i, { crewId })}
+                        options={[{ value: '', label: 'Freelance' }, ...crews.map((c) => ({ value: String(c.id), label: c.name, hint: 'Crew' }))]}
+                    />
+                    <Input aria-label="How many" className="w-28 shrink-0 sm:w-32" type="number" min={0} max={MAX_SLOTS} value={s.count} onChange={(e) => setRow(i, { count: e.target.value })} />
+                    <Button type="button" variant="ghost" size="icon" aria-label="Remove slots" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+                        <X />
+                    </Button>
+                </div>
+            ))}
+            <Button type="button" variant="outline" size="sm" onClick={() => onChange([...rows, { crewId: '', count: '1' }])}>
+                <Plus /> Add slots
+            </Button>
+        </>
     );
 }

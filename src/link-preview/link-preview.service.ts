@@ -85,12 +85,12 @@ export class LinkPreviewService {
     }
 
     private async gig(ref: string): Promise<Found | null> {
-        const gig = await this.prisma.gig.findUnique({
-            where: { id: await this.gigs.resolve(ref) },
-            select: { name: true, fixerName: true, location: true, type: true, brief: true, status: true, imageId: true, cardKey: true },
-        });
+        const select = { name: true, fixerName: true, location: true, type: true, brief: true, status: true, imageId: true, cardKey: true, operation: true } as const;
+        const found = await this.prisma.gig.findUnique({ where: { id: await this.gigs.resolve(ref) }, select: { ...select, parent: { select } } });
+        // A team's link opens its Operation
+        const gig = found?.parent ?? found;
         if (!gig || isUnposted(gig.status)) return null;
-        const facts = [STATUS_LABEL[gig.status], gig.type, gig.fixerName, gig.location].filter(Boolean).join(' · ');
+        const facts = [STATUS_LABEL[gig.status], gig.operation && 'Operation', gig.type, gig.fixerName, gig.location].filter(Boolean).join(' · ');
         return {
             title: gig.name,
             description: [facts, plainText(gig.brief, BRIEF_LENGTH)].filter(Boolean).join('\n\n'),

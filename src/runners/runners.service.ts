@@ -107,7 +107,7 @@ export class RunnersService {
 
     /** Runners that count as fixers, with their ratings. Retired and dead ones are left out. */
     async fixers(): Promise<FixerSummary[]> {
-        const rows = await this.prisma.runner.findMany({ where: { status: 'active' }, orderBy: { handle: 'asc' }, include: { _count: { select: { fixedGigs: true } } } });
+        const rows = await this.prisma.runner.findMany({ where: { status: 'active' }, orderBy: { handle: 'asc' }, include: { _count: { select: { fixedGigs: { where: { operationId: null } } } } } });
         const fixers = rows.filter((r) => this.isFixer(r));
         const ids = fixers.map((r) => r.id);
         const [ratings, latest] = await Promise.all([
@@ -163,7 +163,7 @@ export class RunnersService {
         // Everything at once: the database is on another host, so each wait costs a round trip
         const [ran, fixed, memberOf, ratings, artIds, reviews, panels, ip, garage, will] = await Promise.all([
             this.prisma.gig.findMany({ where: { slots: { some: { runnerId: id } } }, orderBy: newest }),
-            this.prisma.gig.findMany({ where: { fixerRunnerId: id }, orderBy: newest }),
+            this.prisma.gig.findMany({ where: { fixerRunnerId: id, operationId: null }, orderBy: newest }),
             this.prisma.crewMember.findMany({ where: { runnerId: id }, include: { crew: { select: { id: true, slug: true, name: true, imageId: true } } }, orderBy: { crew: { name: 'asc' } } }),
             this.ratings([id]),
             this.photoIds(id),
@@ -550,7 +550,7 @@ export class RunnersService {
     /** Live gigs that show this runner, as a runner or the fixer. */
     private async liveGigs(id: string): Promise<string[]> {
         const rows = await this.prisma.gig.findMany({
-            where: { status: { in: [...LIVE] }, OR: [{ fixerRunnerId: id }, { slots: { some: { runnerId: id } } }] },
+            where: { status: { in: [...LIVE] }, OR: [{ fixerRunnerId: id, operationId: null }, { slots: { some: { runnerId: id } } }] },
             select: { id: true },
         });
         return rows.map((g) => g.id);

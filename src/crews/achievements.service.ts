@@ -121,10 +121,11 @@ export class AchievementsService {
             const slots = ids.length
                 ? await this.prisma.gigSlot.findMany({
                       where: { runnerId: { in: ids }, state: 'confirmed', gig: { status: 'completed', danger: { in: ['typical', 'dangerous'] } } },
-                      select: { runnerId: true, gig: { select: { id: true, danger: true, noCombat: true, rewardEb: true, rewards: { select: { runnerId: true, eb: true, share: true } } } } },
+                      select: { runnerId: true, gig: { select: { id: true, danger: true, noCombat: true, rewardEb: true, rewards: { select: { runnerId: true, eb: true, share: true } }, parent: { select: { rewards: { select: { runnerId: true, eb: true, share: true } } } } } } },
                   })
                 : [];
-            const paid = (s: (typeof slots)[number]) => !!s.gig.rewardEb || s.gig.rewards.some((r) => r.runnerId === s.runnerId && (!!r.eb || !!r.share));
+            // A team's pay can be all from its Operation
+            const paid = (s: (typeof slots)[number]) => !!s.gig.rewardEb || [...s.gig.rewards, ...(s.gig.parent?.rewards ?? [])].some((r) => r.runnerId === s.runnerId && (!!r.eb || !!r.share));
             const credit = (key: string, test: (s: (typeof slots)[number]) => boolean) => {
                 const who = [...new Set(slots.filter(test).map((s) => s.runnerId!))];
                 if (who.length) found.set(key, who);

@@ -81,6 +81,7 @@ Use `cut` for a filled shape and `cut-frame` for a framed one, with `--cut`, `--
 
 - Square pictures use `squareCut` or `SquareCrop` (`components/picture.tsx`), which cut a share of the width so they match the art's own frame.
 - A frame is grey at rest, yellow when hovered or when it's the thing you're working in, cyan when focused or waiting on you, red when something's wrong.
+- Hazard stripes (`hazard`, through `OperationStrip`) mark an Operation and nothing else. Its card on the board has a 4px frame as well.
 - Avoid a framed panel inside a framed panel inside a card. Use space or a `border-t border-border` instead.
 
 ## Layout

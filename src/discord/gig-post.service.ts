@@ -143,7 +143,7 @@ export class GigPostService {
         // Pictures are uploaded with the post (gig card first, so it's the forum preview). Their
         // names change with the picture, so an edit only uploads the ones that changed.
         const keys = {
-            gig: gig.imageId ? await this.library.gigCardKey({ id: gig.id, imageId: gig.imageId, name: gig.name, completed: gig.status === 'completed', cardKey: post.cardKey }) : null,
+            gig: gig.imageId ? await this.library.gigCardKey({ id: gig.id, imageId: gig.imageId, name: gig.name, completed: gig.status === 'completed', operation: !!gig.operation, cardKey: post.cardKey }) : null,
             fixer: gig.fixerImageId ? framedFile(gig.fixerImageId) : null,
         };
         const names = { gig: keys.gig && attachmentName(keys.gig), fixer: keys.fixer && attachmentName(keys.fixer) };
@@ -246,7 +246,7 @@ export class GigPostService {
         // Mentions only notify from a message's text, not its embeds, so the pings stay as text
         await thread.send({
             content: failed.map((id) => `<@${id}>`).join(' '),
-            embeds: [lineEmbed(voice.confirmFallback())],
+            embeds: [lineEmbed(forTeam(gig, voice.confirmFallback()))],
             components: [confirmButtons(gig.id)],
             allowedMentions: { users: failed },
         });
@@ -263,13 +263,13 @@ export class GigPostService {
         const thread = await this.client.channels.fetch(threadId);
         if (!thread?.isThread()) return;
         if (kind === 'day') {
-            await thread.send(lineMessage(voice.sessionToday(gig.sessionAt)));
+            await thread.send(lineMessage(forTeam(gig, voice.sessionToday(gig.sessionAt))));
             return;
         }
         // Mentions only notify from a message's text, not its embeds, so the pings stay as text
         await thread.send({
             ...(userIds.length && { content: userIds.map((id) => `<@${id}>`).join(' ') }),
-            embeds: [lineEmbed(voice.sessionSoon(gig.sessionAt))],
+            embeds: [lineEmbed(forTeam(gig, voice.sessionSoon(gig.sessionAt)))],
             allowedMentions: { users: userIds },
         });
     }
@@ -338,6 +338,9 @@ export class GigPostService {
         return forum.availableTags.filter((t) => wanted.includes(t.name.toLowerCase())).map((t) => t.id);
     }
 }
+
+/** A line in the thread about one team of an Operation says which. */
+export const forTeam = (gig: GigView, said: Said): Said => (gig.team ? { ...said, text: `**${gig.team.name}**: ${said.text}` } : said);
 
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 

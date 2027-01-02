@@ -47,6 +47,7 @@ const linked = (gig: GigView, boardUrl: string): GigView => ({
     primaryObjective: gig.primaryObjective.map((p) => discordText(p, boardUrl, 800)),
     objectives: gig.objectives.map((o) => ({ ...o, text: discordText(o.text, boardUrl, 800) })),
     summary: gig.summary && discordText(gig.summary, boardUrl, 4000),
+    operation: gig.operation && { ...gig.operation, teams: gig.operation.teams.map((t) => linked({ ...t, brief: cut(t.brief, 300) }, boardUrl)) },
 });
 
 const cut = (text: string, max = 1024) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
@@ -88,15 +89,15 @@ export function gigMessage(plain: GigView, emoji: EmojiLookup, boardUrl: string,
     const typeIcon = gig.type ? emoji(`type_${gig.type.toLowerCase().replace(/\W+/g, '_')}`) : '';
 
     // Once a time is set, say who has confirmed. Before that everyone is just interested.
-    const runnerLine = (s: GigView['slots'][number]) => {
+    const runnerLine = (s: GigView['slots'][number], at = gig.sessionAt) => {
         if (!s.runner) return `${icon('slot_open', '□')} open${s.unlimited ? ', no limit' : ''}`;
-        const state = gig.sessionAt && s.state !== 'confirmed' ? ` · *${s.state}*` : '';
+        const state = at && s.state !== 'confirmed' ? ` · *${s.state}*` : '';
         return `${icon('slot_filled', '▣')} **${s.runner.handle}**${state}`;
     };
     // One field per crew (and one for anyone), side by side, with how many of its slots are taken
     const slotFields: APIEmbedField[] = groupSlots(gig.slots).map((group) => ({
         name: `${group.crew ? group.crew.name : 'Freelance'} · ${slotCount(group.slots)}`,
-        value: group.slots.map(runnerLine).join('\n'),
+        value: group.slots.map((s) => runnerLine(s)).join('\n'),
         inline: true,
     }));
     const active = gig.status === 'open' || gig.status === 'closed';
@@ -107,6 +108,7 @@ export function gigMessage(plain: GigView, emoji: EmojiLookup, boardUrl: string,
         { name: 'Pay', value: payText(gig, emoji), inline: true },
         ...(gig.type ? [{ name: 'Type', value: `${typeIcon} ${gig.type}`.trim(), inline: true }] : []),
         ...(gig.danger ? [{ name: 'Danger', value: DANGER[gig.danger].name, inline: true }] : []),
+        ...operationFields(gig, emoji),
         ...(gig.primaryObjective.length ? [{ name: 'Primary objective', value: primaryText(gig, emoji, icon('objective', '-')) }] : []),
         ...(gig.objectives.length
             ? [
@@ -119,7 +121,7 @@ export function gigMessage(plain: GigView, emoji: EmojiLookup, boardUrl: string,
             : []),
         ...debriefFields(gig, emoji),
     ];
-    const signupFields: APIEmbedField[] = [
+    const signupFields: APIEmbedField[] = gig.operation ? teamFields(gig.operation.teams, runnerLine, emoji) : [
         { name: 'Session', value: gig.sessionAt ? voice.when(gig.sessionAt, gig.sessionEndAt) : 'Not scheduled yet. Sign up to show interest.' },
         ...slotFields,
         ...(gig.reserves.length ? [{ name: 'Reserves', value: gig.reserves.map((r, i) => `${i + 1}. ${r.handle}`).join('\n') }] : []),
@@ -133,11 +135,11 @@ export function gigMessage(plain: GigView, emoji: EmojiLookup, boardUrl: string,
         url: `${boardUrl}/gigs/${gig.ref}`,
         description: gig.brief,
         // Footers can't hold links, so the link to the board goes on the author line, which can
-        author: { name: 'Gig board', url: `${boardUrl}/gigs`, icon_url: `${boardUrl}/logo.png` },
+        author: { name: gig.operation ? 'Gig board // Operation' : 'Gig board', url: `${boardUrl}/gigs`, icon_url: `${boardUrl}/logo.png` },
         thumbnail: images.fixer ? { url: images.fixer } : undefined,
         image: images.gig ? { url: images.gig } : undefined,
     };
-    const signups: APIEmbed = { ...colour, title: 'Sign-ups', footer: { text: voice.footer(gig.status) }, timestamp: new Date(gig.createdAt).toISOString() };
+    const signups: APIEmbed = { ...colour, title: gig.operation ? 'Teams' : 'Sign-ups', footer: { text: voice.footer(gig.status) }, timestamp: new Date(gig.createdAt).toISOString() };
     const [embeds, ...more] = toMessages([...layoutEmbeds(head, fields, colour), ...layoutEmbeds(signups, signupFields, colour)]);
 
     // Full gigs still take sign-ups: they go on the reserves.
@@ -152,7 +154,7 @@ export function gigMessage(plain: GigView, emoji: EmojiLookup, boardUrl: string,
         new ButtonBuilder().setLabel('Open on board').setStyle(ButtonStyle.Link).setURL(`${boardUrl}/gigs/${gig.ref}`),
     );
 
-    return { first: { embeds, components: [buttons] }, more: more.map((embeds) => ({ embeds })) };
+    return { first: { embeds, components: gig.operation ? operationButtons(gig, gig.operation.teams, boardUrl) : [buttons] }, more: more.map((embeds) => ({ embeds })) };
 }
 
 /**
@@ -169,6 +171,54 @@ export function debriefMessages(plain: GigView, emoji: EmojiLookup, boardUrl: st
     const head: APIEmbed = { color: COLOURS.completed, title: `Debrief // ${gig.name}`, description: gig.summary ?? undefined };
     const [first, ...more] = packEmbeds(head, fields, { color: COLOURS.completed });
     return [first, ...more].map((embeds) => ({ embeds }));
+}
+
+/** What an Operation asks of whoever signs up, and its bonus. */
+function operationFields(gig: GigView, emoji: EmojiLookup): APIEmbedField[] {
+    const o = gig.operation;
+    if (!o) return [];
+    const entry = [o.inviteOnly && 'Invite only', o.needRoles.length > 0 && o.needRoles.join(' or '), o.minIp && `${o.minIp.toLocaleString('en-GB')} IP earned`].filter(Boolean).join(' · ');
+    return [
+        ...(entry ? [{ name: 'Requires', value: entry, inline: true }] : []),
+        ...(o.conditions.length ? [{ name: 'Conditions', value: o.conditions.join(' · ') }] : []),
+        ...(o.allBonus ? [{ name: 'Every team succeeds', value: `+${money(o.allBonus, emoji)}${gig.splitPay ? ' split' : ' each'}`, inline: true }] : []),
+    ];
+}
+
+/** An Operation's teams, a field each: when they play, what's theirs and who's on them. */
+function teamFields(teams: GigView[], runnerLine: (s: GigView['slots'][number], at: number | null) => string, emoji: EmojiLookup): APIEmbedField[] {
+    return teams.map((t) => {
+        const state = t.status === 'completed' ? (t.team?.failed ? 'didn\'t pull it off' : 'done') : t.status === 'cancelled' ? 'called off' : t.sessionAt ? voice.when(t.sessionAt, t.sessionEndAt) : 'not scheduled yet';
+        const own = [
+            t.pay > 0 && `Hazard pay: +${money(t.pay, emoji)}${t.splitPay ? ' split' : ''}`,
+            ...t.objectives.map((o) => `${emoji('bonus') || '-'} ${o.secret ? '`[ NOT DISCLOSED ]`' : `${o.text}${bonusText(o, emoji)}`}`),
+        ];
+        const crew = t.slots.map((s) => `${runnerLine(s, t.sessionAt)}${s.crew && !s.runner ? ` (${s.crew.name})` : ''}`);
+        const reserves = t.reserves.length ? [`Reserves: ${t.reserves.map((r) => r.handle).join(', ')}`] : [];
+        const lines = [state, t.brief, ...own, ...(t.status === 'cancelled' ? [] : [...crew, ...reserves])].filter(Boolean);
+        return { name: `${t.team?.name ?? t.name} · ${slotCount(t.slots)}`, value: cut(lines.join('\n')) };
+    });
+}
+
+/** A button to join each team, then the usual ones, which find the team a player is on by themselves. */
+function operationButtons(gig: GigView, teams: GigView[], boardUrl: string): ActionRowBuilder<ButtonBuilder>[] {
+    const live = gig.status === 'open' || gig.status === 'closed';
+    const going = teams.filter((t) => t.status === 'open' || t.status === 'closed');
+    const join = going.map((t) =>
+        new ButtonBuilder()
+            .setCustomId(`gig/join/${t.id}`)
+            .setLabel(`Join ${t.team?.name ?? t.name}`)
+            .setStyle(ButtonStyle.Primary)
+            .setDisabled(t.status !== 'open' || !!gig.operation?.inviteOnly),
+    );
+    const rest = [
+        ...(going.some((t) => t.sessionAt) ? [confirmButton(gig.id)] : []),
+        dropButton(gig.id).setDisabled(!live || !going.length),
+        new ButtonBuilder().setLabel('Open on board').setStyle(ButtonStyle.Link).setURL(`${boardUrl}/gigs/${gig.ref}`),
+    ];
+    const rows = [];
+    for (let i = 0; i < join.length; i += 5) rows.push(join.slice(i, i + 5));
+    return [...rows, rest].map((row) => new ActionRowBuilder<ButtonBuilder>().addComponents(row));
 }
 
 const confirmButton = (id: string) => new ButtonBuilder().setCustomId(`gig/confirm/${id}`).setLabel('Confirm').setStyle(ButtonStyle.Success);
@@ -206,7 +256,7 @@ export function payoutMessage(gig: GigView, payout: Payout, emoji: EmojiLookup, 
         .setDescription(gig.summary ? discordText(gig.summary, boardUrl, 2000) : null)
         .addFields(
             { name: 'Runner', value: payout.handle, inline: true },
-            { name: 'Pay', value: payout.eb ? `${money(payout.eb, emoji)}${payout.banked ? `\ninto ${cut(payout.banked, 200)}` : ''}` : '-', inline: true },
+            { name: 'Pay', value: payout.eb ? `${money(payout.eb, emoji)}${payout.banked ? `\ninto ${cut(payout.banked, 200)}` : ''}${payout.held ? "\npaid when every team's done" : ''}` : '-', inline: true },
             { name: 'IP', value: String(payout.ip || '-'), inline: true },
             ...(payout.dt ? [{ name: 'DT', value: `+${payout.dt}`, inline: true }] : []),
             ...(payout.hq.length ? [{ name: 'HQ IP', value: cut(payout.hq.join('\n')), inline: true }] : []),
@@ -215,7 +265,8 @@ export function payoutMessage(gig: GigView, payout: Payout, emoji: EmojiLookup, 
         );
 
     const rows: ActionRowBuilder<StringSelectMenuBuilder | ButtonBuilder>[] = [];
-    if (gig.fixerRunnerId) {
+    // Money that came later: they've been asked already, as their team finished
+    if (gig.fixerRunnerId && !payout.later) {
         const menu = new StringSelectMenuBuilder()
             .setCustomId(`rate/${gig.id}`)
             .setPlaceholder(voice.rateFixer(gig.fixerName))

@@ -2,7 +2,7 @@ import { shownText } from '@shared/mentions';
 import { splitPot } from '@shared/pay';
 import { slotCount } from '@shared/slots';
 import { type Danger, goingDark } from '@shared/gig-danger';
-import { completeInput, type CompleteInput, fixerCutOf, type GigCrew, type GigView, isLive, MAX_AMOUNT } from '@shared/schemas';
+import { completeInput, type CompleteInput, finishInput, type FinishInput, fixerCutOf, type GigCrew, type GigView, isLive, MAX_AMOUNT } from '@shared/schemas';
 import { CalendarClock, Minus, Plus } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -34,7 +34,7 @@ export function GigComplete() {
     if (isError) return <Say>no such gig.</Say>;
     if (!gig) return <Loading>pulling records...</Loading>;
     if (!isLive(gig.status)) return <Say>that gig isn't live.</Say>;
-    return <DebriefForm gig={gig} />;
+    return gig.operation ? <PayoutForm gig={gig} /> : <DebriefForm gig={gig} />;
 }
 
 /**
@@ -74,8 +74,12 @@ function DebriefForm({ gig }: { gig: GigView }) {
     // How hard it turned out to be, as posted to start with, and whether there was any combat
     const [danger, setDanger, danger0] = useDraft<Danger | ''>('danger', gig.danger ?? '');
     const [noCombat, setNoCombat, noCombat0] = useDraft('no-combat', false);
+    // A team of an Operation: whether it pulled off its part, and its money going out ahead of the others'
+    const [failed, setFailed, failed0] = useDraft('failed', false);
+    const [payNow, setPayNow, payNow0] = useDraft('pay-now', false);
+    const team = gig.team;
     const [error, setError] = useState('');
-    useUnsavedForm({ summary, done, crew, extra, hq, cut, danger, noCombat }, { summary: summary0, done: done0, crew: crew0, extra: extra0, hq: hq0, cut: cut0, danger: danger0, noCombat: noCombat0 });
+    useUnsavedForm({ summary, done, crew, extra, hq, cut, danger, noCombat, failed, payNow }, { summary: summary0, done: done0, crew: crew0, extra: extra0, hq: hq0, cut: cut0, danger: danger0, noCombat: noCombat0, failed: failed0, payNow: payNow0 });
 
     const fromObjectives = objectivesPay(gig, done);
     const bonus = num(crew.bonus);
@@ -83,7 +87,7 @@ function DebriefForm({ gig }: { gig: GigView }) {
     // Everything the crew is paid, which the fixer's cut is a percent of
     const crewPay = gig.splitPay ? pay : pay * runners.length;
 
-    const complete = useAction((input: CompleteInput) => api(`/api/gigs/${gig.id}/complete`, 'POST', input), 'job done. payouts sent.', () => navigate(`/gigs/${gig.ref}`));
+    const complete = useAction((input: CompleteInput) => api(`/api/gigs/${gig.id}/complete`, 'POST', input), team ? (payNow ? 'team done. payouts sent.' : 'team done. their money waits for the others.') : 'job done. payouts sent.', () => navigate(`/gigs/${team?.operation.ref ?? gig.ref}`));
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -91,7 +95,7 @@ function DebriefForm({ gig }: { gig: GigView }) {
             setError('The bonus needs to be a whole number of eddies.');
             return;
         }
-        const percent = gig.fixerCutDefault === null ? null : num(cut);
+        const percent = gig.fixerCutDefault === null || team ? null : num(cut);
         if (percent !== null && (!Number.isInteger(percent) || percent < 0 || percent > 100)) {
             setError("The fixer's cut needs to be a whole percent, 0 to 100.");
             return;
@@ -106,6 +110,7 @@ function DebriefForm({ gig }: { gig: GigView }) {
             fixerCut: percent || null,
             danger: danger || null,
             noCombat,
+            ...(team && { failed, payNow }),
         });
         if (!result.success) {
             setError(firstIssue(result.error));
@@ -119,8 +124,8 @@ function DebriefForm({ gig }: { gig: GigView }) {
     return (
         <form onSubmit={submit} className="space-y-5">
             <div className="space-y-1">
-                <PageHeader to={`/gigs/${gig.id}`} picture={null} label="COMPLETE GIG" name={gig.name} />
-                <Say>completing locks the post. everyone on the gig gets a DM with their payout and a way to rate the fixer.</Say>
+                <PageHeader to={`/gigs/${team?.operation.id ?? gig.id}`} picture={null} label={team ? 'DEBRIEF TEAM' : 'COMPLETE GIG'} name={gig.name} />
+                <Say>{team ? 'IP and downtime go out now. their money waits until every team is done, unless you send it now.' : 'completing locks the post. everyone on the gig gets a DM with their payout and a way to rate the fixer.'}</Say>
             </div>
 
             <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
@@ -138,6 +143,18 @@ function DebriefForm({ gig }: { gig: GigView }) {
                             <span className="min-w-0 flex-1">No combat: the crew got through it without a single Round of it</span>
                         </label>
                         {noCombat && !goingDark(danger || null) && <Say>going dark only counts on a Typical or Dangerous job.</Say>}
+                        {team && (
+                            <>
+                                <label className="flex cursor-pointer items-start gap-3">
+                                    <Tick checked={failed} onChange={setFailed} />
+                                    <span className="min-w-0 flex-1">They didn't pull off their part</span>
+                                </label>
+                                <label className="flex cursor-pointer items-start gap-3">
+                                    <Tick checked={payNow} onChange={setPayNow} />
+                                    <span className="min-w-0 flex-1">Pay them now, without waiting for the other teams</span>
+                                </label>
+                            </>
+                        )}
                     </Card>
                     <Card className="space-y-4">
                         <CardTitle help={gig.splitPay ? 'the pot is divided between everyone on the gig. IP and anything else goes to each of them.' : 'everyone on the gig gets these. pay comes from the objectives ticked off, plus any bonus.'}>Crew rewards</CardTitle>
@@ -196,12 +213,157 @@ function DebriefForm({ gig }: { gig: GigView }) {
 
                     <CrewHq gigId={gig.id} value={hq} onChange={setHq} />
 
-                    {gig.fixerCutDefault !== null && <FixerCut name={gig.fixerName} value={cut} onChange={setCut} crewPay={crewPay} />}
+                    {gig.fixerCutDefault !== null && !team && <FixerCut name={gig.fixerName} value={cut} onChange={setCut} crewPay={crewPay} />}
 
                     <div className="flex flex-wrap items-center justify-end gap-3">
                         <FieldError>{error}</FieldError>
                         <Button type="submit" disabled={complete.isPending}>
-                            Complete the gig
+                            {team ? `Finish ${team.name}` : 'Complete the gig'}
+                        </Button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    );
+}
+
+/** A team's own pay, from its debrief: each runner's and everyone's. */
+const teamPay = (t: GigView) => {
+    const on = t.slots.filter((s) => s.runner).length;
+    const eb = t.crewRewards?.eb ?? 0;
+    return t.splitPay ? eb : eb * on;
+};
+
+/** The end of an Operation: who shares in the main objective, and what it pays. Anything teams are still waiting for goes out with it. */
+function PayoutForm({ gig }: { gig: GigView }) {
+    const navigate = useNavigate();
+    const o = gig.operation!;
+    const played = o.teams.filter((t) => t.status === 'completed');
+    const waiting = o.teams.filter((t) => isLive(t.status));
+    const allSucceeded = played.length > 0 && o.teams.every((t) => t.status === 'completed' && !t.team!.failed);
+    const [summary, setSummary, summary0] = useDraft('summary', '');
+    const [form, setForm, form0] = useDraft('payout', {
+        primary: true,
+        all: allSucceeded,
+        bonus: '',
+        ip: '',
+        text: '',
+        teamIds: played.filter((t) => !t.team!.failed).map((t) => t.id),
+        cut: gig.fixerCutDefault === null ? '' : String(gig.fixerCutDefault),
+    });
+    const [error, setError] = useState('');
+    useUnsavedForm({ summary, form }, { summary: summary0, form: form0 });
+    const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+    const finish = useAction((input: FinishInput) => api(`/api/operations/${gig.id}/finish`, 'POST', input), 'operation done. payouts sent.', () => navigate(`/gigs/${gig.ref}`), { put: 'gigs' });
+
+    const on = (t: GigView) => t.slots.flatMap((s) => (s.runner?.id ? [s.runner] : []));
+    const sharing = played.filter((t) => form.teamIds.includes(t.id)).flatMap(on);
+    const bonus = num(form.bonus);
+    const pay = (form.primary ? gig.pay : 0) + (form.all ? (o.allBonus ?? 0) : 0) + (bonus && bonus > 0 ? bonus : 0);
+    const crewPay = (sharing.length ? (gig.splitPay ? pay : pay * sharing.length) : 0) + played.reduce((sum, t) => sum + teamPay(t), 0);
+    const dead = played.flatMap(on).filter((r) => r.status === 'dead');
+
+    if (waiting.length || !played.length) {
+        return (
+            <div className="space-y-3">
+                <PageHeader to={`/gigs/${gig.id}`} picture={null} label="PAY OUT" name={gig.name} />
+                <Say>{waiting.length ? `still waiting on ${waiting.map((t) => t.team!.name).join(' and ')}.` : 'no team has played this one.'}</Say>
+            </div>
+        );
+    }
+
+    const submit = (e: FormEvent) => {
+        e.preventDefault();
+        if (bonus !== null && (!Number.isInteger(bonus) || bonus < 0)) return setError('The bonus needs to be a whole number of eddies.');
+        const percent = gig.fixerCutDefault === null ? null : num(form.cut);
+        if (percent !== null && (!Number.isInteger(percent) || percent < 0 || percent > 100)) return setError("The fixer's cut needs to be a whole percent, 0 to 100.");
+        const result = finishInput.safeParse({ summary: summary.trim() || null, eb: pay || null, ip: num(form.ip), text: form.text, teamIds: form.teamIds, fixerCut: percent || null });
+        if (!result.success) return setError(firstIssue(result.error));
+        finish.mutate(result.data);
+    };
+
+    return (
+        <form onSubmit={submit} className="space-y-5">
+            <div className="space-y-1">
+                <PageHeader to={`/gigs/${gig.id}`} picture={null} label="PAY OUT" name={gig.name} />
+                <Say>this closes the operation. everyone gets a DM with what they're paid.</Say>
+            </div>
+            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+                <div className="space-y-5">
+                    <Card className="space-y-4">
+                        <CardTitle help="ticked teams share in what the operation pays. a team's own hazard pay and bonuses are theirs either way.">Teams</CardTitle>
+                        {o.teams.map((t) => {
+                            const done = t.status === 'completed';
+                            return (
+                                <label key={t.id} className={cn('flex items-start gap-3', done ? 'cursor-pointer' : 'text-muted-foreground')}>
+                                    <input type="checkbox" className="mt-1" disabled={!done} checked={done && form.teamIds.includes(t.id)} onChange={(e) => set({ teamIds: e.target.checked ? [...form.teamIds, t.id] : form.teamIds.filter((x) => x !== t.id) })} />
+                                    <span className="min-w-0 flex-1">
+                                        {t.team!.name}
+                                        <span className="block text-xs text-muted-foreground">{!done ? 'Called off' : `${on(t).length} runner${on(t).length === 1 ? '' : 's'}${t.team!.failed ? ", didn't pull it off" : ''}`}</span>
+                                    </span>
+                                    {done && teamPay(t) > 0 && (
+                                        <span className="shrink-0 text-right">
+                                            <Money amount={teamPay(t)} />
+                                            <span className="block text-xs text-muted-foreground">{t.team!.payHeld ? 'goes out now' : 'paid already'}</span>
+                                        </span>
+                                    )}
+                                </label>
+                            );
+                        })}
+                        {dead.length > 0 && <Say>{`${dead.map((r) => r.handle).join(' and ')} flatlined. their money goes to their account. use Hand out belongings on their profile to pass it on.`}</Say>}
+                    </Card>
+                    <Card className="space-y-4">
+                        <CardTitle>Objectives</CardTitle>
+                        <label className="flex cursor-pointer items-start gap-3">
+                            <Tick checked={form.primary} onChange={(primary) => set({ primary })} />
+                            <ul className="min-w-0 flex-1 space-y-1">
+                                {gig.primaryObjective.map((part, i) => (
+                                    <li key={i}>
+                                        <Markdown inline text={part} />
+                                    </li>
+                                ))}
+                            </ul>
+                            <Money amount={gig.pay} className={form.primary ? 'shrink-0' : 'shrink-0 text-muted-foreground'} />
+                        </label>
+                        {o.allBonus && (
+                            <label className="flex cursor-pointer items-start gap-3">
+                                <Tick checked={form.all} onChange={(all) => set({ all })} />
+                                <span className="min-w-0 flex-1">Every team succeeded</span>
+                                <Money amount={o.allBonus} className={form.all ? 'shrink-0' : 'shrink-0 text-muted-foreground'} />
+                            </label>
+                        )}
+                    </Card>
+                </div>
+                <div className="space-y-5">
+                    <Card className="space-y-4">
+                        <CardTitle help={gig.splitPay ? 'one pot, divided between everyone on the ticked teams. IP and anything else goes to each of them.' : 'everyone on the ticked teams gets these, on top of what their team earned.'}>Operation rewards</CardTitle>
+                        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
+                            <Amount id="bonus" label="Bonus" icon value={form.bonus} onChange={(v) => set({ bonus: v })} />
+                            <div className="text-right">
+                                <Label>{gig.splitPay ? 'Pot' : 'Pay each'}</Label>
+                                <p className="flex h-9 items-center justify-end text-lg">
+                                    <Money amount={pay} />
+                                </p>
+                            </div>
+                        </div>
+                        {gig.splitPay ? <PotLine pot={pay} runners={sharing.length} /> : <p className="text-right text-xs text-muted-foreground">{`to ${sharing.length} runner${sharing.length === 1 ? '' : 's'}`}</p>}
+                        <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-3">
+                            <Amount id="ip" label="IP" value={form.ip} onChange={(ip) => set({ ip })} />
+                            <div>
+                                <Label htmlFor="crew-extra">Other rewards</Label>
+                                <Input id="crew-extra" value={form.text} onChange={(e) => set({ text: e.target.value })} maxLength={200} placeholder="e.g. a favour from Rogue" />
+                            </div>
+                        </div>
+                    </Card>
+                    {gig.fixerCutDefault !== null && <FixerCut name={gig.fixerName} value={form.cut} onChange={(cut) => set({ cut })} crewPay={crewPay} />}
+                    <Card className="space-y-2">
+                        <CardTitle>What happened</CardTitle>
+                        <MarkdownEditor label="What happened" value={summary} onChange={setSummary} max={2000} />
+                    </Card>
+                    <div className="flex flex-wrap items-center justify-end gap-3">
+                        <FieldError>{error}</FieldError>
+                        <Button type="submit" disabled={finish.isPending}>
+                            Pay out
                         </Button>
                     </div>
                 </div>
@@ -304,22 +466,28 @@ function Objectives({ gig, done, onChange }: { gig: GigView; done: Done; onChang
     return (
         <Card className="space-y-4">
             <CardTitle help="tick what the crew pulled off. per-each bonuses take a count. it all adds up to the crew's pay.">Objectives</CardTitle>
-            <div>
+            {/* A team's is the Operation's, paid at the end. What's its own is the hazard pay */}
+            {gig.team && !gig.pay && !gig.objectives.length && <Say>nothing of their own to tick off. the operation pays at the end.</Say>}
+            {(!gig.team || gig.pay > 0) && <div>
                 <p className={cn('mb-1 flex items-center gap-2', overlineClass)}>
-                    <Icon name="objective" /> Primary objective
+                    <Icon name="objective" /> {gig.team ? 'Hazard pay' : 'Primary objective'}
                 </p>
                 <label className="flex cursor-pointer items-start gap-3">
                     <Tick checked={done.primary} onChange={(primary) => onChange({ ...done, primary })} />
                     <ul className="min-w-0 flex-1 space-y-1">
-                        {gig.primaryObjective.map((part, i) => (
-                            <li key={i}>
-                                <Markdown inline text={part} />
-                            </li>
-                        ))}
+                        {gig.team ? (
+                            <li>For going in</li>
+                        ) : (
+                            gig.primaryObjective.map((part, i) => (
+                                <li key={i}>
+                                    <Markdown inline text={part} />
+                                </li>
+                            ))
+                        )}
                     </ul>
                     <Money amount={gig.pay} className={done.primary ? 'shrink-0' : 'shrink-0 text-muted-foreground'} />
                 </label>
-            </div>
+            </div>}
             {gig.objectives.length > 0 && (
                 <div>
                     <p className={cn('mb-1 flex items-center gap-2', overlineClass)}>

@@ -18,15 +18,17 @@ const ratesOf = (row: AdminCut | null): CutRates => (row ? { base: row.base, per
 const cutRow = (db: Db) => db.adminCut.findUnique({ where: { id: 1 } });
 
 /**
- * Everything gigs paid their crews between two moments, by when they were completed: what each
+ * Everything gigs paid their crews between two moments, by when the money went out: what each
  * runner got times how many went, or the pot. Not runners' own extras, and not a fixer's cut.
  */
 async function gigPay(db: Db, since: Date, until: Date): Promise<{ gigs: number; total: number }> {
     const rows = await db.gig.findMany({
-        where: { status: 'completed', completedAt: { gt: since, lte: until } },
-        select: { rewardEb: true, splitPay: true, _count: { select: { slots: { where: { userId: { not: null } } } } } },
+        where: { status: 'completed', paidAt: { gt: since, lte: until } },
+        select: { id: true, operation: true, operationId: true, rewardEb: true, splitPay: true, rewards: { select: { share: true } }, _count: { select: { slots: { where: { userId: { not: null } } } } } },
     });
-    return { gigs: rows.length, total: rows.reduce((sum, g) => sum + (g.rewardEb ?? 0) * (g.splitPay ? 1 : g._count.slots), 0) };
+    // An Operation has no slots of its own: what it paid is what each runner got of it. It counts once, teams and all
+    const paid = (g: (typeof rows)[number]) => (g.operation ? g.rewards.reduce((sum, r) => sum + (r.share ?? 0), 0) : (g.rewardEb ?? 0) * (g.splitPay ? 1 : g._count.slots));
+    return { gigs: new Set(rows.map((g) => g.operationId ?? g.id)).size, total: rows.reduce((sum, g) => sum + paid(g), 0) };
 }
 
 /** A month of it for a runner: gigs since the last payout (or the month's start, after a gap), and the DT they put in. */

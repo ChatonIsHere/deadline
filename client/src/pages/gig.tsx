@@ -3,7 +3,7 @@ import { canDeleteGig, canEditGig, NEXT_STATUSES } from '@shared/permissions';
 import { type GigStatus, type GigView, isLive } from '@shared/schemas';
 import { ExternalLink } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { ChatLink } from '@/components/chat';
 import { ConfirmButton, DiscordIcon, GigStamp, Icon, Live, Loading, Money, Pay, Say, StatusBadge } from '@/components/common';
 import { DangerTag } from '@/components/gig-danger';
@@ -12,6 +12,8 @@ import { DebriefCard, RateFixer } from '@/components/debrief';
 import { DraftBar } from '@/components/draft-bar';
 import { Markdown } from '@/components/markdown';
 import { RunnerAvatar } from '@/components/runner';
+import { SecondaryObjectives } from '@/components/objectives';
+import { IntelCard, OperationStrip, Teams, TermsCard } from '@/components/operation';
 import { AssignRunner, SessionCard, SignUp } from '@/components/session';
 import { SlotList } from '@/components/slot-list';
 import { Button } from '@/components/ui/button';
@@ -44,14 +46,28 @@ export function Gig() {
     const unreserve = useAction((userId: string) => api(`${url}/reserves/${userId}`, 'DELETE'), 'removed from the reserves.', undefined, { put: 'gigs' });
     const openCrew = useAction((crewId: string) => api(`${url}/open-slots`, 'POST', { crewId }), 'slots opened to freelancers.', undefined, { put: 'gigs' });
     const remove = useAction(() => api(url, 'DELETE'), 'gig deleted.', () => navigate('/gigs'));
+    const operation = `/api/operations/${gig?.id}`;
+    const upgrade = useAction(() => api(operation, 'POST'), "it's an operation now. add its other teams.", undefined, { put: 'gigs' });
+    const downgrade = useAction(() => api(operation, 'DELETE'), 'back to a normal gig.', undefined, { put: 'gigs' });
+    const reveal = useAction(() => api(`${operation}/reveal`, 'POST'), 'debriefs are open to everyone.', undefined, { put: 'gigs' });
 
     if (isError) return <Say>no such gig.</Say>;
     if (!gig) return <Loading>pulling records...</Loading>;
+    // A team's on its Operation's page
+    if (gig.team) return <Navigate to={{ pathname: `/gigs/${gig.team.operation.ref}`, search: window.location.search }} replace />;
 
     const owner = { createdBy: gig.createdBy.id, status: gig.status };
     const nextStatuses = me.isAdmin ? NEXT_STATUSES[gig.status] : [];
     const canDelete = canDeleteGig(me, owner);
     const active = isLive(gig.status);
+    const teams = gig.operation?.teams ?? [];
+    const canEdit = canEditGig(me, owner);
+    // An Operation is paid out once its teams are done, whoever they were
+    const teamsLeft = teams.filter((t) => t.status !== 'completed' && t.status !== 'cancelled');
+    const canPayOut = !teamsLeft.length && teams.some((t) => t.status === 'completed');
+    const keptBack = me.isAdmin && active && !!gig.operation?.hideDebriefs && !gig.operation.debriefsShown && teams.some((t) => t.status === 'completed');
+    // Who reviews it: anyone on it, or on one of its teams
+    const toRate = gig.canRate ? gig : teams.find((t) => t.canRate);
 
     return (
         <div className="space-y-5">
@@ -73,9 +89,9 @@ export function Gig() {
                                 </a>
                             </Button>
                         )}
-                        <ChatLink gigId={gig.id} label="Gig chat" />
+                        {!gig.operation && <ChatLink gigId={gig.id} label="Gig chat" />}
                         <ShareButton card={{ kind: 'gig', id: gig.id }} name={gig.name} path={`/gigs/${gig.ref}`} size="action" />
-                        {canEditGig(me, owner) && (
+                        {canEdit && (
                             <Button asChild variant="outline" size="action">
                                 <Link to={`/gigs/${gig.ref}/edit`}>Edit</Link>
                             </Button>
@@ -87,6 +103,7 @@ export function Gig() {
                         <GigStamp status={gig.status} thud className="top-0 right-2 -rotate-6" />
                         <h1 className="text-3xl break-words text-primary">{gig.name}</h1>
                     </div>
+                    {gig.operation && <OperationStrip teams={teams.length} className="mt-3" />}
                 </Live>
             </div>
 
@@ -117,7 +134,7 @@ export function Gig() {
                     )}
                     {gig.status === 'completed' && <DebriefCard gig={gig} />}
                     {/* Keyed so going from one gig to another doesn't carry over what was picked */}
-                    {gig.canRate && <RateFixer key={gig.id} gig={gig} />}
+                    {toRate && <RateFixer key={toRate.id} gig={toRate} />}
                     {/* Typed-in fixers can't be reviewed: say why, to the runners who'd want to and the admins who can fix it */}
                     {gig.status === 'completed' && !gig.fixerRunnerId && gig.fixerName && (me.isAdmin || gig.slots.some((s) => s.runner?.ownerId === me.id)) && (
                         <Say>
@@ -160,38 +177,15 @@ export function Gig() {
                     {gig.objectives.length > 0 && (
                         <Live value={gig.objectives}>
                             <Card>
-                                <CardTitle className="flex items-center gap-2">
-                                    <Icon name="bonus" /> Secondary objectives
-                                </CardTitle>
-                                <ul className="space-y-2">
-                                    {gig.objectives.map((o, i) => (
-                                        <li key={i} className="flex justify-between gap-4">
-                                            {/* Players get no text for an undisclosed one; admins and its fixer see it, marked */}
-                                            {o.secret && !o.text ? (
-                                                <span className="text-muted-foreground">- [ NOT DISCLOSED ]</span>
-                                            ) : (
-                                                <span>
-                                                    - <Markdown inline text={o.text} />
-                                                    {o.secret && <span className="ml-2 text-xs text-accent uppercase">not disclosed yet</span>}
-                                                </span>
-                                            )}
-                                            {o.bonus && (
-                                                <span className="flex shrink-0 items-center gap-1 self-start">
-                                                    <span className="font-semibold text-primary">+</span>
-                                                    <Money amount={o.bonus} />
-                                                    {o.each && <span className="text-muted-foreground">each</span>}
-                                                </span>
-                                            )}
-                                        </li>
-                                    ))}
-                                </ul>
+                                <SecondaryObjectives gig={gig} />
                             </Card>
                         </Live>
                     )}
+                    {gig.operation && <IntelCard gig={gig} />}
                 </div>
 
                 <div className="space-y-5">
-                    <Live value={[gig.fixerName, gig.fixerRunnerId, gig.fixerImageId, gig.location, gig.danger, gig.pay, gig.splitPay, gig.objectives]}>
+                    <Live value={[gig.fixerName, gig.fixerRunnerId, gig.fixerImageId, gig.location, gig.danger, gig.pay, gig.splitPay, gig.objectives, teams.map((t) => [t.pay, t.objectives])]}>
                         <Card className="space-y-2">
                             <CardTitle>Details</CardTitle>
                             <Detail
@@ -215,9 +209,11 @@ export function Gig() {
                         </Card>
                     </Live>
 
-                    {(active || gig.status === 'pending' || gig.sessionAt) && <SessionCard key={`${gig.id}-${gig.sessionAt ?? 'none'}-${gig.sessionEndAt ?? ''}`} gig={gig} canSet={me.isAdmin && (active || gig.status === 'pending')} />}
+                    {gig.operation && <TermsCard gig={gig} />}
 
-                    <Card>
+                    {!gig.operation && (active || gig.status === 'pending' || gig.sessionAt) && <SessionCard key={`${gig.id}-${gig.sessionAt ?? 'none'}-${gig.sessionEndAt ?? ''}`} gig={gig} canSet={me.isAdmin && (active || gig.status === 'pending')} />}
+
+                    {!gig.operation && <Card>
                         <Live value={[gig.slots.filter((s) => s.runner).length, gig.slots.length]}>
                             <CardTitle
                                 className="flex items-center gap-2"
@@ -241,9 +237,9 @@ export function Gig() {
                         ) : (
                             gig.status === 'open' && <Say className="mt-4">runners can sign up here or on the Discord post.</Say>
                         )}
-                    </Card>
+                    </Card>}
 
-                    {(nextStatuses.length > 0 || canDelete) && (
+                    {(nextStatuses.length > 0 || canDelete || canEdit) && (
                         <Card>
                             <CardTitle help="status changes are posted in the gig's thread. completing or cancelling locks the post.">Manage</CardTitle>
                             {/* What loses something first, then the rest, and the yellow one last, against the edge */}
@@ -251,9 +247,29 @@ export function Gig() {
                             {canDelete && (
                                 <ConfirmButton size="sm" label="Delete" title="Delete this gig?" description="It's gone for good." onConfirm={() => remove.mutate()} />
                             )}
+                            {canEdit &&
+                                (gig.operation ? (
+                                    teams.length === 1 && teams[0].status === gig.status && <ConfirmButton size="sm" variant="outline" label="Make a normal gig" confirmLabel="Change it" title="Make this a normal gig?" description={`${teams[0].team!.name}'s runners, session, objectives and hazard pay become the gig's. The conditions and requirements go.`} disabled={downgrade.isPending} onConfirm={() => downgrade.mutate()} />
+                                ) : (
+                                    <ConfirmButton size="sm" variant="outline" label="Make an Operation" confirmLabel="Change it" title="Make this an Operation?" description="One job for several teams, each with its own session, slots, objectives and debrief. Everyone on the gig now becomes the first team." disabled={upgrade.isPending} onConfirm={() => upgrade.mutate()} />
+                                ))}
+                            {keptBack && <ConfirmButton size="sm" variant="outline" label="Show debriefs" title="Show every debrief?" description="Everyone can read what the finished teams did, and it goes up on Discord." disabled={reveal.isPending} onConfirm={() => reveal.mutate()} />}
                             {[...nextStatuses].sort((a, b) => MANAGE_ORDER.indexOf(a) - MANAGE_ORDER.indexOf(b)).map((status) => {
-                                const action = STATUS_ACTIONS[status];
+                                const action = status === 'cancelled' && gig.operation ? { ...STATUS_ACTIONS.cancelled, label: 'Cancel Operation' } : STATUS_ACTIONS[status];
                                 // Completing has its own form for the debrief and rewards
+                                if (status === 'completed' && gig.operation) {
+                                    return canPayOut ? (
+                                        <Button key={status} asChild size="sm">
+                                            <Link to={`/gigs/${gig.ref}/complete`}>Pay out</Link>
+                                        </Button>
+                                    ) : (
+                                        <Button key={status} size="sm" disabled title="Every team has to finish or be called off first">
+                                            Pay out
+                                        </Button>
+                                    );
+                                }
+                                // A team that's played can't be undone
+                                if (status === 'cancelled' && teams.some((t) => t.status === 'completed')) return null;
                                 if (status === 'completed') {
                                     return (
                                         <Button key={status} asChild size="sm">
@@ -283,6 +299,8 @@ export function Gig() {
                     )}
                 </div>
             </div>
+
+            {gig.operation && <Teams gig={gig} />}
         </div>
     );
 }

@@ -1,5 +1,5 @@
 import type { GigView, Rewards } from '@shared/schemas';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import { Money, Say } from '@/components/common';
 import { RecordsButtons } from '@/components/gig-records';
@@ -17,15 +17,15 @@ export function DebriefCard({ gig }: { gig: GigView }) {
     const crew = gig.crewRewards;
     if (!crew) return null;
     return (
-        <Card className="space-y-4 [--frame:var(--color-success)]">
-            <CardTitle help="the GM's wrap-up. everyone on the gig got their cut by DM. records: files about the gig, kept among your runner's or their crew's." actions={<RecordsButtons gig={gig} />}>
+        <Panel team={!!gig.team}>
+            <CardTitle help="the GM's wrap-up. everyone on the gig got their cut by DM. records: files about the gig, kept among your runner's or their crew's." actions={!gig.operation && <RecordsButtons gig={gig} />}>
                 Debrief
             </CardTitle>
             {gig.summary ? <Markdown text={gig.summary} /> : <Say>no summary filed.</Say>}
             <div>
-                <p className={cn('mb-1', overlineClass)}>Crew rewards</p>
+                <p className={cn('mb-1', overlineClass)}>{gig.operation ? 'Operation rewards' : 'Crew rewards'}</p>
                 <RewardLine rewards={crew} hqIp={crew.hqIp} />
-                {gig.splitPay && !!crew.eb && <p className="mt-1 text-xs text-muted-foreground">split between {gig.slots.filter((s) => s.runner).length} runners</p>}
+                {gig.splitPay && !!crew.eb && <p className="mt-1 text-xs text-muted-foreground">split between {gig.operation ? gig.runnerRewards.length : gig.slots.filter((s) => s.runner).length} runners</p>}
             </div>
             {gig.runnerRewards.length > 0 && (
                 <ul className="space-y-2">
@@ -66,9 +66,12 @@ export function DebriefCard({ gig }: { gig: GigView }) {
                     </p>
                 </div>
             )}
-        </Card>
+        </Panel>
     );
 }
+
+/** A card of its own, or for a team of an Operation a part of the team's. */
+const Panel = ({ team, children }: { team: boolean; children: ReactNode }) => (team ? <section className="space-y-4 border-t border-border pt-4">{children}</section> : <Card className="space-y-4 [--frame:var(--color-success)]">{children}</Card>);
 
 function RewardLine({ rewards, hqIp, plus }: { rewards: Rewards; hqIp?: number | null; plus?: boolean }) {
     const p = plus ? '+' : '';

@@ -132,6 +132,9 @@ export const voice = {
         closed: say('info', 'sign-ups locked. good luck out there.'),
         cancelled: say('bad', 'gig pulled. stand down.'),
     } as Partial<Record<string, Said>>,
+    /** A team of an Operation, in its thread, after the team's name */
+    teamBack: () => say('info', "they're back. the debrief stays with them until every team's done."),
+    teamPaid: () => say('good', 'paid early.'),
 
     // Copies by DM for the people it's about (see NotifySettings)
     movedUp: (gigName: string, handle: string) => say('good', `a slot opened on ${n(gigName)}. ${n(handle)} moved up from the reserves.`),

@@ -1,10 +1,10 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
-import { Prisma, type Runner } from '@prisma/client';
+import { type Gig, Prisma, type Runner } from '@prisma/client';
 import { Once } from 'necord';
 import { PrefsService } from '../auth/prefs.service';
 import { ChatsService } from '../chats/chats.service';
 import { config } from '../config';
-import { GigPostService, type Note } from '../discord/gig-post.service';
+import { forTeam, GigPostService, type Note } from '../discord/gig-post.service';
 import { MembersService } from '../discord/members.service';
 import { linked, NotifyService } from '../discord/notify.service';
 import { type Said, voice } from '../discord/voice';
@@ -53,16 +53,28 @@ export const CARD_SELECT = {
 } as const satisfies Prisma.RunnerSelect;
 type CardRunner = Pick<Runner, keyof typeof CARD_SELECT>;
 
-/** Everything a gig's view needs, in one query. */
-const GIG_INCLUDE = {
+/** What a gig's own view needs: a normal one, or a team of an Operation. */
+const OWN_INCLUDE = {
     objectives: { orderBy: { position: 'asc' } },
     slots: { include: { crew: { select: { id: true, name: true } }, runner: { select: CARD_SELECT } }, orderBy: { position: 'asc' } },
     reserves: { include: { runner: { select: CARD_SELECT } }, orderBy: { joinedAt: 'asc' } },
     rewards: { include: { runner: { select: CARD_SELECT } } },
     crewHq: { include: { crew: { select: { id: true, slug: true, name: true, imageId: true } } }, orderBy: { createdAt: 'asc' } },
     fixerRunner: { select: { handle: true, fixerAlias: true, imageId: true, ownerId: true, fixerCut: true } },
+    parent: { select: { id: true, name: true, status: true, threadId: true, hideDebriefs: true, debriefsShown: true } },
 } as const satisfies Prisma.GigInclude;
-type GigRow = Prisma.GigGetPayload<{ include: typeof GIG_INCLUDE }>;
+/** Everything a gig's view needs, in one query: with its teams, when it's an Operation. */
+const GIG_INCLUDE = {
+    ...OWN_INCLUDE,
+    teams: { include: OWN_INCLUDE, orderBy: [{ teamPosition: 'asc' }, { createdAt: 'asc' }] },
+    intel: { orderBy: { createdAt: 'asc' } },
+} as const satisfies Prisma.GigInclude;
+type OwnRow = Prisma.GigGetPayload<{ include: typeof OWN_INCLUDE }>;
+type GigRow = OwnRow & Partial<Pick<Prisma.GigGetPayload<{ include: typeof GIG_INCLUDE }>, 'teams' | 'intel'>>;
+/** Gigs as the board lists them: a team shows on its Operation, not by itself. */
+const LISTED = { operationId: null } as const;
+/** A team's name as a gig: what its chat, its pay and its runners' histories call it. */
+export const teamGigName = (operation: string, team: string) => `${operation}: ${team}`;
 /** A viewer's ratings of gigs' fixers, by gig, fetched once for a list */
 type Ratings = Map<string, { stars: number; comment: string | null }>;
 
@@ -112,8 +124,8 @@ export class GigsService {
      */
     async list(user: Me): Promise<GigView[]> {
         const [current, done] = await Promise.all([
-            this.prisma.gig.findMany({ where: { status: { notIn: DONE_STATUSES } }, include: GIG_INCLUDE, orderBy: GIG_ORDER }),
-            this.prisma.gig.findMany({ where: { status: { in: DONE_STATUSES } }, include: GIG_INCLUDE, orderBy: GIG_ORDER, take: OLD_GIGS_PAGE }),
+            this.prisma.gig.findMany({ where: { ...LISTED, status: { notIn: DONE_STATUSES } }, include: GIG_INCLUDE, orderBy: GIG_ORDER }),
+            this.prisma.gig.findMany({ where: { ...LISTED, status: { in: DONE_STATUSES } }, include: GIG_INCLUDE, orderBy: GIG_ORDER, take: OLD_GIGS_PAGE }),
         ]);
         const rows = [...current, ...done].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1));
         return this.views(user, rows);
@@ -126,6 +138,7 @@ export class GigsService {
     async old(user: Me, { before, q }: { before?: string; q?: string }): Promise<OldGigs> {
         const search = q?.trim();
         const where: Prisma.GigWhereInput = {
+            ...LISTED,
             status: { in: DONE_STATUSES },
             ...(search ? { OR: (['name', 'fixerName', 'location'] as const).map((k) => ({ [k]: { contains: search, mode: 'insensitive' as const } })) } : {}),
         };
@@ -136,7 +149,7 @@ export class GigsService {
 
     private async views(user: Me, rows: GigRow[]): Promise<GigView[]> {
         const visible = rows.filter((g) => canSeeGig(user, g));
-        const ratings = await this.ratingsOf(user.id, visible);
+        const ratings = await this.ratingsOf(user.id, visible.flatMap((g) => [g, ...(g.teams ?? [])]));
         return Promise.all(visible.map((g) => this.toView(g, user, ratings)));
     }
 
@@ -196,7 +209,7 @@ export class GigsService {
     async createDraft(user: Me, input: GigDraftInput): Promise<GigView> {
         if (!canCreateGig(user)) throw new ForbiddenException();
         if (!user.isAdmin) {
-            const drafts = await this.prisma.gig.count({ where: { createdBy: user.id, status: 'draft' } });
+            const drafts = await this.prisma.gig.count({ where: { ...LISTED, createdBy: user.id, status: 'draft' } });
             checkCount(drafts, config.MAX_DRAFTS, `that's ${config.MAX_DRAFTS} drafts, the most you can have. send or delete one first.`);
         }
         const { objectives, slots, ...fields } = await this.prepareDraft(user, input);
@@ -211,15 +224,13 @@ export class GigsService {
     }
 
     async updateDraft(user: Me, id: string, input: GigDraftInput): Promise<GigView> {
-        const gig = await this.row(id);
+        const gig = await this.whole(id);
         if (!canEditGig(user, gig)) throw new ForbiddenException();
         if (gig.status !== 'draft') throw new BadRequestException('That gig is not a draft any more.');
         const { objectives, slots, ...fields } = await this.prepareDraft(user, input);
         await this.prisma.$transaction(async (tx) => {
             await tx.gig.update({ where: { id }, data: fields });
-            await tx.gigObjective.deleteMany({ where: { gigId: id } });
-            await this.writeObjectives(tx, id, objectives);
-            await this.writeSlots(tx, id, slots);
+            await this.writeParts(tx, gig, objectives, slots);
         });
         await this.library.refreshUsage([fields.imageId, gig.imageId]);
         return this.view(id, user);
@@ -240,6 +251,7 @@ export class GigsService {
         // Only one send can win, so a double click (or the schedule firing at the same moment) can't post it twice
         const { count } = await this.prisma.gig.updateMany({ where: { id, status: 'draft' }, data: { ...fields, status, postAt: null, postBy: null } });
         if (!count) throw new BadRequestException('That gig is not a draft any more.');
+        if (gig.operation) await this.prisma.$transaction((tx) => this.syncTeams(tx, id, 'draft'));
 
         await this.library.refreshUsage([fields.imageId, gig.imageId]);
         this.announceSent(user, id, status, fields);
@@ -291,12 +303,15 @@ export class GigsService {
 
     private draftRow(id: string) {
         return this.prisma.gig
-            .findUnique({ where: { id }, include: { objectives: { orderBy: { position: 'asc' } }, slots: true } })
-            .then((gig) => gig ?? Promise.reject(new NotFoundException('No such gig.')));
+            .findUnique({ where: { id }, include: { objectives: { orderBy: { position: 'asc' } }, slots: true, teams: { select: { teamName: true, slots: true }, orderBy: { teamPosition: 'asc' } } } })
+            .then((gig) => (gig && !gig.operationId ? gig : Promise.reject(new NotFoundException('No such gig.'))));
     }
 
     /** A draft as a complete gig, or why it can't be posted yet. */
     private readyToSend(gig: NonNullable<Awaited<ReturnType<GigsService['draftRow']>>>): GigInput {
+        if (gig.operation && !gig.teams.length) throw new BadRequestException('Not ready to send. It needs at least one team.');
+        const empty = gig.teams.find((t) => !t.slots.length);
+        if (empty) throw new BadRequestException(`Not ready to send. ${empty.teamName} has no slots.`);
         const checked = gigInput.safeParse({
             name: gig.name,
             fixerName: gig.fixerName,
@@ -310,7 +325,8 @@ export class GigsService {
             danger: gig.danger,
             imageId: gig.imageId,
             objectives: gig.objectives.map((o) => ({ text: o.text, bonus: o.bonus, each: o.each, hidden: o.hidden })),
-            slots: slotGroups(gig.slots),
+            // An Operation's slots are its teams', checked above
+            slots: gig.operation ? [{ crewId: null, count: 1 }] : slotGroups(gig.slots),
         });
         if (!checked.success) {
             const issue = checked.error.issues[0];
@@ -326,37 +342,39 @@ export class GigsService {
     }
 
     async update(user: Me, id: string, input: GigInput): Promise<GigView> {
-        const gig = await this.row(id);
+        const gig = await this.whole(id);
         if (!canEditGig(user, gig)) throw new ForbiddenException();
         const { objectives, slots, ...fields } = await this.prepare(user, input);
 
         await this.prisma.$transaction(async (tx) => {
             await tx.gig.update({ where: { id }, data: fields });
-            await tx.gigObjective.deleteMany({ where: { gigId: id } });
-            await this.writeObjectives(tx, id, objectives);
-            await this.writeSlots(tx, id, slots);
+            await this.writeParts(tx, gig, objectives, slots);
         });
 
         await this.library.refreshUsage([fields.imageId, gig.imageId]);
         // More slots can mean room for reserves
         await this.afterRemoval(id);
+        // Its teams' chats go by its name, and have its fixer in
+        if (gig.operation) this.refresh(await this.teamIds(id));
         return this.view(id, user);
     }
 
     async delete(user: Me, id: string) {
-        const gig = await this.row(id);
+        const gig = await this.whole(id);
         if (!canDeleteGig(user, gig)) throw new ForbiddenException();
+        const intel = await this.prisma.gigIntel.findMany({ where: { gigId: id }, select: { imageId: true } });
         await this.prisma.gig.delete({ where: { id } });
-        await this.library.refreshUsage([gig.imageId]);
+        await this.library.refreshUsage([gig.imageId, ...intel.map((i) => i.imageId)]);
     }
 
     async approve(user: Me, id: string, approved: boolean): Promise<GigView> {
-        const gig = await this.row(id);
+        const gig = await this.whole(id);
         if (!user.isAdmin) throw new ForbiddenException();
         if (gig.status !== 'pending') throw new BadRequestException('Only pending gigs can be approved or rejected.');
 
         const { count } = await this.prisma.gig.updateMany({ where: { id, status: 'pending' }, data: { status: approved ? 'open' : 'rejected' } });
         if (!count) throw new BadRequestException('Another admin answered this one first.');
+        if (gig.operation) await this.prisma.$transaction((tx) => this.syncTeams(tx, id, 'pending'));
         if (approved) this.post(id, { after: (view) => this.announce(view, user.id) });
         else this.post(id);
         if (gig.createdBy !== user.id) {
@@ -372,29 +390,74 @@ export class GigsService {
         if (status === 'completed') throw new BadRequestException('Complete a gig with its debrief form.');
         if (!NEXT_STATUSES[gig.status].includes(status)) throw new BadRequestException(`Can't go from ${gig.status} to ${status}.`);
 
-        const { count } = await this.prisma.gig.updateMany({ where: { id, status: gig.status }, data: { status } });
-        if (!count) throw new BadRequestException('Someone else just changed this gig. Look again.');
+        // An Operation takes its teams with it. A team can lock or pull out by itself, but not open up while the rest is locked
+        const teams = gig.operation ? await this.teamIds(id) : [];
+        await this.prisma.$transaction(async (tx) => {
+            await lockGig(tx, gig.operationId ?? id);
+            if (gig.operationId) {
+                const operation = await tx.gig.findUniqueOrThrow({ where: { id: gig.operationId } });
+                if (!ACTIVE.includes(operation.status)) throw new BadRequestException(voice.notActive);
+                if (status === 'open' && operation.status !== 'open') throw new BadRequestException('Sign-ups are locked for the whole Operation. Reopen those first.');
+            }
+            if (status === 'cancelled' && gig.operation && (await tx.gig.count({ where: { operationId: id, status: 'completed' } }))) {
+                throw new BadRequestException("A team has already played this one, so it can't be cancelled. Cancel the teams still to go, then pay out.");
+            }
+            const { count } = await tx.gig.updateMany({ where: { id, status: gig.status }, data: { status } });
+            if (!count) throw new BadRequestException('Someone else just changed this gig. Look again.');
+            if (gig.operation) await tx.gig.updateMany({ where: { operationId: id, status: { in: ACTIVE } }, data: { status } });
+        });
         if (status === 'cancelled') {
-            const players = (await this.playersOn(id)).filter((p) => p !== user.id);
-            await this.clearReserves(id);
+            const players = (await this.playersOn([id, ...teams])).filter((p) => p !== user.id);
+            await this.clearReserves([id, ...teams]);
             this.notify.fire('gigUpdates', players, linked(voice.gigCancelled(gig.name), 'Open on board', boardLink(gig)));
         }
         this.post(id, { note: voice.statusChanged[status] });
+        // Their chats close with it, or open again
+        this.refresh(teams);
         return this.view(id, user);
     }
 
     /** Players with a runner in a slot or on the reserves. */
-    private async playersOn(id: string): Promise<string[]> {
+    private async playersOn(ids: string[]): Promise<string[]> {
         const [slots, reserves] = await Promise.all([
-            this.prisma.gigSlot.findMany({ where: { gigId: id, userId: { not: null } }, select: { userId: true } }),
-            this.prisma.gigReserve.findMany({ where: { gigId: id }, select: { userId: true } }),
+            this.prisma.gigSlot.findMany({ where: { gigId: { in: ids }, userId: { not: null } }, select: { userId: true } }),
+            this.prisma.gigReserve.findMany({ where: { gigId: { in: ids } }, select: { userId: true } }),
         ]);
-        return [...slots.map((s) => s.userId!), ...reserves.map((r) => r.userId)];
+        return [...new Set([...slots.map((s) => s.userId!), ...reserves.map((r) => r.userId)])];
+    }
+
+    /** An Operation's teams, in order. */
+    async teamIds(id: string): Promise<string[]> {
+        return (await this.prisma.gig.findMany({ where: { operationId: id }, select: { id: true }, orderBy: { teamPosition: 'asc' } })).map((t) => t.id);
+    }
+
+    /** A gig to change as a whole. A team isn't one: what it shares is changed on its Operation. */
+    private async whole(id: string) {
+        const gig = await this.row(id);
+        if (gig.operationId) throw new BadRequestException("That's a team. Change it from its Operation.");
+        return gig;
+    }
+
+    /** A gig's own slots and secondary objectives. An Operation has none: they're its teams', which take what they share from it instead. */
+    private async writeParts(tx: Tx, gig: { id: string; operation: boolean }, objectives: GigInput['objectives'], slots: GigInput['slots']) {
+        if (gig.operation) return this.syncTeams(tx, gig.id);
+        await tx.gigObjective.deleteMany({ where: { gigId: gig.id } });
+        await this.writeObjectives(tx, gig.id, objectives);
+        await this.writeSlots(tx, gig.id, slots);
+    }
+
+    /** Copies what an Operation's teams share onto them. `from`: teams at this status move to the Operation's (it's been sent, or approved). Finished teams only follow its name. */
+    async syncTeams(tx: Tx, id: string, from?: GigStatus) {
+        const g = await tx.gig.findUniqueOrThrow({ where: { id }, include: { teams: { select: { id: true, teamName: true, status: true } } } });
+        for (const t of g.teams) {
+            const over = DONE_STATUSES.includes(t.status);
+            await tx.gig.update({ where: { id: t.id }, data: { name: teamGigName(g.name, t.teamName!), ...(!over && sharedWithTeams(g)), ...(from === t.status && { status: g.status }) } });
+        }
     }
 
     /** A finished gig has no one waiting for a slot. */
-    async clearReserves(id: string, db: PrismaService | Tx = this.prisma) {
-        await db.gigReserve.deleteMany({ where: { gigId: id } });
+    async clearReserves(ids: string[], db: PrismaService | Tx = this.prisma) {
+        await db.gigReserve.deleteMany({ where: { gigId: { in: ids } } });
     }
 
     // Runners and sessions
@@ -411,16 +474,18 @@ export class GigsService {
     async join(userId: string, id: string, runnerId?: string): Promise<Said> {
         const me = await this.members.me(userId);
         if (!me?.isEdgerunner) throw new ForbiddenException(voice.notRunner);
+        const gig = await this.row(id);
+        if (gig.operation) throw new BadRequestException('pick which team to join.');
 
         const slot = await this.slotOf(id, userId);
         if (slot?.state === 'awaiting') return this.confirm(userId, id);
-        if ((await this.row(id)).status !== 'open') throw new BadRequestException(voice.notOpen);
+        if (gig.status !== 'open') throw new BadRequestException(voice.notOpen);
         // Pulling out and straight back in edits the post every time
         const left = this.leftAt.get(`${id}:${userId}`);
         const back = left && config.REJOIN_COOLDOWN_MINUTES ? left + config.REJOIN_COOLDOWN_MINUTES * 60_000 : 0;
         if (!slot && !me.isAdmin && back > Date.now()) throw new BadRequestException(`you pulled out of this one a moment ago. you can sign up again ${until(back)}.`);
         // Before asking which runner, so nobody picks one only to be told no
-        if (!slot && !(await this.isReserve(id, userId))) await this.checkLimit(this.prisma, userId);
+        if (!slot && !(await this.isReserve(id, userId))) await this.checkLimit(this.prisma, userId, gig);
 
         const added = await this.add(await this.pickRunner(userId, runnerId), id, null);
         if (added.reserve) return voice.reserve(added.reserve);
@@ -432,10 +497,10 @@ export class GigsService {
      * choice is needed (or joining will fail anyway, which join() then explains).
      */
     async runnerChoices(userId: string, id: string): Promise<RunnerCard[]> {
-        const gig = await this.prisma.gig.findUnique({ where: { id }, select: { status: true } });
+        const gig = await this.prisma.gig.findUnique({ where: { id }, select: { id: true, operationId: true, status: true } });
         if (gig?.status !== 'open' || !this.members.isEdgerunner(userId)) return [];
         if ((await this.slotOf(id, userId)) || (await this.isReserve(id, userId))) return [];
-        if (await this.atLimit(this.prisma, userId)) return [];
+        if (await this.atLimit(this.prisma, userId, gig)) return [];
         const mine = await this.runnersOf(userId);
         return mine.length > 1 ? mine.map(toCard) : [];
     }
@@ -451,7 +516,8 @@ export class GigsService {
         return this.view(id, user);
     }
 
-    async confirm(userId: string, id: string): Promise<Said> {
+    async confirm(userId: string, asked: string): Promise<Said> {
+        const id = await this.teamOf(userId, asked, 'awaiting');
         const gig = await this.row(id);
         if (!ACTIVE.includes(gig.status)) throw new BadRequestException(voice.notActive);
         if (!gig.sessionAt) throw new BadRequestException(voice.nothingToConfirm);
@@ -467,7 +533,8 @@ export class GigsService {
     }
 
     /** Drops a player's runner from their slot or the reserves. Works after sign-ups lock too. */
-    async leave(userId: string, id: string) {
+    async leave(userId: string, asked: string) {
+        const id = await this.teamOf(userId, asked);
         const gig = await this.row(id);
         if (!ACTIVE.includes(gig.status)) throw new BadRequestException(voice.notActive);
 
@@ -487,6 +554,19 @@ export class GigsService {
         if (!removed) throw new BadRequestException(voice.notIn);
         this.leftAt.set(`${id}:${userId}`, Date.now());
         await this.afterRemoval(id);
+    }
+
+    /** The team a player means by a button on an Operation's post: the one they're on (and have to confirm). Any other gig is itself. */
+    private async teamOf(userId: string, id: string, state?: RunnerState): Promise<string> {
+        if (!(await this.row(id)).operation) return id;
+        const live = { operationId: id, status: { in: ACTIVE } };
+        const slots = await this.prisma.gigSlot.findMany({ where: { userId, gig: live }, select: { gigId: true, state: true } });
+        const reserves = await this.prisma.gigReserve.findMany({ where: { userId, gig: live }, select: { gigId: true } });
+        const waiting = slots.filter((s) => s.state === state);
+        const on = waiting.length ? waiting : [...slots, ...reserves];
+        if (!on.length) throw new BadRequestException(voice.notIn);
+        if (on.length > 1) throw new BadRequestException("you've runners on more than one team. do it from the board.");
+        return on[0].gigId;
     }
 
     /** Admin removes a runner from a slot. */
@@ -523,6 +603,7 @@ export class GigsService {
     async setSession(user: Me, id: string, sessionAt: number | null, sessionEndAt: number | null = null): Promise<GigView> {
         if (!user.isAdmin) throw new ForbiddenException();
         const gig = await this.row(id);
+        if (gig.operation) throw new BadRequestException('Each team has its own session. Set it there.');
         if (!ACTIVE.includes(gig.status) && gig.status !== 'pending') throw new BadRequestException(voice.notActive);
         const endAt = sessionAt ? sessionEndAt : null;
 
@@ -558,6 +639,7 @@ export class GigsService {
     async start(user: Me, id: string): Promise<GigView> {
         if (!user.isAdmin) throw new ForbiddenException();
         const gig = await this.row(id);
+        if (gig.operation) throw new BadRequestException('Each team has its own session. Start it there.');
         if (!ACTIVE.includes(gig.status)) throw new BadRequestException(voice.notActive);
         const now = new Date();
         if (gig.sessionAt && gig.sessionAt <= now) throw new BadRequestException('This gig has already started.');
@@ -607,9 +689,13 @@ export class GigsService {
         const userId = runner.ownerId!;
         const assigned = by !== null;
         const crewIds = await this.crewIds(runner.id);
+        const { operationId } = await this.row(id);
         const result = await this.prisma.$transaction(async (tx) => {
+            // A team's Operation too, first: a runner can only be on one of its teams
+            if (operationId) await lockGig(tx, operationId);
             await lockGig(tx, id);
-            const gig = await tx.gig.findUniqueOrThrow({ where: { id } });
+            const gig = await tx.gig.findUniqueOrThrow({ where: { id }, include: { parent: true } });
+            if (gig.operation) throw new BadRequestException('Pick a team to put them on.');
             // Admins can still add runners once sign-ups are locked
             if (assigned ? !ACTIVE.includes(gig.status) : gig.status !== 'open') throw new BadRequestException(assigned ? voice.notActive : voice.notOpen);
 
@@ -618,11 +704,17 @@ export class GigsService {
             if (await tx.gigReserve.findUnique({ where: { gigId_userId: { gigId: id, userId } } })) {
                 throw new BadRequestException(assigned ? voice.playerAlreadyReserve : voice.alreadyReserve);
             }
+            if (gig.parent) {
+                const other = { runnerId: runner.id, gig: { operationId: gig.parent.id, id: { not: id }, status: { not: 'cancelled' as const } } };
+                if ((await tx.gigSlot.count({ where: other })) || (await tx.gigReserve.count({ where: other }))) throw new BadRequestException(`${runner.handle} is on another team of this Operation.`);
+                // Admins can put anyone on
+                if (!assigned) checkEntry(gig.parent, runner);
+            }
             // Admins putting someone on a gig can go over the limit
             if (!assigned && this.maxSignups()) {
                 // One sign-up per player at a time, or two quick ones on different gigs could both fit
                 await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`;
-                await this.checkLimit(tx, userId);
+                await this.checkLimit(tx, userId, gig);
             }
 
             const slot = pickSlot(slots, crewIds);
@@ -655,7 +747,7 @@ export class GigsService {
      * reserve into a job they weren't on. `note` is for gig-wide news only; runners coming
      * and going show in the post's crew list instead of the thread.
      */
-    private async afterRemoval(id: string, note?: Note) {
+    async afterRemoval(id: string, note?: Note) {
         const gig = await this.row(id);
         const played = !!gig.sessionAt && gig.sessionAt.getTime() <= Date.now();
         const promoted = await this.promote(id, ACTIVE.includes(gig.status) && !played);
@@ -706,23 +798,30 @@ export class GigsService {
         });
     }
 
-    /** Slots and reserve places on live gigs, across all the player's runners. */
-    private async signupCount(db: PrismaService | Tx, userId: string): Promise<number> {
-        const live = { userId, gig: { status: { in: ACTIVE } } };
-        return (await db.gigSlot.count({ where: live })) + (await db.gigReserve.count({ where: live }));
+    /** The live gigs the player has a runner in a slot or on the reserves of. An Operation is one, however many of its teams they're on. */
+    private async signups(db: PrismaService | Tx, userId: string): Promise<Set<string>> {
+        const mine = {
+            where: { userId, gig: { status: { in: ACTIVE } } },
+            select: { gigId: true, gig: { select: { operationId: true } } },
+        };
+        const rows = [...(await db.gigSlot.findMany(mine)), ...(await db.gigReserve.findMany(mine))];
+        return new Set(rows.map((r) => r.gig.operationId ?? r.gigId));
     }
 
-    private async atLimit(db: PrismaService | Tx, userId: string): Promise<boolean> {
+    /** Whether one more would be too many. Another team of an Operation they're on already isn't one more. */
+    private async atLimit(db: PrismaService | Tx, userId: string, gig: { id: string; operationId: string | null }): Promise<boolean> {
         const maxSignups = this.maxSignups();
-        return !!maxSignups && (await this.signupCount(db, userId)) >= maxSignups;
+        if (!maxSignups) return false;
+        const on = await this.signups(db, userId);
+        return on.size >= maxSignups && !on.has(gig.operationId ?? gig.id);
     }
 
-    private async checkLimit(db: PrismaService | Tx, userId: string) {
-        if (await this.atLimit(db, userId)) throw new BadRequestException(voice.atLimit(this.maxSignups()));
+    private async checkLimit(db: PrismaService | Tx, userId: string, gig: { id: string; operationId: string | null }) {
+        if (await this.atLimit(db, userId, gig)) throw new BadRequestException(voice.atLimit(this.maxSignups()));
     }
 
     async mySignups(userId: string): Promise<MySignups> {
-        return { used: await this.signupCount(this.prisma, userId), max: this.maxSignups() };
+        return { used: (await this.signups(this.prisma, userId)).size, max: this.maxSignups() };
     }
 
     /** Which of the player's runners is signing up. One runner means no need to ask. */
@@ -778,7 +877,7 @@ export class GigsService {
 
     /** Gigs that are live (open or locked), newest first. For /gig suggestions. */
     live(): Promise<{ id: string; name: string }[]> {
-        return this.prisma.gig.findMany({ where: { status: { in: ACTIVE } }, select: { id: true, name: true }, orderBy: { createdAt: 'desc' } });
+        return this.prisma.gig.findMany({ where: { ...LISTED, status: { in: ACTIVE } }, select: { id: true, name: true }, orderBy: { createdAt: 'desc' } });
     }
 
     /** Live gigs where the player has a runner in a slot or on the reserves. For /mygigs. */
@@ -793,7 +892,7 @@ export class GigsService {
     }
 
     countOpen(): Promise<number> {
-        return this.prisma.gig.count({ where: { status: 'open' } });
+        return this.prisma.gig.count({ where: { ...LISTED, status: 'open' } });
     }
 
     /** Brings back the post of a live gig that Discord archived or someone closed. */
@@ -805,7 +904,7 @@ export class GigsService {
     /** Refreshes every live post: on startup (so format changes reach old posts) and every few hours. */
     @Once('clientReady')
     async refreshAll() {
-        const live = await this.prisma.gig.findMany({ where: { status: { in: ACTIVE } }, select: { id: true } });
+        const live = await this.prisma.gig.findMany({ where: { ...LISTED, status: { in: ACTIVE } }, select: { id: true } });
         for (const { id } of live) this.post(id);
         if (!this.timers.length) {
             this.timers.push(
@@ -888,7 +987,7 @@ export class GigsService {
 
     /** MAX_PENDING_GIGS: a fixer's gigs waiting for an admin. Each one DMs every admin. */
     private async checkPending(user: Me) {
-        const pending = await this.prisma.gig.count({ where: { createdBy: user.id, status: 'pending' } });
+        const pending = await this.prisma.gig.count({ where: { ...LISTED, createdBy: user.id, status: 'pending' } });
         checkCount(pending, config.MAX_PENDING_GIGS, `you have ${config.MAX_PENDING_GIGS} gigs waiting for an admin. wait for some to be approved first.`);
     }
 
@@ -939,42 +1038,57 @@ export class GigsService {
      * confirm the session time by DM, and runs `after` for anything else that needs the post.
      * Queued per gig and run in the background; failures are logged.
      */
-    post(id: string, { note, ask = [], after }: { note?: Note; ask?: string[]; after?: AfterPost } = {}) {
-        const previous = this.postQueue.get(id) ?? Promise.resolve();
-        const next = previous.then(async () => {
+    post(id: string, news: News = {}) {
+        void this.queued(id, async () => {
             // The gig's chat first, on its own: Discord being down shouldn't stop it
             await this.chats?.syncGig(id).catch((err) => this.logger.error(`Couldn't update the chat for gig ${id}: ${err}`));
-            try {
-                const gig = await this.row(id);
-                const view = await this.view(id);
-                const overflow = stringList(gig.overflowMessageIds);
-                const { threadId, overflowIds } = await this.posts.sync(view, { threadId: gig.threadId, overflowIds: overflow, cardKey: gig.cardKey }, note);
-                if (threadId !== gig.threadId || overflowIds.join() !== overflow.join()) {
-                    await this.prisma.gig.update({ where: { id }, data: { threadId, overflowMessageIds: overflowIds } });
-                }
-                if (!threadId) return;
-                // Only players still waiting to confirm by now (someone may have pulled out meanwhile)
-                const stillAsked = ask.filter((userId) => view.slots.some((s) => s.runner?.ownerId === userId && s.state === 'awaiting'));
-                if (stillAsked.length && view.sessionAt) {
-                    const confirmBy = confirmDeadline(Date.now(), view.sessionAt, this.settings.get().confirmHours);
-                    await this.posts.askToConfirm(view, threadId, stillAsked, confirmBy);
-                }
-                await after?.(view, threadId);
-                // Runners on a live gig follow its post, so its news reaches them
-                if (ACTIVE.includes(view.status)) {
-                    const players = view.slots.flatMap((s) => (s.runner?.ownerId ? [s.runner.ownerId] : []));
-                    await Promise.resolve()
-                        .then(() => this.posts.syncFollowers(threadId, id, players))
-                        .catch((err) => this.logger.warn(`Couldn't update who follows gig ${id}'s post: ${err}`));
-                }
-            } catch (err) {
-                this.logger.error(`Couldn't update the post for gig ${id}: ${err}`);
-            }
+            const row = await this.prisma.gig.findUnique({ where: { id }, select: { operationId: true } }).catch(() => null);
+            // A team's news goes on its Operation's post, in turn with everything else there
+            if (row?.operationId) await this.queued(row.operationId, () => this.syncPost(row.operationId!, id, news));
+            else await this.syncPost(id, null, news);
         });
+    }
+
+    /** Runs one thing at a time per gig. */
+    private queued(id: string, work: () => Promise<void>): Promise<void> {
+        const next = (this.postQueue.get(id) ?? Promise.resolve()).then(work);
         this.postQueue.set(id, next);
         void next.finally(() => {
             if (this.postQueue.get(id) === next) this.postQueue.delete(id);
         });
+        return next;
+    }
+
+    /** `team`: whose news it is, on an Operation's post. */
+    private async syncPost(id: string, team: string | null, { note, ask = [], after }: News) {
+        try {
+            const gig = await this.row(id);
+            const whole = await this.view(id);
+            // All of a team's debrief, for its own runners
+            const view = team ? await this.view(team, undefined, true) : whole;
+            const overflow = stringList(gig.overflowMessageIds);
+            const { threadId, overflowIds } = await this.posts.sync(whole, { threadId: gig.threadId, overflowIds: overflow, cardKey: gig.cardKey }, team ? teamNote(view, note) : note);
+            if (threadId !== gig.threadId || overflowIds.join() !== overflow.join()) {
+                await this.prisma.gig.update({ where: { id }, data: { threadId, overflowMessageIds: overflowIds } });
+            }
+            if (!threadId) return;
+            // Only players still waiting to confirm by now (someone may have pulled out meanwhile)
+            const stillAsked = ask.filter((userId) => view.slots.some((s) => s.runner?.ownerId === userId && s.state === 'awaiting'));
+            if (stillAsked.length && view.sessionAt) {
+                const confirmBy = confirmDeadline(Date.now(), view.sessionAt, this.settings.get().confirmHours);
+                await this.posts.askToConfirm(view, threadId, stillAsked, confirmBy);
+            }
+            await after?.(view, threadId);
+            // Runners on a live gig follow its post, so its news reaches them
+            if (ACTIVE.includes(whole.status)) {
+                const players = whole.slots.flatMap((s) => (s.runner?.ownerId ? [s.runner.ownerId] : []));
+                await Promise.resolve()
+                    .then(() => this.posts.syncFollowers(threadId, id, players))
+                    .catch((err) => this.logger.warn(`Couldn't update who follows gig ${id}'s post: ${err}`));
+            }
+        } catch (err) {
+            this.logger.error(`Couldn't update the post for gig ${id}: ${err}`);
+        }
     }
 
     async row(id: string) {
@@ -986,11 +1100,12 @@ export class GigsService {
     /**
      * `viewer` fills in their own rating of the fixer. A signed in admin, or the gig's fixer or
      * poster, also gets undisclosed objectives' details. No viewer (Discord) gets the public view.
+     * `open`: with a team's debrief even while it's kept from the others.
      */
-    async view(id: string, viewer?: Me | string): Promise<GigView> {
+    async view(id: string, viewer?: Me | string, open = false): Promise<GigView> {
         const gig = await this.prisma.gig.findUnique({ where: { id }, include: GIG_INCLUDE });
         if (!gig) throw new NotFoundException('No such gig.');
-        return this.toView(gig, viewer);
+        return this.toView(gig, viewer, undefined, open);
     }
 
     /** When an awaiting runner gets dropped if they don't confirm. */
@@ -1008,18 +1123,51 @@ export class GigsService {
     }
 
     /** `ratings`: the viewer's, fetched once for a list; left out, this looks theirs up. */
-    private async toView(gig: GigRow, viewer?: Me | string, ratings?: Ratings): Promise<GigView> {
+    private async toView(gig: GigRow, viewer?: Me | string, ratings?: Ratings, open = false): Promise<GigView> {
         const userId = typeof viewer === 'string' ? viewer : viewer?.id;
         const insider = typeof viewer === 'object' && (viewer.isAdmin || viewer.id === gig.createdBy || viewer.id === gig.fixerId);
-        const revealed = objectivesRevealed(gig.status);
+        const parent = gig.parent;
+        const wasOn = !!userId && gig.slots.some((s) => s.userId === userId);
+        // A finished team's debrief can be kept from the rest until they've all played
+        const sealed = !open && gig.status === 'completed' && !!parent?.hideDebriefs && !parent.debriefsShown && ACTIVE.includes(parent.status) && !insider && !wasOn;
+        const revealed = objectivesRevealed(gig.status) && !sealed;
+        const teams = gig.operation ? await Promise.all((gig.teams ?? []).map((t) => this.toView(t, viewer, ratings))) : [];
+        const running = teams.filter((t) => t.status !== 'cancelled');
+        const onTeams = teams.filter((t) => t.status !== 'cancelled' && userId && t.slots.some((s) => s.runner?.ownerId === userId)).map((t) => t.id);
         const rating = !userId ? null : ratings ? (ratings.get(gig.id) ?? null) : await this.prisma.fixerRating.findUnique({ where: { gigId_userId: { gigId: gig.id, userId } } });
-        const done = gig.status === 'completed';
+        const done = gig.status === 'completed' && !sealed;
         const fixer = gig.fixerRunner;
+        const threadId = parent ? parent.threadId : gig.threadId;
 
         return {
             id: gig.id,
             ref: gigRef(gig),
             name: gig.name,
+            operation: gig.operation
+                ? {
+                      teams,
+                      conditions: stringList(gig.conditions),
+                      minIp: gig.minIp,
+                      needRoles: stringList(gig.needRoles),
+                      inviteOnly: gig.inviteOnly,
+                      allBonus: gig.allBonus,
+                      hideDebriefs: gig.hideDebriefs,
+                      debriefsShown: gig.debriefsShown,
+                      // For the runners on it: everyone's, and their own team's
+                      intel: (gig.intel ?? [])
+                          .filter((i) => insider || (onTeams.length && (!i.teamId || onTeams.includes(i.teamId))))
+                          .map((i) => ({ id: i.id, title: i.title, text: i.text, imageId: i.imageId, teamId: i.teamId })),
+                  }
+                : null,
+            team: parent
+                ? {
+                      operation: { id: parent.id, ref: gigRef(parent), name: parent.name },
+                      name: gig.teamName ?? '',
+                      failed: gig.teamFailed && !sealed,
+                      payHeld: gig.status === 'completed' && !gig.paidAt,
+                      sealed,
+                  }
+                : null,
             fixerName: fixer ? (fixer.fixerAlias ?? fixer.handle) : gig.fixerName,
             fixerRunnerId: gig.fixerRunnerId,
             fixerImageId: fixer?.imageId ?? null,
@@ -1039,7 +1187,7 @@ export class GigsService {
                 if (secret && !insider) return { text: '', bonus: null, each: false, hidden: true, secret };
                 return { text: o.text, bonus: o.bonus, each: o.each, hidden: o.hidden, secret };
             }),
-            slots: gig.slots.map((s) => ({
+            slots: gig.operation ? running.flatMap((t) => t.slots) : gig.slots.map((s) => ({
                 id: s.id,
                 crew: s.crew ? { id: s.crew.id, name: s.crew.name } : null,
                 runner: s.userId ? (s.runner ? toCard(s.runner) : unknownRunner(s.userId)) : null,
@@ -1047,19 +1195,19 @@ export class GigsService {
                 confirmBy: this.confirmBy(s, gig.sessionAt),
                 unlimited: s.unlimited,
             })),
-            reserves: gig.reserves.map((r) => toCard(r.runner)),
+            reserves: gig.operation ? running.flatMap((t) => t.reserves) : gig.reserves.map((r) => toCard(r.runner)),
             sessionAt: gig.sessionAt?.getTime() ?? null,
             sessionEndAt: gig.sessionEndAt?.getTime() ?? null,
             scheduled: gig.status === 'draft' && gig.postAt && gig.postBy ? { at: gig.postAt.getTime(), by: this.members.member(gig.postBy) } : null,
             status: gig.status,
             createdBy: this.members.member(gig.createdBy),
-            threadUrl: gig.threadId ? `https://discord.com/channels/${this.settings.get().guildId}/${gig.threadId}` : null,
+            threadUrl: threadId ? `https://discord.com/channels/${this.settings.get().guildId}/${threadId}` : null,
             createdAt: gig.createdAt.getTime(),
             summary: done ? gig.summary : null,
             crewRewards: done ? { eb: gig.rewardEb, ip: gig.rewardIp, hqIp: gig.rewardHqIp, text: gig.rewardText } : null,
-            runnerRewards: gig.rewards.map((r) => ({ runner: toCard(r.runner), eb: r.eb, ip: r.ip, hqIp: r.hqIp, text: r.text, share: r.share })),
+            runnerRewards: sealed ? [] : gig.rewards.map((r) => ({ runner: toCard(r.runner), eb: r.eb, ip: r.ip, hqIp: r.hqIp, text: r.text, share: r.share })),
             crewHqIp: done ? gig.crewHq.map((e) => ({ crew: { id: e.crew.id, slug: e.crew.slug, name: e.crew.name, imageId: e.crew.imageId }, hqIp: e.amount })) : [],
-            canRate: done && !!gig.fixerRunnerId && !!userId && gig.slots.some((s) => s.userId === userId),
+            canRate: done && !!gig.fixerRunnerId && wasOn,
             myRating: rating ? { stars: rating.stars, comment: rating.comment } : null,
             fixerCutDefault: typeof viewer === 'object' && viewer.isAdmin && isLive(gig.status) && fixer?.ownerId ? (fixer.fixerCut ?? DEFAULT_FIXER_CUT) : null,
             fixerCut:
@@ -1069,12 +1217,12 @@ export class GigsService {
         };
     }
 
-    private async writeObjectives(tx: Tx, gigId: string, objectives: GigInput['objectives']) {
+    async writeObjectives(tx: Tx, gigId: string, objectives: GigInput['objectives']) {
         if (!objectives.length) return;
         await tx.gigObjective.createMany({ data: objectives.map((o, position) => ({ gigId, text: o.text, bonus: o.bonus, each: o.each, hidden: o.hidden, position })) });
     }
 
-    private async writeSlots(tx: Tx, gigId: string, groups: GigInput['slots']) {
+    async writeSlots(tx: Tx, gigId: string, groups: GigInput['slots']) {
         const existing = await tx.gigSlot.findMany({ where: { gigId }, orderBy: { position: 'asc' } });
         let changes;
         try {
@@ -1107,7 +1255,7 @@ export class GigsService {
  * Holds the gig's row until the transaction ends, so changes to its slots and reserves happen
  * one at a time. Without it, two people could take the same last slot.
  */
-async function lockGig(tx: Tx, id: string) {
+export async function lockGig(tx: Tx, id: string) {
     await tx.$queryRaw`SELECT id FROM gigs WHERE id = ${id}::uuid FOR UPDATE`;
 }
 
@@ -1118,3 +1266,35 @@ const boardLink = (gig: { id: string; name: string }) => `${config.PUBLIC_URL}/g
 const unknownRunner = (userId: string): RunnerCard => ({ id: '', slug: '', handle: 'Unknown runner', role: '', extraRoles: [], roles: [], ranks: {}, imageId: null, tagline: null, ownerId: userId, status: 'active' });
 
 type AfterPost = (view: GigView, threadId: string) => Promise<void>;
+/** What goes with an update of a gig's post. */
+interface News {
+    note?: Note;
+    ask?: string[];
+    after?: AfterPost;
+}
+
+/** News about one team, for the thread the whole Operation shares: a line says which team, and a debrief is the team's. */
+const teamNote = (team: GigView, note?: Note): Note | undefined => (typeof note === 'function' ? (_, emoji) => note(team, emoji) : note && forTeam(team, note));
+
+/** What an Operation's teams have from it. */
+export const sharedWithTeams = (g: Gig) => ({
+    fixerName: g.fixerName,
+    fixerRunnerId: g.fixerRunnerId,
+    fixerId: g.fixerId,
+    location: g.location,
+    type: g.type,
+    danger: g.danger,
+    imageId: g.imageId,
+    primaryObjective: g.primaryObjective as Prisma.InputJsonValue,
+    splitPay: g.splitPay,
+});
+
+/** Whether a player's runner can sign up to an Operation. */
+function checkEntry(operation: Gig, runner: Runner) {
+    if (operation.inviteOnly) throw new BadRequestException('this one is invite only. an admin puts runners on it.');
+    const roles = stringList(operation.needRoles);
+    if (roles.length && ![runner.role, ...stringList(runner.extraRoles)].some((r) => roles.includes(r))) throw new BadRequestException(`this one needs a ${roles.join(' or ')}. ${runner.handle} isn't one.`);
+    if (!operation.minIp) return;
+    if (runner.ipEarned === null) throw new BadRequestException(`this one needs ${operation.minIp} IP earned, and ${runner.handle}'s isn't tracked. turn it on from their profile, or ask an admin.`);
+    if (runner.ipEarned < operation.minIp) throw new BadRequestException(`this one needs ${operation.minIp} IP earned. ${runner.handle} has ${runner.ipEarned}.`);
+}

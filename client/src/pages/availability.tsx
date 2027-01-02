@@ -47,7 +47,7 @@ export function AvailabilityPage() {
         return () => window.removeEventListener('keydown', unpin);
     }, [pinned]);
 
-    const gigs = useMemo(() => (allGigs ?? []).filter((g) => isLive(g.status)), [allGigs]);
+    const gigs = useMemo(() => (allGigs ?? []).flatMap((g) => [g, ...(g.operation?.teams ?? [])]).filter((g) => isLive(g.status)), [allGigs]);
     const tags = useMemo(
         (): Tag[] => [
             ...(crews ?? []).map((c) => ({ key: `crew:${c.slug}`, label: c.name, kind: 'crew' })),
